@@ -3,6 +3,9 @@
 // hold every one of them exactly once, linked to the review that posed it, and nothing else
 // (AGENTS.md §5: two lists of the same thing are kept in agreement by a test). A review that adds
 // a decision without a row here, or a row removed or invented, turns this test red.
+// Since v3.1, a framing document (docs/bmad/revues/vX.Y-cadrage.md) that poses decisions does it in
+// its own « ## 10. » section too (the Meross plugs, D105 to D109), read the same way; framings
+// without such a section contribute nothing.
 import { describe, expect, it } from 'vitest';
 
 const fsName = 'node:fs';
@@ -74,7 +77,7 @@ function disagreements(reviews: Record<string, string>, table: string): string[]
   return out;
 }
 
-const reviewFiles = readdirSync(new URL('docs/bmad/revues/', root)).filter((f) => /^v\d+\.\d+\.md$/.test(f));
+const reviewFiles = readdirSync(new URL('docs/bmad/revues/', root)).filter((f) => /^v\d+\.\d+(?:-cadrage)?\.md$/.test(f));
 const reviews = Object.fromEntries(reviewFiles.map((f) => [f, read(`docs/bmad/revues/${f}`)]));
 const table = read('docs/bmad/decisions.md');
 
