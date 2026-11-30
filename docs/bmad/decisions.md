@@ -1,9 +1,10 @@
-# Les décisions du propriétaire, D1 à D104, en un seul tableau
+# Les décisions du propriétaire, D1 à D109, en un seul tableau
 
 *Tenu depuis la v3.0 (#680, story 5 du [cadrage de la v3.0](revues/v3.0-cadrage.md)). Relevé le
 23/11/2026 sur `main` `0bde668` (clôture de la v2.9), complété par la [revue de fin de la v3.0](revues/v3.0.md)
-(D98 à D104, dont quatre de sa revue de code complète, et la ligne de D95). Ce document **ne tranche rien** : il rassemble
-les décisions que les revues de fin de version ont posées dans leur § 10, pour que le propriétaire
+(D98 à D104, dont quatre de sa revue de code complète, et la ligne de D95), puis par le [cadrage de la v3.1](revues/v3.1-cadrage.md)
+(D105 à D109, les prises Meross, 30/11/2026). Ce document **ne tranche rien** : il rassemble
+les décisions que les revues de fin de version (et, depuis la v3.1, les cadrages) ont posées dans leur § 10, pour que le propriétaire
 puisse répondre en une fois, sans ouvrir treize fichiers.*
 
 ## Comment lire ce tableau
@@ -11,9 +12,9 @@ puisse répondre en une fois, sans ouvrir treize fichiers.*
 **D'où viennent les décisions.** Chaque revue de fin de version, de la [v1.8](revues/v1.8.md) à la
 [v3.0](revues/v3.0.md), a un § 10, « Décisions du propriétaire » : un choix de produit, de design,
 d'architecture ou de rangement qu'un agent a rencontré et n'avait pas à faire seul (AGENTS.md §1).
-**104 numéros** (D1 à D104) et **trois sous-décisions** (D36 bis, D37 bis, D37 ter), dans treize revues :
-v1.8 : 16, v1.9 : 18, v2.0 : 9 (et les trois sous-décisions), v2.1 : 10, v2.2 : 9, v2.3 : 7, v2.4 : 8,
-v2.5 : 3, v2.6 : 5, v2.7 : 4, v2.8 : 4, v2.9 : 4, v3.0 : 7. Chaque ligne ci-dessous renvoie à sa revue, qui garde le
+**109 numéros** (D1 à D109) et **trois sous-décisions** (D36 bis, D37 bis, D37 ter), dans treize revues
+et un cadrage : v1.8 : 16, v1.9 : 18, v2.0 : 9 (et les trois sous-décisions), v2.1 : 10, v2.2 : 9, v2.3 : 7,
+v2.4 : 8, v2.5 : 3, v2.6 : 5, v2.7 : 4, v2.8 : 4, v2.9 : 4, v3.0 : 7 ; cadrage de la v3.1 : 5. Chaque ligne ci-dessous renvoie à sa revue, qui garde le
 détail (et la PR qui l'a posée).
 
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
@@ -45,7 +46,9 @@ est daté et n'est pas renommé : un « D1 » cité avec une revue ou ce tableau
 vérifie que chaque décision y a **une** ligne ici, avec le lien vers sa revue, et qu'il n'y en a pas
 d'autre. La revue de fin de la v3.0 et les suivantes **ajoutent leurs décisions ici** (une ligne
 chacune) et mettent à jour l'état des lignes qu'elles touchent, au lieu de renvoyer aux revues
-précédentes par plages (« D1 à D9 et D11 à D15 »).
+précédentes par plages (« D1 à D9 et D11 à D15 »). Depuis la v3.1, un **cadrage** qui pose une décision
+le fait aussi dans un § 10 (`revues/vX.Y-cadrage.md`), lu par le même test ; la revue de fin de la
+version met à jour son état sans la reposer.
 
 ## 1. Sécurité, confidentialité et compte GitHub
 
@@ -70,6 +73,7 @@ précédentes par plages (« D1 à D9 et D11 à D15 »).
 | D77 | Le **premier commit de la branche de #574** gardait des dates exactes (remplacées ensuite), encore lisible par la référence de la PR | rien | demander l'effacement au support de GitHub (seul à pouvoir le faire) ; l'accepter (des dates seules, sans valeur) | [v2.4](revues/v2.4.md) · § 7.0 | ouverte |
 | D85 | `e2e-webkit-parcours` et `e2e-webkit` sont-ils **exigés** pour fusionner sur `main` ? | réglage non lisible depuis une session ; les jobs tournent sur chaque PR | les exiger (geste dans les réglages de GitHub) : un défaut WebKit bloque la fusion ; les laisser informatifs | [v2.6](revues/v2.6.md) · PR #608 | ouverte |
 | D93 | Le collecteur se replie vers le **second hôte d'Intuis** même quand l'hôte a été choisi exprès | repli toujours, depuis #1 ; identifiants renvoyés au second hôte | garder ; ne se replier que depuis l'hôte par défaut (un serveur d'essai ne renvoie jamais les identifiants au vrai) : #649 n° 1 ; documenter `INTUIS_API_BASE` ; un test du repli | [v2.8](revues/v2.8.md) · § 12 n° 1 (persona 30) | en place, à confirmer |
+| D106 | Le **compte Meross de la collecte** : double authentification (MFA) et jeton | aucun ; une collecte de nuit ne peut pas fournir un code MFA à usage unique | le compte principal sans MFA, mot de passe propre à Meross (le plus simple, affaiblit le compte) ; un compte dédié sans MFA, prises partagées depuis le compte principal (si l'application le permet : à vérifier) ; garder la MFA et renoncer à la voie 1 ; et se reconnecter à chaque collecte (proposé) ou garder le jeton chiffré dans `data/` | [cadrage v3.1](revues/v3.1-cadrage.md) · #700, #701 ; [étude](../etudes/meross-cloud.md) H7, H8 | ouverte |
 
 ## 2. Données : collecte, archive, audit
 
@@ -88,6 +92,9 @@ précédentes par plages (« D1 à D9 et D11 à D15 »).
 | D70 | Si Intuis ne rend que des **totaux du mois** pour le chauffe-eau 2024, les répartit-on en jours « estimés » ? | rien n'est réparti | répartir (l'année redevient comparable, mais estimée) ; laisser « non mesuré » | [v2.4](revues/v2.4.md) · PR #572 | ouverte |
 | D71 | Reprend-on la **courbe Linky** déjà rangée (2025-11 → 13/11/2026) avec la nouvelle lecture ? | non reprise ; l'appli le dit par jour | une commande dédiée, sur geste, avec sauvegarde, comparaison des totaux et `verify` (persona 46) ; ne rien reprendre. À décider **après** l'inventaire (revue v2.4 § 9) | [v2.4](revues/v2.4.md) · PR #573 | ouverte |
 | D78 | Le texte d'un **jour de courbe sans marque** dit « a peut-être été rangé avec l'ancienne lecture » | la possibilité, pour tout jour sans marque d'avant le 13/11/2026 | garder ; l'affirmer pour les jours d'avant le 10/11/2026 ; ne garder que « à lire avec prudence » | [v2.5](revues/v2.5.md) · PR #586 | en place, à confirmer |
+| D107 | La **dépendance** qui lit le cloud Meross | aucune ; proposé pour le diagnostic : `meross_iot` dans un verrou à part | `meross_iot` verrouillée par hachage (18 paquets de plus, `aiohttp` en plus de `httpx`, suivie par sa communauté) ; réécrire le sous-ensemble utile avec `httpx` et `paho-mqtt` (1 paquet de plus, le protocole à suivre soi-même) ; la bibliothèque pour le diagnostic, la réécriture pour la source | [cadrage v3.1](revues/v3.1-cadrage.md) · #700, #701 ; [étude](../etudes/meross-cloud.md) § 2.6 | ouverte |
+| D108 | **Où ranger les données** des prises Meross | rien ; `shelly.enc.json` pour Shelly | un document à part, `meross.enc.json`, de même forme que celui de Shelly (rien ne bouge pour Shelly) ; un document commun à toutes les marques (une forme à lire, mais déplacer les données Shelly réelles : geste du propriétaire, sauvegarde et totaux vérifiés) | [cadrage v3.1](revues/v3.1-cadrage.md) · #701, #702 | ouverte |
+| D109 | La **puissance instantanée** des prises Meross | non lue | l'historique quotidien seul, une connexion par nuit (proposé) ; la puissance aussi dans le relevé horaire (« le sèche-linge tourne ») : 24 connexions par jour, risque de blocage du compte tant que l'hypothèse H8 n'est pas vérifiée, une donnée horaire de plus qui dit quand le foyer est là | [cadrage v3.1](revues/v3.1-cadrage.md) ; [étude](../etudes/meross-cloud.md) § 2.3, H8 | ouverte |
 
 ## 3. Calculs : ce qui est compté
 
@@ -152,6 +159,7 @@ précédentes par plages (« D1 à D9 et D11 à D15 »).
 | D97 | Le **bandeau hors ligne** recréé vide à chaque rendu, puis rempli | recréé à chaque vue ; peut clignoter et être réannoncé | garder ; garder le dernier texte d'un rendu à l'autre : plus de clignotement, une annonce seulement quand le texte change. Ferme #664 | [v2.9](revues/v2.9.md) · #664, PR #665 | en place, à confirmer |
 | D99 | La **typographie française** : une espace fine insécable avant `?`, `!`, `:`, `;`, `%`, `»`, après `«` et dans les milliers écrits à la main ? | espaces ordinaires dans les textes écrits à la main : une ponctuation ou un nombre seul en début de ligne sur 37 des 53 pages (52 coupures à 360 px, 108 à 200 %) | une fonction au rendu des textes, tenue par un test qui compte les coupures ; corriger les textes sources et une garde qui refuse l'espace ordinaire ; ne corriger que les nombres (« 1 / 000 ppm ») ; garder | [v3.0](revues/v3.0.md) · § 5, D-1 | ouverte |
 | D100 | Le **titre de l'onglet** (`document.title`) suit-il la vue ? | « Historique énergie » sur toutes les vues | le nom de la vue ; le nom de la vue sans celui d'une pièce (le nom d'une pièce se lirait dans l'historique du navigateur, le sélecteur d'onglets, un partage d'écran) ; garder | [v3.0](revues/v3.0.md) · § 5, D-3 | ouverte |
+| D105 | **Comment montrer les prises Meross** (réfrigérateur, lave-linge, sèche-linge) | rien ; les prises Shelly sont des séries par prise dans la répartition des autres usages | dans la même liste que les prises Shelly, une série par prise nommée dans ⚙ Paramètres (le moins de code) ; un usage « Électroménager » qui somme les prises, le détail en dessous ; un usage par appareil, au même rang que le chauffage et le chauffe-eau (le plus visible, trois usages de plus sur chaque écran, hauteurs à surveiller) | [cadrage v3.1](revues/v3.1-cadrage.md) · #702 | ouverte |
 
 ## 5. Installation, copie locale, pont et IA
 
@@ -198,18 +206,19 @@ D1 à D16 : [revue v1.8](revues/v1.8.md) ; D17 à D34 : [v1.9](revues/v1.9.md) ;
 D37 bis, D37 ter) : [v2.0](revues/v2.0.md) ; D44 à D53 : [v2.1](revues/v2.1.md) ; D54 à D62 :
 [v2.2](revues/v2.2.md) ; D63 à D69 : [v2.3](revues/v2.3.md) ; D70 à D77 : [v2.4](revues/v2.4.md) ; D78 à
 D80 : [v2.5](revues/v2.5.md) ; D81 à D85 : [v2.6](revues/v2.6.md) ; D86 à D89 : [v2.7](revues/v2.7.md) ;
-D90 à D93 : [v2.8](revues/v2.8.md) ; D94 à D97 : [v2.9](revues/v2.9.md) ; D98 à D104 : [v3.0](revues/v3.0.md).
+D90 à D93 : [v2.8](revues/v2.8.md) ; D94 à D97 : [v2.9](revues/v2.9.md) ; D98 à D104 : [v3.0](revues/v3.0.md) ;
+D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md).
 
 | Sujet | Numéros |
 |---|---|
-| 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93 |
-| 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78 |
+| 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93, D106 |
+| 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
 | 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104 |
-| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100 |
+| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105 |
 | 5. Installation, pont, IA | D38, D40, D41, D51 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (107 lignes : les 104 numéros et les trois sous-décisions) : ouvertes 33 ; en place,
+**Bilan au relevé** (112 lignes : les 109 numéros et les trois sous-décisions) : ouvertes 38 ; en place,
 à confirmer 67 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 0 (la
 destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
