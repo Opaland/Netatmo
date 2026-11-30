@@ -2,6 +2,8 @@ name: Diagnostic
 
 # Anonymous: prints module type codes and, per measure type, the number of days with
 # data. No names, ids or energy values (the log of a public repository is public).
+# #700: the box « Prises Meross » asks the Meross cloud what it sees of the plugs (counts and codes
+# only, docs/etudes/meross-cloud.md § 3), in a job of its own (job « meross »).
 on:
   workflow_dispatch:
     inputs:
@@ -21,12 +23,18 @@ on:
         description: "Bilan qualité et audit des données (journal : nombres par mois ; détail chiffré en artefact, S-1.32, #532)"
         type: boolean
         default: false
+      meross:
+        description: "Prises Meross : ce que voit le cloud (comptes et codes seulement, #700 ; secrets MEROSS_EMAIL, MEROSS_PASSWORD)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   diagnose:
+    # Skipped when only « Prises Meross » is checked (#700: no Intuis call then).
+    if: ${{ !inputs.meross || inputs.history || inputs.probe_history || inputs.inventory || inputs.qualite }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -79,3 +87,25 @@ jobs:
           path: ${{ runner.temp }}/audit/audit-donnees.enc.json
           retention-days: 7
           if-no-files-found: error
+
+  # #700: a job of its own, on a fresh runner: the optional library of the Meross diagnostic (D107
+  # open) never shares a machine with the Intuis secrets or DATA_PASSPHRASE.
+  meross:
+    if: ${{ inputs.meross }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # #265: locked with hashes, in a step without any secret. The collection never installs it.
+      - run: pip install --require-hashes -r requirements-lock.txt -r requirements-meross.txt
+      # The only step that holds the Meross secrets: one login, one logout, counts and codes in the
+      # log. No data/, no DATA_PASSPHRASE. MEROSS_API_BASE (optional repository variable): another region.
+      - name: Prises Meross
+        env:
+          MEROSS_EMAIL: ${{ secrets.MEROSS_EMAIL }}
+          MEROSS_PASSWORD: ${{ secrets.MEROSS_PASSWORD }}
+          MEROSS_API_BASE: ${{ vars.MEROSS_API_BASE }}
+        run: python -m collector meross-diagnostic

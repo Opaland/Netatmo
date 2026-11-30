@@ -150,3 +150,73 @@ les prises sont-elles dans le cloud et sur son courtier (H1, H2), annoncent-elle
 le compte a-t-il la MFA (H7). D'où un **diagnostic d'abord**, lancé une fois à la main par le
 propriétaire, avant d'écrire la source. Les décisions que ce choix pose (D105 à D109) sont dans le
 [cadrage](../bmad/revues/v3.1-cadrage.md) § 10 et le [tableau des décisions](../bmad/decisions.md).
+
+## 6. Le diagnostic, et le geste G1 du propriétaire
+
+*Ajouté avec #700.* La commande `python -m collector meross-diagnostic` (module
+`collector/meross_diag.py`) se connecte **une fois** au cloud Meross, lit la liste des appareils,
+demande à chaque appareil en ligne ses capacités puis, s'il annonce `ConsumptionX` (ou `Consumption`),
+son historique quotidien, et se **déconnecte** dans un `finally`, même sur erreur. Elle n'écrit rien
+dans `data/` et ne demande pas `DATA_PASSPHRASE`.
+
+- **La bibliothèque** `meross_iot` 0.4.10.4 n'est **pas** une dépendance de la collecte : elle vit
+  dans un verrou à part, `requirements-meross.txt` (23 paquets, dont 18 absents du verrou de la collecte ; empreintes vérifiées, mêmes versions
+  que `requirements-lock.txt` pour les paquets communs ; un test le vérifie), installé seulement par
+  le job `meross` du workflow **Diagnostic**, sur une machine à part, dans une étape sans secret
+  (#265). **D107** reste ouverte et peut remplacer ce fichier.
+- **Le journal** ne contient que des codes et des comptes : résultat de la connexion, nombre
+  d'appareils et d'appareils en ligne, un pseudonyme par appareil (`m0`, `m1`…), oui ou non pour
+  `ConsumptionX`, `Consumption` et `Electricity`, le nombre de jours d'historique et leur place par
+  rapport à la date du runner (J, J-1…), puis la réponse à H1–H8. Ni nom, ni uuid, ni e-mail, ni
+  modèle, ni date, ni valeur. Les journaux de `meross_iot` (et de `paho`, `aiohttp`) sont coupés ;
+  chaque uuid et chaque nom lus sont enregistrés dans `collector/redact.py`, qui masque aussi tout
+  identifiant de 32 caractères hexadécimaux.
+- **Double authentification** : la commande n'envoie jamais de code ; si le compte en demande un
+  (1033), elle le dit et s'arrête.
+- **Ce qui est prouvé** : les tests (`tests/test_meross_diag.py`) donnent un **faux compte** en
+  entrée, construit sur la forme lue dans `meross_iot` ; ils prouvent ce qui est compté et écrit,
+  pas que Meross répond ainsi. L'API réelle n'est prouvée que par le lancement du propriétaire.
+
+Exemple de journal (**fictif**, celui des tests) :
+
+```text
+Prises Meross (#700) : ce que voit le cloud, sans nom, identifiant ni valeur.
+Connexion : réussie
+Déconnexion : faite
+Appareils du compte : 3, dont en ligne : 2
+Date du runner : J = jour UTC (10 h UTC) ; jour de Paris = J
+  m0 : en ligne ; ConsumptionX oui, Consumption non, Electricity oui ; historique : 29 jours, de J-30 à J-1 (manquants : 1, à zéro : 1)
+  m1 : en ligne ; ConsumptionX non, Consumption non, Electricity non
+  m2 : hors ligne (pas interrogé)
+
+Réponses aux hypothèses (docs/etudes/meross-cloud.md § 3) :
+  H1 : oui (3 appareils dans le compte, 2 en ligne)
+  H2 : oui (2 sur 2 appareils en ligne répondent au courtier MQTT)
+  H3 : oui (1 sur 2 annoncent ConsumptionX)
+  H4 : jours rendus par appareil : 29
+  H5 : dernier jour : J-1 ; le jour en cours (UTC) figure : non
+  H6 : geste du propriétaire (G4)
+  H7 : oui : connexion sans double authentification
+  H8 : oui pour ce lancement (une connexion, une déconnexion, ni 1028 ni 1301) ; les nuits de collecte le confirmeront
+```
+
+### Le geste G1, pas à pas
+
+1. **Lire les conditions d'utilisation** de votre compte Meross (H9) : si elles interdisent un client
+   non officiel, s'arrêter là.
+2. **Regarder dans l'application Meross** si la double authentification est active. Si elle l'est, le
+   diagnostic le dira et s'arrêtera ; c'est la décision D106 qui dira quoi faire ensuite.
+3. **Créer deux secrets** dans GitHub : le dépôt → *Settings* → *Secrets and variables* → *Actions*
+   → *New repository secret* : `MEROSS_EMAIL` (l'adresse du compte Meross) et `MEROSS_PASSWORD`
+   (son mot de passe). Jamais dans le chat ni dans un fichier.
+   Facultatif : si vos prises sont hors d'Europe, une **variable** (onglet *Variables*)
+   `MEROSS_API_BASE` = `https://iotx-us.meross.com` ou `https://iotx-ap.meross.com`. Sans elle,
+   l'hôte européen ; si Meross indique une autre région, le diagnostic s'y reconnecte une fois et le
+   dit.
+4. **Lancer le diagnostic** : onglet *Actions* → **Diagnostic** → *Run workflow*, cocher **seulement**
+   « Prises Meross : ce que voit le cloud », puis *Run workflow*.
+5. **Me renvoyer** le numéro du run (ou son lien). Le journal est public et ne contient que des
+   comptes et des codes : l'étape « Prises Meross » du job `meross` suffit.
+
+Après le diagnostic, les secrets peuvent rester (la future source, #701, s'en servira) ou être
+supprimés en attendant : rien d'autre ne les lit.
