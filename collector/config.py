@@ -39,6 +39,10 @@ class Settings:
     enedis_prm: str = ""
     shelly_auth_key: str = ""
     shelly_server: str = ""
+    # #700: the Meross account, read only by `meross-diagnostic` (secrets of its one workflow step)
+    meross_email: str = ""
+    meross_password: str = ""
+    meross_api_base: str = ""
     data_dir: Path = Path("data")
     # Optional overrides: {"<room_id>": "water_heater" | "heating" | "ignore"}
     room_categories: dict[str, str] = field(default_factory=dict)
@@ -64,6 +68,9 @@ class Settings:
             enedis_prm=os.environ.get("ENEDIS_PRM", "").strip(),
             shelly_auth_key=os.environ.get("SHELLY_AUTH_KEY", "").strip(),
             shelly_server=os.environ.get("SHELLY_SERVER", "").strip(),
+            meross_email=os.environ.get("MEROSS_EMAIL", "").strip(),
+            meross_password=os.environ.get("MEROSS_PASSWORD", "").strip(),
+            meross_api_base=os.environ.get("MEROSS_API_BASE", "").strip(),
             data_dir=Path(os.environ.get("DATA_DIR", "data")),
             room_categories=overrides,
         )
@@ -82,6 +89,8 @@ class Settings:
             self.enedis_token,
             self.enedis_prm,
             self.shelly_auth_key,
+            self.meross_email,
+            self.meross_password,
             *self.room_categories,  # room ids
             os.environ.get("NEW_DATA_PASSPHRASE", "").strip(),
             os.environ.get("ANTHROPIC_API_KEY", "").strip(),

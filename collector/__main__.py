@@ -12,6 +12,7 @@ restore-backup FICHIER  Restaure dans data/ une sauvegarde chiffrée télécharg
 import-ha FICHIER  Verse un export Home Assistant (statistiques) dans l'archive chiffrée
 snapshot    Relevé horaire de l'état des pièces, chiffré dans un dossier (workflow « Relevé horaire »)
 volets      Verse un relevé des volets envoyé par le NAS (workflow « Volets », #200)
+meross-diagnostic  Ce que voit le cloud Meross des prises : comptes et codes seulement (#700, workflow Diagnostic)
 """
 
 from __future__ import annotations
@@ -794,6 +795,14 @@ def cmd_volets(s: Settings, args: argparse.Namespace) -> None:
         Path(args.alerte).write_text(summary + "\n", encoding="utf-8")
 
 
+def cmd_meross_diagnostic(s: Settings, args: argparse.Namespace) -> None:
+    """#700: one login to the Meross cloud, a report of counts and codes; nothing written in data/,
+    no DATA_PASSPHRASE. The library meross_iot is optional (requirements-meross.txt, D107)."""
+    from .meross_diag import run
+
+    print(run(s.meross_email, s.meross_password, s.meross_api_base))
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(
         prog="collector", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -836,6 +845,10 @@ def main(argv: list[str] | None = None) -> None:
     vo = sub.add_parser("volets", help="verser un relevé des volets envoyé par le NAS (#200, workflow Volets)")
     vo.add_argument("--certificat", default="scripts/nas/volets-certificat.pem", metavar="FICHIER")
     vo.add_argument("--alerte", metavar="FICHIER", help="écrit ici le message quand le NAS signale un échec")
+    sub.add_parser(
+        "meross-diagnostic",
+        help="prises Meross : ce que voit le cloud, comptes et codes seulement (#700, MEROSS_EMAIL / MEROSS_PASSWORD)",
+    )
     sub.add_parser("verify")
     rk = sub.add_parser("rekey", help="changer la phrase de passe (NEW_DATA_PASSPHRASE) ou la dérivation (--kdf)")
     rk.add_argument("--force", action="store_true")
@@ -891,6 +904,7 @@ def main(argv: list[str] | None = None) -> None:
         "import-ha": cmd_import_ha,
         "snapshot": cmd_snapshot,
         "volets": cmd_volets,
+        "meross-diagnostic": cmd_meross_diagnostic,
     }[args.cmd](s, args)
 
 

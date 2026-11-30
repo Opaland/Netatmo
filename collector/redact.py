@@ -9,7 +9,8 @@ a body, a header or an id). This module catches what slips through anyway:
 - in GitHub Actions, stdout and stderr go through the same redaction.
 
 Redacted: the query string of any URL, bearer tokens, JWTs, e-mail addresses, MAC
-addresses, 24-hex ids (Netatmo / Intuis homes), 14-digit numbers (Linky PRM), the value
+addresses, 24-hex ids (Netatmo / Intuis homes), 32-hex ids (Meross devices, #700), 14-digit
+numbers (Linky PRM), the value
 of sensitive `key=value` / `"key": value` pairs (tokens, ids, coordinates), and the exact
 values registered at run time (secrets from the environment, home and room ids and names,
 coordinates).
@@ -41,6 +42,8 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+\b"), MASK),
     (re.compile(r"\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b", re.I), MASK),
     (re.compile(r"(?<![0-9a-zA-Z])[0-9a-f]{24}(?![0-9a-zA-Z])", re.I), MASK),
+    # #700: a Meross device uuid (32 hex), in case one is printed before being registered.
+    (re.compile(r"(?<![0-9a-zA-Z])[0-9a-f]{32}(?![0-9a-zA-Z])", re.I), MASK),
     (re.compile(r"(?<![\d.])\d{14}(?![\d.])"), MASK),
     # key=value, key: value, "key": "value" (JSON, forms, repr of dicts)
     (
