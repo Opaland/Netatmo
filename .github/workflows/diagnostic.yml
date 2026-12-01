@@ -80,7 +80,7 @@ jobs:
         run: python -m collector diagnose --qualite --rapport "$RUNNER_TEMP/audit"
       # #532: the encrypted detail of the audit (same envelope as data/), kept 7 days: the owner
       # downloads it, unzips it and opens audit-donnees.enc.json in the app. Never in clear.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ inputs.qualite }}
         with:
           name: audit-donnees

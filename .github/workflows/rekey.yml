@@ -66,7 +66,7 @@ jobs:
           set -- --sauvegarde "$RUNNER_TEMP/avant-rekey"
           if [ "$DERIVATION" = "argon2id" ]; then set -- "$@" --kdf argon2id; fi
           python -m collector rekey "$@"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: avant-rekey
           path: ${{ runner.temp }}/avant-rekey
