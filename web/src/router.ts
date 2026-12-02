@@ -51,6 +51,7 @@ export const METER_PAGES = {
   journee: 'Journée type',
   veille: 'Veille',
   autres: 'Autres usages en détail',
+  electromenager: 'Électroménager', // #702: only listed with Meross plugs (has_meross)
   'heures-creuses': 'Heures pleines / creuses',
 } as const;
 export type MeterPage = keyof typeof METER_PAGES;

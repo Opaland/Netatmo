@@ -249,10 +249,10 @@ export async function load(source: Source, key: CryptoKey): Promise<Dataset> {
 // view), so toggling the household view neither downloads nor decrypts anything again: the
 // room merge of the hourly documents is applied afterwards. #232: emptied on lock.
 type Cache<V> = WeakMap<CryptoKey, Map<string, Promise<V>>>;
-let caches: { hourly: Cache<Hourly>; station: Cache<StationHourly>; roomState: Cache<import('./windows').RoomState | null>; curve: Cache<Map<string, number>>; ha: Cache<import('./ha').HaDoc | null>; room30: Cache<Room30>; volets: Cache<import('./shutters').VoletsDoc | null> };
+let caches: { hourly: Cache<Hourly>; station: Cache<StationHourly>; roomState: Cache<import('./windows').RoomState | null>; curve: Cache<Map<string, number>>; ha: Cache<import('./ha').HaDoc | null>; room30: Cache<Room30>; volets: Cache<import('./shutters').VoletsDoc | null>; meross: Cache<ShellyDoc | null> };
 /** Forget every decrypted document (on lock). */
 export function clearDataCaches() {
-  caches = { hourly: new WeakMap(), station: new WeakMap(), roomState: new WeakMap(), curve: new WeakMap(), ha: new WeakMap(), room30: new WeakMap(), volets: new WeakMap() };
+  caches = { hourly: new WeakMap(), station: new WeakMap(), roomState: new WeakMap(), curve: new WeakMap(), ha: new WeakMap(), room30: new WeakMap(), volets: new WeakMap(), meross: new WeakMap() };
   merged = new WeakMap();
 }
 let merged = new WeakMap<Hourly, WeakMap<Map<string, string>, Hourly>>();
@@ -356,6 +356,16 @@ export function loadHa(ds: Dataset): Promise<import('./ha').HaDoc | null> {
 /** Shutter readings sent by the NAS (#200, volets.enc.json), loaded on demand; null without NAS. */
 export function loadVolets(ds: Dataset): Promise<import('./shutters').VoletsDoc | null> {
   return once(caches.volets, ds, 'volets', () => optional<import('./shutters').VoletsDoc>(ds.source, 'volets', ds.key));
+}
+
+/**
+ * #702: the Meross plugs (meross.enc.json, #701: keys m0, m1…, finished days, Wh), loaded on demand
+ * by the screens that show them (Électroménager, Autres usages en détail, ⚙ Sources), once per
+ * dataset; null without the flag `has_meross` (no request at all for the other homes).
+ */
+export function loadMeross(ds: Dataset): Promise<ShellyDoc | null> {
+  if (!ds.meta.has_meross) return Promise.resolve(null);
+  return once(caches.meross, ds, 'meross', () => optional<ShellyDoc>(ds.source, 'meross', ds.key));
 }
 
 /** #204 + #356: solar.enc.json (location and production profile), null without one. Not

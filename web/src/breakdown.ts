@@ -1,13 +1,15 @@
 // S-4.12 / S-1.17: what the "other usages" of the Linky meter are made of. Pure, no DOM.
 //
 // rest = Linky − heating − water heater (same days). It is split into
-// - plugs measured by Shelly smart plugs (daily kWh from the collector, shelly.enc.json);
+// - plugs measured by Shelly smart plugs (daily kWh from the collector, shelly.enc.json) and,
+//   #702, by Meross smart plugs (meross.enc.json, the « Électroménager » usage, D105 b);
 // - appliances declared by hand (name, W, hours per day);
 // - the standby base load (talon, from the 30-min curve) not already explained by an
 //   appliance that runs around the clock (a fridge on a plug, a box declared at 24 h/day);
 // - what remains unexplained (cooking, lighting, short uses…).
 // Approximations, said in the card: a fridge cycles, so its average power is only roughly
 // what it adds to the night base load.
+import { bucketKey, bucketKeys } from './aggregate';
 import { type ShellyPrefs, readShellyPrefs } from './shelly-prefs';
 
 export interface ShellyDoc {
@@ -24,10 +26,16 @@ export interface Declared {
   hours: number; // per day, 24 = always on (part of the standby base load)
 }
 
+/** #702: the brands of plugs the collector reads, each in its own document (D108 a). */
+export type PlugBrand = 'shelly' | 'meross';
+/** The documents of the plugs, by brand (Meross: the same shape as Shelly's, #701). */
+export type PlugDocs = Partial<Record<PlugBrand, ShellyDoc | null | undefined>>;
+
 export interface Plug {
   key: string;
   name: string;
-  daily: Map<string, number>; // day -> kWh, complete days only
+  daily: Map<string, number>; // day -> kWh, complete days only (a day without reading is absent, never 0)
+  brand?: PlugBrand; // absent: Shelly
 }
 
 export interface Part {
@@ -37,6 +45,7 @@ export interface Part {
   watts: number; // average power over the window
   permanent: boolean; // runs around the clock (counted inside the talon)
   measuredDays?: number; // plugs: days actually measured in the window
+  brand?: PlugBrand; // plugs: who measured it (absent: Shelly)
 }
 
 export interface Breakdown {
@@ -54,25 +63,38 @@ export interface Breakdown {
 
 const PERMANENT_CV = 0.3; // daily kWh this steady (coefficient of variation) = always-on appliance
 
-/** Plugs of the collector's document: usable ones, complete days only, kWh. */
-export function plugsFrom(doc: ShellyDoc | null | undefined, prefs: ShellyPrefs = readShellyPrefs()): { plugs: Plug[]; unusable: string[] } {
+/**
+ * Plugs of the collector's documents, Shelly and (#702) Meross: usable ones, complete days only,
+ * kWh. One function for both brands (AGENTS.md § 5). The keys differ by brand (Shelly « p0 »,
+ * Meross « m0 », collector/meross.py PREFIX); a key found in both documents is taken once, Shelly's,
+ * so that no energy is counted twice in the breakdown.
+ */
+export function plugsFrom(docs: PlugDocs, prefs: ShellyPrefs = readShellyPrefs()): { plugs: Plug[]; unusable: string[]; silent: string[] } {
   const plugs: Plug[] = [];
   const unusable: string[] = [];
-  for (const [key, p] of Object.entries(doc?.plugs ?? {})) {
-    const name = prefs.names[key] ?? p.name;
-    if (p.usable === false) {
-      unusable.push(name);
-      continue;
+  const silent: string[] = []; // #702: usable plugs without any day (offline since added, no history)
+  const seen = new Set<string>();
+  for (const brand of ['shelly', 'meross'] as const) {
+    const doc = docs[brand];
+    for (const [key, p] of Object.entries(doc?.plugs ?? {})) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const name = prefs.names[key] ?? p.name;
+      if (p.usable === false) {
+        unusable.push(name);
+        continue;
+      }
+      // A clamp meter is read channel by channel; a channel on the main supply or on the water
+      // heater (already counted by Intuis) is not an "other usage".
+      if (p.channels || prefs.roles[key]) continue;
+      const until = doc?.until?.[key] ?? '9999-12-31';
+      const daily = new Map<string, number>();
+      for (const [d, wh] of Object.entries(doc?.daily?.[key] ?? {})) if (d < until) daily.set(d, wh / 1000);
+      if (daily.size) plugs.push({ key, name, daily, ...(brand === 'meross' ? { brand } : {}) });
+      else silent.push(name);
     }
-    // A clamp meter is read channel by channel; a channel on the main supply or on the water
-    // heater (already counted by Intuis) is not an "other usage".
-    if (p.channels || prefs.roles[key]) continue;
-    const until = doc?.until?.[key] ?? '9999-12-31';
-    const daily = new Map<string, number>();
-    for (const [d, wh] of Object.entries(doc?.daily?.[key] ?? {})) if (d < until) daily.set(d, wh / 1000);
-    if (daily.size) plugs.push({ key, name, daily });
   }
-  return { plugs, unusable };
+  return { plugs, unusable, silent };
 }
 
 function steady(values: number[]): boolean {
@@ -103,7 +125,7 @@ export function breakdown(opts: {
     const vals = opts.days.filter((d) => p.daily.has(d)).map((d) => p.daily.get(d)!);
     if (!vals.length) continue;
     const kwh = (vals.reduce((s, v) => s + v, 0) / vals.length) * n; // missing days at the plug's mean
-    parts.push({ name: p.name, kind: 'plug', kwh, watts: (kwh * 1000) / hours, permanent: steady(vals), measuredDays: vals.length });
+    parts.push({ name: p.name, kind: 'plug', kwh, watts: (kwh * 1000) / hours, permanent: steady(vals), measuredDays: vals.length, ...(p.brand ? { brand: p.brand } : {}) });
   }
   for (const d of opts.declared) {
     const h = Math.min(24, Math.max(0, d.hours));
@@ -125,6 +147,68 @@ export function breakdown(opts: {
   const left = rest - explained;
   if (n) parts.push({ name: 'Non attribué', kind: 'unexplained', kwh: Math.max(0, left), watts: (Math.max(0, left) * 1000) / hours, permanent: false });
   return { days: opts.days, linky, heating, water, rest, parts, talonWatts: opts.talonWatts, talonInParts, over: Math.max(0, -left) };
+}
+
+// ------------------------------------------------------------------ #702: « Électroménager »
+export interface ApplianceUse {
+  key: string;
+  name: string;
+  /** kWh of the days this plug measured in the period (a day without reading adds nothing, never 0 nor a mean). */
+  kwh: number;
+  /** Days of the period this plug measured. */
+  measured: number;
+  /** Days of the period without a reading of this plug (offline, unplugged, before its first day). */
+  missing: string[];
+}
+
+export interface Appliances {
+  /** Days of the period. */
+  days: number;
+  /** Sum of the plugs over the days each one measured. */
+  kwh: number;
+  parts: ApplianceUse[];
+  /** A plug misses a day of the period: the total is « incomplet ». */
+  incomplete: boolean;
+  /** Per bucket (day or month): the sum measured (null: no plug measured any day of it, drawn as
+   * absent) and the plug-days missing in it (hatched, said in the tooltip). */
+  buckets: { key: string; kwh: number | null; missing: number }[];
+}
+
+/**
+ * #702 (D105 b): the « Électroménager » usage, the sum of the Meross plugs over [from, to], with
+ * the detail by appliance. Only the days measured are summed: a missing day is neither 0 nor an
+ * estimate (A22); it makes the total « incomplet » and is counted per plug. These kWh are already
+ * inside the meter's « autres usages »: nothing here is added to the meter.
+ */
+export function appliances(plugs: Plug[], from: string, to: string, gran: 'day' | 'month' = 'day'): Appliances {
+  const days = from <= to ? bucketKeys(from, to, 'day') : [];
+  const parts: ApplianceUse[] = [];
+  const sum = new Map<string, number>();
+  const miss = new Map<string, number>();
+  for (const p of plugs) {
+    let kwh = 0;
+    const missing: string[] = [];
+    for (const d of days) {
+      const v = p.daily.get(d);
+      const b = bucketKey(d, gran);
+      if (v === undefined) {
+        missing.push(d);
+        miss.set(b, (miss.get(b) ?? 0) + 1);
+      } else {
+        kwh += v;
+        sum.set(b, (sum.get(b) ?? 0) + v);
+      }
+    }
+    parts.push({ key: p.key, name: p.name, kwh, measured: days.length - missing.length, missing });
+  }
+  parts.sort((a, b) => b.kwh - a.kwh || a.key.localeCompare(b.key));
+  return {
+    days: days.length,
+    kwh: parts.reduce((s, p) => s + p.kwh, 0),
+    parts,
+    incomplete: parts.some((p) => p.missing.length > 0),
+    buckets: (days.length ? bucketKeys(from, to, gran) : []).map((key) => ({ key, kwh: sum.get(key) ?? null, missing: miss.get(key) ?? 0 })),
+  };
 }
 
 /** kWh per year of a constant power. */

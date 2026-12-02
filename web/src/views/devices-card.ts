@@ -3,7 +3,7 @@
 // anticipation / lowering, #219 time of the Linky peak, #276 gateway restarts and Wi-Fi,
 // #278 contract and Tempo colour seen by Intuis, #279 Shelly channels (names and roles).
 import { ds } from '../app';
-import { loadRoomState } from '../data';
+import { loadMeross, loadRoomState } from '../data';
 import { offlineModules, peakHours, splitStopped, restarts, roomStateHours, stationHealth, typeLabel, wifiSummary } from '../devices';
 import { ROLE_LABEL, type ShellyRole, readShellyPrefs, writeShellyPrefs } from '../shelly-prefs';
 import { addDays } from '../aggregate';
@@ -110,7 +110,9 @@ export function mountDevices(el: HTMLElement | null) {
   const reading = el.dataset.reading !== undefined;
   const shelly = shellySection();
   if (!reading) parts.push(shelly);
-  else if (shelly) parts.push('<p class="hint muted">Nom et rôle des compteurs Shelly à pinces : <a class="link" href="#parametres-sources">⚙ Sources de données</a>.</p>');
+  // #702: the names of the Meross plugs, on this device only (filled once meross.enc.json is read)
+  if (!reading && d.meta.has_meross) parts.push('<div id="devices-meross"></div>');
+  if (reading && shelly) parts.push('<p class="hint muted">Nom et rôle des compteurs Shelly à pinces : <a class="link" href="#parametres-sources">⚙ Sources de données</a>.</p>');
   // #387: firmware, power cuts of the year (formerly the « Qualité des données » card of the page)
   if (reading) parts.push(devicesQualityHtml());
   el.hidden = false;
@@ -118,6 +120,14 @@ export function mountDevices(el: HTMLElement | null) {
   const contractLine = document.getElementById('contract-share') ? '' : intuisContractLine();
   el.innerHTML = html(`${reading ? '' : '<h2>État des appareils</h2>'}${contractLine}${parts.join('')}`);
   if (!reading) bindShelly(el);
+  if (!reading && d.meta.has_meross) {
+    void loadMeross(d)
+      .catch(() => null)
+      .then((doc) => {
+        const zone = document.getElementById('devices-meross');
+        if (zone && ds === d) zone.innerHTML = html(merossSection(doc));
+      });
+  }
   if (d.meta.has_roomstate) {
     void loadRoomState(d).then((rs) => {
       const zone = document.getElementById('devices-rooms');
@@ -159,6 +169,27 @@ function shellySection(): string {
     )}`;
 }
 
+/**
+ * #702: Meross plugs (the « Électroménager » usage): a name per plug, kept with the Shelly names
+ * (shelly-prefs.ts, keys m0, m1… beside p0, p1…), on this device only, never sent.
+ */
+function merossSection(doc: Awaited<ReturnType<typeof loadMeross>>): string {
+  const plugs = Object.entries(doc?.plugs ?? {});
+  if (!plugs.length) return '';
+  const prefs = readShellyPrefs();
+  return `<h3>Prises Meross</h3>
+    <p class="hint muted">Nommez chaque appareil branché : le nom est enregistré sur cet appareil seulement, jamais envoyé. Sans nom, celui de l’application Meross.</p>
+    ${table(
+      ['Prise', 'Nom'],
+      plugs.map(([key, p]) => [
+        esc(p.name),
+        `<input data-shelly-name="${esc(key)}" value="${esc(prefs.names[key] ?? '')}" placeholder="${esc(p.name)}" maxlength="60" aria-label="Nom de ${esc(p.name)}">`,
+      ]),
+      99,
+    )}`;
+}
+
+/** Names (Shelly and Meross plugs) and roles (Shelly clamps), on this device only. */
 function bindShelly(el: HTMLElement) {
   el.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement | HTMLSelectElement;

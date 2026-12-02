@@ -399,6 +399,34 @@ def trous_reels(f: Fixture) -> None:
     f.drop_days(energy, lambda d: d >= since, room=room)
 
 
+def prises_meross(f: Fixture) -> None:
+    """#702: three made-up Meross plugs (the « Électroménager » usage), written by the collector's own
+    path (collector/meross.py: plug keys hashed, `finished`, `keep`): « Appareil 1 » every day of the
+    last 60, « Appareil 2 » the same days but three days offline ten days ago (absent, never 0),
+    « Appareil 3 » named but without any day. Names, uuids and values are fictitious."""
+    from . import meross
+
+    today = f.today
+    keys = meross.plug_keys(f.store)
+    counts = meross.Counts()
+    plugs = [
+        ("fixture-a", "Appareil 1", lambda i: 900 + 40 * (i % 5)),
+        ("fixture-b", "Appareil 2", lambda i: 400 + 150 * (i % 3)),
+        ("fixture-c", "Appareil 3", None),
+    ]
+    gap = {f.ago(n) for n in (10, 11, 12)}
+    for uuid, name, wh in plugs:
+        key = keys.key(uuid)
+        f.store.put(meross.DOC, "plugs", key, None, {"name": name})
+        if wh is None:
+            continue
+        days = {f.ago(n): float(wh(n)) for n in range(0, 61) if not (key == "m1" and f.ago(n) in gap)}
+        meross.keep(f.store, key, meross.finished(days, today), counts)  # today is not finished: left out
+    keys.save()
+    f.names.append(meross.DOC)
+    f.meta["has_meross"] = True
+
+
 FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "annee-incomplete": annee_incomplete,
     "une-annee": une_annee,
@@ -414,6 +442,7 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "sans-prix": sans_prix,
     "compte-charge": compte_charge,
     "trous-reels": trous_reels,
+    "prises-meross": prises_meross,
 }
 
 

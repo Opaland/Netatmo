@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { breakdown, kwhPerYear, parseDeclared, plugsFrom } from './breakdown';
+import { appliances, breakdown, kwhPerYear, parseDeclared, plugsFrom } from './breakdown';
 
 const days = Array.from({ length: 10 }, (_, i) => `2025-01-${String(i + 1).padStart(2, '0')}`);
 const constant = (v: number) => new Map(days.map((d) => [d, v]));
 
 describe('plugsFrom', () => {
   it('keeps usable plugs, complete days, in kWh, and lists the unusable ones', () => {
-    const { plugs, unusable } = plugsFrom({
+    const { plugs, unusable } = plugsFrom({ shelly: {
       plugs: { p0: { name: 'Frigo', usable: true }, p1: { name: 'Box', usable: false }, p2: { name: 'Vide' } },
       daily: { p0: { '2025-01-01': 1000, '2025-01-02': 900, '2025-01-03': 300 } },
       until: { p0: '2025-01-03' },
-    });
+    } });
     expect(plugs).toHaveLength(1);
     expect([...plugs[0].daily]).toEqual([
       ['2025-01-01', 1],
@@ -19,7 +19,72 @@ describe('plugsFrom', () => {
     expect(unusable).toEqual(['Box']);
   });
   it('accepts no document', () => {
-    expect(plugsFrom(null)).toEqual({ plugs: [], unusable: [] });
+    expect(plugsFrom({})).toEqual({ plugs: [], unusable: [], silent: [] });
+    expect(plugsFrom({ shelly: null, meross: null })).toEqual({ plugs: [], unusable: [], silent: [] });
+  });
+});
+
+// #702: made-up plugs and values only.
+const SHELLY = { plugs: { p0: { name: 'Prise A' } }, daily: { p0: { '2025-01-01': 500, '2025-01-02': 500 } } };
+const MEROSS = {
+  plugs: { m0: { name: 'Appareil 1' }, m1: { name: 'Appareil 2' }, m2: { name: 'Appareil 3' } },
+  // m1 offline on the 2nd (absent, never 0); m2 never reported a day
+  daily: { m0: { '2025-01-01': 1200, '2025-01-02': 800 }, m1: { '2025-01-01': 300 } },
+};
+
+describe('#702 plugsFrom, Shelly and Meross', () => {
+  it('one function for both documents: Meross keys m…, Shelly keys p…, Meross marked', () => {
+    const { plugs, silent } = plugsFrom({ shelly: SHELLY, meross: MEROSS }, { names: { m1: 'Nommé ici' }, roles: {} });
+    expect(silent).toEqual(['Appareil 3']); // named, never a day: said apart, not a 0
+    expect(plugs.map((p) => [p.key, p.name, p.brand ?? 'shelly'])).toEqual([
+      ['p0', 'Prise A', 'shelly'],
+      ['m0', 'Appareil 1', 'meross'],
+      ['m1', 'Nommé ici', 'meross'],
+    ]);
+    expect([...plugs[2].daily]).toEqual([['2025-01-01', 0.3]]); // the missing day stays absent
+  });
+  it('a plug is never counted twice: a key in both documents is taken once (Shelly)', () => {
+    const meross = { plugs: { p0: { name: 'Prise A' }, m0: { name: 'Appareil 1' } }, daily: { p0: { '2025-01-01': 500 }, m0: { '2025-01-01': 1000 } } };
+    const { plugs } = plugsFrom({ shelly: SHELLY, meross }, { names: {}, roles: {} });
+    expect(plugs.map((p) => p.key)).toEqual(['p0', 'm0']);
+    const b = breakdown({ days: ['2025-01-01'], linky: new Map([['2025-01-01', 10]]), heating: new Map(), water: new Map(), plugs, declared: [], talonWatts: null });
+    const measured = b.parts.filter((p) => p.kind === 'plug').reduce((s, p) => s + p.kwh, 0);
+    expect(measured).toBeCloseTo(1.5); // 0.5 (Shelly) + 1 (Meross), the Shelly plug once
+  });
+});
+
+describe('#702 appliances (« Électroménager »)', () => {
+  const { plugs } = plugsFrom({ meross: MEROSS }, { names: {}, roles: {} });
+  it('sums the days measured only; a missing day is absent, never 0, and the total is « incomplet »', () => {
+    const a = appliances(plugs, '2025-01-01', '2025-01-02');
+    expect(a.days).toBe(2);
+    expect(a.kwh).toBeCloseTo(2.3);
+    expect(a.incomplete).toBe(true);
+    expect(a.parts.map((p) => [p.key, p.measured, p.missing])).toEqual([
+      ['m0', 2, []],
+      ['m1', 1, ['2025-01-02']],
+    ]);
+    expect(a.buckets).toEqual([
+      { key: '2025-01-01', kwh: 1.5, missing: 0 },
+      { key: '2025-01-02', kwh: 0.8, missing: 1 },
+    ]);
+  });
+  it('a day no plug measured is a gap (null), not a bar at 0; months sum their days', () => {
+    const a = appliances(plugs, '2025-01-01', '2025-01-03');
+    expect(a.buckets.at(-1)).toEqual({ key: '2025-01-03', kwh: null, missing: 2 });
+    const m = appliances(plugs, '2024-12-30', '2025-01-03', 'month');
+    expect(m.buckets.map((b) => [b.key, b.kwh === null ? null : Math.round(b.kwh * 10) / 10, b.missing])).toEqual([
+      ['2024-12', null, 4],
+      ['2025-01', 2.3, 3],
+    ]);
+  });
+  it('a complete period is not « incomplet »', () => {
+    const a = appliances(plugs.slice(0, 1), '2025-01-01', '2025-01-02');
+    expect(a.incomplete).toBe(false);
+    expect(a.kwh).toBeCloseTo(2);
+  });
+  it('an empty period gives nothing', () => {
+    expect(appliances(plugs, '2025-01-03', '2025-01-01')).toEqual({ days: 0, kwh: 0, parts: [{ key: 'm0', name: 'Appareil 1', kwh: 0, measured: 0, missing: [] }, { key: 'm1', name: 'Appareil 2', kwh: 0, measured: 0, missing: [] }], incomplete: false, buckets: [] });
   });
 });
 
