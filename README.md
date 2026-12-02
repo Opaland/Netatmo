@@ -307,6 +307,16 @@ Netatmo renouvelle le jeton à chaque utilisation : le collecteur garde le nouve
    les données horaires existent) en W, kWh/an et €/an au prix du moment ; la demi-heure la plus
    chargée des 12 derniers mois face à la puissance souscrite ; et la courbe d'un jour au choix.
 
+**Prises connectées Meross** (#701, décisions D106 à D109 du 02/12/2026) : avec les secrets
+`MEROSS_EMAIL` et `MEROSS_PASSWORD` (créés pour le diagnostic Meross, geste G1 de
+[l'étude](docs/etudes/meross-cloud.md)), la collecte de nuit se connecte **une fois** au cloud Meross
+(compte sans double authentification) et garde, chiffrés dans `data/meross.enc.json` avec le nom de
+chaque prise, les kWh de chaque **jour terminé** que le cloud rend (le jour en cours n'est jamais
+écrit, un jour gardé n'est jamais réécrit, une prise hors ligne laisse ses jours absents). Le journal
+public ne dit que des nombres (« 3 prises, 3 en ligne… ») ; un échec Meross ne fait pas échouer la
+collecte. L'affichage dans l'appli vient avec #702. Détails dans
+[docs/api-notes.md](docs/api-notes.md#prises-meross-cloud-meross-701).
+
 **Prises connectées Shelly** (consommation des gros appareils : réfrigérateur, congélateur,
 lave-linge…) :
 1. Dans l'application Shelly : *Paramètres utilisateur* → *Clé d'autorisation cloud* → *Obtenir la
@@ -579,11 +589,11 @@ l'erreur est notée dans l'état des sources et le résumé de la collecte.
 
 Le résumé de chaque collecte donne aussi le **nombre d'appels et leur durée par source**. Chaque
 source a un plafond par collecte : Intuis 300 (3 000 pour la récupération de tout l'historique),
-station Netatmo 400, Linky 200, Open-Meteo 20, Shelly 30, PVGIS 8. Plafond atteint : la collecte s'arrête proprement
+station Netatmo 400, Linky 200, Open-Meteo 20, Shelly 30, Meross 30, PVGIS 8. Plafond atteint : la collecte s'arrête proprement
 pour cette source, garde ce qui a été récupéré et reprend la nuit suivante (une récupération
 d'historique interrompue continue d'elle-même). Pour changer un plafond, ajoutez une **variable**
 (onglet *Variables*, pas *Secrets*) `MAX_CALLS_INTUIS`, `MAX_CALLS_NETATMO`, `MAX_CALLS_LINKY` ou
-`MAX_CALLS_OPEN_METEO` ou `MAX_CALLS_SHELLY` (un nombre entier). Les pièces au pas de 30 minutes ont leur
+`MAX_CALLS_OPEN_METEO`, `MAX_CALLS_SHELLY` ou `MAX_CALLS_MEROSS` (un nombre entier). Les pièces au pas de 30 minutes ont leur
 propre budget dans celui d'Intuis (`MAX_CALLS_INTUIS_30MIN`, 50 par défaut).
 
 ### Jours « estimés »

@@ -62,11 +62,14 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements-lock.txt
+          cache-dependency-path: |
+            requirements-lock.txt
+            requirements-meross.txt
       # S-1.16 #265: locked versions with hashes, and no secret in this step's environment
       # (a compromised package would run here). The collector runs from the checkout, not installed.
+      # #701 (D107 a): meross_iot from its own lock, constrained by the main one, for the Meross source.
       - if: steps.check.outputs.configured == 'true'
-        run: pip install --require-hashes -r requirements-lock.txt
+        run: pip install --require-hashes -r requirements-lock.txt -r requirements-meross.txt
       # S-13.2: encrypted hourly snapshots, kept 3 days as artifacts, never committed.
       # Already counted hours are skipped by the collector, so reading a snapshot twice is harmless.
       # S-1.16 #271: only artifacts of this repository's own « Relevé horaire » runs (schedule or
@@ -136,6 +139,7 @@ jobs:
           MAX_CALLS_LINKY: ${{ vars.MAX_CALLS_LINKY }}
           MAX_CALLS_OPEN_METEO: ${{ vars.MAX_CALLS_OPEN_METEO }}
           MAX_CALLS_SHELLY: ${{ vars.MAX_CALLS_SHELLY }}
+          MAX_CALLS_MEROSS: ${{ vars.MAX_CALLS_MEROSS }}
           # Optional: Netatmo weather station (see README)
           NETATMO_CLIENT_ID: ${{ secrets.NETATMO_CLIENT_ID }}
           NETATMO_CLIENT_SECRET: ${{ secrets.NETATMO_CLIENT_SECRET }}
@@ -146,6 +150,11 @@ jobs:
           # Optional: Shelly smart plugs through the Shelly Cloud (see README)
           SHELLY_AUTH_KEY: ${{ secrets.SHELLY_AUTH_KEY }}
           SHELLY_SERVER: ${{ secrets.SHELLY_SERVER }}
+          # Optional (#701): Meross plugs through the Meross cloud, the finished days of each plug
+          # (D106 a: the main account without double authentication; D109 a: once a night only)
+          MEROSS_EMAIL: ${{ secrets.MEROSS_EMAIL }}
+          MEROSS_PASSWORD: ${{ secrets.MEROSS_PASSWORD }}
+          MEROSS_API_BASE: ${{ vars.MEROSS_API_BASE }}
           # Optional: monthly analysis written by Claude (see README)
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # S-13.5: presence hours per day, opt-in only (see README)

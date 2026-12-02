@@ -97,6 +97,8 @@ RENEW = {
     "linky": "nouvel accord sur conso.boris.sh, puis secret ENEDIS_TOKEN",
     "netatmo": "nouveau refresh token (scope read_station) sur dev.netatmo.com, puis secret NETATMO_REFRESH_TOKEN",
     "shelly": "nouvelle clé dans l'application Shelly (Clé d'autorisation cloud), puis secret SHELLY_AUTH_KEY",
+    "meross": "nouveau mot de passe du compte Meross (sans double authentification, D106), puis secrets "
+    "MEROSS_EMAIL et MEROSS_PASSWORD",
 }
 
 

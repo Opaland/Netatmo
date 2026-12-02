@@ -263,6 +263,7 @@ Plafonds par collecte, réglables par variable de dépôt (transmise par `collec
 | Linky (Conso API) | 200 | `MAX_CALLS_LINKY` |
 | Open-Meteo | 20 | `MAX_CALLS_OPEN_METEO` |
 | Shelly Cloud | 30 | `MAX_CALLS_SHELLY` |
+| Meross (cloud) | 30 (une nuit à trois prises : 9) | `MAX_CALLS_MEROSS` |
 
 Les nouvelles tentatives (429, 5xx) comptent. Plafond atteint : la source s'arrête proprement, ce qui
 a été récupéré est enregistré, et la collecte se termine sans erreur (avertissement dans le journal).
@@ -547,6 +548,54 @@ Document `data/shelly.enc.json` (chiffré, chargé au démarrage de l'appli, pet
   "daily":     {"p0": {"YYYY-MM-DD": 1012.4}},                // Wh par jour local
   "estimated": {"p0": {"YYYY-MM-DD": 1}},
   "until":     {"p0": "YYYY-MM-DD"}                           // jours antérieurs complets
+}
+```
+
+## Prises Meross (cloud Meross, #701)
+
+Source facultative (`collector/meross.py`), lancée par `sync` seulement si les secrets `MEROSS_EMAIL`
+et `MEROSS_PASSWORD` existent (variable facultative `MEROSS_API_BASE` hors d'Europe). Décisions du
+propriétaire du 02/12/2026 ([tableau](bmad/decisions.md)) : D106 a (compte principal sans double
+authentification, nouvelle connexion chaque nuit, aucun jeton gardé), D107 a (`meross_iot`), D108 a
+(document à part, rien ne bouge pour Shelly), D109 a (l'historique par jour seulement, rien dans le
+relevé horaire). Ce que l'API rend a été vu sur le compte réel par le diagnostic du 02/12 (#700,
+run 46862479343) : 3 prises, `ConsumptionX` sur les trois, 4 jours d'historique (prises récentes), le
+jour en cours compris, pas de double authentification.
+
+- **Une nuit** : une connexion (HTTPS), la liste des appareils, puis par prise en ligne
+  `GET Appliance.System.Ability` et, si elle annonce `Appliance.Control.ConsumptionX` (sinon
+  `Consumption`), `GET` de cet espace avec `{"channel": 0}` (par MQTT, port 443) ; la déconnexion
+  dans un `finally`, même sur erreur ou plafond atteint (code 1301 sinon). Appels comptés : connexion,
+  liste et deux par prise (9 pour trois prises ; la déconnexion n'est pas comptée, pour qu'un plafond
+  ne la saute jamais).
+- **Réponse** (`meross_iot/controller/mixins/consumption.py:21-45`) :
+  `{"consumptionx": [{"date": "AAAA-MM-JJ", "time": s, "value": Wh}, …]}`. Lecteur pur
+  `meross.read_history` (fuzz à graine fixe) ; une autre forme lève `FormatError` (chemin du champ,
+  jamais une valeur) une fois toutes les prises lues : la source est en échec, les jours lus des autres
+  prises sont gardés, les autres sources continuent.
+- **Jours gardés** : seulement ceux **avant le jour en cours du foyer** (fuseau d'Intuis). Un jour déjà
+  gardé n'est **jamais réécrit** : si le cloud en rend plus tard une autre valeur, elle est comptée
+  (« dont la valeur a changé dans le cloud ») et laissée. Un jour rendu à 0 Wh n'est pas gardé (le cloud
+  rend 0 pour une prise débranchée ou hors ligne tout le jour, qu'un vrai 0 ne permet pas de distinguer) ;
+  une date rendue deux fois avec deux valeurs non plus. Une prise hors ligne, sans historique ou qui ne
+  répond pas laisse ses jours absents (jamais 0) : ils sont redemandés la nuit suivante, tant que le
+  cloud les garde (environ 30 jours d'après la communauté, H4, à vérifier).
+- **Journal public** : des nombres seulement ; journaux de `meross_iot`, `paho` et `aiohttp` coupés,
+  chaque uuid et nom enregistré dans `redact` dès sa lecture (`collector/meross_cloud.py`, partagé avec
+  le diagnostic). Connexion refusée ou double authentification : jeton refusé (issue « 🔑 Jeton à
+  renouveler »).
+- **Dépendance** : `meross_iot` reste dans son propre verrou, `requirements-meross.txt` (empreintes,
+  contraint par `requirements-lock.txt`), installé sans secret par la collecte et le diagnostic
+  seulement ; ni les tests de la CI ni le relevé horaire ne l'installent.
+
+Document `data/meross.enc.json` (chiffré) :
+
+```jsonc
+{
+  // Empreintes salées des uuid Meross, jamais les uuid ; pseudonymes m0, m1… (p0… est à Shelly)
+  "plug_keys": {"salt": "<hex>", "keys": {"<sha256(sel:uuid)[:16]>": "m0"}},
+  "plugs":     {"m0": {"name": "<nom dans l'application Meross>"}},
+  "daily":     {"m0": {"YYYY-MM-DD": 1012.0}}   // Wh des jours terminés, jamais réécrits
 }
 ```
 

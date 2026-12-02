@@ -133,6 +133,11 @@ describe('encrypted backup bundle (S-1.15)', () => {
     expect(names.some((n) => n.includes('netatmo-token'))).toBe(false);
   });
 
+  it('saves the Meross plugs once the collection wrote some (#701), and asks for nothing before', () => {
+    expect(backupNames(meta)).not.toContain('meross.enc.json');
+    expect(backupNames({ ...meta, has_meross: true } as unknown as Meta)).toContain('meross.enc.json');
+  });
+
   it('copies envelopes as served, skips absent files and never holds plaintext', async () => {
     const env = vector as Record<string, unknown>;
     const served: Record<string, unknown> = { 'keyinfo.json': { salt: env.salt, iter: env.iter }, 'netatmo-token.enc.json': env };
