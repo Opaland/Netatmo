@@ -39,7 +39,8 @@ class Settings:
     enedis_prm: str = ""
     shelly_auth_key: str = ""
     shelly_server: str = ""
-    # #700: the Meross account, read only by `meross-diagnostic` (secrets of its one workflow step)
+    # #700, #701: the Meross account, read by `meross-diagnostic` and by the Meross source of `sync`
+    # (secrets of the one step of each workflow that runs them)
     meross_email: str = ""
     meross_password: str = ""
     meross_api_base: str = ""

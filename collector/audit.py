@@ -18,7 +18,7 @@ its own (AGENTS.md §5).
 
 Every series is found by walking the documents: any object whose keys are dates ("YYYY-MM",
 "YYYY-MM-DD", "YYYY-MM-DDTHH", "YYYY-MM-DDTHH:MM") is a dated series, whatever the source (Intuis
-day, hour, half hour, tariffs, temperatures; Linky; station; weather; Shelly; Home Assistant;
+day, hour, half hour, tariffs, temperatures; Linky; station; weather; Shelly; Meross; Home Assistant;
 shutters; devices). The dates and overlap checks:
 - `cle-invalide`: a key that is not a date of its series' form, or an impossible date (30 February);
 - `doublon-horodatage`: two keys for the same moment written differently ("2024-1-5" and
@@ -38,7 +38,7 @@ shutters; devices). The dates and overlap checks:
   `marque-sans-valeur`: a day flagged estimated with no value;
 - `tarifs-additionnes`: a day whose energy is twice the sum of its tariffs (two measure families
   added) or below it (impossible: the day keeps the largest family, collector/sync.py);
-- `deux-sources`: a plug (Shelly) or a Home Assistant energy sensor that measures the same energy
+- `deux-sources`: a plug (Shelly, Meross) or a Home Assistant energy sensor that measures the same energy
   as an Intuis room, day after day: the app counts it in « autres usages » on top of the room.
 
 The values checks:
@@ -271,6 +271,7 @@ SERIES_LABEL: dict[tuple[str, str], str] = {
     ("station", "daily"): "station, relevé du jour",
     ("weather", "outdoor"): "météo extérieure du jour",
     ("shelly", "daily"): "prise connectée, énergie du jour",
+    ("meross", "daily"): "prise Meross, énergie du jour",
     ("ha", "daily"): "Home Assistant, relevé du jour",
     ("volets", "days"): "volets, relevé du jour",
     ("roomstate", "seen"): "relevé horaire de l'état des pièces",
@@ -289,7 +290,12 @@ SERIES_UNIT: dict[tuple[str, str], str] = {
     ("linky", "index"): "Wh",
     ("weather", "outdoor"): "°C",
     ("shelly", "daily"): "Wh",
+    ("meross", "daily"): "Wh",
 }
+# #701: the documents of plugs, one daily series per plug ({"daily": {key: {day: Wh}}, "plugs": {key:
+# {"name"}}}), read alike by every check that reads plugs. Shelly flags « estimated » days; Meross
+# keeps only the days its cloud reports, none estimated.
+PLUG_DOCS = ("shelly", "meross")
 UNIT_OF_LABEL = {SERIES_LABEL[k]: u for k, u in SERIES_UNIT.items()}
 YEAR_DOC = re.compile(r"^(\d{4})(\..+)?$")
 
@@ -816,10 +822,12 @@ class Audit:
             if self.kinds.get(rid) != "ignore"
         }
         others: list[tuple[str, str, str, dict[str, float]]] = []
-        shelly, ha = self.docs.get("shelly", {}), self.docs.get("ha", {})
-        for key, days in (shelly.get("daily") or {}).items():
-            name = _name(shelly.get("plugs"), key, "la prise")
-            others.append(("shelly", name, key, {d: float(v) for d, v in days.items() if _num(v) is not None}))
+        ha = self.docs.get("ha", {})
+        for plug_doc in PLUG_DOCS:
+            plugs = self.docs.get(plug_doc, {})
+            for key, days in (plugs.get("daily") or {}).items():
+                name = _name(plugs.get("plugs"), key, "la prise")
+                others.append((plug_doc, name, key, {d: float(v) for d, v in days.items() if _num(v) is not None}))
         for key, days in (ha.get("daily") or {}).items():
             kwh = {
                 d: 1000 * float(v["kwh"])
@@ -911,7 +919,7 @@ class Audit:
                 sections = [("daily", SUSPECT_WH)]
             elif m and m.group(2) in (".hourly", ".linky30"):
                 sections = [("hourly" if m.group(2) == ".hourly" else "curve", None)]
-            elif name in ("linky", "shelly"):
+            elif name == "linky" or name in PLUG_DOCS:
                 sections = [("daily", None)]
             for section, cap in sections:
                 for s in series_of(name, {section: doc.get(section) or {}}):
@@ -993,7 +1001,6 @@ class Audit:
         tenth gives equal days by chance; a frozen sensor is frozen within the day too. Without half
         hours on those days (before they were collected), the days are compared as before."""
         flags = self._year_section("estimated")
-        plug_flags = self.docs.get("shelly", {}).get("estimated") or {}
         moving_temps = self._moving_temperatures()
         never: Callable[[str], bool] = lambda _d: False  # noqa: E731
         Candidate = tuple[
@@ -1038,18 +1045,20 @@ class Audit:
                 never,
             )
         )
-        for key, days in (self.docs.get("shelly", {}).get("daily") or {}).items():
-            candidates.append(
-                (
-                    SERIES_LABEL[("shelly", "daily")],
-                    key,
-                    days,
-                    set(plug_flags.get(key, {})),
-                    lambda _d: "shelly",
-                    True,
-                    never,
+        for plug_doc in PLUG_DOCS:
+            plug_flags = self.docs.get(plug_doc, {}).get("estimated") or {}
+            for key, days in (self.docs.get(plug_doc, {}).get("daily") or {}).items():
+                candidates.append(
+                    (
+                        SERIES_LABEL[(plug_doc, "daily")],
+                        key,
+                        days,
+                        set(plug_flags.get(key, {})),
+                        lambda _d, plug_doc=plug_doc: plug_doc,
+                        True,
+                        never,
+                    )
                 )
-            )
         for label, room, values, skip, doc, energy, moving in candidates:
             run: list[str] = []
 
@@ -1217,9 +1226,10 @@ class Audit:
             out.append((SERIES_LABEL[("", "daily")], rid, vals, lambda d: d[:4]))
         linky = {d: float(v) for d, v in (self.docs.get("linky", {}).get("daily") or {}).items() if _num(v) is not None}
         out.append((SERIES_LABEL[("linky", "daily")], None, linky, lambda _d: "linky"))
-        for key, days in (self.docs.get("shelly", {}).get("daily") or {}).items():
-            vals = {d: float(v) for d, v in days.items() if _num(v) is not None}
-            out.append((SERIES_LABEL[("shelly", "daily")], key, vals, lambda _d: "shelly"))
+        for plug_doc in PLUG_DOCS:
+            for key, days in (self.docs.get(plug_doc, {}).get("daily") or {}).items():
+                vals = {d: float(v) for d, v in days.items() if _num(v) is not None}
+                out.append((SERIES_LABEL[(plug_doc, "daily")], key, vals, lambda _d, plug_doc=plug_doc: plug_doc))
         return out
 
     # ------------------------------------------------------- outputs

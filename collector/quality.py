@@ -16,6 +16,8 @@ Per month:
 - Linky 30 min, rooms 30 min, hourly snapshots: % of the half hours (hours) present between the
   first and the last day of the series (per room for the rooms);
 - station: days per module key (m0, m1…), out of the days since the module's first day;
+- Meross plugs (#701): per year, days kept per plug key (m0, m1…), out of the days between the plug's
+  first and last day (a gap the cloud no longer keeps stays a gap);
 - cross-check with Linky (whole-home meter, Intuis is a part of it): days where the Intuis real
   values already exceed Linky (impossible), days where Linky has a value and Intuis none.
 Per year: the longest gap of each series and the month it starts in.
@@ -214,6 +216,7 @@ class Report:
         self.room30_got, self.room30_expected = self._room30()
         self.seen_got, self.seen_expected = self._snapshots()
         self.station, self.station_expected = self._station()
+        self.meross = self._plug_days("meross")
         self.impossible, self.linky_only = self._cross()
 
     # ----------------------------------------------------------- per source
@@ -273,6 +276,23 @@ class Report:
                 expected.setdefault(m, {})[key] = n
         return got, expected
 
+    def _plug_days(self, doc: str) -> dict[int, dict[str, tuple[int, int]]]:
+        """{year: {plug key: (days kept, days between the plug's first and last day)}}."""
+        out: dict[int, dict[str, tuple[int, int]]] = {}
+        daily = self.store.doc(doc).get("daily", {}) or {}
+        for i, (raw_key, days) in enumerate(sorted(daily.items())):
+            valid = sorted(d for d in days if isinstance(d, str) and len(d) == 10)
+            if not valid:
+                continue
+            key = raw_key if re.fullmatch(r"[mp]\d{1,3}(c\d{1,2})?", str(raw_key)) else f"autre{i}"  # never an id
+            span: dict[int, int] = {}
+            for d in _days(_day(valid[0]), _day(valid[-1])):
+                span[d.year] = span.get(d.year, 0) + 1
+            for year, expected in span.items():
+                got = sum(1 for d in valid if d.startswith(f"{year}-"))
+                out.setdefault(year, {})[key] = (got, expected)
+        return out
+
     def _cross(self) -> tuple[dict[str, int], dict[str, int]]:
         impossible: dict[str, int] = {}
         linky_only: dict[str, int] = {}
@@ -331,7 +351,7 @@ class Report:
             "arrêtée volontairement, ⚙ Mon logement) n'est pas un manque. Même règle que l'écran État des données.",
             f"Pièces arrêtées volontairement : {len(self.stopped)}.",
         ]
-        if not self.months():
+        if not self.months() and not self.meross:
             out.append("Archive vide : aucune donnée à évaluer.")
             return out
         header = (
@@ -339,7 +359,7 @@ class Report:
             f" {'Linky 30':>8} {'pièces 30':>9} {'relevé h':>8} {'I>L/L-I':>8}  station"
         )
         gaps = self.gaps()
-        for year in sorted({int(m[:4]) for m in self.months()}):
+        for year in sorted({int(m[:4]) for m in self.months()} | set(self.meross)):
             out += ["", f"== {year} ==", header]
             for m in (x for x in self.months() if x.startswith(f"{year}-")):
                 out.append(self._row(m, modules))
@@ -347,6 +367,12 @@ class Report:
             for label, per_year in gaps.items():
                 n, start = per_year.get(year, (0, ""))
                 out.append(f"  plus long trou ({label}) : " + (f"{n} j, à partir de {start}" if n else "aucun"))
+            plugs = self.meross.get(year)
+            if plugs:
+                kept = ", ".join(
+                    f"{k} {got}/{exp}" for k, (got, exp) in sorted(plugs.items(), key=lambda kv: _module_order(kv[0]))
+                )
+                out.append(f"  prises Meross (jours gardés / jours entre le premier et le dernier) : {kept}")
         return out
 
     def _row(self, m: str, modules: list[str]) -> str:

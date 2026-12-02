@@ -395,6 +395,28 @@ def _shelly(s: Settings, store: Store, tz: str, sources: Sources) -> None:
         _warn(redact.safe_message(err))
 
 
+def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
+    """#701: the finished days of each Meross plug, one login per collection. Never fatal: any failure
+    is the source's error in the state of the sources, and the collection goes on. Returns the row of
+    the job summary (counts, or the safe message of the failure)."""
+    from . import meross
+
+    sources.credential("meross", f"{s.meross_email}\n{s.meross_password}")
+    try:
+        counts = meross.collect(store, s.meross_email, s.meross_password, tz, s.meross_api_base)
+    except (meross.MerossError, FormatError, CallCapReached) as err:
+        sources.error("meross", err)
+        _warn(redact.safe_message(err))
+        return f"| Prises Meross | échec : {redact.safe_message(err)} |"
+    except Exception as err:  # noqa: BLE001 - the library may raise anything: never lose the night
+        sources.failed("meross", f"erreur {type(err).__name__}")
+        _warn(f"Prises Meross non lues ({type(err).__name__})")
+        return f"| Prises Meross | échec : erreur {type(err).__name__} |"
+    note = meross.note(counts)
+    sources.ok("meross", note)
+    return f"| Prises Meross | {note} |"
+
+
 def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> None:
     s.require("passphrase")
     store = Store(s.data_dir, s.passphrase)
@@ -428,11 +450,14 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         _linky(s, store, home.timezone, sources)
     if s.shelly_auth_key and s.shelly_server:
         _shelly(s, store, home.timezone, sources)
+    meross_rows = []
+    if s.meross_email and s.meross_password:
+        meross_rows.append(_meross(s, store, home.timezone, sources))
     catch_up, catch_up_doc = _catch_up(s, store, syncer, kept) if _flag("RATTRAPAGE") else ([], None)
     _solar(store, sources)
     rs_rows = _room_states(s, store, syncer, sources)
     dev_rows, dev_alerts = _devices(store, syncer, sources)
-    rs_rows += dev_rows
+    rs_rows += dev_rows + meross_rows
     station_note = sources.state.get("netatmo", {}).get("note") if s.netatmo_refresh_token else None
     if station_note and "pile" in station_note:
         dev_alerts.append(f"Station Netatmo : {station_note}")
@@ -447,6 +472,8 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         extra["has_linky"] = True
     if store.doc("shelly").get("daily"):
         extra["has_shelly"] = True
+    if store.doc("meross").get("daily"):
+        extra["has_meross"] = True  # #701: the app reads meross.enc.json only when it has days
     if store.doc("ha").get("daily"):
         extra["has_ha"] = True
     if store.doc("station").get("daily"):

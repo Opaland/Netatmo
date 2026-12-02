@@ -362,17 +362,20 @@ def test_the_meross_secrets_are_registered_with_the_others():
 
 
 # ---------------------------------------------------------------- the dependency and the workflow
-def test_meross_iot_stays_out_of_the_collection():
-    """D107 is open: the library is an optional lock of the diagnostic, imported by one module."""
+def test_meross_iot_is_a_lock_of_its_own_imported_by_one_adapter():
+    """D107 a (02/12): the library, in its own hashed lock (not in the main one, so the CI tests and
+    the hourly snapshot never install it), imported by one module only, installed by the two
+    workflows that need it: the diagnostic and the nightly collection (#701)."""
     pyproject = (ROOT / "pyproject.toml").read_text()
     assert "meross" not in pyproject.lower()
     assert "meross" not in (ROOT / "requirements-lock.txt").read_text().lower()
     importers = [p.name for p in (ROOT / "collector").glob("*.py") if "import meross_iot" in p.read_text()
                  or "from meross_iot" in p.read_text()]  # fmt: skip
-    assert importers == ["meross_diag.py"]
-    for wf in (ROOT / ".github" / "workflows").glob("*.yml"):
-        if "requirements-meross" in wf.read_text():
-            assert wf.name == "diagnostic.yml", wf.name
+    assert importers == ["meross_cloud.py"]
+    users = sorted(
+        wf.name for wf in (ROOT / ".github" / "workflows").glob("*.yml") if "requirements-meross" in wf.read_text()
+    )
+    assert users == ["collect.yml", "diagnostic.yml"]
 
 
 def _pins(path: Path) -> dict[str, str]:

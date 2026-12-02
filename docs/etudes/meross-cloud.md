@@ -159,11 +159,12 @@ demande à chaque appareil en ligne ses capacités puis, s'il annonce `Consumpti
 son historique quotidien, et se **déconnecte** dans un `finally`, même sur erreur. Elle n'écrit rien
 dans `data/` et ne demande pas `DATA_PASSPHRASE`.
 
-- **La bibliothèque** `meross_iot` 0.4.10.4 n'est **pas** une dépendance de la collecte : elle vit
-  dans un verrou à part, `requirements-meross.txt` (23 paquets, dont 18 absents du verrou de la collecte ; empreintes vérifiées, mêmes versions
-  que `requirements-lock.txt` pour les paquets communs ; un test le vérifie), installé seulement par
-  le job `meross` du workflow **Diagnostic**, sur une machine à part, dans une étape sans secret
-  (#265). **D107** reste ouverte et peut remplacer ce fichier.
+- **La bibliothèque** `meross_iot` 0.4.10.4 vit dans un verrou à part, `requirements-meross.txt`
+  (23 paquets, dont 18 absents du verrou principal ; empreintes vérifiées, mêmes versions que
+  `requirements-lock.txt` pour les paquets communs ; un test le vérifie), installé dans une étape sans
+  secret (#265) par le job `meross` du workflow **Diagnostic** et, depuis #701 (**D107 a**, 02/12/2026),
+  par la **collecte de nuit**. Deux verrous plutôt qu'un : les tests de la CI et le relevé horaire
+  n'installent pas ces 18 paquets.
 - **Le journal** ne contient que des codes et des comptes : résultat de la connexion, nombre
   d'appareils et d'appareils en ligne, un pseudonyme par appareil (`m0`, `m1`…), oui ou non pour
   `ConsumptionX`, `Consumption` et `Electricity`, le nombre de jours d'historique et leur place par
