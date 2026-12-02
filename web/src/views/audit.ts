@@ -8,10 +8,12 @@ import { dayShort, plural } from '../glossary';
 import { loadNote, saveNote } from '../local-store';
 import { html } from '../trusted';
 import { esc } from '../ui';
+import { loadMeross } from '../data';
 
 const NOTE = 'audit-donnees';
 let memory: AuditReport | null = null; // could not be sealed (private browsing…): until locking
 let message: { ok: boolean; text: string } | null = null;
+let merossNames = new Map<string, string>(); // #702: read with the report (keys m0… are also those of station modules)
 onLock(() => {
   memory = null;
   message = null;
@@ -19,13 +21,15 @@ onLock(() => {
 
 const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
-/** Names of the rooms, station modules and plugs of this dataset, by the key the report uses. */
+/** Names of the rooms, station modules and plugs of this dataset, by the key the report uses
+ * (#702: a Meross plug under « meross:m0 », its station module namesake keeps « m0 »). */
 function names(): Map<string, string> {
   const d = ds!;
   const out = new Map<string, string>();
   for (const r of d.meta.rooms) out.set(r.id, r.name);
   for (const [k, m] of Object.entries(d.station?.modules ?? {})) out.set(k, m.name);
   for (const [k, p] of Object.entries(d.shelly?.plugs ?? {})) out.set(k, p.name);
+  for (const [k, n] of merossNames) out.set(`meross:${k}`, n);
   return out;
 }
 
@@ -33,6 +37,8 @@ export async function mountAudit(el: HTMLElement | null): Promise<void> {
   if (!el || !ds) return;
   const d = ds;
   const stored = memory ?? (await loadNote<AuditReport | null>(NOTE, d.source, d.key, parseAuditReport, null));
+  const meross = await loadMeross(d).catch(() => null);
+  merossNames = new Map(Object.entries(meross?.plugs ?? {}).map(([k, p]) => [k, p.name]));
   if (ds !== d || !el.isConnected) return;
   draw(el, stored);
 }
@@ -113,7 +119,7 @@ function checkHtml(r: AuditReport, c: AuditCheck, who: Map<string, string>): str
 
 function findingHtml(f: AuditFinding, who: Map<string, string>): string {
   const when = f.day ? dayShort(f.day, true) : f.at ? f.at : 'sans date';
-  const name = f.room ? (who.get(f.room) ?? f.room) : '';
+  const name = f.room ? (who.get(f.doc === 'meross' ? `meross:${f.room}` : f.room) ?? f.room) : '';
   const said = findingValues(f);
   const values = said ? ` ${said}` : '';
   return `<li><p><strong>${esc(when)}</strong>${name ? `, ${esc(name)}` : ''} · ${esc(f.series)}${f.doc ? ` (${esc(f.doc)}.enc.json)` : ''}</p><p>${esc(cap(f.text))}.${esc(values)}</p></li>`;

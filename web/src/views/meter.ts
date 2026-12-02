@@ -86,6 +86,8 @@ function renderMain(view: HTMLElement, title: string, r: HomeRange) {
   drawPower(r);
   const veille = view.querySelector<HTMLElement>('a[href="#compteur-veille"] .s');
   if (veille && hasCurve()) void lazyCard(() => import('./linky'), (m) => veille.isConnected && m.standbyRow(veille, r), { zone: null, what: 'Veille' });
+  const appl = view.querySelector<HTMLElement>('a[href="#compteur-electromenager"] .s');
+  if (appl) void lazyCard(() => import('./appliances'), (m) => appl.isConnected && m.applianceRow(appl, r), { zone: null, what: 'Électroménager' });
 }
 
 const gran = (r: HomeRange): 'day' | 'month' => (r.period === 'month' ? 'day' : 'month');
@@ -201,6 +203,8 @@ function rows(r: HomeRange): string {
       { title: 'Journée type', sub: hasCurve() ? 'courbe par demi-heure, semaine et week-end' : 'radiateurs et chauffe-eau, heure par heure', href: '#compteur-journee' },
       ...(hasCurve() ? [{ title: 'Veille', sub: 'ce que le logement consomme en permanence', href: '#compteur-veille' }] : []),
       { title: 'Autres usages en détail', sub: 'prises mesurées, appareils saisis, veille', href: '#compteur-autres' },
+      // #702 (D105 b): the Meross plugs, summed, with the detail by appliance; absent without them
+      ...(ds!.meta.has_meross ? [{ title: 'Électroménager', sub: 'prises Meross, appareil par appareil', href: '#compteur-electromenager' }] : []),
       ...(hasTariffs() ? [{ title: 'Heures pleines / creuses', sub: hp ? `${nf0.format(hp.pct)} % en heures creuses` : 'radiateurs et chauffe-eau', href: '#compteur-heures-creuses' }] : []),
     ],
     'Détails du compteur',
@@ -247,6 +251,10 @@ function renderDetail(zone: HTMLElement, sub: MeterPage, r: HomeRange) {
       );
       return;
     }
+    case 'electromenager':
+      zone.innerHTML = html(`<section class="card" id="appl-card" aria-busy="true">${waiting()}</section>`);
+      void lazyCard(() => import('./appliances'), (m) => zone.isConnected && m.renderAppliances(zone, r), { zone, what: 'Électroménager' });
+      return;
     case 'heures-creuses':
       zone.innerHTML = html(offPeakCard(r));
       drawOffPeak(r);

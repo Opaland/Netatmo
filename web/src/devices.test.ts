@@ -146,7 +146,7 @@ describe('Shelly channels (#279)', () => {
       },
       daily: { p0: { '2025-01-01': 1000 }, p1: { '2025-01-01': 9999 }, p1c0: { '2025-01-01': 3000 }, p1c1: { '2025-01-01': 2000 } },
     };
-    const { plugs } = plugsFrom(shelly, { names: { p1c1: 'Four' }, roles: { p1c0: 'water' } });
+    const { plugs } = plugsFrom({ shelly }, { names: { p1c1: 'Four' }, roles: { p1c0: 'water' } });
     expect(plugs.map((p) => [p.key, p.name])).toEqual([
       ['p0', 'Frigo'],
       ['p1c1', 'Four'],

@@ -11,7 +11,7 @@ import { list, countedNote } from '../components';
 import { openLocal } from '../crypto';
 import { writeSealed } from '../local-store';
 import { type Curve, lastCurveDay, measuredWattsCached, talon } from '../curve';
-import { type Dataset, loadCurve, loadHourly } from '../data';
+import { type Dataset, loadCurve, loadHourly, loadMeross } from '../data';
 import { memo } from '../memo';
 import { readPref } from '../money';
 import { html } from '../trusted';
@@ -26,6 +26,7 @@ const doc = datasetDoc((d) =>
     curveYears() ? loadCurve(d) : Promise.resolve(new Map<string, number>()),
     // #251: only the hourly years the tab's periods reach (12 months), not the whole history.
     d.linky.size ? loadHourly(d, addDays(minusYears(d.meta.last_day ?? lastDay()), 1)).catch(() => null) : Promise.resolve(null),
+    loadMeross(d).catch(() => null), // #702: the Meross plugs (null without has_meross; unreadable: said on the Électroménager page, not here)
   ]),
 );
 // Set from `doc` at each render; `declared` also by the form (until the dataset changes).
@@ -103,13 +104,14 @@ export function renderBreakdownCard(card: HTMLElement, r: { from: string; to: st
     return;
   }
   [declared, curve, hourly] = [declared ?? v[0], v[1], v[2]];
+  const meross = v[3];
   const days = cardDays(r.from, r.to);
   if (days.length < 7) {
     card.hidden = false;
     card.innerHTML = html`<div class="card-head"><h2>Ce qui compose les autres usages</h2></div><p class="hint muted">Moins de 7 jours relevés par le compteur sur la période : choisissez une période plus longue.</p>`;
     return;
   }
-  const { plugs, unusable } = memo(ds, 'plugs', () => plugsFrom(ds!.shelly));
+  const { plugs, unusable } = memo(ds, 'plugs', () => plugsFrom({ shelly: ds!.shelly, meross }));
   const b = breakdown({
     days,
     linky: ds.linky,
@@ -126,6 +128,7 @@ export function renderBreakdownCard(card: HTMLElement, r: { from: string; to: st
     <div id="bd-parts">${partsList(b)}</div>
     ${tableToggle(partsTable(b))}
     ${notes(b, unusable, plugs.length > 0)}
+    ${meross ? '<p class="hint muted">Les prises Meross forment l’usage « Électroménager » : total et détail par appareil dans <a class="link" href="#compteur-electromenager">Électroménager</a>.</p>' : ''}
     <h3>Postes saisis <small class="muted">gardés sur cet appareil, chiffrés</small></h3>
     ${declaredList()}
     <form id="bd-form" class="inline-form" novalidate>
@@ -170,6 +173,8 @@ function counted(b: Breakdown, hasPlugs: boolean): string {
   );
 }
 
+/** #702: who measured a plug's part (Meross: the « Électroménager » usage, D105 b). */
+const plugLabel = (p: Part) => (p.brand === 'meross' ? 'électroménager, mesuré (prise Meross)' : KIND_LABEL.plug);
 const KIND_LABEL = { plug: 'mesuré (prise Shelly)', declared: 'saisi', talon: 'nuits, hors appareils permanents', unexplained: 'différence' };
 
 /**
@@ -189,7 +194,7 @@ function partsTable(b: Breakdown): string {
   const price = avgPrice();
   const rows = b.parts.map((p) => [
     `${esc(p.name)}${p.kind === 'plug' && p.measuredDays! < b.days.length ? ` <small class="muted">(${p.measuredDays} j mesurés)</small>` : ''}`,
-    `${KIND_LABEL[p.kind]}${p.permanent && p.kind !== 'talon' ? ', permanent' : ''}`,
+    `${p.kind === 'plug' ? plugLabel(p) : KIND_LABEL[p.kind]}${p.permanent && p.kind !== 'talon' ? ', permanent' : ''}`,
     kwh(p.kwh),
     `${nf0.format(p.watts)} W`,
     b.rest ? `${nf0.format((p.kwh / b.rest) * 100)} %` : '—',
@@ -245,7 +250,7 @@ function partsList(b: Breakdown): string {
   return list(
     b.parts.map((p) => ({
       title: p.name,
-      sub: p.kind === 'talon' ? talonSub(b, p) : `${KIND_LABEL[p.kind]} · ≈ ${nf0.format(p.watts)} W`,
+      sub: p.kind === 'talon' ? talonSub(b, p) : `${p.kind === 'plug' ? plugLabel(p) : KIND_LABEL[p.kind]} · ≈ ${nf0.format(p.watts)} W`,
       value: kwh(p.kwh),
       color: COLOR[p.kind],
       share: b.rest ? Math.min(100, (p.kwh / b.rest) * 100) : 0,

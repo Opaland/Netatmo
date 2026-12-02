@@ -74,3 +74,11 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert meta["trous-reels"]["stopped_rooms"] == [
         {"room": "r-cuisine", "from": "2025-06-16", "reason": "retires", "label": ""}
     ]
+    # #702: made-up Meross plugs, flag set, the current day left out, a gap never written as 0
+    s = store("prises-meross")
+    assert meta["prises-meross"]["has_meross"] is True
+    assert not any(m.get("has_meross") for n, m in meta.items() if n != "prises-meross")
+    daily = s.doc("meross")["daily"]
+    assert sorted(s.doc("meross")["plugs"]) == ["m0", "m1", "m2"] and "m2" not in daily
+    assert today.isoformat() not in daily["m0"] and len(daily["m0"]) == 60
+    assert (today - timedelta(days=11)).isoformat() not in daily["m1"] and all(v > 0 for v in daily["m1"].values())
