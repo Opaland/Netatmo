@@ -39,6 +39,20 @@ describe('router (#308)', () => {
     for (const k of ['#historique-jours-2026-02-31', '#historique-jours-2026-13-01', '#historique-jours-2026-12-2', '#historique-froid-2026-12-02']) expect(parseRoute(k), k).toBeNull();
   });
 
+  it('#771: « Ma journée » has its own address, a real day only, under the Compteur tab', () => {
+    const r = parseRoute('#journee-2026-12-01');
+    expect(r).toEqual({ page: 'journee', day: '2026-12-01' });
+    expect(routeKey(r!)).toBe('journee-2026-12-01');
+    expect(parseRoute('#journee')).toEqual({ page: 'journee' });
+    expect(routeKey({ page: 'journee' })).toBe('journee');
+    expect(tabOf(r!)).toBe('compteur');
+    expect(parentOf(r!)).toBe('compteur-journee');
+    expect(titleOf(r!)).toBe('Ma journée');
+    expect(allowed(r!, true)).toEqual({ page: 'outils' });
+    for (const k of ['#journee-2026-02-31', '#journee-2026-02-29', '#journee-2026-13-01', '#journee-2026-12-1', '#journee-', '#journee-constructor', '#journee-2026-12-01-x']) expect(parseRoute(k), k).toBeNull();
+    expect(parseRoute('#journee-2024-02-29')).toEqual({ page: 'journee', day: '2024-02-29' });
+  });
+
   it('a room id is encoded in its address', () => {
     const r = { page: 'piece' as const, room: 'Chambre 1/é' };
     expect(parseRoute(routeKey(r))).toEqual(r);
