@@ -15,8 +15,10 @@ import { type Coverage, coverage, coveredText, standbyYear } from '../meter';
 import { periodAt } from '../offers';
 import { term } from '../plain';
 import { countedNote, countedInner, loadingText, seg, statusLine } from '../components';
+import { track } from '../ready';
+import { DAY_PAGE_TITLE } from '../router';
 import { html } from '../trusted';
-import { activeRooms, catColor, contracts, esc, flatPriceAt, fmtEur, longDate, measureColor, nf0 } from '../ui';
+import { UNMEASURED_CELL, activeRooms, catColor, contracts, esc, flatPriceAt, fmtEur, longDate, measureColor, nf0, table, tableToggle } from '../ui';
 
 export interface Range {
   from: string;
@@ -157,6 +159,7 @@ export function renderTypical(zone: HTMLElement, r: Range) {
     </div>
     <div class="chart" id="curve-day-chart" role="img" aria-label="Courbe de charge du jour choisi"></div>
     <p class="hint" id="curve-day-total"></p>
+    <p class="card-foot"><a class="link" id="curve-day-link" href="#journee-${pickedDay}">${DAY_PAGE_TITLE} : ce jour radiateur par radiateur, chauffe-eau et prises</a></p>
   </section>`;
   zone.querySelectorAll<HTMLButtonElement>('[data-curve-group]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -169,23 +172,29 @@ export function renderTypical(zone: HTMLElement, r: Range) {
     const day = (e.target as HTMLInputElement).value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
     pickedDay = day;
-    if (v.hourly && day < v.since) {
-      // an older day than the loaded hourly years: load from that year, then redraw
-      const d = ds!;
-      void loadHourly(d, day).then(
-        (h) => {
-          if (ds !== d) return; // #247: another dataset since
-          wider = { hourly: h, since: `${day.slice(0, 4)}-01-01` };
-          if (zone.isConnected) drawDay(zone, { ...v, hourly: h, since: wider.since });
-        },
-        () => {}, // that day is drawn without the radiators, as before the load
-      );
-    }
+    widen(v, day, (w) => zone.isConnected && drawDay(zone, w));
     drawDay(zone, v);
   });
   drawTypical(v, cov);
   drawPeak(c, cov);
   drawDay(zone, v);
+}
+
+/**
+ * A day older than the hourly years loaded: load from that year, then `redraw` with them (#771:
+ * « Ma journée » too). On failure the day stays drawn without the radiators, as before the load.
+ */
+function widen(v: Loaded, day: string, redraw: (v: Loaded) => unknown) {
+  if (!v.hourly || day >= v.since) return;
+  const d = ds!;
+  void track(loadHourly(d, day)).then(
+    (h) => {
+      if (ds !== d) return; // #247: another dataset since
+      wider = { hourly: h, since: `${day.slice(0, 4)}-01-01` };
+      redraw({ ...v, hourly: h, since: wider.since });
+    },
+    () => {},
+  );
 }
 
 function parts(heat: number[] | null, water: number[] | null, total: (number | null)[]) {
@@ -244,32 +253,86 @@ function drawPeak(c: Curve, cov: Coverage) {
   }. Une moyenne sur 30 minutes lisse les appels brefs (four, bouilloire) : pour la puissance souscrite, la « Puissance maximale » du Compteur reste la référence.`;
 }
 
-function drawDay(zone: HTMLElement, v: Loaded) {
-  const el = zone.querySelector<HTMLElement>('#curve-day-chart');
-  if (!el || !pickedDay) return;
-  const { labels, values } = dayCurve(v.curve, tz(), pickedDay);
-  const dayset = new Set([pickedDay]);
-  const g = new Date(`${pickedDay}T00:00:00Z`).getUTCDay() % 6 === 0 ? 'weekend' : 'weekday';
+/** The curve of one day split as « Journée type » splits it (`parts`), drawn in `el`. */
+function paintDay(el: HTMLElement, v: Loaded, day: string) {
+  const { labels, values } = dayCurve(v.curve, tz(), day);
+  const dayset = new Set([day]);
+  const g = new Date(`${day}T00:00:00Z`).getUTCDay() % 6 === 0 ? 'weekend' : 'weekday';
   const heatRooms = rooms('heating');
   const waterRooms = rooms('water_heater');
   const heat = v.hourly && heatRooms.size ? typicalHourlyCached(v.hourly, heatRooms, tz(), dayset)[g] : null;
   const water = v.hourly && waterRooms.size ? typicalHourlyCached(v.hourly, waterRooms, tz(), dayset)[g] : null;
   const any = values.some((x) => x !== null);
+  const areas = any && (heat || water) ? parts(heat, water, values) : [];
+  const total = values.map(round);
   areaChart(el, {
     labels,
-    areas: any && (heat || water) ? parts(heat, water, values) : [],
-    lines: [{ name: 'Tout le logement', color: measureColor(), data: values.map(round) }],
+    areas,
+    lines: [{ name: 'Tout le logement', color: measureColor(), data: total }],
     unit: 'W',
     zoom: true,
   });
   const vals = values.map((x, i) => [x, i] as const).filter(([x]) => x !== null) as [number, number][];
   const [maxW, maxI] = vals.length ? vals.reduce((a, b) => (b[0] > a[0] ? b : a)) : [0, 0];
-  const note = dayNote(curveVsDay(v.curve, tz(), pickedDay, ds!.linky.get(pickedDay)));
   el.setAttribute(
     'aria-label',
-    vals.length ? `Courbe de charge du ${longDate(pickedDay)} : maximum ${kw(maxW)} à ${labels[maxI]}.` : `Pas de courbe de charge le ${longDate(pickedDay)}.`,
+    vals.length ? `Courbe de charge du ${longDate(day)} : maximum ${kw(maxW)} à ${labels[maxI]}.` : `Pas de courbe de charge le ${longDate(day)}.`,
   );
+  return { labels, total, areas, any };
+}
+
+function drawDay(zone: HTMLElement, v: Loaded) {
+  const el = zone.querySelector<HTMLElement>('#curve-day-chart');
+  if (!el || !pickedDay) return;
+  paintDay(el, v, pickedDay);
+  const note = dayNote(curveVsDay(v.curve, tz(), pickedDay, ds!.linky.get(pickedDay)));
   // #568: the day total is said once, in the visible text under the chart (not again in the label)
   const total = zone.querySelector<HTMLElement>('#curve-day-total');
   if (total) total.textContent = note;
+  const link = zone.querySelector<HTMLAnchorElement>('#curve-day-link');
+  if (link) link.href = `#journee-${pickedDay}`; // #771: the split of the day shown
+}
+
+// ------------------------------------------------------------------ #771 « Ma journée »
+/**
+ * The half-hour card of « Ma journée »: the same curve and the same split as « Une journée »
+ * (`paintDay`, `parts`), its values in « Voir les valeurs ». Nothing when the dataset has no curve.
+ */
+export function renderDayCurve(zone: HTMLElement, day: string) {
+  const v = loaded(() => zone.isConnected && renderDayCurve(zone, day));
+  const head = '<div class="card-head"><h2 id="day-curve-title">Par demi-heure</h2></div>';
+  if (typeof v === 'string') {
+    zone.innerHTML = html(`<section class="card" id="day-curve-card" aria-labelledby="day-curve-title">${head}${statusLine(v)}</section>`);
+    return;
+  }
+  if (!dayCurve(v.curve, tz(), day).values.some((x) => x !== null)) {
+    zone.innerHTML = html(
+      `<section class="card" id="day-curve-card" aria-labelledby="day-curve-title">${head}<p class="hint muted">Pas de courbe de charge du compteur le ${esc(longDate(day))} : la courbe par demi-heure n’est pas relevée ce jour-là.</p></section>`,
+    );
+    return;
+  }
+  zone.innerHTML = html(`<section class="card" id="day-curve-card" aria-labelledby="day-curve-title">${head}
+    <div class="chart" id="day-curve-chart" role="img" aria-label="Courbe de charge du jour"></div>
+    <p class="hint" id="day-curve-total">${esc(dayNote(curveVsDay(v.curve, tz(), day, ds!.linky.get(day))))}</p>
+    <p class="hint muted" id="day-curve-plugs">Les prises Meross et Shelly ne relèvent qu’un total par jour : elles sont dans le tableau du jour, pas dans cette courbe, où elles font partie des autres usages.</p>
+    <div id="day-curve-values"></div>
+    ${countedNote('la courbe par demi-heure du compteur, tout le logement ; chauffage et eau chaude : ce que mesurent les radiateurs et le chauffe-eau, heure par heure ; autres usages : le reste.')}
+  </section>`);
+  const draw = (w: Loaded) => {
+    const el = zone.querySelector<HTMLElement>('#day-curve-chart');
+    const box = zone.querySelector<HTMLElement>('#day-curve-values');
+    if (!el || !box) return;
+    const d = paintDay(el, w, day);
+    const w0 = (x: number | null) => (x === null ? UNMEASURED_CELL : `${nf0.format(x)} W`);
+    box.innerHTML = html(
+      tableToggle(
+        table(
+          ['Demi-heure', 'Tout le logement', ...d.areas.map((a) => a.name)],
+          d.labels.map((l, i) => [esc(l), w0(d.total[i]), ...d.areas.map((a) => w0(a.data[i]))]),
+        ),
+      ),
+    );
+  };
+  draw(v);
+  widen(v, day, (w) => zone.isConnected && draw(w));
 }
