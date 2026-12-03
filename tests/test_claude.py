@@ -230,6 +230,22 @@ def test_an_invented_number_is_rewritten_once_then_stored_unverified(tmp_path, c
     assert "999" not in caplog.text and "998" not in caplog.text  # counts only
 
 
+@pytest.mark.parametrize("space", [" ", " ", " "])
+def test_a_number_with_a_thousands_space_is_read_whole(space):
+    """Code review of 03/12, H1: « 9 999 » with a narrow or non-breaking space was skipped (float
+    failed on the space left in), so the text passed as verified."""
+    assert claude.unknown_numbers(f"9{space}999 kWh", {"total_kwh": 1234}) == [9999.0]
+    assert claude.unknown_numbers(f"1{space}234 kWh", {"total_kwh": 1234}) == []
+
+
+def test_a_line_break_or_a_plain_space_does_not_join_two_numbers():
+    """H1: a line break is never a thousands separator, and « 2026 18 » is two numbers, not 202618."""
+    assert claude.unknown_numbers("999\n77", {}) == [999.0, 77.0]
+    assert claude._numbers("en 2026 18 jours") == [2026.0, 18.0]
+    assert claude.unknown_numbers("en 2026 18 jours", {"a": 2026}) == []
+    assert claude._numbers("2026 180 jours, 12 345,5 kWh") == [2026.0, 180.0, 12345.5]
+
+
 def test_the_per_run_cap_stops_the_call_and_the_rewrite(tmp_path):
     store = january(tmp_path)
     METER.reset({claude.SOURCE: 1})
