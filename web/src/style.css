@@ -1248,23 +1248,34 @@ th {
 }
 
 /* ---------------------------------------------------------------- lock */
+/* #740 (WCAG 1.4.4, 1.4.10): an auto grid track grows to the min-content of what it holds, here
+   the passphrase field (20 characters wide): 477 px at text 200 %, 16 px too wide at 320 px. The
+   three grids (screen, card, form) take the width they are given (#app keeps the side margin).
+   The title may break inside a word: not needed at 320 px nor at 360 px / 200 % (measured), a
+   floor for a narrower screen. */
 .lock {
   min-height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 24px 0;
 }
 .lock-card {
   width: 100%;
+  min-width: 0;
   max-width: 380px;
   text-align: center;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 28px 20px;
   background: var(--surface-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1);
+}
+.lock-card h1 {
+  overflow-wrap: anywhere;
 }
 .lock-card img {
   margin: 0 auto;
@@ -1276,6 +1287,7 @@ th {
 }
 .lock form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* #740: the field's own width (20 characters) sets no floor */
   gap: 8px;
   text-align: left;
 }
