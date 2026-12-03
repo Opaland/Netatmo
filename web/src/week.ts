@@ -49,7 +49,7 @@ export function spanText(from: string, to: string): string {
 }
 
 /** Why the week has no « à climat égal »: said in words, never a « 0 % ». */
-export type NoClimate = 'sans-meteo' | 'meteo-incomplete' | 'sans-reference' | 'trop-doux';
+export type NoClimate = 'sans-meteo' | 'meteo-incomplete' | 'sans-reference' | 'reference-incomplete' | 'trop-doux';
 
 export interface WeekSummary extends WeekSpan {
   kwh: number;
@@ -87,9 +87,22 @@ export function weekSummary(
   if (now.missing || before.missing) return { ...out, noClimate: 'meteo-incomplete' };
   const heatBefore = total(heat, s.beforeFrom, s.beforeTo);
   if (heatBefore <= 0) return { ...out, noClimate: 'sans-reference' };
+  // #240, #570 (revue du 03/12, M1): the week of a year before counts only when each of its days is
+  // measured (a heating record) and judged (not lost, estimated nor cut: `exclude`). Four days of
+  // seven would make « +75 % » of a week half measured. This holds verdict's rule (#240, the
+  // reference covered from its first day, referenceWindows) too, and is stricter: a day before the
+  // first day of the data has no record. A window of seven days rather than verdict's few years.
+  if (!measuredDays(heat, exclude, s.beforeFrom, s.beforeTo)) return { ...out, noClimate: 'reference-incomplete' };
   out.climate = perDjuChange(total(heat, s.from, s.to), now.dju, heatBefore, before.dju, WEEK_MIN_DJU);
   if (out.climate === null) out.noClimate = 'trop-doux';
   return out;
+}
+
+/** Whether every day of [from, to] has a record of `records` and is not in `exclude`. */
+function measuredDays(records: DayRecord[], exclude: Set<string>, from: string, to: string): boolean {
+  const seen = new Set(records.filter((r) => r.day >= from && r.day <= to).map((r) => r.day));
+  for (let d = from; d <= to; d = addDays(d, 1)) if (!seen.has(d) || exclude.has(d)) return false;
+  return true;
 }
 
 /** The words of a missing « à climat égal ». */
@@ -97,5 +110,6 @@ export const NO_CLIMATE_TEXT: Record<NoClimate, string> = {
   'sans-meteo': 'pas de comparaison à climat égal : température extérieure non relevée',
   'meteo-incomplete': 'pas de comparaison à climat égal : des jours sans température extérieure',
   'sans-reference': 'pas de comparaison avec l’an dernier : pas de chauffage relevé ces jours-là',
+  'reference-incomplete': 'pas de comparaison avec l’an dernier : ces jours-là ne sont pas tous relevés',
   'trop-doux': 'pas de comparaison à climat égal : trop peu de froid pour comparer',
 };
