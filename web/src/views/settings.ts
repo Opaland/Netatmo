@@ -54,6 +54,14 @@ export const tokenAdvice = (repo: string) => `Créez un <a href="${TOKEN_HELP_UR
       l'application ne l'enregistre jamais, ni sur l'appareil, ni ailleurs. Les champs du jeton et des identifiants sont marqués pour que
       le navigateur ne propose pas de les mémoriser ; si votre navigateur ou votre gestionnaire de mots de passe le propose quand même, refusez.`;
 let configured: Set<string> | null = null;
+/** #751: the field to reach once ⚙ Sources de données is drawn (from « Ajouter des prises »). */
+let pendingField: string | null = null;
+
+/** « 2 en échec » / « toutes répondent »: the count of « État des sources » (one text, #751). */
+export function sourcesSummary(src: Record<string, SourceStatus>): string {
+  const failing = Object.values(src).filter((x) => x?.error && (!x.ok || x.error > x.ok)).length;
+  return failing ? `${failing} en échec` : 'toutes répondent';
+}
 let settingsMsg: { ok: boolean; text: string } | null = null;
 /** #463: the action that failed last (tried again by « Réessayer »), and its failures in a row. */
 let failed: { run: () => Promise<string>; at: number; tries: number } | null = null;
@@ -90,8 +98,13 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
         : `<span class="muted">${on ? 'actif' : 'non configuré'}</span>`;
     return `<li><span class="${failing ? 'ko-red' : on ? 'pill ok' : 'muted'}" aria-hidden="true">${failing ? '!' : on ? '✓' : '○'}</span> ${label} ${detail}${withExpiry ? expiry(s) : ''}${after}</li>`;
   };
-  const groups = GROUPS.map(
-    (g) => `<fieldset class="secrets" data-group="${g.id}"><legend>${esc(g.title)}</legend>
+  // #751: one line per group (its <summary>), the fields folded under it, so that the assistant
+  // and the identifiers fit in the first screen; « Aller au champ » opens the group (renew.ts).
+  const groups = GROUPS.map((g) => {
+    const saved = configured ? g.fields.filter((f) => configured!.has(f.name)).length : null;
+    const state = saved === null ? '' : `<span class="fold-sub">${saved ? `${saved} sur ${g.fields.length} enregistré${saved > 1 ? 's' : ''}` : 'non enregistré'}</span>`;
+    return `<details class="fold secrets-fold" data-fold-group="${g.id}"><summary><span class="secrets-title">${esc(g.title)}</span> ${state}</summary>
+    <fieldset class="secrets" data-group="${g.id}"><legend class="sr-only">${esc(g.title)}</legend>
       <p class="hint muted">${esc(g.help).replace(/(\p{L})\.(?=\p{L})/gu, '$1.<wbr>') /* #716: a host name breaks at its dots, never inside a word */}</p>
       ${g.fields
         .map(
@@ -103,38 +116,30 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
           )}" ${hasToken() ? '' : 'disabled'}></label>`,
         )
         .join('')}
-    </fieldset>`,
-  ).join('');
+    </fieldset></details>`;
+  }).join('');
   const demo = ds!.source === 'demo';
   // #750: a token to renew comes first, with the way to its field (shown in the demo too, fields disabled)
   const renew = renewAlert(src, today, 'sources', hasToken());
   const withSecrets = !(demo && !renew); // the identifiers card (card 2) is on the page
   // #770, #752: one line per configured plug brand; a home without any plug sees one generic line
-  // that leads to the identifiers (the field on this page, the page from État des données).
-  const plugs = (where: 'sources' | 'etat') =>
+  // that leads to the identifiers (#751: to the field itself, on ⚙ Sources de données).
+  const plugs = () =>
     plugLines(m as { has_meross?: boolean; has_shelly?: boolean }, src, { shelly: ds!.shelly })
       .map((p) =>
         p.key
           ? `${status(p.on, p.label, p.key)}${noteLine(src[p.key])}`
-          : status(
-              false,
-              p.label,
-              undefined,
-              false,
-              where === 'etat'
-                ? ' <a href="#parametres-sources" data-view="parametres-sources">Ajouter des prises</a>'
-                : withSecrets
-                  ? ` <button type="button" class="link" data-go-field="${NO_PLUG_FIELD}">Ajouter des prises</button>`
-                  : '',
-            ),
+          : status(false, p.label, undefined, false, ` <a href="#parametres-sources" data-view="parametres-sources" data-go-field="${NO_PLUG_FIELD}">Ajouter des prises</a>`),
       )
       .join('');
-  const statusList = (where: 'sources' | 'etat') => `<ul class="status-list" data-sources="${where}">
+  // #751: « État des sources » is drawn once, in État des données (AGENTS.md §5); ⚙ Sources de
+  // données, the page of the configuration, links to it with the same count (sourcesSummary).
+  const statusList = () => `<ul class="status-list" data-sources="etat">
       ${status(true, 'Radiateurs et chauffe-eau Intuis', 'intuis')}
       ${status(!!m.weather_source, `Météo (${m.weather_source === 'netatmo' ? 'station Netatmo' : 'Open-Meteo'})`, m.weather_source === 'netatmo' ? 'netatmo' : 'open-meteo', false)}
       ${status(!!(m as { has_station?: boolean }).has_station, 'Station Netatmo, tous les modules', 'netatmo')}${noteLine(src.netatmo)}
       ${status(!!m.has_linky || !!src.linky, 'Compteur Linky', 'linky')}
-      ${plugs(where)}
+      ${plugs()}
       ${src['home-assistant'] ? status(true, 'Home Assistant (import manuel)', 'home-assistant', false) : ''}
       ${status(!!ds!.insights, 'Analyse IA mensuelle', 'ia')}${iaBudgetItems((m as { ia_budget?: unknown }).ia_budget)}
       ${src.appareils ? status(true, `État des appareils Intuis${src.appareils.note ? ` (${esc(agreePlurals(src.appareils.note))})` : ''}`, 'appareils', false) : ''}
@@ -142,16 +147,16 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
     </ul>
     ${iaRateLine()}
     <p class="hint muted">Dernière collecte : ${m.updated ? esc(localDateTime(m.updated)) : '—'}.</p>`;
-  const statusCard = `<section class="card"><div class="card-head"><h2>État des sources</h2>${scopeTag('foyer')}</div>${statusList('sources')}</section>`;
   // #387: État des données is a reading page: the sources and the devices are folded under one
-  // line each, and the forms (Shelly clamps) stay in ⚙ Sources de données.
-  const failing = Object.values(src).filter((x) => x?.error && (!x.ok || x.error > x.ok)).length;
-  const statusFold = `<details class="card fold" id="sources-fold"><summary><h2>État des sources</h2> <span class="fold-sub">${
-    failing ? `${failing} en échec` : 'toutes répondent'
-  }</span></summary>${statusList('etat')}</details>`;
+  // line each, and the forms (names of the plugs and clamps) stay in ⚙ Sources de données.
+  const statusFold = `<details class="card fold" id="sources-fold"><summary><h2>État des sources</h2> <span class="fold-sub">${sourcesSummary(src)}</span></summary>${statusList()}</details>`;
+  // #751: ⚙ Sources de données no longer repeats it, it links to it
+  const statusLink = `<section class="card" id="sources-state"><p><a class="link" href="#etat" data-view="etat">État des sources et des appareils</a> <span class="fold-sub">${sourcesSummary(src)}</span></p>
+    <p class="hint muted">Le diagnostic (dernier succès de chaque source, piles, passerelle, anticipation et abaissement) est dans État des données.</p></section>`;
+  // #751: the token to create, folded (the assistant opens it: said once on the page, #533)
   const loginCard = `<section class="card">
-    <div class="card-head"><h2>1. Autoriser l'application à écrire vos secrets</h2>${scopeTag('foyer')}</div>
-    <p class="hint muted">${tokenAdvice(settingsRepo)}</p>
+    <div class="card-head"><h2>1. Se connecter à GitHub</h2>${scopeTag('foyer')}</div>
+    <details class="fold" id="token-advice"><summary>Quel jeton créer ?</summary><p class="hint muted">${tokenAdvice(settingsRepo)}</p></details>
     <div id="gh-login" class="inline-form" role="group" aria-label="Connexion à GitHub">
       <label>Dépôt<input name="repo" value="${esc(settingsRepo)}" ${noSaveAttrs(false)}${demo ? ' disabled' : ''}></label>
       <label>Jeton GitHub<input name="token" ${noSaveAttrs(true)} placeholder="github_pat_…" ${hasToken() ? 'value="••••••••" disabled' : demo ? 'disabled' : ''}></label>
@@ -160,18 +165,16 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
   </section>`;
   const secretsCard = `<section class="card" id="secrets-form" aria-labelledby="secrets-title">
     <h2 id="secrets-title">2. Vos identifiants</h2>
-    <p class="hint muted">Chaque valeur est <strong>chiffrée dans votre navigateur</strong> avec la clé publique du dépôt avant l'envoi :
-      seul GitHub peut la déchiffrer, pour la collecte. Seuls les champs remplis sont envoyés ; GitHub ne permet pas de relire une valeur.
-      La phrase de passe des données ne se change pas ici (voir « rekey » dans le README).</p>
     ${groups}
     <button class="primary" type="button" id="secrets-save" ${hasToken() ? '' : 'disabled'}>Chiffrer et enregistrer dans GitHub</button>
     ${formMsg('', { id: 'secrets-msg' })}
+    <p class="hint muted">Chaque valeur est <strong>chiffrée dans votre navigateur</strong> avec la clé publique du dépôt avant l'envoi :
+      seul GitHub peut la déchiffrer, pour la collecte. Seuls les champs remplis sont envoyés ; GitHub ne permet pas de relire une valeur.
+      La phrase de passe des données ne se change pas ici (voir « rekey » dans le README).</p>
   </section>`;
-  // #40: the first-launch assistant, loaded on demand (./setup)
+  // #40: the first-launch assistant, loaded on demand (./setup); #751: one line, at the top
   const setupCard = `<section class="card" id="setup-zone">
-    <div class="card-head"><h2>Premier lancement</h2>${scopeTag('foyer')}</div>
-    <p class="hint muted">Un assistant pas à pas : ce qui est déjà fait dans le dépôt, ce que l’appli fait elle-même avec le jeton, et les gestes à faire à la main dans GitHub, avec le lien.</p>
-    <button type="button" class="btn secondary small" id="setup-open">Ouvrir l’assistant</button>
+    <div class="card-head setup-line"><h2>Premier lancement</h2><button type="button" class="btn secondary small" id="setup-open">Ouvrir l’assistant pas à pas</button></div>
   </section>`;
   const collectCard = `<section class="card">
     <h2>3. Lancer la collecte</h2>
@@ -236,11 +239,12 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
   </section>`;
   const msg = `<div id="settings-msg">${messageHtml()}</div>`;
   const body: Record<SettingsSection, string> = {
-    sources: `${renew}${statusCard}
-  <section class="card" id="devices-card" hidden></section>
+    // #751: the configuration first (assistant, token, identifiers), the diagnostic in État des données
+    sources: `${renew}${setupCard}${loginCard}${withSecrets ? secretsCard : ''}${demo ? '' : collectCard}${msg}
+  <section class="card" id="plug-names-card" hidden></section>
+  ${statusLink}
   <section class="card"><div class="card-head"><h2>Home Assistant, liaison des pièces</h2></div>
-    <p class="hint muted">L'état des capteurs Home Assistant importés et l'accord fenêtre / radiateur se lisent dans <a href="#confort">Pièces → Air et confort</a>, comme la liaison entre pièces et modules de la station.</p></section>
-  ${setupCard}${loginCard}${withSecrets ? secretsCard : ''}${demo ? '' : collectCard}${msg}`,
+    <p class="hint muted">L'état des capteurs Home Assistant importés et l'accord fenêtre / radiateur se lisent dans <a href="#confort">Pièces → Air et confort</a>, comme la liaison entre pièces et modules de la station.</p></section>`,
     etat: `${statusFold}<details class="card fold" id="devices-fold"><summary><h2>État des appareils</h2> <span class="fold-sub">modules, piles, passerelle</span></summary><div id="devices-card" data-reading hidden></div></details>`,
     contrat: `${tenant().on ? tenantNote('Le contrat partagé est masqué') : contractSection()}${demo || hasToken() ? '' : '<p class="hint muted">Pour partager le contrat, connectez-vous à GitHub dans <a href="#parametres-sources">Sources de données</a>.</p>'}${msg}`,
     foyer: `${inviteCard}
@@ -261,6 +265,16 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
   // S-12.6 tenant mode, S-12.5 prolonged cold alert: lazy modules
   if (has('tenant-card')) void lazyCard(() => import('./tenant-card'), (x) => x.mountTenant(document.getElementById('tenant-card')), { zone: 'tenant-card', what: 'Mode locataire' });
   if (has('devices-card')) void lazyCard(() => import('./devices-card'), (x) => x.mountDevices(document.getElementById('devices-card')), { zone: 'devices-card', what: 'État des appareils' });
+  if (has('plug-names-card')) void lazyCard(() => import('./devices-card'), (x) => x.mountPlugNames(document.getElementById('plug-names-card')), { zone: 'plug-names-card', what: 'Noms des prises' });
+  // #751: « Ajouter des prises » of État des données leads to the field itself. The link (a page
+  // change) is handled by the shell, which then gives the focus to the page title: the field is
+  // reached after that, on the next frame.
+  for (const a of view.querySelectorAll<HTMLAnchorElement>('a[data-go-field]')) a.addEventListener('click', () => (pendingField = a.dataset.goField ?? null));
+  if (section === 'sources' && pendingField) {
+    const name = pendingField;
+    pendingField = null;
+    requestAnimationFrame(() => goToField(name));
+  }
   if (has('cold-card')) void lazyCard(() => import('./coldalert'), (x) => x.mountColdSettings(document.getElementById('cold-card'), () => settingsRepo), { zone: 'cold-card', what: 'Alerte froid prolongé' });
 }
 
@@ -397,6 +411,8 @@ function saveSecrets(group: Element) {
   }
   if (bad.length || !inputs.some((i) => i.value.trim())) {
     if (msg) msg.textContent = bad.length ? bad.map((b) => `${b.label} : ${b.error}`).join(' ') : 'Aucun champ rempli.';
+    // #751: a faulty field may sit in a folded group: every such group is opened
+    for (const i of inputs) if (bad.some((b) => b.name === i.name)) i.closest('details')?.setAttribute('open', '');
     inputs.find((i) => bad.some((b) => b.name === i.name))?.focus();
     return;
   }
@@ -428,10 +444,6 @@ export function handleClick(btn: HTMLElement): boolean {
   }
   if (btn.id === 'settings-retry') {
     if (failed) void settingsAction(failed.run);
-    return true;
-  }
-  if (btn.dataset.goField) {
-    goToField(btn.dataset.goField); // #770: from « Prises connectées — non configuré » to the identifiers
     return true;
   }
   if (btn.dataset.renewField) {
@@ -468,6 +480,8 @@ export function handleClick(btn: HTMLElement): boolean {
     return true;
   }
   if (btn.id === 'setup-open') {
+    // #533, #751: the assistant tells the token to create by the folded card 1: shown with it
+    document.getElementById('token-advice')?.setAttribute('open', '');
     void lazyAction(btn, () => import('./setup'), (m) => m.mountSetup(document.getElementById('setup-zone'), ds!.source === 'demo', true), 'Assistant de premier lancement');
     return true;
   }
