@@ -3,6 +3,7 @@ import importlib.util
 import pytest
 
 from collector import redact
+from collector.claude_budget import ENV_DAY, ENV_MONTH, ENV_REARM, LEDGER
 
 
 @pytest.fixture(autouse=True)
@@ -26,3 +27,14 @@ def _no_real_claude(request, monkeypatch):
 
         interdire_vrai_client(monkeypatch)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _fresh_ia_budget(monkeypatch):
+    """#729: each test starts with an empty ledger of calls to Claude and the default caps (the ledger
+    is shared by the process, like METER)."""
+    for name in (ENV_DAY, ENV_MONTH, ENV_REARM):
+        monkeypatch.delenv(name, raising=False)
+    LEDGER.open(None)
+    yield
+    LEDGER.open(None)

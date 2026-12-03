@@ -129,7 +129,8 @@ def test_the_contract_holds_for_each_declared_function(name, demo_dir, tmp_path,
     rooms = store.meta["rooms"]
     modules = store.doc("station")["modules"]
     names = [r["name"] for r in rooms] + [m["name"] for m in modules.values()] + [store.meta["home"]["name"]]
-    assert len(names) >= 8
+    names += [p["name"] for p in store.doc("shelly")["plugs"].values()]  # #717: the plugs are sent too
+    assert len(names) >= 8 and facts["prises"]["prises"]
     for real in names:
         assert not re.search(rf"(?<!\w){re.escape(real)}(?!\w)", sent), "un nom réel part chez Claude"
     for real in [r["id"] for r in rooms if len(str(r["id"])) >= 4] + [store.meta["home"]["id"]]:

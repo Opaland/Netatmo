@@ -26,11 +26,12 @@ import { lazyAction, lazyCard } from '../lazy';
 import { showBuild } from '../build';
 import { track } from '../ready';
 import { handleAppClick, mountAppCard } from './app-card';
-import { loadVotes, usefulRate } from '../insight';
+import { iaBudgetLine, iaBudgetState, loadVotes, usefulRate } from '../insight';
 import { tenant, tenantNote } from '../tenant';
 import { intuisContractLine } from './devices-quality';
 import { alertHtml, formMsg, switchField } from '../components';
 import { checkPlain, migrateText, plainOffer, saveSecretText } from './household-secret';
+import { goToField, renewAlert } from './renew';
 
 /** #497: the shared contract is a household secret, sealed in this browser. */
 const CONTRACT_SECRET = 'CONTRACT_JSON';
@@ -111,7 +112,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
       ${status(!!m.has_linky || !!src.linky, 'Compteur Linky', 'linky')}
       ${status(!!(m as { has_shelly?: boolean }).has_shelly || !!src.shelly, 'Prises Shelly', 'shelly')}${noteLine(src.shelly)}
       ${src['home-assistant'] ? status(true, 'Home Assistant (import manuel)', 'home-assistant', false) : ''}
-      ${status(!!ds!.insights, 'Analyse IA mensuelle', 'ia')}
+      ${status(!!ds!.insights, 'Analyse IA mensuelle', 'ia')}${iaBudgetItems((m as { ia_budget?: unknown }).ia_budget)}
       ${src.appareils ? status(true, `État des appareils Intuis${src.appareils.note ? ` (${esc(agreePlurals(src.appareils.note))})` : ''}`, 'appareils', false) : ''}
       ${status(!!m.has_roomstate, `Relevé horaire de l'état des pièces${src['releve-horaire']?.note ? ` (${esc(agreePlurals(src['releve-horaire'].note))})` : ''}`, 'releve-horaire', false)}
     </ul>
@@ -190,7 +191,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
         ['Shelly Cloud (*.shelly.<wbr>cloud)', 'Compteurs des prises Shelly (si activé)', 'Votre clé cloud Shelly'],
         ['Open-Meteo', 'Météo de la commune', 'Coordonnées arrondies à ~1 km'],
         ['PVGIS (Commission européenne)', 'Production solaire de vos toits (si localisation saisie)', 'Coordonnées arrondies à ~1 km, orientation et pente des toits'],
-        ['Anthropic (Claude)', 'Analyse du mois (si activée)', 'Totaux du mois et au plus cinq jours inhabituels, pièces sous pseudonyme (fenêtres ouvertes et boost : chambres regroupées)'],
+        ['Anthropic (Claude)', 'Analyse du mois (si activée)', 'Totaux du mois et au plus cinq jours inhabituels, pièces et prises sous pseudonyme (fenêtres ouvertes et boost : chambres regroupées)'],
         ['CRE, api-couleur-tempo.fr', 'Tarifs et couleurs Tempo publics', 'Rien de personnel'],
       ],
       'Services tiers : pour quoi, ce qui leur est envoyé',
@@ -209,12 +210,14 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
     <button type="button" class="primary small" id="legal-open">Ouvrir « Cadre juridique »</button>
   </section>`;
   const msg = `<div id="settings-msg">${messageHtml()}</div>`;
+  // #750: a token to renew comes first, with the way to its field (shown in the demo too, fields disabled)
+  const renew = renewAlert(src, today, 'sources', hasToken());
   const body: Record<SettingsSection, string> = {
-    sources: `${statusCard}
+    sources: `${renew}${statusCard}
   <section class="card" id="devices-card" hidden></section>
   <section class="card"><div class="card-head"><h2>Home Assistant, liaison des pièces</h2></div>
     <p class="hint muted">L'état des capteurs Home Assistant importés et l'accord fenêtre / radiateur se lisent dans <a href="#confort">Pièces → Air et confort</a>, comme la liaison entre pièces et modules de la station.</p></section>
-  ${setupCard}${loginCard}${demo ? '' : secretsCard + collectCard}${msg}`,
+  ${setupCard}${loginCard}${demo && !renew ? '' : secretsCard}${demo ? '' : collectCard}${msg}`,
     etat: `${statusFold}<details class="card fold" id="devices-fold"><summary><h2>État des appareils</h2> <span class="fold-sub">modules, piles, passerelle</span></summary><div id="devices-card" data-reading hidden></div></details>`,
     contrat: `${tenant().on ? tenantNote('Le contrat partagé est masqué') : contractSection()}${demo || hasToken() ? '' : '<p class="hint muted">Pour partager le contrat, connectez-vous à GitHub dans <a href="#parametres-sources">Sources de données</a>.</p>'}${msg}`,
     foyer: `${inviteCard}
@@ -404,6 +407,10 @@ export function handleClick(btn: HTMLElement): boolean {
     if (failed) void settingsAction(failed.run);
     return true;
   }
+  if (btn.dataset.renewField) {
+    goToField(btn.dataset.renewField); // #750: from the alert to the field to fill
+    return true;
+  }
   if (btn.id === 'secrets-save') {
     saveSecrets(btn.closest('#secrets-form')!);
     return true;
@@ -469,6 +476,15 @@ export function handleClick(btn: HTMLElement): boolean {
 }
 
 /** S-5.8 / ADR-5: share of the last 3 monthly analyses judged useful on this device. */
+/** #729: the spending of the month against its cap, the breaker, and how to rearm it (the lines of the
+ * alert issue, written by the collector: one text). Nothing until a collection kept a ledger. */
+function iaBudgetItems(raw: unknown, now = new Date()) {
+  const s = iaBudgetState(raw, now);
+  if (!s) return '';
+  const blocked = s.alerts.map((a) => `<li class="ko-red ia-blocked">${esc(a)}</li>`).join('');
+  return `<li class="hint muted" id="ia-budget">IA : ${esc(iaBudgetLine(s))}.</li>${blocked}`;
+}
+
 function iaRateLine() {
   if (!ds!.insights) return '';
   const r = usefulRate(loadVotes(), localDay());

@@ -1,0 +1,37 @@
+{
+  "about": "#717: which plugs count, for the app (web/src/breakdown.ts plugsFrom) and for the monthly AI facts (collector/insights.py plug_series). Both test suites read this file. Names and values are fictitious. `app`: the keys plugsFrom keeps (no local role chosen), in its order; `ia`: the keys the analysis reads, the same keys minus every clamp-meter channel (its role is chosen in the browser only), in the order of the pseudonyms « prise 1 », « prise 2 »… (document, then digits of the key read as numbers).",
+  "docs": {
+    "shelly": {
+      "plugs": {
+        "p10": { "name": "Appareil dix" },
+        "p2": { "name": "Appareil deux" },
+        "p3": { "name": "Appareil inutilisable", "usable": false },
+        "p4": { "name": "Pinces", "channels": 2 },
+        "p4c0": { "name": "Pinces · canal 1", "parent": "p4", "channel": "em1data:0" },
+        "p4c1": { "name": "Pinces · canal 2", "parent": "p4", "channel": "em1data:1" },
+        "m0": { "name": "Doublon côté Shelly" }
+      },
+      "daily": {
+        "p10": { "2026-10-01": 1000 },
+        "p2": { "2026-10-01": 500, "2026-10-02": 700 },
+        "p3": { "2026-10-01": 100 },
+        "p4c0": { "2026-10-01": 4000 },
+        "p4c1": { "2026-10-01": 2000 },
+        "m0": { "2026-10-01": 300 }
+      },
+      "until": { "p2": "2026-10-02" }
+    },
+    "meross": {
+      "plugs": {
+        "m0": { "name": "Doublon côté Meross" },
+        "m1": { "name": "Appareil Meross" }
+      },
+      "daily": {
+        "m0": { "2026-10-01": 9999 },
+        "m1": { "2026-10-01": 800 }
+      }
+    }
+  },
+  "app": ["p10", "p2", "p4c0", "p4c1", "m0", "m1"],
+  "ia": ["m0", "p2", "p10", "m1"]
+}

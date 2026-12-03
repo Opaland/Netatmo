@@ -141,6 +141,12 @@ jobs:
           MAX_CALLS_SHELLY: ${{ vars.MAX_CALLS_SHELLY }}
           MAX_CALLS_MEROSS: ${{ vars.MAX_CALLS_MEROSS }}
           MAX_CALLS_IA: ${{ vars.MAX_CALLS_IA }}
+          # #729: budget guards of the calls to Claude (empty = default, D112 proposed: 20 a day, 2 USD a
+          # month); IA_REARMER (a date) rearms the circuit breaker, which never resumes by itself.
+          IA_MAX_APPELS_JOUR: ${{ vars.IA_MAX_APPELS_JOUR }}
+          IA_BUDGET_MOIS_USD: ${{ vars.IA_BUDGET_MOIS_USD }}
+          IA_REARMER: ${{ vars.IA_REARMER }}
+          IA_ALERT_FILE: ${{ runner.temp }}/ia.txt
           # Optional: Netatmo weather station (see README)
           NETATMO_CLIENT_ID: ${{ secrets.NETATMO_CLIENT_ID }}
           NETATMO_CLIENT_SECRET: ${{ secrets.NETATMO_CLIENT_SECRET }}
@@ -223,6 +229,9 @@ jobs:
           RENEW_FILE: ${{ runner.temp }}/renew.txt
         run: |
           title="🔑 Jeton à renouveler"
+          # #750: the page of the app where the secret is typed (the Pages address of this repository)
+          owner="${GITHUB_REPOSITORY%%/*}"
+          page="https://${owner,,}.github.io/${GITHUB_REPOSITORY#*/}/#parametres-sources"
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ -s "$RENEW_FILE" ]; then
             body="$(cat "$RENEW_FILE")"
@@ -231,7 +240,7 @@ jobs:
 
           $body
 
-          Paramètres de l'application affiche la date d'expiration de chaque source. Cette issue se fermera toute seule quand plus rien ne sera à renouveler."
+          Où le saisir : $page (⚙ Paramètres → Sources de données, qui affiche aussi la date d'expiration de chaque source). Cette issue se fermera toute seule quand plus rien ne sera à renouveler."
             else
               # Comment only when the list changed, not every night.
               last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
@@ -245,6 +254,39 @@ jobs:
             fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Plus aucun jeton à renouveler le $(date -u +%F)."
+          fi
+
+      # #729: one open issue while the AI is held by a budget cap or the circuit breaker, closed when it
+      # runs again (the breaker: only once the owner set IA_REARMER). ia.txt holds the guard, a date and
+      # what to do, never an amount.
+      - name: Alerte IA bloquée
+        if: success() && steps.check.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IA_ALERT_FILE: ${{ runner.temp }}/ia.txt
+        run: |
+          title="🛑 IA bloquée : budget ou rafale"
+          num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -s "$IA_ALERT_FILE" ]; then
+            body="$(cat "$IA_ALERT_FILE")"
+            if [ -z "$num" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} les appels à Claude sont bloqués par une protection budgétaire :
+
+          $body
+
+          Le reste de la collecte continue. L'application (État des données → État des sources) montre la dépense du mois face au plafond. Cette issue se fermera toute seule quand l'IA repartira."
+            else
+              last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
+              [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+              case "$last" in
+                *"$body"*) echo "Alerte IA déjà ouverte (#$num), inchangée." ;;
+                *) gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+
+          $body" ;;
+              esac
+            fi
+          elif [ -n "$num" ]; then
+            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "IA de nouveau autorisée le $(date -u +%F)."
           fi
 
       # S-12.5: one open issue while a followed room stays below its threshold, closed when none

@@ -1,0 +1,491 @@
+"""#729: the budget guards of the calls to Claude, in the harness (`collector/claude_budget.py`, called by
+`collector/claude.py` alone): caps per day and per month, circuit breaker, ledger, public alert, and the
+rules of the two workflows that reach Claude (concurrency, monthly quota of the review agent).
+
+No network: the client is the harness's FAKE (tests/claude_factice.py); the clock is fixed by the test.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import os
+import re
+import subprocess
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from claude_factice import KEY, FauxClaude, erreur, reponse
+from test_claude import _block, _code, _job, _steps
+
+from collector import __main__ as main
+from collector import claude
+from collector import claude_budget as cb
+from collector.budget import METER
+from collector.claude_budget import LEDGER, IABlocked
+from collector.insights import ANALYSE, compute_facts, nightly
+from collector.model import HEATING
+from collector.reglages import Sources
+from collector.storage import Store
+
+ROOT = Path(__file__).resolve().parents[1]
+WF = ROOT / ".github" / "workflows"
+T0 = datetime(2026, 12, 3, 4, 17, tzinfo=UTC)
+
+
+class Clock:
+    def __init__(self, at: datetime = T0) -> None:
+        self.at = at
+
+    def __call__(self) -> datetime:
+        return self.at
+
+    def add(self, **kw) -> None:
+        self.at += timedelta(**kw)
+
+
+@pytest.fixture(autouse=True)
+def meter():
+    METER.reset({})  # the per-run cap is #728's: out of the way here
+    yield
+    METER.reset()
+
+
+def january(tmp_path) -> Store:
+    store = Store(tmp_path, "pw")
+    for d in range(1, 32):
+        store.merge("100", f"2024-01-{d:02d}", 10000.0)
+    store.save({"id": "h"}, [{"id": "100", "name": "Salon", "category": HEATING}])
+    return store
+
+
+def new_run(clock: Clock, state: dict | None = None) -> None:
+    """A new collection: the ledger reopened from what the previous one saved in the meta."""
+    METER.reset({})
+    LEDGER.open(state, now=clock)
+
+
+def check(client: FauxClaude) -> None:
+    claude.check_key(client)
+
+
+def ask(store: Store, client: FauxClaude) -> claude.Answer:
+    return claude.ask(ANALYSE, store, compute_facts(store, "2024-01"), client)
+
+
+# ------------------------------------------------------------------ the ledger
+def test_the_ledger_counts_calls_tokens_and_cost_per_day_month_and_function(tmp_path):
+    clock = Clock()
+    new_run(clock)
+    store = january(tmp_path)
+    client = FauxClaude([reponse("### Bien\n310 kWh.", input_tokens=1000, output_tokens=500)])
+    answer = ask(store, client)
+    check(client)
+    day, month = LEDGER.state["days"]["2026-12-03"], LEDGER.state["months"]["2026-12"]
+    for entry in (day, month):
+        assert entry["calls"] == 2
+        assert entry["input_tokens"] == 1000 and entry["output_tokens"] == 500
+        assert entry["cost_usd"] == pytest.approx(answer.usage["cost_usd"]) and entry["cost_usd"] > 0
+        assert entry["functions"]["analyse"]["calls"] == 1
+        assert entry["functions"]["analyse"]["tokens"] == 1500
+        assert entry["functions"]["verification-cle"] == {"calls": 1, "cost_usd": 0.0, "tokens": 0}
+    assert day["runs"] == 1
+
+
+def test_a_failed_request_is_still_counted(tmp_path):
+    new_run(Clock())
+    with pytest.raises(Exception):  # noqa: B017 - the SDK's own error class
+        check(FauxClaude([erreur("500")]))
+    assert LEDGER.state["days"]["2026-12-03"]["calls"] == 1
+
+
+def test_the_ledger_is_kept_in_the_encrypted_meta_and_reopened(tmp_path):
+    """The collection saves `ia_budget` in the meta; the next one reopens it (a fresh ledger would
+    forget the spending of the month)."""
+    clock = Clock()
+    new_run(clock)
+    check(FauxClaude())
+    saved = LEDGER.state
+    clock.add(days=1)
+    new_run(clock, saved)
+    check(FauxClaude())
+    assert LEDGER.state["months"]["2026-12"]["calls"] == 2
+    assert set(LEDGER.state["days"]) == {"2026-12-03", "2026-12-04"}
+
+
+# ------------------------------------------------------------------ caps
+def test_the_cap_of_the_day_prevents_the_request(monkeypatch):
+    monkeypatch.setenv(cb.ENV_DAY, "3")
+    clock = Clock()
+    client = FauxClaude()
+    for _ in range(3):
+        new_run(clock, LEDGER.state)
+        check(client)
+        clock.add(hours=2)
+    new_run(clock, LEDGER.state)
+    with pytest.raises(IABlocked, match="plafond d'appels du jour") as err:
+        check(client)
+    assert not err.value.breaker
+    assert len(client.retrieved) == 3  # nothing sent
+    clock.add(days=1)  # a new day (UTC): the cap of the day resumes by itself
+    new_run(clock, LEDGER.state)
+    check(client)
+    assert len(client.retrieved) == 4
+
+
+def test_the_budget_of_the_month_prevents_the_request(tmp_path, monkeypatch):
+    monkeypatch.setenv(cb.ENV_MONTH, "0.01")
+    clock = Clock()
+    new_run(clock)
+    store = january(tmp_path)
+    # 1 000 000 output tokens: 20 USD with the prices of MODEL, far above 0.01
+    client = FauxClaude([reponse("### Bien\n310 kWh.", output_tokens=1_000_000)])
+    ask(store, client)
+    clock.add(hours=3)
+    new_run(clock, LEDGER.state)
+    with pytest.raises(IABlocked, match="budget du mois") as err:
+        ask(store, client)
+    assert err.value.guard == "budget-mois"
+    with pytest.raises(IABlocked):
+        check(client)  # even the free check: the AI is held
+    assert len(client.created) == 1 and client.retrieved == []
+    clock.at = datetime(2027, 1, 1, 4, 17, tzinfo=UTC)  # the next month: resumes by itself
+    new_run(clock, LEDGER.state)
+    check(client)
+    assert client.retrieved == [claude.MODEL]
+
+
+def test_a_cap_reached_does_not_fail_the_collection(tmp_path, monkeypatch):
+    """The source `ia` says « budget atteint », the night goes on, the issue gets a line without amount."""
+    monkeypatch.setenv(cb.ENV_DAY, "0")
+    new_run(Clock())
+    sources = Sources(None)
+    client = FauxClaude()
+    row = main._ia(Store(tmp_path, "pw"), KEY, sources, client=client)
+    assert client.retrieved == [] and client.created == []
+    assert sources.state["ia"]["message"].startswith("budget atteint")
+    assert not sources.state["ia"].get("auth_expired")  # not a key to renew
+    assert "budget atteint" in row
+    assert any("plafond d'appels du jour" in line for line in LEDGER.alert_lines())
+
+
+# ------------------------------------------------------------------ circuit breaker
+def test_a_burst_trips_the_breaker_and_it_stays_open_the_next_day():
+    clock = Clock()
+    client = FauxClaude()
+    new_run(clock)
+    for _ in range(cb.BURST_CALLS_HOUR):
+        check(client)
+        clock.add(minutes=4)
+    with pytest.raises(IABlocked, match="disjoncteur") as err:
+        check(client)
+    assert err.value.breaker and err.value.guard == "rafale-heure"
+    assert len(client.retrieved) == cb.BURST_CALLS_HOUR
+    for days in (1, 2, 30):  # never resumes by itself
+        clock.at = T0 + timedelta(days=days)
+        new_run(clock, LEDGER.state)
+        with pytest.raises(IABlocked, match="disjoncteur"):
+            check(client)
+    assert len(client.retrieved) == cb.BURST_CALLS_HOUR
+
+
+def test_ten_calls_spread_over_more_than_an_hour_do_not_trip():
+    clock = Clock()
+    client = FauxClaude()
+    new_run(clock)
+    for _ in range(cb.BURST_CALLS_HOUR + 5):
+        check(client)
+        clock.add(minutes=7)  # 8 or 9 in any hour
+    assert "breaker" not in LEDGER.state
+
+
+def test_too_many_runs_in_a_day_trip_the_breaker():
+    clock = Clock()
+    client = FauxClaude()
+    for _ in range(cb.BURST_RUNS_DAY):
+        new_run(clock, LEDGER.state)
+        check(client)
+        clock.add(hours=2)
+    new_run(clock, LEDGER.state)
+    with pytest.raises(IABlocked) as err:
+        check(client)
+    assert err.value.guard == "runs-jour"
+    assert len(client.retrieved) == cb.BURST_RUNS_DAY
+
+
+def test_an_abnormal_cost_trips_the_breaker(tmp_path):
+    clock = Clock()
+    store = january(tmp_path)
+    for _ in range(3):  # three ordinary requests: the median is known
+        new_run(clock, LEDGER.state)
+        ask(store, FauxClaude([reponse("### Bien\n310 kWh.", input_tokens=1000, output_tokens=500)]))
+        clock.add(hours=3)
+    assert "breaker" not in LEDGER.state
+    new_run(clock, LEDGER.state)
+    big = FauxClaude([reponse("### Bien\n999 kWh.", input_tokens=1000, output_tokens=50_000)])
+    with pytest.raises(IABlocked) as err:  # the first request is made; its rewrite is not
+        ask(store, big)
+    assert err.value.guard == "cout-anormal" and len(big.created) == 1
+    clock.add(days=1)
+    new_run(clock, LEDGER.state)
+    with pytest.raises(IABlocked, match="disjoncteur"):
+        check(FauxClaude())
+
+
+def test_a_cost_just_under_the_factor_does_not_trip():
+    new_run(Clock())
+    for _ in range(3):
+        LEDGER.after_call("analyse", {"cost_usd": 0.01})
+    LEDGER.after_call("analyse", {"cost_usd": 0.0499})
+    assert "breaker" not in LEDGER.state
+    LEDGER.after_call("analyse", {"cost_usd": 0.0501})
+    assert LEDGER.state["breaker"]["reason"] == "cout-anormal"
+
+
+# ------------------------------------------------------------------ rearming
+def tripped(clock: Clock) -> dict:
+    new_run(clock)
+    LEDGER.state["breaker"] = {"since": clock().isoformat(timespec="seconds"), "reason": "rafale-heure"}
+    return LEDGER.state
+
+
+def test_rearming_with_a_date_lets_the_ai_go_again(monkeypatch):
+    clock = Clock()
+    state = tripped(clock)
+    clock.add(days=2)
+    monkeypatch.setenv(cb.ENV_REARM, "2026-12-05")
+    new_run(clock, state)
+    assert LEDGER.rearmed_now and LEDGER.alert_lines() == []
+    client = FauxClaude()
+    check(client)
+    assert client.retrieved == [claude.MODEL]
+
+
+def test_an_old_or_already_used_date_does_not_rearm(monkeypatch):
+    clock = Clock()
+    monkeypatch.setenv(cb.ENV_REARM, "2026-12-02")  # left from before the trip
+    new_run(clock, tripped(clock))
+    assert not LEDGER.rearmed_now and "breaker" in LEDGER.state
+    monkeypatch.setenv(cb.ENV_REARM, "2026-12-03")
+    new_run(clock, LEDGER.state)
+    assert LEDGER.rearmed_now
+    # tripped again the same day: the same date, still in place, does not rearm twice
+    LEDGER.state["breaker"] = {"since": clock().isoformat(timespec="seconds"), "reason": "runs-jour"}
+    new_run(clock, LEDGER.state)
+    assert not LEDGER.rearmed_now and "breaker" in LEDGER.state
+    monkeypatch.setenv(cb.ENV_REARM, "pas une date")
+    new_run(clock, LEDGER.state)
+    assert "breaker" in LEDGER.state
+
+
+def test_rearming_also_clears_the_burst_counters(monkeypatch):
+    """Otherwise the run that follows a rearming « runs-jour » would trip again at once."""
+    clock = Clock()
+    client = FauxClaude()
+    for _ in range(cb.BURST_RUNS_DAY + 1):
+        new_run(clock, LEDGER.state)
+        with contextlib.suppress(IABlocked):
+            check(client)
+        clock.add(minutes=30)
+    assert LEDGER.state["breaker"]["reason"] == "runs-jour"
+    monkeypatch.setenv(cb.ENV_REARM, "2026-12-03")
+    new_run(clock, LEDGER.state)
+    check(client)
+
+
+# ------------------------------------------------------------------ public alert: never an amount
+AMOUNT = re.compile(r"\$|\bUSD\b|€|\bEUR\b|\bdollars?\b|\d+[.,]\d+")
+
+
+def test_the_public_issue_carries_no_amount(tmp_path, monkeypatch):
+    monkeypatch.setenv(cb.ENV_MONTH, "1.5")
+    clock = Clock()
+    new_run(clock)
+    LEDGER.after_call("analyse", {"cost_usd": 1.2345, "input_tokens": 98765, "output_tokens": 4321})
+    LEDGER.state["breaker"] = {"since": clock().isoformat(timespec="seconds"), "reason": "cout-anormal"}
+    LEDGER.state["months"]["2026-12"]["cost_usd"] = 7.89
+    path = tmp_path / "ia.txt"
+    monkeypatch.setenv("IA_ALERT_FILE", str(path))
+    cb.write_alert_file(LEDGER.alert_lines())
+    text = path.read_text(encoding="utf-8")
+    assert "disjoncteur" in text and "IA_REARMER" in text and "budget du mois" in text
+    assert not AMOUNT.search(text), text
+    for value in ("1.2345", "1,2345", "98765", "4321", "7.89", "1.5"):
+        assert value not in text
+    # the step of collect.yml that turns it into the issue adds no amount either
+    step = _step(_lines("collect.yml"), "collect", "Alerte IA bloquée")
+    assert "🛑 IA bloquée : budget ou rafale" in step and "IA_ALERT_FILE" in step
+    assert not AMOUNT.search(re.sub(r"\$\{\{[^}]*\}\}|\$\(?[A-Za-z_]\w*\)?|\$\(date[^)]*\)", "", step))
+
+
+def test_the_alert_file_is_empty_when_the_ai_runs(tmp_path, monkeypatch):
+    new_run(Clock())
+    path = tmp_path / "ia.txt"
+    monkeypatch.setenv("IA_ALERT_FILE", str(path))
+    cb.write_alert_file(LEDGER.alert_lines())
+    assert path.read_text(encoding="utf-8") == ""  # the step then closes the issue
+
+
+def test_the_alert_step_closes_the_issue_when_the_file_is_empty():
+    step = _step(_lines("collect.yml"), "collect", "Alerte IA bloquée")
+    assert 'if [ -s "$IA_ALERT_FILE" ]' in step and "gh issue close" in step
+    assert "success()" in step
+
+
+def test_the_collection_passes_the_variables_to_the_collector():
+    collect = _step(_lines("collect.yml"), "collect", "Collecte")
+    for name in (cb.ENV_DAY, cb.ENV_MONTH, cb.ENV_REARM):
+        assert f"{name}: ${{{{ vars.{name} }}}}" in collect
+    assert "IA_ALERT_FILE: ${{ runner.temp }}/ia.txt" in collect
+
+
+def test_a_night_with_the_breaker_open_sends_nothing_and_keeps_the_ledger(tmp_path, monkeypatch):
+    """End to end through `nightly`: the breaker open, nothing leaves, the night goes on."""
+    clock = Clock()
+    new_run(clock, tripped(clock))
+    sources = Sources(None)
+    client = FauxClaude()
+    row = main._ia(january(tmp_path), KEY, sources, client=client)
+    assert client.created == [] and client.retrieved == []
+    assert sources.state["ia"]["message"].startswith("IA coupée par le disjoncteur")
+    assert "disjoncteur" in row
+    with pytest.raises(IABlocked):
+        nightly(january(tmp_path / "b"), client=client)
+
+
+# ------------------------------------------------------------------ the workflows
+def _lines(name: str) -> list[str]:
+    return _code((WF / name).read_text(encoding="utf-8"))
+
+
+def _step(lines: list[str], job: str, name: str) -> str:
+    _head, steps = _steps(_job(lines, job))
+    found = [s for s in steps if any(line.strip() in (f"- name: {name}", f"name: {name}") for line in s)]
+    assert len(found) == 1, name
+    return "\n".join(found[0])
+
+
+def concurrency_rule(text: str, group: str) -> list[str]:
+    """Two runs never at the same time: a top-level `concurrency` with its group, never cancelling the
+    run under way (a cancelled collection would lose its night)."""
+    lines = _code(text)
+    if "concurrency:" not in lines:
+        return ["pas de concurrency au niveau du workflow"]
+    block = [line.strip() for line in _block(lines, lines.index("concurrency:"))]
+    bad = []
+    if f"group: {group}" not in block:
+        bad.append("groupe de concurrence absent")
+    if "cancel-in-progress: false" not in block:
+        bad.append("un run en cours peut être annulé")
+    return bad
+
+
+@pytest.mark.parametrize("name,group", [("collect.yml", "collect"), ("revue-agents.yml", "revue-agents")])
+def test_two_runs_can_never_run_at_once(name, group):
+    assert concurrency_rule((WF / name).read_text(encoding="utf-8"), group) == []
+
+
+@pytest.mark.parametrize("name,group", [("collect.yml", "collect"), ("revue-agents.yml", "revue-agents")])
+@pytest.mark.parametrize(
+    "old,new",
+    [
+        ("concurrency:\n", "# concurrency:\n"),
+        ("cancel-in-progress: false", "cancel-in-progress: true"),
+        ("  group: ", "  groupe: "),
+    ],
+)
+def test_the_concurrency_rule_is_seen_red(name, group, old, new):
+    text = (WF / name).read_text(encoding="utf-8")
+    assert old in text
+    assert concurrency_rule(text.replace(old, new, 1), group) != []
+
+
+def _quota_script() -> str:
+    step = _step(_lines("revue-agents.yml"), "quota", "Revues du mois")
+    lines = step.splitlines()
+    i = next(k for k, line in enumerate(lines) if line.strip() == "run: |")
+    body = [line for line in lines[i + 1 :]]
+    pad = min(len(line) - len(line.lstrip()) for line in body)
+    return "\n".join(line[pad:] for line in body)
+
+
+def _run_quota(tmp_path, count: str, max_var: str = "", fail: bool = False) -> subprocess.CompletedProcess:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    gh = bin_dir / "gh"
+    gh.write_text(
+        '#!/bin/bash\necho "$*" >> "$GH_LOG"\n' + ("exit 1\n" if fail else f"echo '{count}'\n"),
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    env = {
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "GITHUB_REPOSITORY": "fictif/depot",
+        "MAX_REVUES": max_var,
+        "GH_LOG": str(tmp_path / "gh.log"),
+    }
+    return subprocess.run(["bash", "-e", "-c", _quota_script()], env=env, capture_output=True, text=True)
+
+
+@pytest.mark.parametrize(
+    "count,max_var,ok",
+    [("1", "", True), ("6", "", True), ("7", "", False), ("3", "2", False), ("3", "abc", True), ("12", "20", True)],
+)
+def test_the_review_agent_refuses_beyond_its_monthly_quota(tmp_path, count, max_var, ok):
+    result = _run_quota(tmp_path, count, max_var)
+    assert (result.returncode == 0) is ok, result.stdout + result.stderr
+    asked = (tmp_path / "gh.log").read_text(encoding="utf-8")
+    month = datetime.now(UTC).date().replace(day=1).isoformat()  # `date -u` in the step
+    assert "actions/workflows/revue-agents.yml/runs?created=%3E%3D" + month in asked
+
+
+@pytest.mark.parametrize("fail,count", [(True, "0"), (False, "null"), (False, "")])
+def test_an_unreadable_count_refuses_the_review(tmp_path, fail, count):
+    assert _run_quota(tmp_path, count, fail=fail).returncode != 0
+
+
+def test_the_review_job_waits_for_the_quota_and_the_quota_has_no_secret():
+    lines = _lines("revue-agents.yml")
+    revue = [line.strip() for line in _job(lines, "revue")]
+    assert "needs: quota" in revue
+    quota = _job(lines, "quota")
+    head, _steps_ = _steps(quota)
+    perms = [p.strip() for k, line in enumerate(head) if line.strip() == "permissions:" for p in _block(head, k)]
+    assert perms == ["actions: read"]
+    assert not any("secrets." in line for line in quota)
+
+
+# ------------------------------------------------------------------ through the whole collection
+def test_the_collection_keeps_the_ledger_and_writes_the_alert(tmp_path, monkeypatch):
+    """`sync` opens the ledger from the meta, keeps it encrypted (`ia_budget`) and writes the alert file;
+    a cap reached is said by the source `ia` and the night is not lost."""
+    import argparse
+
+    from test_robustesse import intuis, intuis_handler
+
+    from collector.config import Settings
+
+    for name in ("CONTRACT_JSON", "CONTRACT_JSON_VARIABLE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(main, "_client", lambda s: intuis(intuis_handler()))
+    client = FauxClaude()
+    monkeypatch.setattr(claude, "client", lambda: client)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
+    alert = tmp_path / "ia.txt"
+    monkeypatch.setenv("IA_ALERT_FILE", str(alert))
+    settings = Settings(passphrase="pw", data_dir=tmp_path / "data")
+
+    main.cmd_sync(settings, argparse.Namespace(days=10))
+    budget = Store(tmp_path / "data", "pw").meta["ia_budget"]
+    assert sum(m["calls"] for m in budget["months"].values()) == 1 and client.retrieved == [claude.MODEL]
+    assert budget["alerts"] == [] and alert.read_text(encoding="utf-8") == ""
+    assert budget["limits"] == {"day_calls": cb.DEFAULT_MAX_CALLS_DAY, "month_usd": cb.DEFAULT_BUDGET_MONTH_USD}
+
+    monkeypatch.setenv(cb.ENV_DAY, "0")
+    main.cmd_sync(settings, argparse.Namespace(days=10))  # no exception: the night goes on
+    meta = Store(tmp_path / "data", "pw").meta
+    assert client.retrieved == [claude.MODEL]  # nothing more sent
+    assert sum(m["calls"] for m in meta["ia_budget"]["months"].values()) == 1  # the ledger kept
+    assert meta["sources"]["ia"]["message"].startswith("budget atteint")
+    assert "plafond d'appels du jour" in alert.read_text(encoding="utf-8")
+    assert meta["ia_budget"]["alerts"] == [line[2:] for line in alert.read_text(encoding="utf-8").splitlines()]

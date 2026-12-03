@@ -10,6 +10,7 @@
 //   are household settings sealed into secrets like the others (HOUSEHOLD_SECRETS); the token
 //   still needs « Variables » to read and delete the plaintext variables left from before.
 import { ghCall, ghErrorText } from './gh-call';
+import { daysLeft, renewDue } from './freshness';
 
 export interface SecretField {
   name: string;
@@ -68,7 +69,7 @@ export const GROUPS: SecretGroup[] = [
   {
     id: 'ia',
     title: 'Analyse IA mensuelle (facultatif)',
-    help: 'platform.claude.com → Settings → API keys. Seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, pièces sous pseudonyme.',
+    help: 'platform.claude.com → Settings → API keys. Seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, pièces et prises sous pseudonyme.',
     fields: [{ name: 'ANTHROPIC_API_KEY', label: 'Clé API Anthropic', secret: true, placeholder: 'sk-ant-…' }],
   },
 ];
@@ -315,17 +316,14 @@ export interface SourceStatus {
   note?: string;
 }
 
-export const RENEW_WARNING_DAYS = 30;
-
 /** Expiry of the source's token as shown in Settings; null when the source has no tracked token. */
 export function expiryInfo(s: SourceStatus | undefined, today: string): { date: string | null; estimated: boolean; renew: boolean; daysLeft: number | null } | null {
   if (!s || (!s.credential && !s.expires && !s.auth_expired)) return null;
-  const date = s.expires && /^\d{4}-\d{2}-\d{2}$/.test(s.expires) ? s.expires : null;
-  const daysLeft = date ? Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
+  const left = daysLeft(s, today);
   return {
-    date,
+    date: left === null ? null : s.expires!,
     estimated: !!s.expires_estimated,
-    daysLeft,
-    renew: !!s.auth_expired || (daysLeft !== null && daysLeft <= RENEW_WARNING_DAYS),
+    daysLeft: left,
+    renew: renewDue(s, today), // #750: the rule of the pill and of the collector, written once
   };
 }

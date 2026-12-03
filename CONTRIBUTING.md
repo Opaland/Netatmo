@@ -139,6 +139,8 @@ tableau est tenu d'accord avec les workflows et `package.json` par `web/src/cont
 | `e2e:plan-edition` | éditeur du plan (glisser au doigt, champs, brouillon scellé, 200 %, axe) | `e2e`, `e2e-webkit` | — | build |
 | `e2e:trous` | la démo sur `trous-reels`, la forme des trous d'un vrai compte : jamais 0, « incomplet », comparaisons sans le trou | `e2e`, `e2e-webkit` | — | build, fixtures |
 | `e2e:electromenager` | la démo sur `prises-meross` (prises Meross fictives) : usage « Électroménager », jours absents jamais 0, « incomplet », nom gardé sur l'appareil ; la démo sans prise Meross n'en montre rien (Chromium seulement) | `e2e` | — | build, fixtures |
+| `e2e:renouveler` | `compte-charge` ouverte comme des données réelles (clé IA refusée, accord Linky qui expire sous 30 jours) : pastille orange « à renouveler », alerte sur l'Accueil, du lien au champ à remplir en 3 gestes au plus ; la pastille et État des données disent la même chose (démo, `piece-hors-ligne`, `trous-reels`) | `e2e`, `e2e-webkit` | — | build, fixtures |
+| `e2e:budget-ia` | la démo sur `ia-bloquee` (disjoncteur de l'IA coupé par une rafale fictive) : dépense du mois face au plafond, disjoncteur, marche à suivre pour réarmer, peints dans État des données ; axe, 360 px à 200 % ; la démo sans grand livre n'en montre rien (Chromium seulement) | `e2e` | — | build, fixtures |
 | `e2e:sweep` | le balayage (chaque route, fixtures, affichages, invariants), l'explorateur de contrôles, puis `e2e:clavier` ; portée réduite en WebKit | `e2e`, `e2e-webkit` | `deploy.yml`, `e2e-complet.yml`, `smoke-reel.yml` | build, fixtures |
 | `e2e:clavier` | le parcours au clavier seul (anneau de focus, élément peint), à 100 % et à 200 % ; lancé par `e2e:sweep` | `e2e`, `e2e-webkit` | `e2e-complet.yml` | build, fixtures |
 | `e2e:en-ligne` | le site publié, dans la démo : `build.json` au commit attendu, puis chaque fichier publié que la page charge (précache de `sw.js`, `demo/*`, tarifs, icônes ; jamais `data/`) en 200 dans les 5 min (#648 : une attente avant de vérifier, pas un nouvel essai ; au-delà, chaque fichier non servi est nommé avec son statut), manifeste, `sw.js`, aucune erreur ni fichier en 4xx ; lancé par `deploy.yml` (job `site-en-ligne`, `SITE_URL`, `EXPECTED_COMMIT`) après chaque publication | — | `deploy.yml` | un site publié |
@@ -212,8 +214,8 @@ Non négociables (détails dans [`docs/PROJET.md`](docs/PROJET.md#7-règles-de-s
   appelle les sources publiques sans clé, marqué `reseau` et exclu par défaut (`pytest -m reseau`) ;
   Claude est simulé par `tests/claude_factice.py`, et un test qui construirait un vrai client échoue
   (le seul appel réel : `pytest -m claude`, à la main).
-- **IA** : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, pièces et capteurs
-  sous pseudonyme, et l'application montre exactement quoi (`tests/test_promesses.py`).
+- **IA** : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, pièces, capteurs et
+  prises sous pseudonyme, et l'application montre exactement quoi (`tests/test_promesses.py`).
 - Une faille de sécurité se signale en privé au mainteneur, jamais dans une issue publique : comment,
   et ce qui est déjà vérifié, dans [`SECURITY.md`](SECURITY.md).
 

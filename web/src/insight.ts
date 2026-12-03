@@ -91,3 +91,53 @@ export function firstSentence(md: string, max = 90): string {
   const s = /^(.*?[.!?])(\s|$)/.exec(plain)?.[1] ?? plain;
   return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
 }
+
+/** #729: the budget guards of the calls to Claude, as the collection keeps them (meta.ia_budget, written
+ * by collector/claude_budget.py; the ledger counts in UTC days and months). */
+export interface IaBudget {
+  months?: Record<string, { calls?: number; cost_usd?: number }>;
+  days?: Record<string, { calls?: number }>;
+  limits?: { day_calls?: number; month_usd?: number };
+  breaker?: { since?: string; reason?: string };
+  /** The lines of the issue « 🛑 IA bloquée », the same text here (guard, date, how to rearm, no amount). */
+  alerts?: string[];
+}
+
+export interface IaBudgetState {
+  spent: number;
+  cap: number | null;
+  callsToday: number;
+  capToday: number | null;
+  breaker: boolean;
+  alerts: string[];
+}
+
+const count = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+
+/** What the app says of the AI budget (null: the collection never kept one). Read defensively: the meta
+ * is decrypted data, a wrong type reads as nothing, never as an exception. */
+export function iaBudgetState(b: unknown, now: Date): IaBudgetState | null {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return null;
+  const x = b as IaBudget;
+  const iso = now.toISOString();
+  const month = x.months?.[iso.slice(0, 7)];
+  const day = x.days?.[iso.slice(0, 10)];
+  return {
+    spent: count(month?.cost_usd) ?? 0,
+    cap: count(x.limits?.month_usd),
+    callsToday: count(day?.calls) ?? 0,
+    capToday: count(x.limits?.day_calls),
+    breaker: !!x.breaker && typeof x.breaker === 'object',
+    alerts: Array.isArray(x.alerts) ? x.alerts.filter((a): a is string => typeof a === 'string') : [],
+  };
+}
+
+/** « dépense estimée du mois 0,42 $ sur 2,00 $ (IA_BUDGET_MOIS_USD) · 3 appels aujourd'hui sur 20 (IA_MAX_APPELS_JOUR) · disjoncteur armé ». */
+export function iaBudgetLine(s: IaBudgetState): string {
+  const usd = (v: number) => `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} $`;
+  return [
+    `dépense estimée du mois ${usd(s.spent)}${s.cap !== null ? ` sur ${usd(s.cap)} (IA_BUDGET_MOIS_USD)` : ''}`,
+    `${s.callsToday} appel${s.callsToday > 1 ? 's' : ''} aujourd’hui${s.capToday !== null ? ` sur ${s.capToday} (IA_MAX_APPELS_JOUR)` : ''}`,
+    s.breaker ? 'disjoncteur coupé' : 'disjoncteur armé',
+  ].join(' · ');
+}
