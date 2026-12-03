@@ -109,7 +109,7 @@ function checkHtml(r: AuditReport, c: AuditCheck, who: Map<string, string>): str
   const list = findingsOf(r, c.code);
   const more = c.count - list.length;
   return `<details class="source-quality" data-audit="${esc(c.code)}" data-level="${c.level === 'defaut' ? 'poor' : 'fair'}">
-    <summary><span class="swatch" aria-hidden="true"></span><span class="sq-text"><strong>${esc(c.title)}</strong> <span class="sq-verdict">${c.level === 'defaut' ? 'impossible' : 'à vérifier'}</span></span><b class="sq-pct">${c.count}</b></summary>
+    <summary><span class="swatch dot" aria-hidden="true"></span><span class="sq-text"><strong>${esc(c.title)}</strong> <span class="sq-verdict">${c.level === 'defaut' ? 'impossible' : 'à vérifier'}</span></span><b class="sq-pct">${c.count}</b></summary>
     <p>${esc(cap(c.what))}.</p>
     <p class="hint">Dans l’application : ${esc(c.app)}.</p>
     <ul class="gaps">${list.map((f) => findingHtml(f, who)).join('')}</ul>

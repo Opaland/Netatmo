@@ -10,7 +10,7 @@ import { dayShort, monthLong, monthShort, rangeLabel, signedPct } from '../gloss
 import { offlineText } from '../room-offline';
 import { routeKey } from '../router';
 import { html } from '../trusted';
-import { avgPrice, costAvailable, esc, fmtKwh, lastDay, table, tableToggle } from '../ui';
+import { avgPrice, costAvailable, esc, fmtKwh, lastDay, roomColor, table, tableToggle } from '../ui';
 import { offlineInfo, stoppedShown } from './offline-rooms';
 import { stoveName, woodDays, woodSettings } from './wood-state';
 import { woodSpread } from '../wood';
@@ -141,6 +141,7 @@ function stepRow(e: Explanation, s: Step) {
     sub: stepNote(e, s),
     value: kwhSigned(s.kwh),
     color: s.kwh > 0.5 ? '--state-bad' : s.kwh < -0.5 ? '--state-good' : '--text-muted',
+    state: true, // #731 (D114): a state, a round dot
   };
 }
 
@@ -194,14 +195,12 @@ function woodCard(e: Explanation, { now, ref }: ReturnType<typeof explainWood>, 
         {
           title: 'Poêle (bois)',
           sub: `≈ ${fmtKwh(now.kwh)} de chaleur et ≈ ${Math.round(now.eur)} € en ${monthShort(e.from)}, contre ≈ ${fmtKwh(ref.kwh)} et ≈ ${Math.round(ref.eur)} € en ${monthShort(e.refFrom)}`,
-          value: kwhSigned(now.kwh - ref.kwh),
-          color: '--usage-heating',
+          value: kwhSigned(now.kwh - ref.kwh), // #731 (D114): no room, no colour square; the words say the usage
         },
         {
           title: 'Chauffage électricité + bois',
           sub: `${fmtKwh(allNow)}${eur(now, heatNow)} contre ${fmtKwh(allRef)}${eur(ref, heatRef)}`,
           value: pctOrDash(allNow, allRef),
-          color: '--usage-heating',
         },
       ],
       'Le bois du poêle',
@@ -223,7 +222,7 @@ function roomsCard(e: Explanation): string {
           ? `${offlineText(offlineInfo().runs.filter((x) => x.room === r.id).pop() ?? { from: e.from, to: e.to, ongoing: false })}${r.estimated ? ` · ≈ ${fmtKwh(r.estimated)} estimés` : ' · plus mesurée'}`
           : `${fmtKwh(r.now)} contre ${fmtKwh(r.ref)}${r.setpoint ? ` · températures demandées ${kwhSigned(r.setpoint)}` : ''}`,
         value: kwhSigned(r.rest),
-        color: '--usage-heating',
+        color: roomColor(r.id), // #731 (D114): the colour of the room, as everywhere
         href: `#${routeKey({ page: 'piece', room: r.id })}`,
       })),
       'Écart par pièce',
