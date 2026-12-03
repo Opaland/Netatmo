@@ -28,7 +28,7 @@ import {
 } from '../meter';
 import { periodAt } from '../offers';
 import { term } from '../plain';
-import { usageLabel } from '../glossary';
+import { fmt1, usageLabel } from '../glossary';
 import type { MeterPage, Route } from '../router';
 import { tenant, tenantNote } from '../tenant';
 import { html } from '../trusted';
@@ -182,6 +182,12 @@ function drawPower(r: HomeRange) {
     unit: 'kVA',
     ...(kva ? { mark: { value: kva, label: `souscrits ${kva} kVA` } } : {}),
   });
+  // #743: the peaks drawn (the days of « délestage », when known, are in the fold that follows)
+  chartValues(
+    el,
+    [gran(r) === 'day' ? 'Jour' : 'Mois', 'Puissance la plus haute (kVA)'],
+    b.keys.map((k, i) => [bucketLabel(k, gran(r)), fmt1(b.max[i])]),
+  );
   const zone = document.getElementById('offload-zone');
   const line = document.getElementById('offload-line');
   if (!zone || !line) return;
