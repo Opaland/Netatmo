@@ -6,7 +6,7 @@
 // What does not answer « où en suis-je ? » lives elsewhere and is reached by a link:
 // « Consommation en détail » (day, week, room, table) in Historique, Linky in Compteur,
 // invoice and analysis in Outils, budget inputs and CO₂ in ⚙ Objectifs.
-import { type DayRecord, addDays, minusYears, pctChange, total } from '../aggregate';
+import { type DayRecord, addDays, bucketLabel, minusYears, pctChange, total } from '../aggregate';
 import { type Verdict, projectYear } from '../analysis';
 import { activeRooms, ds, state } from '../app';
 import { barChart, cssVar } from '../charts';
@@ -398,6 +398,7 @@ function drawChart(records: DayRecord[], r: HomeRange) {
   const hasTemp = d.temp.some((t) => t !== null);
   barChart(el, {
     labels: d.months.map(monthTick),
+    fullLabels: d.months.map((m) => bucketLabel(m, 'month')), // #746: « nov. 2026 » in the summary
     series: [
       ...(d.heat.some((v) => v) ? [{ name: CATEGORY.heating, color: cssVar('--usage-heating'), data: d.heat }] : []),
       ...(d.water.some((v) => v) ? [{ name: CATEGORY.water, color: cssVar('--usage-water'), data: d.water }] : []),

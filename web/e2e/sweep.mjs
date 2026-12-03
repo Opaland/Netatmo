@@ -450,6 +450,20 @@ function pageChecks() {
     // text 200 %), measured by charts.ts (noteAxisNames); only px in it
     if (chart.hasAttribute('data-axis-name-cut'))
       out.push({ kind: 'titre-axe-coupe', detail: `${chart.id || '(sans id)'} : ${chart.getAttribute('data-axis-name-cut')}`, quiet: `${chart.id || '(sans id)'} : ${chart.getAttribute('data-axis-name-cut')}` });
+    // #746: the sentence read instead of the chart (summary.ts, chartSentence) ends one sentence
+    // with one full stop: « … à nov.. » (a month abbreviated, then the stop of the sentence);
+    // the sentence may name rooms (real data): the chart's id only in the quiet diagnosis
+    const said = chart.getAttribute('aria-label') ?? '';
+    if (/\.\./.test(said)) out.push({ kind: 'resume-graphique', detail: `${chart.id || '(sans id)'} : « ${said.slice(0, 120)} »`, quiet: chart.id || '(sans id)' });
+  }
+  // #746 (WCAG 2.4.6): « Réglages du graphique » carries the name of its chart: two buttons of
+  // the same name on a page do not say which chart they set
+  const settingsNames = new Map();
+  for (const b of document.querySelectorAll('#view [data-chart-settings]')) {
+    if (!visible(b)) continue;
+    const name = b.getAttribute('aria-label') ?? b.textContent.trim();
+    if (settingsNames.has(name)) out.push({ kind: 'nom-en-double', detail: `« ${name.slice(0, 100)} »`, quiet: `${settingsNames.get(name)} / ${b.dataset.chartSettings || '(sans id)'}` });
+    else settingsNames.set(name, b.dataset.chartSettings || '(sans id)');
   }
   // #743 (design system, rule 4; WCAG 1.1.1): every chart of a card (`.chart[role=img]`: its label
   // gives a summary, not the values) has its values in a table of the same card, one table at
@@ -1014,7 +1028,15 @@ async function selfTest(browser, run, display) {
       chart.setAttribute('data-legend-cut', '33 px');
       // #457: and whose axis name runs past an edge
       chart.setAttribute('data-axis-name-cut', '48 px');
+      // #746: and whose summary ends « à nov.. »; two « Réglages » buttons of the same name
+      chart.setAttribute('aria-label', 'secret-piece-46, de déc. 2025 à nov.. Total 3 kWh.');
       view.append(chart);
+      for (let i = 0; i < 2; i++) {
+        const same = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Réglages' });
+        same.dataset.chartSettings = `auto-controle-${i}`;
+        same.setAttribute('aria-label', 'Réglages du graphique');
+        view.append(same);
+      }
       // #743: a card whose chart has no « Voir les valeurs » table
       const bare = Object.assign(document.createElement('section'), { className: 'card' });
       bare.append(Object.assign(document.createElement('h2'), { textContent: 'Auto-contrôle' }));
@@ -1037,11 +1059,11 @@ async function selfTest(browser, run, display) {
     });
     const found = await s.page.evaluate(pageChecks);
     const kinds = found.map((f) => f.kind);
-    const missing = ['texte-interdit', 'carte-vide', 'defilement-horizontal', 'textes-recouverts', 'texte-coupe', 'mot-coupe', 'etiquettes-axe-en-double', 'etiquettes-axe-recouvertes', 'legende-coupee', 'colonne-cachee', 'titre-axe-coupe', 'texte-dessin-trop-petit', 'attente-restee', 'graphique-sans-valeurs'].filter((k) => !kinds.includes(k));
+    const missing = ['texte-interdit', 'carte-vide', 'defilement-horizontal', 'textes-recouverts', 'texte-coupe', 'mot-coupe', 'etiquettes-axe-en-double', 'etiquettes-axe-recouvertes', 'legende-coupee', 'colonne-cachee', 'titre-axe-coupe', 'texte-dessin-trop-petit', 'attente-restee', 'graphique-sans-valeurs', 'resume-graphique', 'nom-en-double'].filter((k) => !kinds.includes(k));
     if (kinds.filter((k) => k === 'mot-coupe').length < 2) missing.push('mot-coupe (césure par trait, #434)');
     if (!found.some((f) => f.kind === 'texte-coupe' && /dans div\.chart$/.test(f.quiet ?? '') && f.detail.includes('#auto-controle-lignes')))
       missing.push('texte-coupe (graphique en lignes HTML, #625)');
-    if (found.some((f) => /recouver|coupe|attente/.test(f.kind) && /secret|Salon/i.test(f.quiet ?? ''))) throw new Error('auto-contrôle : le diagnostic discret d’un texte recouvert ou coupé cite un contenu');
+    if (found.some((f) => /recouver|coupe|attente|resume-graphique/.test(f.kind) && /secret|Salon/i.test(f.quiet ?? ''))) throw new Error('auto-contrôle : le diagnostic discret d’un texte recouvert ou coupé cite un contenu');
     // #748: the kVA of the label above has no touchable definition in its card: it must be missed
     if (!(await untermed(s.page, QUIET)).some((m) => m.term === 'kva' && /Auto-contrôle lexique|carte/.test(m.card))) missing.push('lexique');
     if (missing.length) throw new Error(`auto-contrôle : invariants muets (${missing.join(', ')})`);
@@ -1156,7 +1178,7 @@ try {
     try {
       await selfTest(browser, runs[0], displays[0]);
       await selfTestOpening(browser, runs[0], displays[0]);
-      console.log('Auto-contrôle : les invariants voient un « NaN », une carte vide, un débordement, deux textes l’un sur l’autre, un texte coupé par sa carte ou par un graphique en lignes HTML, un mot coupé en son milieu ou par un trait de césure, un axe aux étiquettes en double, des noms d’axe l’un sur l’autre, une légende coupée, un mot trop petit dans un dessin, un graphique sans tableau de valeurs et une zone restée « occupée » (aria-busy) ; le diagnostic discret ne cite aucun contenu ; un échec d’ouverture nomme le fichier non servi et son statut.');
+      console.log('Auto-contrôle : les invariants voient un « NaN », une carte vide, un débordement, deux textes l’un sur l’autre, un texte coupé par sa carte ou par un graphique en lignes HTML, un mot coupé en son milieu ou par un trait de césure, un axe aux étiquettes en double, des noms d’axe l’un sur l’autre, une légende coupée, un mot trop petit dans un dessin, un graphique sans tableau de valeurs, un résumé de graphique à deux points, deux « Réglages » du même nom et une zone restée « occupée » (aria-busy) ; le diagnostic discret ne cite aucun contenu ; un échec d’ouverture nomme le fichier non servi et son statut.');
     } finally {
       await browser.close();
     }

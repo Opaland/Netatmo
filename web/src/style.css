@@ -1463,11 +1463,6 @@ fieldset.prices {
   display: grid;
   gap: 8px;
 }
-fieldset.prices legend {
-  font-size: var(--font-xs);
-  color: var(--text-muted);
-  padding: 0 4px;
-}
 .primary.small {
   padding: 0 14px;
   font-size: var(--font-sm);
@@ -1601,13 +1596,6 @@ fieldset.prices input[type='checkbox'] {
 #prices-card fieldset.prices {
   border: 0;
   padding: 0;
-}
-#prices-card fieldset.prices legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
 }
 fieldset.prices label:not(.radio) {
   display: grid;

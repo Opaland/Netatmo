@@ -538,6 +538,101 @@ try {
     await c.close();
   }
 
+  // #746: small accessibility defects of the audit of 02/12/2026, each measured where it was seen.
+  progress('#746 : simulateurs à 390 px et 200 %, espacement du texte, résumé, mouvement réduit');
+  {
+    // (1) the simulators at 390 px and text 200 % (the sweep: 360 px only): no horizontal scroll;
+    // Des panneaux solaires scrolled 23 px (a number field sized its two-column grid)
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block' });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`${BROWSER} #746: ${e.message}`));
+    await p.goto(base);
+    await p.click('#demo');
+    await ready(p, 60000);
+    await p.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
+    for (const tool of ['solaire', 'voiture', 'pac', 'thermodynamique', 'consigne', 'teletravail', 'offres']) {
+      await go(p, `outils-${tool}`);
+      let over = 0;
+      for (let i = 0; i < 20; i++) {
+        over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (over <= 0) break;
+        await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+      }
+      check(over <= 0, `#746 : outils-${tool} défile de ${over} px en largeur à 390 px et texte 200 %`);
+    }
+    await c.close();
+  }
+  {
+    // (2) WCAG 1.4.12: with the text spacing of the criterion, no text of ⚙ Contrat et prix is
+    // cut by its own box (a legend hidden in 1 px was, « Mon contrat et mes prix »)
+    const c = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+    const p = await c.newPage();
+    await p.goto(base);
+    await p.click('#demo');
+    await ready(p, 60000);
+    await go(p, 'parametres-contrat');
+    await p.addStyleTag({ content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }' });
+    let cut = [];
+    for (let i = 0; i < 20; i++) {
+      cut = await p.evaluate(() =>
+        [...document.querySelectorAll('#prices-card legend, #prices-card h2, #prices-card h3, #prices-card label, #prices-card p')]
+          .map((e) => {
+            // the box of its laid-out text against its own box (heights are measured by
+            // measureHeight only, hauteurs-limites.test.ts: a range here, not the element's scroll)
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            const [t, b] = [range.getBoundingClientRect(), e.getBoundingClientRect()];
+            const out = e.getClientRects().length && t.width > 0 && (t.left < b.left - 1 || t.right > b.right + 1 || t.top < b.top - 1 || t.bottom > b.bottom + 1);
+            return out ? `${e.tagName.toLowerCase()} « ${e.textContent.trim().slice(0, 30)} » (${Math.round(t.width)}×${Math.round(t.height)} dans ${Math.round(b.width)}×${Math.round(b.height)})` : '';
+          })
+          .filter(Boolean),
+      );
+      if (!cut.length) break;
+      await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    }
+    check(!cut.length, `#746 : espacement du texte (1.4.12), coupé dans ⚙ Contrat et prix : ${cut.join(' ; ')}`);
+    // the form keeps its name (the card's title) for a screen reader
+    check((await p.locator('#prices-card fieldset.prices').getAttribute('aria-labelledby')) === 'prices-title' && (await p.locator('#prices-title').count()) === 1, '#746 : le formulaire des prix a perdu son nom');
+    await c.close();
+  }
+  {
+    // (3) the summary of the Accueil's chart says the year at both ends, never « nov.. »; (4)
+    // WCAG 2.3.3: with reduced motion asked, the chart is drawn still (one image from its first
+    // frame), and it does move without (else this check could not fail)
+    const drawn = async (reducedMotion) => {
+      const c = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1, reducedMotion, serviceWorkers: 'block' });
+      const p = await c.newPage();
+      await p.goto(base);
+      await p.click('#demo');
+      await ready(p, 60000);
+      await go(p, 'parametres');
+      // the chart drawn anew: every frame of the canvas for about 1.5 s (animations last 300 ms)
+      const seen = await p.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const out = [];
+            let n = 0;
+            const tick = () => {
+              const canvas = document.querySelector('#home-chart canvas');
+              if (canvas?.width) out.push(canvas.toDataURL());
+              if (++n < 90) requestAnimationFrame(tick);
+              else resolve(out);
+            };
+            location.hash = '#accueil';
+            requestAnimationFrame(tick);
+          }),
+      );
+      const said = await p.locator('#home-chart').getAttribute('aria-label');
+      await c.close();
+      return { images: new Set(seen).size, painted: seen.length, said };
+    };
+    const moving = await drawn('no-preference');
+    const still = await drawn('reduce');
+    check(moving.images > 3, `#746 : le graphique de l’Accueil ne s’anime pas sans « mouvement réduit » (${moving.images} images) : la mesure ne peut pas échouer`);
+    check(still.painted > 10 && still.images === 1, `#746 : « mouvement réduit » demandé, le graphique de l’Accueil s’anime encore (${still.images} images différentes)`);
+    check(!/\.\./.test(still.said ?? '') && /, de \S+ \d{4} à \S+ \d{4}\./.test(still.said ?? ''), `#746 : résumé du graphique de l’Accueil sans l’année ou à deux points : « ${(still.said ?? '').slice(0, 90)} »`);
+  }
+
   // #386: Historique holds in 4 iPhone screens, one question per page, no technical term left
   progress('historique');
   {
