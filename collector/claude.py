@@ -63,8 +63,9 @@ PRICES_USD = {
 }
 EUR_PER_USD = 0.87  # indicative rate for the cost shown in euros
 
-# The pseudonyms the functions send in place of the names ("Pièce A", "Capteur B"): never a name.
-PSEUDONYM = re.compile(r"\b(?:Pièce|Capteur) [A-Z]+\b")
+# The pseudonyms the functions send in place of the names ("Pièce A", "Capteur B", #717 "prise 1"):
+# never a name.
+PSEUDONYM = re.compile(r"\b(?:(?:Pièce|Capteur) [A-Z]+|prise \d+)\b")
 _MIN_ID = 4  # a shorter purely numeric id ("100") is also a number of the facts: not checkable
 _MIN_NAME = 3
 

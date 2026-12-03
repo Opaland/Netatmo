@@ -387,8 +387,9 @@ rédige le commentaire. Chaque nombre du texte est comparé aux chiffres calcul�
 le texte est réécrit. **Ce qui est envoyé à Anthropic** : des totaux mensuels (kWh, coût estimé en €
 si un contrat est partagé, °C, degrés-jours, pourcentages), au plus cinq jours inhabituels, le talon
 et la puissance maximale Linky, des compteurs de confort de la station (CO₂, humidité, heures sous
-19 °C) et la couverture des données. Les pièces et capteurs partent sous un **pseudonyme**
-(« Pièce A », « Capteur B ») : leurs vrais noms sont remis dans le texte localement, avant
+19 °C), le total du mois et les jours mesurés de chaque prise connectée, et la couverture des
+données. Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
+« prise 1 ») : leurs vrais noms sont remis dans le texte localement, avant
 l'enregistrement chiffré. Ni nom du logement, ni adresse, ni coordonnées, ni identifiants, ni autre donnée
 journalière (`tests/test_promesses.py` le vérifie sur la démonstration). La clé reste un secret GitHub : elle n'est jamais dans le site.
 

@@ -47,7 +47,7 @@ export function mountInsight(el: HTMLElement | null, summary = false) {
       <pre class="facts-json">${esc(JSON.stringify(ins.facts, null, 2))}</pre>
       ${
         legend.length
-          ? `<p class="hint muted">Les pièces et capteurs sont envoyés sous un pseudonyme. Correspondance, gardée dans vos données chiffrées et jamais envoyée :</p>
+          ? `<p class="hint muted">Les pièces, capteurs et prises sont envoyés sous un pseudonyme. Correspondance, gardée dans vos données chiffrées et jamais envoyée :</p>
       <ul class="facts">${legend.map(([a, n]) => `<li>${esc(a)} = ${esc(n)}</li>`).join('')}</ul>`
           : ''
       }</details>`
