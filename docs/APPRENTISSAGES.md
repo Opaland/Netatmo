@@ -292,3 +292,25 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : un écran qu'on franchit pour arriver aux autres est un état du balayage comme les
   autres (passe « démarrage », servie avec un dossier de données pour avoir le formulaire). Une
   grille qui doit tenir dans sa largeur pose `grid-template-columns: minmax(0, 1fr)`.
+
+### A27 · 03/12/2026 — Une exemption posée sur un nom de classe laissait passer un ✕ de 13 px (#744)
+
+- **Ce qui s'est passé** : le plancher des cibles (#405) ne mesurait que la hauteur et exemptait
+  toute `.link` « comme un mot dans une phrase » (l'exception en ligne de WCAG 2.5.8). Le ✕
+  « Supprimer cette période », une action destructive seule sur sa ligne, portait `.link` : 13 ×
+  24 px, jamais mesuré. Le même relevé, écrit deux fois (balayage et page des composants), avait
+  le même trou des deux côtés.
+- **Conduite** : une exemption se décide sur ce qui est mesuré (le lien a-t-il du texte avant ou
+  après lui dans son bloc ?), jamais sur un nom de classe qui la présume ; une taille se mesure
+  dans ses deux dimensions. Le relevé est une seule fonction (`web/e2e/cibles.mjs`).
+
+### A28 · 03/12/2026 — `innerText` rend le texte d'un élément non affiché : le test de #747 était vert sur `main`
+
+- **Ce qui s'est passé** : la première écriture du test « les cinq libellés de la barre d'onglets
+  sont peints » (`web/e2e/demo.mjs`) refusait un libellé dont `innerText` était vide. Lancé sur
+  `main`, où quatre libellés sur cinq sont en `display: none`, il est passé au vert : pour un
+  élément qui n'est pas rendu, `innerText` rend son `textContent`. L'issue elle-même disait
+  « `innerText` vide », mesuré autrement.
+- **Conduite** : « est-ce affiché ? » se demande aux boîtes peintes (`getClientRects()` d'un
+  `Range` sur le texte, puis `document.elementFromPoint` en leur centre), jamais à `innerText` ni
+  à `textContent`. Et le test se lance sur `main` avant le correctif : vert là, il ne prouve rien.
