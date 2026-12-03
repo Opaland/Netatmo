@@ -96,7 +96,7 @@ jobs:
       - run: npm run e2e:aide # #748 : ⚙ Aide et lexique en deux gestes (vue complète et vue simple), termes touchables
       - run: npm run e2e:renouveler # #750 : jeton à renouveler, de la pastille et de l'Accueil au champ en 3 gestes au plus ; pastille et État des données d'accord
       - run: npm run e2e:budget-ia # #729 : budget des appels à Claude dans État des données (fixture ia-bloquee : dépense du mois, disjoncteur coupé, marche à suivre ; peint, axe, 360 px 200 %)
-      - run: npm run e2e:jour-inhabituel # #725 : le jour d’une alerte « ⚠️ Jour inhabituel » (jour, pièce sous son nom, écart ; peint, axe, 360 px 200 %) ; #720 : « Pourquoi ce jour-là ? » (jour signalé, Accueil sur jour-explique-hier)
+      - run: npm run e2e:jour-inhabituel # #725 : le jour d’une alerte « ⚠️ Jour inhabituel » (jour, pièce sous son nom, écart ; peint, axe, 360 px 200 %) ; #720 : « Pourquoi ce jour-là ? » (jour signalé, Accueil sur jour-explique-hier) ; #726 : « Cette semaine » sur l’Accueil (repliée, chiffres peints, jour inhabituel de la semaine et son lien)
       - run: npm run e2e:veille-en-hausse # #724 : « Veille en hausse » sur le Compteur (fixture veille-en-hausse : nuits, watts au-dessus de la référence, € par an ; peint, axe, 360 px 200 %) ; rien sur la démo
       - run: npm run e2e:journee # #771 : « Ma journée » (prises-meross : répartition du jour peinte, lignes + reste = compteur, « non mesuré » jamais 0, courbe et ses valeurs, jour précédent / suivant, axe, 360 px 200 %)
       - run: npm run e2e:sweep
