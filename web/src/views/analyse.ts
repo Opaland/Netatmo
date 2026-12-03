@@ -13,7 +13,7 @@ import { TEMP, dayLong, dayShort, periodLine, seasonLabel } from '../glossary';
 import { yearLine } from '../history';
 import { countedHtml } from './counted';
 import { weeklyMeans } from '../chart-theme';
-import { activeRooms, catColor, esc, fmt1, isOutdoor, moduleColor, roomName, fmtKwh, lastDay, longDate, seasonStyle, seg, table, measureColor, referenceColor } from '../ui';
+import { activeRooms, catColor, chartValues, esc, fmt1, isOutdoor, moduleColor, roomName, fmtKwh, lastDay, longDate, nf2, seasonStyle, seg, table, measureColor, referenceColor } from '../ui';
 import { hour } from '../glossary';
 import { SUSPECT_RATIO } from '../reconstitute';
 import { judgedOut } from './quality';
@@ -233,7 +233,12 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
     data: [...perDay.entries()].map(([d, v]) => [d, Math.round(v * 10) / 10] as [string, number]),
     max: sorted[Math.floor(sorted.length * 0.97)] ?? 1, // ignore the few extreme days
   };
-  if (has('cal-chart')) calendarChart(document.getElementById('cal-chart')!, cal);
+  if (has('cal-chart')) {
+    const el = document.getElementById('cal-chart')!;
+    calendarChart(el, cal);
+    // #743: the days drawn, in date order (a closed fold; its table scrolls in its frame)
+    chartValues(el, ['Jour', 'kWh'], cal.data.slice().sort(([a], [b]) => (a < b ? -1 : 1)).map(([d, v]) => [esc(dayLong(d)), fmt1(v)]));
+  }
   // S-4.9 telework cost, S-4.10 absences (marks on the calendar), loaded on demand (S-7.10)
   if (has('cal-chart') || has('absence-zone') || has('telework-zone')) {
     void lazyCard(() => import('./habits'), (m) => m.fillAnalyse(cal), { zone: has('absence-zone') ? 'absence-zone' : 'telework-zone', what: 'Absences et télétravail' });
@@ -449,21 +454,32 @@ function drawHourly(records: DayRecord[], range?: [string, string]) {
         byHalf ? ` ; courbe au pas de 30 minutes sur ${halfDays} jours mesurés pièce par pièce` : ''
       }.`,
     )}`;
-  gridHeatmap(document.getElementById('hour-grid')!, {
+  const gridEl = document.getElementById('hour-grid')!;
+  gridHeatmap(gridEl, {
     xLabels: hours,
     yLabels: dows,
     data: grid.flatMap((row, y) => row.map((v, x) => [x, y, Math.round(v * 100) / 100] as [number, number, number])),
     unit: 'kWh',
   });
+  // #743: one line per hour, one column per day (seven columns hold at 360 px, 24 would not)
+  chartValues(
+    gridEl,
+    ['Heure', ...dows.map((d) => `${d} (kWh)`)],
+    hours.map((h, x) => [esc(h), ...grid.map((row) => nf2.format(row[x]))]),
+  );
   const profile = (set: Set<string>) => (byHalf ? half!(set).profile : dayProfile(best, set, from, last)).map((v) => Math.round(v * 100) / 100);
-  lineChart(document.getElementById('hour-profile')!, {
-    labels: byHalf ? Array.from({ length: 48 }, (_, i) => `${Math.floor(i / 2)}h${i % 2 ? '30' : ''}`) : hours,
-    series: [
-      ...(heatRooms.size ? [{ name: 'Chauffage', color: catColor('heating'), data: profile(heatRooms) }] : []),
-      ...(waterRooms.size ? [{ name: 'Chauffe-eau', color: catColor('water_heater'), data: profile(waterRooms) }] : []),
-    ],
-    price: null,
-  });
+  const profileEl = document.getElementById('hour-profile')!;
+  const labels = byHalf ? Array.from({ length: 48 }, (_, i) => `${Math.floor(i / 2)}h${i % 2 ? '30' : ''}`) : hours;
+  const series = [
+    ...(heatRooms.size ? [{ name: 'Chauffage', color: catColor('heating'), data: profile(heatRooms) }] : []),
+    ...(waterRooms.size ? [{ name: 'Chauffe-eau', color: catColor('water_heater'), data: profile(waterRooms) }] : []),
+  ];
+  lineChart(profileEl, { labels, series, price: null });
+  chartValues(
+    profileEl,
+    ['Heure', ...series.map((x) => `${x.name} (kWh)`)],
+    labels.map((h, i) => [esc(h), ...series.map((x) => nf2.format(x.data[i]))]),
+  );
 }
 
 // ------------------------------------------------------------------ events
