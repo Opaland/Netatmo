@@ -90,7 +90,7 @@ const DESTINATIONS = {
   'historique-station': ['#station-chart canvas', '#station-table table'],
   'historique-flambees': ['#fires-card [data-fire-day]', '#fires-card .fires-grid', '#fires-card [data-fire-answer=yes]', 'text:Confiance'], // #469
   // #301: part of the usages, maximum power (shedding in « Voir les valeurs »), then the detail pages
-  compteur: ['#linky-chart canvas', '#pmax-chart canvas', '#offload-zone table', '#share-card .counted', '#power-card .counted', 'a[href="#compteur-veille"]', 'a[href="#compteur-heures-creuses"]'],
+  compteur: ['#linky-chart canvas', '#pmax-chart canvas', '#offload-zone table', '#share-card .counted', '#power-card .counted', '#peak-time', 'a[href="#compteur-veille"]', 'a[href="#compteur-heures-creuses"]'],
   'compteur-journee': ['#curve-typical canvas', '#curve-day-chart canvas', '#hour-grid canvas', '#curve-card .counted'],
   'compteur-veille': ['#standby-card .counted', 'text:en permanence'],
   'compteur-autres': ['#bd-parts .row', '#breakdown-card .counted'],
@@ -118,7 +118,7 @@ const DESTINATIONS = {
   'parametres-contrat': ['[data-pmode]', '#contract-share'],
   // #366: the stove's wood (demo: three purchases, two seasons), on Accueil too (winter against winter: e2e/expliquer.mjs)
   'parametres-logement': ['#wood-card [aria-label="Bois par saison"] .row', '#wood-card #wood-add', '#works-card [data-works-surface]', 'a[href="#compteur-autres"]', '#location-card #loc-edit', 'text:Commune d'],
-  'parametres-sources': ['.status-list', '#gh-login', '#devices-card [data-shelly-role]'],
+  'parametres-sources': ['#sources-state a[href="#etat"]', '#gh-login', '#secrets-form, #setup-open', '#plug-names-card [data-shelly-role]'],
   'parametres-objectifs': ['#money-card #budget-input', '#co2-input', '[data-threshold]', '#cold-card [data-cold-room]'],
   'parametres-affichage': ['[data-set=theme]', '[data-toggle=simple]', 'select[data-pin]', '[data-toggle=household]'],
   'parametres-foyer': ['#invite-open', '#tenant-card #tenant-on'],
