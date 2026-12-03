@@ -292,3 +292,14 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : un écran qu'on franchit pour arriver aux autres est un état du balayage comme les
   autres (passe « démarrage », servie avec un dossier de données pour avoir le formulaire). Une
   grille qui doit tenir dans sa largeur pose `grid-template-columns: minmax(0, 1fr)`.
+
+### A27 · 03/12/2026 — `innerText` rend le texte d'un élément non affiché : le test de #747 était vert sur `main`
+
+- **Ce qui s'est passé** : la première écriture du test « les cinq libellés de la barre d'onglets
+  sont peints » (`web/e2e/demo.mjs`) refusait un libellé dont `innerText` était vide. Lancé sur
+  `main`, où quatre libellés sur cinq sont en `display: none`, il est passé au vert : pour un
+  élément qui n'est pas rendu, `innerText` rend son `textContent`. L'issue elle-même disait
+  « `innerText` vide », mesuré autrement.
+- **Conduite** : « est-ce affiché ? » se demande aux boîtes peintes (`getClientRects()` d'un
+  `Range` sur le texte, puis `document.elementFromPoint` en leur centre), jamais à `innerText` ni
+  à `textContent`. Et le test se lance sur `main` avant le correctif : vert là, il ne prouve rien.
