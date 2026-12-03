@@ -140,6 +140,32 @@ def test_no_alert_on_a_day_not_measured(tmp_path):
     assert unusual.unusual_day(store, "2025-01-15") is None
 
 
+def test_no_alert_on_a_day_a_heating_room_has_not_filled_yet(tmp_path):
+    """M2: room B is late (values up to J-2), room A has J-1: J-1 is not judged, though B's own last
+    day is J-2 — its heating is not counted yet, the day would pass for unusual « en dessous »."""
+
+    def store_with_b(path: Path, b_last: int) -> Store:
+        store = _store(path, spike=0)
+        for d in range(1, b_last + 1):
+            store.merge("b", f"2025-01-{d:02d}", (30 - 2 * (-2 + d % 10)) * 1000)
+        store.save(
+            {"id": "x"}, [*store.meta["rooms"], {"id": "b", "name": "Chambre des fictifs", "category": HEATING}], {}
+        )
+        return store
+
+    assert unusual.unusual_day(store_with_b(tmp_path / "a", 14), "2025-01-15") is None
+    assert "2025-01-15" in unusual._judged(store_with_b(tmp_path / "b", 14))[3]
+    # the same household with B on time: the rule still judges the day (nothing unusual)
+    assert "2025-01-15" not in unusual._judged(store_with_b(tmp_path / "c", 15))[3]
+    # B gone for good (no value in the last ACTIVE_ROOM_DAYS days): the day is judged again
+    gone = 15 - unusual.ACTIVE_ROOM_DAYS - 1
+    assert "2025-01-15" not in unusual._judged(store_with_b(tmp_path / "d", gone))[3]
+
+
+def test_the_late_room_window_is_the_app_s():
+    assert VECTOR["active_room_days"] == unusual.ACTIVE_ROOM_DAYS
+
+
 def test_the_night_writes_the_date_alone(tmp_path, monkeypatch):
     path = tmp_path / "unusual.txt"
     monkeypatch.setenv("UNUSUAL_FILE", str(path))

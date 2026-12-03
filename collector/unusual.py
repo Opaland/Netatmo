@@ -40,6 +40,14 @@ MIN_POINTS = 10  # linearFit: fewer heating days, no signature
 ALERT_AWAY_MIN_H = 6
 ABSENCE_MODES = ("away", "hg", "frost_guard")  # web/src/windows.ts ABSENCE_MODES
 
+# M2 (code review of 03/12), D128, in place and to be confirmed (docs/bmad/decisions.md): the backend
+# fills a room's values in late (up to a day, sync.py) and the night runs at 04:17 UTC, so yesterday
+# can miss a heating room that is still reporting. A heating room with values in the last
+# ACTIVE_ROOM_DAYS days before a day, and none on it, leaves that day out — even after the room's own
+# last day: its heating is not counted yet. Past that, the room is taken as gone (radiator removed).
+# Held to the app's value by web/src/__fixtures__/unusual-days.json (`active_room_days`).
+ACTIVE_ROOM_DAYS = 3
+
 
 def season_of(day: str) -> str:
     """Heating season, September first (web/src/aggregate.ts seasonOf)."""
@@ -139,6 +147,10 @@ def _days(a: str, b: str) -> list[str]:
     return out
 
 
+def _next(day: str) -> str:
+    return (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+
+
 def cut_days(gateway: dict | None) -> set[str]:
     """Days touched by a power or Internet cut, from the gateway of devices.enc.json
     (web/src/incidents.ts incidents + cutCauses): hours with the home out of reach, and the restarts
@@ -171,7 +183,8 @@ def not_judged(
     last: str,
 ) -> set[str]:
     """Days left out of the rule (web/src/checks.ts notJudged): a room's day estimated from the
-    month's total, a day missing between a room's first and last days, a cut day."""
+    month's total, a day missing between a room's first and last days, a cut day, and (M2) a day up to
+    `last` within ACTIVE_ROOM_DAYS after a heating room's last day: its value may not have come yet."""
     out: set[str] = set()
     for rid, days in daily.items():
         if categories.get(rid, "heating") == "ignore" or not days:
@@ -180,6 +193,9 @@ def not_judged(
         out.update(d for d in days if d <= last and d in est)
         have = sorted(days)
         out.update(d for d in _days(have[0], min(have[-1], last)) if d not in days)
+        if categories.get(rid, "heating") == "heating" and have[-1] < last:
+            end = (date.fromisoformat(have[-1]) + timedelta(days=ACTIVE_ROOM_DAYS)).isoformat()
+            out.update(_days(_next(have[-1]), min(end, last)))
     return out | cut_days(gateway)
 
 
