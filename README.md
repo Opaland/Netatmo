@@ -377,7 +377,7 @@ Valeurs proposées, à confirmer (D112), réglables par variable de dépôt (ong
 | Appels par collecte | 4 | `MAX_CALLS_IA` |
 | Appels par jour (UTC) | 20 | `IA_MAX_APPELS_JOUR` |
 | Dépense estimée par mois | 2 $ | `IA_BUDGET_MOIS_USD` |
-| Disjoncteur | plus de 10 appels en une heure, plus de 4 collectes appelant Claude le même jour, ou un appel qui coûte plus de 5 fois la médiane des appels connus | — |
+| Disjoncteur | plus de 10 appels en une heure, plus de 4 collectes appelant Claude le même jour, ou un appel qui coûte plus de 5 fois la médiane des appels connus de la même fonction | — |
 
 Le disjoncteur coupe l'IA **jusqu'à ce que vous la réarmiez** : posez la variable de dépôt
 `IA_REARMER` à la date du jour (`AAAA-MM-JJ`, une date nouvelle à chaque réarmement), puis relancez la
