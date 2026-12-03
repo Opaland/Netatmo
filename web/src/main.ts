@@ -167,6 +167,8 @@ function render() {
     app.innerHTML = html`${onboardingHeader()}<main id="view" class="onboarding" data-page="${esc(key)}"></main>`;
     return finishRender(route, key, changed, focus, null, keepY);
   }
+  // #745: the notices, the sub-page title (back arrow, h1) and the view are one <main>: jumping to
+  // the main content lands on the title, and nothing of the page lies outside a landmark (1.3.1, 2.4.1)
   app.innerHTML = html`
   <header class="top" data-swipe="${swipePeriod(route) ? 'period' : 'tab'}">
     <div class="title">
@@ -183,6 +185,7 @@ function render() {
       )
       .join('')}
   </nav>
+  <main>
   ${s.stale ? alertHtml('bad', `Données arrêtées au ${esc(s.date)} (il y a ${s.days} jours) : la collecte est peut-être en panne. <a href="#etat">Voir pourquoi</a>`) : ''}
   <p class="offline" id="net-status" role="status" hidden></p>
   ${
@@ -192,7 +195,8 @@ function render() {
   }
   ${tipHtml(route)}
   ${keptFilterBanner()}
-  <main id="view" data-page="${esc(key)}"></main>`;
+  <div id="view" data-page="${esc(key)}"></div>
+  </main>`;
   finishRender(route, key, changed, focus, keepTab, keepY);
 }
 

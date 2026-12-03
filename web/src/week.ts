@@ -1,0 +1,101 @@
+// #726: « Cette semaine » on the Accueil — the last seven complete days, a quicker look back than the
+// monthly report. No new data, no AI: the kWh and the cost of the screens, the « à climat égal » of
+// perDjuChange (aggregate.ts, one rule, #638) and the unusual days of `anomalies` (analysis.ts, the
+// rule of the alert of the day after, #725). Pure: the view (views/week.ts) gives it the records,
+// the weather, the days not judged and the cost.
+import { type DayRecord, addDays, minusYears, perDjuChange, total } from './aggregate';
+import { type Anomaly, type Weather, anomalies } from './analysis';
+import { djuSpan } from './dju';
+import { dayShort } from './glossary';
+
+/**
+ * #726 (D126, proposée, à confirmer): which seven days. « glissante »: the seven days that end on the
+ * last day of the data (« les 7 derniers jours complets » of the issue, always up to date);
+ * « calendaire »: the last whole week from Monday to Sunday, which can be up to six days old.
+ */
+export type WeekKind = 'glissante' | 'calendaire';
+export const WEEK_KIND: WeekKind = 'glissante';
+
+/**
+ * #726 (D126, proposée, à confirmer): under this many degree days on either side, a week is too mild
+ * to compare its heating « à climat égal ». The month's threshold (D90: 5 DJU, `questions.ts`), kept
+ * for a week rather than a new number: a week of 5 DJU is a mild week of heating already.
+ */
+export const WEEK_MIN_DJU = 5;
+
+/** The seven days of the card, and the same dates a year before. */
+export interface WeekSpan {
+  from: string;
+  to: string;
+  beforeFrom: string;
+  beforeTo: string;
+}
+
+/** The week of the card, `last` being the last complete day of the data. */
+export function weekSpan(last: string, kind: WeekKind = WEEK_KIND): WeekSpan {
+  let to = last;
+  if (kind === 'calendaire') {
+    const wd = new Date(`${last}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+    if (wd !== 0) to = addDays(last, -wd); // the Sunday before: the week of `last` is not over
+  }
+  const from = addDays(to, -6);
+  return { from, to, beforeFrom: minusYears(from), beforeTo: minusYears(to) };
+}
+
+/** « du 2 au 8 nov. », « du 28 oct. au 3 nov. », « du 29 déc. 2025 au 4 janv. ». */
+export function spanText(from: string, to: string): string {
+  const start = from.slice(0, 4) !== to.slice(0, 4) ? dayShort(from, true) : from.slice(0, 7) === to.slice(0, 7) ? dayShort(from).split(' ')[0] : dayShort(from);
+  return `du ${start} au ${dayShort(to)}`;
+}
+
+/** Why the week has no « à climat égal »: said in words, never a « 0 % ». */
+export type NoClimate = 'sans-meteo' | 'meteo-incomplete' | 'sans-reference' | 'trop-doux';
+
+export interface WeekSummary extends WeekSpan {
+  kwh: number;
+  /** Cost at the contract's prices, without the subscription; null without prices. */
+  eur: number | null;
+  /** Change of heating kWh per degree day against the same dates a year before, in %. */
+  climate: number | null;
+  noClimate: NoClimate | null;
+  /** The unusual days of the week, the most recent first (the rule of the alert of the day after). */
+  unusual: Anomaly[];
+}
+
+/**
+ * The card's figures. `exclude`: the days not judged (lost, estimated, cut: `judgedOut`), left out
+ * of the unusual days as on every screen; `cost(from, to)`: the cost of the records shown.
+ */
+export function weekSummary(
+  records: DayRecord[],
+  weather: Weather | null,
+  exclude: Set<string>,
+  last: string,
+  cost: (from: string, to: string) => number | null,
+  kind: WeekKind = WEEK_KIND,
+): WeekSummary {
+  const s = weekSpan(last, kind);
+  const kwh = total(records, s.from, s.to);
+  const out: WeekSummary = { ...s, kwh, eur: cost(s.from, s.to), climate: null, noClimate: null, unusual: [] };
+  if (!weather) return { ...out, noClimate: 'sans-meteo' };
+  // the whole fit of the season: a week alone is too few points for a signature
+  out.unusual = anomalies(records, weather, exclude).filter((a) => a.day >= s.from && a.day <= s.to);
+  const heat = records.filter((r) => r.cat === 'heating');
+  const now = djuSpan(weather, s.from, s.to);
+  const before = djuSpan(weather, s.beforeFrom, s.beforeTo);
+  // a missing day counts 0 degree day: a week with a hole would pass for a mild one (#464)
+  if (now.missing || before.missing) return { ...out, noClimate: 'meteo-incomplete' };
+  const heatBefore = total(heat, s.beforeFrom, s.beforeTo);
+  if (heatBefore <= 0) return { ...out, noClimate: 'sans-reference' };
+  out.climate = perDjuChange(total(heat, s.from, s.to), now.dju, heatBefore, before.dju, WEEK_MIN_DJU);
+  if (out.climate === null) out.noClimate = 'trop-doux';
+  return out;
+}
+
+/** The words of a missing « à climat égal ». */
+export const NO_CLIMATE_TEXT: Record<NoClimate, string> = {
+  'sans-meteo': 'pas de comparaison à climat égal : température extérieure non relevée',
+  'meteo-incomplete': 'pas de comparaison à climat égal : des jours sans température extérieure',
+  'sans-reference': 'pas de comparaison avec l’an dernier : pas de chauffage relevé ces jours-là',
+  'trop-doux': 'pas de comparaison à climat égal : trop peu de froid pour comparer',
+};

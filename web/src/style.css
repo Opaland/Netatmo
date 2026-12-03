@@ -672,7 +672,7 @@ button.icon-btn {
     gap: 2px var(--space-3);
     padding: var(--space-3);
   }
-  body:not(.is-report) .kpis .kpi > h3 {
+  body:not(.is-report) .kpis .kpi > :is(h2, h3) {
     grid-column: 1;
     min-width: 0;
   }
@@ -726,12 +726,12 @@ button.icon-btn {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
 }
-.kpi h3 {
+.kpi :is(h2, h3) {
   font-size: var(--font-sm);
   font-weight: 400;
   color: var(--text-muted);
 }
-.kpi h3::first-letter {
+.kpi :is(h2, h3)::first-letter {
   text-transform: uppercase;
 }
 .kpi-value {
@@ -844,6 +844,27 @@ details.fold[open] > summary {
 .fold-sub {
   color: var(--text-muted);
   font-size: var(--font-sm);
+}
+/* #726: « Cette semaine », folded to one line under the tiles of the Accueil (it holds in three
+   iPhone screens, #311): a row of the tiles' grid, across all its columns, spaced as a tile; the
+   summary keeps its 44 px target, the card its vertical padding halved */
+.kpis > .week-zone {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.week-fold {
+  padding-block: var(--space-2);
+  margin-bottom: 0;
+}
+.week-fold > summary {
+  align-items: center;
+}
+.week-fold p,
+.week-fold ul {
+  margin: 0 0 var(--space-2);
+}
+.week-unusual {
+  padding-left: var(--space-4);
 }
 .source-quality {
   border-top: 1px solid var(--border);
@@ -990,7 +1011,7 @@ details.fold[open] > summary {
   .page-title,
   .subhead h1,
   .verdict-title,
-  .kpi h3 {
+  .kpi :is(h2, h3) {
     hyphens: auto;
     hyphenate-limit-chars: 9 4 4;
   }
@@ -1503,7 +1524,8 @@ fieldset.prices {
   font-size: var(--font-sm);
 }
 .insight .md h3,
-.insight .md h4 {
+.insight .md h4,
+.insight .md h5 {
   margin: 14px 0 6px;
   font-size: var(--font-md);
 }

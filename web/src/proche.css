@@ -47,8 +47,8 @@ body.simple-nav .tabs a span {
   }
 }
 /* #451: never under the floor of the design system (--font-xs): 7vw is 25.2 px at 360 px, under
-   the 26 px of --font-xs at text 200 % */
-body.simple-nav #view .card h3.muted {
+   the 26 px of --font-xs at text 200 %. #745: the cards are sections of the page, h2 under its h1. */
+body.simple-nav #view .card h2.muted {
   margin: 0 0 var(--space-1);
   font-size: max(var(--font-xs), min(var(--font-md), 7vw));
   font-weight: 400;

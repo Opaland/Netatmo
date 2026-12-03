@@ -75,6 +75,8 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   ${chartCard(records, r)}
   ${ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : ''}`;
   drawChart(records, r);
+  // #726: « Cette semaine », the last seven complete days, folded under the tiles (D126, proposée), on demand
+  void lazyCard(() => import('./week'), (m) => m.fillWeek(document.getElementById('week-zone'), records), { zone: 'week-zone', what: 'Cette semaine' });
   // the annual budget (gauge, set in ⚙ Objectifs) and the new regulated tariff (an alert), on demand (S-7.10)
   void lazyCard(() => import('./budget'), (m) => m.fillHome(), { zone: 'budget-zone', what: 'Budget et nouveau tarif' });
   // S-12.5: prolonged cold in a room followed, among the alerts
@@ -215,6 +217,7 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
         ? ''
         : tile({ label: PERIOD.projection, value: `≈ ${fmtMoney(end, yr.unit)}`, sub: `${endSub}<span class="budget-line" id="budget-line"></span>`, id: 'year-end' })
     }
+    <div class="week-zone" id="week-zone"></div>
   </section>`;
 }
 

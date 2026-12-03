@@ -8,7 +8,7 @@
 // Run after `npm run build`: node e2e/retours.mjs  (starts `vite preview` itself; port: E2E_PORT;
 // E2E_BROWSER=webkit|chromium). Captures in e2e/screenshots/retours-*.png.
 import { spawn } from 'node:child_process';
-import AxeBuilder from '@axe-core/playwright';
+import { axeAudit, axeKept } from './lib.mjs';
 import { chromium, webkit } from 'playwright';
 import { capturesOut } from './captures.mjs';
 
@@ -50,10 +50,8 @@ async function go(page, key) {
 }
 async function audit(page, where, enhanced = false) {
   progress(`axe ${where}`);
-  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', ...(enhanced ? ['wcag2aaa'] : [])]);
-  if (enhanced) builder.withRules(['color-contrast-enhanced']);
-  const { violations } = await builder.analyze();
-  for (const v of violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'))
+  const { violations } = await axeAudit(page, { enhanced }).analyze();
+  for (const v of violations.filter(axeKept))
     errors.push(`${BROWSER} ${where} : axe « ${v.id} » → ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
 }
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
