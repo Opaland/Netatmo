@@ -1171,6 +1171,30 @@ th {
   color: var(--text-muted);
   font-weight: 600;
 }
+/* #771 « Ma journée »: the split of the day is the content of its card, not a fold of values: every
+   row shown, no frame that scrolls; the names wrap so that the figures stay on screen at 360 px and
+   text 200 % (the cost under the energy, in the same cell). */
+.day-table td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere; /* a name made of data without a space (« Compteur_à_pinces_… », #372): it breaks somewhere */
+}
+/* large text in a narrow view (the rule of the names in a list, above): « Réfrigérateur » at 360 px
+   and text 200 % is cut with a hyphen; « radiateur » goes whole to the next line */
+@container (max-width: 17.5rem) {
+  .day-table td:first-child {
+    hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
+  }
+}
+.day-table td:first-child small {
+  display: block;
+}
+.day-table td.num {
+  white-space: normal; /* « non mesuré » on two lines; a figure and its unit stay together (no-break space) */
+}
+.day-table .subtotal td {
+  font-weight: 600;
+}
 .table-wrap :is(th, td):first-child {
   position: sticky;
   left: 0;

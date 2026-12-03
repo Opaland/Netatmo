@@ -79,8 +79,16 @@ export type Route =
   | { page: 'outil'; tool: Tool; month?: string }
   | { page: 'compteur-detail'; sub: MeterPage }
   | { page: 'historique-detail'; sub: HistoryPage; day?: string }
+  | { page: 'journee'; day?: string }
   | { page: 'parametres'; section: SettingsPage | null }
   | { page: 'bienvenue'; step: OnboardingStep };
+
+/**
+ * #771: « Ma journée » (proposed name, to be confirmed by the owner): one day of electricity and
+ * its split (radiators, water heater, plugs, the rest), « #journee-2026-12-01 »; « #journee » alone
+ * shows the last day of the data.
+ */
+export const DAY_PAGE_TITLE = 'Ma journée';
 
 /** #312: the four screens of the first launch (« #bienvenue », « #bienvenue-2 »…). */
 export type OnboardingStep = 1 | 2 | 3 | 4;
@@ -107,6 +115,9 @@ export function parseRoute(hash: string): Route | null {
   if (m) return Object.hasOwn(METER_PAGES, m[1]) ? { page: 'compteur-detail', sub: m[1] as MeterPage } : null;
   m = /^historique-jours-(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/.exec(h); // #725: the day of an alert
   if (m) return realDay(m[1]) ? { page: 'historique-detail', sub: 'jours', day: m[1] } : null;
+  m = /^journee-(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/.exec(h); // #771: « Ma journée »
+  if (m) return realDay(m[1]) ? { page: 'journee', day: m[1] } : null;
+  if (h === 'journee') return { page: 'journee' };
   m = /^historique-(.+)$/.exec(h);
   if (m) return Object.hasOwn(HISTORY_PAGES, m[1]) ? { page: 'historique-detail', sub: m[1] as HistoryPage } : null;
   m = /^outils-expliquer-(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(h); // #337: « expliquer » a month
@@ -139,6 +150,8 @@ export function routeKey(r: Route): string {
       return `historique-${r.sub}${r.sub === 'jours' && r.day ? `-${r.day}` : ''}`;
     case 'parametres':
       return r.section ? `parametres-${r.section}` : 'parametres';
+    case 'journee':
+      return r.day ? `journee-${r.day}` : 'journee';
     case 'bienvenue':
       return r.step > 1 ? `bienvenue-${r.step}` : 'bienvenue';
     default:
@@ -154,6 +167,7 @@ export function tabOf(r: Route): Tab | null {
     case 'chauffe-eau':
       return 'pieces';
     case 'compteur-detail':
+    case 'journee':
       return 'compteur';
     case 'historique-detail':
       return 'historique';
@@ -179,6 +193,8 @@ export function parentOf(r: Route): string | null {
       return 'pieces';
     case 'compteur-detail':
       return 'compteur';
+    case 'journee':
+      return 'compteur-journee'; // #771: back to « Une journée », its main entry (proposed)
     case 'historique-detail':
       return 'historique';
     case 'outil':
@@ -217,6 +233,8 @@ export function titleOf(r: Route, roomName: (id: string) => string = (id) => id)
       return METER_PAGES[r.sub];
     case 'historique-detail':
       return HISTORY_PAGES[r.sub];
+    case 'journee':
+      return DAY_PAGE_TITLE;
     case 'parametres':
       return r.section ? SETTINGS[r.section] : 'Paramètres';
     default:
@@ -243,6 +261,6 @@ export function visibleTabs(tenant: boolean): [Tab, string][] {
 
 /** A route the page can show: the meter pages fall back to Accueil in tenant mode. */
 export function allowed(r: Route, tenant: boolean): Route {
-  if (tenant && (r.page === 'compteur' || r.page === 'compteur-detail')) return { page: 'outils' };
+  if (tenant && (r.page === 'compteur' || r.page === 'compteur-detail' || r.page === 'journee')) return { page: 'outils' };
   return r;
 }
