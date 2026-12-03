@@ -1,3 +1,5 @@
+import importlib.util
+
 import pytest
 
 from collector import redact
@@ -12,3 +14,15 @@ def _isolated_redaction(monkeypatch):
     yield
     redact.uninstall()
     redact.reset()
+
+
+@pytest.fixture(autouse=True)
+def _no_real_claude(request, monkeypatch):
+    """#728: a test that builds a real Anthropic client fails, whatever path builds it (a forgotten
+    `client=`, the harness's factory, the SDK itself). Only the tests marked `claude` may
+    (tests/test_claude_reel.py, `pytest -m claude`, by hand)."""
+    if request.node.get_closest_marker("claude") is None and importlib.util.find_spec("anthropic"):
+        from claude_factice import interdire_vrai_client
+
+        interdire_vrai_client(monkeypatch)
+    yield
