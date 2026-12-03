@@ -10,7 +10,7 @@ import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, openRemembe
 import { type Ctl, cardHandlers, dispatch } from './events';
 import { lazyAction } from './lazy';
 import { clearMemo } from './memo';
-import { onceReady, track, viewRendered, whenSettled } from './ready';
+import { onceReady, track, viewRendered } from './ready';
 import { type Anchor, anchorNow, holdScroll, keepIfRedrawn, releaseScroll } from './hold-scroll';
 import { framedHtml, isFramed } from './frame';
 import { prefetchForOffline, unavailable, updateNetStatus } from './offline';
@@ -24,7 +24,7 @@ import { historyPeriods } from './views/overview';
 import { tenant } from './tenant';
 import { downloadBlob, esc, filtered, keepFocusClear, lastDay, roomName, valuesFold } from './ui';
 import { renderLoading, renderLock, showApp } from './views/lock';
-import { glossView, toggleTerm } from './lexicon';
+import { toggleTerm, watchLexicon } from './lexicon';
 import { dismissTip, finishOnboarding, needsOnboarding, readFlags, tipPending } from './onboarding';
 import { onboardingHeader } from './views/onboarding';
 import { SIMPLE_PAGES } from './views/proche';
@@ -107,7 +107,7 @@ function applyTheme() {
 }
 
 // #748: a term of the lexicon becomes touchable where it first appears in each card, on every page.
-whenSettled(glossView);
+watchLexicon(app);
 
 /** #316: the simple view has its own Accueil, Ma pièce and Aide; the other pages are shared. */
 const pageOf = (r: Route) => (state.simple && SIMPLE_PAGES[r.page]) || PAGES[r.page];

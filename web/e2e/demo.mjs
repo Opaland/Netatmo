@@ -380,7 +380,7 @@ try {
         const hp = await page.locator('#hp-card').innerText();
         if (!/pas une étude thermique/.test(hp) || !/France Rénov/.test(hp)) errors.push(`${name}/outils-pac: carte PAC sans avertissement ni lien France Rénov'`);
         await page.selectOption('#hp-mode', 'curve');
-        await page.waitForFunction(() => /COP saisonnier/.test(document.querySelector('#hp-result')?.textContent ?? ''));
+        await page.waitForFunction(() => /COP saisonnier/.test(document.querySelector('#hp-result')?.innerText ?? ''));
         await page.selectOption('#hp-mode', 'scop');
       } catch (err) {
         errors.push(`${name}/outils-pac: estimation pompe à chaleur non rendue (${err})`);

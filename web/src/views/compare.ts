@@ -155,7 +155,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
     <label class="select"><span class="sr-only">Comparer</span><select data-set="compareMode">${COMPARE_MODES.map(([v, l]) => `<option value="${v}"${mode === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     ${
       climateOk && mode !== 'cumul'
-        ? `<label class="switch"><span><b>À climat égal</b><br><small class="muted">corrige l'écart de froid entre les ${mode === 'season' ? 'hivers' : 'années'}</small></span><input type="checkbox" role="switch" data-toggle="climate" aria-label="À climat égal"${state.climate ? ' checked' : ''}></label>`
+        ? `<label class="switch"><span><b>À climat égal</b><br><small class="muted">corrige l'écart de froid entre les ${mode === 'season' ? 'hivers' : 'années'}</small></span><input type="checkbox" role="switch" data-toggle="climate" aria-label="À climat égal"${state.climate ? ' checked' : ''}></label>${state.climate ? '' : `<p class="hint muted">Comparer à ${term('climat')}, c'est retirer l'effet de la météo.</p>`}`
         : ''
     }
     ${mode === 'season' ? seasonTiles(records, pickedSeasons, curSeason, !!corrected) : ''}
@@ -373,7 +373,7 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
 
   const withCold = !!ds!.weather;
   return `<section class="card" id="years-card">
-    <div class="card-head"><h2>Totaux par année</h2><span class="card-period">${esc(yearsLine(Math.min(...years), last))}</span></div>
+    <div class="card-head"><h2>Totaux par année <small class="muted">kWh</small></h2><span class="card-period">${esc(yearsLine(Math.min(...years), last))}</span></div>
     ${table(
       [
         'Année',

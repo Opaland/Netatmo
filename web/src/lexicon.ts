@@ -4,7 +4,7 @@
 // written once, here; « Aide et lexique » (⚙, views/aide.ts) lists them all.
 //
 // Where a term is touchable: `term()` writes it in a sentence by hand (vue simple), and
-// `glossView()` does it for every other page once the view is drawn (ready.ts → main.ts): the first
+// `glossView()` does it for every other page as soon as the view is drawn (`watchLexicon`, main.ts): the first
 // time a term appears in a card (and in the page outside the cards), it becomes a touchable term.
 // One place, so that a page added later is covered without anyone thinking of it (AGENTS.md §6);
 // the sweep checks it on the rendered pages (e2e/sweep.mjs, « lexique »).
@@ -98,7 +98,7 @@ export function toggleTerm(btn: HTMLElement): string | null {
   return open ? (GLOSSARY[btn.dataset.term as Term]?.def ?? null) : null;
 }
 
-/** The first term named in `text` from `from` on, with its place ({ t, at, len }), or null. */
+/** The first term named in `text`, with its place ({ t, at, len }), or null. */
 export function findTerm(text: string, terms: readonly Term[] = TERMS): { t: Term; at: number; len: number } | null {
   let best: { t: Term; at: number; len: number } | null = null;
   for (const t of terms) {
@@ -113,9 +113,14 @@ export function findTerm(text: string, terms: readonly Term[] = TERMS): { t: Ter
  * touchable in that card; one written outside the cards, in the page itself.
  */
 export const UNIT = '.card';
-/** Where a word is not made touchable: controls (a button in a button or a label is invalid), what is not read on screen, the definitions themselves. */
+/**
+ * Where a word is not made touchable: controls (a button in a button or a label is invalid), what is
+ * not read on screen, the definitions themselves, and a table that scrolls sideways (a button in it
+ * slid under its pinned first column when reached by Tab: e2e/clavier.mjs, Air et confort): a card
+ * whose term is only in such a table says it in a sentence (term()).
+ */
 export const NOT_HERE =
-  'button, a, label, select, option, textarea, input, summary, [role=button], [role=tab], [role=radio], [contenteditable], script, style, svg, canvas, code, kbd, [hidden], [aria-hidden="true"], .sr-only, .term-def, .term-wrap, dfn, [_echarts_instance_]';
+  '.table-wrap, button, a, label, select, option, textarea, input, summary, [role=button], [role=tab], [role=radio], [contenteditable], script, style, svg, canvas, pre, code, kbd, [hidden], [aria-hidden="true"], .sr-only, .term-def, .term-wrap, dfn, [_echarts_instance_]';
 const HEADING = 'h1, h2, h3, h4, h5, h6, .card-head';
 
 /**
@@ -151,8 +156,35 @@ export function glossView(root: HTMLElement) {
   pass(() => true);
 }
 
+/**
+ * #748: keep the view glossed whatever redraws it: a whole page, a lazy card, or a card redrawn in
+ * place by its own control (a switch, a segment), which does not draw the page again. A mutation
+ * observer runs before the next frame, so the terms are there when the card is painted. What
+ * `glossView` itself changes, and what a chart draws inside its box, start nothing.
+ */
+export function watchLexicon(app: HTMLElement) {
+  const run = () => {
+    const view = app.querySelector<HTMLElement>('#view');
+    if (view) glossView(view);
+    obs.takeRecords(); // its own changes
+  };
+  const obs = new MutationObserver((records) => {
+    if (records.some((r) => r.addedNodes.length && !(r.target as Element).closest?.('[_echarts_instance_], .term-wrap'))) run();
+  });
+  obs.observe(app, { childList: true, subtree: true });
+  run();
+}
+
 /** Replace the occurrence in `n` by a touchable term (in a span that marks it); returns the text after it. */
 function wrap(n: Text, hit: { t: Term; at: number; len: number }): Text | null {
+  // a text right in a flex or grid box is one item: split, it would become three side by side
+  // (a legend « Température demandée (consigne) » ran 5 px past a 360 px screen)
+  const parent = n.parentElement;
+  if (parent && /flex|grid/.test(getComputedStyle(parent).display)) {
+    const item = document.createElement('span');
+    n.replaceWith(item);
+    item.append(n);
+  }
   const span = document.createElement('span');
   span.className = 'term-wrap';
   span.innerHTML = html(term(hit.t, (n.nodeValue ?? '').slice(hit.at, hit.at + hit.len)));

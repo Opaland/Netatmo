@@ -826,6 +826,11 @@ async function selfTest(browser, run, display) {
         view.append(c);
       };
       card('Total : NaN kWh');
+      // #748: a term in a label only, where the app cannot make it touchable (a button in a label)
+      const lex = document.createElement('section');
+      lex.className = 'card';
+      lex.append(Object.assign(document.createElement('h2'), { textContent: 'Auto-contrôle lexique' }), Object.assign(document.createElement('label'), { textContent: 'Puissance en kVA' }));
+      view.append(lex);
       card('');
       // a too wide block made of « data »: a text, an id, a class and attribute values that the
       // quiet diagnosis must never print (real data: the logs are public)
@@ -926,8 +931,8 @@ async function selfTest(browser, run, display) {
     if (!found.some((f) => f.kind === 'texte-coupe' && /dans div\.chart$/.test(f.quiet ?? '') && f.detail.includes('#auto-controle-lignes')))
       missing.push('texte-coupe (graphique en lignes HTML, #625)');
     if (found.some((f) => /recouver|coupe|attente/.test(f.kind) && /secret|Salon/i.test(f.quiet ?? ''))) throw new Error('auto-contrôle : le diagnostic discret d’un texte recouvert ou coupé cite un contenu');
-    // #748: « NaN kWh » above was written in a card without the lexicon: the term must be missed
-    if (!(await untermed(s.page, QUIET)).some((m) => m.term === 'kwh' && /Auto-contrôle|carte/.test(m.card))) missing.push('lexique');
+    // #748: the kVA of the label above has no touchable definition in its card: it must be missed
+    if (!(await untermed(s.page, QUIET)).some((m) => m.term === 'kva' && /Auto-contrôle lexique|carte/.test(m.card))) missing.push('lexique');
     if (missing.length) throw new Error(`auto-contrôle : invariants muets (${missing.join(', ')})`);
     const quiet = found.find((f) => f.kind === 'defilement-horizontal').quiet ?? '';
     if (!/^\d+ px : div\.card > span/.test(quiet) || !quiet.includes('texte trop long dans : p.hint') || /secret/i.test(quiet))
