@@ -35,7 +35,7 @@ import { startPwa } from './pwa';
 import { nothingKept, renderOfflineScreen } from './views/offline-screen';
 import { warmViews } from './views/lazy-views';
 import './style.css';
-import { alertHtml } from './components';
+import { alertHtml, onRadioKey } from './components';
 
 // #357: Chrome may offer the installation while the page is still loading: listen first.
 listenInstall();
@@ -456,6 +456,7 @@ for (const q of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(f
 }
 
 app.addEventListener('keydown', (e) => {
+  if (onRadioKey(e)) return; // #741: a segmented control, one Tab stop, the arrows inside
   if (dispatch([...pageHandlers(), ...cardHandlers()], 'keydown', e)) return;
   // S-7.6: Escape closes an open fold (room picker…) and gives the focus back to its summary;
   // on a sub-page with nothing open, it goes back (#308).

@@ -134,9 +134,59 @@ export const list = (rows: RowOpts[], label?: string) => `<ul class="list"${attr
  * its own attributes instead, for a view that handles the click itself (#517: « Mon défi »).
  */
 export function seg<T extends string>(name: string, value: T, options: [T, string][], label: string, optAttrs?: (v: T) => Attrs): string {
+  // #741: one Tab stop per group (roving tabindex), on the checked option, or the first if none is
+  const stop = options.some(([v]) => v === value) ? value : options[0]?.[0];
   return `<div class="seg" role="radiogroup" aria-label="${esc(label)}">${options
-    .map(([v, l]) => `<button type="button" role="radio" aria-checked="${v === value}"${attrs(optAttrs ? optAttrs(v) : { 'data-set': name, 'data-value': v })}>${esc(l)}</button>`)
+    .map(
+      ([v, l]) =>
+        `<button type="button" role="radio" aria-checked="${v === value}" tabindex="${v === stop ? 0 : -1}"${attrs(optAttrs ? optAttrs(v) : { 'data-set': name, 'data-value': v })}>${esc(l)}</button>`,
+    )
     .join('')}</div>`;
+}
+
+/**
+ * #741 (WAI-ARIA APG « Radio Group », WCAG 4.1.2 and 2.1.1): the option a key moves to from the
+ * focused one, or null for a key the group leaves alone. → ↓ next, ← ↑ previous, both wrapping;
+ * Début (Home) the first, Fin (End) the last.
+ */
+export function radioStep(key: string, index: number, count: number): number | null {
+  if (count < 1 || index < 0) return null;
+  if (key === 'ArrowRight' || key === 'ArrowDown') return (index + 1) % count;
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return (index - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}
+
+/** #741: mark `option` checked in its group, in place, and move the group's one Tab stop to it. */
+export function checkRadio(option: HTMLElement) {
+  const group = option.closest('[role=radiogroup]');
+  group?.querySelectorAll<HTMLElement>('[role=radio]').forEach((r) => {
+    r.setAttribute('aria-checked', String(r === option));
+    r.tabIndex = r === option ? 0 : -1;
+  });
+}
+
+/**
+ * #741: the keys of every segmented control (seg() above), one listener for the app and the
+ * components page. The arrow checks the option it lands on, as a click would (the same handlers
+ * run, and the page may be redrawn around it): the focus moves first, so that a redraw gives it
+ * back to that option. true when the key was the group's.
+ */
+export function onRadioKey(e: KeyboardEvent): boolean {
+  if (e.altKey || e.ctrlKey || e.metaKey) return false;
+  const from = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('[role=radio]');
+  const group = from?.closest('[role=radiogroup]');
+  if (!from || !group) return false;
+  const options = [...group.querySelectorAll<HTMLElement>('[role=radio]')].filter((r) => !r.hasAttribute('disabled') && r.getAttribute('aria-disabled') !== 'true');
+  const next = radioStep(e.key, options.indexOf(from), options.length);
+  if (next === null) return false;
+  e.preventDefault(); // the arrows, Home and End would scroll the page
+  const to = options[next];
+  if (to === from && from.getAttribute('aria-checked') === 'true') return true;
+  to.focus();
+  to.click();
+  return true;
 }
 /** #427: the label of what a card counts, written here only (design-usage.test.ts refuses it elsewhere). */
 const COUNTED = 'Compté :';
