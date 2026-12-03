@@ -700,6 +700,7 @@ function drawConso(el: HTMLElement, id: string, mine: DayRecord[], r: HomeRange)
   const val = (k: string) => (per.has(k) ? Math.round(per.get(k)!) : null);
   barChart(el, {
     labels,
+    fullLabels: keys.map((k) => bucketLabel(k, 'month')), // #746: « nov. 2026 » in the summary
     series: [
       {
         name: 'Période',

@@ -1519,11 +1519,6 @@ fieldset.prices {
   display: grid;
   gap: 8px;
 }
-fieldset.prices legend {
-  font-size: var(--font-xs);
-  color: var(--text-muted);
-  padding: 0 4px;
-}
 .primary.small {
   padding: 0 14px;
   font-size: var(--font-sm);
@@ -1659,13 +1654,6 @@ fieldset.prices input[type='checkbox'] {
   border: 0;
   padding: 0;
 }
-#prices-card fieldset.prices legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
 fieldset.prices label:not(.radio) {
   display: grid;
   gap: var(--space-1);
@@ -1730,6 +1718,31 @@ fieldset.secrets,
 .inline-form {
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
+}
+/* #751: ⚙ Sources de données, one line per group of identifiers, its fields folded under it */
+details.secrets-fold {
+  border-top: 1px solid var(--border);
+}
+details.secrets-fold:last-of-type {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+details.secrets-fold > summary {
+  align-items: center;
+}
+.secrets-title {
+  font-weight: 600;
+  /* next to its ▸, the title wraps inside its own box (a long one went to a line of its own) */
+  flex: 1 1 0%;
+  min-width: 0;
+}
+details.secrets-fold > fieldset.secrets {
+  border: 0;
+  padding: 0 0 12px;
+  margin: 0;
+}
+.card-head.setup-line {
+  align-items: center;
 }
 fieldset.secrets legend {
   font-weight: 600;
