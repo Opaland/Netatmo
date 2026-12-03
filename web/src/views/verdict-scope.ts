@@ -7,6 +7,7 @@ import type { Verdict } from '../analysis';
 import { ds } from '../app';
 import { type MoneyVerdict, heatVerdict } from '../home';
 import { costAvailable, costOf, fmtEur, fmtKwh } from '../ui';
+import { woodIn } from '../wood';
 import { comparableRecords, referenceLeftOut } from './offline-rooms';
 
 export interface Money {
@@ -23,12 +24,24 @@ export function money(records: DayRecord[], from: string, to: string): Money {
 }
 export const fmtMoney = (v: number, unit: '€' | 'kWh') => (unit === '€' ? fmtEur(v) : fmtKwh(v));
 
-/** Change vs the same days a year earlier, in euros when both are priced, else in kWh. */
-export function yoy(all: DayRecord[], from: string, to: string): number | null {
+/**
+ * Change vs the same days a year earlier, in euros when both are priced, else in kWh. #749: with
+ * `wood` (verdictWood), the stove's wood of each side is added, as the verdict and the month
+ * amount count it (homeScope; withWood: from the first day of electricity on), so that the % is
+ * the change of the amount written beside it.
+ */
+export function yoy(all: DayRecord[], from: string, to: string, wood: Map<string, [number, number]> | null = null): number | null {
   if (!all.some((r) => r.day <= minusYears(to))) return null;
   const records = comparableRecords(all, from, to).records; // #346: a room no longer measured is not « en baisse »
-  const now = money(records, from, to);
-  const before = money(records, minusYears(from), minusYears(to));
+  const first = all.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
+  const side = (f: string, t: string): Money => {
+    const m = money(records, f, t);
+    if (!wood) return m;
+    const w = woodIn(wood, f < first ? first : f, t);
+    return { value: m.value + (m.unit === '€' ? w.eur : w.kwh), unit: m.unit, kwh: m.kwh + w.kwh };
+  };
+  const now = side(from, to);
+  const before = side(minusYears(from), minusYears(to));
   return now.unit === before.unit ? pctChange(now.value, before.value) : pctChange(now.kwh, before.kwh);
 }
 
