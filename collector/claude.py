@@ -18,8 +18,9 @@ invented number (AGENTS.md §5). So the harness, not the function, holds them:
 - the REGISTRY of the AI functions (`declare`): `ask` refuses a function that is not declared, and
   `tests/test_claude.py` fails when a module calls Claude without going through here.
 
-#729 (budget caps per day and per month, circuit breaker) plugs into `_before_call` / `_after_call`,
-the only two places every request goes through; nothing else has to change.
+- the budget guards (#729, `collector/claude_budget.py`): caps per day and per month, circuit breaker
+  and ledger of spending, in `_before_call` / `_after_call`, the only two places every request goes
+  through.
 
 No network in the tests: `tests/claude_factice.py` gives the fake client, and an autouse guard
 (`tests/conftest.py`) fails any test that builds a real one. `pytest -m claude` (by hand, paid, skipped
@@ -39,6 +40,7 @@ from typing import Any
 
 from . import redact
 from .budget import METER
+from .claude_budget import LEDGER, IABlocked  # noqa: F401 - IABlocked: what `ask` and `check_key` raise
 from .storage import Store
 
 log = logging.getLogger(__name__)
@@ -72,7 +74,7 @@ _MIN_NAME = 3
 class IAFunction:
     """One AI function, declared once with `declare`. Everything the request needs except the facts."""
 
-    name: str  # short key, also the key of the future budget ledger (#729)
+    name: str  # short key, also the key of the budget ledger (#729, claude_budget.py)
     module: str  # the module allowed to call `ask` with it (`__name__`)
     document: str  # the store document where `store_answer` writes the text (encrypted)
     system: str
@@ -140,19 +142,22 @@ def key_refused(err: BaseException) -> bool:
 
 # ------------------------------------------------------------------ every request goes through here
 def _before_call(name: str) -> None:
-    """Checked before every request, before the per-run cap. #729 adds here its caps per day and per
-    month and its circuit breaker (raise to prevent the call). Today: nothing beyond METER."""
+    """Checked before every request, before the per-run cap: the caps of the day and of the month and
+    the circuit breaker (#729, `claude_budget`). Raises `IABlocked`: the request is not made."""
+    LEDGER.before_call(name)
 
 
 def _after_call(name: str, usage: dict | None) -> None:
-    """Told after every request, with its tokens and cost (None for the free key check). #729 keeps its
-    ledger of spending here. Today: nothing."""
+    """Told after every request, with its tokens and cost (None for the free key check): the ledger of
+    spending, and the breaker on an abnormal cost (#729)."""
+    LEDGER.after_call(name, usage)
 
 
 @contextmanager
 def _guarded(name: str) -> Iterator[None]:
     _before_call(name)
     with METER.call(SOURCE):  # counted and capped like every other source (MAX_CALLS_IA)
+        LEDGER.record(name)  # #729: in the ledger once the per-run cap let it through
         yield
 
 
@@ -323,7 +328,8 @@ class Answer:
 
 def ask(fn: IAFunction, store: Store, facts: dict, cl=None) -> Answer:
     """Asks `fn` about `facts`, under the contract. Raises ContractError before any request when the
-    facts carry a real name or id, CallCapReached at the per-run cap, and what the SDK raises
+    facts carry a real name or id, CallCapReached at the per-run cap, IABlocked at a budget cap or
+    with the breaker open (#729), and what the SDK raises
     (`key_refused` tells a refused key apart). The log carries counts only."""
     _declared(fn)
     content = check_facts(fn, store, facts)

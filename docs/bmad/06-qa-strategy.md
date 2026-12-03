@@ -608,8 +608,13 @@ dans un test, chaque règle de `revue-agents.yml` cassée sur une copie de son t
   seule, `--max-turns` borné (80) et un terminal limité à `git diff`, `git log`, `git show` ; et seuls
   `collect.yml` (l'étape du collecteur) et `revue-agents.yml` lisent la clé.
 
-Les protections budgétaires de #729 (plafonds par jour et par mois, disjoncteur) se branchent dans
-`_before_call` et `_after_call`, par où passe chaque requête ; le test « budget hooks » le tient.
+Les protections budgétaires de #729 (`collector/claude_budget.py` : plafonds par jour et par mois,
+disjoncteur, grand livre) sont branchées dans `_before_call` et `_after_call`, par où passe chaque
+requête ; le test « budget hooks » le tient. Une fonction IA nouvelle en hérite sans rien écrire.
+`tests/test_budget_ia.py` les éprouve avec le client factice et une horloge fixée (plafond du jour,
+budget du mois, rafale, collectes du jour, coût anormal, réarmement par `IA_REARMER`, issue sans
+montant, `concurrency` et quota mensuel de `revue-agents.yml` lus dans le YAML) ; `npm run
+e2e:budget-ia` mesure ce qui est peint dans État des données (fixture `ia-bloquee`).
 
 ### Ajouter une fonction IA
 
