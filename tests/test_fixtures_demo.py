@@ -91,3 +91,9 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert budget["breaker"]["reason"] == "rafale-heure" and budget["alerts"]
     assert sum(m["cost_usd"] for m in budget["months"].values()) == 0.42
     assert not any("ia_budget" in m for n, m in meta.items() if n != "ia-bloquee")
+    # #720: yesterday unusual and explained (the living room's 15 kWh over), the demo's own day kept
+    notes = store("jour-explique-hier").doc("daynotes")["entries"]
+    yesterday = (today - timedelta(days=1)).isoformat()
+    assert meta["jour-explique-hier"]["has_day_notes"] is True and len(notes) == 2
+    assert notes[yesterday]["markdown"].startswith("Le chauffage a pris") and "Salon" in notes[yesterday]["markdown"]
+    assert notes[yesterday]["facts"]["chauffage"]["ecart_kwh"] > 10 and "Pièce A" not in notes[yesterday]["markdown"]

@@ -70,6 +70,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   ${tiles(records, last, wood)}
   <div id="budget-zone"></div>
   <div class="alerts" id="alerts">${renewAlert((ds!.meta as { sources?: Record<string, SourceStatus> }).sources, localDay(), 'accueil')}<div id="grid-zone"></div><div id="cold-alert-zone"></div></div>
+  ${ds!.meta.has_day_notes ? '<div id="day-note-zone"></div>' : ''}
   ${countedCard(records, r)}
   ${chartCard(records, r)}
   ${ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : ''}`;
@@ -78,6 +79,8 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   void lazyCard(() => import('./budget'), (m) => m.fillHome(), { zone: 'budget-zone', what: 'Budget et nouveau tarif' });
   // S-12.5: prolonged cold in a room followed, among the alerts
   void lazyCard(() => import('./coldalert'), (m) => m.mountColdBanner(document.getElementById('cold-alert-zone')), { zone: 'cold-alert-zone', what: 'Alerte froid prolongé' });
+  // #720: « Pourquoi ce jour-là ? », the day after an unusual day the AI explained
+  if (ds!.meta.has_day_notes) void lazyCard(() => import('./daynote'), (m) => m.mountHomeNote(document.getElementById('day-note-zone'), last), { zone: 'day-note-zone', what: 'Pourquoi ce jour-là ?' });
   // S-5.7: the AI analysis in two sentences; the whole text, its archive and what was sent in Outils
   if (ds!.insights) void lazyCard(() => import('./insight'), (m) => m.mountInsight(document.getElementById('insight-card'), true), { zone: 'insight-card', what: 'Analyse IA' });
 }

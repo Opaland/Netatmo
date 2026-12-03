@@ -52,6 +52,20 @@ def test_same_unusual_days_as_the_app(case):
             assert a[k] == pytest.approx(e[k], abs=1e-5), (a["day"], k)
 
 
+@pytest.mark.parametrize("case", VECTOR["cases"], ids=lambda c: c["name"])
+def test_same_room_gaps_as_the_app(case):
+    """#720: the rooms of a day against their own signature, the app's `roomGaps`."""
+    cats = {r["id"]: r["category"] for r in case["rooms"]}
+    out = _judge(case)[0]
+    assert case["room_gaps"]
+    for day, want in case["room_gaps"].items():
+        got = unusual.room_gaps(case["daily"], cats, case["weather"], day, out)
+        assert [g["room"] for g in got] == [g["room"] for g in want], day
+        for g, e in zip(got, want, strict=True):
+            for k in ("kwh", "expected"):
+                assert g[k] == pytest.approx(e[k], abs=1e-5), (day, g["room"], k)
+
+
 def test_the_vector_has_both_directions_and_every_kind_of_day_left_out():
     found = [a for c in VECTOR["cases"] for a in c["unusual"]]
     assert any(a["z"] > 0 for a in found) and any(a["z"] < 0 for a in found)

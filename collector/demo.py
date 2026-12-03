@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from . import room30
 from .audit import local_exists
+from .daynote import meta_flag as day_note_flag
 from .devices import collect_status
 from .homeassistant import import_bytes
 from .model import HEATING, WATER_HEATER
@@ -1117,4 +1118,74 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
         },
     )
     _volets(store, today)
-    return store.save({"id": "demo", "name": "Maison démo", "timezone": "Europe/Paris"}, rooms, extra)
+    home = {"id": "demo", "name": "Maison démo", "timezone": "Europe/Paris"}
+    changed = store.save(home, rooms, extra)
+    if day_note(store):  # #720: computed on the saved demo (its rooms are in the meta)
+        changed += [f for f in store.save(home, rooms, {**extra, **day_note_flag(store)}) if f not in changed]
+    return changed
+
+
+def day_note(store: Store, day: str | None = None) -> str | None:
+    """#720: « Pourquoi ce jour-là ? » for `day` (default: the latest unusual day of the demo), as the
+    night would store it: the facts the collector computes, a text made of their numbers only (an
+    example, not Claude's). Returns the day, None when it is not unusual. Also the fixture
+    « jour-explique-hier »."""
+    from .claude import ENTRIES
+    from .daynote import DAY_NOTE, day_facts
+    from .insights import alias_names, restore_names
+    from .unusual import store_anomalies, unusual_day
+
+    day = day or next((a["day"] for a in store_anomalies(store) if unusual_day(store, a["day"])), None)
+    facts = day_facts(store, day) if day else None
+    if not day or not facts:
+        return None
+
+    def fr(v: float) -> str:
+        return f"{abs(v):.1f}".replace(".", ",")
+
+    heat = facts["chauffage"]
+    text = (
+        f"Le chauffage a pris {fr(heat['kwh'])} kWh pour {fr(heat['attendu_kwh'])} attendus à cette température, "
+        f"soit {fr(heat['ecart_kwh'])} kWh {'de plus' if heat['ecart_kwh'] > 0 else 'de moins'}."
+    )
+    room = next(
+        (r for r in facts.get("pieces_les_plus_ecartees", []) if not r.get("radiateur_arrete_volontairement")), None
+    )
+    if room:
+        text += (
+            f" La pièce la plus écartée de son habitude : {room['piece']}, "
+            f"{fr(room['kwh'])} kWh pour {fr(room['attendu_kwh'])}."
+        )
+    window = next((w for w in facts.get("fenetres_et_boost", []) if w["fenetre_ouverte_h"]), None)
+    if window:
+        text += (
+            f" {window['piece']} : fenêtre ouverte {fr(window['fenetre_ouverte_h'])} h, peut-être une journée aérée."
+        )
+    names = alias_names(store)
+    store.put(
+        DAY_NOTE.document,
+        ENTRIES,
+        day,
+        None,
+        {
+            "day": day,
+            "markdown": restore_names(text, names),
+            "facts": facts,
+            "pseudonyms": names,
+            "generated": f"{store.meta['last_day']}T04:40:00+00:00",
+            "model": "exemple (démo)",
+            "verified": True,
+            "usage": {
+                "requests": 1,
+                "input_tokens": 950,
+                "output_tokens": 90,
+                "cache_read_input_tokens": 0,
+                "cache_creation_input_tokens": 0,
+                "cost_usd": 0.0056,
+                "cost_eur": 0.0049,
+                "eur_per_usd": 0.87,
+                "served_by": ["claude-opus-5-5"],
+            },
+        },
+    )
+    return day
