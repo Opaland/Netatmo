@@ -21,7 +21,7 @@ détail (et la PR qui l'a posée).
 **Les décisions posées par une issue.** L'audit design, UX et accessibilité du 02/12/2026 n'a pas de
 revue : ses décisions, D110 à D117, sont posées dans des issues. Celles que le propriétaire a tranchées
 ont ici une ligne, dont la colonne « Posée par » commence par le lien vers l'issue : D113 (#730), D114
-(#731) et D117 (#754) ; de même D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), mises en place par leur PR et à confirmer. Les autres (D110 à D112, D115, D116) restent dans leurs issues tant qu'elles
+(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), mises en place par leur PR et à confirmer. Les autres (D110 à D112, D115, D116) restent dans leurs issues tant qu'elles
 ne sont pas tranchées.
 
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
@@ -178,6 +178,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D113 | La **direction graphique** de la refonte | des jetons mûrs (Radix, Open Props, contrastes testés), mais la police du système, pas de logo, un accent iris peu présent | A « Foyer chaleureux » (continuité : sand et iris, une police de titres auto-hébergée, des icônes SVG unifiées ; coût faible) ; B « Instrument de mesure » (fond slate, chiffres mono tabulaires, accent cyan ; les écarts ΔE entre pièces, usages et tarifs à revérifier) ; C « Récit illustré » (une illustration de la maison en tête d'écran ; coût élevé, pages plus longues) | [#730](https://github.com/Opaland/Netatmo/issues/730) · audit design du 02/12/2026 ; #733 | tranchée le 02/12/2026 : A « Foyer chaleureux » ([commentaire de #730](https://github.com/Opaland/Netatmo/issues/730#issuecomment-7347359266), « A « Foyer chaleureux » (Recommended) ») ; les chiffres tabulaires de B peuvent être repris ; une maquette de l'Accueil dans la direction A est montrée au propriétaire avant la refonte écran par écran |
 | D114 | **Ce que dit la couleur** : une pièce, un usage ou un état ? | le même carré dit tantôt une pièce, tantôt un usage, tantôt un état (Salon orange du chauffage sur l'Accueil, sarcelle dans Pièces) | la couleur dit la pièce, partout ; l'usage se dit alors par une icône ou un mot, et l'état par un rond plutôt qu'un carré (proposé par l'audit) | [#731](https://github.com/Opaland/Netatmo/issues/731) · audit design du 02/12/2026 | tranchée le 02/12/2026 : la pièce ; l'usage par une icône ou un mot, l'état par un rond ([commentaire de #731](https://github.com/Opaland/Netatmo/issues/731#issuecomment-7347359745), « La pièce (Recommended) ») ; mise en œuvre pour #731 : une seule couleur par pièce (`roomColor`) sur l'Accueil, dans Pièces, sur la page de la pièce et dans « Expliquer un mois » ; le poêle, qui n'est pas une pièce, sans carré ; les états en rond |
 | D117 | La **navigation** : cinq onglets, ou quatre et « Plus » ; un seul emplacement par sujet | cinq onglets ; Absences, Heures creuses et Travaux à deux endroits ; un lien de lecture de l'Accueil qui ouvre un réglage | option A, 5 onglets : « Compteur » devient « Usages » (Linky, prises, électroménager), Outils ne garde que simulateurs, vérifications et rapports, les journaux vont dans Historique ; option B, 4 onglets et « Plus » | [#754](https://github.com/Opaland/Netatmo/issues/754) · audit design du 02/12/2026 | tranchée le 02/12/2026 : option A, 5 onglets ; « Compteur » devient « Usages » (Linky, prises, électroménager), Outils garde simulateurs, vérifications et rapports, les journaux vont dans Historique, une page « Aide et lexique » dans ⚙ ([commentaire de #754](https://github.com/Opaland/Netatmo/issues/754#issuecomment-7347360220), « Option A, 5 onglets (Recommended) ») |
+| D118 | La **barre d'onglets avec le texte à 200 %** sur téléphone : que montrent les onglets ? | les cinq libellés, chacun à la taille du texte (`--font-xs`), son icône à côté, les onglets sur deux ou trois rangées (trois à 200 % de 360 à 390 px), la page gardant libre sous son contenu la hauteur de la barre | l'icône seule et le libellé de l'onglet actif (#389 ; quatre onglets sur cinq nommés par une icône, un chronomètre pour « Compteur ») ; des libellés sous le plancher de taille sur une rangée (refusé par D1) ; la barre en haut de la page, qui défile avec elle | [#747](https://github.com/Opaland/Netatmo/issues/747) · audit design du 02/12/2026 | en place, à confirmer |
 
 | D122 | Où s'affiche **« Pourquoi ce jour-là ? »** ? | sur le jour signalé (`#historique-jours-<date>`, sous « Le jour signalé ») et sur l'**Accueil** quand le jour expliqué est le dernier jour des données (le lendemain) ; rien sans texte | le jour signalé seulement ; l'Accueil seulement ; l'Accueil tant qu'aucun jour plus récent n'est expliqué ; aussi dans l'analyse du mois | [#720](https://github.com/Opaland/Netatmo/issues/720) · jour inhabituel expliqué par l’IA | en place, à confirmer |
 | D123 | **« Ma journée »** : son nom et ses entrées | page « Ma journée » (`#journee-<date>`, `DAY_PAGE_TITLE`) sous l'onglet Compteur ; lien principal sous la carte « Une journée » du Compteur (qui deviendra « Usages », D117), flèche retour vers elle ; aussi depuis le jour signalé et le calendrier de l'Historique (un jour touché) ; rien en mode locataire | un autre nom (« Une journée en détail », « Le jour ») ; le lien principal sur l'Accueil ou dans l'Historique ; la page sous l'onglet Historique | [#771](https://github.com/Opaland/Netatmo/issues/771) · Ma journée | en place, à confirmer |
@@ -229,7 +230,7 @@ D37 bis, D37 ter) : [v2.0](revues/v2.0.md) ; D44 à D53 : [v2.1](revues/v2.1.md)
 [v2.2](revues/v2.2.md) ; D63 à D69 : [v2.3](revues/v2.3.md) ; D70 à D77 : [v2.4](revues/v2.4.md) ; D78 à
 D80 : [v2.5](revues/v2.5.md) ; D81 à D85 : [v2.6](revues/v2.6.md) ; D86 à D89 : [v2.7](revues/v2.7.md) ;
 D90 à D93 : [v2.8](revues/v2.8.md) ; D94 à D97 : [v2.9](revues/v2.9.md) ; D98 à D104 : [v3.0](revues/v3.0.md) ;
-D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117 : issues #730, #731, #754 (audit design du
+D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 : issues #730, #731, #754, #747 (audit design du
 02/12/2026) ; D119, D120 : issue #725 (alerte du lendemain d'un jour inhabituel) ; D121, D122 : issue #720
 (jour inhabituel expliqué par l'IA) ; D123, D124 : issue #771 (Ma journée).
 
@@ -238,12 +239,12 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117 : issue
 | 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93, D106 |
 | 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
 | 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120, D124 |
-| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D122, D123 |
+| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123 |
 | 5. Installation, pont, IA | D38, D40, D41, D51, D121 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (121 lignes : les 109 numéros, les trois sous-décisions et neuf décisions posées par une
+**Bilan au relevé** (122 lignes : les 109 numéros, les trois sous-décisions et dix décisions posées par une
 issue) : ouvertes 33 ; en place,
-à confirmer 73 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
+à confirmer 74 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
 D109, D113, D114 et D117, le 02/12/2026 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.

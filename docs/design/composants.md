@@ -77,7 +77,12 @@ doivent déjà être sûrs. Couleur : un nom de jeton (`'--usage-heating'`) ou u
 | Légende | `legend([{ label, color, kind: 'swatch' \| 'hatch' \| 'line' }])` | hachure = période partielle, trait pointillé = référence |
 | Boutons | classes `btn primary`, `btn secondary`, `btn tertiary` | 44 px, focus 3 px `--focus` |
 
-Toutes les cibles font au moins 44 px (`--target-min`), le focus est un contour de 3 px.
+Toutes les cibles font au moins 44 × 44 px (`--target-min`, WCAG 2.5.5), en largeur comme en hauteur ;
+un bouton d'icône (`icon-btn`, dont le ✕ « Supprimer cette période ») aussi. Un bouton texte (`link`,
+`term`) fait au moins 24 × 24 px (WCAG 2.5.8), sauf quand il est un mot d'une phrase (texte avant ou
+après lui dans le même bloc : l'exception « en ligne » de 2.5.8). Le balayage et la page des
+composants le mesurent par la même fonction (`web/e2e/cibles.mjs`, #744). Le focus est un contour de
+3 px.
 
 **Garde-fous (#317)** : `web/src/design-usage.test.ts` échoue si une couleur ou une taille de
 police écrite en dur (hors jetons `styles/tokens*.css`) apparaît dans une feuille de style ou une
