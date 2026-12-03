@@ -9,7 +9,7 @@
 // - axe-core clean in light, dark and high contrast (7:1), light and dark.
 // Run after `npm run build`: node e2e/plannings.mjs   (port E2E_PORT, captures: e2e/captures.mjs)
 import { spawn } from 'node:child_process';
-import AxeBuilder from '@axe-core/playwright';
+import { axeAudit, axeKept } from './lib.mjs';
 import { chromium, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
 
@@ -56,10 +56,8 @@ async function openDemo(page) {
 }
 async function audit(page, where, enhanced = false) {
   progress(`axe ${where}`);
-  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', ...(enhanced ? ['wcag2aaa'] : [])]);
-  if (enhanced) builder.withRules(['color-contrast-enhanced']);
-  const { violations } = await builder.analyze();
-  for (const v of violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')) {
+  const { violations } = await axeAudit(page, { enhanced }).analyze();
+  for (const v of violations.filter(axeKept)) {
     errors.push(`${where} : axe ${v.impact} « ${v.id} » ${v.help} → ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
   }
 }

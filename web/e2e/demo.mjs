@@ -22,10 +22,9 @@
 // after « Réessayer » in WebKit) is fixed in src/lazy.ts.
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
 import { chromium, devices, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
-import { knownFailures } from './lib.mjs';
+import { axeAudit, axeKept, knownFailures } from './lib.mjs';
 
 const PORT = Number(process.env.E2E_PORT ?? 4179);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
@@ -76,12 +75,8 @@ const nextFrame = (page) => page.evaluate(() => new Promise((r) => requestAnimat
 
 async function audit(page, where, { enhanced = false, without = [] } = {}) {
   progress(`axe ${where}`);
-  const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', ...(enhanced ? ['wcag2aaa'] : [])];
-  const builder = new AxeBuilder({ page }).withTags(tags);
-  if (enhanced) builder.withRules(['color-contrast-enhanced']);
-  if (without.length) builder.disableRules(without);
-  const { violations } = await builder.analyze();
-  for (const v of violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')) {
+  const { violations } = await axeAudit(page, { enhanced, without }).analyze();
+  for (const v of violations.filter(axeKept)) {
     const nodes = v.nodes.slice(0, 3).map((n) => `${n.target.join(' ')}${n.failureSummary ? ` (${n.failureSummary.split('\n').slice(1).join(' ').trim()})` : ''}`);
     errors.push(`${where} : axe ${v.impact} « ${v.id} » ${v.help} → ${nodes.join(' | ')}${v.nodes.length > 3 ? ` (+${v.nodes.length - 3})` : ''}`);
   }
