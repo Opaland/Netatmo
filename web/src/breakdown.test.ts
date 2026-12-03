@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { appliances, breakdown, kwhPerYear, parseDeclared, plugsFrom } from './breakdown';
+// #717: the analysis of the month (collector/insights.py plug_series) reads the same plugs, minus the
+// clamp-meter channels; tests/test_analyse_prises.py reads the same file.
+import plugSeries from './__fixtures__/plug-series.json';
+
+describe('#717 the plugs of the app and of the AI facts agree (plug-series.json)', () => {
+  it('plugsFrom keeps the keys of the shared vector', () => {
+    const { plugs } = plugsFrom(plugSeries.docs, { names: {}, roles: {} });
+    expect(plugs.map((p) => p.key)).toEqual(plugSeries.app);
+  });
+});
 
 const days = Array.from({ length: 10 }, (_, i) => `2025-01-${String(i + 1).padStart(2, '0')}`);
 const constant = (v: number) => new Map(days.map((d) => [d, v]));

@@ -5,9 +5,10 @@ text around them. Every number in the text is then checked against the facts.
 
 What is sent to the Anthropic API: aggregated monthly figures (kWh, estimated €, °C,
 degree days, percentages, a few unusual days, station comfort counts, data coverage, and the
-monthly hours of open window and boost per room with the bedrooms merged, S-5.10 / S-13.5).
-Rooms and station modules are sent as pseudonyms ("Pièce A", "Capteur B"), never their
-names or ids (S-5.7); the real names are put back in the text locally, before storing.
+monthly hours of open window and boost per room with the bedrooms merged, S-5.10 / S-13.5, and,
+#717, the monthly total and measured days of each Shelly or Meross plug). Rooms, station modules and
+plugs are sent as pseudonyms ("Pièce A", "Capteur B", "prise 1"), never their names or ids (S-5.7);
+the real names are put back in the text locally, before storing.
 No home name, address, coordinates or identifiers, no daily series. Runs only when
 ANTHROPIC_API_KEY is set (GitHub Actions secret). Logs carry counts only, never the
 facts nor the text. Each analysis stores its token usage and estimated cost (S-5.8). The other
@@ -63,13 +64,16 @@ et ne recalcule aucun chiffre. Tu peux arrondir un chiffre fourni à l'entier, r
 - Si des jours sont « estimés » ou « manquants », dis-le en une phrase.
 - Pas de conseil générique : chaque conseil s'appuie sur un chiffre fourni (une pièce, une heure, \
 une consigne, une part heures pleines, un coût, un jour inhabituel, une mesure de confort).
-- Les pièces et capteurs sont désignés par des pseudonymes (« Pièce A », « Capteur B ») : \
-reprends-les tels quels, sans chercher à deviner de quelle pièce il s'agit.
+- Les pièces, capteurs et prises sont désignés par des pseudonymes (« Pièce A », « Capteur B », \
+« prise 1 ») : reprends-les tels quels, sans chercher à deviner de quoi il s'agit.
 - Les coûts en euros sont des estimations (tarif réglementé, abonnement exclu) : dis « environ ».
 - « fenetres_et_boost » : heures du mois où le radiateur a détecté une fenêtre ouverte (chute \
 rapide de température, pas un capteur) et heures de boost, par pièce ; les chambres sont regroupées. \
 Une fenêtre ouverte est une explication possible d'une pièce froide ou d'un jour inhabituel, jamais \
 une certitude ; ne parle pas des chambres une par une.
+- « prises » : l'électroménager mesuré par des prises connectées. « jours_mesures » sur \
+« jours_du_mois » : un jour sans mesure est inconnu, pas nul ; dis-le quand des jours manquent. \
+« part_des_prises_dans_le_logement_pct » rapporte chaque prise au compteur Linky des mêmes jours.
 
 Format Markdown, 120 à 250 mots :
 ### <titre en une phrase qui donne le verdict>
@@ -114,6 +118,45 @@ def pseudonyms(store: Store) -> tuple[dict[str, str], dict[str, str]]:
     indoor = [k for k in sorted(modules) if modules[k].get("indoor")]
     module_alias = {k: f"Capteur {_letters(i)}" for i, k in enumerate(indoor)}
     return room_alias, module_alias
+
+
+# #717: the plugs, Shelly then Meross, in the order of the app's `plugsFrom` (web/src/breakdown.ts): a
+# key found in both documents is Shelly's. Both sides are held to web/src/__fixtures__/plug-series.json.
+PLUG_DOCS = ("shelly", "meross")
+PLUG_ALIAS = "prise {n}"
+
+
+def _key_order(key: str) -> tuple:
+    """p2 before p10: the digits of the key read as numbers."""
+    return tuple(int(t) if t.isdigit() else t for t in re.split(r"(\d+)", key))
+
+
+def plug_series(store: Store) -> list[tuple[str, str, dict]]:
+    """(document, key, plug) of the plugs the analysis reads, with the app's rule (`plugsFrom`): a plug
+    marked unusable is left out. Unlike the app, every channel of a clamp meter is left out too (#717):
+    its role (main supply, water heater, already counted by Intuis) is chosen in the browser and never
+    reaches the collector, so its energy could be counted twice. Only the documents announced by meta
+    (`has_shelly`, `has_meross`) are read."""
+    out: list[tuple[str, str, dict]] = []
+    seen: set[str] = set()
+    for doc in PLUG_DOCS:
+        if not store.meta.get(f"has_{doc}"):
+            continue
+        plugs = store.doc(doc).get("plugs", {})
+        for key in sorted(plugs, key=_key_order):
+            if key in seen:
+                continue
+            seen.add(key)
+            p = plugs[key]
+            if not isinstance(p, dict) or p.get("usable") is False or p.get("channels") or p.get("parent"):
+                continue
+            out.append((doc, key, p))
+    return out
+
+
+def plug_pseudonyms(store: Store) -> dict[tuple[str, str], str]:
+    """(document, key) → "prise 1…", stable: the order of the keys, not of the month's values."""
+    return {(doc, key): PLUG_ALIAS.format(n=i + 1) for i, (doc, key, _p) in enumerate(plug_series(store))}
 
 
 def restore_names(text: str, names: dict[str, str]) -> str:
@@ -326,6 +369,57 @@ def _station_comfort(store: Store, module_alias: dict[str, str], first: str, las
     return out
 
 
+# ------------------------------------------------------------------ plugs (#717)
+def _plug_days(store: Store, doc: str, key: str, a: str, b: str) -> dict[str, float]:
+    """Wh of the plug's complete days in [a, b]: a day without reading is absent, never 0 (D105–D109),
+    and a Shelly day from `until` on is not complete yet (as the app reads it)."""
+    d = store.doc(doc)
+    until = d.get("until", {}).get(key) or "9999-12-31"
+    return {
+        day: float(wh)
+        for day, wh in d.get("daily", {}).get(key, {}).items()
+        if a <= day <= b and day < until and isinstance(wh, int | float) and not isinstance(wh, bool)
+    }
+
+
+def _plugs(store: Store, first: str, last: str, pfirst: str, plast: str, linky: dict[str, float]) -> dict:
+    """Per plug under its pseudonym: the kWh of the measured days of the month and of the same month a
+    year ago, and how many days were measured. With the Linky, the share of the plugs in the home's
+    total, each plug against the Linky of ITS measured days (a missing day is neither 0 nor the
+    average: it is left out of both sides), the shares added up."""
+    alias = plug_pseudonyms(store)
+    rows: list[dict] = []
+    total, share, shared = 0.0, 0.0, False
+    for doc, key, _p in plug_series(store):
+        now = _plug_days(store, doc, key, first, last)
+        prev = _plug_days(store, doc, key, pfirst, plast)
+        if not now and not prev:
+            continue
+        row: dict = {"appareil": alias[(doc, key)], "jours_mesures": len(now)}
+        if now:
+            row["kwh"] = round(sum(now.values()) / 1000, 1)
+            total += sum(now.values())
+            estimated = sum(1 for d in store.doc(doc).get("estimated", {}).get(key, {}) if d in now)
+            if estimated:
+                row["jours_estimes"] = estimated
+        if prev:
+            row["kwh_annee_precedente"] = round(sum(prev.values()) / 1000, 1)
+            row["jours_mesures_annee_precedente"] = len(prev)
+        common = [d for d in now if linky.get(d)]
+        home = sum(linky[d] for d in common)
+        if home > 0:
+            share += sum(now[d] for d in common) / home
+            shared = True
+        rows.append(row)
+    if not rows:
+        return {}
+    days = (date.fromisoformat(last) - date.fromisoformat(first)).days + 1
+    out: dict = {"jours_du_mois": days, "total_kwh_mesures": round(total / 1000, 1), "prises": rows}
+    if shared:
+        out["part_des_prises_dans_le_logement_pct"] = round(share * 100)
+    return out
+
+
 def compute_facts(store: Store, month: str) -> dict:
     """All the numbers the model may use, computed here, with pseudonyms only."""
     meta = store.meta
@@ -476,6 +570,10 @@ def compute_facts(store: Store, month: str) -> dict:
     comfort = _station_comfort(store, module_alias, first, last)
     if comfort:
         facts["station_confort"] = comfort
+    # Smart plugs, Shelly and Meross (#717): the appliances the Linky total holds
+    plugs = _plugs(store, first, last, pfirst, plast, linky)
+    if plugs:
+        facts["prises"] = plugs
     return facts
 
 
@@ -523,9 +621,12 @@ def generate(store: Store, today: date | None = None, force: bool = False, clien
     room_alias, module_alias = pseudonyms(store)
     rooms = {r["id"]: r.get("name", "") for r in store.meta.get("rooms", [])}
     modules = store.doc("station").get("modules", {})
-    names = {a: rooms[rid] for rid, a in room_alias.items()} | {
-        a: modules[k].get("name", "") for k, a in module_alias.items()
-    }
+    plugs = {(doc, key): p for doc, key, p in plug_series(store)}
+    names = (
+        {a: rooms[rid] for rid, a in room_alias.items()}
+        | {a: modules[k].get("name", "") for k, a in module_alias.items()}
+        | {a: str(plugs[k]["name"]) for k, a in plug_pseudonyms(store).items() if plugs[k].get("name")}
+    )
     answer = claude.ask(ANALYSE, store, facts, client)
     if answer.refused:
         return False

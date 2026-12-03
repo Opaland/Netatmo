@@ -2,10 +2,10 @@
 // entry: how it is drawn, from the v1.5 cards moved there (architecture-cible.md § 3), and the
 // event handlers that apply while it is shown. main.ts draws the shell (header, tab bar, back
 // arrow) and dispatches the events to the entry of the page shown only.
-import { activeRooms, ds, householdStatus, state } from './app';
+import { activeRooms, ds, householdStatus, rawDataset, state } from './app';
 import { alert, list, pendingText, seg as segment, statusLine, switchField, waiting } from './components';
 import type { Handlers } from './events';
-import { dayShort, fmt1 } from './glossary';
+import { dayShort, fmt1, localDay } from './glossary';
 import { HISTORY_PAGES, type HistoryPage, type Route, SETTINGS, type SettingsPage, type Tool, routeKey } from './router';
 import { LOCK_CHOICES } from './session';
 import { tenant } from './tenant';
@@ -23,7 +23,11 @@ import * as overview from './views/overview';
 import { pinSelect } from './views/pinned';
 import * as prices from './views/prices';
 import { qualityCard, qualityHandlers } from './views/quality';
-import { type Freshness, freshness } from './freshness';
+import { type Freshness, type MonthStatus, freshness, monthStatus } from './freshness';
+import type { SourceStatus } from './settings';
+import { stoppedRooms } from './views/offline-rooms';
+import { SOURCE_NAME } from './source-names';
+import { renewAlert } from './views/renew';
 import * as report from './views/report';
 import * as rooms from './views/rooms';
 import * as settings from './views/settings';
@@ -308,12 +312,17 @@ function renderEtat(view: HTMLElement) {
   const last = ds!.meta.last_day;
   const s = dataStatus();
   const failing = s.failing.length ? `En échec : ${s.failing.map((k) => SOURCE_NAME[k] ?? k).join(', ')}. Le détail est dans « État des sources », plus bas.` : '';
+  // #750: the words of the pill, and the reason under them
+  const why = failing || (s.incomplete ? 'Au moins un radiateur n’a pas de valeur ces jours-là : le détail est plus bas, dans « Source par source ».' : 'Intuis a gardé le total du mois mais pas le détail de ces jours : la collecte les a estimés.');
+  const title = last ? `Données du ${dayShort(last, true)} : ${s.text}` : '';
   const head = last
     ? s.stale
       ? alert('bad', `Données arrêtées au ${dayShort(last, true)} (il y a ${s.days} jours)`, 'La collecte est peut-être en panne : une alerte est ouverte dans les issues GitHub du dépôt ; vous pouvez la relancer depuis ⚙ Paramètres → Sources de données.')
-      : s.level === 'warn'
-        ? alert('warn', `Données du ${dayShort(last, true)} : ${s.text}`, failing || 'Intuis a gardé le total du mois mais pas le détail de ces jours : la collecte les a estimés.')
-        : alert('good', `Données à jour : jusqu'au ${dayShort(last, true)}`, ds!.source === 'demo' ? 'Démo : données d’exemple.' : 'La collecte passe chaque nuit.')
+      : s.renew.length
+        ? renewAlert((ds!.meta as { sources?: Record<string, SourceStatus> }).sources, localDay(), 'etat', false, title)
+        : s.level === 'warn'
+          ? alert('warn', title, why)
+          : alert('good', `Données à jour : jusqu'au ${dayShort(last, true)}`, ds!.source === 'demo' ? 'Démo : données d’exemple.' : 'La collecte passe chaque nuit.')
     : '';
   stack(view, `${head}<div id="etat-bilan" aria-busy="true">${statusLine(pendingText('Bilan des données', 'calcul'))}</div>`, [
     (el) => settings.renderSettings(el, 'etat'),
@@ -322,17 +331,7 @@ function renderEtat(view: HTMLElement) {
   void lazyCard(() => import('./views/etat'), (m) => m.mountEtat(document.getElementById('etat-bilan')), { zone: 'etat-bilan', what: 'Bilan des données' });
 }
 
-export const SOURCE_NAME: Record<string, string> = {
-  intuis: 'Intuis',
-  'open-meteo': 'météo',
-  netatmo: 'station Netatmo',
-  linky: 'Linky',
-  'linky-30min': 'Linky à la demi-heure',
-  shelly: 'prises Shelly',
-  'releve-horaire': 'relevé horaire',
-  appareils: 'état des appareils',
-  ia: 'analyse IA',
-};
+export { SOURCE_NAME };
 
 /**
  * Freshness of the data, for the header pill and the État page (#318). `short` is the pill on a
@@ -340,15 +339,29 @@ export const SOURCE_NAME: Record<string, string> = {
  */
 export function dataStatus(): Freshness & { label: string; date: string; short: string } {
   const last = ds!.meta.last_day;
-  const month = last ? `${last.slice(0, 8)}01` : '';
-  const days = new Set<string>();
-  if (last) for (const k of ds!.estimated) if (k.slice(k.indexOf('|') + 1) >= month) days.add(k.slice(k.indexOf('|') + 1));
-  const sources = (ds!.meta as { sources?: Record<string, { ok?: string; error?: string }> }).sources;
-  const f = freshness({ last, now: Date.now(), demo: ds!.source === 'demo', sources, uncertain: days.size });
+  const sources = (ds!.meta as { sources?: Record<string, SourceStatus> }).sources;
+  const f = freshness({ last, now: Date.now(), today: localDay(), demo: ds!.source === 'demo', sources, month: last ? thisMonth(last) : undefined });
   const date = last ? dayShort(last) : '';
-  const label = last ? `Données du ${date}${f.level === 'ok' ? '' : f.stale ? ' · en retard' : ' · à vérifier'}` : 'Pas encore de données';
+  // #750: a token to renew is said in the pill itself (the long one; the short one keeps its sign)
+  const label = last ? `Données du ${date}${f.level === 'ok' ? '' : f.stale ? ' · en retard' : f.renew.length ? ' · à renouveler' : ' · à vérifier'}` : 'Pas encore de données';
   const short = last ? `${date}${f.level === 'ok' ? '' : ' !'}` : 'Aucune donnée';
   return { ...f, label, date, short };
+}
+
+/**
+ * #750: the radiator days of this month, counted as État des données counts them (monthStatus on
+ * the raw rooms, radiators switched off on purpose left out), once per dataset and list of stops.
+ */
+let monthCache: { d: unknown; key: string; m: MonthStatus } | null = null;
+function thisMonth(last: string): MonthStatus {
+  const d = rawDataset() ?? ds!;
+  const stopped = stoppedRooms();
+  const key = `${last}|${JSON.stringify(stopped)}`;
+  if (monthCache?.d !== d || monthCache.key !== key) {
+    const rooms = d.meta.rooms.filter((r) => r.category !== 'ignore');
+    monthCache = { d, key, m: monthStatus({ last, rooms, records: d.records, estimated: d.estimated, stopped }) };
+  }
+  return monthCache.m;
 }
 
 // ------------------------------------------------------------------ Paramètres (#309)
