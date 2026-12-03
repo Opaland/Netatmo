@@ -65,6 +65,20 @@ try {
     check((await roomsDrawn(page)) === 3, `rez-de-chaussée : ${await roomsDrawn(page)} pièces dessinées au lieu de 3`);
     const cls = await classes(page);
     check(cls.some((c) => /heat-[1-5]/.test(c)) && cls.includes('plan-room heat-none'), `couleurs : ${cls.join(', ')} (une pièce mesurée et le cellier sans valeur attendus)`);
+    // #742: the palest step of the ramp stays pale; each room is outlined, as PAINTED: a stroke of
+    // at least 1 px on the screen, ≥ 3:1 on the card's background
+    const outlines = await page.locator('#plan-card .plan-svg rect.plan-room').evaluateAll((rs) => {
+      const rgb = (c) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) =>
+        [r, g, b].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const card = lum(rgb(getComputedStyle(document.querySelector('#plan-card .plan-frame')).backgroundColor));
+      return rs.map((r) => {
+        const s = lum(rgb(getComputedStyle(r).stroke));
+        return { px: parseFloat(getComputedStyle(r).strokeWidth) * r.getScreenCTM().a, ratio: (Math.max(s, card) + 0.05) / (Math.min(s, card) + 0.05) };
+      });
+    });
+    const weak = outlines.filter((o) => o.px < 1 || o.ratio < 3);
+    check(outlines.length > 0 && weak.length === 0, `contour des pièces du plan : ${JSON.stringify(weak)} (≥ 1 px et ≥ 3:1 attendus, #742)`);
     check((await page.locator('#plan-card .legend span').count()) >= 2, 'légende absente');
     // #541: the room of the plan linked to no room (Cellier) is said under the drawing
     check(/1 pièce sur 3 de ce niveau n’est liée à aucune pièce Intuis/.test(await page.locator('#plan-card').innerText()), 'pièce non liée : rien ne le dit');

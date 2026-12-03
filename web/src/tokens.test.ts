@@ -160,6 +160,11 @@ const GRAPHIC = [
   '--series-reference',
   '--year-0',
   '--year-1',
+  // #742: « Autres usages », the older years and the plan's ramp were 1.2 to 2.8:1, untested
+  '--usage-other',
+  '--year-2',
+  '--year-3',
+  ...Array.from({ length: 4 }, (_, i) => `--seq-${i + 2}`),
   ...Array.from({ length: 8 }, (_, i) => `--room-${i + 1}`),
   '--tariff-peak',
   '--tariff-offpeak',
@@ -252,6 +257,35 @@ describe('jetons du design system (#310)', () => {
       for (const [a, b] of pairs) {
         const d = deltaE(resolve(t, a), resolve(t, b));
         if (d < 20) fails.push(`${a} / ${b} : ΔE ${d.toFixed(1)}`);
+      }
+      expect(fails).toEqual([]);
+    });
+  }
+  // #742: a colour that is only drawn (a line, a bar, a cell) reaches 3:1 on the card (GRAPHIC).
+  // The palest step of the plan's ramp (--seq-1, « the least ») stays paler: each room of the plan
+  // is then outlined, by a token itself ≥ 3:1 on the card (plan.css), and its value is written on it.
+  // The ramp darkens step by step; neighbours that the eye must tell apart stay ≥ 12 apart (ΔE*ab):
+  // a threshold of presentation, set at judgment (AGENTS.md §2), above the 10.8 of the old dark
+  // ramp (sand d8 / d10); the rooms' 20 (#399) left no room under the 3:1 floor.
+  const NEIGHBOURS = 12;
+  const planCss = readFileSync(new URL('./plan.css', import.meta.url), 'utf8');
+  for (const [name, env] of THEMES) {
+    it(`${name} : rampe du plan et années anciennes lisibles sur les cartes (#742)`, () => {
+      const t = tokens(env);
+      const card = resolve(t, '--surface-card');
+      const fails: string[] = [];
+      const seq = Array.from({ length: 5 }, (_, i) => contrast(resolve(t, `--seq-${i + 1}`), card));
+      seq.slice(1).forEach((r, i) => r <= seq[i] && fails.push(`--seq-${i + 2} pas plus marqué que --seq-${i + 1}`));
+      for (let i = 1; i < 5; i++) {
+        const d = deltaE(resolve(t, `--seq-${i}`), resolve(t, `--seq-${i + 1}`));
+        if (d < NEIGHBOURS) fails.push(`--seq-${i} / --seq-${i + 1} : ΔE ${d.toFixed(1)}`);
+      }
+      const outline = /\.plan-room\s*\{[^}]*\bstroke:\s*var\((--[\w-]+)\)/.exec(planCss)?.[1];
+      if (!outline) fails.push('.plan-room sans contour (plan.css)');
+      else if (contrast(resolve(t, outline), card) < 3) fails.push(`contour du plan ${outline} sous 3:1`);
+      for (const [a, b] of [['--year-1', '--year-2'], ['--year-1', '--year-3'], ['--usage-other', '--usage-standby']]) {
+        const d = deltaE(resolve(t, a), resolve(t, b));
+        if (d < NEIGHBOURS) fails.push(`${a} / ${b} : ΔE ${d.toFixed(1)}`);
       }
       expect(fails).toEqual([]);
     });

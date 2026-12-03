@@ -363,7 +363,8 @@ export function yearColor(y: number) {
 /**
  * #300 / #303: one style per heating season (Sept → Aug), shared by Historique and the
  * signature: the latest complete season in deep iris and thick, the one before in warm grey,
- * older ones paler; the season still running dashed, in the colour of the newest.
+ * older ones in a further grey (#742: ≥ 3:1, no room left for paler); the season still running
+ * dashed, in the colour of the newest.
  */
 export function seasonStyle(start: number, current: number): { color: string; dashed: boolean; width: number } {
   if (start >= current) return { color: cssVar('--year-0'), dashed: true, width: 2 };
