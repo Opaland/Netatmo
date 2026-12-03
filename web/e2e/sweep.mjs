@@ -12,8 +12,9 @@
 //   - no category label of a horizontal bar chart drawn over its neighbour (#413);
 //   - no chart legend drawn past the edge of its canvas (#451);
 //   - the floors of the design system (v1.7, revue design v1.6): no text under --font-xs (#404),
-//     no control under --target-min (#405), no button outside the components (#402), one h1
-//     per screen, the page title, no h2 larger than it (#403);
+//     no control under --target-min in width or height, no text button under 24 px unless it is
+//     a word of a sentence (#405, #744, e2e/cibles.mjs), no button outside the components (#402),
+//     one h1 per screen, the page title, no h2 larger than it (#403);
 //   - axe: no serious or critical violation (WCAG 2.1 AA);
 //   - the view becomes ready (#view[data-ready], #260), and nothing in it stays aria-busy (#579);
 //   - every term of the lexicon written in a card has its touchable definition in that card (#748,
@@ -46,6 +47,7 @@ import { chromium, webkit } from 'playwright';
 import { RICH_STORAGE, dataFixtures, frames, goto, openData, openDemo, ready, registryRoutes, roomRoutes, seedStorage, seriousAxe, serveFixtureAsData, startPreview } from './lib.mjs';
 import { openingReport, watchOpening } from './ouverture.mjs';
 import { untermed } from './lexique.mjs';
+import { smallTargets } from './cibles.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..');
@@ -121,6 +123,14 @@ const WEBKIT_SCOPE_DISPLAYS = ['360', 'texte-200'];
  */
 const EXPECTED = [];
 const expected = (f) => EXPECTED.find((e) => e.route.test(f.route) && e.kind === f.kind && (!e.fixture || e.fixture === f.fixture));
+
+/** #405, #744: the undersized touch targets of the page (e2e/cibles.mjs), as findings. */
+async function targetChecks(page) {
+  return (await smallTargets(page)).map((t) => {
+    const size = `${t.w} × ${t.h} px (au moins ${t.need})`;
+    return { kind: 'cible-trop-petite', detail: `${size} : ${t.path} « ${t.label} »`, quiet: `${size} : ${t.path}` };
+  });
+}
 
 // ------------------------------------------------------------------ invariants (in the page)
 /** Checks done in the page: forbidden words, horizontal scroll, empty cards and charts. */
@@ -382,20 +392,8 @@ function pageChecks() {
       }
     }
   }
-  // #405: every control is at least --target-min (44 px) high. Left aside: a button that is a word
-  // of a sentence (.link, .term: the inline exception of WCAG 2.5.8) and a slider (its label is).
-  {
-    const min = tokenPx('width', 'var(--target-min)') - 0.5;
-    let low = 0;
-    for (const el of document.querySelectorAll('#app :is(button, select, summary, a.btn, input:not([type=checkbox], [type=radio], [type=range], [type=hidden], [type=file]))')) {
-      if (low >= 3 || !visible(el) || el.matches('.link, .term') || el.closest('.sr-only')) continue;
-      const h = el.getBoundingClientRect().height;
-      if (h > 0 && h < min) {
-        low++;
-        out.push({ kind: 'cible-trop-petite', detail: `${Math.round(h)} px : ${path(el)} « ${el.textContent.trim().slice(0, 25)} »`, quiet: `${Math.round(h)} px : ${path(el)}` });
-      }
-    }
-  }
+  // #405, #744: the size of the touch targets is measured by e2e/cibles.mjs (smallTargets), shared
+  // with the component page.
   // #402: every button is one of the components of the design system (no native grey button, no
   // look of its own): primary / secondary / tertiary, chip, segment, row, link or term in a
   // sentence, icon, reveal, retry of a lazy card.
@@ -536,6 +534,7 @@ class Session {
     this.errors = [];
     this.errorDetails = [];
     found.push(...(await this.page.evaluate(pageChecks)));
+    found.push(...(await targetChecks(this.page)));
     // #748: a term of the lexicon without its touchable definition in its card (term and card title; quiet: the card number)
     for (const m of await untermed(this.page, QUIET)) found.push({ kind: 'lexique', detail: `${m.term} : ${m.card}`, quiet: QUIET ? `${m.term} : ${m.card}` : undefined });
     if (axe) for (const v of await seriousAxe(this.page)) found.push({ kind: `axe:${v.id}`, detail: v.targets.join(' | ') });
@@ -636,7 +635,7 @@ async function bootJob(browser, job) {
     // the final state, not a frame of the layout still settling (a real overflow stays)
     let found = [];
     for (let i = 0; i < 10; i++) {
-      found = [...(await page.evaluate(bootChecks, [d.viewport.width, !!job.data])), ...(await page.evaluate(pageChecks))];
+      found = [...(await page.evaluate(bootChecks, [d.viewport.width, !!job.data])), ...(await page.evaluate(pageChecks)), ...(await targetChecks(page))];
       if (!found.length) break;
       await frames(page);
     }
