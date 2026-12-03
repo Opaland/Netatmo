@@ -275,7 +275,7 @@ Si c'était une récupération d'historique Intuis, `meta.backfill_pending` la r
 (20 requêtes par jour UTC, essais en échec compris), `IA_BUDGET_MOIS_USD` (2 $ estimés par mois, d'après
 les jetons et `PRICES_USD`), et un disjoncteur (plus de 10 requêtes en une heure, plus de 4 collectes
 appelant Claude le même jour, une requête qui coûte plus de 5 fois la médiane des 50 dernières requêtes
-payantes, à partir de 3 connues). Valeurs proposées, à confirmer (D112). Plafond atteint : la requête ne
+payantes de la même fonction IA, à partir de 3 connues). Valeurs proposées, à confirmer (D112). Plafond atteint : la requête ne
 part pas (`IABlocked`), la source `ia` passe en « budget atteint » ou « IA coupée », la collecte continue.
 Le disjoncteur ne se réarme que par la variable `IA_REARMER` (une date au moins égale au jour de la
 coupure, jamais deux fois la même). Le grand livre (`meta.ia_budget`, chiffré : requêtes, jetons et coût

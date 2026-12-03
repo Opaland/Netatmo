@@ -8,7 +8,8 @@ Anthropic Console, three guards are checked BEFORE every request:
 - the budget of the month: `IA_BUDGET_MOIS_USD`, estimated from the tokens (`claude.add_usage`);
 - the circuit breaker: more than BURST_CALLS_HOUR requests in one hour, more than BURST_RUNS_DAY runs
   calling Claude the same day, or one request costing more than ANOMALY_FACTOR times the median of the
-  known ones. Once tripped, every request is refused until the owner sets the repository variable
+  known ones OF THE SAME AI FUNCTION (the monthly analysis is not compared with a short note of the
+  day). Once tripped, every request is refused until the owner sets the repository variable
   `IA_REARMER` to a date (the day of the rearming): it never resumes by itself.
 
 A cap or the breaker raises `IABlocked` before the request leaves: the collection goes on, the source
@@ -36,11 +37,11 @@ DEFAULT_MAX_CALLS_DAY = 20  # IA_MAX_APPELS_JOUR
 DEFAULT_BUDGET_MONTH_USD = 2.0  # IA_BUDGET_MOIS_USD
 BURST_CALLS_HOUR = 10  # the breaker trips beyond 10 requests in one hour
 BURST_RUNS_DAY = 4  # ... beyond 4 runs calling Claude the same day
-ANOMALY_FACTOR = 5.0  # ... on a request costing more than 5 times the median of the known ones
-ANOMALY_MIN_KNOWN = 3  # the median means something from 3 billed requests on
+ANOMALY_FACTOR = 5.0  # ... on a request costing more than 5 times the median of the known ones, per function
+ANOMALY_MIN_KNOWN = 3  # the median means something from 3 billed requests of that function on
 KEEP_DAYS = 62
 KEEP_MONTHS = 24
-KEEP_COSTS = 50
+KEEP_COSTS = 50  # per function
 TOKENS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
 ENV_DAY = "IA_MAX_APPELS_JOUR"
@@ -53,7 +54,9 @@ REASONS = {
     "budget-mois": "budget du mois atteint (" + ENV_MONTH + ")",
     "rafale-heure": f"plus de {BURST_CALLS_HOUR} appels en une heure",
     "runs-jour": f"plus de {BURST_RUNS_DAY} collectes appelant Claude le même jour",
-    "cout-anormal": f"un appel a coûté plus de {ANOMALY_FACTOR:g} fois la médiane des appels connus",
+    "cout-anormal": (
+        f"un appel a coûté plus de {ANOMALY_FACTOR:g} fois la médiane des appels connus de la même fonction"
+    ),
 }
 BREAKER_GUARDS = ("rafale-heure", "runs-jour", "cout-anormal")
 REARM_HOW = (
@@ -110,6 +113,18 @@ def _add(entry: dict, name: str, calls: int, usage: dict | None) -> None:
             fn["tokens"] += n
 
 
+def _costs_by_function(raw: object) -> dict[str, list[float]]:
+    """The billed costs kept per AI function. A ledger saved before (one list for every function, code
+    review of 03/12, H2) is dropped: its costs cannot be told apart, each function rebuilds its median."""
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        name: [c for c in costs if isinstance(c, int | float) and not isinstance(c, bool) and c > 0][-KEEP_COSTS:]
+        for name, costs in raw.items()
+        if isinstance(name, str) and isinstance(costs, list)
+    }
+
+
 class Ledger:
     """The spending of the calls to Claude and the state of the breaker; one per process (`LEDGER`),
     opened by the collection from the previous meta (`open`), saved back by it (`state`)."""
@@ -125,7 +140,7 @@ class Ledger:
             "days": {k: dict(v) for k, v in (prev.get("days") or {}).items() if isinstance(v, dict)},
             "months": {k: dict(v) for k, v in (prev.get("months") or {}).items() if isinstance(v, dict)},
             "recent": [t for t in prev.get("recent") or [] if isinstance(t, str)],
-            "costs": [c for c in prev.get("costs") or [] if isinstance(c, int | float) and c > 0],
+            "costs": _costs_by_function(prev.get("costs")),
             "window": dict(prev.get("window") or {}),
         }
         for k in ("breaker", "rearmed"):
@@ -217,11 +232,11 @@ class Ledger:
         _add(_period(self.state["days"], now.date().isoformat()), name, 0, usage)
         _add(_period(self.state["months"], now.strftime("%Y-%m")), name, 0, usage)
         cost = float(usage.get("cost_usd") or 0.0)
-        known = self.state["costs"]
+        known = self.state["costs"].get(name, [])
         if len(known) >= ANOMALY_MIN_KNOWN and cost > ANOMALY_FACTOR * statistics.median(known):
             self._trip("cout-anormal", now)
         if cost > 0:
-            self.state["costs"] = [*known, round(cost, 6)][-KEEP_COSTS:]
+            self.state["costs"][name] = [*known, round(cost, 6)][-KEEP_COSTS:]
 
     def _prune(self) -> None:
         days = sorted(self.state["days"])

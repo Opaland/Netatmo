@@ -242,6 +242,34 @@ def test_a_cost_just_under_the_factor_does_not_trip():
     assert LEDGER.state["breaker"]["reason"] == "cout-anormal"
 
 
+def test_each_ai_function_has_its_own_median():
+    """Code review of 03/12, H2: the monthly analysis (max_tokens 16000) is not compared with the short
+    notes of the day (max_tokens 1500); and the guard stays armed for each function."""
+    new_run(Clock())
+    for _ in range(3):
+        LEDGER.after_call("jour-inhabituel", {"cost_usd": 0.01})
+    LEDGER.after_call("analyse", {"cost_usd": 0.08})
+    assert "breaker" not in LEDGER.state
+    for _ in range(2):  # three analyses at 0.08 are known
+        LEDGER.after_call("analyse", {"cost_usd": 0.08})
+    assert "breaker" not in LEDGER.state
+    LEDGER.after_call("analyse", {"cost_usd": 0.8})
+    assert LEDGER.state["breaker"]["reason"] == "cout-anormal"
+
+
+def test_a_ledger_with_the_old_single_list_of_costs_is_opened():
+    """H2: a ledger saved before the per-function medians (one list for all) is read without failing;
+    its mixed costs are dropped, each function rebuilds its own median."""
+    new_run(Clock(), {"costs": [0.01, 0.01, 0.01]})
+    LEDGER.after_call("analyse", {"cost_usd": 0.08})
+    assert "breaker" not in LEDGER.state
+    assert LEDGER.state["costs"] == {"analyse": [0.08]}
+    new_run(Clock(), {"costs": {"analyse": [0.08, 0.08, 0.08, "x", -1], 3: [0.1], "note": "x"}})
+    assert LEDGER.state["costs"] == {"analyse": [0.08, 0.08, 0.08]}
+    LEDGER.after_call("analyse", {"cost_usd": 0.8})
+    assert LEDGER.state["breaker"]["reason"] == "cout-anormal"
+
+
 # ------------------------------------------------------------------ rearming
 def tripped(clock: Clock) -> dict:
     new_run(clock)
