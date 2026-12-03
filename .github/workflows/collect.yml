@@ -222,6 +222,9 @@ jobs:
           RENEW_FILE: ${{ runner.temp }}/renew.txt
         run: |
           title="🔑 Jeton à renouveler"
+          # #750: the page of the app where the secret is typed (the Pages address of this repository)
+          owner="${GITHUB_REPOSITORY%%/*}"
+          page="https://${owner,,}.github.io/${GITHUB_REPOSITORY#*/}/#parametres-sources"
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ -s "$RENEW_FILE" ]; then
             body="$(cat "$RENEW_FILE")"
@@ -230,7 +233,7 @@ jobs:
 
           $body
 
-          Paramètres de l'application affiche la date d'expiration de chaque source. Cette issue se fermera toute seule quand plus rien ne sera à renouveler."
+          Où le saisir : $page (⚙ Paramètres → Sources de données, qui affiche aussi la date d'expiration de chaque source). Cette issue se fermera toute seule quand plus rien ne sera à renouveler."
             else
               # Comment only when the list changed, not every night.
               last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')

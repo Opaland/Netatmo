@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from collector.fixtures import FIXTURES, PASSPHRASE, build
+from collector.reglages import to_renew
 from collector.storage import Store
 
 
@@ -53,6 +54,9 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert s.doc(recent[:4])["temps"]["3180040000"] == s.doc(recent[:4])["temps"]["r-ch1"]
     assert "therm_setpoint_end_time" in meta["compte-charge"]["sources"]["intuis"]["message"]
     assert "home-assistant" in meta["compte-charge"]["sources"]
+    # #750: a refused key and a consent expiring within 30 days, the rule of the issue and of the app
+    assert to_renew(meta["compte-charge"]["sources"], today) == ["ia", "linky"]
+    assert to_renew(meta["prises-meross"]["sources"], today) == []
     # what ⚙ Sources names: a long label without a space, a radiator silent, long clamp names
     assert all(" " not in st["label"].split(" (")[0] for st in meta["compte-charge"]["stopped_rooms"])
     assert meta["compte-charge"]["stopped_rooms"]
