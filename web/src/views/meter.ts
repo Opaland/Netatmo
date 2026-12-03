@@ -32,7 +32,7 @@ import { fmt1, usageLabel } from '../glossary';
 import type { MeterPage, Route } from '../router';
 import { tenant, tenantNote } from '../tenant';
 import { html } from '../trusted';
-import { activeRooms, avgPrice, catColor, chartValues, contracts, esc, fmtKwh, lastDay, longDate, nf0, tableToggle, tariffColor, tariffNames } from '../ui';
+import { activeRooms, avgPrice, catColor, chartValues, contracts, esc, fmtKwh, lastDay, longDate, nf0, table, tableToggle, tariffColor, tariffNames } from '../ui';
 import { analyseView } from './lazy-views';
 
 const hasCurve = () => !!((ds!.meta as { linky_curve_years?: number[] }).linky_curve_years ?? []).length;
@@ -164,7 +164,7 @@ function powerCard(r: HomeRange): string {
     <p id="power-verdict">${v ? `${esc(v.text)} ` : ''}Au plus fort le ${esc(longDate(peak.day))}.</p>
     <p id="offload-line" hidden></p>
     <div class="chart" id="pmax-chart" role="img" aria-label="Puissance la plus haute par ${gran(r) === 'day' ? 'jour' : 'mois'}${kva ? ' et puissance souscrite' : ''}"></div>
-    ${ds!.meta.has_roomstate ? tableToggle('<div id="offload-zone" hidden></div>') : ''}
+    ${ds!.meta.has_roomstate ? tableToggle('<div id="pmax-values"></div><div id="offload-zone" hidden></div>') : ''}
     ${counted(`la puissance la plus haute appelée chaque jour, relevée par le compteur, ${esc(coveredText(cov))}${kva ? ` ; souscrite : ${kva} kVA, votre contrat au ${esc(longDate(r.to))}` : ''}.`)}
   </section>`;
 }
@@ -182,12 +182,12 @@ function drawPower(r: HomeRange) {
     unit: 'kVA',
     ...(kva ? { mark: { value: kva, label: `souscrits ${kva} kVA` } } : {}),
   });
-  // #743: the peaks drawn (the days of « délestage », when known, are in the fold that follows)
-  chartValues(
-    el,
-    [gran(r) === 'day' ? 'Jour' : 'Mois', 'Puissance la plus haute (kVA)'],
-    b.keys.map((k, i) => [bucketLabel(k, gran(r)), fmt1(b.max[i])]),
-  );
+  // #743: the peaks drawn; with the « délestage » followed, in its fold (one fold per card)
+  const head = [gran(r) === 'day' ? 'Jour' : 'Mois', 'Puissance la plus haute (kVA)'];
+  const rows = b.keys.map((k, i) => [bucketLabel(k, gran(r)), fmt1(b.max[i])]);
+  const inFold = document.getElementById('pmax-values');
+  if (inFold) inFold.innerHTML = html(table(head, rows));
+  else chartValues(el, head, rows);
   const zone = document.getElementById('offload-zone');
   const line = document.getElementById('offload-line');
   if (!zone || !line) return;
