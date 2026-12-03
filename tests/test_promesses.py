@@ -82,7 +82,7 @@ def test_only_the_month_totals_and_at_most_five_unusual_days(sent):
 # Every surface that says what leaves for the AI says the same thing, with the collector's number.
 SURFACES = {
     "web/src/legal.ts": "Anthropic (analyse IA",
-    "web/src/settings.ts": "console.anthropic.com",
+    "web/src/settings.ts": "platform.claude.com",
     "web/src/views/settings.ts": "'Anthropic (Claude)'",
     "README.md": "Ce qui est envoyé à Anthropic",
     "docs/juridique.md": "**IA** : seuls",

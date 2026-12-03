@@ -11,6 +11,7 @@ node scripts/porte.mjs            # toute la porte (= ci.yml hors WebKit), avant
 node scripts/porte.mjs --rapide   # lint + types + tests, avant chaque commit (le crochet la lance)
 cd web && npm run mutation        # tests de mutation, à la main (docs/bmad/06-qa-strategy.md)
 pytest -m reseau                  # sources publiques réelles (Open-Meteo, CRE, Tempo), hors CI
+pytest -m claude                  # un vrai appel à Claude (payant, à la main), ignoré sans clé
 ```
 
 ## Propre à Claude Code

@@ -151,8 +151,9 @@ Hors de la porte, à lancer à la main : `npm run mutation` (dans `web/`, tests 
 quelques minutes, rapport dans `web/reports/mutation/`), `python scripts/mutation_collecteur.py
 collector/audit.py` (la même chose pour un module du collecteur, bibliothèque standard seulement, toute
 la suite par défaut ou `[tests…]` pour aller plus vite, `--fonction` pour une fonction ; une vingtaine
-de minutes sur `audit.py`, sur une copie du dépôt sans `data/`) et `pytest -m reseau` (les sources
-publiques réelles : Open-Meteo, CRE, Tempo). Lecture des résultats : `docs/bmad/06-qa-strategy.md`.
+de minutes sur `audit.py`, sur une copie du dépôt sans `data/`), `pytest -m reseau` (les sources
+publiques réelles : Open-Meteo, CRE, Tempo) et `pytest -m claude` (un vrai appel à Claude, **payant**,
+ignoré sans `ANTHROPIC_API_KEY`). Lecture des résultats : `docs/bmad/06-qa-strategy.md`.
 
 Dans les tests e2e, pas d'attente fixe (`waitForTimeout`) : attendre `#view[data-ready]` (helper
 `ready(page)`), posé par l'appli (`web/src/ready.ts`) quand la vue et ses cartes différées,
@@ -170,6 +171,17 @@ première page qui les montre, ou plus tôt quand le navigateur est inoccupé ap
 script de taille échoue si l'une d'elles revient dans le premier écran (#555).
 
 Les données de démonstration se régénèrent avec `python -m collector demo` (phrase de passe « demo »).
+
+### Ajouter une fonction IA
+
+Tout appel à Claude passe par le harnais `collector/claude.py` (#728) : un test refuse `import
+anthropic`, la construction d'un client ou une requête du SDK ailleurs, et une fonction non déclarée.
+Pour en ajouter une : la **déclarer** (`claude.declare(claude.IAFunction(…))`), écrire ses **faits**
+(nombres calculés, pseudonymes, jamais un nom ni un identifiant), l'appeler par `claude.ask` puis
+`claude.store_answer`, et la **tester avec le client factice** (`tests/claude_factice.py`) en ajoutant
+son scénario à `SCENARIOS` dans `tests/test_claude.py`. Le contrat (aucun nom réel envoyé, chaque nombre
+du texte dans les faits, texte chiffré, coût rangé) est vérifié par le harnais. Le détail :
+[`docs/bmad/06-qa-strategy.md`](docs/bmad/06-qa-strategy.md) §10.
 
 ## 3. Cycle d'une contribution
 
@@ -198,7 +210,9 @@ Non négociables (détails dans [`docs/PROJET.md`](docs/PROJET.md#7-règles-de-s
 - **Journaux publics** (GitHub Actions) : uniquement des comptes et des codes, jamais de noms de pièces,
   de valeurs ni d'identifiants.
 - **Tests sans réseau** : toute API est simulée (voir `tests/`). Seul `tests/test_sources_reelles.py`
-  appelle les sources publiques sans clé, marqué `reseau` et exclu par défaut (`pytest -m reseau`).
+  appelle les sources publiques sans clé, marqué `reseau` et exclu par défaut (`pytest -m reseau`) ;
+  Claude est simulé par `tests/claude_factice.py`, et un test qui construirait un vrai client échoue
+  (le seul appel réel : `pytest -m claude`, à la main).
 - **IA** : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, pièces et capteurs
   sous pseudonyme, et l'application montre exactement quoi (`tests/test_promesses.py`).
 - Une faille de sécurité se signale en privé au mainteneur, jamais dans une issue publique : comment,

@@ -90,7 +90,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
   };
   const groups = GROUPS.map(
     (g) => `<fieldset class="secrets" data-group="${g.id}"><legend>${esc(g.title)}</legend>
-      <p class="hint muted">${esc(g.help)}</p>
+      <p class="hint muted">${esc(g.help).replace(/(\p{L})\.(?=\p{L})/gu, '$1.<wbr>') /* #716: a host name breaks at its dots, never inside a word */}</p>
       ${g.fields
         .map(
           (f) => `<label>${esc(f.label)} ${

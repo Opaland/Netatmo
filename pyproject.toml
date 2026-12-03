@@ -26,9 +26,13 @@ target-version = "py312"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # #363: the tests that call the real public sources (tests/test_sources_reelles.py) are excluded by
-# default; `pytest -m reseau` runs them (workflow « Sources publiques »).
-addopts = '-m "not reseau"'
-markers = ["reseau: appelle une vraie source publique sans clé (Open-Meteo, CRE, Tempo) ; hors CI bloquante"]
+# default; `pytest -m reseau` runs them (workflow « Sources publiques »). #728: the real call to Claude
+# (tests/test_claude_reel.py) is excluded too; `pytest -m claude` runs it by hand (paid, skipped without a key).
+addopts = '-m "not reseau and not claude"'
+markers = [
+    "reseau: appelle une vraie source publique sans clé (Open-Meteo, CRE, Tempo) ; hors CI bloquante",
+    "claude: appel réel et payant à Claude avec ANTHROPIC_API_KEY ; à la main, hors CI, ignoré sans clé",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "DTZ"]

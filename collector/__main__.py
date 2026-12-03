@@ -417,6 +417,32 @@ def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
     return f"| Prises Meross | {note} |"
 
 
+def _ia(store: Store, key: str, sources: Sources, client=None) -> str:
+    """#716: the AI step of the night (analysis of the month when due, else a free check of the key).
+    Never fatal. A key refused by Anthropic (401, 403, no credit) opens the renewal alert; a transient
+    failure (429, 5xx, network) does not. Returns the row of the job summary (no value)."""
+    from .claude import key_refused
+    from .insights import nightly
+
+    sources.credential("ia", key)  # a new key starts a new lifetime (hash only)
+    try:
+        note = nightly(store, client=client)
+    except CallCapReached as err:
+        sources.error("ia", err)
+        _warn(redact.safe_message(err))
+        return "| IA | clé non vérifiée (plafond d'appels atteint) |"
+    except Exception as err:  # noqa: BLE001 - never lose a night of data because of the optional AI step
+        # S-1.16 #263: the type only (an SDK message may quote the request or the answer).
+        refused = key_refused(err)
+        sources.failed("ia", f"erreur {type(err).__name__}", auth=refused)
+        state = "clé refusée" if refused else f"clé non vérifiée (erreur {type(err).__name__})"
+        _warn(f"IA : {state}")
+        return f"| IA | {state} |"
+    sources.ok("ia", note)
+    print(f"IA : {note}")
+    return f"| IA | {note} |"
+
+
 def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> None:
     s.require("passphrase")
     store = Store(s.data_dir, s.passphrase)
@@ -481,15 +507,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     if store.doc("solar").get("roofs"):
         extra["has_solar"] = True  # #356: the profile itself stays in solar.enc.json
     if os.environ.get("ANTHROPIC_API_KEY"):
-        from .insights import generate
-
-        try:
-            generate(store)
-            sources.ok("ia")
-        except Exception as err:  # never lose a night of data because of the optional AI step
-            # S-1.16 #263: the type only (an SDK message may quote the request or the answer).
-            sources.failed("ia", f"erreur {type(err).__name__}")
-            _warn(f"Analyse IA non rédigée ({type(err).__name__})")
+        rs_rows.append(_ia(store, os.environ["ANTHROPIC_API_KEY"], sources))
     extra["sources"] = sources.state
     _note_failures(store, sources, home.timezone)
     if pending:
