@@ -28,6 +28,7 @@ import { toggleTerm, watchLexicon } from './lexicon';
 import { dismissTip, finishOnboarding, needsOnboarding, readFlags, tipPending } from './onboarding';
 import { onboardingHeader } from './views/onboarding';
 import { SIMPLE_PAGES } from './views/proche';
+import { followTabBar } from './tabbar';
 import * as settings from './views/settings';
 import { html } from './trusted';
 import { listenInstall } from './install';
@@ -200,6 +201,7 @@ function render() {
 }
 
 function finishRender(route: Route, key: string, changed: boolean, focus: string | null, keepTab: string | null, keepY: Anchor | null) {
+  followTabBar(app.querySelector('.tabs')); // #747: the page keeps the height of the bar free
   renderView(document.getElementById('view')!, route);
   shownRoute = key;
   if (keepY !== null && !changed) holdScroll(keepY);
