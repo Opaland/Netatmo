@@ -39,8 +39,8 @@ const painted = (css) =>
     return hit && (hit === el || el.contains(hit)) ? 'peint' : `recouvert par ${hit?.tagName ?? 'rien'}`;
   }, css);
 
-/** Every part of the note painted: its title, then its two paragraphs. */
-const PARTS = ['#standby-drift b', '#standby-drift p:nth-of-type(2)', '#standby-drift p:nth-of-type(3)'];
+/** Every part of the note painted: its title (its paragraph: at 200 % the bold title wraps, and its box holds the gap), then its two paragraphs. */
+const PARTS = ['#standby-drift p:nth-of-type(1)', '#standby-drift p:nth-of-type(2)', '#standby-drift p:nth-of-type(3)'];
 async function seen() {
   let state = ['?'];
   for (let i = 0; i < 20 && state.some((s) => s !== 'peint'); i++) {
