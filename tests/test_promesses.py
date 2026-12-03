@@ -1,7 +1,8 @@
 """#365: the strongest privacy promises of the screens, held by tests on the demo rather than by a
 reading. What the app says is sent to the AI (web/src/legal.ts, views/settings.ts,
 views/insight.ts, README, docs/juridique.md): the month's totals and at most five unusual days,
-rooms, sensors and (#717) plugs under a pseudonym, never their names."""
+rooms, sensors and (#717) plugs under a pseudonym, never their names; and (#720) the night after an
+unusual day, the facts of that day, at most MAX_DAY_NOTES a month, never a date nor an hour."""
 
 import json
 import re
@@ -11,11 +12,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from collector.insights import MAX_UNUSUAL_DAYS
+from collector.daynote import MAX_DAY_NOTES
+from collector.insights import MAX_UNUSUAL_DAYS, plug_series
 from collector.storage import Store
 
 ROOT = Path(__file__).parent.parent
-WORDS = {5: "cinq"}
+WORDS = {5: "cinq", 8: "huit"}
 
 TODAY = date(2026, 11, 9)
 
@@ -81,6 +83,33 @@ def test_only_the_month_totals_and_at_most_five_unusual_days(sent):
         )
 
 
+def test_the_day_explained_sends_one_day_of_facts_under_pseudonyms(sent):
+    """#720: what leaves for « Pourquoi ce jour-là ? » on the demo: no name, no id, no ISO date nor hour,
+    no series (a few rooms, a few plugs, never one value per day or per hour)."""
+    from claude_factice import FauxClaude, reponse
+
+    from collector import daynote
+
+    store, _blob, _facts = sent
+    day = "2026-01-29"  # an unusual day of the demo, outside an absence (tests/test_claude.py)
+    store.replace("daynotes", {})
+    client = FauxClaude([reponse("Rien.")])
+    assert daynote.generate(store, day, client)
+    blob = "".join(json.dumps(c["messages"], ensure_ascii=False) + c["system"] for c in client.created)
+    rooms = store.meta["rooms"]
+    names = [r["name"] for r in rooms] + [p["name"] for p in store.doc("shelly")["plugs"].values()]
+    for name in names + [store.meta["home"]["name"]]:
+        assert not re.search(rf"\b{re.escape(name)}\b", blob), "un nom part chez l'IA"
+    for secret in [r["id"] for r in rooms]:
+        assert secret not in blob
+    assert not re.search(r"\d{4}-\d{2}-\d{2}|T\d{2}:", blob), "une date ou une heure part chez l'IA"
+    facts = store.doc("daynotes")["entries"][day]["facts"]
+    sent_facts = json.dumps(facts, ensure_ascii=False)
+    assert re.search(r"Pièce [A-Z]", sent_facts)  # pseudonyms instead (the plugs: tests/test_jour_explique.py)
+    assert 0 < len(facts["pieces_les_plus_ecartees"]) <= daynote.MAX_ROOMS
+    assert len(facts.get("prises", [])) <= len(plug_series(store))  # one value per plug, never a series
+
+
 # Every surface that says what leaves for the AI says the same thing, with the collector's number.
 SURFACES = {
     "web/src/legal.ts": "Anthropic (analyse IA",
@@ -99,6 +128,8 @@ def test_every_surface_promises_what_the_collector_sends(path):
     i = text.index(SURFACES[path])
     near = " ".join(text[i : i + 700].split())  # the sentence about the AI, wrapped lines joined
     assert f"au plus {WORDS[MAX_UNUSUAL_DAYS]} jours inhabituels" in near, f"{path} : limite des jours envoyés non dite"
+    day = f"la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus {WORDS[MAX_DAY_NOTES]} par mois)"
+    assert day in near, f"{path} : l'explication d'un jour inhabituel (#720) n'est pas dite"
     assert "pseudonyme" in near, f"{path} : les pseudonymes ne sont pas dits"
     for wrong in ("seuls des totaux mensuels", "seuls des agrégats mensuels", "et les noms des pièces"):
         assert wrong not in near, f"{path} : « {wrong} » promet autre chose que ce qui est envoyé"

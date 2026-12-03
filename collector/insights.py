@@ -159,6 +159,20 @@ def plug_pseudonyms(store: Store) -> dict[tuple[str, str], str]:
     return {(doc, key): PLUG_ALIAS.format(n=i + 1) for i, (doc, key, _p) in enumerate(plug_series(store))}
 
 
+def alias_names(store: Store) -> dict[str, str]:
+    """Pseudonym → real name of the rooms, indoor modules and plugs: put back in a text locally, and
+    kept in the encrypted document (« Voir exactement ce qui a été envoyé à l'IA »). Also #720's."""
+    room_alias, module_alias = pseudonyms(store)
+    rooms = {r["id"]: r.get("name", "") for r in store.meta.get("rooms", [])}
+    modules = store.doc("station").get("modules", {})
+    plugs = {(doc, key): p for doc, key, p in plug_series(store)}
+    return (
+        {a: rooms[rid] for rid, a in room_alias.items()}
+        | {a: modules[k].get("name", "") for k, a in module_alias.items()}
+        | {a: str(plugs[k]["name"]) for k, a in plug_pseudonyms(store).items() if plugs[k].get("name")}
+    )
+
+
 def restore_names(text: str, names: dict[str, str]) -> str:
     """Put the real names back in place of the pseudonyms ("pièce A" too)."""
     for alias in sorted(names, key=len, reverse=True):
@@ -594,16 +608,21 @@ ANALYSE = claude.declare(
 )
 
 
-def nightly(store: Store, client=None, today: date | None = None) -> str:
-    """#716: the AI step of a collection. The analysis of the last month when it is due, else a free
-    check of the key, so that a refused key is known the next night, not at the next month. Returns
-    the line of the summary (no value); raises what the SDK raises (see `claude.key_refused`)."""
+def nightly(store: Store, client=None, today: date | None = None, day: str | None = None) -> str:
+    """#716: the AI step of a collection. The analysis of the last month when it is due, and #720 the
+    explanation of `day` (the home's day before) when it is unusual; else a free check of the key, so
+    that a refused key is known the next night, not at the next month. Returns the line of the summary
+    (no value); raises what the SDK raises (see `claude.key_refused`)."""
+    from .daynote import generate as explain_day
+
     client = client or claude.client()
     before = METER.calls.get(claude.SOURCE, 0)
     written = generate(store, today=today, client=client)
+    explained = bool(day) and explain_day(store, day, client)
     if METER.calls.get(claude.SOURCE, 0) == before:  # no request tonight: nothing said whether the key works
         claude.check_key(client)
-    return "clé valide, analyse du mois rédigée" if written else "clé valide"
+    done = [w for w, ok in (("analyse du mois rédigée", written), ("jour inhabituel expliqué", explained)) if ok]
+    return ", ".join(["clé valide", *done])
 
 
 def generate(store: Store, today: date | None = None, force: bool = False, client=None) -> bool:
@@ -618,15 +637,7 @@ def generate(store: Store, today: date | None = None, force: bool = False, clien
     if not facts["total_kwh"]:
         log.info("Pas de consommation en %s : pas d'analyse", last_month)
         return False
-    room_alias, module_alias = pseudonyms(store)
-    rooms = {r["id"]: r.get("name", "") for r in store.meta.get("rooms", [])}
-    modules = store.doc("station").get("modules", {})
-    plugs = {(doc, key): p for doc, key, p in plug_series(store)}
-    names = (
-        {a: rooms[rid] for rid, a in room_alias.items()}
-        | {a: modules[k].get("name", "") for k, a in module_alias.items()}
-        | {a: str(plugs[k]["name"]) for k, a in plug_pseudonyms(store).items() if plugs[k].get("name")}
-    )
+    names = alias_names(store)
     answer = claude.ask(ANALYSE, store, facts, client)
     if answer.refused:
         return False

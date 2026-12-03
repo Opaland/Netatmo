@@ -146,6 +146,8 @@ jobs:
           IA_MAX_APPELS_JOUR: ${{ vars.IA_MAX_APPELS_JOUR }}
           IA_BUDGET_MOIS_USD: ${{ vars.IA_BUDGET_MOIS_USD }}
           IA_REARMER: ${{ vars.IA_REARMER }}
+          # #720: at most this many unusual days explained by Claude a month (empty = 8, D121 proposed; 0 = none)
+          MAX_DAY_NOTES: ${{ vars.MAX_DAY_NOTES }}
           IA_ALERT_FILE: ${{ runner.temp }}/ia.txt
           # Optional: Netatmo weather station (see README)
           NETATMO_CLIENT_ID: ${{ secrets.NETATMO_CLIENT_ID }}

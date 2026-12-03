@@ -11,7 +11,8 @@ invented number (AGENTS.md §5). So the harness, not the function, holds them:
   1. the facts sent carry no real name (home, room, station module, Meross or Shelly plug) and no
      identifier (`forbidden_values`): a call that would send one is refused before leaving;
   2. every number of the text exists in the facts (`unknown_numbers`), with one rewrite asked;
-  3. the text is stored in the store (encrypted), the log carries counts only;
+  3. the text is stored in the store (encrypted), the log carries counts only (a whole document, or
+     one entry of it per key, #720);
   4. the tokens and the estimated cost are stored with the text (`store_answer`);
 - the per-run call cap (`METER.call("ia")`, MAX_CALLS_IA) and the classification of the errors
   (`key_refused`: a refused key opens « Jeton à renouveler », #716);
@@ -372,9 +373,14 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None) -> Answer:
     return Answer(text, verified, finish_usage(usage), truncated=truncated)
 
 
-def store_answer(store: Store, fn: IAFunction, answer: Answer, **fields: Any) -> dict:
+ENTRIES = "entries"  # the section of a document holding one text per key (`store_answer(entry=…)`)
+
+
+def store_answer(store: Store, fn: IAFunction, answer: Answer, entry: str | None = None, **fields: Any) -> dict:
     """Contracts 3 and 4: the result goes into the store (encrypted at `save`), with the model, the
-    verification and the cost; nothing of it reaches the log."""
+    verification and the cost; nothing of it reaches the log. The whole document is the text (the
+    analysis of the month), or, with `entry` (#720: one text per day), `document[ENTRIES][entry]`, the
+    other entries kept. Returns what was stored."""
     _declared(fn)
     doc = {
         **fields,
@@ -383,5 +389,14 @@ def store_answer(store: Store, fn: IAFunction, answer: Answer, **fields: Any) ->
         "verified": answer.verified,
         "usage": answer.usage,
     }
-    store.replace(fn.document, doc)
+    if entry is None:
+        store.replace(fn.document, doc)
+    else:
+        store.put(fn.document, ENTRIES, entry, None, doc)
     return doc
+
+
+def stored(store: Store, fn: IAFunction, entry: str | None = None) -> dict:
+    """What `store_answer` wrote for `fn` (and `entry`), {} when nothing."""
+    doc = store.doc(fn.document)
+    return doc if entry is None else doc.get(ENTRIES, {}).get(entry, {})

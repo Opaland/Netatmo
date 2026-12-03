@@ -624,7 +624,8 @@ e2e:budget-ia` mesure ce qui est peint dans État des données (fixture `ia-bloq
 2. **Écrire ses faits** : des nombres calculés par le code et des pseudonymes (« Pièce A »), jamais un
    nom ni un identifiant ; les libellés fixes qui ressemblent à un nom vont dans `labels`.
 3. **Appeler** `claude.ask(NOM, store, faits, client)`, puis `claude.store_answer(store, NOM, réponse,
-   …)` ; ne jamais importer le SDK ni construire un client.
+   …)` (avec `entry=…` pour un texte par clé dans le même document, comme `daynotes` par jour, #720) ;
+   ne jamais importer le SDK ni construire un client.
 4. **Tester avec le client factice** : ajouter son scénario à `SCENARIOS` (`tests/test_claude.py`, le
    test échoue tant qu'il manque), et ses propres cas avec `FauxClaude` (refus, erreur, nombre inventé).
 5. Si les faits changent ce qui part chez Anthropic : le dire dans `web/src/legal.ts`, l'écran des
