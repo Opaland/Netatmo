@@ -32,7 +32,7 @@ import { usageLabel } from '../glossary';
 import type { MeterPage, Route } from '../router';
 import { tenant, tenantNote } from '../tenant';
 import { html } from '../trusted';
-import { activeRooms, avgPrice, catColor, contracts, esc, fmtKwh, lastDay, longDate, nf0, tableToggle, tariffColor, tariffNames } from '../ui';
+import { activeRooms, avgPrice, catColor, chartValues, contracts, esc, fmtKwh, lastDay, longDate, nf0, tableToggle, tariffColor, tariffNames } from '../ui';
 import { analyseView } from './lazy-views';
 
 const hasCurve = () => !!((ds!.meta as { linky_curve_years?: number[] }).linky_curve_years ?? []).length;
@@ -133,6 +133,11 @@ function drawShare(r: HomeRange) {
     price: avgPrice(),
     legend: false,
   });
+  chartValues(
+    el,
+    [gran(r) === 'day' ? 'Jour' : 'Mois', 'Chauffage (kWh)', 'Eau chaude (kWh)', 'Autres usages (kWh)'],
+    b.keys.map((k, i) => [bucketLabel(k, gran(r)), b.heat[i], b.water[i], b.other[i]]),
+  );
 }
 
 function powerCard(r: HomeRange): string {
@@ -313,4 +318,9 @@ function drawOffPeak(r: HomeRange) {
     price: null,
     legend: false,
   });
+  chartValues(
+    el,
+    ['Mois', `${n1} (kWh)`, `${n2} (kWh)`],
+    keys.map((k, i) => [bucketLabel(k, 'month'), splits[i][1], splits[i][2]]),
+  );
 }
