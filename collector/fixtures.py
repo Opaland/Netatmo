@@ -22,6 +22,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from .demo import generate
+from .reglages import Sources
 from .storage import Store
 
 PASSPHRASE = "demo"
@@ -433,6 +434,35 @@ def prises_meross(f: Fixture) -> None:
     keys.save()
     f.names.append(meross.DOC)
     f.meta["has_meross"] = True
+    # #770: the state of the source as the collection writes it (collector/__main__.py `_meross`):
+    # a made-up credential hash, its success and its note (counts only)
+    sources = Sources(f.meta.get("sources"))
+    sources.now = f"{today.isoformat()}T04:12:00+00:00"  # the hour of the demo's sources (demo.py `_sources`)
+    sources.credential("meross", "fixture@exemple.fr\nmot-de-passe-fictif")
+    counts.plugs, counts.online, counts.with_history = len(plugs), len(plugs) - 1, len(plugs) - 1
+    sources.ok("meross", meross.note(counts))
+    f.meta["sources"] = sources.state
+
+
+def _without_shelly(f: Fixture) -> None:
+    """No Shelly plug on the account: no document, no flag, no state of the source."""
+    f.names.remove("shelly")
+    (f.dir / "shelly.enc.json").unlink()
+    f.store._docs.pop("shelly", None)
+    f.store._dirty.discard("shelly")
+    f.meta.pop("has_shelly", None)
+    f.meta.get("sources", {}).pop("shelly", None)
+
+
+def meross_seul(f: Fixture) -> None:
+    """#770: the household's case, Meross plugs and no Shelly plug (« Prises Shelly » must not show)."""
+    _without_shelly(f)
+    prises_meross(f)
+
+
+def sans_prise(f: Fixture) -> None:
+    """#770: no smart plug at all: one generic line « Prises connectées », which leads to the setup."""
+    _without_shelly(f)
 
 
 def ia_bloquee(f: Fixture) -> None:
@@ -524,6 +554,8 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "compte-charge": compte_charge,
     "trous-reels": trous_reels,
     "prises-meross": prises_meross,
+    "meross-seul": meross_seul,
+    "sans-prise": sans_prise,
     "ia-bloquee": ia_bloquee,
     "jour-explique-hier": jour_explique_hier,
     "veille-en-hausse": veille_en_hausse,

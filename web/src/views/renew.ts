@@ -11,13 +11,14 @@ import { escapeHtml as esc } from '../charts';
 
 /**
  * The secret to type again for each source whose token can expire or be refused (S-1.12). A source
- * without an entry (Meross: no field in ⚙ Sources de données) gets the link to the page only.
+ * without an entry gets the link to the page only (#752: Meross has its fields since then).
  */
 export const RENEW_FIELD: Record<string, string> = {
   intuis: 'INTUIS_PASSWORD',
   linky: 'ENEDIS_TOKEN',
   netatmo: 'NETATMO_REFRESH_TOKEN',
   shelly: 'SHELLY_AUTH_KEY',
+  meross: 'MEROSS_PASSWORD',
   ia: 'ANTHROPIC_API_KEY',
 };
 

@@ -308,13 +308,16 @@ Netatmo renouvelle le jeton à chaque utilisation : le collecteur garde le nouve
    chargée des 12 derniers mois face à la puissance souscrite ; et la courbe d'un jour au choix.
 
 **Prises connectées Meross** (#701, décisions D106 à D109 du 02/12/2026) : avec les secrets
-`MEROSS_EMAIL` et `MEROSS_PASSWORD` (créés pour le diagnostic Meross, geste G1 de
-[l'étude](docs/etudes/meross-cloud.md)), la collecte de nuit se connecte **une fois** au cloud Meross
+`MEROSS_EMAIL` et `MEROSS_PASSWORD` (saisis dans ⚙ Paramètres → Sources de données, groupe
+« Prises connectées Meross », ou à la main ; marche à suivre dans
+[docs/INSTALLER.md](docs/INSTALLER.md#ajouter-des-prises-connectées-facultatif), #752), la collecte de nuit se connecte **une fois** au cloud Meross
 (compte sans double authentification) et garde, chiffrés dans `data/meross.enc.json` avec le nom de
 chaque prise, les kWh de chaque **jour terminé** que le cloud rend (le jour en cours n'est jamais
 écrit, un jour gardé n'est jamais réécrit, une prise hors ligne laisse ses jours absents). Le journal
 public ne dit que des nombres (« 3 prises, 3 en ligne… ») ; un échec Meross ne fait pas échouer la
-collecte. L'affichage dans l'appli vient avec #702. Détails dans
+collecte. « État des sources » montre la ligne **Prises Meross** (dernier succès ou échec, nombre de
+prises) ; un foyer sans aucune prise n'y voit qu'une ligne « Prises connectées » (#770). L'usage
+**Électroménager** de Compteur additionne les prises (#702). Détails dans
 [docs/api-notes.md](docs/api-notes.md#prises-meross-cloud-meross-701).
 
 **Prises connectées Shelly** (consommation des gros appareils : réfrigérateur, congélateur,
