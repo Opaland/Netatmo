@@ -60,6 +60,7 @@ from .schema import FormatError
 from .storage import Store
 from .sync import Syncer
 from .texte import nombre
+from .unusual import write_unusual_file
 
 
 def _client(s: Settings) -> IntuisClient:
@@ -550,6 +551,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     cold_lines, cold_counts = cold_alerts(store, cold)
     write_cold_file(cold_lines)
     changed = syncer.save(home, extra)
+    write_unusual_file(_unusual_yesterday(store, home.timezone))
     print("Fichiers modifiés : " + (", ".join(changed) if changed else "aucun"))
     print(f"Couverture : {store.first_day()} → {store.last_day()}")
     for line in _call_lines():
@@ -560,6 +562,21 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     _job_summary(store, syncer, changed, rs_rows)
     if _flag("STATION_INVENTORY"):
         _station_inventory(kept.get("station"))
+
+
+def _unusual_yesterday(store: Store, tz: str, today: date | None = None) -> str | None:
+    """#725: the home's day before, when it is unusual (collector/unusual.py), else None. After the
+    save, so the rooms of the meta are those of this night. Never fatal: the alert is optional."""
+    from .unusual import unusual_day, yesterday
+
+    try:
+        day = yesterday(today or datetime.now(ZoneInfo(tz)).date())
+        found = unusual_day(store, day)
+    except Exception as err:  # noqa: BLE001 - never lose a night of data because of the alert
+        _warn(f"Jour inhabituel non évalué (erreur {type(err).__name__})")
+        return None
+    print("Veille : jour inhabituel" if found else "Veille : jour ordinaire ou non jugé")
+    return day if found else None
 
 
 def _catch_up(s: Settings, store: Store, syncer: Syncer, kept: dict) -> tuple[list[str], dict | None]:

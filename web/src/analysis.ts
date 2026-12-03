@@ -553,6 +553,41 @@ export function anomalies(records: DayRecord[], weather: Weather, exclude: Set<s
   return out.sort((a, b) => (a.day < b.day ? 1 : -1));
 }
 
+/** #725: a room's day against its own signature. */
+export interface RoomGap {
+  room: string;
+  kwh: number;
+  expected: number;
+}
+
+/**
+ * #725: how far each heating room was from its own signature on `day` (the season's fit of that room
+ * alone, same heating days as `anomalies`), the furthest first. The alert of the collector names no
+ * room: this is where the app says which one. Rooms without a signature (fewer than 10 heating days)
+ * are left out; `exclude`: the days not judged.
+ */
+export function roomGaps(records: DayRecord[], weather: Weather, day: string, exclude: Set<string> = new Set()): RoomGap[] {
+  const t0 = weather.get(day)?.[2];
+  if (t0 === undefined) return [];
+  const season = seasonOf(day);
+  const pts = new Map<string, [number, number][]>();
+  const onDay = new Map<string, number>();
+  for (const r of rawRecords(records)) {
+    if (r.cat !== 'heating' || exclude.has(r.day) || seasonOf(r.day) !== season) continue;
+    const t = weather.get(r.day)?.[2];
+    if (t === undefined) continue;
+    if (!pts.has(r.room)) pts.set(r.room, []);
+    pts.get(r.room)!.push([t, r.kwh]);
+    if (r.day === day) onDay.set(r.room, (onDay.get(r.room) ?? 0) + r.kwh);
+  }
+  const out: RoomGap[] = [];
+  for (const [room, p] of pts) {
+    const fit = linearFit(p.filter(([t, k]) => t < 15 && k > 0.2));
+    if (fit) out.push({ room, kwh: onDay.get(room) ?? 0, expected: Math.max(0, fit.slope * t0 + fit.intercept) });
+  }
+  return out.sort((a, b) => Math.abs(b.kwh - b.expected) - Math.abs(a.kwh - a.expected));
+}
+
 /** Days above a threshold, per module, over [from, to] (S-3.6). */
 export function daysAbove(daily: Record<string, (number | null)[]>, col: number, threshold: number, from: string, to: string): number {
   let n = 0;

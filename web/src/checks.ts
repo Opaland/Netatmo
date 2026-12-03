@@ -210,6 +210,18 @@ export function gapMonths(cov: Coverage, rooms: Set<string> | null = null): Mont
   return [...out.values()].sort((a, b) => (a.month < b.month ? 1 : -1));
 }
 
+/**
+ * #394, #725: days that must not be judged (signature, unusual days, absences, « Expliquer un mois »):
+ * the lost or estimated days (S-1.10) and the days touched by a cut (`cuts`, from cutCausesOf).
+ * The collector applies the same rule (collector/unusual.py not_judged), both held to
+ * src/__fixtures__/unusual-days.json.
+ */
+export function notJudged(records: DayRecord[], estimated: Set<string>, cuts: Iterable<string>, from: string, to: string): Set<string> {
+  const out = uncertainDays(records, estimated, from, to);
+  for (const d of cuts) if (d >= from && d <= to) out.add(d);
+  return out;
+}
+
 /** Days where one of the given rooms is estimated or missing (between its first and last day). */
 export function uncertainDays(records: DayRecord[], estimated: Set<string>, from: string, to: string): Set<string> {
   const out = new Set<string>();

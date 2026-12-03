@@ -74,8 +74,8 @@ const comfortHandlers: Handlers = {
 
 // ------------------------------------------------------------------ analyse, compare (lazy, #555)
 type AnalysePart = Parameters<typeof import('./views/analyse').renderAnalyse>[2];
-const drawAnalyse = (el: HTMLElement, records: ReturnType<typeof filtered>, part: AnalysePart) =>
-  analyseView.draw(el, (m) => m.renderAnalyse(el, records, part), 'Analyse');
+const drawAnalyse = (el: HTMLElement, records: ReturnType<typeof filtered>, part: AnalysePart, day?: string) =>
+  analyseView.draw(el, (m) => m.renderAnalyse(el, records, part, null, undefined, day), 'Analyse');
 const analyseHandlers: Handlers = { change: (t) => analyseView.get()?.handleChange(t as HTMLInputElement | HTMLSelectElement) ?? false };
 const compareHandlers: Handlers = {
   click: (el) => compareView.get()?.handleClick(el) ?? false,
@@ -201,7 +201,7 @@ function renderHistoryDetail(view: HTMLElement, route: Route) {
     case 'froid':
       return stack(view, head, [(el) => drawAnalyse(el, records, 'signature')]);
     case 'jours':
-      return stack(view, head, [(el) => drawAnalyse(el, records, 'jours')]);
+      return stack(view, head, [(el) => drawAnalyse(el, records, 'jours', route.day)]); // #725: the day of an alert
     case 'calendrier':
       return stack(view, head, [(el) => drawAnalyse(el, records, 'calendrier')]);
     case 'station':

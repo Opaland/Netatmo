@@ -95,6 +95,7 @@ jobs:
       - run: npm run e2e:aide # #748 : ⚙ Aide et lexique en deux gestes (vue complète et vue simple), termes touchables
       - run: npm run e2e:renouveler # #750 : jeton à renouveler, de la pastille et de l'Accueil au champ en 3 gestes au plus ; pastille et État des données d'accord
       - run: npm run e2e:budget-ia # #729 : budget des appels à Claude dans État des données (fixture ia-bloquee : dépense du mois, disjoncteur coupé, marche à suivre ; peint, axe, 360 px 200 %)
+      - run: npm run e2e:jour-inhabituel # #725 : le jour d’une alerte « ⚠️ Jour inhabituel » (jour, pièce sous son nom, écart ; peint, axe, 360 px 200 %)
       - run: npm run e2e:sweep
       - uses: actions/upload-artifact@v4
         if: always()
