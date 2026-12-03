@@ -36,6 +36,7 @@
     "e2e:renouveler": "node --import ./e2e/dist-a-jour.mjs e2e/renouveler.mjs",
     "e2e:budget-ia": "node --import ./e2e/dist-a-jour.mjs e2e/budget-ia.mjs",
     "e2e:jour-inhabituel": "node --import ./e2e/dist-a-jour.mjs e2e/jour-inhabituel.mjs",
+    "e2e:veille-en-hausse": "node --import ./e2e/dist-a-jour.mjs e2e/veille-en-hausse.mjs",
     "e2e:journee": "node --import ./e2e/dist-a-jour.mjs e2e/journee.mjs",
     "size": "node scripts/size-budget.mjs",
     "porte": "node ../scripts/porte.mjs",

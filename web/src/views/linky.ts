@@ -7,14 +7,15 @@ import { addDays, minusYears } from '../aggregate';
 import type { Hourly } from '../analysis';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { areaChart, cssVar } from '../charts';
-import { type Curve, SLOTS, curveVsDay, dayCurve, dayNote, lastCurveDay, measuredWattsCached, peakHalfHour, talon, typicalDay, typicalHourlyCached } from '../curve';
+import { type Curve, SLOTS, curveVsDay, dayCurve, dayNote, lastCurveDay, measuredWattsCached, peakHalfHour, standbyTalon, typicalDay, typicalHourlyCached } from '../curve';
 import { loadCurve, loadHourly } from '../data';
 import { hourMin } from '../glossary';
 import { memo } from '../memo';
 import { type Coverage, coverage, coveredText, standbyYear } from '../meter';
 import { periodAt } from '../offers';
 import { term } from '../plain';
-import { countedNote, countedInner, loadingText, seg, statusLine } from '../components';
+import { alertHtml, countedNote, countedInner, loadingText, seg, statusLine } from '../components';
+import { type StandbyDrift, TALON_DERIVE_NUITS, TALON_DERIVE_W, TALON_REF_JOURS, standbyDrift } from '../standby-drift';
 import { track } from '../ready';
 import { DAY_PAGE_TITLE } from '../router';
 import { html } from '../trusted';
@@ -79,9 +80,41 @@ const noCurve = (r: Range) =>
 function standby(v: Loaded, cov: Coverage): { watts: number; net: boolean } | null {
   const measured = new Set([...rooms('heating'), ...rooms('water_heater')]);
   const minus = v.hourly && measured.size ? measuredWattsCached(v.hourly, measured, tz(), cov.first, cov.last) : undefined;
-  const net = minus?.byHour.size ? memo(minus, `talon|${cov.first}|${cov.last}`, () => talon(v.curve, tz(), cov.first, cov.last, minus)) : null;
-  const t = net ?? memo(v.curve, `talon|${tz()}|${cov.first}|${cov.last}`, () => talon(v.curve, tz(), cov.first, cov.last));
-  return t ? { watts: t.watts, net: !!net } : null;
+  const t = minus?.byHour.size
+    ? memo(minus, `standby|${cov.first}|${cov.last}`, () => standbyTalon(v.curve, tz(), cov.first, cov.last, minus))
+    : memo(v.curve, `standby|${tz()}|${cov.first}|${cov.last}`, () => standbyTalon(v.curve, tz(), cov.first, cov.last));
+  return t ? { watts: t.watts, net: t.net } : null;
+}
+
+/** #724: the standby of the last nights against the days before them (the rule of the nightly alert). */
+function drift(v: Loaded): StandbyDrift | null {
+  const last = lastCurveDay(v.curve);
+  if (!last) return null;
+  const first = addDays(last, 1 - TALON_DERIVE_NUITS - TALON_REF_JOURS);
+  const measured = new Set([...rooms('heating'), ...rooms('water_heater')]);
+  const minus = v.hourly && measured.size ? measuredWattsCached(v.hourly, measured, tz(), first, last) : undefined;
+  return memo(minus?.byHour.size ? minus : v.curve, `drift|${tz()}|${first}`, () => standbyDrift(v.curve, tz(), minus));
+}
+
+/**
+ * #724: « Veille en hausse », when the nightly rule finds it: the nights, the watts above the reference
+ * and what they cost in a year at the current price. The issue « 📈 Consommation de veille en hausse »
+ * links here (#compteur-veille) and says no value: they are here.
+ */
+function driftNote(d: StandbyDrift | null): string {
+  if (!d?.drifting) return '';
+  const y = standbyYear(d.excess, flatPriceAt(d.last));
+  const cost =
+    y.eur !== null
+      ? `≈ <strong>${fmtEur(y.eur)} de plus par an</strong> au prix actuel (≈ ${nf0.format(y.kwh)} kWh)`
+      : `≈ <strong>${nf0.format(y.kwh)} kWh de plus par an</strong>`;
+  return alertHtml(
+    'warn',
+    `<p>Du ${esc(longDate(d.nights[0][0]))} au ${esc(longDate(d.last))}, ${d.nights.length} nuits de suite, la veille est à ≈ <strong>${nf0.format(d.reference + d.excess)} W</strong>, soit ≈ <strong>+${nf0.format(d.excess)} W</strong> au-dessus des ${d.ref_nights} nuits d'avant (≈ ${nf0.format(d.reference)} W) : ${cost}.</p>
+    <p>Un appareil resté allumé, un nouvel appareil, un réfrigérateur ou un congélateur qui force ? L'alerte part au-delà de +${TALON_DERIVE_W} W pendant ${TALON_DERIVE_NUITS} nuits de suite, face aux ${TALON_REF_JOURS} jours d'avant.</p>`,
+    { id: 'standby-drift' },
+    'Veille en hausse',
+  );
 }
 
 /** « 235 W en permanence · ≈ 400 € par an », the subtitle of the « Veille » row (null: no curve). */
@@ -117,6 +150,7 @@ export function renderStandby(zone: HTMLElement, r: Range) {
     <p class="meter-big"><span class="big num">${nf0.format(s.watts)} W</span> <span class="muted">en permanence</span></p>
     <p id="curve-talon">Soit ≈ <strong>${nf0.format(y.kwh)} kWh par an</strong>${y.eur !== null ? ` et ≈ <strong>${fmtEur(y.eur)} par an</strong> au prix actuel` : ''}.
     C'est ce que le logement consomme quand tout dort : box, réfrigérateur, ventilation, appareils en ${term('veille')}.</p>
+    ${driftNote(drift(v))}
     <p>Chaque 10 W de veille en moins économise ≈ ${nf0.format(ten.kwh)} kWh${ten.eur !== null ? ` (${fmtEur(ten.eur)})` : ''} par an.</p>
     ${counted(`le niveau bas des nuits, de 1 h à 5 h, ${esc(coveredText(cov, 'nuit'))}${s.net ? ', radiateurs et chauffe-eau déduits' : ''}. Courbe de charge du compteur, tout le logement.`)}
   </section>`);
