@@ -20,6 +20,7 @@ interface Case {
   gateway: DevicesDoc['gateway'] | null;
   not_judged: string[];
   unusual: { day: string; kwh: number; expected: number; z: number }[];
+  room_gaps: Record<string, { room: string; kwh: number; expected: number }[]>; // #720
 }
 const vector = raw as unknown as { cases: Case[]; away: { rooms: RoomState['rooms']; hours: Record<string, number> } };
 
@@ -52,6 +53,20 @@ describe('jours inhabituels : la règle de l’appli et celle du collecteur (unu
       });
     });
   }
+
+  for (const c of vector.cases)
+    it(`${c.name} : mêmes écarts par pièce que le collecteur (#720)`, () => {
+      const { out } = judge(c);
+      expect(Object.keys(c.room_gaps).length).toBeGreaterThan(1);
+      for (const [day, want] of Object.entries(c.room_gaps)) {
+        const got = roomGaps(recordsOf(c), weatherOf(c), day, out);
+        expect(got.map((g) => g.room), day).toEqual(want.map((g) => g.room));
+        got.forEach((g, i) => {
+          expect(g.kwh).toBeCloseTo(want[i].kwh, 5);
+          expect(g.expected).toBeCloseTo(want[i].expected, 5);
+        });
+      }
+    });
 
   it('le vecteur a des jours inhabituels des deux sens et des jours écartés de chaque sorte', () => {
     // a vector without them would hold nothing (AGENTS.md §4)

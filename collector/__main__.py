@@ -35,6 +35,7 @@ from .budget import METER, CallCapReached, caps_from_env
 from .claude_budget import LEDGER, IABlocked, write_alert_file
 from .cold import cold_alerts, cold_config, write_cold_file
 from .config import Settings
+from .daynote import meta_flag as day_note_flag
 from .errors import SourceError
 from .reglages import HOUSEHOLD_SETTINGS as HOUSEHOLD_SETTINGS  # read by the tests (#641)
 from .reglages import (
@@ -60,7 +61,7 @@ from .schema import FormatError
 from .storage import Store
 from .sync import Syncer
 from .texte import nombre
-from .unusual import write_unusual_file
+from .unusual import write_unusual_file, yesterday
 
 
 def _client(s: Settings) -> IntuisClient:
@@ -419,16 +420,17 @@ def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
     return f"| Prises Meross | {note} |"
 
 
-def _ia(store: Store, key: str, sources: Sources, client=None) -> str:
-    """#716: the AI step of the night (analysis of the month when due, else a free check of the key).
-    Never fatal. A key refused by Anthropic (401, 403, no credit) opens the renewal alert; a transient
-    failure (429, 5xx, network) does not. Returns the row of the job summary (no value)."""
+def _ia(store: Store, key: str, sources: Sources, client=None, day: str | None = None) -> str:
+    """#716: the AI step of the night (analysis of the month when due, #720 the explanation of `day`,
+    the home's day before, when it is unusual; else a free check of the key). Never fatal. A key
+    refused by Anthropic (401, 403, no credit) opens the renewal alert; a transient failure (429, 5xx,
+    network) does not. Returns the row of the job summary (no value)."""
     from .claude import key_refused
     from .insights import nightly
 
     sources.credential("ia", key)  # a new key starts a new lifetime (hash only)
     try:
-        note = nightly(store, client=client)
+        note = nightly(store, client=client, day=day)
     except IABlocked as err:
         # #729: a budget cap or the breaker held the request; the night goes on (no amount in the log).
         sources.failed("ia", str(err))
@@ -515,7 +517,9 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     if store.doc("solar").get("roofs"):
         extra["has_solar"] = True  # #356: the profile itself stays in solar.enc.json
     if os.environ.get("ANTHROPIC_API_KEY"):
-        rs_rows.append(_ia(store, os.environ["ANTHROPIC_API_KEY"], sources))
+        day = yesterday(datetime.now(ZoneInfo(home.timezone)).date())  # #720: the day #725 judges
+        rs_rows.append(_ia(store, os.environ["ANTHROPIC_API_KEY"], sources, day=day))
+    extra.update(day_note_flag(store))  # #720: the app reads daynotes.enc.json only when it has texts
     if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
         extra["ia_budget"] = LEDGER.snapshot()  # #729: encrypted meta only; the log and the issue get counts
     write_alert_file(LEDGER.alert_lines())
@@ -567,7 +571,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
 def _unusual_yesterday(store: Store, tz: str, today: date | None = None) -> str | None:
     """#725: the home's day before, when it is unusual (collector/unusual.py), else None. After the
     save, so the rooms of the meta are those of this night. Never fatal: the alert is optional."""
-    from .unusual import unusual_day, yesterday
+    from .unusual import unusual_day
 
     try:
         day = yesterday(today or datetime.now(ZoneInfo(tz)).date())
