@@ -227,17 +227,20 @@ def check_facts(fn: IAFunction, store: Store, facts: dict) -> str:
 
 
 # ------------------------------------------------------------------ contract 2: numbers from the facts
-_NUM = re.compile(r"(?<![\w.])[-−]?\d[\d\s  ]*(?:[.,]\d+)?")
+# A thousands separator is ONE space (ASCII, no-break U+00A0 or narrow no-break U+202F, as French
+# typography writes « 9 999 ») followed by exactly three digits, after a group of one to three digits:
+# never a line break, and « 2026 18 jours » stays two numbers (code review of 03/12, H1).
+_THOUSANDS_SPACE = " \u00a0\u202f"
+_NUM = re.compile(rf"(?<![\w.])[-\u2212]?(?:\d{{1,3}}(?:[{_THOUSANDS_SPACE}]\d{{3}})+(?!\d)|\d+)(?:[.,]\d+)?")
 
 
 def _numbers(text: str) -> list[float]:
     out = []
     for m in _NUM.finditer(text):
-        raw = m.group(0).replace("−", "-").replace(" ", "").replace(" ", "").replace(" ", "").replace(",", ".")
-        try:
-            out.append(float(raw))
-        except ValueError:
-            continue
+        raw = m.group(0).replace("\u2212", "-").replace(",", ".")
+        for space in _THOUSANDS_SPACE:
+            raw = raw.replace(space, "")
+        out.append(float(raw))  # the pattern only matches what float reads once the spaces are out
     return out
 
 
