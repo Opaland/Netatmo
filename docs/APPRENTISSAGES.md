@@ -280,3 +280,15 @@ quand un outil la rend impossible à refaire.
   saute quand les sources portent les marques de Stryker (`it.skipIf`, comme `climat-egal.test.ts`) ;
   une PR qui ajoute une telle garde lance la passe initiale de `npm run mutation` (une minute : la
   ligne « Initial test run succeeded » suffit).
+
+### A26 · 03/12/2026 — Le balayage passait l'écran de démarrage sans jamais le mesurer (#740)
+
+- **Ce qui s'est passé** : chaque tâche du balayage (`web/e2e/sweep.mjs`) ouvre la démo ou les
+  données, donc franchit l'écran de verrouillage avant sa première mesure. Le premier écran de
+  chaque lancement défilait de 154 px de côté à 360 px / texte 200 % (titre et « Déverrouiller »
+  coupés), et de 16 px à 320 px à 100 % : l'audit du 02/12 l'a trouvé à la main. Cause : une
+  grille à piste `auto` s'élargit à la largeur minimale de son contenu (le champ de la phrase de
+  passe, 20 caractères).
+- **Conduite** : un écran qu'on franchit pour arriver aux autres est un état du balayage comme les
+  autres (passe « démarrage », servie avec un dossier de données pour avoir le formulaire). Une
+  grille qui doit tenir dans sa largeur pose `grid-template-columns: minmax(0, 1fr)`.
