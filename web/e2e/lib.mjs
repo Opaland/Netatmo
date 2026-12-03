@@ -82,12 +82,35 @@ export async function openData(page, base, passphrase, hash = '') {
   await ready(page, 120000);
 }
 
-/** axe violations of impact « serious » or « critical » (WCAG 2.1 A / AA): [{ id, targets }]. */
+/**
+ * #745: the structure rules axe files under « best-practice » (not a WCAG tag) and rates
+ * « moderate »: every content in a landmark (`region`: the sub-page title was outside <main>, so
+ * jumping to the main content skipped it; 1.3.1, 2.4.1) and no skipped heading level
+ * (`heading-order`). Run on every audit and reported whatever their impact.
+ */
+export const STRUCTURE_RULES = ['region', 'heading-order'];
+
+/**
+ * The axe run of every audit (one place, AGENTS.md §5): WCAG 2.1 A / AA (and AAA contrast when
+ * `enhanced`: then only it), plus STRUCTURE_RULES, minus `without`. `kept(v)` says which violations count.
+ */
+export function axeAudit(page, { enhanced = false, without = [] } = {}) {
+  const rules = Object.fromEntries(STRUCTURE_RULES.map((r) => [r, { enabled: true }]));
+  for (const r of without) rules[r] = { enabled: false };
+  // the enhanced pass (a dark theme, text 200 %…) is the AAA contrast only, as it always was
+  const runOnly = enhanced
+    ? { type: 'rule', values: ['color-contrast-enhanced', ...STRUCTURE_RULES].filter((r) => !without.includes(r)) }
+    : { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] };
+  return new AxeBuilder({ page }).options({ runOnly, rules });
+}
+
+/** A violation that fails an audit: serious or critical, or one of STRUCTURE_RULES. */
+export const axeKept = (v) => v.impact === 'serious' || v.impact === 'critical' || STRUCTURE_RULES.includes(v.id);
+
+/** axe violations that fail an audit (axeAudit, axeKept): [{ id, targets }]. */
 export async function seriousAxe(page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  return violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => ({ id: v.id, targets: v.nodes.slice(0, 3).map((n) => n.target.join(' ')) }));
+  const { violations } = await axeAudit(page).analyze();
+  return violations.filter(axeKept).map((v) => ({ id: v.id, targets: v.nodes.slice(0, 3).map((n) => n.target.join(' ')) }));
 }
 
 /**

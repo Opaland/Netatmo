@@ -64,11 +64,18 @@ export interface TileOpts {
   sub?: string;
   cls?: string;
   id?: string;
+  /**
+   * #745: level of the label's heading, 3 by default (a row under a section heading, as the
+   * verdict of Accueil); 2 for a row that sits right under the page title (État des données, a
+   * room), so that no level is skipped. Same look either way (style.css, .kpi :is(h2, h3)).
+   */
+  level?: 2 | 3;
 }
 /** KPI tile: label, key figure, one explicit comparison. */
 export function tile(o: TileOpts): string {
+  const h = `h${o.level ?? 3}`;
   return `<article class="kpi${o.cls ? ` ${o.cls}` : ''}"${attrs({ id: o.id })}>
-  <h3>${esc(o.label)}</h3>
+  <${h}>${esc(o.label)}</${h}>
   <p class="kpi-value">${esc(o.value)}</p>
   ${o.sub ? `<p class="kpi-sub">${o.sub}</p>` : ''}
 </article>`;

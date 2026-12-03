@@ -26,7 +26,7 @@ export function dayNoteHtml(note: DayNote, day: string, home = false): string {
       <p class="card-foot"><a class="link" href="#historique-jours-${esc(day)}">Voir le jour signalé</a></p></section>`;
   const legend = pseudonymLegend(note.pseudonyms);
   return `<section class="insight day-note day-note-inline" id="day-note" aria-labelledby="day-note-title">${head}
-    <div class="md">${renderMarkdown(note.markdown)}</div>
+    <div class="md">${renderMarkdown(note.markdown, 4)}</div>
     ${foot}
     <p class="hint muted insight-usage">${esc(usageLine(note.model, note.usage))}</p>
     ${

@@ -83,7 +83,7 @@ function roomTodayCard(roomId: string, name: string, heading = true): string {
   if (!t) return `<section class="card"><p class="muted">${esc(name)}</p><p>Pas encore de température mesurée dans cette pièce.</p></section>`;
   const when = whenWord(t.day, localDay());
   return `<section class="card proche-room">
-    ${heading ? `<h3 class="muted">${esc(name)}, ${esc(when)}</h3>` : `<h3 class="muted">Température, ${esc(when)}</h3>`}
+    ${heading ? `<h2 class="muted">${esc(name)}, ${esc(when)}</h2>` : `<h2 class="muted">Température, ${esc(when)}</h2>`}
     <p class="proche-big">${fmtTemp.format(t.temp)} °C</p>
     <p>${esc(roomFeel(t.temp, state.comfortThreshold))} ${esc(heatingSentence(t.temp, t.asked))}</p>
   </section>`;
@@ -109,7 +109,7 @@ function homeMonthCard(last: string): string {
   const wood = verdictWood('all', null);
   const sc = homeScope(all, from, last, wood);
   return `<section class="card proche-month">
-    <h3 class="muted">${esc(homeMonthTitle(last))}</h3>
+    <h2 class="muted">${esc(homeMonthTitle(last))}</h2>
     <p class="proche-big">${sc.spent.unit === '€' ? plainEur(sc.spent.value) : `${plainNum(sc.spent.kwh)} kWh`}</p>
     <p>${esc(comparedPct(yoy(all, from, last, sc.wood ? wood : null)))}${sc.wood ? ' Le bois du poêle est compris.' : ''}</p>${leftNote(sc.left)}
   </section>`;
@@ -122,14 +122,14 @@ function monthCard(records: DayRecord[], last: string, label = monthLabel(last))
   const before = total(records, minusYears(from), minusYears(last));
   const eur = costOf(records, from, last);
   return `<section class="card proche-month">
-    <h3 class="muted">${esc(label)}</h3>
+    <h2 class="muted">${esc(label)}</h2>
     <p class="proche-big">${eur === null ? `${plainNum(kwh)} kWh` : plainEur(eur)}</p>
     <p>${esc(comparedToLastYear(kwh, before > 0 ? before : null))}</p>
   </section>`;
 }
 
 function chooseRoomCard(): string {
-  return `<section class="card"><h3>Votre pièce</h3>
+  return `<section class="card"><h2>Votre pièce</h2>
     <p>Choisissez la pièce où vous vivez le plus : sa température s'affichera ici.</p>
     <a class="btn secondary block" href="#pieces">Choisir ma pièce</a></section>`;
 }
@@ -170,7 +170,7 @@ function renderRoom(view: HTMLElement, route: Route) {
   const mine = ds!.records.filter((r) => r.room === room.id);
   view.innerHTML = html`${own ? title(room.name) : ''}
   ${roomTodayCard(room.id, room.name, false)}
-  ${p ? `<section class="card"><h3 class="muted">En ${esc(month)}, en moyenne</h3><p class="proche-big">${esc(p.value)}</p><p>${esc(p.sub)}</p></section>` : ''}
+  ${p ? `<section class="card"><h2 class="muted">En ${esc(month)}, en moyenne</h2><p class="proche-big">${esc(p.value)}</p><p>${esc(p.sub)}</p></section>` : ''}
   ${monthCard(mine, last, `Cette pièce, ${monthLabel(last).toLowerCase()}`)}
   <a class="btn secondary block" href="#pieces">${own ? 'Choisir une autre pièce' : 'Voir les autres pièces'}</a>`;
 }

@@ -650,7 +650,7 @@ html {
     gap: 2px var(--space-3);
     padding: var(--space-3);
   }
-  body:not(.is-report) .kpis .kpi > h3 {
+  body:not(.is-report) .kpis .kpi > :is(h2, h3) {
     grid-column: 1;
     min-width: 0;
   }
@@ -704,12 +704,12 @@ html {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
 }
-.kpi h3 {
+.kpi :is(h2, h3) {
   font-size: var(--font-sm);
   font-weight: 400;
   color: var(--text-muted);
 }
-.kpi h3::first-letter {
+.kpi :is(h2, h3)::first-letter {
   text-transform: uppercase;
 }
 .kpi-value {
@@ -968,7 +968,7 @@ details.fold[open] > summary {
   .page-title,
   .subhead h1,
   .verdict-title,
-  .kpi h3 {
+  .kpi :is(h2, h3) {
     hyphens: auto;
     hyphenate-limit-chars: 9 4 4;
   }
@@ -1462,7 +1462,8 @@ fieldset.prices legend {
   font-size: var(--font-sm);
 }
 .insight .md h3,
-.insight .md h4 {
+.insight .md h4,
+.insight .md h5 {
   margin: 14px 0 6px;
   font-size: var(--font-md);
 }
