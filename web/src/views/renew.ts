@@ -66,6 +66,7 @@ export function renewAlert(sources: Record<string, Source> | undefined, today: s
 export function goToField(name: string): boolean {
   const input = document.querySelector<HTMLInputElement>(`#secrets-form input[name="${CSS.escape(name)}"]`);
   if (!input) return false;
+  input.closest('details')?.setAttribute('open', ''); // #751: its group is folded by default
   const target: HTMLElement = input.disabled ? input.closest('fieldset') ?? input : input;
   if (target !== input) target.tabIndex = -1;
   input.scrollIntoView({ block: 'center' });

@@ -54,7 +54,7 @@ function draw(c: Ctx) {
       </div>
       <p class="hint muted" id="setup-advice">${
         // #533 (revue design v2.0): said once per page; the lock screen has no other card
-        c.adviceNearby ? 'Le jeton à créer (dépôt, permissions, expiration) est décrit juste en dessous, dans « 1. Autoriser l’application à écrire vos secrets ».' : tokenAdvice(f.repo)
+        c.adviceNearby ? 'Le jeton à créer (dépôt, permissions, expiration) est décrit juste en dessous, dans « 1. Se connecter à GitHub », « Quel jeton créer ? ».' : tokenAdvice(f.repo)
       }</p>`
       : `<p>Dépôt <strong>${esc(f.repo)}</strong> <button type="button" class="link" id="setup-recheck"${off}>Vérifier à nouveau</button>${
           // revue v2.0: a mistyped repository or a token without the right access is not a dead end

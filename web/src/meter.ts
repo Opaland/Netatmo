@@ -138,6 +138,28 @@ export function peakOf(pmax: Map<string, number>, from: string, to: string): { m
   return best;
 }
 
+/** #219: daily peaks per hour band over [from, to] (local hour of the peak). */
+export function peakHours(pmax: Map<string, number>, at: Map<string, string>, from: string, to: string): { hour: number; n: number }[] {
+  const n = new Array<number>(24).fill(0);
+  for (const [d, hhmm] of at) if (d >= from && d <= to && pmax.has(d)) n[Number(hhmm.slice(0, 2))]++;
+  return n.map((v, hour) => ({ hour, n: v })).filter((x) => x.n);
+}
+
+/**
+ * #219, #751 (moved from ⚙ Sources de données to the Compteur): when the daily peak happens over
+ * [from, to]: the time of the highest one, and the three most frequent hours. Null without times.
+ */
+export function peakTimeText(pmax: Map<string, number>, at: Map<string, string> | undefined, from: string, to: string): string | null {
+  if (!at?.size) return null;
+  const bands = peakHours(pmax, at, from, to)
+    .sort((a, b) => b.n - a.n || a.hour - b.hour)
+    .slice(0, 3);
+  if (!bands.length) return null;
+  const peak = peakOf(pmax, from, to);
+  const when = peak && at.get(peak.day) ? `Le plus fort à ${at.get(peak.day)}. ` : '';
+  return `${when}Heures les plus fréquentes du pic quotidien : ${bands.map((b) => `${b.hour} h (${b.n} j)`).join(', ')}.`;
+}
+
 /** Subscribed power against the peak: used share and a plain sentence (maquette: « Votre puissance est adaptée. »). */
 export function powerVerdict(peak: number, kva: number): { used: number; level: 'tight' | 'ok' | 'wide'; text: string } {
   const used = (peak / kva) * 100;

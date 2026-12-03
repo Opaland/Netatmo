@@ -20,6 +20,7 @@ import {
   meterPeriod,
   offPeakShare,
   peakOf,
+  peakTimeText,
   periodShort,
   powerBuckets,
   powerVerdict,
@@ -162,6 +163,11 @@ function powerCard(r: HomeRange): string {
       : '';
   return `${start}${fig}${g}
     <p id="power-verdict">${v ? `${esc(v.text)} ` : ''}Au plus fort le ${esc(longDate(peak.day))}.</p>
+    ${(() => {
+      // #219, #751: the time of the peak, here rather than in ⚙ Sources de données
+      const t = peakTimeText(ds!.pmax, ds!.pmaxAt, r.from, r.to);
+      return t ? `<p class="hint muted" id="peak-time">${esc(t)}</p>` : '';
+    })()}
     <p id="offload-line" hidden></p>
     <div class="chart" id="pmax-chart" role="img" aria-label="Puissance la plus haute par ${gran(r) === 'day' ? 'jour' : 'mois'}${kva ? ' et puissance souscrite' : ''}"></div>
     ${ds!.meta.has_roomstate ? tableToggle('<div id="pmax-values"></div><div id="offload-zone" hidden></div>') : ''}
