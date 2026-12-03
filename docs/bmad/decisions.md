@@ -21,7 +21,7 @@ détail (et la PR qui l'a posée).
 **Les décisions posées par une issue.** L'audit design, UX et accessibilité du 02/12/2026 n'a pas de
 revue : ses décisions, D110 à D117, sont posées dans des issues. Celles que le propriétaire a tranchées
 ont ici une ligne, dont la colonne « Posée par » commence par le lien vers l'issue : D113 (#730), D114
-(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), mises en place par leur PR et à confirmer. Les autres (D110 à D112, D115, D116) restent dans leurs issues tant qu'elles
+(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), mises en place par leur PR et à confirmer. Les autres (D110, D112, D115, D116) restent dans leurs issues tant qu'elles
 ne sont pas tranchées.
 
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
@@ -223,6 +223,7 @@ par la PR de clôture ; ce qui reste à décider sur le fond est porté par D28,
 | D53 | Où ranger #202, #14, #498, #502 à la clôture de la v2.1 ? | passées au jalon v2.2 | #202 fermée si D48 et D49 sont tranchées, sinon v2.2 ; les autres en v2.2 ou « Matériel » | [v2.1](revues/v2.1.md) · § 3 | appliquée par #543 (« au jalon v2.2 », revue v2.2 § 10, D62) |
 | D62 | Où ranger #202, #14, #498, #502 et #550 à la clôture de la v2.2 ? | sorties du jalon ; #550 en v2.3 (fermée) | une v2.3 à définir, ou « Matériel » pour #14 | [v2.2](revues/v2.2.md) · § 3 | appliquée par #552 (« sans jalon de version », revue v2.3 § 10, D69) |
 | D69 | Où ranger #202, #14, #498, #502 à la clôture de la v2.3 ? | hors jalon de version depuis (revue v2.6 § 3) | une v2.4 à cadrer, ou « Matériel » pour #14 | [v2.3](revues/v2.3.md) · § 3 | sans objet (les quatre issues sont hors jalon, revue v2.9 § 3 ; le fond est D28, D29, D41, D48, D49) |
+| D111 | Quand la **consommation de veille** (le talon de nuit de la courbe Linky) est-elle « en hausse » ? | quand chacune des **5 dernières nuits** (`TALON_DERIVE_NUITS`) a un talon d'au moins **+40 W** (`TALON_DERIVE_W`) au-dessus de celui des **30 jours** d'avant (`TALON_REF_JOURS`, au moins **20 nuits** mesurées, `TALON_REF_MIN_NUITS`) ; `collector/standby.py` et `web/src/standby-drift.ts`, tenus par `standby-drift.json` ; non jugé quand une nuit manque ou qu'un radiateur mesuré se tait ; l'issue « 📈 Consommation de veille en hausse » s'ouvre une fois et se ferme quand la veille revient sous le seuil | +40 W sur 5 nuits ; +30 W ; +50 W ; un seuil relatif (+20 %) ; 3 nuits ; 7 nuits ; une référence de 60 jours ; refermer seulement après plusieurs nuits revenues | [#724](https://github.com/Opaland/Netatmo/issues/724) · alerte de dérive de la veille | en place, à confirmer |
 
 ## 8. Index par numéro
 
@@ -233,19 +234,19 @@ D80 : [v2.5](revues/v2.5.md) ; D81 à D85 : [v2.6](revues/v2.6.md) ; D86 à D89 
 D90 à D93 : [v2.8](revues/v2.8.md) ; D94 à D97 : [v2.9](revues/v2.9.md) ; D98 à D104 : [v3.0](revues/v3.0.md) ;
 D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 : issues #730, #731, #754, #747 (audit design du
 02/12/2026) ; D119, D120 : issue #725 (alerte du lendemain d'un jour inhabituel) ; D121, D122 : issue #720
-(jour inhabituel expliqué par l'IA) ; D123, D124 : issue #771 (Ma journée) ; D126 : issue #726 (carte « Cette semaine »).
+(jour inhabituel expliqué par l'IA) ; D123, D124 : issue #771 (Ma journée) ; D126 : issue #726 (carte « Cette semaine ») ; D111 : issue #724 (dérive de la consommation de veille).
 
 | Sujet | Numéros |
 |---|---|
 | 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93, D106 |
 | 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
-| 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120, D124 |
+| 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120, D124, D111 |
 | 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123, D126 |
 | 5. Installation, pont, IA | D38, D40, D41, D51, D121 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (123 lignes : les 109 numéros, les trois sous-décisions et onze décisions posées par une
+**Bilan au relevé** (124 lignes : les 109 numéros, les trois sous-décisions et douze décisions posées par une
 issue) : ouvertes 33 ; en place,
-à confirmer 75 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
+à confirmer 76 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
 D109, D113, D114 et D117, le 02/12/2026 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.

@@ -58,6 +58,7 @@ from .reglages import parse_contract as parse_contract  # read by the tests (#64
 from .resume import _call_lines, _cold_label, _failure_summary, _job_summary
 from .resume import _format_lines as _format_lines  # read by the tests (#641)
 from .schema import FormatError
+from .standby import write_standby_file
 from .storage import Store
 from .sync import Syncer
 from .texte import nombre
@@ -556,6 +557,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     write_cold_file(cold_lines)
     changed = syncer.save(home, extra)
     write_unusual_file(_unusual_yesterday(store, home.timezone))
+    write_standby_file(_standby_drift(store, home.timezone))
     print("Fichiers modifiés : " + (", ".join(changed) if changed else "aucun"))
     print(f"Couverture : {store.first_day()} → {store.last_day()}")
     for line in _call_lines():
@@ -581,6 +583,23 @@ def _unusual_yesterday(store: Store, tz: str, today: date | None = None) -> str 
         return None
     print("Veille : jour inhabituel" if found else "Veille : jour ordinaire ou non jugé")
     return day if found else None
+
+
+def _standby_drift(store: Store, tz: str, today: date | None = None) -> dict | None:
+    """#724: the standby of the last nights against the 30 days before (collector/standby.py), None
+    when not judged (no Linky curve, a night missing). Never fatal, never a value in the log."""
+    from .standby import store_drift
+
+    try:
+        found = store_drift(store, tz, today or datetime.now(ZoneInfo(tz)).date())
+    except Exception as err:  # noqa: BLE001 - never lose a night of data because of the alert
+        _warn(f"Veille non évaluée (erreur {type(err).__name__})")
+        return None
+    if found is None:
+        print("Veille : dérive non jugée")
+    else:
+        print("Veille : en hausse" if found["drifting"] else "Veille : stable")
+    return found
 
 
 def _catch_up(s: Settings, store: Store, syncer: Syncer, kept: dict) -> tuple[list[str], dict | None]:
