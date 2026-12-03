@@ -394,10 +394,11 @@ le texte est réécrit. **Ce qui est envoyé à Anthropic** : des totaux mensuel
 si un contrat est partagé, °C, degrés-jours, pourcentages), au plus cinq jours inhabituels, le talon
 et la puissance maximale Linky, des compteurs de confort de la station (CO₂, humidité, heures sous
 19 °C), le total du mois et les jours mesurés de chaque prise connectée, et la couverture des
-données. Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
+données ; et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) : écart du chauffage, degrés-jours, pièces les plus écartées, heures de fenêtre
+ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
 « prise 1 ») : leurs vrais noms sont remis dans le texte localement, avant
 l'enregistrement chiffré. Ni nom du logement, ni adresse, ni coordonnées, ni identifiants, ni autre donnée
-journalière (`tests/test_promesses.py` le vérifie sur la démonstration). La clé reste un secret GitHub : elle n'est jamais dans le site.
+journalière, ni heure (`tests/test_promesses.py` le vérifie sur la démonstration). La clé reste un secret GitHub : elle n'est jamais dans le site.
 
 Dans l'onglet Analyse, la carte affiche le modèle, les jetons consommés et le **coût estimé** de
 l'analyse ; un bouton « Utile / Pas utile » garde votre avis sur l'appareil, et Paramètres montre la
@@ -558,6 +559,16 @@ jour d'absence du logement (mode absence ou hors-gel au moins 6 h sur tous les r
 un jour perdu, estimé ou de coupure ; l'issue se ferme seule après 7 jours sans nouveau jour
 inhabituel (D120). La **variable** facultative `APP_URL` donne l'adresse de l'application quand elle
 n'est pas celle de GitHub Pages.
+
+**Pourquoi ce jour-là ? (#720)** Avec la clé `ANTHROPIC_API_KEY`, la même nuit, Claude explique ce
+jour en deux ou trois phrases. Le **code** calcule les faits du jour (écart du chauffage à l'attendu,
+degrés-jours face aux sept jours d'avant, pièces les plus écartées de leur habitude, heures de fenêtre
+ouverte et de boost avec les chambres regroupées, absence, prises et compteur Linky face à la médiane
+des 28 jours d'avant) et les envoie sous pseudonymes ; chaque nombre du texte est vérifié contre eux.
+Le texte, chiffré (`daynotes.enc.json`), s'affiche sur le jour signalé (`#historique-jours-<date>`) et
+sur l'Accueil le lendemain, carte « Pourquoi ce jour-là ? » étiquetée « rédigée par l'IA ». Aucun
+appel un jour ordinaire, un seul par jour, et au plus **8 par mois** (variable `MAX_DAY_NOTES`, 0 pour
+n'en faire aucune ; valeur proposée, à confirmer, D121), dans les plafonds de dépense ci-dessus.
 
 ### Alerte froid prolongé (facultative, désactivée par défaut)
 

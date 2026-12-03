@@ -489,6 +489,19 @@ def ia_bloquee(f: Fixture) -> None:
     f.meta["ia_budget"] = ledger.snapshot()
 
 
+def jour_explique_hier(f: Fixture) -> None:
+    """#720: the last day of data (yesterday) far above its signature, the living room 15 kWh over, and
+    « Pourquoi ce jour-là ? » written on it by the collector's own path (facts of collector/daynote.py,
+    text made of their numbers, demo.day_note): Accueil shows it the day after."""
+    from .demo import day_note
+
+    last = f.ago(1)
+    daily = f.doc(last[:4])["daily"]["r-salon"]
+    daily[last] += 15000
+    assert day_note(f.store, last) == last, "le dernier jour de la démo n'est pas jugé inhabituel"
+    f.meta["has_day_notes"] = True
+
+
 FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "annee-incomplete": annee_incomplete,
     "une-annee": une_annee,
@@ -508,6 +521,7 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "meross-seul": meross_seul,
     "sans-prise": sans_prise,
     "ia-bloquee": ia_bloquee,
+    "jour-explique-hier": jour_explique_hier,
 }
 
 

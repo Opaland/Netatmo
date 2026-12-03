@@ -4,7 +4,12 @@
 //   room furthest from its habit under its real name (never an id: the public issue names none) and
 //   the gap are PAINTED (elementFromPoint once scrolled into view), not only in the DOM;
 // - the link of the issue opened directly gives the same; a day that is not unusual says so;
-// - axe clean, nothing of the card sticks out at 360 px with text at 200 % (DejaVu Sans, the CI's font).
+// - axe clean, nothing of the card sticks out at 360 px with text at 200 % (DejaVu Sans, the CI's font);
+// - #720 « Pourquoi ce jour-là ? »: on the day the AI explained (the demo's, collector/demo.py
+//   `day_note`), the card, its tag « rédigée par l'IA » and « Les chiffres font foi » are painted, the
+//   rooms under their real names; on a day without a text, nothing; on Accueil the day after (fixture
+//   « jour-explique-hier »: yesterday explained), the card links to the day; the plain demo's Accueil
+//   (its last day not explained) shows none.
 // Run after `npm run build`: node e2e/jour-inhabituel.mjs   (port E2E_PORT)
 import { chromium } from 'playwright';
 import { frames, goto, openDemo, ready, seriousAxe, startPreview } from './lib.mjs';
@@ -40,6 +45,17 @@ async function allPainted(selectors) {
 }
 
 const ROOM = '#unusual-focus .unusual-room strong';
+// #720: the day of the demo the AI explained (collector/demo.py day_note: its latest unusual day)
+const NOTED = '2026-03-29';
+const NOTE = ['#day-note h3', '#day-note .tag', '#day-note .day-note-trust', '#day-note .md p'];
+
+/** The card of the day: what is painted and what it says, once the texts are loaded (A3). */
+async function noteState(p = page) {
+  return p.evaluate(() => {
+    const el = document.getElementById('day-note');
+    return el ? { title: el.querySelector('h2, h3')?.textContent ?? '', tag: el.querySelector('.tag')?.textContent ?? '', text: el.innerText } : null;
+  });
+}
 
 try {
   await openDemo(page, base);
@@ -88,6 +104,60 @@ try {
   const plain = await page.locator('#unusual-focus').innerText();
   check(/n’est pas jugé inhabituel/.test(plain), `jour ordinaire : rien ne le dit (${plain})`);
 
+  // 5. #720: « Pourquoi ce jour-là ? » on the day the AI explained, painted, and only there
+  await goto(page, `historique-jours-${NOTED}`);
+  const shown = await allPainted(['#unusual-focus', ...NOTE]);
+  check(shown.every((s) => s === 'peint'), `${NOTED} : carte « Pourquoi ce jour-là ? » non peinte (${shown.join(', ')})`);
+  const note = await noteState();
+  check(note?.title === 'Pourquoi ce jour-là ?' && note.tag === "rédigée par l'IA", `${NOTED} : titre ou étiquette de la carte (${JSON.stringify(note)})`);
+  check(/Les chiffres font foi/.test(note?.text ?? ''), `${NOTED} : « Les chiffres font foi » absent`);
+  check(/Bureau/.test(note?.text ?? '') && !/Pièce [A-Z]\b/.test((note?.text ?? '').split('Voir exactement')[0]), `${NOTED} : le texte ne nomme pas les pièces par leur nom (${note?.text})`);
+  const order = await page.evaluate(() => {
+    const f = document.getElementById('unusual-focus'), n = document.getElementById('day-note');
+    return !!(f && n && f.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  check(order, `${NOTED} : la carte ne suit pas « Le jour signalé »`);
+  for (const v of await seriousAxe(page)) errors.push(`pourquoi ce jour-là : axe ${v.id} → ${v.targets.join(' | ')}`);
+  if (named && named.slice(18) !== NOTED) {
+    await goto(page, named.slice(1));
+    check((await page.locator('#unusual-focus').count()) === 1 && (await page.locator('#day-note').count()) === 0, `${named} : une carte « Pourquoi ce jour-là ? » sans texte`);
+  }
+  await goto(page, 'accueil');
+  check((await page.locator('#day-note').count()) === 0, 'Accueil de la démo : une carte « Pourquoi ce jour-là ? » pour un jour non expliqué');
+
+  // 6. Accueil the day after (fixture « jour-explique-hier »), then its link to the day
+  {
+    const fresh = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const other = await fresh.newPage();
+    other.on('console', (m) => m.type() === 'error' && errors.push(`console (jour-explique-hier) : ${m.text()}`));
+    await openDemo(other, base, 'jour-explique-hier');
+    let home = null;
+    for (let i = 0; i < 20 && !home; i++) {
+      if (i) await frames(other);
+      home = await noteState(other);
+    }
+    const yesterday = await other.evaluate(() => document.querySelector('#day-note a[href^="#historique-jours-"]')?.getAttribute('href') ?? '');
+    check(home?.title === 'Pourquoi ce jour-là ?' && home.tag === "rédigée par l'IA" && /Les chiffres font foi/.test(home.text), `Accueil le lendemain : carte absente ou incomplète (${JSON.stringify(home)})`);
+    check(/Salon/.test(home?.text ?? '') && /^#historique-jours-\d{4}-\d{2}-\d{2}$/.test(yesterday), `Accueil le lendemain : texte ou lien (${yesterday})`);
+    const paintedHome = await other.evaluate(() => {
+      const el = document.querySelector('#day-note .day-note-trust');
+      if (!el) return 'absent';
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2);
+      return hit && (hit === el || el.contains(hit)) ? 'peint' : 'recouvert';
+    });
+    check(paintedHome === 'peint', `Accueil le lendemain : « Les chiffres font foi » non peint (${paintedHome})`);
+    for (const v of await seriousAxe(other)) errors.push(`Accueil, pourquoi ce jour-là : axe ${v.id} → ${v.targets.join(' | ')}`);
+    if (yesterday) {
+      await other.locator('#day-note a[href^="#historique-jours-"]').click();
+      await ready(other);
+      const there = await other.evaluate(() => ({ hash: location.hash, focus: !!document.getElementById('unusual-focus'), note: !!document.getElementById('day-note') }));
+      check(there.hash === yesterday && there.focus && there.note, `Accueil → jour signalé : ${JSON.stringify(there)}`);
+    }
+    await fresh.close();
+  }
+
   // 4. 360 px, text at 200 %, DejaVu Sans (A6): nothing of the card sticks out of the window
   if (named) {
     await page.setViewportSize({ width: 360, height: 800 });
@@ -107,6 +177,21 @@ try {
     const [small] = await allPainted([ROOM]);
     check(small === 'peint', `360 px, 200 % : pièce non peinte (${small})`);
   }
+  // #720: the card of the explained day, at 360 px and text 200 %
+  await goto(page, `historique-jours-${NOTED}`);
+  let wide = ['?'];
+  for (let i = 0; i < 20 && wide.length; i++) {
+    if (i) await frames(page);
+    wide = await page.evaluate(() =>
+      [...document.querySelectorAll('#day-note, #day-note *:not(pre):not(pre *)')]
+        .filter((el) => el.getClientRects().length && el.getBoundingClientRect().right > window.innerWidth + 0.5)
+        .map((el) => `${el.tagName.toLowerCase()}.${el.className} (+${Math.round(el.getBoundingClientRect().right - window.innerWidth)} px)`)
+        .slice(0, 3),
+    );
+  }
+  check(!wide.length, `« Pourquoi ce jour-là ? » à 360 px, texte 200 % : dépasse de l’écran : ${wide.join(', ')}`);
+  const small = await allPainted(NOTE);
+  check(small.every((s) => s === 'peint'), `360 px, 200 % : carte non peinte (${small.join(', ')})`);
 } catch (err) {
   errors.push(`exception : ${err?.stack ?? err}`);
 } finally {
