@@ -10,8 +10,12 @@
 //   rooms under their real names; on a day without a text, nothing; on Accueil the day after (fixture
 //   « jour-explique-hier »: yesterday explained), the card links to the day; the plain demo's Accueil
 //   (its last day not explained) shows none.
+// - #726 « Cette semaine » on the Accueil: folded at first (the Accueil holds in three screens, #311);
+//   open, its kWh, cost and gap « à climat égal » are painted (iPhone 13; 360 px with text at 200 %,
+//   nothing sticks out; axe); the demo's week has no unusual day and says so; on « jour-explique-hier »
+//   the unusual day of yesterday is listed and its link leads to the day.
 // Run after `npm run build`: node e2e/jour-inhabituel.mjs   (port E2E_PORT)
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 import { frames, goto, openDemo, ready, seriousAxe, startPreview } from './lib.mjs';
 
 const errors = [];
@@ -23,8 +27,8 @@ const page = await context.newPage();
 page.on('console', (m) => m.type() === 'error' && errors.push(`console : ${m.text()}`));
 
 /** Is the element's text painted where it is (its centre, once scrolled into view, hits it)? */
-const painted = (css) =>
-  page.evaluate((css) => {
+const paintedOn = (p, css) =>
+  p.evaluate((css) => {
     const el = document.querySelector(css);
     if (!el) return 'absent';
     el.scrollIntoView({ block: 'center' });
@@ -36,10 +40,15 @@ const painted = (css) =>
 
 /** Polls until every selector is painted (a layout still settling is not a failure, A3). */
 async function allPainted(selectors) {
+  return paintedIn(page, selectors);
+}
+/** The same, on another page `p` (one painted after the other: each is scrolled into view). */
+async function paintedIn(p, selectors) {
   let state = ['?'];
   for (let i = 0; i < 20 && state.some((s) => s !== 'peint'); i++) {
-    if (i) await frames(page);
-    state = await Promise.all(selectors.map(painted));
+    if (i) await frames(p);
+    state = [];
+    for (const css of selectors) state.push(await paintedOn(p, css));
   }
   return state;
 }
@@ -155,6 +164,64 @@ try {
       const there = await other.evaluate(() => ({ hash: location.hash, focus: !!document.getElementById('unusual-focus'), note: !!document.getElementById('day-note') }));
       check(there.hash === yesterday && there.focus && there.note, `Accueil → jour signalé : ${JSON.stringify(there)}`);
     }
+    await fresh.close();
+  }
+
+  // 7. #726: « Cette semaine » on the Accueil, folded under the tiles; open, its figures are painted;
+  // the unusual day of the week (fixture « jour-explique-hier »: yesterday) is listed with its link
+  for (const [fixture, opts, big] of [
+    [null, { ...devices['iPhone 13'], deviceScaleFactor: 1 }, false],
+    [null, { viewport: { width: 360, height: 800 }, hasTouch: true }, true],
+    ['jour-explique-hier', { viewport: { width: 1280, height: 900 } }, false],
+  ]) {
+    const where = `Cette semaine (${fixture ?? 'démo'}${big ? ', 360 px, texte 200 %' : ''})`;
+    const fresh = await browser.newContext(opts);
+    const other = await fresh.newPage();
+    other.on('console', (m) => m.type() === 'error' && errors.push(`console (${where}) : ${m.text()}`));
+    await openDemo(other, base, fixture);
+    if (big) {
+      await other.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
+      await frames(other);
+    }
+    const card = other.locator('#week-card');
+    check((await card.count()) === 1, `${where} : carte absente de l’Accueil`);
+    if (!(await card.count())) {
+      await fresh.close();
+      continue;
+    }
+    check(!(await card.evaluate((d) => d.open)), `${where} : la carte est ouverte d’emblée (l’Accueil tient en trois écrans, #311)`);
+    check((await paintedIn(other, ['#week-card summary h2']))[0] === 'peint', `${where} : titre non peint`);
+    await other.locator('#week-card summary').click();
+    const shown = await paintedIn(other, ['#week-card .week-figures b', '#week-card .week-climate .delta']);
+    check(shown.every((s) => s === 'peint'), `${where} : chiffres non peints (${shown.join(', ')})`);
+    const text = await card.innerText();
+    check(/^du \d/m.test(text) && /kWh/.test(text) && /au prix du contrat, hors abonnement/.test(text), `${where} : kWh ou coût absents (${text})`);
+    check(/vs les mêmes jours de \d{4}, à climat égal|pas de comparaison/.test(text), `${where} : écart à climat égal absent (${text})`);
+    const listed = await other.evaluate(() => [...document.querySelectorAll('#week-card .week-unusual a')].map((a) => a.getAttribute('href')));
+    if (fixture) {
+      const yesterday = await other.evaluate(() => document.querySelector('#day-note a[href^="#historique-jours-"]')?.getAttribute('href') ?? '');
+      check(!!yesterday && listed.includes(yesterday), `${where} : le jour inhabituel d’hier n’est pas listé (${listed.join(', ')} ; hier : ${yesterday})`);
+      if (listed.length) {
+        await other.locator('#week-card .week-unusual a').first().click();
+        await ready(other);
+        const there = await other.evaluate(() => ({ hash: location.hash, focus: !!document.getElementById('unusual-focus') }));
+        check(there.hash === listed[0] && there.focus, `${where} → jour signalé : ${JSON.stringify(there)}`);
+      }
+    } else check(!listed.length && /Aucun jour inhabituel/.test(text), `${where} : jours inhabituels de la démo (${listed.join(', ')})`);
+    if (big) {
+      let out = ['?'];
+      for (let i = 0; i < 20 && out.length; i++) {
+        if (i) await frames(other);
+        out = await other.evaluate(() =>
+          [...document.querySelectorAll('#week-card, #week-card *')]
+            .filter((el) => el.getClientRects().length && el.getBoundingClientRect().right > window.innerWidth + 0.5)
+            .map((el) => `${el.tagName.toLowerCase()}.${el.className} (+${Math.round(el.getBoundingClientRect().right - window.innerWidth)} px)`)
+            .slice(0, 3),
+        );
+      }
+      check(!out.length, `${where} : dépasse de l’écran : ${out.join(', ')}`);
+    }
+    if (!fixture && !big) for (const v of await seriousAxe(other)) errors.push(`${where} : axe ${v.id} → ${v.targets.join(' | ')}`);
     await fresh.close();
   }
 
