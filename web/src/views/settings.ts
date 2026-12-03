@@ -26,7 +26,7 @@ import { lazyAction, lazyCard } from '../lazy';
 import { showBuild } from '../build';
 import { track } from '../ready';
 import { handleAppClick, mountAppCard } from './app-card';
-import { loadVotes, usefulRate } from '../insight';
+import { iaBudgetLine, iaBudgetState, loadVotes, usefulRate } from '../insight';
 import { tenant, tenantNote } from '../tenant';
 import { intuisContractLine } from './devices-quality';
 import { alertHtml, formMsg, switchField } from '../components';
@@ -112,7 +112,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
       ${status(!!m.has_linky || !!src.linky, 'Compteur Linky', 'linky')}
       ${status(!!(m as { has_shelly?: boolean }).has_shelly || !!src.shelly, 'Prises Shelly', 'shelly')}${noteLine(src.shelly)}
       ${src['home-assistant'] ? status(true, 'Home Assistant (import manuel)', 'home-assistant', false) : ''}
-      ${status(!!ds!.insights, 'Analyse IA mensuelle', 'ia')}
+      ${status(!!ds!.insights, 'Analyse IA mensuelle', 'ia')}${iaBudgetItems((m as { ia_budget?: unknown }).ia_budget)}
       ${src.appareils ? status(true, `État des appareils Intuis${src.appareils.note ? ` (${esc(agreePlurals(src.appareils.note))})` : ''}`, 'appareils', false) : ''}
       ${status(!!m.has_roomstate, `Relevé horaire de l'état des pièces${src['releve-horaire']?.note ? ` (${esc(agreePlurals(src['releve-horaire'].note))})` : ''}`, 'releve-horaire', false)}
     </ul>
@@ -476,6 +476,15 @@ export function handleClick(btn: HTMLElement): boolean {
 }
 
 /** S-5.8 / ADR-5: share of the last 3 monthly analyses judged useful on this device. */
+/** #729: the spending of the month against its cap, the breaker, and how to rearm it (the lines of the
+ * alert issue, written by the collector: one text). Nothing until a collection kept a ledger. */
+function iaBudgetItems(raw: unknown, now = new Date()) {
+  const s = iaBudgetState(raw, now);
+  if (!s) return '';
+  const blocked = s.alerts.map((a) => `<li class="ko-red ia-blocked">${esc(a)}</li>`).join('');
+  return `<li class="hint muted" id="ia-budget">IA : ${esc(iaBudgetLine(s))}.</li>${blocked}`;
+}
+
 function iaRateLine() {
   if (!ds!.insights) return '';
   const r = usefulRate(loadVotes(), localDay());

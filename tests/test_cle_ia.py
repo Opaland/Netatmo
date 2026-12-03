@@ -1,8 +1,8 @@
 """#716: a key refused by Anthropic opens the « 🔑 Jeton à renouveler » alert the next night, and the key
 is checked for free the nights no analysis is written.
 
-No network: the client is a FAKE given by `client=` (as in test_collector.py), and the errors are the
-SDK's own classes (anthropic 2.6.0, requirements-lock.txt), built on a response of the status the API
+No network: the client is the harness's FAKE (tests/claude_factice.py, #728) given by `client=`, and the
+errors are the SDK's own classes (anthropic 2.6.0, requirements-lock.txt), built on a response of the status the API
 gives. It proves what the collector keeps and says for each status, never that Anthropic answers this
 way: the real key is proved by the first nightly collection after the merge (owner's gesture).
 """
@@ -11,67 +11,21 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, date, datetime
-from types import SimpleNamespace
 
-import anthropic
-import httpx2
 import pytest
+from claude_factice import ERREURS, KEY, PASSAGERES, REFUSEES, SECRET_WORDS, FauxClaude, erreur, sdk_requetes
 
 from collector import __main__ as main
 from collector.budget import DEFAULT_CAPS, METER
-from collector.insights import MODEL, check_key, key_refused, nightly
+from collector.claude import MODEL, check_key, key_refused
+from collector.insights import nightly
 from collector.model import HEATING
 from collector.reglages import RENEW, Sources, expiry_alerts
 from collector.storage import Store
 
-KEY = "sk-ant-FICTIVE-KEY-4242"
-SECRET_WORDS = "texte-de-l-erreur-zorglub"  # an SDK message may quote the request: never kept
-REQUEST = httpx2.Request("GET", "https://api.anthropic.com/v1/models/" + MODEL)
-
-
-def status_error(cls: type, status: int, kind: str) -> Exception:
-    body = {"type": "error", "error": {"type": kind, "message": SECRET_WORDS}}
-    return cls(SECRET_WORDS, response=httpx2.Response(status, request=REQUEST), body=body)
-
-
-REFUSED = {
-    "401": lambda: status_error(anthropic.AuthenticationError, 401, "authentication_error"),
-    "403": lambda: status_error(anthropic.PermissionDeniedError, 403, "permission_error"),
-    "402": lambda: status_error(anthropic.APIStatusError, 402, "error"),  # the status alone
-    "400 billing_error": lambda: status_error(anthropic.BadRequestError, 400, "billing_error"),
-}
-TRANSIENT = {
-    "429": lambda: status_error(anthropic.RateLimitError, 429, "rate_limit_error"),
-    "500": lambda: status_error(anthropic.InternalServerError, 500, "api_error"),
-    "529": lambda: status_error(anthropic.OverloadedError, 529, "overloaded_error"),
-    "400": lambda: status_error(anthropic.BadRequestError, 400, "invalid_request_error"),
-    "réseau": lambda: anthropic.APIConnectionError(message=SECRET_WORDS, request=REQUEST),
-    "délai": lambda: anthropic.APITimeoutError(request=REQUEST),
-    "autre": lambda: ValueError(SECRET_WORDS),
-}
-
-
-class FakeClient:
-    """The two calls the collector makes: `models.retrieve` (free) and `beta.messages.create`."""
-
-    def __init__(self, error: Exception | None = None) -> None:
-        self.error, self.retrieved, self.created = error, [], []
-        self.models = SimpleNamespace(retrieve=self._retrieve)
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
-
-    def _retrieve(self, model_id, **kw):
-        self.retrieved.append(model_id)
-        if self.error:
-            raise self.error
-        return SimpleNamespace(id=model_id, type="model")
-
-    def _create(self, **kw):
-        self.created.append(kw)
-        if self.error:
-            raise self.error
-        usage = SimpleNamespace(input_tokens=10, output_tokens=5, cache_read_input_tokens=None)
-        text = SimpleNamespace(type="text", text="### Bien\nPièce A : 310 kWh.")
-        return SimpleNamespace(stop_reason="end_turn", model=MODEL, usage=usage, content=[text])
+REFUSED = {k: (lambda k=k: erreur(k)) for k in REFUSEES}
+TRANSIENT = {k: (lambda k=k: erreur(k)) for k in PASSAGERES}
+FakeClient = FauxClaude
 
 
 @pytest.fixture(autouse=True)
@@ -137,7 +91,7 @@ def test_a_refused_key_opens_the_renewal_alert(tmp_path, name):
 def test_a_refused_key_during_the_monthly_analysis_is_raised_as_is(tmp_path):
     """The analysis itself meets the refused key: the same error reaches `_ia`, no second call."""
     client = FakeClient(REFUSED["401"]())
-    with pytest.raises(anthropic.AuthenticationError) as caught:
+    with pytest.raises(type(erreur("401"))) as caught:
         nightly(january(tmp_path), client=client, today=date(2024, 2, 10))
     assert key_refused(caught.value)
     assert len(client.created) == 1 and client.retrieved == []
@@ -185,8 +139,10 @@ def test_check_key_asks_the_model_of_the_analysis():
 
 
 def test_the_sdk_has_the_free_call_and_the_error_classes():
-    """The names used here exist in the SDK installed (anthropic 2.6.0): a rename fails here, not at night."""
-    client = anthropic.Anthropic(api_key=KEY)  # no request until a method is called
-    assert callable(client.models.retrieve) and callable(client.beta.messages.create)
-    for cls in (anthropic.AuthenticationError, anthropic.PermissionDeniedError, anthropic.RateLimitError):
-        assert issubclass(cls, anthropic.APIStatusError)
+    """The names used here exist in the SDK installed (anthropic 2.6.0): a rename fails here, not at night.
+    Read on the classes: building a client is refused in the tests (#728, conftest.py)."""
+    retrieve, params = sdk_requetes()
+    assert callable(retrieve)
+    assert {"model", "max_tokens", "betas", "fallbacks", "output_config", "system", "messages"} <= params
+    status_error = type(ERREURS["402"]())  # anthropic.APIStatusError
+    assert all(issubclass(type(ERREURS[k]()), status_error) for k in ("401", "403", "429", "500"))

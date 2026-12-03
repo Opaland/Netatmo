@@ -435,6 +435,30 @@ def prises_meross(f: Fixture) -> None:
     f.meta["has_meross"] = True
 
 
+def ia_bloquee(f: Fixture) -> None:
+    """#729: the AI held by the circuit breaker, written by the harness's own path (A20): a made-up
+    burst of key checks through `claude_budget.Ledger` (fixed clock, no client, no network) trips it,
+    after a made-up analysis of 0,42 $ this month. The meta then holds what a collection keeps."""
+    from datetime import UTC
+
+    from .claude_budget import BURST_CALLS_HOUR, IABlocked, Ledger
+
+    now = datetime.now(UTC)  # the ledger counts in UTC days, as the app reads it (not f.today, in Paris)
+    ledger = Ledger()
+    ledger.open(None, now=lambda: now)
+    ledger.before_call("analyse")
+    ledger.record("analyse")
+    ledger.after_call("analyse", {"cost_usd": 0.42, "input_tokens": 9000, "output_tokens": 2000})
+    for _ in range(BURST_CALLS_HOUR + 1):
+        try:
+            ledger.before_call("verification-cle")
+        except IABlocked:
+            break
+        ledger.record("verification-cle")
+        ledger.after_call("verification-cle", None)
+    f.meta["ia_budget"] = ledger.snapshot()
+
+
 FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "annee-incomplete": annee_incomplete,
     "une-annee": une_annee,
@@ -451,6 +475,7 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "compte-charge": compte_charge,
     "trous-reels": trous_reels,
     "prises-meross": prises_meross,
+    "ia-bloquee": ia_bloquee,
 }
 
 

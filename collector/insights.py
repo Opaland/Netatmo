@@ -12,12 +12,14 @@ No home name, address, coordinates or identifiers, no daily series. Runs only wh
 ANTHROPIC_API_KEY is set (GitHub Actions secret). Logs carry counts only, never the
 facts nor the text. Each analysis stores its token usage and estimated cost (S-5.8). The other
 nights, the key is checked for free (`models.retrieve`, #716).
+
+#728: the request, the checks of what is sent and of the numbers, the cost and the storage are the
+harness's (`collector/claude.py`, function « analyse »); this module computes the facts only.
 """
 
 from __future__ import annotations
 
 import csv
-import json
 import logging
 import math
 import re
@@ -26,24 +28,14 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from statistics import median
 
+from . import claude
 from .budget import METER
+from .claude import MODEL, unknown_numbers  # noqa: F401 - the harness's rules, read here by the tests
 from .storage import Store
 from .weather import degree_days
 
 log = logging.getLogger(__name__)
 
-MODEL = "claude-opus-5-5"
-# Public list prices, USD per million tokens (input, output), checked 2026-10. Cache reads
-# cost 0.1x the input price, cache writes 1.25x. A model the server fell back to is priced
-# with its own row (longest matching prefix), an unknown one with MODEL's.
-PRICES_USD = {
-    "claude-opus-5-5": (4.0, 20.0),
-    "claude-opus-5": (5.0, 25.0),
-    "claude-opus-4-8": (5.0, 25.0),
-    "claude-sonnet-5-5": (2.0, 10.0),
-    "claude-fable-5-1": (10.0, 50.0),
-}
-EUR_PER_USD = 0.87  # indicative rate for the cost shown in euros
 TARIFFS_DIR = Path(__file__).resolve().parent.parent / "web" / "public" / "tarifs"
 OFFER_FILES = {"edf-trv-hphc": "Option_HPHC.csv", "edf-trv-base": "Option_Base.csv"}
 MONTHS = [
@@ -513,117 +505,32 @@ def compute_facts(store: Store, month: str) -> dict:
     return facts
 
 
-_NUM = re.compile(r"(?<![\w.])[-−]?\d[\d\s  ]*(?:[.,]\d+)?")
-
-
-def _numbers(text: str) -> list[float]:
-    out = []
-    for m in _NUM.finditer(text):
-        raw = m.group(0).replace("−", "-").replace(" ", "").replace(" ", "").replace(" ", "").replace(",", ".")
-        try:
-            out.append(float(raw))
-        except ValueError:
-            continue
-    return out
-
-
-def unknown_numbers(markdown: str, facts: dict) -> list[float]:
-    """Numbers in the text that are not (a rounding of) a number in the facts."""
-    allowed: set[float] = set()
-
-    def walk(o: object) -> None:
-        if isinstance(o, bool):
-            return
-        if isinstance(o, int | float):
-            for v in (o, abs(o)):
-                allowed.update({round(v, 2), round(v, 1), float(round(v))})
-        elif isinstance(o, dict):
-            for k, v in o.items():
-                walk(v)
-                walk(_numbers(str(k)))
-        elif isinstance(o, list):
-            for v in o:
-                walk(v)
-        elif isinstance(o, str):
-            walk(_numbers(o))
-
-    walk(facts)
-    # Calendar words and small counts ("2 conseils", "18 °C" base) are fine.
-    allowed.update({float(n) for n in range(0, 32)} | {18.0})
-    return [n for n in _numbers(markdown) if round(n, 2) not in allowed and round(abs(n), 2) not in allowed]
-
-
-# ------------------------------------------------------------------ usage and cost (S-5.8)
-def _price_of(model: str) -> tuple[float, float]:
-    keys = [k for k in PRICES_USD if model.startswith(k)]
-    return PRICES_USD[max(keys, key=len)] if keys else PRICES_USD[MODEL]
-
-
-def _add_usage(acc: dict, response: object) -> None:
-    usage = getattr(response, "usage", None)
-    acc["requests"] += 1
-    if usage is None:
-        return
-    model = getattr(response, "model", None) or MODEL
-    if model not in acc["served_by"]:
-        acc["served_by"].append(model)
-    n = {
-        k: int(getattr(usage, k, 0) or 0)
-        for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-    }
-    for k, v in n.items():
-        acc[k] += v
-    pin, pout = _price_of(model)
-    acc["cost_usd"] += (
-        n["input_tokens"] * pin
-        + n["cache_read_input_tokens"] * pin * 0.1
-        + n["cache_creation_input_tokens"] * pin * 1.25
-        + n["output_tokens"] * pout
-    ) / 1e6
-
-
-def _client():
-    import anthropic
-
-    return anthropic.Anthropic()
-
-
-# ------------------------------------------------------------------ the key itself (#716)
-def key_refused(err: BaseException) -> bool:
-    """True when Anthropic refuses the key itself, so that the owner has to act: 401 (key revoked or
-    invalid), 403 (key without permission), 402 or an error typed `billing_error` (no credit left).
-    A rate limit (429), a server error (5xx), a timeout or a network error is transient: False, and
-    no renewal alert. Reads the status and the error type only, never the message."""
-    import anthropic
-
-    if isinstance(err, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
-        return True
-    if not isinstance(err, anthropic.APIStatusError):
-        return False
-    if err.status_code == 402:
-        return True
-    error = err.body.get("error") if isinstance(err.body, dict) else None
-    return isinstance(error, dict) and error.get("type") == "billing_error"
-
-
-def check_key(client=None) -> None:
-    """#716: free check of the key, for the nights no analysis is written. `models.retrieve`
-    generates nothing and is not billed; it also fails when MODEL no longer exists. Counted in the
-    call meter. Raises what the SDK raises."""
-    client = client or _client()
-    with METER.call("ia"):
-        client.models.retrieve(MODEL)
+# ------------------------------------------------------------------ the call, through the harness (#728)
+ANALYSE = claude.declare(
+    claude.IAFunction(
+        name="analyse",
+        module=__name__,
+        document="insights",
+        system=SYSTEM,
+        intro="Données du mois (JSON) :\n",
+        rewrite="Ces nombres ne figurent pas dans les données : {bad}. Réécris le bilan en "
+        "n'utilisant que les chiffres fournis.",
+        max_tokens=16000,
+        effort="medium",
+        labels=(BEDROOMS_ALIAS,),
+    )
+)
 
 
 def nightly(store: Store, client=None, today: date | None = None) -> str:
     """#716: the AI step of a collection. The analysis of the last month when it is due, else a free
     check of the key, so that a refused key is known the next night, not at the next month. Returns
-    the line of the summary (no value); raises what the SDK raises (see `key_refused`)."""
-    client = client or _client()
-    before = METER.calls.get("ia", 0)
+    the line of the summary (no value); raises what the SDK raises (see `claude.key_refused`)."""
+    client = client or claude.client()
+    before = METER.calls.get(claude.SOURCE, 0)
     written = generate(store, today=today, client=client)
-    if METER.calls.get("ia", 0) == before:  # no request tonight: nothing said whether the key works
-        check_key(client)
+    if METER.calls.get(claude.SOURCE, 0) == before:  # no request tonight: nothing said whether the key works
+        claude.check_key(client)
     return "clé valide, analyse du mois rédigée" if written else "clé valide"
 
 
@@ -645,73 +552,22 @@ def generate(store: Store, today: date | None = None, force: bool = False, clien
     names = {a: rooms[rid] for rid, a in room_alias.items()} | {
         a: modules[k].get("name", "") for k, a in module_alias.items()
     }
-
-    client = client or _client()
-    messages = [
-        {"role": "user", "content": "Données du mois (JSON) :\n" + json.dumps(facts, ensure_ascii=False, indent=1)}
-    ]
-    usage: dict = {
-        "requests": 0,
-        "input_tokens": 0,
-        "output_tokens": 0,
-        "cache_read_input_tokens": 0,
-        "cache_creation_input_tokens": 0,
-        "cost_usd": 0.0,
-        "served_by": [],
-    }
-    text = ""
-    for attempt in range(2):
-        with METER.call("ia"):  # #716: counted and capped like every other source
-            response = client.beta.messages.create(
-                model=MODEL,
-                max_tokens=16000,
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-                output_config={"effort": "medium"},
-                system=SYSTEM,
-                messages=messages,
-            )
-        _add_usage(usage, response)
-        if response.stop_reason == "refusal":
-            category = getattr(getattr(response, "stop_details", None), "category", None)
-            log.warning("Analyse IA refusée par le modèle (catégorie %s)", category)
-            return False
-        text = "".join(b.text for b in response.content if b.type == "text").strip()
-        bad = unknown_numbers(text, facts)
-        if not bad:
-            break
-        # Count only: the numbers come from the generated text (public log).
-        log.warning("%d nombre(s) du texte absent(s) des données", len(bad))
-        if attempt == 0:
-            messages += [
-                {"role": "assistant", "content": response.content},
-                {
-                    "role": "user",
-                    "content": f"Ces nombres ne figurent pas dans les données : {bad}. Réécris le bilan en "
-                    "n'utilisant que les chiffres fournis.",
-                },
-            ]
-    verified = not unknown_numbers(text, facts)  # on the text as received, before names are restored
-    usage["cost_usd"] = round(usage["cost_usd"], 4)
-    usage["cost_eur"] = round(usage["cost_usd"] * EUR_PER_USD, 4)
-    usage["eur_per_usd"] = EUR_PER_USD
-    store.replace(
-        "insights",
-        {
-            "period": last_month,
-            "generated": datetime.now(UTC).isoformat(timespec="seconds"),
-            "model": MODEL,
-            "markdown": restore_names(text, names),
-            "verified": verified,
-            "facts": facts,
-            "pseudonyms": names,
-            "usage": usage,
-        },
+    answer = claude.ask(ANALYSE, store, facts, client)
+    if answer.refused:
+        return False
+    claude.store_answer(
+        store,
+        ANALYSE,
+        answer,
+        period=last_month,
+        markdown=restore_names(answer.text, names),
+        facts=facts,
+        pseudonyms=names,
     )
     log.info(
         "Analyse IA rédigée pour %s (%d requête(s), %d jetons)",
         last_month,
-        usage["requests"],
-        usage["input_tokens"] + usage["output_tokens"],
+        answer.usage["requests"],
+        answer.usage["input_tokens"] + answer.usage["output_tokens"],
     )
     return True

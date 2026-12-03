@@ -86,3 +86,8 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert sorted(s.doc("meross")["plugs"]) == ["m0", "m1", "m2"] and "m2" not in daily
     assert today.isoformat() not in daily["m0"] and len(daily["m0"]) == 60
     assert (today - timedelta(days=11)).isoformat() not in daily["m1"] and all(v > 0 for v in daily["m1"].values())
+    # #729: the AI held by the breaker (a burst of checks), the ledger kept; only this fixture has one
+    budget = meta["ia-bloquee"]["ia_budget"]
+    assert budget["breaker"]["reason"] == "rafale-heure" and budget["alerts"]
+    assert sum(m["cost_usd"] for m in budget["months"].values()) == 0.42
+    assert not any("ia_budget" in m for n, m in meta.items() if n != "ia-bloquee")

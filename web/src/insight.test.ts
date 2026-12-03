@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstSentence, loadVotes, pseudonymLegend, saveVote, usageLine, usefulRate } from './insight';
+import { firstSentence, iaBudgetLine, iaBudgetState, loadVotes, pseudonymLegend, saveVote, usageLine, usefulRate } from './insight';
 
 describe('firstSentence (#314: the row of the monthly analysis in Outils)', () => {
   it('skips the title and the markdown marks', () => {
@@ -63,5 +63,34 @@ describe('S-5.7 pseudonym legend', () => {
       ['Pièce AA', 'Cave'],
       ['Capteur A', 'Chambre'],
     ]);
+  });
+});
+
+describe('#729 budget of the calls to Claude (meta.ia_budget)', () => {
+  const now = new Date(Date.UTC(2026, 11, 3, 4, 30));
+  const ledger = {
+    months: { '2026-11': { calls: 30, cost_usd: 1.9 }, '2026-12': { calls: 4, cost_usd: 0.4234 } },
+    days: { '2026-12-02': { calls: 9 }, '2026-12-03': { calls: 3 } },
+    limits: { day_calls: 20, month_usd: 2 },
+    alerts: [],
+  };
+  it('says the spending of the current month (UTC) against its cap, and the calls of the day', () => {
+    const s = iaBudgetState(ledger, now)!;
+    expect(s).toEqual({ spent: 0.4234, cap: 2, callsToday: 3, capToday: 20, breaker: false, alerts: [] });
+    expect(iaBudgetLine(s)).toBe(
+      'dépense estimée du mois 0,42 $ sur 2,00 $ (IA_BUDGET_MOIS_USD) · 3 appels aujourd’hui sur 20 (IA_MAX_APPELS_JOUR) · disjoncteur armé',
+    );
+  });
+  it('a new month starts at zero, and the breaker and its alert lines are said', () => {
+    const tripped = { ...ledger, breaker: { since: '2026-12-31T23:00:00+00:00', reason: 'rafale-heure' }, alerts: ['IA coupée par le disjoncteur…', 7] };
+    const s = iaBudgetState(tripped, new Date(Date.UTC(2027, 0, 1)))!;
+    expect([s.spent, s.callsToday, s.breaker, s.alerts]).toEqual([0, 0, true, ['IA coupée par le disjoncteur…']]);
+    expect(iaBudgetLine(s)).toContain('disjoncteur coupé');
+  });
+  it('nothing kept by the collection: nothing said; caps unknown: not invented', () => {
+    expect(iaBudgetState(undefined, now)).toBeNull();
+    expect(iaBudgetState([1, 2], now)).toBeNull();
+    const s = iaBudgetState({ months: { '2026-12': { cost_usd: -3 } }, limits: { month_usd: 'deux' } }, now)!;
+    expect(iaBudgetLine(s)).toBe('dépense estimée du mois 0,00 $ · 0 appel aujourd’hui · disjoncteur armé');
   });
 });
