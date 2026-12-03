@@ -1170,8 +1170,15 @@ export function scatterChart(el: HTMLElement, opts: { series: ScatterSeries[]; x
   );
 }
 
-export function calendarChart(el: HTMLElement, opts: { year: number; data: [string, number][]; max: number; marks?: string[]; markLabel?: string }) {
+export function calendarChart(el: HTMLElement, opts: { year: number; data: [string, number][]; max: number; marks?: string[]; markLabel?: string; onDay?: (day: string) => void }) {
   const chart = instance(el);
+  // #771: a day touched opens it (« Ma journée »); the same page is also reached by a link under the chart
+  chart.off('click');
+  // the handle gives the index of the cell touched: the day is read back from the data drawn
+  if (opts.onDay) chart.on('click', (p) => {
+    const day = (p as { seriesIndex?: number }).seriesIndex === 0 ? opts.data[p.dataIndex]?.[0] : undefined;
+    if (day) opts.onDay!(day);
+  });
   const muted = cssVar('--text-muted');
   // #305: total, mean and the day that used the most
   label(el, 'Calendrier', daysSummary(opts.data, (d) => dayLong(d)));

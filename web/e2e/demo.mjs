@@ -863,6 +863,72 @@ try {
     await ctx.close();
   }
 
+  // #747 (WCAG 1.4.4): text at 200 %, in the widest font (DejaVu Sans, A6), the five labels of the
+  // tab bar are painted (not only the current one), none sticks out of the screen or covers
+  // another, and the bar, taller, still leaves the end of the page above it.
+  for (const width of [360, 390]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 780 }, deviceScaleFactor: 1, hasTouch: true });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`${width}-200 onglets: ${e.message}`));
+    await openDemo(page);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
+    for (const view of ['accueil', 'historique', 'outils']) {
+      progress(`${width} px, texte 200 % : barre d’onglets sur ${view}`);
+      await go(page, view);
+      let out = [];
+      // the final state, not a photo taken while the layout settles (AGENTS.md § 4)
+      for (let i = 0; i < 20; i++) {
+        await nextFrame(page);
+        out = await page.evaluate(() => {
+          const found = [];
+          const tabs = [...document.querySelectorAll('.tabs a')];
+          if (tabs.length !== 5) found.push(`${tabs.length} onglets au lieu de 5`);
+          const boxes = tabs.map((a) => a.getBoundingClientRect());
+          tabs.forEach((a, i) => {
+            const label = a.getAttribute('aria-label');
+            const span = a.querySelector('span');
+            const r = boxes[i];
+            if (r.left < -0.5 || r.right > window.innerWidth + 0.5 || r.bottom > window.innerHeight + 0.5) found.push(`« ${label} » sort de l’écran`);
+            // painted: each line of the label is the topmost thing at its centre (innerText alone
+            // would not do: it gives the textContent of an element that is not rendered)
+            const range = document.createRange();
+            if (span) range.selectNodeContents(span);
+            const lines = span ? [...range.getClientRects()].filter((q) => q.width > 0 && q.height > 0) : [];
+            if (!lines.length) return found.push(`« ${label} » sans libellé (icône seule)`);
+            if (span.scrollWidth > span.clientWidth + 1) found.push(`« ${label} » déborde de son onglet`);
+            for (const q of lines) {
+              const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+              if (!hit || !span.contains(hit)) found.push(`« ${label} » n’est pas peint (${hit ? hit.tagName.toLowerCase() + (hit.className ? '.' + hit.className : '') : 'rien'} par-dessus)`);
+            }
+            for (let j = 0; j < i; j++) {
+              const o = boxes[j];
+              if (r.left < o.right - 0.5 && o.left < r.right - 0.5 && r.top < o.bottom - 0.5 && o.top < r.bottom - 0.5) found.push(`« ${label} » recouvre « ${tabs[j].getAttribute('aria-label')} »`);
+            }
+          });
+          return found;
+        });
+        if (!out.length) break;
+      }
+      check(!out.length, `${width} px, texte 200 %/${view} : barre d’onglets → ${[...new Set(out)].slice(0, 5).join(', ')}`);
+      // the end of the page scrolls above the bar: its last painted line is not under it
+      const hidden = await page.evaluate(async () => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const bar = document.querySelector('.tabs').getBoundingClientRect();
+        const view = document.getElementById('view');
+        let last = null;
+        for (const el of view.querySelectorAll('*')) {
+          const r = el.getBoundingClientRect();
+          if (r.height && r.width && getComputedStyle(el).visibility !== 'hidden' && (!last || r.bottom > last.bottom)) last = r;
+        }
+        return last && last.bottom > bar.top + 0.5 ? `${Math.round(last.bottom - bar.top)} px du bas de la page sous la barre (${Math.round(bar.height)} px de haut)` : '';
+      });
+      check(!hidden, `${width} px, texte 200 %/${view} : ${hidden}`);
+    }
+    await page.screenshot({ path: `${OUT}/${SHOT}mobile${width}-texte200-onglets.png` });
+    await ctx.close();
+  }
+
   // S-7.7: high contrast (axe checks the enhanced 7:1 ratio) and forced colours, light and dark.
   for (const [name, opts] of [
     ['contraste-clair', { viewport: { width: 1280, height: 900 }, contrast: 'more' }],
