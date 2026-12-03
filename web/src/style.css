@@ -1474,6 +1474,18 @@ fieldset.prices legend {
 .insight .md strong {
   color: var(--text);
 }
+/* #720: « Pourquoi ce jour-là ? » under « Le jour signalé » */
+.day-note-inline {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+}
+.day-note-inline h3 {
+  margin: 0;
+  font-size: var(--font-md);
+}
 .report-title {
   font-size: var(--font-xl);
   margin: 8px 0 14px;

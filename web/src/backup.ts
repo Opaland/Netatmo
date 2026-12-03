@@ -15,7 +15,7 @@ export interface Bundle {
 }
 
 // #701: has_meross is written by the collector when meross.enc.json holds days (the app reads it in #702).
-type BackupMeta = Meta & { station_hourly_years?: number[]; linky_curve_years?: number[]; has_meross?: boolean };
+type BackupMeta = Meta & { station_hourly_years?: number[]; linky_curve_years?: number[]; has_meross?: boolean; has_day_notes?: boolean };
 
 /** Every encrypted document the meta knows about. The Netatmo refresh token is left out on purpose. */
 export function backupNames(meta: BackupMeta): string[] {
@@ -31,6 +31,7 @@ export function backupNames(meta: BackupMeta): string[] {
     'devices',
     ...(meta.has_roomstate ? ['roomstate'] : []),
     ...(meta.has_meross ? ['meross'] : []), // #701: the Meross plugs, only once the collection wrote some
+    ...(meta.has_day_notes ? ['daynotes'] : []), // #720: the unusual days explained by the AI
     ...((meta.room30_years ?? []).length ? ['room30'] : []), // S-1.26: progress of the 30-min history
     ...years(meta.years, ''),
     ...years(meta.hourly_years, '.hourly'),

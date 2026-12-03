@@ -14,7 +14,7 @@ web/src/unusual-days.test.ts, AGENTS.md §5).
 absence, the collector writes its date — and nothing else — to UNUSUAL_FILE; the workflow
 (collect.yml, « Alerte jour inhabituel ») opens or comments the issue « ⚠️ Jour inhabituel » with a
 link to the app, which shows the room and the gap. #720 (the explanation written by Claude) uses the
-same trigger: `unusual_day`.
+same trigger: `unusual_day`, and `room_gaps` (the app's `roomGaps`) for the rooms of that day.
 """
 
 from __future__ import annotations
@@ -59,6 +59,23 @@ def heating_by_day(daily: dict[str, dict[str, float]], categories: dict[str, str
     return out
 
 
+def linear_fit(points: list[tuple[float, float]]) -> tuple[float, float] | None:
+    """(slope, intercept) of the least squares line, None under MIN_POINTS points or when every x is the
+    same (web/src/analysis.ts linearFit)."""
+    n = len(points)
+    if n < MIN_POINTS:
+        return None
+    sx = sum(p[0] for p in points)
+    sy = sum(p[1] for p in points)
+    sxx = sum(p[0] * p[0] for p in points)
+    sxy = sum(p[0] * p[1] for p in points)
+    den = n * sxx - sx * sx
+    if den == 0:
+        return None
+    slope = (n * sxy - sx * sy) / den
+    return slope, (sy - slope * sx) / n
+
+
 def anomalies(heat: dict[str, float], weather: dict, exclude: set[str] | frozenset[str] = frozenset()) -> list[dict]:
     """Unusual days of every season, newest first: {day, kwh, expected, z} (web/src/analysis.ts anomalies).
     `weather`: day → [min, max, mean] outdoor; `exclude`: days not judged (`not_judged`)."""
@@ -69,24 +86,44 @@ def anomalies(heat: dict[str, float], weather: dict, exclude: set[str] | frozens
     out = []
     for pts in seasons.values():
         heating = [p for p in pts if p[0] < HEATING_MAX_T and p[1] > HEATING_MIN_KWH]
+        fit = linear_fit([(t, k) for t, k, _ in heating])
+        if fit is None:
+            continue
+        slope, intercept = fit
         n = len(heating)
-        if n < MIN_POINTS:
-            continue
-        sx = sum(p[0] for p in heating)
-        sy = sum(p[1] for p in heating)
-        sxx = sum(p[0] * p[0] for p in heating)
-        sxy = sum(p[0] * p[1] for p in heating)
-        den = n * sxx - sx * sx
-        if den == 0:
-            continue
-        slope = (n * sxy - sx * sy) / den
-        intercept = (sy - slope * sx) / n
         res = [k - (slope * t + intercept) for t, k, _ in heating]
         sigma = math.sqrt(sum(r * r for r in res) / max(1, n - 2))
         for (t, k, d), r in zip(heating, res, strict=True):
             if abs(r) > UNUSUAL_SIGMAS * sigma and abs(r) > UNUSUAL_MIN_KWH:
                 out.append({"day": d, "kwh": k, "expected": slope * t + intercept, "z": r / sigma})
     return sorted(out, key=lambda a: a["day"], reverse=True)
+
+
+def room_gaps(
+    daily: dict[str, dict[str, float]],
+    categories: dict[str, str],
+    weather: dict,
+    day: str,
+    exclude: set[str] | frozenset[str] = frozenset(),
+) -> list[dict]:
+    """#720: each heating room on `day` against its own signature of the season, furthest first:
+    {room, kwh, expected} (web/src/analysis.ts roomGaps, the « Le jour signalé » block of #725). Held to
+    the same cases as the app (`room_gaps` of web/src/__fixtures__/unusual-days.json)."""
+    if day not in weather:
+        return []
+    t0, season = weather[day][2], season_of(day)
+    out = []
+    for rid, days in daily.items():
+        if categories.get(rid, "heating") != "heating":
+            continue
+        kept = [d for d in days if d not in exclude and season_of(d) == season and d in weather]
+        pts = [(weather[d][2], days[d] / 1000) for d in kept]
+        fit = linear_fit([(t, k) for t, k in pts if t < HEATING_MAX_T and k > HEATING_MIN_KWH])
+        if fit is None:
+            continue
+        on_day = days[day] / 1000 if day in kept else 0.0
+        out.append({"room": rid, "kwh": on_day, "expected": max(0.0, fit[0] * t0 + fit[1])})
+    return sorted(out, key=lambda g: -abs(g["kwh"] - g["expected"]))
 
 
 def _hour_add(hour: str, n: int) -> str:
@@ -164,15 +201,27 @@ def _categories(store: Store) -> dict[str, str]:
     return {r["id"]: r.get("category", "heating") for r in store.meta.get("rooms", [])}
 
 
-def store_anomalies(store: Store) -> list[dict]:
-    """`anomalies` on the archive, as the app's « Jours inhabituels » computes them."""
+def _judged(store: Store) -> tuple[dict, dict[str, str], dict, set[str]]:
+    """(daily, categories, outdoor weather, days not judged) of the archive."""
     weather = store.doc("weather").get("outdoor", {})
-    if not weather:
-        return []
     daily, cats = store.daily(), _categories(store)
     last = store.last_day() or "0000-01-01"
     out = not_judged(daily, cats, store.section("estimated"), store.doc("devices").get("gateway"), last)
+    return daily, cats, weather, out
+
+
+def store_anomalies(store: Store) -> list[dict]:
+    """`anomalies` on the archive, as the app's « Jours inhabituels » computes them."""
+    if not store.doc("weather").get("outdoor"):
+        return []
+    daily, cats, weather, out = _judged(store)
     return anomalies(heating_by_day(daily, cats), weather, out)
+
+
+def store_room_gaps(store: Store, day: str) -> list[dict]:
+    """#720: `room_gaps` on the archive, as « Le jour signalé » computes them (#725)."""
+    daily, cats, weather, out = _judged(store)
+    return room_gaps(daily, cats, weather, day, out)
 
 
 def unusual_day(store: Store, day: str) -> dict | None:
