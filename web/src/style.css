@@ -1154,8 +1154,15 @@ th {
    text 200 % (the cost under the energy, in the same cell). */
 .day-table td:first-child {
   white-space: normal;
-  hyphens: auto; /* « Réfrigérateur » at 360 px and text 200 %: cut with a hyphen, never off screen */
-  hyphenate-limit-chars: 10 4 4; /* « radiateur » goes whole to the next line */
+  overflow-wrap: anywhere; /* a name made of data without a space (« Compteur_à_pinces_… », #372): it breaks somewhere */
+}
+/* large text in a narrow view (the rule of the names in a list, above): « Réfrigérateur » at 360 px
+   and text 200 % is cut with a hyphen; « radiateur » goes whole to the next line */
+@container (max-width: 17.5rem) {
+  .day-table td:first-child {
+    hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
+  }
 }
 .day-table td:first-child small {
   display: block;
