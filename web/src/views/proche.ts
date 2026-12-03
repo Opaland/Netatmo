@@ -200,7 +200,8 @@ export function renderAide(view: HTMLElement) {
     <p>La phrase de passe se donne de vive voix, jamais par message.</p></section>
   <section class="card"><h2>Lire les chiffres</h2>
     <p>Les montants sont arrondis à l'euro. Ils comparent toujours aux mêmes jours de l'an dernier.</p>
-    <p><a href="#bienvenue">Revoir la présentation de l'appli</a></p></section>
+    <p><a href="#bienvenue">Revoir la présentation de l'appli</a></p>
+    <p><a href="#parametres-aide">Aide et lexique : tous les mots expliqués</a></p></section>
   ${state.simple ? `<section class="card"><h2>Voir toute l'appli</h2><p>La vue simple montre l'essentiel. Pour tous les détails :</p>${simpleExit()}</section>` : ''}`;
 }
 

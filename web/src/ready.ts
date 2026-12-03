@@ -43,6 +43,7 @@ export class Pending {
 }
 
 let waiting: (() => void)[] = [];
+const finishing: ((view: HTMLElement) => void)[] = [];
 const mark = (on: boolean) => {
   if (on) {
     const fns = waiting;
@@ -50,8 +51,13 @@ const mark = (on: boolean) => {
     for (const fn of fns) fn();
   }
   if (typeof document === 'undefined') return;
-  document.getElementById('view')?.toggleAttribute('data-ready', on);
+  const view = document.getElementById('view');
+  if (on && view) for (const fn of finishing) fn(view);
+  view?.toggleAttribute('data-ready', on);
 };
+
+/** #748: `fn` runs on the whole view each time it is drawn and settled, before it is marked ready (the lexicon). */
+export const whenSettled = (fn: (view: HTMLElement) => void) => void finishing.push(fn);
 
 /** #353: run `fn` once the view is ready (its lazy cards drawn), e.g. to give the focus back. */
 export const onceReady = (fn: () => void) => void waiting.push(fn);

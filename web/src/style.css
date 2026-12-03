@@ -1693,6 +1693,21 @@ fieldset.secrets input,
   display: grid;
   gap: 10px;
 }
+/* #748: ⚙ Aide et lexique, every term with its definition */
+.lexicon {
+  margin: 8px 0 0;
+  display: grid;
+  gap: 12px;
+}
+.lexicon dt {
+  font-weight: 600;
+}
+.lexicon dfn {
+  font-style: normal;
+}
+.lexicon dd {
+  margin: 2px 0 0;
+}
 .glossary .term {
   min-height: 44px;
   text-align: left;

@@ -51,7 +51,7 @@ export function pressureCard(st: Station | null, d: Pick<Dataset, 'weather'>, la
     ${table(head, rows)}
     ${howDetails(
       'Comment c’est mesuré',
-      `<p class="hint muted">Pression moyenne du jour, ramenée au niveau de la mer ; « stable » à moins de ${STABLE_HPA} hPa d’écart avec la veille.${
+      `<p class="hint muted">Pression moyenne du jour, ramenée au niveau de la mer ; « stable » à moins de ${STABLE_HPA} hPa d’écart avec le jour précédent.${
         s.hasNoise
           ? ` Bruit : seulement le nombre d’heures par jour où le bruit moyen du séjour dépasse ${NOISY_DB} dB (conversation animée, télévision forte), jamais l’heure ; activé par le foyer (variable STATION_NOISE).`
           : ''

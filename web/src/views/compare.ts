@@ -551,7 +551,8 @@ function powerControl(): string {
         <option value="" ${state.simKva === null ? 'selected' : ''}>celle de mon contrat</option>
         ${[6, 9, 12, 15, 18].map((k) => `<option value="${k}" ${state.simKva === k ? 'selected' : ''}>simuler ${k} kVA</option>`).join('')}
       </select></label>
-    </div>`;
+    </div>
+    <p class="hint muted">La puissance de l'abonnement se compte en ${term('kva')}.</p>`;
 }
 
 function comparatorCard() {
