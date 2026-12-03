@@ -135,12 +135,12 @@ function sourceBlock(s: SourceQuality): string {
   const shown = s.gaps.slice(0, 8);
   const more = s.gaps.length - shown.length;
   return `<details class="source-quality" data-source="${s.id}" data-level="${v.level}">
-    <summary><span class="swatch" aria-hidden="true"></span><span class="sq-text"><strong>${esc(s.label)}</strong> <span class="sq-verdict">${esc(v.text)}</span></span><b class="sq-pct">${pct(v.overall)}</b></summary>
+    <summary><span class="swatch dot" aria-hidden="true"></span><span class="sq-text"><strong>${esc(s.label)}</strong> <span class="sq-verdict">${esc(v.text)}</span></span><b class="sq-pct">${pct(v.overall)}</b></summary>
     ${list(
       [...s.years].reverse().map((y) => {
         const c = covered(y);
         const parts = [`${y.full} complets`, y.estimated ? `${y.estimated} estimés` : '', y.partial ? `${y.partial} partiels` : '', y.missing ? `${y.missing} manquants` : ''].filter(Boolean);
-        return { title: String(y.year), sub: `${parts.join(', ')} sur ${y.expected} jours`, value: pct(c), share: (c ?? 0) * 100, color: LEVEL_TOKEN[coverLevel(c)] };
+        return { title: String(y.year), sub: `${parts.join(', ')} sur ${y.expected} jours`, value: pct(c), share: (c ?? 0) * 100, color: LEVEL_TOKEN[coverLevel(c)], state: true };
       }),
       `${s.label} : jours couverts par année`,
     )}

@@ -244,7 +244,7 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
   const water = byCost(rows.filter((x) => x.room.category === 'water_heater')).map((x) => {
     const s = offPeakShare(x.room.id, from, to);
     const sub = s === undefined ? 'heures creuses, heures de chauffe' : `${nf0.format(s * 100)} % en heures creuses`;
-    return `<li><a class="row" href="#chauffe-eau"><span class="swatch" style="background:var(--usage-water)" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}</span><span class="s">${esc(sub)}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
+    return `<li><a class="row" href="#chauffe-eau"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}</span><span class="s">${esc(sub)}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
   });
   view.innerHTML = html(`<h1 class="page-title" id="page-title" tabindex="-1">Pièces</h1>
   ${periodBar(seg('pieces', r.period, HOME_PERIODS, 'Période'), `${scopeTitle(r)} · coût, température et confort sur la période, trié par coût · froid : moyenne du jour sous ${fmtTemp(thr)}`)}
@@ -364,7 +364,7 @@ export function renderPiece(view: HTMLElement, id: string) {
     parts.push(coldCard(m, setpoints, ids, group, rs, r30, r, thr, days));
   }
   if (!state.simple) {
-    parts.push(consoCard(room.category, mine, r));
+    parts.push(consoCard(room, mine, r));
     if (heating) parts.push(airCard(id, room.name, r));
     if (heating) parts.push(radiatorCard(id, ids, rs, r));
   }
@@ -378,7 +378,7 @@ export function renderPiece(view: HTMLElement, id: string) {
   const tempEl = document.getElementById('piece-temp-chart');
   if (tempEl) drawTemp(tempEl, room.name, m, setpoints, days, thr);
   const consoEl = document.getElementById('room-detail');
-  if (consoEl) drawConso(consoEl, room.category, mine, r);
+  if (consoEl) drawConso(consoEl, room.id, mine, r);
   if (document.getElementById('piece-surface')) {
     void lazyCard(
       () => import('./works'),
@@ -657,7 +657,8 @@ function coldCard(
 }
 
 // ------------------------------------------------------------------ consumption and cost (#388: over the period)
-function consoCard(cat: string, mine: DayRecord[], r: HomeRange): string {
+function consoCard(room: { id: string; name: string; category: string }, mine: DayRecord[], r: HomeRange): string {
+  const cat = room.category;
   const kwh = total(mine, r.from, r.to);
   const eur = costOf(mine, r.from, r.to);
   const before = total(mine, minusYears(r.from), minusYears(r.to));
@@ -673,15 +674,16 @@ function consoCard(cat: string, mine: DayRecord[], r: HomeRange): string {
     .filter(([, n]) => n)
     .map(([y, n]) => `${y} : ${missingText(n)}`);
   const doubtHtml = doubt.length ? ` <small class="muted">(${esc(doubt.join(' · '))})</small>` : '';
+  // #731 (D114): the square of the room, the colour of its bars below, of its row in Pièces and on Accueil
   return `<section class="card" id="piece-conso">
     <div class="card-head"><h2>Consommation et coût</h2></div>
     ${countedNote(`${esc(scopeTitle(r))} ; le graphique : kWh par mois, ${esc(r.period === 'month' ? 'les 12 derniers mois' : 'les mois de la période')}, comparés aux mêmes mois un an plus tôt`)}
-    <p><b>${amount(kwh, eur)}</b>${before > 0 ? `, contre ${amount(before, eurBefore)} un an plus tôt aux mêmes dates` : ''}${doubtHtml}.</p>
+    <p><span class="swatch" data-room-swatch style="background:${esc(roomColor(room.id))}" aria-hidden="true"></span><b>${amount(kwh, eur)}</b>${before > 0 ? `, contre ${amount(before, eurBefore)} un an plus tôt aux mêmes dates` : ''}${doubtHtml}.</p>
     <div class="chart" id="room-detail" role="img" aria-label="${esc(cat === 'water_heater' ? 'Chauffe-eau' : 'Chauffage de la pièce')}, kWh par mois"></div>
   </section>`;
 }
 
-function drawConso(el: HTMLElement, cat: string, mine: DayRecord[], r: HomeRange) {
+function drawConso(el: HTMLElement, id: string, mine: DayRecord[], r: HomeRange) {
   // the months of the period (the month in its 12 months of context, as on Accueil)
   const keys = bucketKeys(r.chartFrom, r.chartTo, 'month');
   const last = r.to;
@@ -697,7 +699,7 @@ function drawConso(el: HTMLElement, cat: string, mine: DayRecord[], r: HomeRange
     series: [
       {
         name: 'Période',
-        color: cssVar(cat === 'water_heater' ? '--usage-water' : '--usage-heating'),
+        color: roomColor(id), // #731 (D114): the colour of the room, as in Pièces and on Accueil
         data: keys.map(val),
         raw: keys.map((k) => per.get(k) ?? null),
         notes: marks.map((x) => x.note),
