@@ -1,5 +1,5 @@
 {
- "_": "#725: one rule for the unusual days, the app (web/src/analysis.ts anomalies, web/src/checks.ts notJudged, web/src/away.ts homeAwayHours) and the collector (collector/unusual.py). Fictitious data. Each case: rooms of the meta, daily Wh per room, outdoor [min, max, mean], estimated room days, the gateway of devices.enc.json; expected: the days not judged and the unusual days (z = residual / sigma), numbers rounded to 1e-6. Rebuilt by hand only when the rule changes on purpose.",
+ "_": "#725: one rule for the unusual days, the app (web/src/analysis.ts anomalies, web/src/checks.ts notJudged, web/src/away.ts homeAwayHours) and the collector (collector/unusual.py). Fictitious data. Each case: rooms of the meta, daily Wh per room, outdoor [min, max, mean], estimated room days, the gateway of devices.enc.json; expected: the days not judged, the unusual days (z = residual / sigma) and, #720, the rooms of some days against their own signature (`room_gaps`: roomGaps, collector/unusual.py room_gaps), numbers rounded to 1e-6. Rebuilt by hand only when the rule changes on purpose.",
  "cases": [
   {
    "name": "deux saisons, pièces de chaque sorte, jours écartés",
@@ -921,7 +921,78 @@
      "expected": 16.042797,
      "z": 3.413007
     }
-   ]
+   ],
+   "room_gaps": {
+    "2025-12-22": [
+     {
+      "room": "r-inconnue",
+      "kwh": 14,
+      "expected": 0.50291
+     },
+     {
+      "room": "r-salon",
+      "kwh": 9.551,
+      "expected": 9.294938
+     },
+     {
+      "room": "r-chambre",
+      "kwh": 4.845,
+      "expected": 5.025908
+     }
+    ],
+    "2025-12-10": [
+     {
+      "room": "r-salon",
+      "kwh": 0,
+      "expected": 12.95949
+     },
+     {
+      "room": "r-chambre",
+      "kwh": 0,
+      "expected": 6.906342
+     },
+     {
+      "room": "r-inconnue",
+      "kwh": 0.3,
+      "expected": 0.518154
+     }
+    ],
+    "2025-11-20": [
+     {
+      "room": "r-salon",
+      "kwh": 21.812,
+      "expected": 10.355729
+     },
+     {
+      "room": "r-inconnue",
+      "kwh": 0.3,
+      "expected": 0.507323
+     },
+     {
+      "room": "r-chambre",
+      "kwh": 5.504,
+      "expected": 5.570244
+     }
+    ],
+    "2025-12-05": [
+     {
+      "room": "r-salon",
+      "kwh": 0,
+      "expected": 7.751969
+     },
+     {
+      "room": "r-chambre",
+      "kwh": 0,
+      "expected": 4.234146
+     },
+     {
+      "room": "r-inconnue",
+      "kwh": 0,
+      "expected": 0.496492
+     }
+    ],
+    "2030-01-01": []
+   }
   },
   {
    "name": "moins de dix jours de chauffe",
@@ -994,7 +1065,11 @@
    "estimated": {},
    "gateway": null,
    "not_judged": [],
-   "unusual": []
+   "unusual": [],
+   "room_gaps": {
+    "2025-12-05": [],
+    "2030-01-01": []
+   }
   }
  ],
  "away": {

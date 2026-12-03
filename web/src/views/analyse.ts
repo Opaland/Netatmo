@@ -27,6 +27,7 @@ import { withWood } from '../isolation';
 import { verdictWood } from './wood-state';
 import { woodSpread } from '../wood';
 import { fillPerM2, isolationBlock } from './isolation';
+import { dayNoteFor } from './daynote';
 
 // #247: documents loaded on demand for the dataset shown; a late result of another dataset is dropped.
 // #251: 12 months (water heater), 90 days (profile)
@@ -297,11 +298,13 @@ function focusDay(records: DayRecord[], all: ReturnType<typeof anomalies>, exclu
   const who = room
     ? `<p class="unusual-room">La pièce la plus écartée de son habitude ce jour-là : <strong>${esc(roomName(room.room))}</strong>, ${esc(fmtKwh(room.kwh))} pour ${esc(fmtKwh(room.expected))} attendus (${esc(gap(room.kwh - room.expected))}).</p>`
     : '<p>Aucune pièce ne s’écarte seule de son habitude : l’écart est réparti.</p>';
-  return alertHtml(
-    'warn',
-    `<p><strong>${esc(longDate(day))}</strong> : ${esc(fmtKwh(a.kwh))} de chauffage pour ${esc(fmtKwh(Math.max(0, a.expected)))} attendus à cette température, soit ${esc(gap(a.kwh - a.expected))} ${up ? 'de plus' : 'de moins'}.</p>${who}`,
-    { id: 'unusual-focus' },
-    'Le jour signalé',
+  return (
+    alertHtml(
+      'warn',
+      `<p><strong>${esc(longDate(day))}</strong> : ${esc(fmtKwh(a.kwh))} de chauffage pour ${esc(fmtKwh(Math.max(0, a.expected)))} attendus à cette température, soit ${esc(gap(a.kwh - a.expected))} ${up ? 'de plus' : 'de moins'}.</p>${who}`,
+      { id: 'unusual-focus' },
+      'Le jour signalé',
+    ) + dayNoteFor(day, redraw) // #720: « Pourquoi ce jour-là ? », when the AI wrote it
   );
 }
 

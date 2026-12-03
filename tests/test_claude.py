@@ -35,6 +35,7 @@ from collector.storage import Store
 ROOT = Path(__file__).resolve().parent.parent
 TODAY = date(2026, 11, 9)  # the demo's day, as tests/test_promesses.py
 DEMO_MONTH = "2026-10"
+DEMO_UNUSUAL_DAY = "2026-01-29"  # #720: an unusual day of the demo, outside an absence
 MARK = "zéphyr-témoin"  # a word of the generated text, looked for where it must not be
 
 
@@ -86,23 +87,44 @@ def _import_all() -> None:
         importlib.import_module(f"collector.{info.name}")
 
 
-def _scenario_analyse(path: Path, client: FauxClaude, demo_dir: Path) -> Store:
+def _copy(demo_dir: Path, path: Path) -> Store:
     import shutil
 
     shutil.copytree(demo_dir, path)
-    store = Store(path, "demo")
+    return Store(path, "demo")
+
+
+def _client(text: str) -> FauxClaude:
+    return FauxClaude([reponse(text, input_tokens=1000, output_tokens=500)])
+
+
+def _scenario_analyse(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
+    facts = compute_facts(Store(demo_dir, "demo"), DEMO_MONTH)
+    assert facts["prises"]["prises"]  # #717: the plugs are sent too
+    client = _client(f"### Bilan {MARK}\nPièce A : {facts['pieces'][1]['kwh']} kWh, {facts['total_kwh']} kWh en tout.")
+    store = _copy(demo_dir, path)
     assert generate(store, today=TODAY, force=True, client=client)
-    return store
+    return store, claude.stored(store, ANALYSE), client
 
 
-# One scenario per declared function: how to run it on the demo with the fake client. A new function
-# without its scenario fails `test_every_declared_function_has_its_contract_scenario`.
-SCENARIOS = {"analyse": _scenario_analyse}
+def _scenario_jour_inhabituel(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
+    from collector import daynote
+
+    facts = daynote.day_facts(Store(demo_dir, "demo"), DEMO_UNUSUAL_DAY)
+    assert facts and facts.get("compteur_linky") and facts.get("fenetres_et_boost")
+    heat, room = facts["chauffage"], facts["pieces_les_plus_ecartees"][0]
+    text = f"{MARK} : {heat['kwh']} kWh pour {heat['attendu_kwh']} attendus ; {room['piece']} à {room['kwh']} kWh."
+    client = _client(text)
+    store = _copy(demo_dir, path)
+    store.replace("daynotes", {})  # the demo's own example aside
+    assert daynote.generate(store, DEMO_UNUSUAL_DAY, client)
+    return store, claude.stored(store, daynote.DAY_NOTE, DEMO_UNUSUAL_DAY), client
 
 
-def _numbers_of(facts: dict) -> str:
-    """A text of the fake answer that uses numbers of the facts only (and the mark)."""
-    return f"### Bilan {MARK}\nPièce A : {facts['pieces'][1]['kwh']} kWh, {facts['total_kwh']} kWh en tout."
+# One scenario per declared function: how to run it on the demo with the fake client, the text of the
+# answer made of numbers of its own facts (and MARK). Returns the store, what was stored, the client. A
+# new function without its scenario fails `test_every_declared_function_has_its_contract_scenario`.
+SCENARIOS = {"analyse": _scenario_analyse, "jour-inhabituel": _scenario_jour_inhabituel}
 
 
 def test_every_declared_function_has_its_contract_scenario():
@@ -118,10 +140,7 @@ def test_every_declared_function_has_its_contract_scenario():
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
 def test_the_contract_holds_for_each_declared_function(name, demo_dir, tmp_path, caplog):
     caplog.set_level(logging.DEBUG)
-    store0 = Store(demo_dir, "demo")
-    facts = compute_facts(store0, DEMO_MONTH)
-    client = FauxClaude([reponse(_numbers_of(facts), input_tokens=1000, output_tokens=500)])
-    store = SCENARIOS[name](tmp_path / "s", client, demo_dir)
+    store, record, client = SCENARIOS[name](tmp_path / "s", demo_dir)
     fn = claude.REGISTRY[name]
 
     # 1. nothing real leaves: every name and id of the demo, read here independently of the harness
@@ -130,14 +149,13 @@ def test_the_contract_holds_for_each_declared_function(name, demo_dir, tmp_path,
     modules = store.doc("station")["modules"]
     names = [r["name"] for r in rooms] + [m["name"] for m in modules.values()] + [store.meta["home"]["name"]]
     names += [p["name"] for p in store.doc("shelly")["plugs"].values()]  # #717: the plugs are sent too
-    assert len(names) >= 8 and facts["prises"]["prises"]
+    assert len(names) >= 8
     for real in names:
         assert not re.search(rf"(?<!\w){re.escape(real)}(?!\w)", sent), "un nom réel part chez Claude"
     for real in [r["id"] for r in rooms if len(str(r["id"])) >= 4] + [store.meta["home"]["id"]]:
         assert str(real) not in sent
     # 2. every number of the text is in the facts
-    doc = store.doc(fn.document)
-    assert doc["verified"] is True and len(client.created) == 1
+    assert record["verified"] is True and len(client.created) == 1
     # 3. stored encrypted, the log carries counts only
     store.save(store.meta.get("home", {}), store.meta.get("rooms", []), {})
     assert MARK in json.dumps(Store(tmp_path / "s", "demo").doc(fn.document), ensure_ascii=False)
@@ -146,10 +164,10 @@ def test_the_contract_holds_for_each_declared_function(name, demo_dir, tmp_path,
     logged = "\n".join(r.getMessage() for r in caplog.records)
     assert MARK not in logged and not any(n in logged for n in names)
     # 4. the cost is in the document
-    u = doc["usage"]
+    u = record["usage"]
     assert u["requests"] == 1 and u["input_tokens"] == 1000 and u["output_tokens"] == 500
     assert u["cost_usd"] == pytest.approx((1000 * 4 + 500 * 20) / 1e6) and u["cost_eur"] > 0
-    assert doc["model"] == claude.MODEL
+    assert record["model"] == claude.MODEL
 
 
 # ------------------------------------------------------------------ each guard, seen red

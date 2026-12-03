@@ -3,6 +3,9 @@
 data/
   keyinfo.json            public: salt + key derivation (PBKDF2 iterations, or Argon2id since #139; no secret)
   meta.enc.json           home, rooms (with category), coverage, available extras, last update
+  insights.enc.json       the analysis of the month written by Claude (collector/insights.py)
+  daynotes.enc.json       #720: {"entries": {"YYYY-MM-DD": {markdown, facts, pseudonyms, model, verified,
+                           usage, generated}}}, an unusual day explained by Claude (collector/daynote.py)
   2024.enc.json ...       {"daily":   {room: {"YYYY-MM-DD": Wh}},
                            "tariffs": {room: {"YYYY-MM-DD": [Wh $0, Wh $1, Wh $2]}},
                            "temps":   {room: {"YYYY-MM-DD": [measured °C, setpoint °C]}},
