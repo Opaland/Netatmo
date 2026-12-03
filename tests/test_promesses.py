@@ -1,7 +1,7 @@
 """#365: the strongest privacy promises of the screens, held by tests on the demo rather than by a
 reading. What the app says is sent to the AI (web/src/legal.ts, views/settings.ts,
 views/insight.ts, README, docs/juridique.md): the month's totals and at most five unusual days,
-rooms and sensors under a pseudonym, never their names."""
+rooms, sensors and (#717) plugs under a pseudonym, never their names."""
 
 import json
 import re
@@ -47,13 +47,14 @@ def test_no_room_module_or_home_name_reaches_the_ai(sent):
     rooms = store.meta["rooms"]
     modules = store.doc("station")["modules"]
     names = [r["name"] for r in rooms] + [m["name"] for m in modules.values()]
+    names += [p["name"] for p in store.doc("shelly")["plugs"].values()]  # #717
     assert len(names) >= 8  # the demo's rooms and station modules: the test would prove nothing without them
     for name in names:
         # as typed (the usage « chauffe-eau », in lower case, is a category, not the room's name)
         assert not re.search(rf"\b{re.escape(name)}\b", blob), "un nom de pièce ou de module part chez l'IA"
     for secret in [r["id"] for r in rooms] + [store.meta["home"]["name"]]:
         assert secret not in blob
-    assert "Pièce A" in blob  # pseudonyms instead
+    assert "Pièce A" in blob and "prise 1" in blob  # pseudonyms instead
 
 
 def test_only_the_month_totals_and_at_most_five_unusual_days(sent):
@@ -73,8 +74,9 @@ def test_only_the_month_totals_and_at_most_five_unusual_days(sent):
                 yield from lists(v, path)
 
     for path, value in lists(facts):
-        # a list of more than five items would be a series (days, hours), not a total
-        assert len(value) <= MAX_UNUSUAL_DAYS or path == "/pieces", (
+        # a list of more than five items would be a series (days, hours), not a total; the rooms and
+        # (#717) the plugs are one total each, as many as the home has
+        assert len(value) <= MAX_UNUSUAL_DAYS or path in ("/pieces", "/prises/prises"), (
             f"série envoyée à l'IA : {path} ({len(value)} éléments)"
         )
 

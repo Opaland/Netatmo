@@ -109,7 +109,7 @@ Claude : la règle est écrite une fois pour toutes les fonctions IA (`docs/bmad
 | Envoyé à l'API | Jamais envoyé |
 |---|---|
 | Agrégats mensuels par pièce et par usage (kWh, €), comparaison N-1, DJU, température extérieure moyenne, liste des jours atypiques avec leur écart, prix du kWh | Coordonnées, adresse, identifiants de maison / pièce / module, e-mail, jetons, phrase de passe, données horaires brutes, noms de personnes |
-| Pièces et capteurs sous pseudonyme (« Pièce A », « Capteur B », S-5.7) ; les vrais noms sont remis dans le texte localement | Noms de pièces et de modules (`tests/test_promesses.py`), fichiers chiffrés ou clés |
+| Pièces, capteurs et prises sous pseudonyme (« Pièce A », « Capteur B », S-5.7 ; « prise 1 », #717) ; les vrais noms sont remis dans le texte localement | Noms de pièces et de modules (`tests/test_promesses.py`), fichiers chiffrés ou clés |
 
 Choix du modèle : un modèle Claude d'entrée ou de milieu de gamme suffit pour reformuler des faits ;
 le nom exact du modèle est stocké dans `model`. Coût : un appel par mois de quelques milliers de jetons,
