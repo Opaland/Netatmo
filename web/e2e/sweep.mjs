@@ -21,6 +21,8 @@
 // again, plus « a table or a chart that was there did not vanish » (the bug « 5 jours cochés →
 // plus de tableau » in Une journée de télétravail), « the page does not jump back to the top » and
 // « the focus stays on the control » (a segment of Historique sent the page to the top).
+// And the lock screen, which every other job opens past (#740): at 360 and 390 px with text at
+// 200 % and at 320 px, no horizontal scroll, the title and the main button painted whole.
 //
 // Run after `npm run build`: node e2e/sweep.mjs   (starts `vite preview` itself)
 //   E2E_BROWSER=webkit: the same sweep in WebKit (#595), by default in its reduced scope
@@ -566,6 +568,81 @@ async function sweepJob(browser, job) {
   }
 }
 
+// ------------------------------------------------------------------ the lock screen (#740)
+/**
+ * #740: the lock screen is the first screen of every launch, and the sweep opens the demo (or the
+ * data) past it: it was never measured, and it scrolled 154 px sideways at 360 px with the text at
+ * 200 % (title and « Déverrouiller » cut), 230 px at 390 / 200 %, 16 px at 320 / 100 %
+ * (WCAG 1.4.4, 1.4.10). Measured here at those three sizes, with the form (a data folder served):
+ * no horizontal scroll against the width set (not innerWidth, which grows with what overflows),
+ * and the title and the main button painted whole, box and text (`elementFromPoint` at both ends
+ * of each of their lines, after scrolling to them); then the invariants of every page (pageChecks).
+ */
+const BOOT_DISPLAYS = {
+  'demarrage-360-200': { viewport: { width: 360, height: 800 }, big: true },
+  'demarrage-390-200': { viewport: { width: 390, height: 900 }, big: true },
+  'demarrage-320-100': { viewport: { width: 320, height: 640 }, big: false },
+};
+
+/** In the page: what of the lock screen is not painted whole (`width`: the width set; `form`: the form is expected). */
+function bootChecks([width, form]) {
+  const out = [];
+  // the screen of an installed app: the passphrase form (without data, another screen is measured)
+  if (form && !document.getElementById('unlock')) out.push({ kind: 'demarrage-absent', detail: 'formulaire' });
+  const over = document.documentElement.scrollWidth - width;
+  if (over > 0) out.push({ kind: 'defilement-horizontal', detail: `${over} px` });
+  const whole = (name, el) => {
+    if (!el) return out.push({ kind: 'demarrage-absent', detail: name });
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    // the box, then every line of its text (a text can stick out of a box that fits)
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rects = [el.getBoundingClientRect(), ...[...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0)];
+    for (const r of rects) {
+      if (r.left < 0 || r.right > width) return out.push({ kind: 'demarrage-coupe', detail: `${name} : ${Math.round(r.left)}…${Math.round(r.right)} px pour ${width}` });
+      const y = r.top + r.height / 2;
+      for (const x of [r.left + 2, r.right - 2]) {
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || !el.contains(hit)) return out.push({ kind: 'demarrage-coupe', detail: `${name} : non peint en (${Math.round(x)}, ${Math.round(y)})` });
+      }
+    }
+  };
+  whole('titre', document.querySelector('.lock-card h1'));
+  whole('bouton', document.querySelector('.lock-card button.primary'));
+  return out;
+}
+
+async function bootJob(browser, job) {
+  const d = BOOT_DISPLAYS[job.display];
+  const where = { fixture: 'demarrage', display: job.display, route: '(verrouillage)' };
+  const ctx = await browser.newContext({ viewport: d.viewport, serviceWorkers: 'block' });
+  try {
+    if (job.data) await serveFixtureAsData(ctx, base, job.data);
+    await seedStorage(ctx, { state: '{}' }); // a device already used: the lock screen, not the first launch
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', () => errors.push('erreur-js'));
+    page.on('console', (m) => m.type() === 'error' && errors.push('console'));
+    await page.goto(base);
+    await page.locator('.lock-card button.primary').waitFor({ timeout: 30000 });
+    const font = 'html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }';
+    await page.addStyleTag({ content: `${d.big ? 'html { font-size: 200% !important; } ' : ''}${font}` });
+    await frames(page);
+    // the final state, not a frame of the layout still settling (a real overflow stays)
+    let found = [];
+    for (let i = 0; i < 10; i++) {
+      found = [...(await page.evaluate(bootChecks, [d.viewport.width, !!job.data])), ...(await page.evaluate(pageChecks))];
+      if (!found.length) break;
+      await frames(page);
+    }
+    record(where, [...new Set(errors)].map((kind) => ({ kind, detail: '' })).concat(found));
+  } catch (err) {
+    record(where, [{ kind: 'exception', detail: QUIET ? '' : String(err).split('\n')[0].slice(0, 200) }]);
+  } finally {
+    await ctx.close();
+  }
+}
+
 // ------------------------------------------------------------------ the control explorer of one (fixture, route)
 const CONTROLS = '#view input[type=checkbox], #view input[type=radio], #view [role=radio], #view [role=switch], #view select, #view button[aria-pressed]';
 
@@ -1012,6 +1089,12 @@ try {
       jobs.push({ type: 'sweep', run, display, axe: FULL || main(run) || bigProche });
     }
   }
+  // #740: the lock screen, with its form (the fuller account served as data; real data: dist/data)
+  if (!ROUTE_FILTER || ROUTE_FILTER.test('demarrage')) {
+    const rich = fixtures.find((f) => RICH.has(f));
+    const data = SOURCE === 'demo' && rich ? join(WEB, 'dist/demo-fixtures', rich) : null;
+    for (const display of Object.keys(BOOT_DISPLAYS)) jobs.push({ type: 'demarrage', run: { name: 'demarrage' }, display, data });
+  }
   if (EXPLORE) {
     const exploreRuns = FULL ? runs : runs.filter((r) => main(r) || r.name in MODES);
     for (const run of exploreRuns) {
@@ -1039,8 +1122,8 @@ try {
       try {
         for (let job = queue.shift(); job; job = queue.shift()) {
           const t = Date.now();
-          await (job.type === 'sweep' ? sweepJob : exploreJob)(browser, job);
-          console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${job.type === 'sweep' ? 'balayage' : `explorateur ${job.part + 1}/${job.of}`} ${job.run.name} · ${job.display} : ${Math.round((Date.now() - t) / 1000)} s`);
+          await (job.type === 'sweep' ? sweepJob : job.type === 'demarrage' ? bootJob : exploreJob)(browser, job);
+          console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${job.type === 'sweep' ? 'balayage' : job.type === 'demarrage' ? 'démarrage' : `explorateur ${job.part + 1}/${job.of}`} ${job.run.name} · ${job.display} : ${Math.round((Date.now() - t) / 1000)} s`);
         }
       } finally {
         await browser.close();
