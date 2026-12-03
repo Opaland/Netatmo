@@ -15,7 +15,9 @@
 //     no control under --target-min (#405), no button outside the components (#402), one h1
 //     per screen, the page title, no h2 larger than it (#403);
 //   - axe: no serious or critical violation (WCAG 2.1 AA);
-//   - the view becomes ready (#view[data-ready], #260), and nothing in it stays aria-busy (#579).
+//   - the view becomes ready (#view[data-ready], #260), and nothing in it stays aria-busy (#579);
+//   - every term of the lexicon written in a card has its touchable definition in that card (#748,
+//     e2e/lexique.mjs).
 // Then a control explorer: on each page, every checkbox, switch, segment, radio, chip and select
 // is operated one by one, then every group all on / all off, and the invariants are checked
 // again, plus « a table or a chart that was there did not vanish » (the bug « 5 jours cochés →
@@ -43,6 +45,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { RICH_STORAGE, dataFixtures, frames, goto, openData, openDemo, ready, registryRoutes, roomRoutes, seedStorage, seriousAxe, serveFixtureAsData, startPreview } from './lib.mjs';
 import { openingReport, watchOpening } from './ouverture.mjs';
+import { untermed } from './lexique.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..');
@@ -533,6 +536,8 @@ class Session {
     this.errors = [];
     this.errorDetails = [];
     found.push(...(await this.page.evaluate(pageChecks)));
+    // #748: a term of the lexicon without its touchable definition in its card (term and card title; quiet: the card number)
+    for (const m of await untermed(this.page, QUIET)) found.push({ kind: 'lexique', detail: `${m.term} : ${m.card}`, quiet: QUIET ? `${m.term} : ${m.card}` : undefined });
     if (axe) for (const v of await seriousAxe(this.page)) found.push({ kind: `axe:${v.id}`, detail: v.targets.join(' | ') });
     this.report(where, found);
     return found;
@@ -898,6 +903,11 @@ async function selfTest(browser, run, display) {
         view.append(c);
       };
       card('Total : NaN kWh');
+      // #748: a term in a label only, where the app cannot make it touchable (a button in a label)
+      const lex = document.createElement('section');
+      lex.className = 'card';
+      lex.append(Object.assign(document.createElement('h2'), { textContent: 'Auto-contrôle lexique' }), Object.assign(document.createElement('label'), { textContent: 'Puissance en kVA' }));
+      view.append(lex);
       card('');
       // a too wide block made of « data »: a text, an id, a class and attribute values that the
       // quiet diagnosis must never print (real data: the logs are public)
@@ -998,6 +1008,8 @@ async function selfTest(browser, run, display) {
     if (!found.some((f) => f.kind === 'texte-coupe' && /dans div\.chart$/.test(f.quiet ?? '') && f.detail.includes('#auto-controle-lignes')))
       missing.push('texte-coupe (graphique en lignes HTML, #625)');
     if (found.some((f) => /recouver|coupe|attente/.test(f.kind) && /secret|Salon/i.test(f.quiet ?? ''))) throw new Error('auto-contrôle : le diagnostic discret d’un texte recouvert ou coupé cite un contenu');
+    // #748: the kVA of the label above has no touchable definition in its card: it must be missed
+    if (!(await untermed(s.page, QUIET)).some((m) => m.term === 'kva' && /Auto-contrôle lexique|carte/.test(m.card))) missing.push('lexique');
     if (missing.length) throw new Error(`auto-contrôle : invariants muets (${missing.join(', ')})`);
     const quiet = found.find((f) => f.kind === 'defilement-horizontal').quiet ?? '';
     if (!/^\d+ px : div\.card > span/.test(quiet) || !quiet.includes('texte trop long dans : p.hint') || /secret/i.test(quiet))
