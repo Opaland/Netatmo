@@ -543,6 +543,19 @@ notes ; un soir sans relevé ni note est laissé de côté. Installation pas à 
 Si la collecte nocturne échoue (mot de passe changé, serveur indisponible…), une *issue* GitHub
 s'ouvre et GitHub vous prévient par e-mail. Elle se ferme toute seule à la prochaine collecte réussie.
 
+### Alerte jour inhabituel (#725)
+
+Le lendemain d'un **jour de consommation inhabituel** (le chauffage s'écarte nettement de ce
+qu'annonçait la météo : plus de 2 fois l'écart habituel et plus de 3 kWh, la règle de « Jours
+inhabituels »), la collecte de la nuit ouvre une *issue* « ⚠️ Jour inhabituel », ou la commente si
+elle est déjà ouverte : fenêtre oubliée, radiateur bloqué… L'issue étant publique, elle ne donne que
+**la date** et un lien vers l'application (`#historique-jours-<date>`), qui dit quelle pièce s'est
+écartée, sous son vrai nom, et de combien. Un jour n'est signalé qu'une fois ; rien n'est signalé un
+jour d'absence du logement (mode absence ou hors-gel au moins 6 h sur tous les radiateurs, D119), ni
+un jour perdu, estimé ou de coupure ; l'issue se ferme seule après 7 jours sans nouveau jour
+inhabituel (D120). La **variable** facultative `APP_URL` donne l'adresse de l'application quand elle
+n'est pas celle de GitHub Pages.
+
 ### Alerte froid prolongé (facultative, désactivée par défaut)
 
 Pour un proche âgé vivant seul ou une résidence secondaire : quand une pièce choisie reste **sous un

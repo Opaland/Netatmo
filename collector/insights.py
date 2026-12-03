@@ -22,14 +22,13 @@ from __future__ import annotations
 
 import csv
 import logging
-import math
 import re
 import unicodedata
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from statistics import median
 
-from . import claude
+from . import claude, unusual
 from .budget import METER
 from .claude import MODEL, unknown_numbers  # noqa: F401 - the harness's rules, read here by the tests
 from .storage import Store
@@ -269,44 +268,19 @@ def _energy_cost(store: Store, rooms: dict, contract: list[dict], first: str, la
 MAX_UNUSUAL_DAYS = 5
 
 
-def _unusual_days(store: Store, rooms: dict, weather: dict, first: str, last: str) -> list[dict]:
-    """Heating days of the month far from the season's energy signature (same rule as the
-    app's "Jours inhabituels": residual > 2 σ and > 3 kWh)."""
-    y, m = int(first[:4]), int(first[5:7])
-    s0 = y if m >= 9 else y - 1
-    a, b = f"{s0}-09-01", f"{s0 + 1}-08-31"
-    heat: dict[str, float] = {}
-    for rid, days in store.daily().items():  # #550: as the app reads the year files
-        if rooms.get(rid, {}).get("category") != "heating":
-            continue
-        for d, wh in days.items():
-            if a <= d <= b:
-                heat[d] = heat.get(d, 0) + wh / 1000
-    pts = [(weather[d][2], k, d) for d, k in heat.items() if d in weather and weather[d][2] < 15 and k > 0.2]
-    n = len(pts)
-    if n < 10:
-        return []
-    sx = sum(p[0] for p in pts)
-    sy = sum(p[1] for p in pts)
-    sxx = sum(p[0] ** 2 for p in pts)
-    sxy = sum(p[0] * p[1] for p in pts)
-    den = n * sxx - sx * sx
-    if not den:
-        return []
-    slope = (n * sxy - sx * sy) / den
-    intercept = (sy - slope * sx) / n
-    res = [(k - (slope * t + intercept), t, k, d) for t, k, d in pts]
-    sigma = math.sqrt(sum(r[0] ** 2 for r in res) / max(1, n - 2))
-    out = [r for r in res if first <= r[3] <= last and abs(r[0]) > 2 * sigma and abs(r[0]) > 3]
-    out = sorted(out, key=lambda r: -abs(r[0]))[:MAX_UNUSUAL_DAYS]
+def _unusual_days(store: Store, weather: dict, first: str, last: str) -> list[dict]:
+    """Heating days of the month far from the season's energy signature: the rule of the app's
+    « Jours inhabituels », one rule (collector/unusual.py, #725), the five furthest."""
+    out = [a for a in unusual.store_anomalies(store) if first <= a["day"] <= last]
+    out = sorted(out, key=lambda a: -abs(a["kwh"] - a["expected"]))[:MAX_UNUSUAL_DAYS]
     return [
         {
-            "jour": _long_day(d),
-            "chauffage_kwh": round(k, 1),
-            "attendu_kwh": round(max(0.0, k - r), 1),
-            "temperature_exterieure": round(t, 1),
+            "jour": _long_day(a["day"]),
+            "chauffage_kwh": round(a["kwh"], 1),
+            "attendu_kwh": round(max(0.0, a["expected"]), 1),
+            "temperature_exterieure": round(weather[a["day"]][2], 1),
         }
-        for r, t, k, d in sorted(out, key=lambda r: r[3])
+        for a in sorted(out, key=lambda a: a["day"])
     ]
 
 
@@ -568,9 +542,9 @@ def compute_facts(store: Store, month: str) -> dict:
         }
     # Unusual heating days
     if weather:
-        unusual = _unusual_days(store, rooms, weather, first, last)
-        if unusual:
-            facts["jours_inhabituels"] = unusual
+        days = _unusual_days(store, weather, first, last)
+        if days:
+            facts["jours_inhabituels"] = days
     # Whole home (Linky): total, baseload from the 30-min curve, max power drawn
     linky_doc = store.doc("linky")
     linky = {d: v for d, v in linky_doc.get("daily", {}).items() if first <= d <= last}

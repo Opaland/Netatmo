@@ -5,7 +5,7 @@ import { ds, onDatasetLoaded, rawDataset, state } from '../app';
 import type { Dataset } from '../data';
 import { CUT_ICON, type CutKind, cutCausesOf } from '../incidents';
 import type { Handlers } from '../events';
-import { type Coverage, computeCoverage, gapMonths, uncertainDays } from '../checks';
+import { type Coverage, computeCoverage, gapMonths, notJudged, uncertainDays } from '../checks';
 import { bucketMarks, countIn, cutText, shortDate, uncertainText } from '../periods';
 import { activeRooms, esc, lastDay } from '../ui';
 import { html } from '../trusted';
@@ -44,9 +44,7 @@ export const cutDaysIn = (from: string, to: string): string[] => [...cutDays().k
  * power cut is not an « économe » day.
  */
 export function judgedOut(records: DayRecord[], from: string, to: string): Set<string> {
-  const out = uncertainDays(records, ds!.estimated, from, to);
-  for (const d of cutDaysIn(from, to)) out.add(d);
-  return out;
+  return notJudged(records, ds!.estimated, cutDays().keys(), from, to);
 }
 
 // S-1.10: rebuilding lost days is opt-in (remembered on this device) and lazily loaded.

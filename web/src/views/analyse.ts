@@ -1,8 +1,8 @@
 // Analyse: AI insight, energy signature, anomalies, calendar, hourly profile,
 // peak / off-peak split, Netatmo station and room temperatures.
-import { countedNote, statusLine, waiting } from '../components';
+import { alertHtml, countedNote, statusLine, waiting } from '../components';
 import { type DayRecord, addDays, bucketLabel, minusYears, seasonOf } from '../aggregate';
-import { anomalies, dayProfile, daysAbove, weekHourGrid } from '../analysis';
+import { anomalies, dayProfile, daysAbove, roomGaps, weekHourGrid } from '../analysis';
 import { type CiFit, MIN_DAYS, type SeasonSignatures, seasonSignatures, signatureDays } from '../indoorsig';
 import { datasetDoc, ds, rerender, setState, state } from '../app';
 import { calendarChart, gridHeatmap, lineChart, scatterChart } from '../charts';
@@ -113,7 +113,7 @@ export function signatureTable(sigs: SeasonSignatures[], current: number, withDe
  */
 export type AnalysePart = 'signature' | 'jours' | 'calendrier' | 'station' | 'compteur' | 'chauffe-eau' | 'consigne' | 'pac' | 'teletravail' | 'absences' | 'volets' | 'ia' | 'travaux' | 'temps';
 
-export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: AnalysePart = 'signature', room: string | null = null, range?: [string, string]) {
+export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: AnalysePart = 'signature', room: string | null = null, range?: [string, string], day?: string) {
   const years = ds!.meta.years;
   const year = state.analyseYear ?? years[years.length - 1];
   const last = lastDay();
@@ -146,7 +146,7 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
     ['consigne', () => setpointCard(records) || '<section class="card"><p class="hint muted">Simulation disponible avec la météo et une saison de chauffe.</p></section>'],
     ['pac', () => (ds!.weather ? '<section class="card" id="hp-card" hidden></section>' : '<section class="card"><p class="hint muted">Simulation disponible avec la météo.</p></section>')],
     ['volets', () => '<div id="shutters-zone"></div>'],
-    ['jours', () => anomaliesCard(records) || '<section class="card"><p class="hint muted">Aucun jour inhabituel : le chauffage a suivi la météo.</p></section>'],
+    ['jours', () => anomaliesCard(records, day) || '<section class="card"><p class="hint muted">Aucun jour inhabituel : le chauffage a suivi la météo.</p></section>'],
     [
       'calendrier',
       () => `<section class="card" id="calendar-card">
@@ -277,13 +277,44 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
   }
 }
 
-function anomaliesCard(records: DayRecord[]) {
+/**
+ * #725: the day an alert links to (« #historique-jours-2026-12-02 »): the day, the room furthest from
+ * its own habit, under its real name (the public issue names none), and the gap. Said plainly when the
+ * day is no longer judged unusual (another selection of rooms, a day left out since, a signature
+ * recomputed with more days).
+ */
+function focusDay(records: DayRecord[], all: ReturnType<typeof anomalies>, exclude: Set<string>, day: string): string {
+  const a = all.find((x) => x.day === day);
+  if (!a)
+    return alertHtml(
+      'info',
+      `Le <strong>${esc(longDate(day))}</strong> n’est pas jugé inhabituel avec les données et la sélection affichées : la sélection de pièces, un jour écarté depuis (estimé, coupure) ou la signature recalculée avec plus de jours peuvent l’expliquer.`,
+      { id: 'unusual-focus' },
+    );
+  const up = a.kwh > a.expected;
+  const gap = (v: number) => `${v > 0 ? '+' : '−'}${fmtKwh(Math.abs(v))}`;
+  const room = roomGaps(records, ds!.weather!, day, exclude).find((g) => (g.kwh > g.expected) === up && Math.abs(g.kwh - g.expected) >= 0.1);
+  const who = room
+    ? `<p class="unusual-room">La pièce la plus écartée de son habitude ce jour-là : <strong>${esc(roomName(room.room))}</strong>, ${esc(fmtKwh(room.kwh))} pour ${esc(fmtKwh(room.expected))} attendus (${esc(gap(room.kwh - room.expected))}).</p>`
+    : '<p>Aucune pièce ne s’écarte seule de son habitude : l’écart est réparti.</p>';
+  return alertHtml(
+    'warn',
+    `<p><strong>${esc(longDate(day))}</strong> : ${esc(fmtKwh(a.kwh))} de chauffage pour ${esc(fmtKwh(Math.max(0, a.expected)))} attendus à cette température, soit ${esc(gap(a.kwh - a.expected))} ${up ? 'de plus' : 'de moins'}.</p>${who}`,
+    { id: 'unusual-focus' },
+    'Le jour signalé',
+  );
+}
+
+function anomaliesCard(records: DayRecord[], day?: string) {
   if (!ds!.weather) return '';
   // S-1.10: lost or estimated days are not "unusual", they are not measured; #394: nor a day of power or Internet cut
-  const list = anomalies(records, ds!.weather, judgedOut(ds!.records, '0000-01-01', lastDay())).slice(0, 12);
+  const exclude = judgedOut(ds!.records, '0000-01-01', lastDay());
+  const all = anomalies(records, ds!.weather, exclude);
+  const focus = day ? focusDay(records, all, exclude, day) : '';
+  const list = all.slice(0, 12);
   const suspect = (a: (typeof list)[number]) => a.z < 0 && a.kwh < SUSPECT_RATIO * a.expected;
   const alerts = hcAlerts();
-  if (!list.length) return alerts ? `<section class="card"><h2>Jours inhabituels</h2>${alerts}${countedHtml(true)}</section>` : '';
+  if (!list.length) return alerts || focus ? `<section class="card" id="unusual-card"><h2>Jours inhabituels</h2>${focus}${alerts}${countedHtml(true)}</section>` : '';
   const withStates = !!ds!.meta.has_roomstate;
   if (withStates) loadExplanations();
   // #117: the sun of the day, when the radiation is collected (Open-Meteo)
@@ -291,13 +322,13 @@ function anomaliesCard(records: DayRecord[]) {
   const withExplain = withStates || cut !== null;
   const since = list[list.length - 1].day;
   return `<section class="card" id="unusual-card"><div class="card-head"><h2>Jours inhabituels</h2><span class="card-period">${esc(`les ${list.length} plus récents, depuis le ${dayShort(since, true)}`)}</span></div>
-    ${alerts}
-    <p class="hint muted">Jours où le chauffage s'écarte nettement de ce qu'annonçait la température dehors (plus de 2 fois l'écart habituel et plus de 3 kWh) : fenêtre ouverte, absence, invités, réglage oublié… « Attendu » : le chauffage d'un jour ordinaire à la même température, lu sur la saison. Les jours perdus chez Intuis ou estimés, et ceux d'une coupure de courant ou d'Internet (journal des incidents), n'y figurent pas ; un jour très en dessous de l'attendu est marqué <strong>à vérifier</strong> (donnée peut-être incomplète, voir « État des données » dans Outils).</p>
+    ${focus}${alerts}
+    <p class="hint muted">Jours où le chauffage s'écarte nettement de ce qu'annonçait la température dehors (plus de 2 fois l'écart habituel et plus de 3 kWh) : fenêtre ouverte, absence, invités, réglage oublié… « Attendu » : le chauffage d'un jour ordinaire à la même température, lu sur la saison. Les jours perdus chez Intuis ou estimés, et ceux d'une coupure de courant ou d'Internet (journal des incidents), n'y figurent pas ; un jour très en dessous de l'attendu est marqué <strong>à vérifier</strong> (donnée peut-être incomplète, voir « État des données » dans Outils). Touchez un jour pour voir la pièce qui s’est le plus écartée de son habitude : c’est là que mène l’alerte du lendemain (issue « ⚠️ Jour inhabituel »).</p>
     ${withExplain ? `<p class="hint muted">« Explication possible », une piste et non une certitude${withStates ? ' : heures de fenêtre ouverte de toutes les pièces ce jour-là, ou mode absence relevé (relevé horaire de l’état des pièces). Une fenêtre ouverte coupe le radiateur de la pièce, qui relance ensuite : le jour peut se retrouver au-dessus ou en dessous de l’attendu' : ''}${cut !== null ? `${withStates ? '. Pour un jour en dessous de l’attendu' : ' : pour un jour en dessous de l’attendu'}, une journée plus ensoleillée que la moitié des jours de chauffe (rayonnement du jour au-dessus de ${esc(fmt1(cut))}\u00a0MJ/m², d’après Open-Meteo) : le soleil entré par les fenêtres a pu chauffer à la place des radiateurs` : ''}.</p>` : ''}
     ${table(
       ['Jour', 'Consommé', 'Attendu', 'Écart', ...(withExplain ? ['Explication possible'] : [])],
       list.map((a) => [
-        longDate(a.day),
+        `<a href="#historique-jours-${a.day}"${a.day === day ? ' aria-current="true"' : ''}>${esc(longDate(a.day))}</a>`, // #725: its detail (room, gap)
         fmtKwh(a.kwh),
         fmtKwh(Math.max(0, a.expected)),
         `<span class="delta ${a.z > 0 ? 'up' : 'down'}"><span aria-hidden="true">${a.z > 0 ? '▲' : '▼'}</span> ${a.z > 0 ? '+' : '−'}${fmtKwh(Math.abs(a.kwh - a.expected))}</span>${suspect(a) ? ' <span class="badge-suspect" title="Très en dessous de l’attendu : donnée peut-être incomplète chez Intuis">à vérifier</span>' : ''}`,

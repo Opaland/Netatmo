@@ -602,7 +602,7 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
 });
 
 describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
-  const ROUTE_WORDS = ['', '#', '#/', 'accueil', 'pieces', 'historique', 'compteur', 'outils', 'parametres', 'piece-', 'outils-', 'parametres-', 'compteur-', 'bienvenue', 'bienvenue-', 'expliquer-', '2026-01', '2026-13', 'constructor', '__proto__', 'toString', 'hasOwnProperty', '%', '%20', '%E2%82%AC', '\ud83d', '😀', ...Object.keys(TOOLS), ...Object.keys(SETTINGS), ...Object.keys(METER_PAGES), 'historique-', ...Object.keys(HISTORY_PAGES), '1', '5'];
+  const ROUTE_WORDS = ['', '#', '#/', 'accueil', 'pieces', 'historique', 'compteur', 'outils', 'parametres', 'piece-', 'outils-', 'parametres-', 'compteur-', 'bienvenue', 'bienvenue-', 'expliquer-', '2026-01', '2026-13', 'constructor', '__proto__', 'toString', 'hasOwnProperty', '%', '%20', '%E2%82%AC', '\ud83d', '😀', ...Object.keys(TOOLS), ...Object.keys(SETTINGS), ...Object.keys(METER_PAGES), 'historique-', ...Object.keys(HISTORY_PAGES), 'jours-', '2026-12-02', '2026-02-31', '-', '1', '5'];
 
   it('routes : null, ou une route connue que routeKey redonne à l\'identique', () => {
     fuzz('parseRoute', (r, n) => {
@@ -614,6 +614,7 @@ describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
       if (route.page === 'parametres' && route.section !== null) assert(Object.hasOwn(SETTINGS, route.section), `section ${route.section}`);
       if (route.page === 'compteur-detail') assert(Object.hasOwn(METER_PAGES, route.sub), `page ${route.sub}`);
       if (route.page === 'historique-detail') assert(Object.hasOwn(HISTORY_PAGES, route.sub), `page ${route.sub}`);
+      if (route.page === 'historique-detail' && route.day !== undefined) assert(route.sub === 'jours' && new Date(`${route.day}T00:00:00Z`).toISOString().slice(0, 10) === route.day, `jour ${route.day}`);
       const key = routeKey(route); // must not throw (half a UTF-16 pair: encodeURIComponent throws)
       expect(parseRoute(key)).toEqual(route);
     });
