@@ -348,7 +348,10 @@ quand elle est connue (lue dans le jeton Conso API s'il la contient, sinon estim
 sa première utilisation, durée à vérifier). 30 jours avant, ou dès qu'un jeton Linky ou Netatmo
 (ou la clé Anthropic) est refusé, un avertissement « Renouveler le jeton … » apparaît dans le run GitHub Actions, avec
 la marche à suivre, et **une issue « 🔑 Jeton à renouveler »** s'ouvre (GitHub vous l'envoie par
-e-mail) ; elle se ferme seule quand plus rien n'est à renouveler. L'écran Paramètres affiche pour
+e-mail), avec le lien vers ⚙ Paramètres → Sources de données ; elle se ferme seule quand plus rien
+n'est à renouveler. Dans l'application, la pastille de l'en-tête passe à l'orange (« à renouveler »)
+et une alerte s'affiche sur l'Accueil ; « Aller au champ », dans Sources de données, mène au champ à
+remplir (la même règle que l'issue). L'écran Paramètres affiche pour
 chaque source la date d'expiration (« estimée » le cas échéant), ou « expiration inconnue ». Seule une empreinte courte du jeton est gardée (chiffrée), jamais le jeton.
 
 **Analyse du mois par l'IA (Claude)** :
@@ -360,6 +363,27 @@ Les autres nuits, la collecte vérifie la clé sans rien générer ni payer (lec
 modèle) : le résumé du run affiche « IA : clé valide » ou « clé refusée ». Une clé refusée (révoquée,
 sans droit ou sans crédit) ouvre l'issue « 🔑 Jeton à renouveler » dès la nuit suivante ; une panne
 passagère d'Anthropic (surcharge, réseau) ne l'ouvre pas.
+
+**Protections budgétaires (#729)**, en plus de la limite de dépense que vous posez dans la Console
+Anthropic (*Settings* → *Limits*). Chaque appel à Claude est vérifié **avant** de partir ; un plafond
+atteint empêche l'appel sans faire échouer la collecte (la source « IA » dit « budget atteint »).
+Valeurs proposées, à confirmer (D112), réglables par variable de dépôt (onglet *Variables*) :
+
+| Garde | Par défaut | Variable |
+|---|---|---|
+| Appels par collecte | 4 | `MAX_CALLS_IA` |
+| Appels par jour (UTC) | 20 | `IA_MAX_APPELS_JOUR` |
+| Dépense estimée par mois | 2 $ | `IA_BUDGET_MOIS_USD` |
+| Disjoncteur | plus de 10 appels en une heure, plus de 4 collectes appelant Claude le même jour, ou un appel qui coûte plus de 5 fois la médiane des appels connus | — |
+
+Le disjoncteur coupe l'IA **jusqu'à ce que vous la réarmiez** : posez la variable de dépôt
+`IA_REARMER` à la date du jour (`AAAA-MM-JJ`, une date nouvelle à chaque réarmement), puis relancez la
+collecte. Tant que l'IA est bloquée, une issue **« 🛑 IA bloquée : budget ou rafale »** dit quel garde
+a coupé, depuis quand et comment réarmer, sans aucun montant ; elle se ferme seule quand l'IA repart.
+État des données → État des sources montre la dépense estimée du mois face au plafond, les appels du
+jour et l'état du disjoncteur. La revue par agents (`revue-agents.yml`) refuse de partir au-delà de
+6 runs dans le mois (variable `IA_MAX_REVUES_MOIS`), compte lu dans l'API Actions sans secret ; deux
+collectes, ou deux revues, ne tournent jamais en même temps (`concurrency`).
 
 Une fois par mois, l'application calcule elle-même tous les chiffres du mois écoulé, et Claude
 rédige le commentaire. Chaque nombre du texte est comparé aux chiffres calculés : s'il en invente un,

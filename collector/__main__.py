@@ -32,6 +32,7 @@ import httpx
 from . import redact
 from .api import IntuisClient
 from .budget import METER, CallCapReached, caps_from_env
+from .claude_budget import LEDGER, IABlocked, write_alert_file
 from .cold import cold_alerts, cold_config, write_cold_file
 from .config import Settings
 from .errors import SourceError
@@ -427,6 +428,11 @@ def _ia(store: Store, key: str, sources: Sources, client=None) -> str:
     sources.credential("ia", key)  # a new key starts a new lifetime (hash only)
     try:
         note = nightly(store, client=client)
+    except IABlocked as err:
+        # #729: a budget cap or the breaker held the request; the night goes on (no amount in the log).
+        sources.failed("ia", str(err))
+        _warn(f"IA : {err}")
+        return f"| IA | {err} |"
     except CallCapReached as err:
         sources.error("ia", err)
         _warn(redact.safe_message(err))
@@ -452,6 +458,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     backfill = backfill or bool(store.meta.get("backfill_pending"))
     first_run = backfill or store.last_day() is None
     METER.reset(caps_from_env(backfill=first_run))
+    LEDGER.open(store.meta.get("ia_budget"))  # #729: spending so far, caps, rearming (IA_REARMER)
     pending = False
     try:
         syncer.run(days=args.days, backfill=backfill, save=False)
@@ -508,6 +515,9 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         extra["has_solar"] = True  # #356: the profile itself stays in solar.enc.json
     if os.environ.get("ANTHROPIC_API_KEY"):
         rs_rows.append(_ia(store, os.environ["ANTHROPIC_API_KEY"], sources))
+    if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
+        extra["ia_budget"] = LEDGER.snapshot()  # #729: encrypted meta only; the log and the issue get counts
+    write_alert_file(LEDGER.alert_lines())
     extra["sources"] = sources.state
     _note_failures(store, sources, home.timezone)
     if pending:
@@ -634,6 +644,7 @@ def _station_inventory(station) -> None:
 # Meta keys that a command other than sync keeps as they are.
 KEPT_META = (
     "weather_source",
+    "ia_budget",
     "sources",
     "contract",
     "cold_alert",
@@ -648,12 +659,17 @@ def cmd_insights(s: Settings, args: argparse.Namespace) -> None:
 
     s.require("passphrase")
     store = Store(s.data_dir, s.passphrase)
-    if generate(store, force=args.force):
-        store.save(
-            store.meta.get("home", {}),
-            store.meta.get("rooms", []),
-            {k: v for k, v in store.meta.items() if k.startswith("has_") or k in KEPT_META},
-        )
+    LEDGER.open(store.meta.get("ia_budget"))  # #729: the same caps and breaker as the collection
+    before = json.dumps(LEDGER.state, sort_keys=True)
+    written = False
+    try:
+        written = generate(store, force=args.force)
+    finally:  # the spending is kept even when the analysis is refused or blocked
+        if written or json.dumps(LEDGER.state, sort_keys=True) != before:
+            kept = {k: v for k, v in store.meta.items() if k.startswith("has_") or k in KEPT_META}
+            kept["ia_budget"] = LEDGER.snapshot()
+            store.save(store.meta.get("home", {}), store.meta.get("rooms", []), kept)
+    if written:
         print(store.doc("insights")["markdown"])
 
 

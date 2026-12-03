@@ -269,6 +269,20 @@ Plafonds par collecte, réglables par variable de dépôt (transmise par `collec
 Les nouvelles tentatives (429, 5xx) comptent. Plafond atteint : la source s'arrête proprement, ce qui
 a été récupéré est enregistré, et la collecte se termine sans erreur (avertissement dans le journal).
 Si c'était une récupération d'historique Intuis, `meta.backfill_pending` la relance la nuit suivante.
+
+**Anthropic : plafonds au-delà de la collecte (#729, `collector/claude_budget.py`, dans le harnais
+`collector/claude.py`).** Vérifiés avant chaque requête, après `MAX_CALLS_IA` : `IA_MAX_APPELS_JOUR`
+(20 requêtes par jour UTC, essais en échec compris), `IA_BUDGET_MOIS_USD` (2 $ estimés par mois, d'après
+les jetons et `PRICES_USD`), et un disjoncteur (plus de 10 requêtes en une heure, plus de 4 collectes
+appelant Claude le même jour, une requête qui coûte plus de 5 fois la médiane des 50 dernières requêtes
+payantes, à partir de 3 connues). Valeurs proposées, à confirmer (D112). Plafond atteint : la requête ne
+part pas (`IABlocked`), la source `ia` passe en « budget atteint » ou « IA coupée », la collecte continue.
+Le disjoncteur ne se réarme que par la variable `IA_REARMER` (une date au moins égale au jour de la
+coupure, jamais deux fois la même). Le grand livre (`meta.ia_budget`, chiffré : requêtes, jetons et coût
+par jour, par mois et par fonction ; 62 jours et 24 mois gardés) n'apparaît dans le journal public et
+dans l'issue « 🛑 IA bloquée : budget ou rafale » que par des comptes, jamais par un montant. La revue
+par agents compte ses runs du mois (API Actions, `actions: read`, sans secret) et refuse au-delà de
+`IA_MAX_REVUES_MOIS` (6).
 Le rattrapage des jours manquants (case « rattrapage », #569, `docs/audit-donnees.md` § 10) passe après
 la collecte, dans les mêmes plafonds : il s'arrête seul au plafond, garde ce qu'il a ajouté, et se relance
 à la main.

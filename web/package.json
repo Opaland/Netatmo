@@ -32,6 +32,8 @@
     "e2e:trous": "node --import ./e2e/dist-a-jour.mjs e2e/trous.mjs",
     "e2e:electromenager": "node --import ./e2e/dist-a-jour.mjs e2e/electromenager.mjs",
     "e2e:aide": "node --import ./e2e/dist-a-jour.mjs e2e/aide.mjs",
+    "e2e:renouveler": "node --import ./e2e/dist-a-jour.mjs e2e/renouveler.mjs",
+    "e2e:budget-ia": "node --import ./e2e/dist-a-jour.mjs e2e/budget-ia.mjs",
     "size": "node scripts/size-budget.mjs",
     "porte": "node ../scripts/porte.mjs",
     "porte:rapide": "node ../scripts/porte.mjs --rapide",
