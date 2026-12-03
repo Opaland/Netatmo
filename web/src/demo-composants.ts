@@ -5,12 +5,14 @@ import { barChart, cssVar, lineChart } from './charts';
 import {
   alert,
   card,
+  checkRadio,
   chip,
   comparison,
   gauge,
   legend,
   list,
   nowPanel,
+  onRadioKey,
   periodBar,
   scheduleBand,
   seg,
@@ -131,7 +133,8 @@ app.addEventListener('click', (e) => {
     else document.documentElement.dataset.theme = b.dataset.value;
     render();
   } else {
-    b.parentElement!.querySelectorAll('[role=radio]').forEach((r) => r.setAttribute('aria-checked', String(r === b)));
+    checkRadio(b);
   }
 });
+app.addEventListener('keydown', onRadioKey); // #741: the arrows of a segmented control
 render();

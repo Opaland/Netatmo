@@ -141,6 +141,70 @@ async function go(page, key) {
   await page.waitForSelector(`#view[data-page="${key}"][data-ready]`, { state: 'attached', timeout: 30000 });
 }
 
+/**
+ * #741 (WAI-ARIA APG « Radio Group », WCAG 4.1.2 and 2.1.1): the period control of Accueil is ONE
+ * Tab stop, on the checked option; → checks the next option, moves the focus to it and changes
+ * the period shown (its scope line); ← comes back; Fin and Début reach the ends, → wraps.
+ */
+async function radioGroupKeys(page, name) {
+  const at = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      const inGroup = !!el?.closest('.periodbar [role=radiogroup]');
+      return {
+        inGroup,
+        value: inGroup ? el.getAttribute('data-value') : null,
+        checked: el?.getAttribute('aria-checked') === 'true',
+        ring: !!el && getComputedStyle(el).outlineStyle !== 'none' && parseFloat(getComputedStyle(el).outlineWidth) >= 2,
+      };
+    });
+  const shown = () => page.$eval('.periodbar', (b) => ({ value: b.querySelector('[aria-checked=true]')?.getAttribute('data-value'), scope: b.querySelector('.scope')?.textContent ?? '' }));
+  const values = await page.$$eval('.periodbar [role=radio]', (bs) => bs.map((b) => b.getAttribute('data-value')));
+  // Tab from the start of the page until the focus has left the group: count its stops
+  await page.evaluate(() => document.activeElement?.blur());
+  let stops = 0;
+  let first = null;
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab');
+    const f = await at();
+    if (f.inGroup) {
+      stops++;
+      first ??= f;
+    } else if (stops) break;
+  }
+  check(stops === 1, `${name}/clavier : le choix de la période compte ${stops} arrêts de Tab au lieu d'un seul (#741)`);
+  check(first?.checked, `${name}/clavier : l'arrêt de Tab du choix de la période n'est pas l'option cochée (#741)`);
+  if (!first) return;
+  await page.keyboard.press('Shift+Tab');
+  const before = await shown();
+  const press = async (key, want, what) => {
+    await page.keyboard.press(key);
+    await ready(page);
+    // the page is redrawn around the control: poll the final state, not the first frame
+    let now;
+    let f;
+    for (let i = 0; i < 50; i++) {
+      [now, f] = [await shown(), await at()];
+      if (now.value === want && f.value === want) break;
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+    }
+    check(now.value === want, `${name}/clavier : ${key} ne coche pas « ${want} » (${what}) mais « ${now.value} » (#741)`);
+    check(f.value === want && f.checked, `${name}/clavier : après ${key}, le focus n'est pas sur l'option cochée « ${want} » (#741)`);
+    check(f.ring, `${name}/clavier : après ${key}, l'option cochée n'a pas d'anneau de focus (#739)`);
+    return now;
+  };
+  const i0 = values.indexOf(before.value);
+  const next = values[(i0 + 1) % values.length];
+  const after = await press('ArrowRight', next, 'option suivante');
+  check(after.scope !== before.scope, `${name}/clavier : → coche « ${next} » mais la période affichée ne change pas (« ${after.scope} ») (#741)`);
+  await press('ArrowLeft', before.value, 'retour');
+  await press('End', values.at(-1), 'dernière');
+  await press('ArrowRight', values[0], 'bouclage');
+  await press('Home', values[0], 'première');
+  // back to the period of the start, for the following checks
+  for (let i = 1; i <= i0; i++) await press('ArrowRight', values[i], 'retour à la période de départ');
+}
+
 /** Keyboard only: tabs, charts, ⚙ and a sub-page (title focused, Escape goes back) (S-7.6, #308). */
 async function keyboard(page, name) {
   const focused = () =>
@@ -156,6 +220,7 @@ async function keyboard(page, name) {
       };
     });
   await go(page, 'accueil');
+  await radioGroupKeys(page, name);
   await page.evaluate(() => document.activeElement?.blur());
   let f;
   for (let i = 0; i < 40; i++) {

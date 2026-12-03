@@ -62,7 +62,7 @@ doivent déjà être sûrs. Couleur : un nom de jeton (`'--usage-heating'`) ou u
 | Barre de part | `shareBar(pct, color)` | décorative (`aria-hidden`), la valeur est écrite à côté |
 | Liste | `list(rows)`, `listRow({ title, sub, value, color, share, href \| attrs })` | ligne ≥ 56 px ; lien, bouton ou ligne simple |
 | Tableau en cartes | `cardTable(head, rows, label)` | une carte par ligne, la première cellule en titre, les autres sous le nom de leur colonne (liste de définitions) ; pour un tableau dont aucune colonne ne doit se cacher derrière un défilement (#484 : ce qui part chez des tiers) ; le bloc porte `data-whole`, que le balayage vérifie (`colonne-cachee`) |
-| Segment | `seg(name, value, options, label)` | `role="radiogroup"` ; passe à la ligne au lieu de déborder (#319) |
+| Segment | `seg(name, value, options, label)` | `role="radiogroup"` ; passe à la ligne au lieu de déborder (#319) ; un seul arrêt de Tab par groupe, sur l’option cochée, et ←/→/↑/↓/Début/Fin cochent l’option et y portent le focus, en bouclant (#741, modèle « Radio Group » de l’APG : `radioStep`, `onRadioKey`) ; aucune vue n’écrit `role="radio"` elle-même (`radiogroup.test.ts`) |
 | Sélecteur de période | `periodBar(segHtml, scope)` | ligne de portée annoncée (`aria-live`) |
 | Puce | `chip(label, pressed, attrs, swatch)` | `aria-pressed`, 44 px |
 | Interrupteur | `switchField(label, checked, attrs, { sub, swatch })` | case à cocher `role="switch"` : même évènement `change` ; le seul contrôle oui / non de l'application (#317 : remplace `.toggle` et `.check`), détail gris `sub`, pastille `swatch` (une pièce) |
