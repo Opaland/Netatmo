@@ -26,7 +26,7 @@ jobs:
     steps:
       # Only the collector, its locked dependencies, the salt and the encrypted meta (home id):
       # no data history.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             collector
