@@ -1,9 +1,10 @@
-# Les décisions du propriétaire, D1 à D109, en un seul tableau
+# Les décisions du propriétaire en un seul tableau
 
 *Tenu depuis la v3.0 (#680, story 5 du [cadrage de la v3.0](revues/v3.0-cadrage.md)). Relevé le
 23/11/2026 sur `main` `0bde668` (clôture de la v2.9), complété par la [revue de fin de la v3.0](revues/v3.0.md)
 (D98 à D104, dont quatre de sa revue de code complète, et la ligne de D95), puis par le [cadrage de la v3.1](revues/v3.1-cadrage.md)
-(D105 à D109, les prises Meross, 30/11/2026). Ce document **ne tranche rien** : il rassemble
+(D105 à D109, les prises Meross, 30/11/2026), puis, le 03/12/2026, par les trois décisions de l'audit design
+du 02/12/2026 que le propriétaire a tranchées (D113, D114, D117 ; #739). Ce document **ne tranche rien** : il rassemble
 les décisions que les revues de fin de version (et, depuis la v3.1, les cadrages) ont posées dans leur § 10, pour que le propriétaire
 puisse répondre en une fois, sans ouvrir treize fichiers.*
 
@@ -17,6 +18,12 @@ et un cadrage : v1.8 : 16, v1.9 : 18, v2.0 : 9 (et les trois sous-décisions), v
 v2.4 : 8, v2.5 : 3, v2.6 : 5, v2.7 : 4, v2.8 : 4, v2.9 : 4, v3.0 : 7 ; cadrage de la v3.1 : 5. Chaque ligne ci-dessous renvoie à sa revue, qui garde le
 détail (et la PR qui l'a posée).
 
+**Les décisions posées par une issue.** L'audit design, UX et accessibilité du 02/12/2026 n'a pas de
+revue : ses décisions, D110 à D117, sont posées dans des issues. Celles que le propriétaire a tranchées
+ont ici une ligne, dont la colonne « Posée par » commence par le lien vers l'issue : D113 (#730), D114
+(#731) et D117 (#754). Les autres (D110 à D112, D115, D116) restent dans leurs issues tant qu'elles
+ne sont pas tranchées.
+
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
 
 - **ouverte** : rien n'a été fait ; il faut une réponse pour que quelque chose change ;
@@ -26,10 +33,11 @@ détail (et la PR qui l'a posée).
 - **remplacée par Dn** : une décision plus récente porte la même question ;
 - **sans objet** : la question ne se pose plus, avec la preuve.
 
-**Cinq décisions sont tranchées par le propriétaire** dans un texte écrit : D105 à D109 (les prises
+**Huit décisions sont tranchées par le propriétaire** dans un texte écrit : D105 à D109 (les prises
 Meross), le 02/12/2026, relayées par écrit dans un
 [commentaire de #701](https://github.com/Opaland/Netatmo/issues/701#issuecomment-7342715024) (le même
-dans #702) : « je prends tes recommandations ». Avant elles, aucune issue ni aucun commentaire du dépôt
+dans #702) : « je prends tes recommandations » ; D113, D114 et D117 (la refonte graphique), le même jour,
+relayées avec ses mots dans un commentaire de #730, de #731 et de #754. Avant elles, aucune issue ni aucun commentaire du dépôt
 ne portait de décision de sa main (relevé du 23/11 sur les 681 issues et PR et leurs 440 commentaires :
 tous écrits par une session de Claude Code, par Dependabot ou par la collecte). L'autre décision relayée
 par écrit est celle de l'origine dédiée, le 09/11/2026 : elle fixe la **destination** de D39, pas D39
@@ -51,7 +59,8 @@ d'autre. La revue de fin de la v3.0 et les suivantes **ajoutent leurs décisions
 chacune) et mettent à jour l'état des lignes qu'elles touchent, au lieu de renvoyer aux revues
 précédentes par plages (« D1 à D9 et D11 à D15 »). Depuis la v3.1, un **cadrage** qui pose une décision
 le fait aussi dans un § 10 (`revues/vX.Y-cadrage.md`), lu par le même test ; la revue de fin de la
-version met à jour son état sans la reposer.
+version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose doit commencer sa colonne
+« Posée par » par le lien vers son issue (le même test le vérifie).
 
 ## 1. Sécurité, confidentialité et compte GitHub
 
@@ -163,6 +172,9 @@ version met à jour son état sans la reposer.
 | D99 | La **typographie française** : une espace fine insécable avant `?`, `!`, `:`, `;`, `%`, `»`, après `«` et dans les milliers écrits à la main ? | espaces ordinaires dans les textes écrits à la main : une ponctuation ou un nombre seul en début de ligne sur 37 des 53 pages (52 coupures à 360 px, 108 à 200 %) | une fonction au rendu des textes, tenue par un test qui compte les coupures ; corriger les textes sources et une garde qui refuse l'espace ordinaire ; ne corriger que les nombres (« 1 / 000 ppm ») ; garder | [v3.0](revues/v3.0.md) · § 5, D-1 | ouverte |
 | D100 | Le **titre de l'onglet** (`document.title`) suit-il la vue ? | « Historique énergie » sur toutes les vues | le nom de la vue ; le nom de la vue sans celui d'une pièce (le nom d'une pièce se lirait dans l'historique du navigateur, le sélecteur d'onglets, un partage d'écran) ; garder | [v3.0](revues/v3.0.md) · § 5, D-3 | ouverte |
 | D105 | **Comment montrer les prises Meross** (réfrigérateur, lave-linge, sèche-linge) | rien ; les prises Shelly sont des séries par prise dans la répartition des autres usages | dans la même liste que les prises Shelly, une série par prise nommée dans ⚙ Paramètres (le moins de code) ; un usage « Électroménager » qui somme les prises, le détail en dessous ; un usage par appareil, au même rang que le chauffage et le chauffe-eau (le plus visible, trois usages de plus sur chaque écran, hauteurs à surveiller) | [cadrage v3.1](revues/v3.1-cadrage.md) · #702 | tranchée le 02/12/2026 : b, un usage « Électroménager » qui additionne les prises, avec le détail par appareil ([commentaire de #701](https://github.com/Opaland/Netatmo/issues/701#issuecomment-7342715024), « je prends tes recommandations ») |
+| D113 | La **direction graphique** de la refonte | des jetons mûrs (Radix, Open Props, contrastes testés), mais la police du système, pas de logo, un accent iris peu présent | A « Foyer chaleureux » (continuité : sand et iris, une police de titres auto-hébergée, des icônes SVG unifiées ; coût faible) ; B « Instrument de mesure » (fond slate, chiffres mono tabulaires, accent cyan ; les écarts ΔE entre pièces, usages et tarifs à revérifier) ; C « Récit illustré » (une illustration de la maison en tête d'écran ; coût élevé, pages plus longues) | [#730](https://github.com/Opaland/Netatmo/issues/730) · audit design du 02/12/2026 ; #733 | tranchée le 02/12/2026 : A « Foyer chaleureux » ([commentaire de #730](https://github.com/Opaland/Netatmo/issues/730#issuecomment-7347359266), « A « Foyer chaleureux » (Recommended) ») ; les chiffres tabulaires de B peuvent être repris ; une maquette de l'Accueil dans la direction A est montrée au propriétaire avant la refonte écran par écran |
+| D114 | **Ce que dit la couleur** : une pièce, un usage ou un état ? | le même carré dit tantôt une pièce, tantôt un usage, tantôt un état (Salon orange du chauffage sur l'Accueil, sarcelle dans Pièces) | la couleur dit la pièce, partout ; l'usage se dit alors par une icône ou un mot, et l'état par un rond plutôt qu'un carré (proposé par l'audit) | [#731](https://github.com/Opaland/Netatmo/issues/731) · audit design du 02/12/2026 | tranchée le 02/12/2026 : la pièce ; l'usage par une icône ou un mot, l'état par un rond ([commentaire de #731](https://github.com/Opaland/Netatmo/issues/731#issuecomment-7347359745), « La pièce (Recommended) ») |
+| D117 | La **navigation** : cinq onglets, ou quatre et « Plus » ; un seul emplacement par sujet | cinq onglets ; Absences, Heures creuses et Travaux à deux endroits ; un lien de lecture de l'Accueil qui ouvre un réglage | option A, 5 onglets : « Compteur » devient « Usages » (Linky, prises, électroménager), Outils ne garde que simulateurs, vérifications et rapports, les journaux vont dans Historique ; option B, 4 onglets et « Plus » | [#754](https://github.com/Opaland/Netatmo/issues/754) · audit design du 02/12/2026 | tranchée le 02/12/2026 : option A, 5 onglets ; « Compteur » devient « Usages » (Linky, prises, électroménager), Outils garde simulateurs, vérifications et rapports, les journaux vont dans Historique, une page « Aide et lexique » dans ⚙ ([commentaire de #754](https://github.com/Opaland/Netatmo/issues/754#issuecomment-7347360220), « Option A, 5 onglets (Recommended) ») |
 
 ## 5. Installation, copie locale, pont et IA
 
@@ -210,18 +222,20 @@ D37 bis, D37 ter) : [v2.0](revues/v2.0.md) ; D44 à D53 : [v2.1](revues/v2.1.md)
 [v2.2](revues/v2.2.md) ; D63 à D69 : [v2.3](revues/v2.3.md) ; D70 à D77 : [v2.4](revues/v2.4.md) ; D78 à
 D80 : [v2.5](revues/v2.5.md) ; D81 à D85 : [v2.6](revues/v2.6.md) ; D86 à D89 : [v2.7](revues/v2.7.md) ;
 D90 à D93 : [v2.8](revues/v2.8.md) ; D94 à D97 : [v2.9](revues/v2.9.md) ; D98 à D104 : [v3.0](revues/v3.0.md) ;
-D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md).
+D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117 : issues #730, #731, #754 (audit design du
+02/12/2026).
 
 | Sujet | Numéros |
 |---|---|
 | 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93, D106 |
 | 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
 | 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104 |
-| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105 |
+| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117 |
 | 5. Installation, pont, IA | D38, D40, D41, D51 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (112 lignes : les 109 numéros et les trois sous-décisions) : ouvertes 33 ; en place,
-à confirmer 67 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 5 (D105 à
-D109, le 02/12/2026 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
+**Bilan au relevé** (115 lignes : les 109 numéros, les trois sous-décisions et trois décisions posées par une
+issue) : ouvertes 33 ; en place,
+à confirmer 67 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
+D109, D113, D114 et D117, le 02/12/2026 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
