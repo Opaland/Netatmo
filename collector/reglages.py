@@ -99,6 +99,8 @@ RENEW = {
     "shelly": "nouvelle clé dans l'application Shelly (Clé d'autorisation cloud), puis secret SHELLY_AUTH_KEY",
     "meross": "nouveau mot de passe du compte Meross (sans double authentification, D106), puis secrets "
     "MEROSS_EMAIL et MEROSS_PASSWORD",
+    "ia": "nouvelle clé sur platform.claude.com → Settings → API keys (ou crédit à recharger dans Billing si "
+    "le solde est épuisé), puis secret ANTHROPIC_API_KEY",
 }
 
 

@@ -10,7 +10,8 @@ Rooms and station modules are sent as pseudonyms ("Pièce A", "Capteur B"), neve
 names or ids (S-5.7); the real names are put back in the text locally, before storing.
 No home name, address, coordinates or identifiers, no daily series. Runs only when
 ANTHROPIC_API_KEY is set (GitHub Actions secret). Logs carry counts only, never the
-facts nor the text. Each analysis stores its token usage and estimated cost (S-5.8).
+facts nor the text. Each analysis stores its token usage and estimated cost (S-5.8). The other
+nights, the key is checked for free (`models.retrieve`, #716).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from statistics import median
 
+from .budget import METER
 from .storage import Store
 from .weather import degree_days
 
@@ -580,6 +582,51 @@ def _add_usage(acc: dict, response: object) -> None:
     ) / 1e6
 
 
+def _client():
+    import anthropic
+
+    return anthropic.Anthropic()
+
+
+# ------------------------------------------------------------------ the key itself (#716)
+def key_refused(err: BaseException) -> bool:
+    """True when Anthropic refuses the key itself, so that the owner has to act: 401 (key revoked or
+    invalid), 403 (key without permission), 402 or an error typed `billing_error` (no credit left).
+    A rate limit (429), a server error (5xx), a timeout or a network error is transient: False, and
+    no renewal alert. Reads the status and the error type only, never the message."""
+    import anthropic
+
+    if isinstance(err, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
+        return True
+    if not isinstance(err, anthropic.APIStatusError):
+        return False
+    if err.status_code == 402:
+        return True
+    error = err.body.get("error") if isinstance(err.body, dict) else None
+    return isinstance(error, dict) and error.get("type") == "billing_error"
+
+
+def check_key(client=None) -> None:
+    """#716: free check of the key, for the nights no analysis is written. `models.retrieve`
+    generates nothing and is not billed; it also fails when MODEL no longer exists. Counted in the
+    call meter. Raises what the SDK raises."""
+    client = client or _client()
+    with METER.call("ia"):
+        client.models.retrieve(MODEL)
+
+
+def nightly(store: Store, client=None, today: date | None = None) -> str:
+    """#716: the AI step of a collection. The analysis of the last month when it is due, else a free
+    check of the key, so that a refused key is known the next night, not at the next month. Returns
+    the line of the summary (no value); raises what the SDK raises (see `key_refused`)."""
+    client = client or _client()
+    before = METER.calls.get("ia", 0)
+    written = generate(store, today=today, client=client)
+    if METER.calls.get("ia", 0) == before:  # no request tonight: nothing said whether the key works
+        check_key(client)
+    return "clé valide, analyse du mois rédigée" if written else "clé valide"
+
+
 def generate(store: Store, today: date | None = None, force: bool = False, client=None) -> bool:
     """Write the analysis of the last complete month, once per month."""
     today = today or datetime.now(UTC).date()
@@ -599,10 +646,7 @@ def generate(store: Store, today: date | None = None, force: bool = False, clien
         a: modules[k].get("name", "") for k, a in module_alias.items()
     }
 
-    if client is None:
-        import anthropic
-
-        client = anthropic.Anthropic()
+    client = client or _client()
     messages = [
         {"role": "user", "content": "Données du mois (JSON) :\n" + json.dumps(facts, ensure_ascii=False, indent=1)}
     ]
@@ -617,15 +661,16 @@ def generate(store: Store, today: date | None = None, force: bool = False, clien
     }
     text = ""
     for attempt in range(2):
-        response = client.beta.messages.create(
-            model=MODEL,
-            max_tokens=16000,
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-            output_config={"effort": "medium"},
-            system=SYSTEM,
-            messages=messages,
-        )
+        with METER.call("ia"):  # #716: counted and capped like every other source
+            response = client.beta.messages.create(
+                model=MODEL,
+                max_tokens=16000,
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+                output_config={"effort": "medium"},
+                system=SYSTEM,
+                messages=messages,
+            )
         _add_usage(usage, response)
         if response.stop_reason == "refusal":
             category = getattr(getattr(response, "stop_details", None), "category", None)
