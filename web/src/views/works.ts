@@ -12,7 +12,7 @@ import { homePerM2, roomPerM2Text } from '../isolation';
 import { stoveRooms, verdictWood } from './wood-state';
 import { woodSpread } from '../wood';
 import { onCard } from '../events';
-import { activeRooms, catColor, esc, firstDay, fmtKwh, lastDay, longDate, nf0, pct, table, referenceColor } from '../ui';
+import { activeRooms, catColor, chartValues, esc, firstDay, fmtKwh, lastDay, longDate, nf0, pct, table, referenceColor } from '../ui';
 import {
   type HomeWorks,
   MAX_SURFACE,
@@ -180,7 +180,7 @@ function card(): string {
     ${table(['Période', 'Jours', 'Pente', 'Chauffage', 'Par m²', 'Par degré-jour'], [sideRow('Avant', c!.r.before, c!.m2), sideRow('Après', c!.r.after, c!.m2)])}
     ${c!.m2 === null ? `<p class="hint muted">Renseignez la surface de ${rooms.length > 1 ? 'toutes les pièces chauffées' : 'la pièce'} (ci-dessous) pour avoir les kWh/m²${surf.known ? ` (${surf.known}/${rooms.length} renseignées)` : ''}.</p>` : ''}`
     }
-    <h3 class="money-h">${monthlyTitle} <small class="muted">les travaux en traits verticaux</small></h3>
+    <h3 class="money-h">${monthlyTitle} <small class="muted">kWh, les travaux en traits verticaux</small></h3>
     <div class="chart" id="works-chart" role="img" aria-label="${monthlyTitle} et dates des travaux"></div>
     ${
       w.markers.length
@@ -270,6 +270,13 @@ function drawCharts() {
     const k = bucketKey(m.day, 'month');
     if (keys.includes(k)) byMonth.set(k, [...(byMonth.get(k) ?? []), WORK_KINDS[m.kind].split(' (')[0]]);
   }
+  // #743: the months drawn, with the works of each month
+  chartValues(
+    el,
+    ['Mois', 'Travaux', `${wood ? 'Chauffage électricité + bois' : 'Chauffage'} (kWh)`],
+    keys.map((k, i) => [esc(labels[i]), esc((byMonth.get(k) ?? []).join(', ')) || '—', perMonth.has(k) ? Math.round(perMonth.get(k)!) : '—']),
+    2,
+  );
   const chart = chartOf(el);
   if (byMonth.size) {
     const ink = cssVar('--text');

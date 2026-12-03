@@ -6,7 +6,7 @@ import type { Hourly } from '../analysis';
 import { ds, rerender } from '../app';
 import { chartCaption, cssVar, gridHeatmap, lineChart } from '../charts';
 import { belowThreshold, hcVerdict, hourByMonth, peakExtraCost, waterHeaterHc } from '../checks';
-import { activeRooms, esc, fmtEur, fmtKwh, hcHpAt, lastDay, nf0, offCol, table, tableToggle } from '../ui';
+import { activeRooms, chartValues, esc, fmtEur, fmtKwh, hcHpAt, lastDay, nf0, nf2, offCol, table, tableToggle } from '../ui';
 import { hour } from '../glossary';
 import { html } from '../trusted';
 import { lsKey } from '../scope';
@@ -152,10 +152,18 @@ export function drawWaterHeater(hourly: Hourly | null) {
     .sort((a, b) => a - b);
   zone.innerHTML = html`<p class="hint">80 % de l'énergie passe entre ces heures : <strong>${top.map((h) => `${h} h`).join(', ')}</strong>. Si des heures de journée apparaissent, le chauffe-eau chauffe hors des heures creuses.</p>
     <div class="chart" id="wh-hour-grid" style="height:${Math.max(200, 26 * g.months.length + 60)}px" role="img" aria-label="Consommation du chauffe-eau par heure et par mois"></div>`;
-  gridHeatmap(document.getElementById('wh-hour-grid')!, {
-    xLabels: Array.from({ length: 24 }, (_, h) => hour(h)),
+  const grid = document.getElementById('wh-hour-grid')!;
+  const hours = Array.from({ length: 24 }, (_, h) => hour(h));
+  gridHeatmap(grid, {
+    xLabels: hours,
     yLabels: g.months.map(monthLabel),
     data: g.grid.flatMap((row, y) => row.map((v, x) => [x, y, Math.round(v * 100) / 100] as [number, number, number])),
     unit: 'kWh',
   });
+  // #743: one line per hour, one column per month (kWh moyens); the frame of the table scrolls
+  chartValues(
+    grid,
+    ['Heure', ...g.months.map((m) => `${monthLabel(m)} (kWh)`)],
+    hours.map((h, x) => [esc(h), ...g.grid.map((row) => nf2.format(row[x]))]),
+  );
 }

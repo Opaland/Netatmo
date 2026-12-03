@@ -11,6 +11,7 @@ import { NO_REFERENCE, dayLong, localDay, signedPct, withUnit } from './glossary
 import { effectiveMapping, isOutdoor as outdoorModule } from './comfort';
 import type { Station } from './data';
 import { tenant } from './tenant';
+import { html } from './trusted';
 
 export { esc };
 export { fmt1 } from './glossary';
@@ -19,6 +20,8 @@ export { fmtKwh } from './charts';
 
 // ------------------------------------------------------------------ formatting
 export const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+/** Small means (kWh per hour) in a values table (#743): 0,12, not 0. */
+export const nf2 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
 /** #570: a cell for a device or usage without any reading there (unmeasuredIn): one word, never 0 nor a bare « — ». */
 export const UNMEASURED = 'non mesuré';
 export const UNMEASURED_CELL = `<small class="muted">${UNMEASURED}</small>`;
@@ -118,10 +121,26 @@ export function cardTable(head: string[], rows: string[][], label: string) {
  * The « Voir les valeurs » folds carry `data-values`, and only their toggle is the `showTables`
  * preference: one marker, written here and read by main.ts through `valuesFold()`.
  */
-export function tableToggle(content: string) {
-  return `<details class="table-details" data-values ${state.showTables ? 'open' : ''}><summary>Voir les valeurs</summary>${content}</details>`;
+export function tableToggle(content: string, of = '') {
+  return `<details class="table-details" data-values${of ? ` data-values-of="${esc(of)}"` : ''} ${state.showTables ? 'open' : ''}><summary>Voir les valeurs</summary>${content}</details>`;
 }
 export const valuesFold = (el: Element): el is HTMLDetailsElement => el instanceof HTMLDetailsElement && el.hasAttribute('data-values');
+
+/**
+ * #743 (design system, rule 4; WCAG 1.1.1): the values of a chart whose data is computed where it
+ * is drawn, in the same « Voir les valeurs » fold as the others (tableToggle, table), placed right
+ * after the chart and its « Réglages » button. Drawn again (a segment, a day picked), the fold of
+ * that chart is replaced, not added; its open state follows `showTables` like every fold. The
+ * label of a chart (role=img) gives a summary; this table gives the values.
+ */
+export function chartValues(chart: Element, head: string[], rows: (string | number)[][], numericFrom = 1) {
+  const old = chart.parentElement?.querySelector(`:scope > details[data-values-of="${CSS.escape(chart.id)}"]`);
+  old?.remove();
+  // after « Réglages » (charts.ts) when it is there: the fold shares its line (style.css)
+  const next = chart.nextElementSibling;
+  const at = next instanceof HTMLElement && next.dataset.chartSettings !== undefined ? next : chart;
+  at.insertAdjacentHTML('afterend', html(tableToggle(table(head, rows, numericFrom), chart.id)));
+}
 
 // ------------------------------------------------------------------ dates and filters
 export function lastDay(): string {
