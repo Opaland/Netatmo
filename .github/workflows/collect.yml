@@ -170,6 +170,8 @@ jobs:
           STATION_NOISE: ${{ vars.STATION_NOISE }}
           RENEW_FILE: ${{ runner.temp }}/renew.txt
           COLD_FILE: ${{ runner.temp }}/cold.txt
+          # #725: the date of the day before when it was unusual, alone (no value, no room).
+          UNUSUAL_FILE: ${{ runner.temp }}/unusual.txt
           # v1.5 (#214, #215): modules not answering, low station battery (types and dates only).
           DEVICE_FILE: ${{ runner.temp }}/devices.txt
           # S-1.19: station inventory with the access token of this collection (names and counts only).
@@ -319,6 +321,54 @@ jobs:
             fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Plus aucune pièce suivie sous le seuil le $(date -u +%F)."
+          fi
+
+      # #725: one open issue while unusual days follow each other. unusual.txt holds the date of the
+      # unusual day before and nothing else (never a value nor a room: the app shows them behind its
+      # link). At most one line per day (a day already told is not told again), closed after QUIET days
+      # without a new one. APP_URL (optional variable): the address of the app, when not on Pages.
+      - name: Alerte jour inhabituel
+        if: success() && steps.check.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNUSUAL_FILE: ${{ runner.temp }}/unusual.txt
+          APP_URL: ${{ vars.APP_URL }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          title="⚠️ Jour inhabituel"
+          quiet=7 # D120 (docs/bmad/decisions.md, to be confirmed): days without a new unusual day before closing
+          num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -s "$UNUSUAL_FILE" ]; then
+            day=$(head -n 1 "$UNUSUAL_FILE")
+            case "$day" in
+              [0-9][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]) ;;
+              *) echo "::warning::Date du jour inhabituel illisible, alerte ignorée"; exit 0 ;;
+            esac
+            site="${APP_URL:-https://$OWNER.github.io/${GITHUB_REPOSITORY#*/}}"
+            line="Le $day, le chauffage s'est nettement écarté de ce qu'annonçait la météo. La pièce et l'écart : ${site%/}/#historique-jours-$day"
+            if [ -z "$num" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$OWNER un jour de consommation inhabituel :
+
+          $line
+
+          Fenêtre oubliée, radiateur bloqué, invités, réglage changé… L'application dit quelle pièce s'est écartée et de combien. Cette issue se fermera toute seule après $quiet jours sans nouveau jour inhabituel."
+            else
+              told="$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+          $(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '.[] | select(.user.login == "github-actions[bot]") | .body')"
+              case "$told" in
+                *"Le $day,"*) echo "Jour inhabituel déjà signalé (#$num)." ;;
+                *) gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$line" ;;
+              esac
+            fi
+          elif [ -n "$num" ]; then
+            since=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '.[] | select(.user.login == "github-actions[bot]") | .created_at' | tail -n 1)
+            [ -n "$since" ] || since=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .created_at)
+            age=$(( ($(date -u +%s) - $(date -u -d "$since" +%s)) / 86400 ))
+            if [ "$age" -ge "$quiet" ]; then
+              gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Aucun nouveau jour inhabituel depuis $quiet jours, le $(date -u +%F)."
+            else
+              echo "Alerte jour inhabituel ouverte (#$num), dernier signalement il y a $age jour(s)."
+            fi
           fi
 
       # v1.5 (#214, #215): optional (repository variable DEVICE_ALERT=true). One open issue while a

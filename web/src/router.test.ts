@@ -30,6 +30,15 @@ describe('router (#308)', () => {
     }
   });
 
+  it('#725: the unusual day of an alert has its own address, a real day only', () => {
+    const r = parseRoute('#historique-jours-2026-12-02');
+    expect(r).toEqual({ page: 'historique-detail', sub: 'jours', day: '2026-12-02' });
+    expect(routeKey(r!)).toBe('historique-jours-2026-12-02');
+    expect(tabOf(r!)).toBe('historique');
+    expect(titleOf(r!)).toBe('Jours inhabituels');
+    for (const k of ['#historique-jours-2026-02-31', '#historique-jours-2026-13-01', '#historique-jours-2026-12-2', '#historique-froid-2026-12-02']) expect(parseRoute(k), k).toBeNull();
+  });
+
   it('a room id is encoded in its address', () => {
     const r = { page: 'piece' as const, room: 'Chambre 1/é' };
     expect(parseRoute(routeKey(r))).toEqual(r);

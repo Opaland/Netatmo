@@ -1,0 +1,83 @@
+// #725: one rule for the unusual days. The collector (collector/unusual.py) alerts the household the
+// day after; the app shows the day. Both sides are held to the same cases (AGENTS.md §5):
+// tests/test_jour_inhabituel.py reads this same file.
+import { describe, expect, it } from 'vitest';
+import raw from './__fixtures__/unusual-days.json';
+import { type Meta, toRecords } from './aggregate';
+import { type Weather, anomalies, roomGaps } from './analysis';
+import { notJudged } from './checks';
+import { cutCausesOf } from './incidents';
+import { homeAwayHours } from './away';
+import type { DevicesDoc } from './devices';
+import type { RoomState } from './windows';
+
+interface Case {
+  name: string;
+  rooms: { id: string; category: string }[];
+  daily: Record<string, Record<string, number>>;
+  weather: Record<string, [number, number, number]>;
+  estimated: Record<string, Record<string, number>>;
+  gateway: DevicesDoc['gateway'] | null;
+  not_judged: string[];
+  unusual: { day: string; kwh: number; expected: number; z: number }[];
+}
+const vector = raw as unknown as { cases: Case[]; away: { rooms: RoomState['rooms']; hours: Record<string, number> } };
+
+const recordsOf = (c: Case) => toRecords({ rooms: c.rooms } as unknown as Meta, { '2025': c.daily });
+const weatherOf = (c: Case): Weather => new Map(Object.entries(c.weather));
+
+function judge(c: Case) {
+  const records = recordsOf(c);
+  const estimated = new Set<string>();
+  for (const [room, days] of Object.entries(c.estimated)) for (const d of Object.keys(days)) estimated.add(`${room}|${d}`);
+  const last = records.reduce((a, r) => (r.day > a ? r.day : a), '');
+  const cuts = cutCausesOf({ gateway: c.gateway ?? undefined } as DevicesDoc).keys();
+  const out = notJudged(records, estimated, cuts, '0000-01-01', last);
+  return { out, list: anomalies(records, weatherOf(c), out) };
+}
+
+describe('jours inhabituels : la règle de l’appli et celle du collecteur (unusual-days.json)', () => {
+  for (const c of vector.cases) {
+    it(`${c.name} : mêmes jours écartés`, () => {
+      expect([...judge(c).out].sort()).toEqual(c.not_judged);
+    });
+    it(`${c.name} : mêmes jours inhabituels, mêmes écarts`, () => {
+      const { list } = judge(c);
+      expect(list.map((a) => a.day)).toEqual(c.unusual.map((a) => a.day));
+      list.forEach((a, i) => {
+        const e = c.unusual[i];
+        expect(a.kwh).toBeCloseTo(e.kwh, 5);
+        expect(a.expected).toBeCloseTo(e.expected, 5);
+        expect(a.z).toBeCloseTo(e.z, 5);
+      });
+    });
+  }
+
+  it('le vecteur a des jours inhabituels des deux sens et des jours écartés de chaque sorte', () => {
+    // a vector without them would hold nothing (AGENTS.md §4)
+    const all = vector.cases.flatMap((c) => c.unusual);
+    expect(all.some((a) => a.z > 0) && all.some((a) => a.z < 0)).toBe(true);
+    expect(vector.cases[0].not_judged.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('la pièce qui s’écarte : celle du pic, du bon signe, et elle seule loin de son habitude', () => {
+    const c = vector.cases[0];
+    const records = recordsOf(c);
+    const weather = weatherOf(c);
+    const { out } = judge(c);
+    const up = roomGaps(records, weather, '2025-11-20', out);
+    expect(up[0].room).toBe('r-salon');
+    expect(up[0].kwh - up[0].expected).toBeGreaterThan(8); // the 12 kWh added to the living room
+    expect(Math.abs(up[1].kwh - up[1].expected)).toBeLessThan(3);
+    expect(up.map((g) => g.room)).not.toContain('r-eau'); // heating rooms only
+    expect(roomGaps(records, weather, '2025-12-22', out)[0].room).toBe('r-inconnue');
+    const down = roomGaps(records, weather, '2025-12-10', out);
+    expect(down.slice(0, 2).every((g) => g.kwh === 0 && g.expected > 3)).toBe(true);
+    expect(roomGaps(records, weather, '2030-01-01', out)).toEqual([]); // no weather: nothing said
+  });
+
+  it('heures d’absence du logement : mêmes heures', () => {
+    const hours = homeAwayHours({ rooms: vector.away.rooms } as RoomState);
+    expect(Object.fromEntries(hours)).toEqual(vector.away.hours);
+  });
+});
