@@ -32,6 +32,7 @@ import { intuisContractLine } from './devices-quality';
 import { alertHtml, formMsg, switchField } from '../components';
 import { checkPlain, migrateText, plainOffer, saveSecretText } from './household-secret';
 import { goToField, renewAlert } from './renew';
+import { NO_PLUG_FIELD, plugLines } from '../plug-sources';
 
 /** #497: the shared contract is a household secret, sealed in this browser. */
 const CONTRACT_SECRET = 'CONTRACT_JSON';
@@ -79,7 +80,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
     return ` <span class="${e.renew ? 'ko-red' : 'muted'}">· ${when}${e.renew ? ' — <strong>à renouveler</strong>' : ''}</span>`;
   };
   const when = (iso?: string) => (iso ? localDateTime(iso) : '');
-  const status = (on: boolean, label: string, key?: string, withExpiry = true) => {
+  const status = (on: boolean, label: string, key?: string, withExpiry = true, after = '') => {
     const s = key ? src[key] : undefined;
     const failing = s?.error && (!s.ok || s.error > s.ok);
     const detail = failing
@@ -87,7 +88,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
       : s?.ok
         ? `<span class="muted">dernier succès le ${when(s.ok)}</span>`
         : `<span class="muted">${on ? 'actif' : 'non configuré'}</span>`;
-    return `<li><span class="${failing ? 'ko-red' : on ? 'pill ok' : 'muted'}" aria-hidden="true">${failing ? '!' : on ? '✓' : '○'}</span> ${label} ${detail}${withExpiry ? expiry(s) : ''}</li>`;
+    return `<li><span class="${failing ? 'ko-red' : on ? 'pill ok' : 'muted'}" aria-hidden="true">${failing ? '!' : on ? '✓' : '○'}</span> ${label} ${detail}${withExpiry ? expiry(s) : ''}${after}</li>`;
   };
   const groups = GROUPS.map(
     (g) => `<fieldset class="secrets" data-group="${g.id}"><legend>${esc(g.title)}</legend>
@@ -105,12 +106,35 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
     </fieldset>`,
   ).join('');
   const demo = ds!.source === 'demo';
-  const statusList = `<ul class="status-list">
+  // #750: a token to renew comes first, with the way to its field (shown in the demo too, fields disabled)
+  const renew = renewAlert(src, today, 'sources', hasToken());
+  const withSecrets = !(demo && !renew); // the identifiers card (card 2) is on the page
+  // #770, #752: one line per configured plug brand; a home without any plug sees one generic line
+  // that leads to the identifiers (the field on this page, the page from État des données).
+  const plugs = (where: 'sources' | 'etat') =>
+    plugLines(m as { has_meross?: boolean; has_shelly?: boolean }, src, { shelly: ds!.shelly })
+      .map((p) =>
+        p.key
+          ? `${status(p.on, p.label, p.key)}${noteLine(src[p.key])}`
+          : status(
+              false,
+              p.label,
+              undefined,
+              false,
+              where === 'etat'
+                ? ' <a href="#parametres-sources" data-view="parametres-sources">Ajouter des prises</a>'
+                : withSecrets
+                  ? ` <button type="button" class="link" data-go-field="${NO_PLUG_FIELD}">Ajouter des prises</button>`
+                  : '',
+            ),
+      )
+      .join('');
+  const statusList = (where: 'sources' | 'etat') => `<ul class="status-list" data-sources="${where}">
       ${status(true, 'Radiateurs et chauffe-eau Intuis', 'intuis')}
       ${status(!!m.weather_source, `Météo (${m.weather_source === 'netatmo' ? 'station Netatmo' : 'Open-Meteo'})`, m.weather_source === 'netatmo' ? 'netatmo' : 'open-meteo', false)}
       ${status(!!(m as { has_station?: boolean }).has_station, 'Station Netatmo, tous les modules', 'netatmo')}${noteLine(src.netatmo)}
       ${status(!!m.has_linky || !!src.linky, 'Compteur Linky', 'linky')}
-      ${status(!!(m as { has_shelly?: boolean }).has_shelly || !!src.shelly, 'Prises Shelly', 'shelly')}${noteLine(src.shelly)}
+      ${plugs(where)}
       ${src['home-assistant'] ? status(true, 'Home Assistant (import manuel)', 'home-assistant', false) : ''}
       ${status(!!ds!.insights, 'Analyse IA mensuelle', 'ia')}${iaBudgetItems((m as { ia_budget?: unknown }).ia_budget)}
       ${src.appareils ? status(true, `État des appareils Intuis${src.appareils.note ? ` (${esc(agreePlurals(src.appareils.note))})` : ''}`, 'appareils', false) : ''}
@@ -118,13 +142,13 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
     </ul>
     ${iaRateLine()}
     <p class="hint muted">Dernière collecte : ${m.updated ? esc(localDateTime(m.updated)) : '—'}.</p>`;
-  const statusCard = `<section class="card"><div class="card-head"><h2>État des sources</h2>${scopeTag('foyer')}</div>${statusList}</section>`;
+  const statusCard = `<section class="card"><div class="card-head"><h2>État des sources</h2>${scopeTag('foyer')}</div>${statusList('sources')}</section>`;
   // #387: État des données is a reading page: the sources and the devices are folded under one
   // line each, and the forms (Shelly clamps) stay in ⚙ Sources de données.
   const failing = Object.values(src).filter((x) => x?.error && (!x.ok || x.error > x.ok)).length;
   const statusFold = `<details class="card fold" id="sources-fold"><summary><h2>État des sources</h2> <span class="fold-sub">${
     failing ? `${failing} en échec` : 'toutes répondent'
-  }</span></summary>${statusList}</details>`;
+  }</span></summary>${statusList('etat')}</details>`;
   const loginCard = `<section class="card">
     <div class="card-head"><h2>1. Autoriser l'application à écrire vos secrets</h2>${scopeTag('foyer')}</div>
     <p class="hint muted">${tokenAdvice(settingsRepo)}</p>
@@ -188,6 +212,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
         ['Intuis (Muller)', 'Consommation des radiateurs et du chauffe-eau', 'Vos identifiants Intuis'],
         ['Netatmo', 'Station météo (si activée)', 'Votre jeton Netatmo'],
         ['Conso API (conso.<wbr>boris.<wbr>sh) → Enedis', 'Linky (si activé)', 'Votre jeton et votre PDL'],
+        ['Meross (iotx-*.<wbr>meross.<wbr>com)', 'Historique par jour des prises Meross (si activé)', 'Votre e-mail et votre mot de passe Meross'],
         ['Shelly Cloud (*.shelly.<wbr>cloud)', 'Compteurs des prises Shelly (si activé)', 'Votre clé cloud Shelly'],
         ['Open-Meteo', 'Météo de la commune', 'Coordonnées arrondies à ~1 km'],
         ['PVGIS (Commission européenne)', 'Production solaire de vos toits (si localisation saisie)', 'Coordonnées arrondies à ~1 km, orientation et pente des toits'],
@@ -210,14 +235,12 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
     <button type="button" class="primary small" id="legal-open">Ouvrir « Cadre juridique »</button>
   </section>`;
   const msg = `<div id="settings-msg">${messageHtml()}</div>`;
-  // #750: a token to renew comes first, with the way to its field (shown in the demo too, fields disabled)
-  const renew = renewAlert(src, today, 'sources', hasToken());
   const body: Record<SettingsSection, string> = {
     sources: `${renew}${statusCard}
   <section class="card" id="devices-card" hidden></section>
   <section class="card"><div class="card-head"><h2>Home Assistant, liaison des pièces</h2></div>
     <p class="hint muted">L'état des capteurs Home Assistant importés et l'accord fenêtre / radiateur se lisent dans <a href="#confort">Pièces → Air et confort</a>, comme la liaison entre pièces et modules de la station.</p></section>
-  ${setupCard}${loginCard}${demo && !renew ? '' : secretsCard}${demo ? '' : collectCard}${msg}`,
+  ${setupCard}${loginCard}${withSecrets ? secretsCard : ''}${demo ? '' : collectCard}${msg}`,
     etat: `${statusFold}<details class="card fold" id="devices-fold"><summary><h2>État des appareils</h2> <span class="fold-sub">modules, piles, passerelle</span></summary><div id="devices-card" data-reading hidden></div></details>`,
     contrat: `${tenant().on ? tenantNote('Le contrat partagé est masqué') : contractSection()}${demo || hasToken() ? '' : '<p class="hint muted">Pour partager le contrat, connectez-vous à GitHub dans <a href="#parametres-sources">Sources de données</a>.</p>'}${msg}`,
     foyer: `${inviteCard}
@@ -405,6 +428,10 @@ export function handleClick(btn: HTMLElement): boolean {
   }
   if (btn.id === 'settings-retry') {
     if (failed) void settingsAction(failed.run);
+    return true;
+  }
+  if (btn.dataset.goField) {
+    goToField(btn.dataset.goField); // #770: from « Prises connectées — non configuré » to the identifiers
     return true;
   }
   if (btn.dataset.renewField) {

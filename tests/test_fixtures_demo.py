@@ -81,7 +81,18 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     # #702: made-up Meross plugs, flag set, the current day left out, a gap never written as 0
     s = store("prises-meross")
     assert meta["prises-meross"]["has_meross"] is True
-    assert not any(m.get("has_meross") for n, m in meta.items() if n != "prises-meross")
+    with_meross = {"prises-meross", "meross-seul"}
+    assert not any(m.get("has_meross") for n, m in meta.items() if n not in with_meross)
+    # #770: the state of the Meross source as the collection writes it (a success, counts only)
+    st = meta["prises-meross"]["sources"]["meross"]
+    assert st["ok"] and st["note"].startswith("3 prises, 2 en ligne") and "error" not in st
+    assert len(st["credential"]) == 12 and "fixture" not in str(st)
+    # the household's case (Meross alone) and a home without any plug: no Shelly anywhere
+    for name in ("meross-seul", "sans-prise"):
+        assert "has_shelly" not in meta[name] and "shelly" not in meta[name]["sources"]
+        assert not (tmp_path / name / "shelly.enc.json").exists()
+    assert meta["meross-seul"]["has_meross"] is True and "meross" in meta["meross-seul"]["sources"]
+    assert "meross" not in meta["sans-prise"]["sources"] and meta["prises-meross"]["has_shelly"] is True
     daily = s.doc("meross")["daily"]
     assert sorted(s.doc("meross")["plugs"]) == ["m0", "m1", "m2"] and "m2" not in daily
     assert today.isoformat() not in daily["m0"] and len(daily["m0"]) == 60

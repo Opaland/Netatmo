@@ -6,8 +6,9 @@ données. Comptez **15 à 30 minutes**, sans compter la première collecte qui r
 navigateur, sur github.com.
 
 Ce guide est la seule source des étapes d'installation ; le [README](../README.md) y renvoie. Les
-options (station Netatmo, Linky, prises Shelly, IA…) restent décrites dans le README, section
-« Options (facultatives) » : elles s'ajoutent après coup.
+options (station Netatmo, Linky, prises Meross ou Shelly, IA…) restent décrites dans le README, section
+« Options (facultatives) » : elles s'ajoutent après coup. Les prises connectées ont leur marche à
+suivre ci-dessous (« Ajouter des prises connectées »).
 
 **Ce qu'il vous faut** : un compte GitHub (gratuit), le compte Intuis / Intuitiv de vos radiateurs
 (e-mail et mot de passe de l'application mobile), un téléphone ou un ordinateur pour ouvrir le
@@ -118,6 +119,28 @@ sont là.
 
 La suite (mises à jour, invitation d'un membre du foyer, verrouillage, clé effacée par iOS) est dans
 le README, « Sur le téléphone ».
+
+## Ajouter des prises connectées (facultatif)
+
+Les prises mesurent les appareils un par un (réfrigérateur, lave-linge, sèche-linge…). Sans prise,
+⚙ Paramètres → Sources de données montre une seule ligne « Prises connectées — non configuré » ; son
+bouton **Ajouter des prises** mène aux identifiants.
+
+**Prises Meross** (#701, #752) :
+
+1. Le compte de l'application Meross qui voit les prises : le **compte principal, sans double
+   authentification** (une collecte de nuit ne peut pas saisir de code à usage unique ; décision
+   D106). Donnez-lui de préférence un mot de passe propre à Meross.
+2. Dans l'application : ⚙ Paramètres → **Sources de données** → carte 2 « Vos identifiants »,
+   groupe **Prises connectées Meross** : l'e-mail et le mot de passe du compte Meross, puis
+   **Chiffrer et enregistrer dans GitHub**. Ou à la main, dans **Settings → Secrets and variables →
+   Actions** : `MEROSS_EMAIL` et `MEROSS_PASSWORD`.
+3. **Collecter maintenant** (carte 3), ou attendre la nuit. La ligne **Prises Meross** apparaît dans
+   « État des sources » (dernier succès, nombre de prises), et l'usage **Électroménager** dans
+   Compteur.
+
+**Prises Shelly** : groupe **Prises connectées Shelly** du même écran (`SHELLY_AUTH_KEY`,
+`SHELLY_SERVER`) ; le détail est dans le README, « Options (facultatives) ».
 
 ## Vérifier que le dépôt est prêt (facultatif)
 

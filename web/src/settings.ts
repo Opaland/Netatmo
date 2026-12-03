@@ -58,6 +58,16 @@ export const GROUPS: SecretGroup[] = [
     ],
   },
   {
+    // #752: the account read by the Meross source of the collection (collector/meross.py, D106).
+    id: 'meross',
+    title: 'Prises connectées Meross (facultatif)',
+    help: "Les identifiants de l'application Meross. Le compte principal, sans double authentification : une collecte de nuit ne peut pas saisir de code (décision D106). Mot de passe propre à Meross de préférence ; la collecte se reconnecte chaque nuit.",
+    fields: [
+      { name: 'MEROSS_EMAIL', label: 'E-mail du compte Meross', secret: false, placeholder: 'vous@exemple.fr' },
+      { name: 'MEROSS_PASSWORD', label: 'Mot de passe Meross', secret: true },
+    ],
+  },
+  {
     id: 'shelly',
     title: 'Prises connectées Shelly (facultatif)',
     help: "Application Shelly → Paramètres utilisateur → Clé d'autorisation cloud : copiez la clé et le serveur (ex. shelly-103-eu.shelly.cloud).",
@@ -282,7 +292,7 @@ export function validate(name: string, value: string): string | null {
   const v = value.trim();
   if (!v) return null;
   if (name === 'ENEDIS_PRM' && !/^\d{14}$/.test(v)) return 'Le PDL compte 14 chiffres.';
-  if (name === 'INTUIS_USERNAME' && !v.includes('@')) return 'Adresse e-mail attendue.';
+  if ((name === 'INTUIS_USERNAME' || name === 'MEROSS_EMAIL') && !v.includes('@')) return 'Adresse e-mail attendue.'; // #752: the same rule for both accounts
   if (name === 'ANTHROPIC_API_KEY' && !v.startsWith('sk-ant-')) return 'Une clé Anthropic commence par « sk-ant- ».';
   // Same rule as the collector (collector/shelly.py): the key is only ever sent to *.shelly.cloud.
   if (name === 'SHELLY_SERVER' && !/^(https:\/\/)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.shelly\.cloud\/?$/i.test(v))
