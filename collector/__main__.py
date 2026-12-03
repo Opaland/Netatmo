@@ -421,7 +421,8 @@ def _ia(store: Store, key: str, sources: Sources, client=None) -> str:
     """#716: the AI step of the night (analysis of the month when due, else a free check of the key).
     Never fatal. A key refused by Anthropic (401, 403, no credit) opens the renewal alert; a transient
     failure (429, 5xx, network) does not. Returns the row of the job summary (no value)."""
-    from .insights import key_refused, nightly
+    from .claude import key_refused
+    from .insights import nightly
 
     sources.credential("ia", key)  # a new key starts a new lifetime (hash only)
     try:

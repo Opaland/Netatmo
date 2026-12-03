@@ -16,7 +16,7 @@
  │   roomstate.py / devices.py   ── instantanés + 1 homestatus ──► états, appareils     │
  │   weather.py   ── HTTPS sans clé ──► Open-Meteo        enedis.py ──► Linky (option)   │
  │   station.py   ── refresh tournant ──► Netatmo (option)  shelly.py ──► Shelly (option)│
- │   insights.py  ── agrégats seulement ──► API Claude (option, mensuel)                 │
+ │   insights.py ─ claude.py (harnais #728) ─ agrégats seulement ─► API Claude (option)  │
  │   errors.py (erreurs sûres) + redact.py (journal, stdout, stderr expurgés)            │
  │   storage.py + crypto.py : AES-256-GCM, PBKDF2-SHA256 600 000 it. ou Argon2id (#139)  │
  │ scripts/commit-data.sh : commit de data/ si le clair change, push avec reprise        │
@@ -101,6 +101,10 @@ cron mensuel (ou étape du job nocturne le 2 du mois)
      (tolérance d'arrondi) ; sinon : régénère une fois, puis publie sans texte IA avec un avertissement
   5. chiffre insights.enc.json, commit
 ```
+
+Depuis #728, les étapes 3 et 4 (requête, contrôle de ce qui part, contrôle des nombres, coût,
+rangement chiffré) sont celles du harnais commun `collector/claude.py`, par lequel passe tout appel à
+Claude : la règle est écrite une fois pour toutes les fonctions IA (`docs/bmad/06-qa-strategy.md` §10).
 
 | Envoyé à l'API | Jamais envoyé |
 |---|---|

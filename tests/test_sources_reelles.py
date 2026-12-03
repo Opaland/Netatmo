@@ -5,7 +5,7 @@ web/src/analysis.ts) and the Tempo day colours (scripts/tempo_jours.py).
 A fake client only proves that we SEND what we think we send, never that the source still
 ACCEPTS it and answers in the format the code reads (Job Finder, `.claude/rules/qualite.md`).
 
-- The network tests are marked `reseau` and excluded by default (pyproject.toml: `-m "not reseau"`):
+- The network tests are marked `reseau` and excluded by default (pyproject.toml: `-m "not reseau and not claude"`):
   `pytest -q` stays without network, as in the CI. Run them with `pytest -m reseau`, or through
   the manual workflow `.github/workflows/sources.yml`.
 - A source that cannot be reached (DNS, timeout, 5xx) makes its test SKIPPED, with the reason
