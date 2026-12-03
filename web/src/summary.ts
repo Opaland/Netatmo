@@ -76,6 +76,18 @@ export function gridSummary(xLabels: string[], yLabels: string[], data: [number,
   return `pointe : ${yLabels[max[1]]} ${xLabels[max[0]]} (${fmtU(max[2], unit)}) ; creux : ${yLabels[min[1]]} ${xLabels[min[0]]} (${fmtU(min[2], unit)})`;
 }
 
+/** #746: one full stop at the end of a sentence, never two (« … à nov. », « … au 8 nov. »). */
+export const endSentence = (s: string) => (s.endsWith('.') ? s : `${s}.`);
+
+/**
+ * S-7.2, #746: the sentence of a chart over labels, « Consommation par mois, de déc. 2025 à
+ * nov. 2026. Chauffage : total … ». `labels` say the year (the axis ticks may leave it out).
+ */
+export function chartSentence(base: string, labels: string[], parts: string[]): string {
+  const span = endSentence(`${base}, de ${labels[0] ?? '—'} à ${labels[labels.length - 1] ?? '—'}`);
+  return parts.length ? `${span} ${endSentence(parts.join(' ; '))}` : span;
+}
+
 /** One clause per series (six at most), e.g. « 2025 : 8 129 kWh au 31 déc. ». */
 export function summarize(labels: string[], series: SummarySeries[], unit = 'kWh'): string[] {
   return series.slice(0, 6).map((s) => {

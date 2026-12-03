@@ -60,8 +60,9 @@ export function tenantNote(what: string): string {
 }
 
 /** ⚙ Contrat et prix in tenant mode: one average price (and an optional subscription). */
-export function tenantPricesForm(base: number | null, sub: number | null): string {
-  return `<fieldset class="prices"><legend>Prix</legend>
+export function tenantPricesForm(base: number | null, sub: number | null, labelledBy: string): string {
+  // #746: named by the title of its card, as pricesForm
+  return `<fieldset class="prices" aria-labelledby="${labelledBy}">
     <p class="hint muted"><span class="badge">locataire</span> Un prix moyen par ${term('kwh')}, abonnement compris ou non, tiré de vos factures.</p>
     <label>Prix moyen du kWh (€/kWh)<input data-price="base" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="ex. 0,2516" value="${base ?? ''}"></label>
     <label>Abonnement (€/mois, facultatif)<input data-price="sub" type="number" inputmode="decimal" step="0.01" min="0" placeholder="ex. 15,65" value="${sub ?? ''}"></label>

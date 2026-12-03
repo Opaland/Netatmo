@@ -24,7 +24,7 @@ import {
 } from './chart-theme';
 import { pctChange } from './aggregate';
 import { dayLong, signedPct, withUnit } from './glossary';
-import { type Measure, changeSummary, daysSummary, gridSummary, rankSummary, slopeSummary, summarize } from './summary';
+import { type Measure, changeSummary, chartSentence, daysSummary, endSentence, gridSummary, rankSummary, slopeSummary, summarize } from './summary';
 import { html, node } from './trusted';
 import { track } from './ready';
 import { CHART_DEFAULT, type ChartPrefs, keepLastYear, movingAverage, SMOOTH_DAYS, smoothable, zeroAxis } from './chart-prefs';
@@ -99,8 +99,8 @@ const observed = new WeakSet<HTMLElement>();
 function describe(el: HTMLElement, labels: string[], series: Series[], unit = 'kWh') {
   const base = el.getAttribute('data-label') ?? el.getAttribute('aria-label') ?? 'Graphique';
   el.setAttribute('data-label', base);
-  const parts = summarize(labels, series, unit);
-  el.setAttribute('aria-label', `${base}, de ${labels[0] ?? '—'} à ${labels[labels.length - 1] ?? '—'}. ${parts.join(' ; ')}.`);
+  el.setAttribute('aria-label', chartSentence(base, labels, summarize(labels, series, unit)));
+  settingsName(el);
 }
 
 /** S-7.7: high contrast asked by the system (or forced colours): series also differ by pattern. */
@@ -266,12 +266,24 @@ function noteAxisNames(el: HTMLElement, chart: ECharts) {
   else el.removeAttribute('data-axis-name-cut');
 }
 
+/** #746 (WCAG 2.3.3): reduced motion asked by the system, read at each drawing. */
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * #746: every option goes through here (chartOf, the only setOption of the app): when reduced
+ * motion is asked, no animation at all — neither the bars growing at the first drawing nor the
+ * transitions of an update or of a hover (`animation: false` covers all of them in ECharts).
+ */
+export function stillIfAsked(option: EChartsCoreOption, reduce: boolean): EChartsCoreOption {
+  return reduce ? { ...option, animation: false } : option;
+}
+
 /** The chart of an element (created on first use), e.g. to add marks after a builder. */
 export function chartOf(el: HTMLElement): ChartHandle {
   return {
     setOption: (o, opts) =>
       run(el, (c) => {
-        c.setOption(o, opts);
+        c.setOption(stillIfAsked(o, reducedMotion()), opts);
         noteLegend(el, c);
         noteAxisNames(el, c);
       }),
@@ -298,9 +310,22 @@ function settingsButton(el: HTMLElement) {
   b.setAttribute('aria-haspopup', 'dialog');
   // a short visible label, so that it shares the line of « Voir les valeurs » (the Accueil holds
   // in 3 phone screens, #311); the full name for assistive tech (it contains the visible word)
-  b.setAttribute('aria-label', 'Réglages du graphique');
   b.innerHTML = html(`${SLIDERS}<span>Réglages</span>`);
   el.after(b);
+  settingsName(el);
+}
+
+/**
+ * #746 (WCAG 2.4.6): the button's name carries the chart's, so that a page of several charts
+ * has no two controls of the same name: « Réglages du graphique « Consommation par mois » ».
+ * The name of the chart is its `data-label` (the sentence without the figures, set by describe
+ * and label) or its first `aria-label`; renamed at each drawing (a chart may change its title).
+ */
+function settingsName(el: HTMLElement) {
+  const b = el.nextElementSibling;
+  if (!(b instanceof HTMLElement) || b.dataset.chartSettings === undefined) return;
+  const chart = el.getAttribute('data-label') ?? el.getAttribute('aria-label');
+  b.setAttribute('aria-label', chart ?`Réglages du graphique « ${chart} »` : 'Réglages du graphique');
 }
 
 function instance(el: HTMLElement): ChartHandle {
@@ -593,13 +618,16 @@ export function chartCaption(el: HTMLElement, text: string) {
 function label(el: HTMLElement, fallback: string, text: string) {
   const base = el.getAttribute('data-label') ?? el.getAttribute('aria-label') ?? fallback;
   el.setAttribute('data-label', base);
-  el.setAttribute('aria-label', `${base}. ${text}.`);
+  el.setAttribute('aria-label', `${endSentence(base)} ${endSentence(text)}`);
+  settingsName(el);
 }
 
 export function barChart(
   el: HTMLElement,
   opts: {
     labels: string[];
+    /** #746: the labels with their year, for the summary, when the axis ticks leave it out. */
+    fullLabels?: string[];
     series: Series[];
     stacked: boolean;
     price: number | null;
@@ -639,7 +667,7 @@ export function barChart(
   const unit = opts.unit ?? 'kWh';
   const chart = instance(el);
   const all = opts.line ? [...opts.series, opts.line] : opts.series;
-  describe(el, opts.labels, all, unit);
+  describe(el, opts.fullLabels ?? opts.labels, all, unit);
   const flags = opts.flags;
   if (flags) el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${flags.text}.`);
   // #394: a dotted vertical line through the bucket, its icon on top (a day at 0 kWh has no bar to carry it)
