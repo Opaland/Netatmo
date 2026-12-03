@@ -2410,6 +2410,14 @@ code.hash {
 .alerts:not(:has(.alert, .lazy-failed, .state)) {
   display: none;
 }
+/* #750: from a token to renew to its page and its field */
+.alert .renew-go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px; /* WCAG 2.5.8, like .link */
+  color: var(--accent-text);
+  text-decoration: underline;
+}
 .alert-actions {
   display: flex;
   flex-wrap: wrap;

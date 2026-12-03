@@ -11,7 +11,7 @@ import { type Verdict, projectYear } from '../analysis';
 import { activeRooms, ds, state } from '../app';
 import { barChart, cssVar } from '../charts';
 import { comparison, gauge, howDetails, legend, list, seg, tile } from '../components';
-import { CATEGORY, NO_REFERENCE, PERIOD, TEMP, dayShort, monthLong, vsLabel } from '../glossary';
+import { CATEGORY, NO_REFERENCE, PERIOD, TEMP, dayShort, localDay, monthLong, vsLabel } from '../glossary';
 import {
   HOME_PERIODS,
   type HomeRange,
@@ -44,6 +44,8 @@ import { offlineText, runStart } from '../room-offline';
 import { type Scope, fmtMoney, homeScope, money, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
 import { woodSpread } from '../wood';
+import { renewAlert } from './renew';
+import type { SourceStatus } from '../settings';
 
 const ord = (day: string) => (Number(day.slice(8, 10)) === 1 ? '1er' : String(Number(day.slice(8, 10))));
 const END_LABEL = { month: 'fin du mois', season: 'fin de saison', year: "fin d'année", '12m': '' } as const;
@@ -67,7 +69,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   ${verdictBlock(r, sc)}
   ${tiles(records, last, wood)}
   <div id="budget-zone"></div>
-  <div class="alerts" id="alerts"><div id="grid-zone"></div><div id="cold-alert-zone"></div></div>
+  <div class="alerts" id="alerts">${renewAlert((ds!.meta as { sources?: Record<string, SourceStatus> }).sources, localDay(), 'accueil')}<div id="grid-zone"></div><div id="cold-alert-zone"></div></div>
   ${countedCard(records, r)}
   ${chartCard(records, r)}
   ${ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : ''}`;
