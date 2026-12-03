@@ -41,7 +41,8 @@ function allTexts(): string[] {
   for (const k of ['month', 'year', '12m', 'projection'] as const) out.push(kpiTitle(k, '2026-11-09'));
   for (const cold of [0, 1, 5]) out.push(pinnedTemp(18.6, cold, 19).sub);
   out.push(...Object.values(GLOSSARY).map((g) => g.def));
-  out.push(visibleText(glossarySection()));
+  // #748: a label of the glossary (« COP », « kVA ») is explained by its own definition, touchable
+  out.push(visibleText(glossarySection().replace(/<button type="button" class="term"[^>]*>[^<]*<\/button>/g, '')));
   return out;
 }
 

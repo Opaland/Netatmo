@@ -33,7 +33,7 @@ export const TOOLS = {
 } as const;
 export type Tool = keyof typeof TOOLS;
 
-/** #309: the eight pages of the settings centre (« #parametres-contrat »). */
+/** #309: the pages of the settings centre (#748: « Aide et lexique », in both views) (« #parametres-contrat »). */
 export const SETTINGS = {
   contrat: 'Contrat et prix',
   logement: 'Mon logement',
@@ -43,6 +43,7 @@ export const SETTINGS = {
   foyer: 'Foyer et partage',
   securite: 'Sécurité',
   apropos: 'À propos et confidentialité',
+  aide: 'Aide et lexique',
 } as const;
 export type SettingsPage = keyof typeof SETTINGS;
 

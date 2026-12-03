@@ -27,7 +27,7 @@ onDatasetLoaded(() => {
   failed = false;
 });
 
-const head = `<div class="card-head"><h2>Capteurs Home Assistant <small class="muted">import chiffré</small></h2></div>`;
+const head = `<div class="card-head"><h2>Capteurs Home Assistant <small class="muted">import chiffré, kWh</small></h2></div>`;
 const lsLinks = () => `${NS}:ha-rooms:${ds!.source}`;
 
 function ensure() {
