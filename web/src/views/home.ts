@@ -11,7 +11,7 @@ import { type Verdict, projectYear } from '../analysis';
 import { activeRooms, ds, state } from '../app';
 import { barChart, cssVar } from '../charts';
 import { comparison, gauge, howDetails, legend, list, seg, tile } from '../components';
-import { CATEGORY, NO_REFERENCE, PERIOD, TEMP, dayShort, monthLong, vsLabel, withUnit } from '../glossary';
+import { CATEGORY, NO_REFERENCE, PERIOD, TEMP, dayShort, monthLong, vsLabel } from '../glossary';
 import {
   HOME_PERIODS,
   type HomeRange,
@@ -28,6 +28,7 @@ import {
   restOfPeriod,
   scopeTitle,
   leftOut,
+  WOOD_INCLUDED,
   WOOD_WORDS,
   verdictWords,
   writtenGap,
@@ -141,7 +142,8 @@ function verdictBlock(r: HomeRange, sc: Scope): string {
     expected: m.expected,
     projected: end,
     color: '--series-measure',
-    scale: [withUnit('0', m.unit), `attendu au ${dayShort(r.to)} : ${w.expectedAmount}`, ...(endTxt ? [endTxt] : [])],
+    // #749: the gauge starts at a bare « 0 »: « 0 € » read as one more amount of the month
+    scale: ['0', `attendu au ${dayShort(r.to)} : ${w.expectedAmount}`, ...(endTxt ? [endTxt] : [])],
   });
   return `<section class="verdict verdict-${m.level}" aria-labelledby="verdict-title">
     <span class="verdict-icon" aria-hidden="true">${icon}</span>
@@ -169,14 +171,17 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
   const yearFrom = `${last.slice(0, 4)}-01-01`;
   const year = Number(last.slice(0, 4));
   // #383: the month tile over the scope of its comparisons (and of the verdict on « Mois »)
-  // #433: its « vs attendu » is the verdict's (electricity + wood with a stove), its amount the electricity
+  // #749 (D116, proposée) : one amount for « ce mois » on the screen, the verdict's (homeScope
+  // `spent`: electricity + the stove's wood, without the rooms out of reach); what it leaves out
+  // or adds is said in words in the label (« bois compris », « hors Chambre enfant »), never as a
+  // second total (it said 24 € of electricity under « 26 € d’électricité + bois »)
   const ms = homeScope(records, monthFrom, last, wood);
-  const mo = ms.elec;
+  const mo = ms.spent;
   const yr = money(records, yearFrom, last);
   const mv = ms.v;
   const mOut = leftOut([...ms.left, ...ms.unmeasured.names]); // #570: the rooms out of the verdict, named
-  const versus = (from: string, to: string) => {
-    const p = yoy(records, from, to);
+  const versus = (from: string, to: string, w: Map<string, [number, number]> | null = null) => {
+    const p = yoy(records, from, to, w);
     return p === null ? `<span class="delta neutral">${NO_REFERENCE}</span>` : comparison(p, vsLabel(from, to)) + yoyGapNote(records, from, to);
   };
   // the year-end projection: real cost so far + the kWh still to come (#291)
@@ -195,9 +200,9 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
     ${tile({
       // #383: the scope in the label (beside the amount, no extra line: #311)
       // #466: and what it counts (« chauffage et eau chaude »), the words of the scope line
-      label: `${PERIOD.month}, au ${ord(last)}, ${countedWhat(state.cat)}${mOut ? `, ${mOut.replace(/, hors ligne$/, '')}` : ''}`,
+      label: `${PERIOD.month}, au ${ord(last)}, ${countedWhat(state.cat)}${ms.wood ? `, ${WOOD_INCLUDED}` : ''}${mOut ? `, ${mOut.replace(/, hors ligne$/, '')}` : ''}`,
       value: fmtMoney(mo.value, mo.unit),
-      sub: `${versus(monthFrom, last)}${mv ? `<br>${comparison(mv.pct, expectedLabel(mv.climate))}` : ''}`,
+      sub: `${versus(monthFrom, last, ms.wood ? wood : null)}${mv ? `<br>${comparison(mv.pct, expectedLabel(mv.climate))}` : ''}`,
     })}
     ${tile({ label: PERIOD.ytd, value: fmtMoney(yr.value, yr.unit), sub: versus(yearFrom, last) })}
     ${

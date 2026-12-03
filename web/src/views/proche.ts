@@ -99,15 +99,19 @@ function leftNote(left: string[]): string {
   return left.map((name) => `<p>${esc(leftSentence(name, now.get(name) ?? null))}</p>`).join('');
 }
 
-/** #400: the month of the home: the amount and the change of the Accueil month tile, same scope. */
+/**
+ * #400: the month of the home: the amount and the change of the Accueil month tile, same scope;
+ * #749: the verdict's amount, the stove's wood in it (said in words), as the tile counts it.
+ */
 function homeMonthCard(last: string): string {
   const from = `${last.slice(0, 8)}01`;
   const all = wholeHome();
-  const sc = homeScope(all, from, last);
+  const wood = verdictWood('all', null);
+  const sc = homeScope(all, from, last, wood);
   return `<section class="card proche-month">
     <h3 class="muted">${esc(homeMonthTitle(last))}</h3>
     <p class="proche-big">${sc.spent.unit === '€' ? plainEur(sc.spent.value) : `${plainNum(sc.spent.kwh)} kWh`}</p>
-    <p>${esc(comparedPct(yoy(all, from, last)))}</p>${leftNote(sc.left)}
+    <p>${esc(comparedPct(yoy(all, from, last, sc.wood ? wood : null)))}${sc.wood ? ' Le bois du poêle est compris.' : ''}</p>${leftNote(sc.left)}
   </section>`;
 }
 

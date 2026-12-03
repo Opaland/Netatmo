@@ -197,6 +197,8 @@ export const leftOut = (left: string[]) => (left.length ? `hors ${andList(left)}
 
 /** #433: what the verdict counts when the stove's wood is in it, after the amount (« 26 € d’électricité + bois »). */
 export const WOOD_WORDS = 'd’électricité + bois';
+/** #749: the month amount with the stove's wood in it, said in its label (« bois compris »): no second total. */
+export const WOOD_INCLUDED = 'bois compris';
 
 export interface VerdictWords {
   headline: string;
