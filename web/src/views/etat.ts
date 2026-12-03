@@ -97,6 +97,7 @@ export function mountEtat(el: HTMLElement | null) {
   const toCheck = verdicts.filter((v) => v.level !== 'good').map((v) => `${v.year} ${LEVEL_LABEL[v.level]}`);
   el.innerHTML = html`<section class="kpis kpis-one">
       ${tile({
+        level: 2,
         label: `Radiateurs en ${month}, au ${dayShort(i.last)}`,
         value: `${m.ok + m.estimated} / ${m.expected} jours`,
         sub: esc(m.missing ? `${plural(m.missing, 'jour')} incomplet${m.missing > 1 ? 's' : ''}` : m.estimated ? `dont ${m.estimated} estimé${m.estimated > 1 ? 's' : ''}` : 'tous complets'),
