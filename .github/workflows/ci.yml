@@ -92,6 +92,7 @@ jobs:
         working-directory: .
       - run: npm run e2e:trous # v2.4 #570 : trous d'un vrai compte (forme seule) : jamais 0, « incomplet », comparaisons sans le trou
       - run: npm run e2e:electromenager # v3.1 #702 : prises Meross fictives, usage « Électroménager » (jours absents jamais 0, « incomplet », nom sur l'appareil seulement)
+      - run: npm run e2e:aide # #748 : ⚙ Aide et lexique en deux gestes (vue complète et vue simple), termes touchables
       - run: npm run e2e:renouveler # #750 : jeton à renouveler, de la pastille et de l'Accueil au champ en 3 gestes au plus ; pastille et État des données d'accord
       - run: npm run e2e:budget-ia # #729 : budget des appels à Claude dans État des données (fixture ia-bloquee : dépense du mois, disjoncteur coupé, marche à suivre ; peint, axe, 360 px 200 %)
       - run: npm run e2e:jour-inhabituel # #725 : le jour d’une alerte « ⚠️ Jour inhabituel » (jour, pièce sous son nom, écart ; peint, axe, 360 px 200 %) ; #720 : « Pourquoi ce jour-là ? » (jour signalé, Accueil sur jour-explique-hier)

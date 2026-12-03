@@ -28,6 +28,7 @@ import {
 } from '../windows';
 import { fmt1 as f1 } from '../glossary';
 import { howDetails, statusLine, switchField, waiting } from '../components';
+import { term } from '../lexicon';
 
 const BEDROOMS = BEDROOMS_ID;
 const EXCLUDE_HOURS = 2;
@@ -202,7 +203,7 @@ function offloadBlock(rs: RoomState, last: string) {
   const c = contactor(rs, from, last);
   const parts: string[] = [];
   if (days.length)
-    parts.push(`<p class="hint muted">Le délestage coupe des radiateurs quand la puissance appelée approche de l'abonnement. ${days.length} jour${days.length > 1 ? 's' : ''} avec délestage sur 90 jours.</p>
+    parts.push(`<p class="hint muted">Le délestage coupe des radiateurs quand la puissance appelée approche de l'abonnement. ${days.length} jour${days.length > 1 ? 's' : ''} avec délestage sur 90 jours ; le pic Linky du jour est en ${term('kva')}.</p>
     ${tableToggle(table(['Jour', 'Pièces délestées', 'Heures (toutes pièces)', 'Pic Linky du jour'], days.slice(0, 30).map((d) => [esc(longDate(d.day)), d.rooms, h1(d.hours), d.pmax === null ? '—' : `${f1(d.pmax)} kVA`])))}`);
   if (c.lastMode)
     parts.push(`<p class="hint muted">Contacteur du chauffe-eau : en mode <strong>${esc(contactorMode(c.lastMode))}</strong> le ${esc(longDate(c.last!))} (${Object.entries(c.hours)

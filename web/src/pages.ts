@@ -374,6 +374,7 @@ const SCOPE: Record<SettingsPage, string> = {
   foyer: 'ce téléphone',
   securite: 'ce téléphone',
   apropos: '',
+  aide: '',
 };
 
 function settingsSummary(p: SettingsPage): string {
@@ -397,6 +398,8 @@ function settingsSummary(p: SettingsPage): string {
       return `${state.simple ? 'vue simple' : 'complet'} · thème ${({ system: 'du système', light: 'clair', dark: 'sombre' } as const)[state.theme]}`;
     case 'foyer':
       return `inviter, chambres ${householdStatus().enabled ? 'regroupées' : 'détaillées'}, locataire${tenant().on ? ' (actif)' : ''}`;
+    case 'aide':
+      return 'les mots de l’appli expliqués, guide d’installation';
     case 'securite':
       return `verrouillage ${state.lockAfter ? `après ${state.lockAfter < 60 ? `${state.lockAfter} min` : `${state.lockAfter / 60} h`}` : 'désactivé'}, sauvegarde`;
     default:
@@ -506,6 +509,9 @@ function renderSettingsPage(view: HTMLElement, route: Route) {
         <p class="hint muted">Elle ne se change pas dans l'appli : procédure « rekey » du README.</p>${sharedOriginWarning(location.hostname)}</section>
       <button type="button" class="btn secondary block" id="lock">${ds!.source === 'demo' ? 'Quitter la démo' : 'Verrouiller maintenant'}</button>`;
       return;
+    case 'aide':
+      // #748: the lexicon and the installation guide, lazy (not in the first screen)
+      return stack(view, '', [(el) => void lazyCard(() => import('./views/aide'), (m) => m.mountHelp(el), { zone: el, what: 'Aide et lexique' })]);
     default:
       return stack(view, head, [(el) => settings.renderSettings(el, 'apropos')]);
   }

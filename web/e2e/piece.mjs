@@ -79,6 +79,49 @@ try {
     await page.waitForSelector('header.top', { timeout: 30000 });
     if (big) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 
+    // ---------------------------------------------------------------- #731 (D114): one colour per room
+    // The colour PAINTED at the centre of Salon's square on Accueil (« Ce qui a compté »), in
+    // Pièces and on its own page: the same everywhere (the colour says the room, never its usage).
+    progress(`${name} : couleur du Salon`);
+    const salon = [];
+    const paint = (sel) =>
+      page.evaluate((s) => {
+        const e = document.querySelector(s);
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        e.scrollIntoView({ block: 'center' });
+        const q = e.getBoundingClientRect();
+        const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        return { color: getComputedStyle(e).backgroundColor, painted: hit === e, w: r.width, h: r.height, round: getComputedStyle(e).borderRadius };
+      }, sel);
+    await go(page, 'accueil');
+    await page.waitForSelector('#counted-card', { timeout: 15000 }).catch(() => errors.push(`${name} : « Ce qui a compté » absent`));
+    const homeRow = await page.evaluate(() => {
+      const a = [...document.querySelectorAll('#counted-card .row')].find((x) => x.querySelector('.t')?.textContent === 'Salon');
+      a?.querySelector('.swatch')?.setAttribute('data-test-salon', '');
+      return !!a;
+    });
+    check(homeRow, `${name} : Salon absent de « Ce qui a compté »`);
+    salon.push(['Accueil', await paint('#counted-card [data-test-salon]')]);
+    await go(page, 'pieces');
+    salon.push(['Pièces', await paint('#view a[data-room-link="r-salon"] .swatch')]);
+    await go(page, 'piece-r-salon');
+    salon.push(['page Salon', await paint('#piece-conso [data-room-swatch]')]);
+    for (const [where, p] of salon) {
+      check(p, `${name} : pas de carré de couleur du Salon (${where})`);
+      if (p) check(p.painted && p.w >= 8 && p.h >= 8, `${name} : carré du Salon non peint (${where} : ${JSON.stringify(p)})`);
+    }
+    const colors = salon.map(([where, p]) => `${where} ${p?.color}`);
+    check(new Set(salon.map(([, p]) => p?.color)).size === 1, `${name} : le Salon change de couleur (${colors.join(' · ')})`);
+    // a room is a square; a state (État des données) a round dot, as painted
+    const isRound = (p) => !!p && parseFloat(p.round) >= Math.min(p.w, p.h) / 2 - 0.5;
+    check(salon.every(([, p]) => p && !isRound(p)), `${name} : le carré du Salon est rond (${colors.join(' · ')})`);
+    await go(page, 'etat');
+    const states = await page.$$eval('#view .source-quality > summary .swatch', (els) =>
+      els.map((e) => ({ round: getComputedStyle(e).borderRadius, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })),
+    );
+    check(states.length >= 2 && states.every(isRound), `${name} : les états d'État des données ne sont pas des ronds (${JSON.stringify(states.slice(0, 3))})`);
+
     // ---------------------------------------------------------------- the list
     progress(`${name} : Pièces`);
     await go(page, 'pieces');

@@ -583,6 +583,10 @@ html {
   vertical-align: baseline;
   flex: none;
 }
+/* #731 (D114): a square says a room or a series; a state (good, to check, bad) is a round dot. */
+.swatch.dot {
+  border-radius: 50%;
+}
 /* #399: the outdoor module of the station, a dashed grey line in the chart, the same in its table. */
 .swatch.swatch-dashed {
   width: 16px;
@@ -1722,6 +1726,21 @@ fieldset.secrets input,
   list-style: none;
   display: grid;
   gap: 10px;
+}
+/* #748: ⚙ Aide et lexique, every term with its definition */
+.lexicon {
+  margin: 8px 0 0;
+  display: grid;
+  gap: 12px;
+}
+.lexicon dt {
+  font-weight: 600;
+}
+.lexicon dfn {
+  font-style: normal;
+}
+.lexicon dd {
+  margin: 2px 0 0;
 }
 .glossary .term {
   min-height: 44px;

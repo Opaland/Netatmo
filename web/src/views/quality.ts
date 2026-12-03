@@ -99,7 +99,7 @@ export function qualityCard(open = false): string {
   if (reconOn) queueMicrotask(drawReconstitution);
   return `<details class="card fold quality" id="quality"${open || reconOn ? ' open' : ''}>
     <summary><h2>Jours perdus chez Intuis</h2> <span class="fold-sub">les estimer à part</span></summary>
-    <p class="hint muted">Ni le jour ni le total du mois ne sont disponibles chez Intuis : les totaux ne contiennent que des valeurs mesurées, et sur les graphiques les barres qui contiennent ces jours sont plus pâles. Une reconstitution à part, depuis le compteur Linky et la signature énergétique, en donne une estimation, sans jamais la mêler aux mesures.</p>
+    <p class="hint muted">Ni le jour ni le total du mois ne sont disponibles chez Intuis : les totaux ne contiennent que des valeurs mesurées, et sur les graphiques les barres qui contiennent ces jours sont plus pâles. Une reconstitution à part, depuis le compteur Linky et la signature énergétique, en donne une estimation en kWh, sans jamais la mêler aux mesures.</p>
     ${switchField('Reconstituer les jours perdus (à part, depuis Linky et la signature)', reconOn, { 'data-recon': true })}
     <div id="recon-zone"></div>
   </details>`;

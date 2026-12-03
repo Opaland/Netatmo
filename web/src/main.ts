@@ -24,7 +24,7 @@ import { historyPeriods } from './views/overview';
 import { tenant } from './tenant';
 import { downloadBlob, esc, filtered, keepFocusClear, lastDay, roomName, valuesFold } from './ui';
 import { renderLoading, renderLock, showApp } from './views/lock';
-import { toggleTerm } from './plain';
+import { toggleTerm, watchLexicon } from './lexicon';
 import { dismissTip, finishOnboarding, needsOnboarding, readFlags, tipPending } from './onboarding';
 import { onboardingHeader } from './views/onboarding';
 import { SIMPLE_PAGES } from './views/proche';
@@ -105,6 +105,9 @@ function applyTheme() {
   if (state.theme === 'light' || state.theme === 'dark') root.dataset.theme = state.theme;
   else delete root.dataset.theme;
 }
+
+// #748: a term of the lexicon becomes touchable where it first appears in each card, on every page.
+watchLexicon(app);
 
 /** #316: the simple view has its own Accueil, Ma pièce and Aide; the other pages are shared. */
 const pageOf = (r: Route) => (state.simple && SIMPLE_PAGES[r.page]) || PAGES[r.page];
