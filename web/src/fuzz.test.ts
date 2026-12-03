@@ -18,7 +18,7 @@ import { parseEvInput } from './ev';
 import { parseHaLinks } from './ha';
 import { parseHeatPumpInputs } from './heatpump';
 import { HW_FIELDS, parseHotWaterInputs } from './hotwater';
-import { loadVotes } from './insight';
+import { iaBudgetLine, iaBudgetState, loadVotes } from './insight';
 import { INSTALL_HASH, inviteUrl } from './invite';
 import { validInvoice } from './invoice';
 import { loadNote } from './local-store';
@@ -561,6 +561,31 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
             assert(at === null || DAY.test(at), 'jour du rattrapage');
           }
         }
+      }
+      notPolluted();
+    });
+  });
+
+  it('budget IA relu dans la méta (#729) : jamais d\'exception, des nombres finis', () => {
+    const now = new Date(Date.UTC(2026, 11, 3, 12));
+    fuzz('iaBudgetState', (r) => {
+      const maybe = (v: () => unknown) => (r() < 0.25 ? anyValue(r) : v());
+      const raw =
+        r() < 0.2
+          ? anyValue(r)
+          : {
+              months: maybe(() => ({ [pick(r, ['2026-12', '2026-11', '__proto__'])]: maybe(() => ({ calls: anyValue(r), cost_usd: pick(r, NUMBERS) })) })),
+              days: maybe(() => ({ [pick(r, ['2026-12-03', '2026-12-02', 'constructor'])]: maybe(() => ({ calls: pick(r, NUMBERS) })) })),
+              limits: maybe(() => ({ day_calls: pick(r, NUMBERS), month_usd: pick(r, NUMBERS) })),
+              breaker: anyValue(r),
+              alerts: maybe(() => [pick(r, STRINGS), anyValue(r)]),
+            };
+      const s = iaBudgetState(raw, now);
+      if (s) {
+        assert(Number.isFinite(s.spent) && s.spent >= 0 && Number.isFinite(s.callsToday) && s.callsToday >= 0, 'dépense et appels');
+        assert([s.cap, s.capToday].every((v) => v === null || (Number.isFinite(v) && v >= 0)), 'plafonds');
+        assert(s.alerts.every(isStr), 'alertes');
+        assert(!/NaN|Infinity|undefined|null/.test(iaBudgetLine(s)), 'ligne');
       }
       notPolluted();
     });

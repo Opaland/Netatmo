@@ -1,0 +1,386 @@
+"""The single entry point to Claude (#728): every call to the Anthropic API goes through here.
+
+Why one place: each AI function (the monthly analysis today; #717, #720, #721, #722, #727 tomorrow)
+must keep the same guarantees, and the first one that forgot one would send a real name or store an
+invented number (AGENTS.md §5). So the harness, not the function, holds them:
+
+- the client factory (`client()`: `anthropic.Anthropic()` without argument, so that the SDK finds the
+  key `ANTHROPIC_API_KEY` or, later, a federated identity, D110 #718), the model, `max_tokens`, the
+  effort and the server-side fallback;
+- the CONTRACT of each call, checked before and after it:
+  1. the facts sent carry no real name (home, room, station module, Meross or Shelly plug) and no
+     identifier (`forbidden_values`): a call that would send one is refused before leaving;
+  2. every number of the text exists in the facts (`unknown_numbers`), with one rewrite asked;
+  3. the text is stored in the store (encrypted), the log carries counts only;
+  4. the tokens and the estimated cost are stored with the text (`store_answer`);
+- the per-run call cap (`METER.call("ia")`, MAX_CALLS_IA) and the classification of the errors
+  (`key_refused`: a refused key opens « Jeton à renouveler », #716);
+- the REGISTRY of the AI functions (`declare`): `ask` refuses a function that is not declared, and
+  `tests/test_claude.py` fails when a module calls Claude without going through here.
+
+- the budget guards (#729, `collector/claude_budget.py`): caps per day and per month, circuit breaker
+  and ledger of spending, in `_before_call` / `_after_call`, the only two places every request goes
+  through.
+
+No network in the tests: `tests/claude_factice.py` gives the fake client, and an autouse guard
+(`tests/conftest.py`) fails any test that builds a real one. `pytest -m claude` (by hand, paid, skipped
+without a key) makes the real call: `tests/test_claude_reel.py`.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from . import redact
+from .budget import METER
+from .claude_budget import LEDGER, IABlocked  # noqa: F401 - IABlocked: what `ask` and `check_key` raise
+from .storage import Store
+
+log = logging.getLogger(__name__)
+
+SOURCE = "ia"  # the name of the source in the call meter and in the state of the sources (#716)
+MODEL = "claude-opus-5-5"
+# Server-side fallback: an overloaded or retired model is replaced by the server (the one that answered
+# is kept in `served_by` and priced with its own row).
+BETAS = ["server-side-fallback-2026-07-01"]
+FALLBACKS = "default"
+# Public list prices, USD per million tokens (input, output), checked 2026-10. Cache reads
+# cost 0.1x the input price, cache writes 1.25x. A model the server fell back to is priced
+# with its own row (longest matching prefix), an unknown one with MODEL's.
+PRICES_USD = {
+    "claude-opus-5-5": (4.0, 20.0),
+    "claude-opus-5": (5.0, 25.0),
+    "claude-opus-4-8": (5.0, 25.0),
+    "claude-sonnet-5-5": (2.0, 10.0),
+    "claude-fable-5-1": (10.0, 50.0),
+}
+EUR_PER_USD = 0.87  # indicative rate for the cost shown in euros
+
+# The pseudonyms the functions send in place of the names ("Pièce A", "Capteur B"): never a name.
+PSEUDONYM = re.compile(r"\b(?:Pièce|Capteur) [A-Z]+\b")
+_MIN_ID = 4  # a shorter purely numeric id ("100") is also a number of the facts: not checkable
+_MIN_NAME = 3
+
+
+# ------------------------------------------------------------------ registry
+@dataclass(frozen=True)
+class IAFunction:
+    """One AI function, declared once with `declare`. Everything the request needs except the facts."""
+
+    name: str  # short key, also the key of the budget ledger (#729, claude_budget.py)
+    module: str  # the module allowed to call `ask` with it (`__name__`)
+    document: str  # the store document where `store_answer` writes the text (encrypted)
+    system: str
+    intro: str  # put before the facts in the user message
+    rewrite: str  # asked once when the text has a number absent from the facts; `{bad}` = the numbers
+    max_tokens: int = 16000
+    effort: str = "medium"
+    rewrites: int = 1
+    # Fixed words of the function that may look like a name (« Chambres (regroupées) »): left out of the
+    # name check, as the pseudonyms are.
+    labels: tuple[str, ...] = field(default_factory=tuple)
+
+
+REGISTRY: dict[str, IAFunction] = {}
+
+
+class UndeclaredFunction(RuntimeError):
+    pass
+
+
+class ContractError(RuntimeError):
+    """The request would break the contract: nothing is sent. The message is safe for a public log
+    (a count, never the value)."""
+
+
+def declare(fn: IAFunction) -> IAFunction:
+    known = REGISTRY.get(fn.name)
+    if known is not None and known != fn:
+        raise ValueError(f"fonction IA « {fn.name} » déclarée deux fois")
+    REGISTRY[fn.name] = fn
+    return fn
+
+
+def _declared(fn: IAFunction) -> IAFunction:
+    if REGISTRY.get(fn.name) is not fn:
+        raise UndeclaredFunction(f"fonction IA « {fn.name} » non déclarée (collector/claude.py, declare)")
+    return fn
+
+
+# ------------------------------------------------------------------ client and errors
+def client():
+    """The only place a real client is built. Without argument: the SDK reads ANTHROPIC_API_KEY, or a
+    federated identity (D110, #718), and the key never passes through our code."""
+    import anthropic
+
+    return anthropic.Anthropic()
+
+
+def key_refused(err: BaseException) -> bool:
+    """True when Anthropic refuses the key itself, so that the owner has to act: 401 (key revoked or
+    invalid), 403 (key without permission), 402 or an error typed `billing_error` (no credit left).
+    A rate limit (429), a server error (5xx), a timeout or a network error is transient: False, and
+    no renewal alert. Reads the status and the error type only, never the message (#716)."""
+    import anthropic
+
+    if isinstance(err, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
+        return True
+    if not isinstance(err, anthropic.APIStatusError):
+        return False
+    if err.status_code == 402:
+        return True
+    error = err.body.get("error") if isinstance(err.body, dict) else None
+    return isinstance(error, dict) and error.get("type") == "billing_error"
+
+
+# ------------------------------------------------------------------ every request goes through here
+def _before_call(name: str) -> None:
+    """Checked before every request, before the per-run cap: the caps of the day and of the month and
+    the circuit breaker (#729, `claude_budget`). Raises `IABlocked`: the request is not made."""
+    LEDGER.before_call(name)
+
+
+def _after_call(name: str, usage: dict | None) -> None:
+    """Told after every request, with its tokens and cost (None for the free key check): the ledger of
+    spending, and the breaker on an abnormal cost (#729)."""
+    LEDGER.after_call(name, usage)
+
+
+@contextmanager
+def _guarded(name: str) -> Iterator[None]:
+    _before_call(name)
+    with METER.call(SOURCE):  # counted and capped like every other source (MAX_CALLS_IA)
+        LEDGER.record(name)  # #729: in the ledger once the per-run cap let it through
+        yield
+
+
+def check_key(cl=None) -> None:
+    """#716: free check of the key, for the nights no analysis is written. `models.retrieve` generates
+    nothing and is not billed; it also fails when MODEL no longer exists. Counted in the call meter.
+    Raises what the SDK raises."""
+    cl = cl or client()
+    with _guarded("verification-cle"):
+        cl.models.retrieve(MODEL)
+    _after_call("verification-cle", None)
+
+
+# ------------------------------------------------------------------ contract 1: no name, no id
+def forbidden_values(store: Store) -> tuple[set[str], set[str]]:
+    """(names, ids) that must never reach Claude: the home, the rooms (ignored ones too), the station
+    modules, the Meross and Shelly plugs, from `meta` and their documents, plus the values registered
+    for the public log (`redact.register`: secrets, ids, names). A registered purely numeric value (a
+    coordinate) is left out: the facts are numbers by nature and never read the coordinates."""
+    names: set[str] = set()
+    ids: set[str] = set()
+    home = store.meta.get("home") or {}
+    names.add(str(home.get("name") or ""))
+    ids.update(str(home.get(k) or "") for k in ("id", "bridge_id"))
+    for r in store.meta.get("rooms", []):
+        names.add(str(r.get("name") or ""))
+        ids.add(str(r.get("id") or ""))
+    for doc in ("station", "meross", "shelly"):
+        section = store.doc(doc).get("modules" if doc == "station" else "plugs", {})
+        for key, item in section.items():
+            ids.add(str(key))
+            if isinstance(item, dict):
+                names.add(str(item.get("name") or ""))
+                ids.add(str(item.get("id") or ""))
+    for value in redact.registered():
+        if not re.fullmatch(r"[-+]?\d+(?:[.,]\d+)?", value):
+            names.add(value)
+    names = {n.strip() for n in names if len(n.strip()) >= _MIN_NAME}
+    ids = {i.strip() for i in ids if i.strip() and (len(i.strip()) >= _MIN_ID or not i.strip().isdigit())}
+    return names, ids
+
+
+def leaks(sent: str, store: Store, labels: tuple[str, ...] = ()) -> int:
+    """How many real names or ids `sent` contains (whole words, case as typed, like the app's names).
+    The pseudonyms and the function's fixed labels are taken out first."""
+    for label in labels:
+        sent = sent.replace(label, " ")
+    sent = PSEUDONYM.sub(" ", sent)
+    names, ids = forbidden_values(store)
+    found = 0
+    for value in names | ids:
+        if re.search(rf"(?<![\w]){re.escape(value)}(?![\w])", sent):
+            found += 1
+    return found
+
+
+def check_facts(fn: IAFunction, store: Store, facts: dict) -> str:
+    """The user message of the request, once checked (contract 1). Raises ContractError otherwise."""
+    content = fn.intro + json.dumps(facts, ensure_ascii=False, indent=1)
+    n = leaks(content, store, fn.labels)
+    if n:
+        # Count only: the value itself must not reach the public log.
+        raise ContractError(f"{fn.name} : {n} nom(s) ou identifiant(s) réel(s) dans les faits, rien n'est envoyé")
+    return content
+
+
+# ------------------------------------------------------------------ contract 2: numbers from the facts
+_NUM = re.compile(r"(?<![\w.])[-−]?\d[\d\s  ]*(?:[.,]\d+)?")
+
+
+def _numbers(text: str) -> list[float]:
+    out = []
+    for m in _NUM.finditer(text):
+        raw = m.group(0).replace("−", "-").replace(" ", "").replace(" ", "").replace(" ", "").replace(",", ".")
+        try:
+            out.append(float(raw))
+        except ValueError:
+            continue
+    return out
+
+
+def unknown_numbers(markdown: str, facts: dict) -> list[float]:
+    """Numbers in the text that are not (a rounding of) a number in the facts."""
+    allowed: set[float] = set()
+
+    def walk(o: object) -> None:
+        if isinstance(o, bool):
+            return
+        if isinstance(o, int | float):
+            for v in (o, abs(o)):
+                allowed.update({round(v, 2), round(v, 1), float(round(v))})
+        elif isinstance(o, dict):
+            for k, v in o.items():
+                walk(v)
+                walk(_numbers(str(k)))
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+        elif isinstance(o, str):
+            walk(_numbers(o))
+
+    walk(facts)
+    # Calendar words and small counts ("2 conseils", "18 °C" base) are fine.
+    allowed.update({float(n) for n in range(0, 32)} | {18.0})
+    return [n for n in _numbers(markdown) if round(n, 2) not in allowed and round(abs(n), 2) not in allowed]
+
+
+# ------------------------------------------------------------------ usage and cost (S-5.8)
+def _price_of(model: str) -> tuple[float, float]:
+    keys = [k for k in PRICES_USD if model.startswith(k)]
+    return PRICES_USD[max(keys, key=len)] if keys else PRICES_USD[MODEL]
+
+
+def new_usage() -> dict:
+    return {
+        "requests": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cost_usd": 0.0,
+        "served_by": [],
+    }
+
+
+def add_usage(acc: dict, response: object) -> dict:
+    """Adds one response to `acc`; returns that response's own tokens and cost (for #729's ledger)."""
+    usage = getattr(response, "usage", None)
+    acc["requests"] += 1
+    if usage is None:
+        return {"requests": 1, "cost_usd": 0.0}
+    model = getattr(response, "model", None) or MODEL
+    if model not in acc["served_by"]:
+        acc["served_by"].append(model)
+    n = {
+        k: int(getattr(usage, k, 0) or 0)
+        for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+    }
+    for k, v in n.items():
+        acc[k] += v
+    pin, pout = _price_of(model)
+    cost = (
+        n["input_tokens"] * pin
+        + n["cache_read_input_tokens"] * pin * 0.1
+        + n["cache_creation_input_tokens"] * pin * 1.25
+        + n["output_tokens"] * pout
+    ) / 1e6
+    acc["cost_usd"] += cost
+    return {"requests": 1, **n, "cost_usd": cost}
+
+
+def finish_usage(acc: dict) -> dict:
+    acc["cost_usd"] = round(acc["cost_usd"], 4)
+    acc["cost_eur"] = round(acc["cost_usd"] * EUR_PER_USD, 4)
+    acc["eur_per_usd"] = EUR_PER_USD
+    return acc
+
+
+# ------------------------------------------------------------------ the call
+@dataclass
+class Answer:
+    text: str  # as received: pseudonyms, never the real names
+    verified: bool  # contract 2, on the text as received
+    usage: dict
+    refused: bool = False
+    truncated: bool = False  # stop_reason "max_tokens": kept as before #728, said in the log (count only)
+
+
+def ask(fn: IAFunction, store: Store, facts: dict, cl=None) -> Answer:
+    """Asks `fn` about `facts`, under the contract. Raises ContractError before any request when the
+    facts carry a real name or id, CallCapReached at the per-run cap, IABlocked at a budget cap or
+    with the breaker open (#729), and what the SDK raises
+    (`key_refused` tells a refused key apart). The log carries counts only."""
+    _declared(fn)
+    content = check_facts(fn, store, facts)
+    cl = cl or client()
+    messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
+    usage = new_usage()
+    text, truncated = "", False
+    for attempt in range(fn.rewrites + 1):
+        with _guarded(fn.name):
+            response = cl.beta.messages.create(
+                model=MODEL,
+                max_tokens=fn.max_tokens,
+                betas=BETAS,
+                fallbacks=FALLBACKS,
+                output_config={"effort": fn.effort},
+                system=fn.system,
+                messages=messages,
+            )
+        _after_call(fn.name, add_usage(usage, response))
+        if response.stop_reason == "refusal":
+            category = getattr(getattr(response, "stop_details", None), "category", None)
+            log.warning("IA « %s » refusée par le modèle (catégorie %s)", fn.name, category)
+            return Answer("", False, finish_usage(usage), refused=True)
+        truncated = response.stop_reason == "max_tokens"
+        if truncated:
+            log.warning("IA « %s » : réponse coupée à %d jetons", fn.name, fn.max_tokens)
+        text = "".join(b.text for b in response.content if b.type == "text").strip()
+        bad = unknown_numbers(text, facts)
+        if not bad:
+            break
+        # Count only: the numbers come from the generated text (public log).
+        log.warning("%d nombre(s) du texte absent(s) des données", len(bad))
+        if attempt < fn.rewrites:
+            messages += [
+                {"role": "assistant", "content": response.content},
+                {"role": "user", "content": fn.rewrite.format(bad=bad)},
+            ]
+    verified = not unknown_numbers(text, facts)  # on the text as received, before names are restored
+    return Answer(text, verified, finish_usage(usage), truncated=truncated)
+
+
+def store_answer(store: Store, fn: IAFunction, answer: Answer, **fields: Any) -> dict:
+    """Contracts 3 and 4: the result goes into the store (encrypted at `save`), with the model, the
+    verification and the cost; nothing of it reaches the log."""
+    _declared(fn)
+    doc = {
+        **fields,
+        "generated": fields.get("generated") or datetime.now(UTC).isoformat(timespec="seconds"),
+        "model": MODEL,
+        "verified": answer.verified,
+        "usage": answer.usage,
+    }
+    store.replace(fn.document, doc)
+    return doc

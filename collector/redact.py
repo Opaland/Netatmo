@@ -73,6 +73,11 @@ def register(*values: Any) -> None:
         _value_re = re.compile(rf"(?<![\w.])(?:{alts})(?![\w]|\.\d)")
 
 
+def registered() -> frozenset[str]:
+    """The exact values registered so far (#728: the harness refuses to send them to Claude)."""
+    return frozenset(_values)
+
+
 def register_coordinate(value: float | None) -> None:
     """A coordinate as it may be printed: full, and rounded to 0.01° / 0.1° (Open-Meteo query)."""
     if value is None:

@@ -568,3 +568,64 @@ lieu public, jamais le logement), l'en-tête et les lignes des trois CSV de la C
 - Les contrôles de format sont des fonctions pures, testées hors réseau sur les copies du dépôt
   (`web/public/tarifs/`) : une colonne renommée fait échouer le contrôle en la nommant.
 - Journal : noms de colonnes, comptes et codes HTTP seulement.
+
+## 10. Harnais des appels à Claude (#728)
+
+Tout appel à Claude passe par **un seul point d'entrée**, `collector/claude.py` : la fabrique du client
+(`anthropic.Anthropic()` sans argument, pour garder la clé ou, plus tard, la fédération D110 #718), le
+modèle, `max_tokens`, l'effort, le repli côté serveur, le refus du modèle, les jetons et le coût, le
+plafond d'appels par collecte (`METER.call("ia")`, `MAX_CALLS_IA`) et la classification des erreurs
+(`key_refused` : clé refusée → « Jeton à renouveler », #716). Le **contrat** est tenu par le harnais,
+pas par la fonction :
+
+1. les faits envoyés ne contiennent aucun nom réel (logement, pièces, modules de la station, prises
+   Meross et Shelly, valeurs enregistrées pour le journal par `redact.register`) ni aucun identifiant :
+   sinon `ContractError` **avant** toute requête, avec un compte et jamais la valeur ;
+2. chaque nombre du texte existe dans les faits (`unknown_numbers`), une réécriture est demandée,
+   puis `verified` dit ce qu'il en est ;
+3. le texte est rangé dans le magasin (chiffré), le journal ne porte que des comptes ;
+4. les jetons et le coût sont rangés avec le texte (`usage`).
+
+Tenu par `tests/test_claude.py`, chaque garde vue rouge en la retirant (nom réel dans les faits, nombre
+inventé, appel au-delà du plafond, fonction non déclarée, client construit hors du harnais, vrai client
+dans un test, chaque règle de `revue-agents.yml` cassée sur une copie de son texte) :
+
+- **garde structurelle** : un test échoue si `import anthropic`, la construction d'un client, l'adresse
+  de l'API ou une requête du SDK apparaît hors du harnais (le client factice peut importer le SDK pour
+  ses classes d'erreur), ou si un module appelle `claude.ask` avec une fonction qu'il n'a pas déclarée ;
+- **chaque fonction déclarée a son scénario** dans `SCENARIOS`, sur la démo : le contrat y est vérifié
+  de bout en bout (noms relus indépendamment du harnais, fichiers chiffrés relus octet par octet) ;
+- **aucun réseau** : `tests/claude_factice.py` (`FauxClaude`, `reponse`, `refus`, `tronquee`,
+  `erreur("401" | "429" | "500" | "réseau"…)`, classes d'erreur du SDK installé) ; un garde-fou
+  `autouse` (`tests/conftest.py`) fait échouer tout test qui construirait un vrai client ;
+- **le test réel** est à part : `pytest -m claude` (à la main, payant, quelques centimes : une analyse
+  de la démo et la vérification gratuite de la clé), exclu par défaut et jamais en CI ; clé absente →
+  ignoré ; Anthropic injoignable ou occupé → ignoré ; clé refusée ou réponse d'une autre forme → échec ;
+- **non-régression** : la requête de l'analyse de la démo est comparée à celle du code d'avant le
+  harnais (`tests/fixtures/claude-analyse-demo.json`) ;
+- **agents** : `revue-agents.yml` est relu par le test : la clé donnée à la seule étape de l'action, le
+  validateur copié hors de la copie de travail avant l'agent et lancé de là ensuite, le jeton en lecture
+  seule, `--max-turns` borné (80) et un terminal limité à `git diff`, `git log`, `git show` ; et seuls
+  `collect.yml` (l'étape du collecteur) et `revue-agents.yml` lisent la clé.
+
+Les protections budgétaires de #729 (`collector/claude_budget.py` : plafonds par jour et par mois,
+disjoncteur, grand livre) sont branchées dans `_before_call` et `_after_call`, par où passe chaque
+requête ; le test « budget hooks » le tient. Une fonction IA nouvelle en hérite sans rien écrire.
+`tests/test_budget_ia.py` les éprouve avec le client factice et une horloge fixée (plafond du jour,
+budget du mois, rafale, collectes du jour, coût anormal, réarmement par `IA_REARMER`, issue sans
+montant, `concurrency` et quota mensuel de `revue-agents.yml` lus dans le YAML) ; `npm run
+e2e:budget-ia` mesure ce qui est peint dans État des données (fixture `ia-bloquee`).
+
+### Ajouter une fonction IA
+
+1. **Déclarer** la fonction dans son module : `NOM = claude.declare(claude.IAFunction(name=…,
+   module=__name__, document=…, system=…, intro=…, rewrite=…))` ; le document est le fichier chiffré
+   où le texte sera rangé.
+2. **Écrire ses faits** : des nombres calculés par le code et des pseudonymes (« Pièce A »), jamais un
+   nom ni un identifiant ; les libellés fixes qui ressemblent à un nom vont dans `labels`.
+3. **Appeler** `claude.ask(NOM, store, faits, client)`, puis `claude.store_answer(store, NOM, réponse,
+   …)` ; ne jamais importer le SDK ni construire un client.
+4. **Tester avec le client factice** : ajouter son scénario à `SCENARIOS` (`tests/test_claude.py`, le
+   test échoue tant qu'il manque), et ses propres cas avec `FauxClaude` (refus, erreur, nombre inventé).
+5. Si les faits changent ce qui part chez Anthropic : le dire dans `web/src/legal.ts`, l'écran des
+   Paramètres, le README et `docs/juridique.md` (`tests/test_promesses.py`).

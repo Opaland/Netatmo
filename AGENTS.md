@@ -62,6 +62,10 @@ refuse le commit si elle est rouge. Le détail des commandes : CONTRIBUTING.md �
 - Tests sans réseau en CI (CONTRIBUTING.md §4). Les sources publiques sans clé (Open-Meteo, CRE,
   Tempo) ont leur test réel à part, `pytest -m reseau`, hors CI bloquante : injoignable =
   ignoré, mauvais format = échec.
+- **Tout appel à Claude passe par le harnais** `collector/claude.py` (#728) : une fonction IA se
+  déclare, ses faits ne portent ni nom ni identifiant, ses tests prennent le client factice ; un test
+  échoue sur tout contournement. Le vrai appel, payant, est `pytest -m claude`, à la main
+  (CONTRIBUTING.md §2).
 - Les entrées non sûres (préférences relues, routes, invitation, facture, CSV) passent par le
   fuzz à graine fixe (`web/src/fuzz.test.ts`) : un lecteur nouveau y entre avec ses invariants.
 - La mutation (`npm run mutation`, à la main) dit quels tests ne discriminent pas ; un
