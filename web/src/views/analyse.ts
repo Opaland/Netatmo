@@ -28,6 +28,7 @@ import { verdictWood } from './wood-state';
 import { woodSpread } from '../wood';
 import { fillPerM2, isolationBlock } from './isolation';
 import { dayNoteFor } from './daynote';
+import { DAY_PAGE_TITLE } from '../router';
 
 // #247: documents loaded on demand for the dataset shown; a late result of another dataset is dropped.
 // #251: 12 months (water heater), 90 days (profile)
@@ -159,6 +160,7 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
         .join('')}</select></label></div>
     </div>
     <div class="chart" id="cal-chart" style="height:190px" role="img" aria-label="Calendrier de consommation"></div>
+    ${dayLink(String(year) === last.slice(0, 4) ? last : `${year}-12-31`, 'un jour en détail, touchez-le dans le calendrier ou choisissez sa date')}
     ${countedHtml()}
   </section>
   <div id="hist-absence-zone"></div>`,
@@ -235,7 +237,7 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
   };
   if (has('cal-chart')) {
     const el = document.getElementById('cal-chart')!;
-    calendarChart(el, cal);
+    calendarChart(el, { ...cal, onDay: tenant().on ? undefined : (d) => (location.hash = `#journee-${d}`) }); // #771: a day touched opens it
     // #743: the days drawn, in date order (a closed fold; its table scrolls in its frame)
     chartValues(el, ['Jour', 'kWh'], cal.data.slice().sort(([a], [b]) => (a < b ? -1 : 1)).map(([d, v]) => [esc(dayLong(d)), fmt1(v)]));
   }
@@ -309,9 +311,13 @@ function focusDay(records: DayRecord[], all: ReturnType<typeof anomalies>, exclu
       `<p><strong>${esc(longDate(day))}</strong> : ${esc(fmtKwh(a.kwh))} de chauffage pour ${esc(fmtKwh(Math.max(0, a.expected)))} attendus à cette température, soit ${esc(gap(a.kwh - a.expected))} ${up ? 'de plus' : 'de moins'}.</p>${who}`,
       { id: 'unusual-focus' },
       'Le jour signalé',
-    ) + dayNoteFor(day, redraw) // #720: « Pourquoi ce jour-là ? », when the AI wrote it
+    ) + dayLink(day, 'ce jour radiateur par radiateur, chauffe-eau et prises') + dayNoteFor(day, redraw) // #720: « Pourquoi ce jour-là ? », when the AI wrote it
   );
 }
+
+/** #771: the link to « Ma journée » for a day (none in tenant mode: the meter is the holder's). */
+const dayLink = (day: string, what: string) =>
+  tenant().on ? '' : `<p class="card-foot"><a class="link day-link" href="#journee-${esc(day)}">${esc(DAY_PAGE_TITLE)} : ${esc(what)}</a></p>`;
 
 function anomaliesCard(records: DayRecord[], day?: string) {
   if (!ds!.weather) return '';
