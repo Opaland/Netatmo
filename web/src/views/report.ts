@@ -17,6 +17,7 @@ import {
   costOf,
   delta,
   drawWaterfall,
+  chartValues,
   esc,
   firstDay,
   fmtEur,
@@ -167,6 +168,13 @@ export function renderReport(view: HTMLElement) {
     stacked: false,
     price: avgPrice(),
   });
+  // #743: the months drawn, one column per year (the rooms have their table below)
+  const shown = [year - 1, year].filter((y) => m.has(y));
+  chartValues(
+    document.getElementById('report-chart')!,
+    ['Mois', ...shown.map((y) => `${y} (kWh)`)],
+    MONTHS_SHORT.map((label, i) => [esc(label), ...shown.map((y) => m.get(y)![i] ?? '—')]),
+  );
   // #570: the rooms not measured on both sides are no step of the waterfall (named above it)
   drawWaterfall(document.getElementById('report-waterfall')!, new Map([...deltas].filter(([id]) => !both?.ids.has(id))), year, windowSuffix(win));
   // S-6.3: offer comparator and maximum power, lazy module (entry chunk budget)

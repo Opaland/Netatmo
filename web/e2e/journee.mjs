@@ -128,7 +128,7 @@ try {
   }
   check(/prises Meross et Shelly ne relèvent qu’un total par jour/.test(await page.locator('#day-curve-plugs').innerText()), 'la courbe ne dit pas que les prises n’y sont pas');
   // « Voir les valeurs » of the curve: 48 half hours
-  const values = page.locator('#day-curve-values details[data-values]');
+  const values = page.locator('#day-curve-card details[data-values]');
   check((await values.count()) === 1, 'courbe : pas de « Voir les valeurs »');
   if (await values.count()) {
     await values.locator('summary').click();

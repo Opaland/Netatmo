@@ -18,7 +18,7 @@ import { countedNote, countedInner, loadingText, seg, statusLine } from '../comp
 import { track } from '../ready';
 import { DAY_PAGE_TITLE } from '../router';
 import { html } from '../trusted';
-import { UNMEASURED_CELL, activeRooms, catColor, contracts, esc, flatPriceAt, fmtEur, longDate, measureColor, nf0, table, tableToggle } from '../ui';
+import { activeRooms, catColor, chartValues, contracts, esc, flatPriceAt, fmtEur, longDate, measureColor, nf0 } from '../ui';
 
 export interface Range {
   from: string;
@@ -206,6 +206,15 @@ function parts(heat: number[] | null, water: number[] | null, total: (number | n
   ];
 }
 
+/** #743: the half-hours of a curve, what the chart draws, as a « Voir les valeurs » table (W). */
+function curveValues(el: HTMLElement, labels: string[], series: { name: string; data: (number | null)[] }[]) {
+  chartValues(
+    el,
+    ['Heure', ...series.map((x) => `${x.name} (W)`)],
+    labels.map((t, i) => [esc(t), ...series.map((x) => x.data[i] ?? '—')]),
+  );
+}
+
 function drawTypical(v: Loaded, cov: Coverage) {
   const c = v.curve;
   const typ = memo(c, `typ|${tz()}|${cov.first}|${cov.last}`, () => typicalDay(c, tz(), cov.first, cov.last));
@@ -216,12 +225,10 @@ function drawTypical(v: Loaded, cov: Coverage) {
   const heat = v.hourly && heatRooms.size ? typicalHourlyCached(v.hourly, heatRooms, tz(), days)[group] : null;
   const water = v.hourly && waterRooms.size ? typicalHourlyCached(v.hourly, waterRooms, tz(), days)[group] : null;
   const el = document.getElementById('curve-typical')!;
-  areaChart(el, {
-    labels: SLOTS,
-    areas: heat || water ? parts(heat, water, total) : [],
-    lines: [{ name: 'Tout le logement', color: measureColor(), data: total.map(round) }],
-    unit: 'W',
-  });
+  const areas = heat || water ? parts(heat, water, total) : [];
+  const lines = [{ name: 'Tout le logement', color: measureColor(), data: total.map(round) }];
+  areaChart(el, { labels: SLOTS, areas, lines, unit: 'W' });
+  curveValues(el, SLOTS, [...lines, ...areas]);
   const n = typ.days[group];
   const what = group === 'weekday' ? 'jours de semaine' : 'jours de week-end';
   document.getElementById('curve-counted')!.innerHTML = html(
@@ -264,21 +271,15 @@ function paintDay(el: HTMLElement, v: Loaded, day: string) {
   const water = v.hourly && waterRooms.size ? typicalHourlyCached(v.hourly, waterRooms, tz(), dayset)[g] : null;
   const any = values.some((x) => x !== null);
   const areas = any && (heat || water) ? parts(heat, water, values) : [];
-  const total = values.map(round);
-  areaChart(el, {
-    labels,
-    areas,
-    lines: [{ name: 'Tout le logement', color: measureColor(), data: total }],
-    unit: 'W',
-    zoom: true,
-  });
+  const lines = [{ name: 'Tout le logement', color: measureColor(), data: values.map(round) }];
+  areaChart(el, { labels, areas, lines, unit: 'W', zoom: true });
+  curveValues(el, labels, [...lines, ...areas]);
   const vals = values.map((x, i) => [x, i] as const).filter(([x]) => x !== null) as [number, number][];
   const [maxW, maxI] = vals.length ? vals.reduce((a, b) => (b[0] > a[0] ? b : a)) : [0, 0];
   el.setAttribute(
     'aria-label',
     vals.length ? `Courbe de charge du ${longDate(day)} : maximum ${kw(maxW)} à ${labels[maxI]}.` : `Pas de courbe de charge le ${longDate(day)}.`,
   );
-  return { labels, total, areas, any };
 }
 
 function drawDay(zone: HTMLElement, v: Loaded) {
@@ -315,23 +316,11 @@ export function renderDayCurve(zone: HTMLElement, day: string) {
     <div class="chart" id="day-curve-chart" role="img" aria-label="Courbe de charge du jour"></div>
     <p class="hint" id="day-curve-total">${esc(dayNote(curveVsDay(v.curve, tz(), day, ds!.linky.get(day))))}</p>
     <p class="hint muted" id="day-curve-plugs">Les prises Meross et Shelly ne relèvent qu’un total par jour : elles sont dans le tableau du jour, pas dans cette courbe, où elles font partie des autres usages.</p>
-    <div id="day-curve-values"></div>
     ${countedNote('la courbe par demi-heure du compteur, tout le logement ; chauffage et eau chaude : ce que mesurent les radiateurs et le chauffe-eau, heure par heure ; autres usages : le reste.')}
   </section>`);
   const draw = (w: Loaded) => {
     const el = zone.querySelector<HTMLElement>('#day-curve-chart');
-    const box = zone.querySelector<HTMLElement>('#day-curve-values');
-    if (!el || !box) return;
-    const d = paintDay(el, w, day);
-    const w0 = (x: number | null) => (x === null ? UNMEASURED_CELL : `${nf0.format(x)} W`);
-    box.innerHTML = html(
-      tableToggle(
-        table(
-          ['Demi-heure', 'Tout le logement', ...d.areas.map((a) => a.name)],
-          d.labels.map((l, i) => [esc(l), w0(d.total[i]), ...d.areas.map((a) => w0(a.data[i]))]),
-        ),
-      ),
-    );
+    if (el) paintDay(el, w, day); // #743: its « Voir les valeurs » under it (curveValues)
   };
   draw(v);
   widen(v, day, (w) => zone.isConnected && draw(w));
