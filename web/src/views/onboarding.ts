@@ -13,12 +13,16 @@ import type { OnboardingStep, Route } from '../router';
 import { setTenant, tenant } from '../tenant';
 import { html } from '../trusted';
 import { term } from '../lexicon';
+import { type PlugBrand, plugLines } from '../plug-sources';
 import { contracts, esc } from '../ui';
 import { scopeTag } from './settings';
 import * as prices from './prices';
 import '../proche.css';
 
 const demo = () => ds!.source === 'demo';
+
+/** What each plug line of « Vos sources de données » brings (#770). */
+const PLUG_SUB: Record<PlugBrand | 'none', string> = { meross: 'électroménager', shelly: 'gros appareils', none: 'Meross ou Shelly, facultatif' };
 
 /** Header of the first launch: its name and the way out (main.ts draws it instead of the tabs). */
 export const onboardingHeader = () =>
@@ -78,7 +82,7 @@ function who() {
 }
 
 function sources() {
-  const m = ds!.meta as { has_shelly?: boolean; has_linky?: boolean; weather_source?: string | null };
+  const m = ds!.meta as { has_shelly?: boolean; has_meross?: boolean; has_linky?: boolean; weather_source?: string | null; sources?: Record<string, unknown> };
   const on = (v: unknown) => (v ? 'actif' : 'à activer');
   const href = '#parametres-sources';
   const years = ds!.meta.years;
@@ -86,7 +90,8 @@ function sources() {
     { title: 'Radiateurs et chauffe-eau', sub: `Intuis${years.length ? ` · depuis ${years[0]}` : ''}`, value: 'actif' },
     { title: 'Météo', sub: m.weather_source === 'netatmo' ? 'station Netatmo' : 'Open-Meteo (service public)', value: on(m.weather_source || ds!.weather) },
     ...(tenant().on ? [] : [{ title: 'Compteur Linky', sub: 'part du chauffage, puissance', value: on(m.has_linky || ds!.linky.size) }]),
-    { title: 'Prises Shelly', sub: 'gros appareils', value: on(m.has_shelly || ds!.shelly) },
+    // #770, #752: the plug brands configured, else one generic line (the rule of ⚙ Sources de données)
+    ...plugLines(m, m.sources, { shelly: ds!.shelly }).map((p) => ({ title: p.label, sub: PLUG_SUB[p.key ?? 'none'], value: on(p.on) })),
     { title: "Analyse du mois par l'IA", sub: 'facultatif, quelques centimes par mois', value: on(ds!.insights) },
   ].map((r) => (r.value === 'actif' ? r : { ...r, href }));
   return `${head(3, 'Vos sources de données')}

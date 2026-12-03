@@ -2,6 +2,7 @@ import sodium from 'libsodium-wrappers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   APP_SECRETS,
+  GROUPS,
   HOUSEHOLD_SECRETS,
   expiryInfo,
   listSecrets,
@@ -59,6 +60,35 @@ describe('settings', () => {
     expect(validate('SHELLY_SERVER', 'evil.example.com')).toMatch(/shelly\.cloud/);
     expect(validate('SHELLY_SERVER', 'x.shelly.cloud.evil.com')).toMatch(/shelly\.cloud/);
     expect(validate('SHELLY_AUTH_KEY', 'court')).toMatch(/incomplète/);
+  });
+
+  it('#752 : le compte Meross a son groupe, traité comme les autres (secret masqué, e-mail vérifié, jamais la phrase de passe)', async () => {
+    const meross = GROUPS.find((g) => g.id === 'meross')!;
+    expect(meross.fields.map((f) => [f.name, f.secret])).toEqual([
+      ['MEROSS_EMAIL', false],
+      ['MEROSS_PASSWORD', true],
+    ]);
+    expect(meross.help).toMatch(/sans double authentification/);
+    expect(meross.help).toContain('D106');
+    expect(validate('MEROSS_EMAIL', 'pas-une-adresse')).toMatch(/e-mail/);
+    expect(validate('MEROSS_EMAIL', 'vous@exemple.fr')).toBeNull();
+    expect(validate('MEROSS_PASSWORD', 'un mot de passe')).toBeNull();
+    expect(invalidFields([['MEROSS_EMAIL', 'x'], ['MEROSS_PASSWORD', 'y']])).toEqual([{ name: 'MEROSS_EMAIL', label: 'E-mail du compte Meross', error: 'Adresse e-mail attendue.' }]);
+    // no group ever offers the data passphrase, and writing it stays refused
+    expect(GROUPS.flatMap((g) => g.fields.map((f) => f.name))).not.toContain('DATA_PASSPHRASE');
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') sent.push(url);
+      if (url.endsWith('/public-key')) {
+        await sodium.ready;
+        return new Response(JSON.stringify({ key: sodium.to_base64(sodium.crypto_box_keypair().publicKey, sodium.base64_variants.ORIGINAL), key_id: 'k1' }));
+      }
+      return new Response(null, { status: 204 });
+    });
+    setToken('t');
+    await putSecret('o/r', 'MEROSS_PASSWORD', 'secret-fictif');
+    await expect(putSecret('o/r', 'DATA_PASSPHRASE', 'x')).rejects.toThrow(/ne peut pas/);
+    expect(sent).toEqual(['https://api.github.com/repos/o/r/actions/secrets/MEROSS_PASSWORD']);
   });
 
   it('seals each value with the repository public key; only the private key opens it', async () => {
