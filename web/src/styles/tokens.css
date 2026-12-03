@@ -31,16 +31,20 @@
   --usage-water: var(--blue-9);
   --usage-water-text: var(--blue-11);
   --usage-water-soft: var(--blue-3);
-  --usage-other: var(--sand-8);
-  --usage-standby: var(--sand-10);
+  /* #742: « Autres usages » 3:1 on the cards (sand 8 was 1.9); « Veille », its neighbour, one step
+     further (ΔE*ab ≥ 12, tokens.test.ts) */
+  --usage-other: var(--sand-9);
+  --usage-standby: var(--sand-11);
   --series-measure: var(--sand-12);
   --series-reference: var(--sand-9);
-  /* years and seasons: the latest (year-0) in deep iris, the one before in warm grey, older ones
-     paler; year-0 / year-1 ≥ 3:1 between them and on the cards (tokens.test.ts); never orange nor blue */
+  /* years and seasons: the latest (year-0) in deep iris, the one before in warm grey, older ones in
+     a further grey; year-0 / year-1 ≥ 3:1 between them, every year ≥ 3:1 on the cards (tokens.test.ts);
+     never orange nor blue. #742: older ones were paler (1.4 to 1.9:1), but between 3:1 on the card
+     and 3:1 from year-0 there is room for one grey only: they take the step past year-1 (proposed) */
   --year-0: var(--iris-12);
   --year-1: var(--sand-9);
-  --year-2: var(--sand-8);
-  --year-3: var(--sand-6);
+  --year-2: var(--sand-11);
+  --year-3: var(--sand-11);
   /* rooms: fixed colour per room (order of the house), 3:1 on the cards */
   --room-1: var(--teal-11);
   --room-2: var(--crimson-9);
@@ -54,12 +58,13 @@
   /* #446: slate 11 b, ≥ 20 apart (ΔE*ab) from the sand 9 of --series-reference (slate 11: 18.5) */
   --tariff-peak: var(--slate-11b);
   --tariff-offpeak: var(--indigo-11);
-  /* sequential ramp (calendar, heat maps): light → dark. #409: in ink (warm grey), like a measure
-     on its own (--series-measure), never in the iris of the accent, kept for actions */
+  /* sequential ramp (calendar, heat maps, plan): light → dark. #409: in ink (warm grey), like a measure
+     on its own (--series-measure), never in the iris of the accent, kept for actions. #742: steps 2 to
+     5 ≥ 3:1 on the cards; step 1 (« the least ») stays pale, outlined on the plan (plan.css) */
   --seq-1: var(--sand-4);
-  --seq-2: var(--sand-8);
-  --seq-3: var(--sand-10);
-  --seq-4: var(--sand-11);
+  --seq-2: var(--sand-9);
+  --seq-3: var(--sand-11);
+  --seq-4: var(--sand-11b);
   --seq-5: var(--sand-12);
   /* states: down is good (less spent), up is bad; a temperature is never green or red */
   --state-good: var(--grass-11);
@@ -106,14 +111,14 @@
     --usage-water: var(--blue-d9);
     --usage-water-text: var(--blue-d11);
     --usage-water-soft: var(--blue-d3);
-    --usage-other: var(--sand-d8);
-    --usage-standby: var(--sand-d10);
+    --usage-other: var(--sand-d9);
+    --usage-standby: var(--sand-d11);
     --series-measure: var(--sand-d12);
     --series-reference: var(--sand-d10);
     --year-0: var(--iris-d12);
     --year-1: var(--sand-d9);
-    --year-2: var(--sand-d8);
-    --year-3: var(--sand-d6);
+    --year-2: var(--sand-d11);
+    --year-3: var(--sand-d11);
     --room-1: var(--teal-d11);
     --room-2: var(--crimson-d11);
     --room-3: var(--yellow-d9);
@@ -125,8 +130,8 @@
     --tariff-peak: var(--slate-d11);
     --tariff-offpeak: var(--indigo-d11);
     --seq-1: var(--sand-d4);
-    --seq-2: var(--sand-d8);
-    --seq-3: var(--sand-d10);
+    --seq-2: var(--sand-d9);
+    --seq-3: var(--sand-d10b);
     --seq-4: var(--sand-d11);
     --seq-5: var(--sand-d12);
     --state-good: var(--grass-d11);
@@ -165,14 +170,14 @@
   --usage-water: var(--blue-d9);
   --usage-water-text: var(--blue-d11);
   --usage-water-soft: var(--blue-d3);
-  --usage-other: var(--sand-d8);
-  --usage-standby: var(--sand-d10);
+  --usage-other: var(--sand-d9);
+  --usage-standby: var(--sand-d11);
   --series-measure: var(--sand-d12);
   --series-reference: var(--sand-d10);
   --year-0: var(--iris-d12);
   --year-1: var(--sand-d9);
-  --year-2: var(--sand-d8);
-  --year-3: var(--sand-d6);
+  --year-2: var(--sand-d11);
+  --year-3: var(--sand-d11);
   --room-1: var(--teal-d11);
   --room-2: var(--crimson-d11);
   --room-3: var(--yellow-d9);
@@ -184,8 +189,8 @@
   --tariff-peak: var(--slate-d11);
   --tariff-offpeak: var(--indigo-d11);
   --seq-1: var(--sand-d4);
-  --seq-2: var(--sand-d8);
-  --seq-3: var(--sand-d10);
+  --seq-2: var(--sand-d9);
+  --seq-3: var(--sand-d10b);
   --seq-4: var(--sand-d11);
   --seq-5: var(--sand-d12);
   --state-good: var(--grass-d11);
@@ -225,8 +230,8 @@
     --usage-other: #8d8b84;
     --year-0: var(--iris-12);
     --year-1: #8d8b84;
-    --year-2: #b5b3ad;
-    --year-3: #d4d3cf;
+    --year-2: #5c5b57;
+    --year-3: #5c5b57;
     --room-1: var(--teal-12);
     --room-2: var(--crimson-12);
     --room-3: var(--yellow-11);
@@ -266,8 +271,8 @@
     --usage-other: #77766f;
     --year-0: var(--iris-d12);
     --year-1: #77766f;
-    --year-2: #5c5b57;
-    --year-3: #44433f;
+    --year-2: #b5b3ad;
+    --year-3: #b5b3ad;
     --room-1: var(--teal-d12);
     --room-2: var(--crimson-d11);
     --room-3: var(--yellow-d9);
@@ -309,8 +314,8 @@
     --usage-other: #77766f;
     --year-0: var(--iris-d12);
     --year-1: #77766f;
-    --year-2: #5c5b57;
-    --year-3: #44433f;
+    --year-2: #b5b3ad;
+    --year-3: #b5b3ad;
     --room-1: var(--teal-d12);
     --room-2: var(--crimson-d11);
     --room-3: var(--yellow-d9);
