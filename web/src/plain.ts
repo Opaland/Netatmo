@@ -3,41 +3,14 @@
 // glossary: touching a term (kWh, heures creuses, degrés-jours) shows a one-sentence
 // definition, also announced to screen readers. Pure text builders, tested in plain.test.ts.
 import { MONTHS_LONG, pctChange } from './aggregate';
-import { escapeHtml as esc } from './charts';
 import { countedWhat } from './home';
 
 const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 
 // ------------------------------------------------------------------ glossary
-export type Term = 'kwh' | 'hc' | 'dju' | 'kva' | 'delestage' | 'veille';
-export const GLOSSARY: Record<Term, { label: string; def: string }> = {
-  kwh: { label: 'kWh', def: "Un kWh, c'est l'électricité d'un radiateur de 1 000 watts allumé une heure." },
-  hc: { label: 'heures creuses', def: "Les heures creuses sont des heures où l'électricité coûte moins cher, souvent la nuit." },
-  dju: { label: 'degrés-jours', def: 'Les degrés-jours mesurent le froid : 18 °C moins la température moyenne de chaque jour.' },
-  kva: { label: 'kVA', def: 'Le kVA mesure la puissance que votre abonnement autorise en même temps.' },
-  delestage: { label: 'délestage', def: 'Le délestage coupe un radiateur un moment pour ne pas dépasser votre puissance.' },
-  veille: { label: 'veille', def: 'La veille est ce que la maison consomme sans arrêt, même la nuit.' },
-};
-
-let uid = 0;
-/**
- * A term the reader can touch: a disclosure button followed by its definition (hidden until
- * touched). The definition follows the button in reading order; main.ts also announces it.
- */
-export function term(t: Term, label = GLOSSARY[t].label): string {
-  const id = `def-${t}-${++uid}`;
-  return `<button type="button" class="term" data-term="${t}" aria-expanded="false" aria-controls="${id}">${esc(label)}</button><span class="term-def" id="${id}" hidden> (${esc(GLOSSARY[t].def)})</span>`;
-}
-
-/** Toggle a term button; returns the definition to announce when it opens, else null. */
-export function toggleTerm(btn: HTMLElement): string | null {
-  const def = document.getElementById(btn.getAttribute('aria-controls') ?? '');
-  if (!def) return null;
-  const open = btn.getAttribute('aria-expanded') !== 'true';
-  btn.setAttribute('aria-expanded', String(open));
-  def.hidden = !open;
-  return open ? GLOSSARY[btn.dataset.term as Term]?.def ?? null : null;
-}
+// #748: the terms and their definitions are those of the whole app (lexicon.ts).
+export { GLOSSARY, type Term, term, toggleTerm } from './lexicon';
+import { GLOSSARY, type Term, term } from './lexicon';
 
 /** "Les mots à connaître": every term of the glossary, in the simple mode only. */
 export function glossarySection(): string {

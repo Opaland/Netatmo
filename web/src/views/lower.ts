@@ -157,7 +157,7 @@ function head(probe: boolean): string[] {
 
 function card(): string {
   const p = prefs!;
-  const top = `<div class="card-head"><h2>Niveau inférieur <small class="muted">chaleur partie, à froid égal</small></h2></div>`;
+  const top = `<div class="card-head"><h2>Niveau inférieur <small class="muted">chaleur partie, à froid égal, kWh</small></h2></div>`;
   // the choice of rooms comes first, so that ticking one only changes what is BELOW it (the
   // control stays under the finger, the page does not jump)
   const setup = setupHtml(p);

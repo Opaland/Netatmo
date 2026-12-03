@@ -5,6 +5,7 @@ import { OFFERS, periodAt } from '../offers';
 import { contractInfo, contracts, esc, lastDay, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
 import { tenant, tenantPricesForm } from '../tenant';
 import { dayLong } from '../glossary';
+import { term } from '../lexicon';
 import { alertHtml, radioField } from '../components';
 
 export function pricesForm() {
@@ -42,7 +43,8 @@ export function pricesForm() {
     : '';
   const manual =
     mode === 'manual' || !ds!.trve.length
-      ? `${input('base', ds!.meta.has_tariffs ? 'Prix unique / avant HP-HC (€/kWh)' : 'Prix du kWh (€/kWh)', 'ex. 0,2516')}
+      ? `<p class="hint muted">Prix TTC par ${term('kwh')}${ds!.meta.has_tariffs ? `, selon les ${term('hc', 'heures pleines et creuses')}` : ''}.</p>
+    ${input('base', ds!.meta.has_tariffs ? 'Prix unique / avant HP-HC (€/kWh)' : 'Prix du kWh (€/kWh)', 'ex. 0,2516')}
     ${ds!.meta.has_tariffs ? input('t1', `${n1} (€/kWh)`, 'ex. 0,27') + input('t2', `${n2} (€/kWh)`, 'ex. 0,20') : ''}
     ${input('sub', 'Abonnement (€/mois)', 'ex. 15,65')}`
       : '';

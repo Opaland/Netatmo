@@ -27,6 +27,7 @@ import { html } from '../trusted';
 import { offlineText } from '../room-offline';
 import { offlineRun } from './offline-rooms';
 import { countedHtml } from './counted';
+import { term } from '../lexicon';
 
 /**
  * #308: « list » (Pièces, under the list by cost of #313: this year against the last one, room
@@ -67,7 +68,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
     ${countedNote(`${esc(scopeTitle(r))}, comparé aux mêmes jours un an plus tôt${pwin?.cut ? ` (du ${esc(shortDate(pwin.from))} au ${esc(shortDate(pwin.to))} : la collecte a commencé le ${esc(longDate(first))})` : ''}`)}
     <p class="hint muted">${!pwin ? 'Pas de relevé un an plus tôt : pas de comparaison. ' : ''}${
       pCaveat.includes('jour') ? `<strong>Attention</strong> : ${esc(pCaveat.split(' · ').filter((c) => c.includes('jour')).join(', '))}, l'évolution en est faussée. ` : ''
-    }Touchez une pièce pour ouvrir sa page.</p>
+    }Touchez une pièce pour ouvrir sa page.${hasTemps ? ` Le tableau donne aussi la température mesurée et la ${term('consigne')}.` : ''}</p>
     <div class="chart" id="rooms-chart" style="height:${Math.max(220, pSorted.length * 52 + 40)}px" role="img" aria-label="Consommation par pièce"></div>
     ${table(
       [

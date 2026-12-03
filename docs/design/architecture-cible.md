@@ -222,6 +222,7 @@ dans le dépôt, visible sur tous les appareils). Une modification locale d'un r
 | **Foyer et partage** | inviter (QR), vue foyer (chambres regroupées), mode locataire et bail, IA (activer, avis) | appareil / foyer |
 | **Sécurité** | verrouillage automatique, rester connecté, sauvegarde chiffrée, changer de phrase (procédure), verrouiller maintenant | appareil |
 | **À propos et confidentialité** | ce qui est public, services tiers, cadre juridique, version, démo | — |
+| **Aide et lexique** (#748) | chaque terme du lexique et sa définition (`web/src/lexicon.ts`), guide d'installation (`docs/INSTALLER.md`), revoir la présentation ; en vue complète comme en vue simple | — |
 
 En **démo**, les pages s'ouvrent en lecture avec des valeurs d'exemple et un bandeau « Démo : rien
 n'est enregistré » (aujourd'hui elles sont désactivées).
