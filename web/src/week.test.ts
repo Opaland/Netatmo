@@ -93,6 +93,40 @@ describe('weekSummary : kWh, coût, à climat égal (#726)', () => {
   });
 });
 
+describe('weekSummary : la semaine de l’an dernier couverte en entier (revue du 03/12, M1 ; #240, #570)', () => {
+  /** Every day of [from, to]: `heat` kWh of heating, 10 degree days (outdoor 8 °C). */
+  function days(from: string, to: string, heat: number, records: DayRecord[], weather: Weather) {
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+      records.push({ day: d, room: 'salon', cat: 'heating', kwh: heat });
+      weather.set(d, [8, 8, 8]);
+    }
+  }
+
+  it('collecte commencée le 29/11/2025 (#240) : au 02/12/2026, la semaine d’il y a un an n’a que 4 jours — pas de comparaison, la raison', () => {
+    const records: DayRecord[] = [];
+    const weather: Weather = new Map();
+    days('2025-11-29', '2026-12-05', 10, records, weather);
+    for (let d = '2025-11-01'; d < '2025-11-29'; d = addDays(d, 1)) weather.set(d, [8, 8, 8]); // the weather archive starts earlier
+    const s = weekSummary(records, weather, new Set(), '2026-12-02', noCost);
+    expect(s).toMatchObject({ beforeFrom: '2025-11-26', beforeTo: '2025-12-02' });
+    expect(s.climate).toBeNull(); // 70 kWh for 70 DJU against 40 kWh for 70 DJU: « +75 % » before the fix
+    expect(s.noClimate).toBe('reference-incomplete');
+    expect(NO_CLIMATE_TEXT[s.noClimate!]).not.toMatch(/\d/);
+    // the week after the anniversary of the first day: covered, compared (same weather, same heating)
+    expect(weekSummary(records, weather, new Set(), '2026-12-05', noCost)).toMatchObject({ climate: 0, noClimate: null });
+  });
+
+  it('un jour de la semaine de l’an dernier sans relevé de chauffage, ou écarté (perdu, estimé, coupure) : pas de comparaison', () => {
+    const records: DayRecord[] = [];
+    const weather: Weather = new Map();
+    days('2025-10-01', '2026-11-08', 10, records, weather);
+    expect(weekSummary(records, weather, new Set(), '2026-11-08', noCost)).toMatchObject({ climate: 0, noClimate: null });
+    const holed = records.filter((r) => r.day !== '2025-11-05');
+    expect(weekSummary(holed, weather, new Set(), '2026-11-08', noCost)).toMatchObject({ climate: null, noClimate: 'reference-incomplete' });
+    expect(weekSummary(records, weather, new Set(['2025-11-05']), '2026-11-08', noCost)).toMatchObject({ climate: null, noClimate: 'reference-incomplete' });
+  });
+});
+
 describe('weekSummary : les jours inhabituels, la règle de l’alerte (unusual-days.json)', () => {
   const c = (raw as unknown as { cases: { rooms: unknown; daily: Record<string, Record<string, number>>; weather: Record<string, [number, number, number]>; unusual: { day: string }[]; not_judged: string[] }[] }).cases[0];
   const records = toRecords({ rooms: c.rooms } as unknown as Meta, { '2025': c.daily });
