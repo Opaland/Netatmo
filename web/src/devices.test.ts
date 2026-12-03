@@ -9,7 +9,6 @@ import {
   indexCheck,
   intuisOffer,
   offlineModules,
-  peakHours,
   restarts,
   roomStateHours,
   stationHealth,
@@ -17,6 +16,7 @@ import {
   wifiSummary,
 } from './devices';
 import { plugsFrom } from './breakdown';
+import { peakHours, peakTimeText } from './meter';
 import { stoppedOn } from './room-offline';
 
 const doc: DevicesDoc = {
@@ -121,6 +121,11 @@ describe('Linky peak time and index (#219, #277)', () => {
       { hour: 7, n: 1 },
       { hour: 19, n: 2 },
     ]);
+    // #751: the Compteur's sentence, on the period of its card (the highest peak: 7 kVA on the 2nd)
+    expect(peakTimeText(pmax, at, '2025-01-01', '2025-01-31')).toBe('Le plus fort à 19:55. Heures les plus fréquentes du pic quotidien : 19 h (2 j), 7 h (1 j).');
+    expect(peakTimeText(pmax, at, '2025-01-03', '2025-01-03')).toBe('Le plus fort à 07:00. Heures les plus fréquentes du pic quotidien : 7 h (1 j).');
+    expect(peakTimeText(pmax, at, '2025-02-01', '2025-02-28')).toBeNull();
+    expect(peakTimeText(pmax, undefined, '2025-01-01', '2025-01-31')).toBeNull();
   });
   it('index deltas of one calendar vs the daily total, 2 % tolerance', () => {
     const index = {

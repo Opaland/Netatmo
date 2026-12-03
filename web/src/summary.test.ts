@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeSummary, daysSummary, gridSummary, rankSummary, slopeSummary } from './summary';
+import { changeSummary, chartSentence, daysSummary, gridSummary, rankSummary, slopeSummary } from './summary';
 
 // #305: every type of chart has a sentence with figures for a screen reader.
 const sp = (s: string) => s.replace(/[\u202f\u00a0]/g, ' ');
@@ -33,5 +33,15 @@ describe('résumés par type de graphique (#305)', () => {
   });
   it('carte de chaleur : pointe et creux', () => {
     expect(gridSummary(['0 h', '1 h'], ['Lun'], [[0, 0, 0.4], [1, 0, 0.1]], 'kWh')).toBe('pointe : Lun 0 h (0,4 kWh) ; creux : Lun 1 h (0,1 kWh)');
+  });
+});
+
+describe('phrase d’un graphique (#746)', () => {
+  it('un seul point final, même quand le dernier mot est abrégé (« nov. »)', () => {
+    expect(chartSentence('Consommation par mois', ['déc. 2025', 'nov. 2026'], ['Chauffage : total 12 kWh, maximum 3 kWh (nov. 2026)'])).toBe(
+      'Consommation par mois, de déc. 2025 à nov. 2026. Chauffage : total 12 kWh, maximum 3 kWh (nov. 2026).',
+    );
+    expect(chartSentence('Cumul', ['janv.', 'nov.'], ['2026 : 812 kWh au 8 nov.'])).toBe('Cumul, de janv. à nov. 2026 : 812 kWh au 8 nov.');
+    expect(chartSentence('Vide', [], [])).toBe('Vide, de — à —.');
   });
 });

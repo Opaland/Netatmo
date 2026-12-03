@@ -8,9 +8,9 @@ import { dayLong } from '../glossary';
 import { term } from '../lexicon';
 import { alertHtml, radioField } from '../components';
 
-export function pricesForm() {
+export function pricesForm(labelledBy: string) {
   const p = state.prices;
-  if (tenant().on) return tenantPricesForm(p.base, p.sub); // S-12.6
+  if (tenant().on) return tenantPricesForm(p.base, p.sub, labelledBy); // S-12.6
   const [n1, n2] = tariffNames();
   const input = (key: keyof Prices, label: string, ph: string) =>
     `<label>${esc(label)}<input data-price="${key}" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="${ph}" value="${p[key] ?? ''}"></label>`;
@@ -48,7 +48,9 @@ export function pricesForm() {
     ${ds!.meta.has_tariffs ? input('t1', `${n1} (€/kWh)`, 'ex. 0,27') + input('t2', `${n2} (€/kWh)`, 'ex. 0,20') : ''}
     ${input('sub', 'Abonnement (€/mois)', 'ex. 15,65')}`
       : '';
-  return `<fieldset class="prices"><legend>Mon contrat et mes prix</legend>${trve}${manual}</fieldset>`;
+  // #746: named by the title of its card; a visually hidden legend was a box of 1 px whose text,
+  // under the text spacing of WCAG 1.4.12, was cut
+  return `<fieldset class="prices" aria-labelledby="${labelledBy}">${trve}${manual}</fieldset>`;
 }
 
 /** #309: one line for the settings list: « EDF Heures creuses · 9 kVA depuis le 1er oct. 2023 ». */

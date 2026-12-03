@@ -634,14 +634,18 @@ try {
     } catch (err) {
       errors.push(`${name}/parametres: cartes locataire ou alerte froid non rendues (${err})`);
     }
-    // v1.5: state of the devices (station battery, gateway, Intuis contract, Shelly clamps)
+    // v1.5: state of the devices (station battery, gateway, Intuis contract), in État des données
+    // since #751; the Shelly clamps are named in ⚙ Sources de données; the Linky peak in the Compteur
     try {
-      await go(page, 'parametres-sources');
-      await page.waitForSelector('#devices-card [data-shelly-role]', { timeout: 15000 });
+      await go(page, 'etat');
+      await page.waitForSelector('#devices-card:not([hidden])', { state: 'attached', timeout: 15000 });
+      await page.click('#devices-fold > summary');
       const text = await page.locator('#devices-card').innerText();
-      for (const want of [/Pile faible/, /Intuis indique/, /Redémarrée 1 fois/, /Heure du pic/]) if (!want.test(text)) errors.push(`${name}/sources: état des appareils sans ${want}`);
+      for (const want of [/Pile faible/, /Intuis indique/, /Redémarrée 1 fois/]) if (!want.test(text)) errors.push(`${name}/etat: état des appareils sans ${want}`);
+      await go(page, 'parametres-sources');
+      await page.waitForSelector('#plug-names-card [data-shelly-role]', { timeout: 15000 });
     } catch (err) {
-      errors.push(`${name}/sources: carte « État des appareils » non rendue (${err})`);
+      errors.push(`${name}/sources: « État des appareils » ou noms des pinces non rendus (${err})`);
     }
     await page.screenshot({ path: `${OUT}/${SHOT}${name}-settings.png`, fullPage: true }); // S-7.14: inventaire
     // S-12.3: invite a member of the household: a QR code of the address, never the passphrase

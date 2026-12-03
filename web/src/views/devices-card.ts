@@ -4,7 +4,7 @@
 // #278 contract and Tempo colour seen by Intuis, #279 Shelly channels (names and roles).
 import { ds } from '../app';
 import { loadMeross, loadRoomState } from '../data';
-import { offlineModules, peakHours, splitStopped, restarts, roomStateHours, stationHealth, typeLabel, wifiSummary } from '../devices';
+import { offlineModules, splitStopped, restarts, roomStateHours, stationHealth, typeLabel, wifiSummary } from '../devices';
 import { ROLE_LABEL, type ShellyRole, readShellyPrefs, writeShellyPrefs } from '../shelly-prefs';
 import { addDays } from '../aggregate';
 import { esc, lastDay, longDate, table } from '../ui';
@@ -91,43 +91,17 @@ export function mountDevices(el: HTMLElement | null) {
       )}<p class="hint muted">Signal : radio (modules) ou Wi-Fi (module principal), plus le nombre est bas, meilleur il est. Une valeur par nuit.</p>`,
     );
   }
-  // #219
-  if (d.pmaxAt?.size) {
-    const from = addDays(last, -90);
-    const peak = [...d.pmax].filter(([day]) => day >= from).sort((a, b) => b[1] - a[1])[0];
-    const bands = peakHours(d.pmax, d.pmaxAt, from, last)
-      .sort((a, b) => b.n - a.n)
-      .slice(0, 3);
-    parts.push(
-      `<h3>Heure du pic de puissance Linky</h3><p class="hint muted">${
-        peak && d.pmaxAt.get(peak[0]) ? `Plus fort pic des 90 derniers jours : <strong>${f1(peak[1])} kVA</strong> le ${esc(longDate(peak[0]))} à ${esc(d.pmaxAt.get(peak[0])!)}. ` : ''
-      }Heures les plus fréquentes du pic quotidien : ${bands.map((b) => `${b.hour} h (${b.n} j)`).join(', ') || '—'}.</p>`,
-    );
-  }
+  // #219: the time of the Linky peak is in the Compteur since #751 (views/meter.ts, peakTimeLine)
   // #218 (and #214 per room), from the hourly snapshots: loaded on demand
   if (d.meta.has_roomstate) parts.push('<div id="devices-rooms"></div>');
   // #279 (#387: the forms only in ⚙ Sources de données; État des données, a reading page, links to them)
-  const reading = el.dataset.reading !== undefined;
-  const shelly = shellySection();
-  if (!reading) parts.push(shelly);
-  // #702: the names of the Meross plugs, on this device only (filled once meross.enc.json is read)
-  if (!reading && d.meta.has_meross) parts.push('<div id="devices-meross"></div>');
-  if (reading && shelly) parts.push('<p class="hint muted">Nom et rôle des compteurs Shelly à pinces : <a class="link" href="#parametres-sources">⚙ Sources de données</a>.</p>');
+  if (shellySection()) parts.push('<p class="hint muted">Nom et rôle des compteurs Shelly à pinces : <a class="link" href="#parametres-sources">⚙ Sources de données</a>.</p>');
   // #387: firmware, power cuts of the year (formerly the « Qualité des données » card of the page)
-  if (reading) parts.push(devicesQualityHtml());
+  parts.push(devicesQualityHtml());
   el.hidden = false;
   // #278: shown with the contract when that section is on the page (not in the demo / tenant mode)
   const contractLine = document.getElementById('contract-share') ? '' : intuisContractLine();
-  el.innerHTML = html(`${reading ? '' : '<h2>État des appareils</h2>'}${contractLine}${parts.join('')}`);
-  if (!reading) bindShelly(el);
-  if (!reading && d.meta.has_meross) {
-    void loadMeross(d)
-      .catch(() => null)
-      .then((doc) => {
-        const zone = document.getElementById('devices-meross');
-        if (zone && ds === d) zone.innerHTML = html(merossSection(doc));
-      });
-  }
+  el.innerHTML = html(`${contractLine}${parts.join('')}`);
   if (d.meta.has_roomstate) {
     void loadRoomState(d).then((rs) => {
       const zone = document.getElementById('devices-rooms');
@@ -146,6 +120,29 @@ export function mountDevices(el: HTMLElement | null) {
   }
 }
 
+/**
+ * #751: ⚙ Sources de données → names of the plugs and clamps (the forms only; the diagnostic is in
+ * État des données). Hidden when the home has neither Shelly clamps nor Meross plugs.
+ */
+export function mountPlugNames(el: HTMLElement | null) {
+  if (!el) return;
+  const d = ds!;
+  const shelly = shellySection();
+  if (!shelly && !d.meta.has_meross) return;
+  el.hidden = false;
+  // #702: the names of the Meross plugs, on this device only (filled once meross.enc.json is read)
+  el.innerHTML = html(`<h2>Noms des prises et des pinces</h2>${shelly}${d.meta.has_meross ? '<div id="devices-meross"></div>' : ''}`);
+  bindShelly(el);
+  if (d.meta.has_meross) {
+    void loadMeross(d)
+      .catch(() => null)
+      .then((doc) => {
+        const zone = document.getElementById('devices-meross');
+        if (zone && ds === d) zone.innerHTML = html(merossSection(doc));
+      });
+  }
+}
+
 /** #279: Shelly series (plugs, clamp channels): name and role, on this device only. */
 function shellySection(): string {
   const plugs = ds!.shelly?.plugs ?? {};
@@ -155,7 +152,7 @@ function shellySection(): string {
   const opts = (key: string) =>
     (Object.keys(ROLE_LABEL) as ShellyRole[]).map((r) => `<option value="${r}" ${(prefs.roles[key] ?? '') === r ? 'selected' : ''}>${esc(ROLE_LABEL[r])}</option>`).join('');
   return `<h3>Compteurs Shelly à pinces</h3>
-    <p class="hint muted">Une série par canal. Nommez chaque pince et indiquez son rôle : « arrivée générale » sert de contrôle, « chauffe-eau » est déjà compté par Intuis ; les deux restent hors de la décomposition des autres usages. Enregistré sur cet appareil seulement (rechargez pour l'appliquer).</p>
+    <p class="hint muted">Une série par canal. Nommez chaque pince et indiquez son rôle : « arrivée générale » sert de contrôle, « chauffe-eau » est déjà compté par Intuis ; les deux restent hors de la décomposition des autres usages. Enregistré sur cet appareil seulement, appliqué aussitôt.</p>
     ${table(
       ['Série', 'Nom', 'Rôle'],
       series
