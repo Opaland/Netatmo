@@ -218,6 +218,13 @@ function renderFiresPart(el: HTMLElement) {
 }
 
 
+// #771: « Ma journée », loaded on demand
+const dayView = lazyView(() => import('./views/journee'));
+function renderDayPage(view: HTMLElement, route: Route) {
+  if (route.page !== 'journee') return;
+  dayView.draw(view, (m) => m.renderDay(view, route.day), 'Ma journée');
+}
+
 // ------------------------------------------------------------------ Outils (#314)
 /** Sources whose last attempt succeeded (meta.sources), for the État des données row. */
 function activeSources(): number {
@@ -535,6 +542,7 @@ export const PAGES: Record<Route['page'], Page> = {
   // #301: the meter tab and its detail pages (views/meter.ts), one period for all of them
   compteur: { render: renderMeter },
   'compteur-detail': { render: renderMeter, handlers: [analyseHandlers] },
+  journee: { render: renderDayPage },
   outils: { render: renderOutils },
   outil: { render: renderTool, handlers: [compareHandlers, analyseHandlers, h(undefined, (t) => explainView.get()?.handleChange(t) ?? false)], needsData: true },
   etat: { render: renderEtat, handlers: [qualityHandlers] },
