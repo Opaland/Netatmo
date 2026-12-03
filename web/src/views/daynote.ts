@@ -4,10 +4,12 @@
 // « rédigée par l'IA », and shows what was sent (pseudonyms only). Nothing is shown without a text.
 // Loaded on demand: on the day an alert links to (« Le jour signalé », #725) and on Accueil the day
 // after (the last day of data).
+import { anomalies } from '../analysis';
 import { ds, datasetDoc } from '../app';
 import { dayNoteOf, loadDayNotes } from '../data';
 import { dayNoteHtml } from '../daynote';
 import { html } from '../trusted';
+import { judgedOut } from './quality';
 
 const notesDoc = datasetDoc((d) => loadDayNotes(d));
 
@@ -21,11 +23,21 @@ export function dayNoteFor(day: string, redraw: () => void, home = false): strin
   return note ? dayNoteHtml(note, day, home) : '';
 }
 
-/** Accueil: the text of the last day of data, in `zone`, if the AI wrote one. */
+/**
+ * M2 (code review of 03/12): the text of `day` is written once, the night after; a heating room filled
+ * in late (collector/sync.py) can take the day back from the unusual ones. Accueil shows the text only
+ * while the rule of « Jours inhabituels » (the same as the collector's) still finds the day unusual.
+ */
+export function stillUnusual(day: string): boolean {
+  if (!ds?.weather) return false;
+  return anomalies(ds.records, ds.weather, judgedOut(ds.records, '0000-01-01', day)).some((a) => a.day === day);
+}
+
+/** Accueil: the text of the last day of data, in `zone`, if the AI wrote one and the day is still unusual. */
 export function mountHomeNote(zone: HTMLElement | null, last: string) {
   if (!zone) return;
   const fill = () => {
-    if (zone.isConnected) zone.innerHTML = html(dayNoteFor(last, fill, true));
+    if (zone.isConnected) zone.innerHTML = html(stillUnusual(last) ? dayNoteFor(last, fill, true) : '');
   };
   fill();
 }
