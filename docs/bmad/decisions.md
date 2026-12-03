@@ -21,7 +21,7 @@ détail (et la PR qui l'a posée).
 **Les décisions posées par une issue.** L'audit design, UX et accessibilité du 02/12/2026 n'a pas de
 revue : ses décisions, D110 à D117, sont posées dans des issues. Celles que le propriétaire a tranchées
 ont ici une ligne, dont la colonne « Posée par » commence par le lien vers l'issue : D113 (#730), D114
-(#731) et D117 (#754) ; de même D119 et D120 (#725), D121 et D122 (#720), mises en place par leur PR et à confirmer. Les autres (D110 à D112, D115, D116) restent dans leurs issues tant qu'elles
+(#731) et D117 (#754) ; de même D119 et D120 (#725), D121 et D122 (#720), D126 (#726), mises en place par leur PR et à confirmer. Les autres (D110 à D112, D115, D116) restent dans leurs issues tant qu'elles
 ne sont pas tranchées.
 
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
@@ -179,6 +179,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D117 | La **navigation** : cinq onglets, ou quatre et « Plus » ; un seul emplacement par sujet | cinq onglets ; Absences, Heures creuses et Travaux à deux endroits ; un lien de lecture de l'Accueil qui ouvre un réglage | option A, 5 onglets : « Compteur » devient « Usages » (Linky, prises, électroménager), Outils ne garde que simulateurs, vérifications et rapports, les journaux vont dans Historique ; option B, 4 onglets et « Plus » | [#754](https://github.com/Opaland/Netatmo/issues/754) · audit design du 02/12/2026 | tranchée le 02/12/2026 : option A, 5 onglets ; « Compteur » devient « Usages » (Linky, prises, électroménager), Outils garde simulateurs, vérifications et rapports, les journaux vont dans Historique, une page « Aide et lexique » dans ⚙ ([commentaire de #754](https://github.com/Opaland/Netatmo/issues/754#issuecomment-7347360220), « Option A, 5 onglets (Recommended) ») |
 
 | D122 | Où s'affiche **« Pourquoi ce jour-là ? »** ? | sur le jour signalé (`#historique-jours-<date>`, sous « Le jour signalé ») et sur l'**Accueil** quand le jour expliqué est le dernier jour des données (le lendemain) ; rien sans texte | le jour signalé seulement ; l'Accueil seulement ; l'Accueil tant qu'aucun jour plus récent n'est expliqué ; aussi dans l'analyse du mois | [#720](https://github.com/Opaland/Netatmo/issues/720) · jour inhabituel expliqué par l’IA | en place, à confirmer |
+| D126 | La carte **« Cette semaine »** de l'Accueil : quelle semaine, où, et à partir de combien de froid compare-t-elle « à climat égal » ? | semaine **glissante**, les 7 jours qui finissent au dernier jour des données (`WEEK_KIND`, `web/src/week.ts`) ; **repliée sous les tuiles** (une ligne : l'Accueil tient en trois écrans d'iPhone, il restait 82 px), ouverte à la demande ; « à climat égal » au-delà de **5 degrés-jours** de chaque côté (`WEEK_MIN_DJU`, le seuil d'un mois de D90), aucun jour sans température | semaine calendaire, du lundi au dimanche (`'calendaire'`, déjà écrite et testée) ; la carte ouverte, ailleurs sur l'Accueil (relever la limite de hauteur de #311, décision du propriétaire) ; un seuil proportionnel à la durée (D90) | [#726](https://github.com/Opaland/Netatmo/issues/726) · carte « Cette semaine » | en place, à confirmer |
 
 ## 5. Installation, copie locale, pont et IA
 
@@ -229,19 +230,19 @@ D80 : [v2.5](revues/v2.5.md) ; D81 à D85 : [v2.6](revues/v2.6.md) ; D86 à D89 
 D90 à D93 : [v2.8](revues/v2.8.md) ; D94 à D97 : [v2.9](revues/v2.9.md) ; D98 à D104 : [v3.0](revues/v3.0.md) ;
 D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117 : issues #730, #731, #754 (audit design du
 02/12/2026) ; D119, D120 : issue #725 (alerte du lendemain d'un jour inhabituel) ; D121, D122 : issue #720
-(jour inhabituel expliqué par l'IA).
+(jour inhabituel expliqué par l'IA) ; D126 : issue #726 (carte « Cette semaine »).
 
 | Sujet | Numéros |
 |---|---|
 | 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93, D106 |
 | 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
 | 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120 |
-| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D122 |
+| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D122, D126 |
 | 5. Installation, pont, IA | D38, D40, D41, D51, D121 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (119 lignes : les 109 numéros, les trois sous-décisions et sept décisions posées par une
+**Bilan au relevé** (120 lignes : les 109 numéros, les trois sous-décisions et huit décisions posées par une
 issue) : ouvertes 33 ; en place,
-à confirmer 71 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
+à confirmer 72 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
 D109, D113, D114 et D117, le 02/12/2026 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.

@@ -834,6 +834,27 @@ details.fold[open] > summary {
   color: var(--text-muted);
   font-size: var(--font-sm);
 }
+/* #726: « Cette semaine », folded to one line under the tiles of the Accueil (it holds in three
+   iPhone screens, #311): a row of the tiles' grid, across all its columns, spaced as a tile; the
+   summary keeps its 44 px target, the card its vertical padding halved */
+.kpis > .week-zone {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.week-fold {
+  padding-block: var(--space-2);
+  margin-bottom: 0;
+}
+.week-fold > summary {
+  align-items: center;
+}
+.week-fold p,
+.week-fold ul {
+  margin: 0 0 var(--space-2);
+}
+.week-unusual {
+  padding-left: var(--space-4);
+}
 .source-quality {
   border-top: 1px solid var(--border);
 }
