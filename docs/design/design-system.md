@@ -96,21 +96,21 @@ du propriétaire en clôture de v1.7 ; `design-usage.test.ts`, sans exception).
 |---|---|---|
 | `--usage-heating` | orange `#f76b15` / `#cc4e00` | **chauffage**, uniquement |
 | `--usage-water` | blue `#0090ff` / `#0d74ce` | **eau chaude**, uniquement |
-| `--usage-other` | sand 8 `#bcbbb5` | autres usages |
-| `--usage-standby` | sand 10 `#82827c` + hachures | veille |
+| `--usage-other` | sand 9 `#8d8d86` (#742 : ≥ 3:1 sur les cartes ; sand 8 faisait 1,9:1) | autres usages |
+| `--usage-standby` | sand 11 `#63635e` + hachures (#742 : un cran après « Autres usages », à ΔE*ab ≥ 12) | veille |
 | `--series-measure` | sand 12 (trait) | une mesure isolée (puissance, température mesurée) ; aussi : Air et confort › cave, « Température moyenne » ; Compteur › Autres usages en détail, chaque appareil, mesuré par une prise ou saisi (#446) |
 | `--series-reference` | sand 9, pointillé | référence (puissance souscrite, signature, attendu) ; **consigne** (« Température demandée », en tirets : page Pièce, températures d'une pièce ; décision du propriétaire en clôture de v1.7 : la dernière donnée en iris) ; aussi : Air et confort › cave, « Point de rosée » (pointillé) ; Reconstitution, « Reconstitué » (empilé sur « Mesuré ») (#446) |
-| `--year-0` … `--year-3` | iris 9, iris 7, sand 9, sand 7 | **années** : la plus récente en iris plein, puis éclaircies ; jamais orange ni bleu |
+| `--year-0` … `--year-3` | iris 12, sand 9, puis sand 11 pour les plus anciennes (sombre : iris 12, sand 9, sand 11 sombres) | **années** : la plus récente en iris plein, la précédente en gris chaud, les plus anciennes dans un gris plus marqué ; toutes ≥ 3:1 sur les cartes (#742, proposé : entre 3:1 sur la carte et 3:1 de l'iris il ne tient qu'un gris, d'où la fin de l'éclaircissement) ; jamais orange ni bleu |
 | `--room-1` … `--room-8` | sarcelle, cramoisi, jaune, prune, herbe, brun, cyan, rouge (Radix), **sans** orange, bleu ni iris ; deux pièces à ΔE*ab ≥ 20 entre elles et des usages, dans chaque thème (#399, `tokens.test.ts`) | pièces, une couleur fixe par pièce (`roomColor`) ; un module de la station prend celle de sa pièce (`moduleColor`), l'extérieur `--series-reference` pointillé |
 | `--tariff-peak` / `--tariff-offpeak` | slate 11 b `#52565e` (gris bleuté, un cinquième du chemin vers slate 12) / indigo 11 (bleu nuit) ; sombre : slate 11 / indigo 11 sombres ; contraste élevé : indigo 12 pour les heures creuses (#435), en sombre indigo 12 b `#cbd7ff` (un cinquième du chemin vers indigo 11) ; à ΔE*ab ≥ 20 des pièces, des usages, des encres de série (#446) et entre eux, heures creuses ≥ 3:1 sur le fond d'un planning (`tokens.test.ts`) | **heures pleines / creuses** : Compteur › Heures pleines / creuses (barre de parts, graphique), hachures « Heures creuses » des plannings (page Pièce, Outils › Mes plannings) ; couleur par sens du tarif (`tariffColor`), jamais une couleur de pièce (`design-usage.test.ts`) |
-| `--seq-1` … `--seq-5` | rampe d'encre sand 4 → 12 (clair), inversée en sombre (#409 : jamais l'iris de l'accent, réservé aux actions et à la sélection) | calendrier, cartes de chaleur, CO₂ |
+| `--seq-1` … `--seq-5` | rampe d'encre sand 4, 9, 11, 11 b `#41403c`, 12 (clair), inversée en sombre (sand 4, 9, 10 b `#93918a`, 11, 12 sombres) (#409 : jamais l'iris de l'accent, réservé aux actions et à la sélection) ; #742 : crans 2 à 5 ≥ 3:1 sur les cartes, deux crans voisins à ΔE*ab ≥ 12 ; le cran 1 (« le moins ») reste pâle, et chaque pièce du plan a un contour `--border-strong` (≥ 3:1) et sa valeur écrite | calendrier, cartes de chaleur, CO₂, plan |
 | `--state-good` / `--state-warn` / `--state-bad` / `--state-info` | grass 11 `#2a7e3b` · amber 11 `#ab6400` · tomato 11 `#d13415` · iris 11 | baisse / attention / hausse ou erreur / information |
 
 Règles : rouge = « plus de dépense », vert = « moins de dépense » ; pour une **température** on
 n'utilise ni rouge ni vert, mais la rampe ou le texte (« +1,2 °C »). Toute série a aussi un motif ou
 un libellé direct (inventaire § 7, `decal`).
 
-Les deux encres de série (#446) : jamais une couleur de pièce pour une série qui n'est pas une pièce (`design-usage.test.ts`) ; à ΔE*ab ≥ 20 des pièces, des usages, des tarifs et entre elles dans chaque thème, et l'encre d'un appareil aussi de « Veille » et « Non attribué » (`tokens.test.ts`). Un appareil saisi ne prend pas `--series-reference` : sand 9 est à ΔE 5 du sand 10 de la veille en clair, le même cran en sombre ; son libellé « saisi » le distingue d'une prise « mesuré ».
+Les deux encres de série (#446) : jamais une couleur de pièce pour une série qui n'est pas une pièce (`design-usage.test.ts`) ; à ΔE*ab ≥ 20 des pièces, des usages, des tarifs et entre elles dans chaque thème, et l'encre d'un appareil aussi de « Veille » et « Non attribué » (`tokens.test.ts`). Un appareil saisi ne prend pas `--series-reference` : sand 9 est aussi « Non attribué » (`--usage-other`, #742), son voisin ; son libellé « saisi » le distingue d'une prise « mesuré ».
 
 ### 3.3 Typographie (6 crans, 2 graisses)
 
