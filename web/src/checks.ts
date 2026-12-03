@@ -219,6 +219,29 @@ export function gapMonths(cov: Coverage, rooms: Set<string> | null = null): Mont
 export function notJudged(records: DayRecord[], estimated: Set<string>, cuts: Iterable<string>, from: string, to: string): Set<string> {
   const out = uncertainDays(records, estimated, from, to);
   for (const d of cuts) if (d >= from && d <= to) out.add(d);
+  for (const d of lateRoomDays(records, from, to)) out.add(d);
+  return out;
+}
+
+/**
+ * M2 (code review of 03/12), D128, in place and to be confirmed: the backend fills a room's values in
+ * late (up to a day, collector/sync.py) and the night runs at 04:17 UTC, so the last day can miss a
+ * heating room still reporting — its heating not counted yet, the day « inhabituel en dessous ». A
+ * heating room with values in the ACTIVE_ROOM_DAYS days before a day, and none on it, leaves that day
+ * out, even after the room's own last day; past that the room is taken as gone (radiator removed).
+ * collector/unusual.py ACTIVE_ROOM_DAYS, both held to src/__fixtures__/unusual-days.json.
+ */
+export const ACTIVE_ROOM_DAYS = 3;
+
+/** M2: the days of [from, to] within ACTIVE_ROOM_DAYS after a heating room's last day. */
+export function lateRoomDays(records: DayRecord[], from: string, to: string): Set<string> {
+  const last = new Map<string, string>();
+  for (const r of rawRecords(records)) if (r.cat === 'heating' && (!last.has(r.room) || r.day > last.get(r.room)!)) last.set(r.room, r.day);
+  const out = new Set<string>();
+  for (const end of last.values()) {
+    let d = addDays(end, 1);
+    for (let k = 0; k < ACTIVE_ROOM_DAYS && d <= to; k++, d = addDays(d, 1)) if (d >= from) out.add(d);
+  }
   return out;
 }
 

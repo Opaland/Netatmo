@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import raw from './__fixtures__/unusual-days.json';
 import { type Meta, toRecords } from './aggregate';
 import { type Weather, anomalies, roomGaps } from './analysis';
-import { notJudged } from './checks';
+import { ACTIVE_ROOM_DAYS, lateRoomDays, notJudged } from './checks';
 import { cutCausesOf } from './incidents';
 import { homeAwayHours } from './away';
 import type { DevicesDoc } from './devices';
@@ -22,7 +22,7 @@ interface Case {
   unusual: { day: string; kwh: number; expected: number; z: number }[];
   room_gaps: Record<string, { room: string; kwh: number; expected: number }[]>; // #720
 }
-const vector = raw as unknown as { cases: Case[]; away: { rooms: RoomState['rooms']; hours: Record<string, number> } };
+const vector = raw as unknown as { cases: Case[]; active_room_days: number; away: { rooms: RoomState['rooms']; hours: Record<string, number> } };
 
 const recordsOf = (c: Case) => toRecords({ rooms: c.rooms } as unknown as Meta, { '2025': c.daily });
 const weatherOf = (c: Case): Weather => new Map(Object.entries(c.weather));
@@ -89,6 +89,19 @@ describe('jours inhabituels : la règle de l’appli et celle du collecteur (unu
     const down = roomGaps(records, weather, '2025-12-10', out);
     expect(down.slice(0, 2).every((g) => g.kwh === 0 && g.expected > 3)).toBe(true);
     expect(roomGaps(records, weather, '2030-01-01', out)).toEqual([]); // no weather: nothing said
+  });
+
+  it('M2 : une pièce de chauffage en retard laisse son jour non jugé, la même fenêtre que le collecteur', () => {
+    expect(ACTIVE_ROOM_DAYS).toBe(vector.active_room_days);
+    const c = vector.cases.find((x) => x.name.includes('(M2)'))!;
+    const records = recordsOf(c);
+    const last = records.reduce((a, r) => (r.day > a ? r.day : a), '');
+    expect(c.daily['r-b'][last]).toBeUndefined(); // the late room has no value on the last day
+    expect(judge(c).out.has(last)).toBe(true);
+    // without the late-room days, that last day would pass for unusual « en dessous »
+    const late = lateRoomDays(records, '0000-01-01', last);
+    const rest = new Set([...judge(c).out].filter((d) => !late.has(d)));
+    expect(anomalies(records, weatherOf(c), rest).some((a) => a.day === last && a.z < 0)).toBe(true);
   });
 
   it('heures d’absence du logement : mêmes heures', () => {
