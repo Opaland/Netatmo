@@ -5,8 +5,8 @@
 // - each home sees the line of each brand it has, and never the line of a brand it has not;
 // - the Meross line says its last success and its note, like the other sources;
 // - a home without any plug sees one generic line « Prises connectées — non configuré » (label
-//   proposed, to confirm), which leads to the identifiers: from État des données to ⚙ Sources de
-//   données, then « Ajouter des prises » to the Meross field, shown and focused;
+//   proposed, to confirm), which leads to the identifiers: « Ajouter des prises », in État des
+//   données (#751: the only « État des sources »), to the Meross field of ⚙ Sources, shown and focused;
 // - ⚙ Sources de données has the Meross group (e-mail, masked password), like the other groups;
 // - the first launch (« Vos sources de données ») follows the same rule;
 // - axe clean on ⚙ Sources de données; nothing sticks out at 360 px with text at 200 %.
@@ -61,6 +61,13 @@ async function plugLinesPainted(page, where) {
   return [];
 }
 
+/** #751: « État des sources » is in État des données only: its plug lines, the fold opened. */
+async function etatLines(page) {
+  await goto(page, 'etat');
+  await page.evaluate(() => (document.getElementById('sources-fold').open = true));
+  return plugLinesPainted(page, 'etat');
+}
+
 /** The lines named `label` among `lines`. */
 const named = (lines, label) => lines.filter((l) => l.text.replace(/^[✓○!]\s*/, '').startsWith(label));
 
@@ -90,8 +97,7 @@ try {
   // 1. The demo: Shelly plugs only
   {
     const { ctx, page } = await demoPage(null);
-    await goto(page, 'parametres-sources');
-    const lines = await plugLinesPainted(page, 'sources');
+    const lines = await etatLines(page);
     check(named(lines, 'Prises Shelly').length === 1 && named(lines, 'Prises Shelly')[0].painted, `démo : « Prises Shelly » absente ou recouverte (${JSON.stringify(lines)})`);
     check(/^✓ Prises Shelly dernier succès le /.test(named(lines, 'Prises Shelly')[0]?.text ?? ''), `démo : « Prises Shelly » ne dit pas son dernier succès (${named(lines, 'Prises Shelly')[0]?.text})`);
     check(!named(lines, 'Prises Meross').length, 'démo : « Prises Meross » affichée sans prise Meross');
@@ -105,23 +111,18 @@ try {
   // 2. Meross plugs only (the household's case)
   {
     const { ctx, page } = await demoPage('meross-seul');
-    await goto(page, 'parametres-sources');
-    const lines = await plugLinesPainted(page, 'sources');
+    const lines = await etatLines(page);
     const meross = named(lines, 'Prises Meross');
     check(meross.length === 1 && meross[0].painted, `meross-seul : « Prises Meross » absente ou recouverte (${JSON.stringify(lines)})`);
     check(/^✓ Prises Meross dernier succès le /.test(meross[0]?.text ?? ''), `meross-seul : « Prises Meross » ne dit pas son dernier succès (${meross[0]?.text})`);
     check(!named(lines, 'Prises Shelly').length, `meross-seul : « Prises Shelly » est affichée (${JSON.stringify(lines)})`);
     check(!named(lines, 'Prises connectées').length, 'meross-seul : la ligne générique est affichée');
     const note = await page.evaluate(() => {
-      const li = [...document.querySelectorAll('#view section.card ul.status-list > li')].find((l) => /Prises Meross/.test(l.textContent));
+      const li = [...document.querySelectorAll('#sources-fold ul.status-list > li')].find((l) => /Prises Meross/.test(l.textContent));
       const next = li?.nextElementSibling;
       return next?.classList.contains('hint') ? next.textContent.trim() : '';
     });
     check(/^3 prises, 2 en ligne, 2 avec historique/.test(note), `meross-seul : la note de la source Meross n'est pas sous sa ligne (« ${note} »)`);
-    await goto(page, 'etat');
-    await page.evaluate(() => (document.getElementById('sources-fold').open = true));
-    const etat = await plugLinesPainted(page, 'etat');
-    check(named(etat, 'Prises Meross').length === 1 && !named(etat, 'Prises Shelly').length, `meross-seul, État des données : lignes de prises « ${etat.map((l) => l.text).join(' | ')} »`);
     const rows = await onboardingRows(page);
     check(rows.some((r) => /^Prises Meross électroménager actif$/.test(r.text) && r.painted), `meross-seul, premier lancement : « Prises Meross … actif » absente (${rows.map((r) => r.text).join(' | ')})`);
     check(!rows.some((r) => /Prises Shelly|Prises connectées/.test(r.text)), 'meross-seul, premier lancement : une ligne Shelly ou générique');
@@ -160,10 +161,14 @@ try {
     const missing = [];
     page.on('response', (r) => r.status() === 404 && missing.push(new URL(r.url()).pathname.replace(/^.*\/data\//, 'data/')));
     page.on('console', (m) => m.type() === 'error' && !/status of 404/.test(m.text()) && errors.push(`sans-prise (données) : console ${m.text()}`));
-    await openData(page, base, 'demo', 'parametres-sources');
-    await goto(page, 'parametres-sources');
-    const lines = await plugLinesPainted(page, 'sources');
-    check(lines.length === 1 && /^○ Prises connectées non configuré Ajouter des prises$/.test(lines[0].text) && lines[0].painted, `sans-prise, ⚙ Sources : « ${lines.map((l) => l.text).join(' | ')} »`);
+    await openData(page, base, 'demo', 'etat');
+    // #751: the line is in État des données only; its link leads to the Meross field of ⚙ Sources
+    const lines = await etatLines(page);
+    check(lines.length === 1 && /^○ Prises connectées non configuré Ajouter des prises$/.test(lines[0].text) && lines[0].painted, `sans-prise, État des données : « ${lines.map((l) => l.text).join(' | ')} »`);
+    await page.locator('#sources-fold [data-go-field="MEROSS_EMAIL"]').click();
+    await frames(page);
+    await ready(page);
+    check((await page.evaluate(() => location.hash)) === '#parametres-sources', 'sans-prise (données) : « Ajouter des prises » ne mène pas à ⚙ Sources de données');
     const group = await page.evaluate(() => {
       const fs = document.querySelector('#secrets-form fieldset[data-group="meross"]');
       if (!fs) return null;
@@ -173,7 +178,6 @@ try {
     check(!!group && group.legend === 'Prises connectées Meross (facultatif)', `⚙ Sources : pas de groupe Meross (${JSON.stringify(group)})`);
     check(group?.inputs.join(' ') === 'MEROSS_EMAIL:text MEROSS_PASSWORD:password', `⚙ Sources : champs Meross « ${group?.inputs.join(' ')} »`);
     check(/sans double authentification/.test(group?.help ?? ''), `⚙ Sources : l'aide Meross ne dit pas « sans double authentification » (${group?.help})`);
-    await page.locator('[data-go-field="MEROSS_EMAIL"]').click();
     let reached = '';
     for (let i = 0; i < 40 && reached !== 'ok'; i++) {
       reached = await page.evaluate(() => {

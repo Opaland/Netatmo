@@ -10,10 +10,11 @@ import { type Breakdown, type Declared, type Part, breakdown, kwhPerYear, parseD
 import { list, countedNote } from '../components';
 import { openLocal } from '../crypto';
 import { writeSealed } from '../local-store';
-import { type Curve, lastCurveDay, measuredWattsCached, talon } from '../curve';
+import { type Curve, lastCurveDay, measuredWattsCached, standbyTalon } from '../curve';
 import { type Dataset, loadCurve, loadHourly, loadMeross } from '../data';
 import { memo } from '../memo';
 import { readPref } from '../money';
+import { readShellyPrefs } from '../shelly-prefs';
 import { html } from '../trusted';
 import { coverage, coveredText } from '../meter';
 import { activeRooms, avgPrice, esc, fmtEur, lastDay, nf0, table, tableToggle } from '../ui';
@@ -82,9 +83,9 @@ function talonWatts(from: string, to: string): number | null {
   const measured = new Set(activeRooms().map((r) => r.id));
   // #251: shared with the load-curve card, computed once per window.
   const minus = hourly && measured.size ? measuredWattsCached(hourly, measured, tz, from, to) : undefined;
-  const t =
-    (minus?.byHour.size ? memo(minus, `talon|${from}|${to}`, () => talon(c, tz, from, to, minus)) : null) ??
-    memo(c, `talon|${tz}|${from}|${to}`, () => talon(c, tz, from, to));
+  const t = minus?.byHour.size
+    ? memo(minus, `standby|${from}|${to}`, () => standbyTalon(c, tz, from, to, minus))
+    : memo(c, `standby|${tz}|${from}|${to}`, () => standbyTalon(c, tz, from, to));
   return t?.watts ?? null;
 }
 
@@ -111,7 +112,10 @@ export function renderBreakdownCard(card: HTMLElement, r: { from: string; to: st
     card.innerHTML = html`<div class="card-head"><h2>Ce qui compose les autres usages</h2></div><p class="hint muted">Moins de 7 jours relevés par le compteur sur la période : choisissez une période plus longue.</p>`;
     return;
   }
-  const { plugs, unusable } = memo(ds, 'plugs', () => plugsFrom({ shelly: ds!.shelly, meross }));
+  // #751: names and roles of the plugs and clamps (⚙ Sources de données) apply without reloading:
+  // they are part of the key, not frozen with the first visit
+  const prefs = readShellyPrefs();
+  const { plugs, unusable } = memo(ds, `plugs|${JSON.stringify(prefs)}|${meross ? 'm' : ''}`, () => plugsFrom({ shelly: ds!.shelly, meross }, prefs));
   const b = breakdown({
     days,
     linky: ds.linky,

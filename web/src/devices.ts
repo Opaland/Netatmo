@@ -260,13 +260,6 @@ export function contractMismatch(ic: IntuisContract | null | undefined, current:
   return out;
 }
 
-/** #219: daily peaks per hour band over [from, to] (local hour of the peak). */
-export function peakHours(pmax: Map<string, number>, at: Map<string, string>, from: string, to: string): { hour: number; n: number }[] {
-  const n = new Array<number>(24).fill(0);
-  for (const [d, hhmm] of at) if (d >= from && d <= to && pmax.has(d)) n[Number(hhmm.slice(0, 2))]++;
-  return n.map((v, hour) => ({ hour, n: v })).filter((x) => x.n);
-}
-
 /** #277: per day, consumption from the index (sum of the deltas of one calendar) vs the daily total. */
 export function indexCheck(
   index: Record<string, Record<string, number>> | undefined,
