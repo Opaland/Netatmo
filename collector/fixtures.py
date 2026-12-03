@@ -472,6 +472,42 @@ def jour_explique_hier(f: Fixture) -> None:
     f.meta["has_day_notes"] = True
 
 
+VEILLE_HAUSSE_W = 80  # made-up extra standby of « veille-en-hausse », twice D111's threshold
+VEILLE_HAUSSE_NUITS = 7
+
+
+def veille_en_hausse(f: Fixture) -> None:
+    """#724: the home's standby up by 80 W for the last 7 days of the Linky curve (every half hour, and
+    the day's Linky total with it, so that the curve still adds up to the day). Checked by the
+    collector's own rule (collector/standby.py `store_drift`): the nightly alert would open."""
+    from . import standby
+
+    curve_days = sorted({k[:10] for n in f.docs(kinds=("linky30",)) for k in f.doc(n).get("curve", {})})
+    hot = set(curve_days[-VEILLE_HAUSSE_NUITS:])
+    for name in f.docs(kinds=("linky30",)):
+        curve = f.doc(name).get("curve", {})
+        for k in curve:
+            if k[:10] in hot:
+                curve[k] = round(curve[k] + VEILLE_HAUSSE_W / 2, 1)  # W over a half hour → Wh
+    daily = f.doc("linky").get("daily", {})
+    for d in hot:
+        if d in daily:
+            daily[d] += VEILLE_HAUSSE_W * 24
+    # The demo's room out of reach (demo.OFFLINE_ROOM) falls silent at a fixed date: while that date is in
+    # the window, the rule does not judge (a silent radiator still heats). Its hourly data are dropped
+    # from the window, so that the window sees it the same way from end to end.
+    start = (
+        date.fromisoformat(curve_days[-1]) - timedelta(days=standby.TALON_DERIVE_NUITS + standby.TALON_REF_JOURS)
+    ).isoformat()
+    m = standby.store_measured(f.store, "Europe/Paris", start, curve_days[-1])
+    first_hot = min(hot)
+    for rid, last in m.last_by_room.items():
+        if last < first_hot:
+            f.drop_days(f.docs(kinds=("hourly",)), lambda d, s=start: d[:10] < s, room=rid)
+    found = standby.store_drift(f.store, "Europe/Paris", f.today)
+    assert found and found["drifting"], "la veille en hausse de la démo n'est pas vue par la règle de la nuit"
+
+
 FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "annee-incomplete": annee_incomplete,
     "une-annee": une_annee,
@@ -490,6 +526,7 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "prises-meross": prises_meross,
     "ia-bloquee": ia_bloquee,
     "jour-explique-hier": jour_explique_hier,
+    "veille-en-hausse": veille_en_hausse,
 }
 
 

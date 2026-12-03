@@ -21,7 +21,7 @@ détail (et la PR qui l'a posée).
 **Les décisions posées par une issue.** L'audit design, UX et accessibilité du 02/12/2026 n'a pas de
 revue : ses décisions, D110 à D117, sont posées dans des issues. Celles que le propriétaire a tranchées
 ont ici une ligne, dont la colonne « Posée par » commence par le lien vers l'issue : D113 (#730), D114
-(#731) et D117 (#754) ; de même D119 et D120 (#725), D121 et D122 (#720), mises en place par leur PR et à confirmer. Les autres (D110 à D112, D115, D116) restent dans leurs issues tant qu'elles
+(#731) et D117 (#754) ; de même D111 (#724), D119 et D120 (#725), D121 et D122 (#720), mises en place par leur PR et à confirmer. Les autres (D110, D112, D115, D116) restent dans leurs issues tant qu'elles
 ne sont pas tranchées.
 
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
@@ -141,6 +141,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D104 | Une **coupure qui traverse le passage à l'heure d'été** | comptée deux fois (`hourRuns` enchaîne des heures locales en ajoutant une heure UTC) | avancer d'une heure dans le fuseau du logement : le nombre d'incidents affichés change ; garder | [v3.0](revues/v3.0.md) · revue de code, PR #691, n° 9 ; #690 n° 9 | ouverte |
 | D119 | L'**alerte « ⚠️ Jour inhabituel »** se tait-elle un jour d'**absence** du logement ? | oui, quand toutes les pièces à radiateur ont passé au moins **6 h** en mode absence ou hors-gel ce jour-là (`ALERT_AWAY_MIN_H`, `collector/unusual.py` ; la même durée qu'une absence de `away.ts`) : une semaine partie est inhabituelle par nature | garder 6 h ; se taire dès 1 h ; se taire seulement un jour entier (23 h) ; ne jamais se taire (l'appli liste ces jours de toute façon) | [#725](https://github.com/Opaland/Netatmo/issues/725) · alerte du lendemain | en place, à confirmer |
 | D120 | Quand l'**issue « ⚠️ Jour inhabituel »** se ferme-t-elle ? | après **7 jours** sans nouveau jour inhabituel signalé (`quiet=7`, étape « Alerte jour inhabituel » de `collect.yml`) ; un jour déjà dit n'est jamais redit | 7 jours ; 3 jours ; à la fin du mois ; jamais seule (le propriétaire la ferme) | [#725](https://github.com/Opaland/Netatmo/issues/725) · alerte du lendemain | en place, à confirmer |
+| D111 | Quand la **consommation de veille** (le talon de nuit de la courbe Linky) est-elle « en hausse » ? | quand chacune des **5 dernières nuits** (`TALON_DERIVE_NUITS`) a un talon d'au moins **+40 W** (`TALON_DERIVE_W`) au-dessus de celui des **30 jours** d'avant (`TALON_REF_JOURS`, au moins **20 nuits** mesurées, `TALON_REF_MIN_NUITS`) ; `collector/standby.py` et `web/src/standby-drift.ts`, tenus par `standby-drift.json` ; non jugé quand une nuit manque ou qu'un radiateur mesuré se tait ; l'issue « 📈 Consommation de veille en hausse » s'ouvre une fois et se ferme quand la veille revient sous le seuil | +40 W sur 5 nuits ; +30 W ; +50 W ; un seuil relatif (+20 %) ; 3 nuits ; 7 nuits ; une référence de 60 jours ; refermer seulement après plusieurs nuits revenues | [#724](https://github.com/Opaland/Netatmo/issues/724) · alerte de dérive de la veille | en place, à confirmer |
 
 ## 4. Écrans et design
 
@@ -228,20 +229,20 @@ D37 bis, D37 ter) : [v2.0](revues/v2.0.md) ; D44 à D53 : [v2.1](revues/v2.1.md)
 D80 : [v2.5](revues/v2.5.md) ; D81 à D85 : [v2.6](revues/v2.6.md) ; D86 à D89 : [v2.7](revues/v2.7.md) ;
 D90 à D93 : [v2.8](revues/v2.8.md) ; D94 à D97 : [v2.9](revues/v2.9.md) ; D98 à D104 : [v3.0](revues/v3.0.md) ;
 D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117 : issues #730, #731, #754 (audit design du
-02/12/2026) ; D119, D120 : issue #725 (alerte du lendemain d'un jour inhabituel) ; D121, D122 : issue #720
+02/12/2026) ; D111 : issue #724 (dérive de la consommation de veille) ; D119, D120 : issue #725 (alerte du lendemain d'un jour inhabituel) ; D121, D122 : issue #720
 (jour inhabituel expliqué par l'IA).
 
 | Sujet | Numéros |
 |---|---|
 | 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93, D106 |
 | 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
-| 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120 |
+| 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D111, D119, D120 |
 | 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D122 |
 | 5. Installation, pont, IA | D38, D40, D41, D51, D121 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (119 lignes : les 109 numéros, les trois sous-décisions et sept décisions posées par une
+**Bilan au relevé** (120 lignes : les 109 numéros, les trois sous-décisions et huit décisions posées par une
 issue) : ouvertes 33 ; en place,
-à confirmer 71 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
+à confirmer 72 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
 D109, D113, D114 et D117, le 02/12/2026 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.

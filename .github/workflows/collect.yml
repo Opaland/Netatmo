@@ -174,6 +174,8 @@ jobs:
           COLD_FILE: ${{ runner.temp }}/cold.txt
           # #725: the date of the day before when it was unusual, alone (no value, no room).
           UNUSUAL_FILE: ${{ runner.temp }}/unusual.txt
+          # #724: « hausse », « normale » or empty (not judged): the home's standby, one word, never a value.
+          STANDBY_FILE: ${{ runner.temp }}/standby.txt
           # v1.5 (#214, #215): modules not answering, low station battery (types and dates only).
           DEVICE_FILE: ${{ runner.temp }}/devices.txt
           # S-1.19: station inventory with the access token of this collection (names and counts only).
@@ -371,6 +373,42 @@ jobs:
             else
               echo "Alerte jour inhabituel ouverte (#$num), dernier signalement il y a $age jour(s)."
             fi
+          fi
+
+      # #724: one open issue while the home's standby (the night base load of the Linky curve) stays
+      # TALON_DERIVE_W above the 30 days before for TALON_DERIVE_NUITS nights in a row (D111, to be
+      # confirmed, collector/standby.py). standby.txt holds one word: « hausse » opens the issue (once),
+      # « normale » closes it, empty (no Linky curve, a night missing) changes nothing. Never a value:
+      # the watts and the euros are in the app, behind the link.
+      - name: Alerte veille en hausse
+        if: success() && steps.check.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STANDBY_FILE: ${{ runner.temp }}/standby.txt
+          APP_URL: ${{ vars.APP_URL }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          title="📈 Consommation de veille en hausse"
+          state=$(head -n 1 "$STANDBY_FILE" 2>/dev/null || true)
+          case "$state" in
+            hausse|normale) ;;
+            "") echo "Veille : non jugée cette nuit, rien ne change."; exit 0 ;;
+            *) echo "::warning::État de la veille illisible, alerte ignorée"; exit 0 ;;
+          esac
+          num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          site="${APP_URL:-https://$OWNER.github.io/${GITHUB_REPOSITORY#*/}}"
+          if [ "$state" = hausse ]; then
+            if [ -n "$num" ]; then
+              echo "Veille toujours en hausse (#$num)."
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$OWNER la consommation de veille du logement (le niveau bas des nuits, au compteur) monte depuis plusieurs nuits de suite.
+
+          Combien, depuis quand et ce que cela coûte par an : ${site%/}/#compteur-veille
+
+          Un appareil resté allumé, un nouvel appareil, un réfrigérateur ou un congélateur qui force ? Cette issue se fermera toute seule quand la veille reviendra à son niveau habituel."
+            fi
+          elif [ -n "$num" ]; then
+            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "La veille est revenue à son niveau habituel le $(date -u +%F)."
           fi
 
       # v1.5 (#214, #215): optional (repository variable DEVICE_ALERT=true). One open issue while a

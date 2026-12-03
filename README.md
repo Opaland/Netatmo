@@ -567,6 +567,19 @@ sur l'Accueil le lendemain, carte « Pourquoi ce jour-là ? » étiquetée « r�
 appel un jour ordinaire, un seul par jour, et au plus **8 par mois** (variable `MAX_DAY_NOTES`, 0 pour
 n'en faire aucune ; valeur proposée, à confirmer, D121), dans les plafonds de dépense ci-dessus.
 
+### Alerte veille en hausse (#724)
+
+Avec le compteur Linky et sa courbe de charge, la collecte de la nuit compare la **consommation de
+veille** du logement (le niveau bas des nuits, de 1 h à 5 h, radiateurs et chauffe-eau déduits quand
+leurs relevés horaires existent : le chiffre de la page Veille) des **5 dernières nuits** à celle des
+**30 jours** d'avant. Quand chacune de ces nuits la dépasse d'au moins **40 W** (valeurs proposées, à
+confirmer, D111), elle ouvre une *issue* « 📈 Consommation de veille en hausse » : un appareil resté
+allumé, un réfrigérateur qui force… Une seule nuit plus haute ne suffit pas. L'issue, publique, ne donne
+**aucune valeur** : seulement un lien vers l'application (`#compteur-veille`), qui dit depuis quand,
+combien de watts en plus et ce qu'ils coûtent par an au prix du contrat. Elle se ferme seule quand la
+veille revient sous le seuil. Rien n'est jugé sans courbe Linky, quand une nuit manque, ou quand un
+radiateur mesuré se tait (hors de portée, il chauffe encore : ses watts passeraient pour de la veille).
+
 ### Alerte froid prolongé (facultative, désactivée par défaut)
 
 Pour un proche âgé vivant seul ou une résidence secondaire : quand une pièce choisie reste **sous un
