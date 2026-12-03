@@ -14,7 +14,7 @@ import { memo } from '../memo';
 import { type Coverage, coverage, coveredText, standbyYear } from '../meter';
 import { periodAt } from '../offers';
 import { term } from '../plain';
-import { countedNote, countedInner, loadingText, statusLine } from '../components';
+import { countedNote, countedInner, loadingText, seg, statusLine } from '../components';
 import { html } from '../trusted';
 import { activeRooms, catColor, contracts, esc, flatPriceAt, fmtEur, longDate, measureColor, nf0 } from '../ui';
 
@@ -142,16 +142,7 @@ export function renderTypical(zone: HTMLElement, r: Range) {
     <div class="card-head">
       <h2 id="curve-title">Journée type</h2>
       <div class="controls">
-        <div class="seg" role="radiogroup" aria-label="Jours">
-          ${(
-            [
-              ['weekday', 'Semaine'],
-              ['weekend', 'Week-end'],
-            ] as const
-          )
-            .map(([g, l]) => `<button type="button" role="radio" aria-checked="${group === g}" data-curve-group="${g}">${l}</button>`)
-            .join('')}
-        </div>
+        ${seg('curveGroup', group, [['weekday', 'Semaine'], ['weekend', 'Week-end']], 'Jours', (g) => ({ 'data-curve-group': g }))}
       </div>
     </div>
     <p class="hint" id="curve-summary"></p>
