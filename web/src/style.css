@@ -231,6 +231,15 @@ html {
   border-radius: var(--radius-full);
   color: var(--text);
 }
+/* #744: an icon button is a button too (the ✕ « Supprimer cette période » was a .link of 13 × 24 px):
+   44 × 44 px of touchable area (WCAG 2.5.5), no native grey look. */
+button.icon-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
 .icon-btn[aria-current='page'] {
   background: var(--accent-soft);
   color: var(--accent-text);
@@ -493,8 +502,10 @@ html {
   flex: 1 1 auto;
   border: 0;
   background: none;
-  /* #405: the most touched control of the app, at the 44 px of every touch target */
+  /* #405: the most touched control of the app, at the 44 px of every touch target; #744: in
+     width too (« An » was 42 px wide) */
   min-height: var(--target-min);
+  min-width: var(--target-min);
   padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
   font-size: var(--font-sm);
@@ -1604,7 +1615,7 @@ fieldset.prices label:not(.radio) {
   font-size: var(--font-sm);
   color: var(--text-muted);
 }
-.contract-row .link {
+.contract-row .contract-del {
   justify-self: end;
   color: var(--state-bad);
 }
@@ -1706,6 +1717,13 @@ fieldset.secrets input,
   text-decoration: underline dotted;
   text-underline-offset: 0.2em;
   cursor: help;
+}
+/* #744: a term alone in a legend item is not a word of a sentence: at least 24 px high (WCAG
+   2.5.8), the padding widening what can be touched and the negative margin keeping the line where
+   it was (21 px in --font-sm). */
+.legend .term {
+  padding-block: 2px;
+  margin-block: -2px;
 }
 .term[aria-expanded='true'] {
   text-decoration-style: solid;
