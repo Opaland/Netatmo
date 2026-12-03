@@ -911,29 +911,8 @@ export function yearVerdicts(r: QualityReport): YearVerdict[] {
   });
 }
 
-/** This month so far, radiators: complete, estimated and incomplete days (a room without value). */
-export function monthStatus(input: Pick<QualityInput, 'last' | 'rooms' | 'records' | 'estimated' | 'stopped'>): { expected: number; ok: number; estimated: number; missing: number } {
-  const from = `${input.last.slice(0, 8)}01`;
-  const res = { expected: 0, ok: 0, estimated: 0, missing: 0 };
-  // #346: a radiator switched off on purpose before the month is not expected
-  const off = new Set((input.stopped ?? []).filter((s) => s.from <= from).map((s) => s.room));
-  const heating = new Set(input.rooms.filter((x) => x.category === 'heating' && !off.has(x.id)).map((x) => x.id));
-  const byDay = new Map<string, Set<string>>();
-  for (const rec of rawRecords(input.records)) if (heating.has(rec.room) && rec.day >= from) (byDay.get(rec.day) ?? byDay.set(rec.day, new Set()).get(rec.day)!).add(rec.room);
-  const active = new Set<string>();
-  for (const rec of rawRecords(input.records)) if (heating.has(rec.room) && rec.day < from) active.add(rec.room);
-  for (const d of days(from, input.last)) {
-    for (const x of byDay.get(d) ?? []) active.add(x);
-    if (!active.size) continue;
-    res.expected++;
-    const got = byDay.get(d) ?? new Set();
-    const est = [...got].some((x) => input.estimated.has(`${x}|${d}`));
-    if ([...active].some((x) => !got.has(x))) res.missing++;
-    else if (est) res.estimated++;
-    else res.ok++;
-  }
-  return res;
-}
+/** #750: written once in freshness.ts (first screen), read here by État des données and by the pill. */
+export { monthStatus } from './freshness';
 
 /** Level of a share of covered days: the thresholds of the year verdicts and of the bars. */
 export const coverLevel = (c: number | null): Level => (c === null || c >= 0.98 ? 'good' : c >= 0.9 ? 'fair' : 'poor');

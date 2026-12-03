@@ -291,7 +291,7 @@ describe('freshness (header pill)', () => {
   it('orange with a failing source or estimated days', () => {
     const f = freshness({ last: '2026-11-08', now, demo: false, sources: { linky: { ok: '2026-11-01T04:00', error: '2026-11-09T04:00' }, intuis: { ok: '2026-11-09T04:00', error: '2026-11-01T04:00' } } });
     expect(f).toMatchObject({ level: 'warn', failing: ['linky'], text: 'une source en échec' });
-    expect(freshness({ last: '2026-11-08', now, demo: false, uncertain: 2 })).toMatchObject({ level: 'warn', text: '2 jours estimés ce mois-ci' });
+    expect(freshness({ last: '2026-11-08', now, demo: false, month: { estimated: 2, missing: 0 } })).toMatchObject({ level: 'warn', text: '2 jours estimés ce mois-ci' });
   });
   it('no data yet', () => {
     expect(freshness({ last: null, now, demo: false }).level).toBe('warn');

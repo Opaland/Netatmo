@@ -1,0 +1,29 @@
+{
+  "about": "#750: one rule for « jeton à renouveler », in the collector (collector/reglages.py to_renew, the issue « 🔑 Jeton à renouveler ») and in the app (web/src/freshness.ts toRenew: header pill, Accueil, ⚙ Sources). Both test suites read this file. Fictitious states only.",
+  "days": 30,
+  "cases": [
+    { "what": "nothing tracked", "today": "2026-11-09", "sources": { "intuis": { "ok": "2026-11-09T04:12:00+00:00" } }, "renew": [] },
+    { "what": "a token without a date", "today": "2026-11-09", "sources": { "netatmo": { "credential": "abc123", "since": "2023-11-20" } }, "renew": [] },
+    { "what": "expiry in 22 days", "today": "2026-11-09", "sources": { "linky": { "credential": "abc123", "expires": "2026-12-01", "expires_estimated": true } }, "renew": ["linky"] },
+    { "what": "expiry in exactly 30 days", "today": "2026-11-09", "sources": { "linky": { "expires": "2026-12-09" } }, "renew": ["linky"] },
+    { "what": "expiry in 31 days", "today": "2026-11-09", "sources": { "linky": { "expires": "2026-12-10" } }, "renew": [] },
+    { "what": "expiry today", "today": "2026-11-09", "sources": { "shelly": { "expires": "2026-11-09" } }, "renew": ["shelly"] },
+    { "what": "expiry passed", "today": "2026-11-09", "sources": { "linky": { "expires": "2026-10-01", "expires_estimated": false } }, "renew": ["linky"] },
+    { "what": "a refused token, its expiry far away", "today": "2026-11-09", "sources": { "netatmo": { "credential": "abc123", "auth_expired": true, "error": "2026-11-08T04:12:00+00:00", "expires": "2029-01-01" } }, "renew": ["netatmo"] },
+    { "what": "the AI key refused (#716)", "today": "2026-11-09", "sources": { "ia": { "auth_expired": true, "error": "2026-11-01T04:12:00+00:00" } }, "renew": ["ia"] },
+    { "what": "a source the app does not name", "today": "2026-11-09", "sources": { "meross": { "auth_expired": true } }, "renew": ["meross"] },
+    { "what": "a failure that is not a refusal", "today": "2026-11-09", "sources": { "intuis": { "credential": "abc123", "error": "2026-11-09T04:12:00+00:00", "ok": "2026-11-08T04:12:00+00:00" } }, "renew": [] },
+    { "what": "a leap year counted day by day", "today": "2028-02-01", "sources": { "linky": { "expires": "2028-03-02" } }, "renew": ["linky"] },
+    {
+      "what": "several, sorted",
+      "today": "2026-11-09",
+      "sources": {
+        "shelly": { "expires": "2026-11-20" },
+        "ia": { "auth_expired": true },
+        "linky": { "expires": "2027-06-01" },
+        "intuis": { "ok": "2026-11-09T04:12:00+00:00" }
+      },
+      "renew": ["ia", "shelly"]
+    }
+  ]
+}

@@ -164,19 +164,39 @@ class Sources:
         return expiry_alerts(self.state, today or datetime.now(UTC).date())
 
 
-def expiry_alerts(state: dict[str, dict], today: date) -> list[str]:
-    """What the owner must renew: refused tokens, and tokens expiring within 30 days."""
+def _days_left(st: dict, today: date) -> int | None:
+    try:
+        return (date.fromisoformat(st["expires"]) - today).days if st.get("expires") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def to_renew(state: dict[str, dict], today: date) -> list[str]:
+    """#750: the sources whose token was refused, or expires within 30 days (or is past its date).
+
+    The same rule as the app's header pill and Accueil (web/src/freshness.ts `toRenew`): both are
+    tested on the shared cases of web/src/__fixtures__/renew-cases.json."""
     out = []
     for name, st in sorted(state.items()):
+        left = _days_left(st, today)
+        if st.get("auth_expired") or (left is not None and left <= EXPIRY_WARNING_DAYS):
+            out.append(name)
+    return out
+
+
+def expiry_alerts(state: dict[str, dict], today: date) -> list[str]:
+    """What the owner must renew: refused tokens, and tokens expiring within 30 days (`to_renew`)."""
+    out = []
+    for name in to_renew(state, today):
+        st = state[name]
         how = RENEW.get(name, "mettre à jour le secret")
         if st.get("auth_expired"):
             out.append(f"Renouveler le jeton {name} : refusé depuis le {st.get('error', '?')[:10]} — {how}")
-        elif st.get("expires"):
-            left = (date.fromisoformat(st["expires"]) - today).days
-            if left <= EXPIRY_WARNING_DAYS:
-                kind = "estimée" if st.get("expires_estimated") else "indiquée par le jeton"
-                when = f"dans {left} jours" if left >= 0 else f"dépassée de {-left} jours"
-                out.append(f"Renouveler le jeton {name} : expiration {kind} le {st['expires']} ({when}) — {how}")
+        else:
+            left = _days_left(st, today)
+            kind = "estimée" if st.get("expires_estimated") else "indiquée par le jeton"
+            when = f"dans {left} jours" if left >= 0 else f"dépassée de {-left} jours"
+            out.append(f"Renouveler le jeton {name} : expiration {kind} le {st['expires']} ({when}) — {how}")
     return out
 
 

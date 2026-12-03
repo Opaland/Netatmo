@@ -324,8 +324,16 @@ def compte_charge(f: Fixture) -> None:
             "12 modules, 1 module injoignable, 3 mises à jour de firmware détectées, passerelle redémarrée 2 fois (7 j)"
         ),
     }
-    src["linky"] = {**src.get("linky", {}), "error": now, "message": "erreur RemoteProtocolError"}
-    src["ia"] = {"ok": ok, "error": now, "message": "erreur AuthenticationError"}
+    # #750: two tokens to renew, one refused (the AI key, #716) and one expiring in 12 days (the
+    # Linky consent, estimated): the pill, the Accueil, État and ⚙ Sources say it, with its field
+    src["linky"] = {
+        **src.get("linky", {}),
+        "error": now,
+        "message": "erreur RemoteProtocolError",
+        "expires": (f.today + timedelta(days=12)).isoformat(),
+        "expires_estimated": True,
+    }
+    src["ia"] = {"ok": ok, "error": now, "message": "erreur AuthenticationError", "auth_expired": True}
     src["releve-horaire"] = {"ok": ok, "error": now, "message": "agrégation impossible (UnicodeDecodeError)"}
     src["linky-30min"] = {
         "ok": ok,
