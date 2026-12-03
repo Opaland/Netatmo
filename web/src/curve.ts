@@ -264,11 +264,13 @@ export function percentile(values: number[], p: number): number | null {
 export interface Measured {
   byHour: Map<string, number>; // "YYYY-MM-DDTHH" -> W
   last: string; // last day covered by the hourly data
+  lastByRoom: Map<string, string>; // #724: last day of each room's hourly data
 }
 
 /** Over [from, to] only when given (the cards need 30 days, not the whole history). */
 export function measuredWatts(hourly: Hourly, rooms: Set<string>, tz: string, from = '', to = '\uffff'): Measured {
   const byHour = new Map<string, number>();
+  const lastByRoom = new Map<string, string>();
   let last = '';
   for (const [room, hours] of hourly) {
     if (!rooms.has(room)) continue;
@@ -276,11 +278,12 @@ export function measuredWatts(hourly: Hourly, rooms: Set<string>, tz: string, fr
       const day = key.slice(0, 10);
       if (day < from || day > to) continue;
       if (day > last) last = day;
+      if (day > (lastByRoom.get(room) ?? '')) lastByRoom.set(room, day);
       const n = halfHourCounts(tz, day)?.get(`${key.slice(11, 13)}:00`) ?? 1;
       byHour.set(key, (byHour.get(key) ?? 0) + (kwh * 1000) / n);
     }
   }
-  return { byHour, last };
+  return { byHour, last, lastByRoom };
 }
 
 /**
@@ -305,6 +308,18 @@ export function talon(
   }
   const w = percentile(vals, 0.1);
   return w === null ? null : { watts: w, samples: vals.length };
+}
+
+/**
+ * The standby of the « Veille » page (#724: one rule, also collector/standby.py `standby`, held by
+ * __fixtures__/standby-drift.json): net of the radiators and water heater when their hourly data give
+ * a talon over the window, else the gross talon of the curve.
+ */
+export function standbyTalon(curve: Curve, tz: string, from: string, to: string, minus?: Measured): { watts: number; samples: number; net: boolean } | null {
+  const net = minus?.byHour.size ? talon(curve, tz, from, to, minus) : null;
+  if (net) return { ...net, net: true };
+  const t = talon(curve, tz, from, to);
+  return t && { ...t, net: false };
 }
 
 /** Highest half hour in [from, to]: average power (W) and its key. */

@@ -10,7 +10,7 @@ import { type Breakdown, type Declared, type Part, breakdown, kwhPerYear, parseD
 import { list, countedNote } from '../components';
 import { openLocal } from '../crypto';
 import { writeSealed } from '../local-store';
-import { type Curve, lastCurveDay, measuredWattsCached, talon } from '../curve';
+import { type Curve, lastCurveDay, measuredWattsCached, standbyTalon } from '../curve';
 import { type Dataset, loadCurve, loadHourly, loadMeross } from '../data';
 import { memo } from '../memo';
 import { readPref } from '../money';
@@ -83,9 +83,9 @@ function talonWatts(from: string, to: string): number | null {
   const measured = new Set(activeRooms().map((r) => r.id));
   // #251: shared with the load-curve card, computed once per window.
   const minus = hourly && measured.size ? measuredWattsCached(hourly, measured, tz, from, to) : undefined;
-  const t =
-    (minus?.byHour.size ? memo(minus, `talon|${from}|${to}`, () => talon(c, tz, from, to, minus)) : null) ??
-    memo(c, `talon|${tz}|${from}|${to}`, () => talon(c, tz, from, to));
+  const t = minus?.byHour.size
+    ? memo(minus, `standby|${from}|${to}`, () => standbyTalon(c, tz, from, to, minus))
+    : memo(c, `standby|${tz}|${from}|${to}`, () => standbyTalon(c, tz, from, to));
   return t?.watts ?? null;
 }
 

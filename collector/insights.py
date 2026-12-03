@@ -26,9 +26,8 @@ import re
 import unicodedata
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from statistics import median
 
-from . import claude, unusual
+from . import claude, standby, unusual
 from .budget import METER
 from .claude import MODEL, unknown_numbers  # noqa: F401 - the harness's rules, read here by the tests
 from .storage import Store
@@ -566,13 +565,13 @@ def compute_facts(store: Store, month: str) -> dict:
         home = sum(linky.values()) / 1000
         facts["logement_total_kwh_linky"] = r1(home)
         facts["part_chauffage_et_chauffe_eau_pct"] = round(facts["total_kwh"] / home * 100)
-    mins: dict[str, float] = {}
-    for k, wh in store.doc(f"{month[:4]}.linky30").get("curve", {}).items():
-        d = k[:10]
-        if first <= d <= last:
-            mins[d] = min(mins.get(d, wh), wh)
-    if len(mins) > 20:
-        facts["talon_logement_w"] = round(median(mins.values()) * 2)  # Wh per half hour → W
+    # #724: the talon of the app's « Veille » page, one rule (collector/standby.py)
+    nights = {k[:10] for k in store.doc(f"{month[:4]}.linky30").get("curve", {}) if first <= k[:10] <= last}
+    if len(nights) > 20:
+        tz = (store.meta.get("home") or {}).get("timezone") or "Europe/Paris"
+        w = standby.store_standby(store, tz, first, last)
+        if w is not None:
+            facts["talon_logement_w"] = round(w)
     pmax = [v for d, v in linky_doc.get("pmax", {}).items() if first <= d <= last]
     if pmax:
         facts["puissance_max_appelee_kva"] = r1(max(pmax))
