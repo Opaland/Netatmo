@@ -14,8 +14,10 @@
   max-height: 70vh;
 }
 .plan-room {
+  /* #742: the outline that makes the palest step (--seq-1) visible, ≥ 3:1 on the card; 0.08 painted
+     1.01 px at 360 px on the demo's plan, 0.12 leaves a margin (e2e/plan.mjs: ≥ 1 px) */
   stroke: var(--border-strong);
-  stroke-width: 0.08;
+  stroke-width: 0.12;
 }
 .plan-room.heat-1 { fill: var(--seq-1); }
 .plan-room.heat-2 { fill: var(--seq-2); }
