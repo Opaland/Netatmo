@@ -43,7 +43,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # #729: at most IA_MAX_REVUES_MOIS runs a month (D112 proposed: 6), counted with the Actions API and
+  # the job's token (read-only, no secret). The run under way is counted; the API unreadable = refused.
+  quota:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Revues du mois
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAX_REVUES: ${{ vars.IA_MAX_REVUES_MOIS }}
+        run: |
+          max="${MAX_REVUES:-6}"
+          [[ "$max" =~ ^[0-9]+$ ]] || max=6
+          since=$(date -u +%Y-%m-01)
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/revue-agents.yml/runs?created=%3E%3D$since&per_page=1" --jq .total_count) \
+            || { echo "::error::Nombre de revues du mois illisible : revue refusée (#729)."; exit 1; }
+          [[ "$n" =~ ^[0-9]+$ ]] || { echo "::error::Nombre de revues du mois illisible : revue refusée (#729)."; exit 1; }
+          echo "$n revue(s) lancée(s) ce mois-ci, celle-ci comprise ; plafond : $max (variable IA_MAX_REVUES_MOIS)."
+          if [ "$n" -gt "$max" ]; then
+            echo "::error::Plafond de $max revues par mois atteint : revue refusée (#729). Relever la variable IA_MAX_REVUES_MOIS, ou attendre le mois suivant."
+            exit 1
+          fi
+
   revue:
+    needs: quota
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
