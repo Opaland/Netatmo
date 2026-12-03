@@ -77,12 +77,15 @@ export type Route =
   | { page: 'confort' | 'chauffe-eau' | 'etat' | 'rapport' | 'aide' }
   | { page: 'outil'; tool: Tool; month?: string }
   | { page: 'compteur-detail'; sub: MeterPage }
-  | { page: 'historique-detail'; sub: HistoryPage }
+  | { page: 'historique-detail'; sub: HistoryPage; day?: string }
   | { page: 'parametres'; section: SettingsPage | null }
   | { page: 'bienvenue'; step: OnboardingStep };
 
 /** #312: the four screens of the first launch (« #bienvenue », « #bienvenue-2 »…). */
 export type OnboardingStep = 1 | 2 | 3 | 4;
+
+/** A day of the calendar (« 2026-02-31 » is not one: Date would read it as 3 March, #359). */
+const realDay = (d: string) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 
 const SIMPLE_PAGES = new Set(['confort', 'chauffe-eau', 'etat', 'rapport', 'aide']);
 const isTab = (s: string): s is Tab => TABS.some(([t]) => t === s);
@@ -101,6 +104,8 @@ export function parseRoute(hash: string): Route | null {
   if (m) return Object.hasOwn(SETTINGS, m[1]) ? { page: 'parametres', section: m[1] as SettingsPage } : null;
   m = /^compteur-(.+)$/.exec(h);
   if (m) return Object.hasOwn(METER_PAGES, m[1]) ? { page: 'compteur-detail', sub: m[1] as MeterPage } : null;
+  m = /^historique-jours-(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/.exec(h); // #725: the day of an alert
+  if (m) return realDay(m[1]) ? { page: 'historique-detail', sub: 'jours', day: m[1] } : null;
   m = /^historique-(.+)$/.exec(h);
   if (m) return Object.hasOwn(HISTORY_PAGES, m[1]) ? { page: 'historique-detail', sub: m[1] as HistoryPage } : null;
   m = /^outils-expliquer-(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(h); // #337: « expliquer » a month
@@ -130,7 +135,7 @@ export function routeKey(r: Route): string {
     case 'compteur-detail':
       return `compteur-${r.sub}`;
     case 'historique-detail':
-      return `historique-${r.sub}`;
+      return `historique-${r.sub}${r.sub === 'jours' && r.day ? `-${r.day}` : ''}`;
     case 'parametres':
       return r.section ? `parametres-${r.section}` : 'parametres';
     case 'bienvenue':
