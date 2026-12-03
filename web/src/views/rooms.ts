@@ -12,6 +12,7 @@ import { countedNote } from '../components';
 import {
   activeRooms,
   avgPrice,
+  chartValues,
   drawWaterfall,
   esc,
   fmt1,
@@ -129,7 +130,20 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
   if (part === 'changes') {
     const deltas = roomDeltas(records, cFrom, cTo);
     for (const r of offRooms) deltas.delete(r.id);
-    drawWaterfall(document.getElementById('rooms-waterfall')!, deltas, year, suffix);
+    const el = document.getElementById('rooms-waterfall')!;
+    drawWaterfall(el, deltas, year, suffix);
+    // #743: each room, its two years and its step (the same rooms as the chart)
+    chartValues(
+      el,
+      ['Pièce', `${year - 1}${suffix} (kWh)`, `${year}${suffix} (kWh)`, 'Écart (kWh)'],
+      activeRooms()
+        .filter((x) => deltas.has(x.id))
+        .map((x) => {
+          const d = deltas.get(x.id)!;
+          const step = Math.round(d.now - d.before);
+          return [esc(x.name), d.before, d.now, `${step > 0 ? '+' : step < 0 ? '−' : ''}${nf0.format(Math.abs(step))}`];
+        }),
+    );
     return;
   }
   hbarChart(document.getElementById('rooms-chart')!, {

@@ -16,7 +16,7 @@ import { periodAt } from '../offers';
 import { term } from '../plain';
 import { countedNote, countedInner, loadingText, seg, statusLine } from '../components';
 import { html } from '../trusted';
-import { activeRooms, catColor, contracts, esc, flatPriceAt, fmtEur, longDate, measureColor, nf0 } from '../ui';
+import { activeRooms, catColor, chartValues, contracts, esc, flatPriceAt, fmtEur, longDate, measureColor, nf0 } from '../ui';
 
 export interface Range {
   from: string;
@@ -197,6 +197,15 @@ function parts(heat: number[] | null, water: number[] | null, total: (number | n
   ];
 }
 
+/** #743: the half-hours of a curve, what the chart draws, as a « Voir les valeurs » table (W). */
+function curveValues(el: HTMLElement, labels: string[], series: { name: string; data: (number | null)[] }[]) {
+  chartValues(
+    el,
+    ['Heure', ...series.map((x) => `${x.name} (W)`)],
+    labels.map((t, i) => [esc(t), ...series.map((x) => x.data[i] ?? '—')]),
+  );
+}
+
 function drawTypical(v: Loaded, cov: Coverage) {
   const c = v.curve;
   const typ = memo(c, `typ|${tz()}|${cov.first}|${cov.last}`, () => typicalDay(c, tz(), cov.first, cov.last));
@@ -207,12 +216,10 @@ function drawTypical(v: Loaded, cov: Coverage) {
   const heat = v.hourly && heatRooms.size ? typicalHourlyCached(v.hourly, heatRooms, tz(), days)[group] : null;
   const water = v.hourly && waterRooms.size ? typicalHourlyCached(v.hourly, waterRooms, tz(), days)[group] : null;
   const el = document.getElementById('curve-typical')!;
-  areaChart(el, {
-    labels: SLOTS,
-    areas: heat || water ? parts(heat, water, total) : [],
-    lines: [{ name: 'Tout le logement', color: measureColor(), data: total.map(round) }],
-    unit: 'W',
-  });
+  const areas = heat || water ? parts(heat, water, total) : [];
+  const lines = [{ name: 'Tout le logement', color: measureColor(), data: total.map(round) }];
+  areaChart(el, { labels: SLOTS, areas, lines, unit: 'W' });
+  curveValues(el, SLOTS, [...lines, ...areas]);
   const n = typ.days[group];
   const what = group === 'weekday' ? 'jours de semaine' : 'jours de week-end';
   document.getElementById('curve-counted')!.innerHTML = html(
@@ -255,13 +262,10 @@ function drawDay(zone: HTMLElement, v: Loaded) {
   const heat = v.hourly && heatRooms.size ? typicalHourlyCached(v.hourly, heatRooms, tz(), dayset)[g] : null;
   const water = v.hourly && waterRooms.size ? typicalHourlyCached(v.hourly, waterRooms, tz(), dayset)[g] : null;
   const any = values.some((x) => x !== null);
-  areaChart(el, {
-    labels,
-    areas: any && (heat || water) ? parts(heat, water, values) : [],
-    lines: [{ name: 'Tout le logement', color: measureColor(), data: values.map(round) }],
-    unit: 'W',
-    zoom: true,
-  });
+  const areas = any && (heat || water) ? parts(heat, water, values) : [];
+  const lines = [{ name: 'Tout le logement', color: measureColor(), data: values.map(round) }];
+  areaChart(el, { labels, areas, lines, unit: 'W', zoom: true });
+  curveValues(el, labels, [...lines, ...areas]);
   const vals = values.map((x, i) => [x, i] as const).filter(([x]) => x !== null) as [number, number][];
   const [maxW, maxI] = vals.length ? vals.reduce((a, b) => (b[0] > a[0] ? b : a)) : [0, 0];
   const note = dayNote(curveVsDay(v.curve, tz(), pickedDay, ds!.linky.get(pickedDay)));
