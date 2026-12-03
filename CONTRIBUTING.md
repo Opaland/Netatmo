@@ -214,8 +214,8 @@ Non négociables (détails dans [`docs/PROJET.md`](docs/PROJET.md#7-règles-de-s
   appelle les sources publiques sans clé, marqué `reseau` et exclu par défaut (`pytest -m reseau`) ;
   Claude est simulé par `tests/claude_factice.py`, et un test qui construirait un vrai client échoue
   (le seul appel réel : `pytest -m claude`, à la main).
-- **IA** : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, pièces et capteurs
-  sous pseudonyme, et l'application montre exactement quoi (`tests/test_promesses.py`).
+- **IA** : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, pièces, capteurs et
+  prises sous pseudonyme, et l'application montre exactement quoi (`tests/test_promesses.py`).
 - Une faille de sécurité se signale en privé au mainteneur, jamais dans une issue publique : comment,
   et ce qui est déjà vérifié, dans [`SECURITY.md`](SECURITY.md).
 
