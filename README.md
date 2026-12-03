@@ -348,7 +348,10 @@ quand elle est connue (lue dans le jeton Conso API s'il la contient, sinon estim
 sa première utilisation, durée à vérifier). 30 jours avant, ou dès qu'un jeton Linky ou Netatmo
 (ou la clé Anthropic) est refusé, un avertissement « Renouveler le jeton … » apparaît dans le run GitHub Actions, avec
 la marche à suivre, et **une issue « 🔑 Jeton à renouveler »** s'ouvre (GitHub vous l'envoie par
-e-mail) ; elle se ferme seule quand plus rien n'est à renouveler. L'écran Paramètres affiche pour
+e-mail), avec le lien vers ⚙ Paramètres → Sources de données ; elle se ferme seule quand plus rien
+n'est à renouveler. Dans l'application, la pastille de l'en-tête passe à l'orange (« à renouveler »)
+et une alerte s'affiche sur l'Accueil ; « Aller au champ », dans Sources de données, mène au champ à
+remplir (la même règle que l'issue). L'écran Paramètres affiche pour
 chaque source la date d'expiration (« estimée » le cas échéant), ou « expiration inconnue ». Seule une empreinte courte du jeton est gardée (chiffrée), jamais le jeton.
 
 **Analyse du mois par l'IA (Claude)** :

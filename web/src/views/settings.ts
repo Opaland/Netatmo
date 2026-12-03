@@ -31,6 +31,7 @@ import { tenant, tenantNote } from '../tenant';
 import { intuisContractLine } from './devices-quality';
 import { alertHtml, formMsg, switchField } from '../components';
 import { checkPlain, migrateText, plainOffer, saveSecretText } from './household-secret';
+import { goToField, renewAlert } from './renew';
 
 /** #497: the shared contract is a household secret, sealed in this browser. */
 const CONTRACT_SECRET = 'CONTRACT_JSON';
@@ -209,12 +210,14 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
     <button type="button" class="primary small" id="legal-open">Ouvrir « Cadre juridique »</button>
   </section>`;
   const msg = `<div id="settings-msg">${messageHtml()}</div>`;
+  // #750: a token to renew comes first, with the way to its field (shown in the demo too, fields disabled)
+  const renew = renewAlert(src, today, 'sources', hasToken());
   const body: Record<SettingsSection, string> = {
-    sources: `${statusCard}
+    sources: `${renew}${statusCard}
   <section class="card" id="devices-card" hidden></section>
   <section class="card"><div class="card-head"><h2>Home Assistant, liaison des pièces</h2></div>
     <p class="hint muted">L'état des capteurs Home Assistant importés et l'accord fenêtre / radiateur se lisent dans <a href="#confort">Pièces → Air et confort</a>, comme la liaison entre pièces et modules de la station.</p></section>
-  ${setupCard}${loginCard}${demo ? '' : secretsCard + collectCard}${msg}`,
+  ${setupCard}${loginCard}${demo && !renew ? '' : secretsCard}${demo ? '' : collectCard}${msg}`,
     etat: `${statusFold}<details class="card fold" id="devices-fold"><summary><h2>État des appareils</h2> <span class="fold-sub">modules, piles, passerelle</span></summary><div id="devices-card" data-reading hidden></div></details>`,
     contrat: `${tenant().on ? tenantNote('Le contrat partagé est masqué') : contractSection()}${demo || hasToken() ? '' : '<p class="hint muted">Pour partager le contrat, connectez-vous à GitHub dans <a href="#parametres-sources">Sources de données</a>.</p>'}${msg}`,
     foyer: `${inviteCard}
@@ -402,6 +405,10 @@ export function handleClick(btn: HTMLElement): boolean {
   }
   if (btn.id === 'settings-retry') {
     if (failed) void settingsAction(failed.run);
+    return true;
+  }
+  if (btn.dataset.renewField) {
+    goToField(btn.dataset.renewField); // #750: from the alert to the field to fill
     return true;
   }
   if (btn.id === 'secrets-save') {
