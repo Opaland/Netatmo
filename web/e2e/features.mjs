@@ -483,6 +483,61 @@ try {
     await audit(page, 'accueil');
   }
 
+  // #749 (D116, proposée) : one amount for « ce mois » on the first screen (390 × 844) — the
+  // verdict said « 26 € d’électricité + bois », the month tile « 24 € », the gauge « 0 € ». Every
+  // euro amount PAINTED on the first screen (elementFromPoint at the centre of its own box, under
+  // nothing, inside the window) is read, except those that are not a total of the month: a gap
+  // (« 1 € de moins »), the expected amount (« 27 € attendus », « attendu au 8 nov. : 27 € »), the
+  // projection (« ≈ »), and the tiles of another period (« Depuis le 1er janvier »). What is left
+  // must be one value. The month period is shown (the Accueil opens on it).
+  progress('accueil : un montant pour « ce mois »');
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block' });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`${BROWSER} #749: ${e.message}`));
+    await p.goto(base);
+    await p.click('#demo');
+    await ready(p, 60000);
+    await go(p, 'accueil');
+    check((await p.locator('.periodbar [data-value=month][aria-checked=true]').count()) === 1, '#749 : l’Accueil ne s’ouvre pas sur « Mois »');
+    const read = () =>
+      p.evaluate(() => {
+        const out = [];
+        const AMOUNT = /(?:^|[^\d])(\d{1,3}(?:[\s  ]\d{3})*(?:,\d+)?)[\s  ]?€/g;
+        const walker = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const text = n.textContent;
+          const kpi = n.parentElement.closest('.kpi');
+          if (kpi && !/^Ce mois-ci/.test(kpi.querySelector('h3')?.textContent ?? '')) continue; // another period
+          for (const m of text.matchAll(AMOUNT)) {
+            const start = m.index + m[0].indexOf(m[1]);
+            const end = m.index + m[0].length;
+            const before = text.slice(Math.max(0, start - 30), start);
+            const after = text.slice(end, end + 15);
+            if (/^\s*(de moins|de plus|attendu)/.test(after) || /(attendu[^:]*:\s*|≈\s*)$/.test(before)) continue; // gap, expected, projection
+            const range = document.createRange();
+            range.setStart(n, start);
+            range.setEnd(n, end);
+            const painted = [...range.getClientRects()].some((r) => {
+              if (r.width < 1 || r.top < 0 || r.bottom > innerHeight) return false;
+              const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              return !!hit && (hit === n.parentElement || n.parentElement.contains(hit) || hit.contains(n.parentElement));
+            });
+            if (painted) out.push(`${m[1].replace(/[\s  ]/g, '')} €`);
+          }
+        }
+        return out;
+      });
+    let seen = [];
+    for (let i = 0; i < 20; i++) {
+      seen = await read();
+      if (new Set(seen).size === 1) break;
+      await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    }
+    check(new Set(seen).size === 1, `#749 : « ce mois » écrit avec ${new Set(seen).size} montants différents sur le premier écran (390 × 844) : ${seen.join(', ') || 'aucun'}`);
+    await c.close();
+  }
+
   // #386: Historique holds in 4 iPhone screens, one question per page, no technical term left
   progress('historique');
   {
