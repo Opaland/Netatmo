@@ -34,7 +34,7 @@ import {
 } from '../piece';
 import { type Room30, tempDrops, unpack } from '../room30';
 import { html } from '../trusted';
-import { avgPrice, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, roomColor } from '../ui';
+import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, roomColor } from '../ui';
 import { ABSENCE_MODES, type RoomState, type StateCell, bits, modeLabel } from '../windows';
 import { lazyCard } from '../lazy';
 import { lastReadingAfterStop, offlineText } from '../room-offline';
@@ -603,6 +603,13 @@ function drawTemp(el: HTMLElement, name: string, m: ReturnType<typeof measured>,
       },
     ],
   });
+  // #743: the days drawn; a day under the threshold is said in words, not by a colour alone
+  const deg = (v: number | null) => (v === null ? '—' : fmt1(v));
+  chartValues(
+    el,
+    ['Jour', `Mesurée (${sourceLabel(m.source)}, °C)`, 'Demandée (consigne, °C)'],
+    days.map((d, i) => [esc(dayShort(d)) + (cold[i] !== null ? ` <small class="muted">sous ${esc(fmt1(thr))}\u00a0°C</small>` : ''), deg(meas[i]), deg(req[i])]),
+  );
 }
 
 // ------------------------------------------------------------------ « Pourquoi il a fait froid »
@@ -703,6 +710,12 @@ function drawConso(el: HTMLElement, id: string, mine: DayRecord[], r: HomeRange)
     stacked: false,
     price: avgPrice(),
   });
+  // #743: the months drawn, against the same months a year before
+  chartValues(
+    el,
+    ['Mois', 'Période (kWh)', 'Un an plus tôt (kWh)'],
+    keys.map((k) => [esc(bucketLabel(k, 'month')), val(k) ?? '—', val(prevKey(k)) ?? '—']),
+  );
 }
 
 // ------------------------------------------------------------------ air

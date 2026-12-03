@@ -641,7 +641,8 @@ try {
     // #303 : un seul tableau de signature, saison courte « provisoire »
     await go(page, 'historique-froid');
     await page.waitForSelector('#sig-chart canvas');
-    check((await page.locator('#indoor-sig table').count()) === 0, '#303 : deuxième tableau de signature');
+    // (#743 : les points du graphique dedans − dehors ont leur « Voir les valeurs », pas une droite de signature)
+    check((await page.locator('#indoor-sig table').evaluateAll((ts) => ts.filter((t) => !t.closest('[data-values-of]')).length)) === 0, '#303 : deuxième tableau de signature');
     check(/provisoire|en cours/.test(await page.locator('#sig-table').innerText()), '#303 : saison en cours non signalée dans la signature');
     // #305 : résumés chiffrés des graphiques sans série
     for (const [route, id] of [['historique-changements', '#rooms-waterfall'], ['historique-froid', '#sig-chart'], ['historique-calendrier', '#cal-chart']]) {
