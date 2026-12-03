@@ -7,7 +7,7 @@ import { effectiveMapping } from '../comfort';
 import { MIN_DAYS, indoorModule, seasonSignatures, signatureDays } from '../indoorsig';
 import { seasonOf } from '../aggregate';
 import { signatureTable } from './analyse';
-import { activeRooms, esc, lastDay, measureColor } from '../ui';
+import { activeRooms, chartValues, esc, fmt1, lastDay, measureColor } from '../ui';
 import { judgedOut } from './quality';
 import { html } from '../trusted';
 import { dayLong, seasonLabel } from '../glossary';
@@ -43,10 +43,10 @@ export function renderIndoorSignature(card: HTMLElement, records: DayRecord[]) {
   const tbl = document.getElementById('sig-table');
   if (tbl) tbl.innerHTML = html(signatureTable(sigs, Number(seasonOf(lastDay()).slice(0, 4)), true));
   if (!latest) return;
-  const pts = signatureDays(records, ds!.weather, st, indoor, exclude)
+  const days = signatureDays(records, ds!.weather, st, indoor, exclude)
     .get(latest.season)!
-    .filter((p) => p.tIn !== null)
-    .map((p) => [Math.round((p.tIn! - p.tOut) * 10) / 10, Math.round(p.kwh * 10) / 10, dayLong(p.day)] as [number, number, string]);
+    .filter((p) => p.tIn !== null);
+  const pts = days.map((p) => [Math.round((p.tIn! - p.tOut) * 10) / 10, Math.round(p.kwh * 10) / 10, dayLong(p.day)] as [number, number, string]);
   const xs = pts.map((p) => p[0]);
   const f = latest.delta!;
   scatterChart(document.getElementById('indoor-sig-chart')!, {
@@ -62,4 +62,10 @@ export function renderIndoorSignature(card: HTMLElement, records: DayRecord[]) {
       },
     ],
   });
+  // #743: the points drawn, day by day (the fit is in the table of the card above)
+  chartValues(
+    document.getElementById('indoor-sig-chart')!,
+    ['Jour', 'Écart (°C)', 'kWh'],
+    days.map((p, i) => [esc(dayLong(p.day)), fmt1(pts[i][0]), fmt1(pts[i][1])]),
+  );
 }

@@ -11,9 +11,11 @@
 //   - no value axis writing the same label twice (« 21, 21, 20, 20 », #398);
 //   - no category label of a horizontal bar chart drawn over its neighbour (#413);
 //   - no chart legend drawn past the edge of its canvas (#451);
+//   - every chart of a card ([role=img]) has its « Voir les valeurs » table in that card (#743);
 //   - the floors of the design system (v1.7, revue design v1.6): no text under --font-xs (#404),
-//     no control under --target-min (#405), no button outside the components (#402), one h1
-//     per screen, the page title, no h2 larger than it (#403);
+//     no control under --target-min in width or height, no text button under 24 px unless it is
+//     a word of a sentence (#405, #744, e2e/cibles.mjs), no button outside the components (#402),
+//     one h1 per screen, the page title, no h2 larger than it (#403);
 //   - axe: no serious or critical violation (WCAG 2.1 AA);
 //   - the view becomes ready (#view[data-ready], #260), and nothing in it stays aria-busy (#579);
 //   - every term of the lexicon written in a card has its touchable definition in that card (#748,
@@ -30,7 +32,7 @@
 //   E2E_BROWSER=webkit: the same sweep in WebKit (#595), by default in its reduced scope
 //     SWEEP_SCOPE=webkit (WEBKIT_SCOPE_RUNS × WEBKIT_SCOPE_DISPLAYS, and the explorer on the demo)
 //   SWEEP_SCOPE=ci (default in Chromium: every route on the plain demo in the four displays and in the
-//     explorer, the other fixtures at 360 px, the vue Proche at 360 px and text 200 %, #451) | full (every fixture × every display, axe and
+//     explorer, the other fixtures at 360 px, the vue Proche and the « Voir les valeurs » folds open at 360 px and text 200 %, #451, #743) | full (every fixture × every display, axe and
 //     explorer everywhere: manual or nightly run)
 //   SWEEP_FIXTURES=demo,sans-prix…  SWEEP_DISPLAYS=360,sombre…  SWEEP_ROUTES=<regex>
 //   SWEEP_EXPLORE=0 (no explorer)  SWEEP_WORKERS=4  E2E_PORT=4196
@@ -46,6 +48,7 @@ import { chromium, webkit } from 'playwright';
 import { RICH_STORAGE, dataFixtures, frames, goto, openData, openDemo, ready, registryRoutes, roomRoutes, seedStorage, seriousAxe, serveFixtureAsData, startPreview } from './lib.mjs';
 import { openingReport, watchOpening } from './ouverture.mjs';
 import { untermed } from './lexique.mjs';
+import { smallTargets } from './cibles.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, '..');
@@ -80,6 +83,15 @@ const MODES = {
     applied: () => !!document.querySelector('.tabs') && !document.querySelector('.tabs [data-view="compteur"]'), // no Compteur tab
   },
   proche: { data: null, storage: { state: JSON.stringify({ simple: true }) }, applied: () => document.body.classList.contains('simple-nav') },
+  // #743: every « Voir les valeurs » fold open (the preference of ⚙ Réglages du graphique): the
+  // tables measured at 360 px and at text 200 % (a closed fold has no box to overflow); no
+  // explorer, nothing in it depends on the folds
+  valeurs: {
+    data: null,
+    storage: { state: JSON.stringify({ showTables: true }) },
+    applied: () => !!document.querySelector('details[data-values][open]') && !document.querySelector('details[data-values]:not([open])'),
+    explore: false,
+  },
 };
 /**
  * Data fixtures swept like the demo itself in CI (every display, axe, explorer): a full history
@@ -121,6 +133,14 @@ const WEBKIT_SCOPE_DISPLAYS = ['360', 'texte-200'];
  */
 const EXPECTED = [];
 const expected = (f) => EXPECTED.find((e) => e.route.test(f.route) && e.kind === f.kind && (!e.fixture || e.fixture === f.fixture));
+
+/** #405, #744: the undersized touch targets of the page (e2e/cibles.mjs), as findings. */
+async function targetChecks(page) {
+  return (await smallTargets(page)).map((t) => {
+    const size = `${t.w} × ${t.h} px (au moins ${t.need})`;
+    return { kind: 'cible-trop-petite', detail: `${size} : ${t.path} « ${t.label} »`, quiet: `${size} : ${t.path}` };
+  });
+}
 
 // ------------------------------------------------------------------ invariants (in the page)
 /** Checks done in the page: forbidden words, horizontal scroll, empty cards and charts. */
@@ -382,20 +402,8 @@ function pageChecks() {
       }
     }
   }
-  // #405: every control is at least --target-min (44 px) high. Left aside: a button that is a word
-  // of a sentence (.link, .term: the inline exception of WCAG 2.5.8) and a slider (its label is).
-  {
-    const min = tokenPx('width', 'var(--target-min)') - 0.5;
-    let low = 0;
-    for (const el of document.querySelectorAll('#app :is(button, select, summary, a.btn, input:not([type=checkbox], [type=radio], [type=range], [type=hidden], [type=file]))')) {
-      if (low >= 3 || !visible(el) || el.matches('.link, .term') || el.closest('.sr-only')) continue;
-      const h = el.getBoundingClientRect().height;
-      if (h > 0 && h < min) {
-        low++;
-        out.push({ kind: 'cible-trop-petite', detail: `${Math.round(h)} px : ${path(el)} « ${el.textContent.trim().slice(0, 25)} »`, quiet: `${Math.round(h)} px : ${path(el)}` });
-      }
-    }
-  }
+  // #405, #744: the size of the touch targets is measured by e2e/cibles.mjs (smallTargets), shared
+  // with the component page.
   // #402: every button is one of the components of the design system (no native grey button, no
   // look of its own): primary / secondary / tertiary, chip, segment, row, link or term in a
   // sentence, icon, reveal, retry of a lazy card.
@@ -442,6 +450,23 @@ function pageChecks() {
     // text 200 %), measured by charts.ts (noteAxisNames); only px in it
     if (chart.hasAttribute('data-axis-name-cut'))
       out.push({ kind: 'titre-axe-coupe', detail: `${chart.id || '(sans id)'} : ${chart.getAttribute('data-axis-name-cut')}`, quiet: `${chart.id || '(sans id)'} : ${chart.getAttribute('data-axis-name-cut')}` });
+  }
+  // #743 (design system, rule 4; WCAG 1.1.1): every chart of a card (`.chart[role=img]`: its label
+  // gives a summary, not the values) has its values in a table of the same card, one table at
+  // least per chart: in the « Voir les valeurs » fold (tableToggle, ui.ts) or shown open (a table
+  // or a list of cards, cardTable). Left aside: what is not a `.chart` (a gauge, a schedule lane, a
+  // sparkline: their label is the value). Counted, not matched: a chart and its table are not
+  // linked in the DOM, so a card with two charts and one table fails, a table of the other chart
+  // does not.
+  for (const card of document.querySelectorAll('#view .card')) {
+    if (!visible(card)) continue;
+    const charts = [...card.querySelectorAll('.chart[role=img]')].filter(visible);
+    if (!charts.length) continue;
+    const tables = [...card.querySelectorAll('table, .card-table')].filter((t) => !t.closest('.chart')).length;
+    if (tables < charts.length) {
+      const ids = charts.map((c) => c.id || 'sans id').join(', ');
+      out.push({ kind: 'graphique-sans-valeurs', detail: `${ids} (${tables} tableau(x) pour ${charts.length} graphique(s))`, quiet: `${charts.length} graphique(s), ${tables} tableau(x) : ${path(card)}` });
+    }
   }
   // #484: what must be read whole ([data-whole]: what leaves the device, Paramètres › À propos)
   // hides nothing behind a horizontal scroll: no box inside it scrolls sideways, nothing passes
@@ -536,6 +561,7 @@ class Session {
     this.errors = [];
     this.errorDetails = [];
     found.push(...(await this.page.evaluate(pageChecks)));
+    found.push(...(await targetChecks(this.page)));
     // #748: a term of the lexicon without its touchable definition in its card (term and card title; quiet: the card number)
     for (const m of await untermed(this.page, QUIET)) found.push({ kind: 'lexique', detail: `${m.term} : ${m.card}`, quiet: QUIET ? `${m.term} : ${m.card}` : undefined });
     if (axe) for (const v of await seriousAxe(this.page)) found.push({ kind: `axe:${v.id}`, detail: v.targets.join(' | ') });
@@ -636,7 +662,7 @@ async function bootJob(browser, job) {
     // the final state, not a frame of the layout still settling (a real overflow stays)
     let found = [];
     for (let i = 0; i < 10; i++) {
-      found = [...(await page.evaluate(bootChecks, [d.viewport.width, !!job.data])), ...(await page.evaluate(pageChecks))];
+      found = [...(await page.evaluate(bootChecks, [d.viewport.width, !!job.data])), ...(await page.evaluate(pageChecks)), ...(await targetChecks(page))];
       if (!found.length) break;
       await frames(page);
     }
@@ -989,6 +1015,14 @@ async function selfTest(browser, run, display) {
       // #457: and whose axis name runs past an edge
       chart.setAttribute('data-axis-name-cut', '48 px');
       view.append(chart);
+      // #743: a card whose chart has no « Voir les valeurs » table
+      const bare = Object.assign(document.createElement('section'), { className: 'card' });
+      bare.append(Object.assign(document.createElement('h2'), { textContent: 'Auto-contrôle' }));
+      const bareChart = Object.assign(document.createElement('div'), { className: 'chart', id: 'auto-controle-valeurs' });
+      bareChart.setAttribute('role', 'img');
+      bareChart.append(document.createElement('canvas'));
+      bare.append(bareChart);
+      view.append(bare);
       // #484: and a block to be read whole whose table scrolls sideways
       const whole = Object.assign(document.createElement('div'), { id: 'auto-controle-entier' });
       whole.dataset.whole = '';
@@ -1003,7 +1037,7 @@ async function selfTest(browser, run, display) {
     });
     const found = await s.page.evaluate(pageChecks);
     const kinds = found.map((f) => f.kind);
-    const missing = ['texte-interdit', 'carte-vide', 'defilement-horizontal', 'textes-recouverts', 'texte-coupe', 'mot-coupe', 'etiquettes-axe-en-double', 'etiquettes-axe-recouvertes', 'legende-coupee', 'colonne-cachee', 'titre-axe-coupe', 'texte-dessin-trop-petit', 'attente-restee'].filter((k) => !kinds.includes(k));
+    const missing = ['texte-interdit', 'carte-vide', 'defilement-horizontal', 'textes-recouverts', 'texte-coupe', 'mot-coupe', 'etiquettes-axe-en-double', 'etiquettes-axe-recouvertes', 'legende-coupee', 'colonne-cachee', 'titre-axe-coupe', 'texte-dessin-trop-petit', 'attente-restee', 'graphique-sans-valeurs'].filter((k) => !kinds.includes(k));
     if (kinds.filter((k) => k === 'mot-coupe').length < 2) missing.push('mot-coupe (césure par trait, #434)');
     if (!found.some((f) => f.kind === 'texte-coupe' && /dans div\.chart$/.test(f.quiet ?? '') && f.detail.includes('#auto-controle-lignes')))
       missing.push('texte-coupe (graphique en lignes HTML, #625)');
@@ -1096,7 +1130,7 @@ try {
       // included; the other fixtures at 360 px; the vue Proche at 360 px and at text 200 % too,
       // axe included (#451: its bigger body text overflowed the Rapport and cut a legend only
       // there; every route, about 25 s on one browser).
-      const bigProche = run.name === 'proche' && display === 'texte-200';
+      const bigProche = (run.name === 'proche' || run.name === 'valeurs') && display === 'texte-200';
       if (!FULL && !main(run) && !bigProche && display !== displays[0]) continue;
       jobs.push({ type: 'sweep', run, display, axe: FULL || main(run) || bigProche });
     }
@@ -1108,7 +1142,7 @@ try {
     for (const display of Object.keys(BOOT_DISPLAYS)) jobs.push({ type: 'demarrage', run: { name: 'demarrage' }, display, data });
   }
   if (EXPLORE) {
-    const exploreRuns = FULL ? runs : runs.filter((r) => main(r) || r.name in MODES);
+    const exploreRuns = FULL ? runs : runs.filter((r) => main(r) || (r.name in MODES && MODES[r.name].explore !== false));
     for (const run of exploreRuns) {
       const of = Math.max(1, Math.min(WORKERS, 4));
       for (let part = 0; part < of; part++) jobs.push({ type: 'explore', run, display: displays[0], part, of });
@@ -1122,7 +1156,7 @@ try {
     try {
       await selfTest(browser, runs[0], displays[0]);
       await selfTestOpening(browser, runs[0], displays[0]);
-      console.log('Auto-contrôle : les invariants voient un « NaN », une carte vide, un débordement, deux textes l’un sur l’autre, un texte coupé par sa carte ou par un graphique en lignes HTML, un mot coupé en son milieu ou par un trait de césure, un axe aux étiquettes en double, des noms d’axe l’un sur l’autre, une légende coupée, un mot trop petit dans un dessin et une zone restée « occupée » (aria-busy) ; le diagnostic discret ne cite aucun contenu ; un échec d’ouverture nomme le fichier non servi et son statut.');
+      console.log('Auto-contrôle : les invariants voient un « NaN », une carte vide, un débordement, deux textes l’un sur l’autre, un texte coupé par sa carte ou par un graphique en lignes HTML, un mot coupé en son milieu ou par un trait de césure, un axe aux étiquettes en double, des noms d’axe l’un sur l’autre, une légende coupée, un mot trop petit dans un dessin, un graphique sans tableau de valeurs et une zone restée « occupée » (aria-busy) ; le diagnostic discret ne cite aucun contenu ; un échec d’ouverture nomme le fichier non servi et son statut.');
     } finally {
       await browser.close();
     }
