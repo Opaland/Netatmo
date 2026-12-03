@@ -346,15 +346,20 @@ fenêtre ouverte détectée par le radiateur (relevé horaire ci-dessous).
 **Expiration des accès.** Le résumé de chaque collecte affiche la date d'expiration des jetons
 quand elle est connue (lue dans le jeton Conso API s'il la contient, sinon estimée à 3 ans après
 sa première utilisation, durée à vérifier). 30 jours avant, ou dès qu'un jeton Linky ou Netatmo
-est refusé, un avertissement « Renouveler le jeton … » apparaît dans le run GitHub Actions, avec
+(ou la clé Anthropic) est refusé, un avertissement « Renouveler le jeton … » apparaît dans le run GitHub Actions, avec
 la marche à suivre, et **une issue « 🔑 Jeton à renouveler »** s'ouvre (GitHub vous l'envoie par
 e-mail) ; elle se ferme seule quand plus rien n'est à renouveler. L'écran Paramètres affiche pour
 chaque source la date d'expiration (« estimée » le cas échéant), ou « expiration inconnue ». Seule une empreinte courte du jeton est gardée (chiffrée), jamais le jeton.
 
 **Analyse du mois par l'IA (Claude)** :
-1. Créez une clé sur [console.anthropic.com](https://console.anthropic.com) (service payant ; une
-   analyse mensuelle coûte quelques centimes).
+1. Créez une clé sur [platform.claude.com](https://platform.claude.com) → *Settings* → *API keys*
+   (service payant ; une analyse mensuelle coûte quelques centimes).
 2. Ajoutez le secret `ANTHROPIC_API_KEY`.
+
+Les autres nuits, la collecte vérifie la clé sans rien générer ni payer (lecture de la fiche du
+modèle) : le résumé du run affiche « IA : clé valide » ou « clé refusée ». Une clé refusée (révoquée,
+sans droit ou sans crédit) ouvre l'issue « 🔑 Jeton à renouveler » dès la nuit suivante ; une panne
+passagère d'Anthropic (surcharge, réseau) ne l'ouvre pas.
 
 Une fois par mois, l'application calcule elle-même tous les chiffres du mois écoulé, et Claude
 rédige le commentaire. Chaque nombre du texte est comparé aux chiffres calculés : s'il en invente un,
@@ -589,11 +594,11 @@ l'erreur est notée dans l'état des sources et le résumé de la collecte.
 
 Le résumé de chaque collecte donne aussi le **nombre d'appels et leur durée par source**. Chaque
 source a un plafond par collecte : Intuis 300 (3 000 pour la récupération de tout l'historique),
-station Netatmo 400, Linky 200, Open-Meteo 20, Shelly 30, Meross 30, PVGIS 8. Plafond atteint : la collecte s'arrête proprement
+station Netatmo 400, Linky 200, Open-Meteo 20, Shelly 30, Meross 30, PVGIS 8, IA (Anthropic) 4. Plafond atteint : la collecte s'arrête proprement
 pour cette source, garde ce qui a été récupéré et reprend la nuit suivante (une récupération
 d'historique interrompue continue d'elle-même). Pour changer un plafond, ajoutez une **variable**
 (onglet *Variables*, pas *Secrets*) `MAX_CALLS_INTUIS`, `MAX_CALLS_NETATMO`, `MAX_CALLS_LINKY` ou
-`MAX_CALLS_OPEN_METEO`, `MAX_CALLS_SHELLY` ou `MAX_CALLS_MEROSS` (un nombre entier). Les pièces au pas de 30 minutes ont leur
+`MAX_CALLS_OPEN_METEO`, `MAX_CALLS_SHELLY`, `MAX_CALLS_MEROSS` ou `MAX_CALLS_IA` (un nombre entier). Les pièces au pas de 30 minutes ont leur
 propre budget dans celui d'Intuis (`MAX_CALLS_INTUIS_30MIN`, 50 par défaut).
 
 ### Jours « estimés »
