@@ -10,7 +10,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
-import AxeBuilder from '@axe-core/playwright';
+import { axeAudit, axeKept } from './lib.mjs';
 import { chromium, webkit } from 'playwright';
 import { capturesOut } from './captures.mjs';
 
@@ -54,10 +54,8 @@ async function go(page, key) {
 }
 async function audit(page, where, enhanced = false) {
   progress(`axe ${where}`);
-  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', ...(enhanced ? ['wcag2aaa'] : [])]);
-  if (enhanced) builder.withRules(['color-contrast-enhanced']);
-  const { violations } = await builder.analyze();
-  for (const v of violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'))
+  const { violations } = await axeAudit(page, { enhanced }).analyze();
+  for (const v of violations.filter(axeKept))
     errors.push(`${BROWSER} ${where} : axe « ${v.id} » → ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
 }
 /**

@@ -7,7 +7,7 @@
 // Run after `npm run build`: node e2e/features.mjs   (E2E_BROWSER=webkit|chromium, port E2E_PORT)
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
+import { axeAudit, axeKept } from './lib.mjs';
 import { argon2Folder } from './argon2-data.mjs';
 import { displayOptions, measureHeight } from './hauteurs-limites.mjs';
 import { chromium, devices, webkit } from 'playwright';
@@ -128,8 +128,8 @@ const DESTINATIONS = {
 
 async function audit(page, where) {
   progress(`axe ${where}`);
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  for (const v of violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')) {
+  const { violations } = await axeAudit(page).analyze();
+  for (const v of violations.filter(axeKept)) {
     const nodes = v.nodes.slice(0, 3).map((n) => n.target.join(' '));
     errors.push(`${BROWSER} ${where} : axe ${v.impact} « ${v.id} » ${v.help} → ${nodes.join(' | ')}`);
   }

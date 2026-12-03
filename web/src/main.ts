@@ -28,6 +28,7 @@ import { toggleTerm, watchLexicon } from './lexicon';
 import { dismissTip, finishOnboarding, needsOnboarding, readFlags, tipPending } from './onboarding';
 import { onboardingHeader } from './views/onboarding';
 import { SIMPLE_PAGES } from './views/proche';
+import { followTabBar } from './tabbar';
 import * as settings from './views/settings';
 import { html } from './trusted';
 import { listenInstall } from './install';
@@ -166,6 +167,8 @@ function render() {
     app.innerHTML = html`${onboardingHeader()}<main id="view" class="onboarding" data-page="${esc(key)}"></main>`;
     return finishRender(route, key, changed, focus, null, keepY);
   }
+  // #745: the notices, the sub-page title (back arrow, h1) and the view are one <main>: jumping to
+  // the main content lands on the title, and nothing of the page lies outside a landmark (1.3.1, 2.4.1)
   app.innerHTML = html`
   <header class="top" data-swipe="${swipePeriod(route) ? 'period' : 'tab'}">
     <div class="title">
@@ -182,6 +185,7 @@ function render() {
       )
       .join('')}
   </nav>
+  <main>
   ${s.stale ? alertHtml('bad', `Données arrêtées au ${esc(s.date)} (il y a ${s.days} jours) : la collecte est peut-être en panne. <a href="#etat">Voir pourquoi</a>`) : ''}
   <p class="offline" id="net-status" role="status" hidden></p>
   ${
@@ -191,11 +195,13 @@ function render() {
   }
   ${tipHtml(route)}
   ${keptFilterBanner()}
-  <main id="view" data-page="${esc(key)}"></main>`;
+  <div id="view" data-page="${esc(key)}"></div>
+  </main>`;
   finishRender(route, key, changed, focus, keepTab, keepY);
 }
 
 function finishRender(route: Route, key: string, changed: boolean, focus: string | null, keepTab: string | null, keepY: Anchor | null) {
+  followTabBar(app.querySelector('.tabs')); // #747: the page keeps the height of the bar free
   renderView(document.getElementById('view')!, route);
   shownRoute = key;
   if (keepY !== null && !changed) holdScroll(keepY);

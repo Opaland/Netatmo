@@ -303,3 +303,14 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : une exemption se décide sur ce qui est mesuré (le lien a-t-il du texte avant ou
   après lui dans son bloc ?), jamais sur un nom de classe qui la présume ; une taille se mesure
   dans ses deux dimensions. Le relevé est une seule fonction (`web/e2e/cibles.mjs`).
+
+### A28 · 03/12/2026 — `innerText` rend le texte d'un élément non affiché : le test de #747 était vert sur `main`
+
+- **Ce qui s'est passé** : la première écriture du test « les cinq libellés de la barre d'onglets
+  sont peints » (`web/e2e/demo.mjs`) refusait un libellé dont `innerText` était vide. Lancé sur
+  `main`, où quatre libellés sur cinq sont en `display: none`, il est passé au vert : pour un
+  élément qui n'est pas rendu, `innerText` rend son `textContent`. L'issue elle-même disait
+  « `innerText` vide », mesuré autrement.
+- **Conduite** : « est-ce affiché ? » se demande aux boîtes peintes (`getClientRects()` d'un
+  `Range` sur le texte, puis `document.elementFromPoint` en leur centre), jamais à `innerText` ni
+  à `textContent`. Et le test se lance sur `main` avant le correctif : vert là, il ne prouve rien.
