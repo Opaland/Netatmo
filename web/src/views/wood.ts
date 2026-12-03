@@ -57,10 +57,11 @@ export function mountWood(card: HTMLElement | null, repo: () => string) {
     <p class="hint muted">Le bois ne passe pas par le compteur : notez vos achats pour que le coût du chauffage (Accueil, hiver contre hiver, « Expliquer un mois ») compte l’électricité <strong>et</strong> le bois. Chaque achat est brûlé pendant la saison de chauffe qui suit (acheté de janvier à mars : la saison en cours), ${woodSpread()} (Historique › Flambées du poêle) ; ce qu’une saison ne brûle pas passe à la suivante.</p>
     ${
       seasons.length
-        ? `<ul class="list" aria-label="Bois par saison">${seasons
+        ? // #731 (D114): no colour square, the stove is no room; « Saison » and « bois » say it
+          `<ul class="list" aria-label="Bois par saison">${seasons
             .map(
               (s) =>
-                `<li><div class="row"><span class="swatch" style="background:var(--usage-heating)" aria-hidden="true"></span><span><span class="t">Saison ${esc(seasonLabel(s.season))}</span><span class="s" data-wood-season="${s.season}">${esc(
+                `<li><div class="row"><span></span><span><span class="t">Saison ${esc(seasonLabel(s.season))}</span><span class="s" data-wood-season="${s.season}">${esc(
                   `${seasonText(s)} · ≈ ${fmtKwh(s.kwh)} de chaleur${s.kwh > 0 ? ` · ${cents(s.eur / s.kwh)} le kWh${elec ? ` (électricité : ${cents(elec)})` : ''}` : ''}`,
                 )}</span></span><span class="v">${esc(fmtEur(s.eur))}</span><span></span></div></li>`,
             )

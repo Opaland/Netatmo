@@ -37,7 +37,7 @@ import { lazyCard } from '../lazy';
 import { routeKey } from '../router';
 import { projectedCost } from '../synthese';
 import { html } from '../trusted';
-import { avgPrice, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, table, tableToggle } from '../ui';
+import { avgPrice, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, roomColor, table, tableToggle } from '../ui';
 import { chartMarks, yoyGapNote } from './quality';
 import { offlineEstimate, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
 import { offlineText, runStart } from '../room-offline';
@@ -250,14 +250,13 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
         // #366: with the stove's wood, two rooms and the stove (#311: the screen holds in three)
         ...rows.slice(0, wood.length ? 2 : 3).map((x) => {
           const room = cat.get(x.id)!;
-          const water = room.category === 'water_heater';
           const run = off(x.id);
           const est = run ? offlineEstimate(x.id, r.from, r.to) : null; // « ≈ » before the value: estimated
           return {
             title: room.name,
             sub: run ? offlineText(run, runStart(run).slice(0, 4) !== r.to.slice(0, 4)) : changeText(x.change, vs), // #311: short, one line
             value: `${est !== null ? '≈ ' : ''}${euros ? fmtEur(x.value) : fmtKwh(x.value)}`,
-            color: water ? '--usage-water' : '--usage-heating',
+            color: roomColor(x.id), // #731 (D114): the colour says the room, as in Pièces
             share: x.share,
             href: `#${routeKey({ page: 'piece', room: x.id })}`,
           };
@@ -267,7 +266,7 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
           title: x.name,
           sub: offlineLine(x.id, r.from, r.to),
           value: '—',
-          color: x.category === 'water_heater' ? '--usage-water' : '--usage-heating',
+          color: roomColor(x.id),
           href: `#${routeKey({ page: 'piece', room: x.id })}`,
         })),
       ],
@@ -291,7 +290,8 @@ function woodRow(records: DayRecord[], r: HomeRange, euros: boolean) {
     elec !== null
       ? `chauffage ≈ ${fmtEur(elec + wood.eur)} : bois ${Math.round((wood.eur / (elec + wood.eur)) * 100)} %`
       : `chauffage ≈ ${fmtKwh(total(heat, r.from, r.to) + wood.kwh)} : bois ${Math.round((wood.kwh / (total(heat, r.from, r.to) + wood.kwh)) * 100)} %`;
-  return [{ title: stoveName(), sub, value: `≈ ${euros ? fmtEur(wood.eur) : fmtKwh(wood.kwh)}`, color: '--usage-heating', href: '#parametres-logement' }];
+  // #731 (D114): the stove is no room, so no colour square: its name says its usage (proposed, to confirm)
+  return [{ title: stoveName(), sub, value: `≈ ${euros ? fmtEur(wood.eur) : fmtKwh(wood.kwh)}`, href: '#parametres-logement' }];
 }
 
 // ------------------------------------------------------------------ rooms offline (#346)
