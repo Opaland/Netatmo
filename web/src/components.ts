@@ -106,8 +106,10 @@ export interface RowOpts {
   title: string;
   sub?: string;
   value?: string;
-  /** Colour key on the left. */
+  /** Colour key on the left: a square for a room or a series (#731, D114). */
   color?: string;
+  /** #731 (D114): the colour says a state (good, to check, bad), drawn as a round dot, not a square. */
+  state?: boolean;
   /** Share of the total under the subtitle (0-100). */
   share?: number;
   href?: string;
@@ -117,7 +119,7 @@ export interface RowOpts {
 export function listRow(o: RowOpts): string {
   const tag = o.href ? 'a' : o.attrs ? 'button' : 'div';
   const a = o.href ? attrs({ href: o.href }) : o.attrs ? ` type="button"${attrs(o.attrs)}` : '';
-  return `<li><${tag} class="row"${a}>${o.color ? `<span class="swatch" style="background:${color(o.color)}" aria-hidden="true"></span>` : '<span></span>'}<span><span class="t">${esc(o.title)}</span>${
+  return `<li><${tag} class="row"${a}>${o.color ? `<span class="swatch${o.state ? ' dot' : ''}" style="background:${color(o.color)}" aria-hidden="true"></span>` : '<span></span>'}<span><span class="t">${esc(o.title)}</span>${
     o.sub ? `<span class="s">${esc(o.sub)}</span>` : ''
   }${o.share !== undefined ? shareBar(o.share, o.color ?? '--series-measure') : ''}</span><span class="v">${esc(o.value ?? '')}</span>${
     tag === 'div' ? '<span></span>' : '<span class="chev" aria-hidden="true">›</span>'
