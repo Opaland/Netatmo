@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, webkit } from 'playwright';
 import { capturesOut } from './captures.mjs';
+import { smallTargets } from './cibles.mjs';
 
 const PORT = Number(process.env.E2E_PORT ?? 4183);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
@@ -42,16 +43,9 @@ try {
     const { violations } = await builder.analyze();
     for (const v of violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'))
       errors.push(`${name} : axe « ${v.id} » → ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
-    // ≥ 44 px targets for every control (WCAG 2.5.8 asks 24, the design system 44)
-    const small = await page.evaluate(() =>
-      [...document.querySelectorAll('button, a.row, .switch, summary, [role=radio]')]
-        .filter((el) => el.closest('.seg') === null || el.getAttribute('role') !== 'radio')
-        .filter((el) => !el.classList.contains('link'))
-        .map((el) => [el, el.getBoundingClientRect()])
-        .filter(([, r]) => r.height > 0 && r.height < 43.5)
-        .map(([el, r]) => `${el.className || el.tagName} ${Math.round(r.height)} px`),
-    );
-    if (small.length) errors.push(`${name} : cibles < 44 px → ${small.slice(0, 5).join(', ')}`);
+    // #405, #744: the touch targets, by the same rule as the sweep (e2e/cibles.mjs)
+    const small = await smallTargets(page, { root: 'body', max: 5 });
+    if (small.length) errors.push(`${name} : cibles trop petites → ${small.map((t) => `${t.path} ${t.w} × ${t.h} px (au moins ${t.need})`).join(', ')}`);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (wide > 1) errors.push(`${name} : défilement horizontal de ${wide} px`);
     await page.screenshot({ path: `${OUT}/composants-${name}.png`, fullPage: true });
