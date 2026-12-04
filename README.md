@@ -770,7 +770,7 @@ web/                application PWA (Vite + TypeScript + ECharts)
 docs/               notes sur l'API, étude de l'existant, feuille de route, règles du projet (PROJET.md)
   etudes/           études « faut-il le faire ? » (volets Wiser, plateforme domotique, Home Assistant
                     et Zigbee, module intérieur de la station, audit de tous les appareils et achats, origine dédiée,
-                    découpage des deux plus gros fichiers)
+                    découpage des deux plus gros fichiers, plan domotique 2027-2030 à 1 500 €)
   design/           inventaire de l'interface (couleurs, typographie, composants), base du design system
   revues-agents/    consignes des revues de code, design et promesses par agents (à chaque version)
   bmad/             cadrage BMAD : brief, revue des 72 personas, PRD, architecture, epics, QA
