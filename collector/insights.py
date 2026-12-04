@@ -30,6 +30,7 @@ from pathlib import Path
 from . import claude, standby, unusual
 from .budget import METER
 from .claude import MODEL, unknown_numbers  # noqa: F401 - the harness's rules, read here by the tests
+from .model import WATER_HEATER, classify_room
 from .storage import Store
 from .weather import degree_days
 
@@ -158,11 +159,24 @@ def plug_pseudonyms(store: Store) -> dict[tuple[str, str], str]:
     return {(doc, key): PLUG_ALIAS.format(n=i + 1) for i, (doc, key, _p) in enumerate(plug_series(store))}
 
 
+WATER_HEATER_NAME = "Chauffe-eau"
+
+
+def room_name(room: dict) -> str:
+    """The name a text gives a room. A water heater sits in Intuis in a room often named after its place
+    (« Garage »): read back as is, an AI text would say the garage consumed, as if it were heated. Such a
+    room is named « Chauffe-eau », unless its own name already says so (« Ballon d'eau chaude »)."""
+    name = room.get("name", "")
+    if room.get("category") == WATER_HEATER and classify_room(name, []) != WATER_HEATER:
+        return WATER_HEATER_NAME
+    return name
+
+
 def alias_names(store: Store) -> dict[str, str]:
     """Pseudonym → real name of the rooms, indoor modules and plugs: put back in a text locally, and
     kept in the encrypted document (« Voir exactement ce qui a été envoyé à l'IA »). Also #720's."""
     room_alias, module_alias = pseudonyms(store)
-    rooms = {r["id"]: r.get("name", "") for r in store.meta.get("rooms", [])}
+    rooms = {r["id"]: room_name(r) for r in store.meta.get("rooms", [])}
     modules = store.doc("station").get("modules", {})
     plugs = {(doc, key): p for doc, key, p in plug_series(store)}
     return (
