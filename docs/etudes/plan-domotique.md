@@ -60,11 +60,11 @@ chauffe-eau qui suit les heures creuses (déjà en place, à vérifier), peut-ê
 |---|---|---|
 | **Radiateurs Intuis / Muller + passerelle** | Régulation pièce par pièce, programmée, déjà collectée chaque nuit. L'obligation de régulation « par pièce ou par zone » des logements **existants** a été **repoussée au 1er janvier 2030** (décret n° 2025-1343 du 26/12/2025, en vigueur le 01/03/2026 : [Légifrance](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047651286), [Selectra](https://selectra.info/energie/actualites/marche/thermostat-obligatoire-2030-logement-existant)) ; un système pièce par pièce comme Intuis vise précisément ce besoin (conformité exacte à la classe demandée : **à vérifier**, mais rien n'oblige à acheter avant 2030) | L'arrêt du cloud Intuis (API non officielle, risque déjà noté dans [juridique.md](../juridique.md)). **Aucune annonce Matter pour Intuis** trouvée ; Netatmo vend depuis septembre 2026 ses **propres** têtes thermostatiques Matter, qui ne concernent pas les radiateurs électriques ([heise, 2026](https://heise.de/-11149972)) |
 | **Chauffe-eau + contacteur HC + Aqua Manager** | Le contacteur suit le signal heures creuses du Linky « sans aucun réglage » quand les plages changent ([JeChange, consulté le 04/12/2026](https://www.jechange.fr/energie/electricite/news/heures-creuses-deplacees-chauffe-eau-horloge-rate-tarif-reduit-relie-linky-suit)) | Un **thermodynamique** un jour (#502, D28) : décision de travaux, pas de domotique |
-| **Interrupteurs et volets Wiser (Zigbee 3.0)** | Fonctionnent, se programment, sont **lus** chaque nuit par le NAS (#200). Zigbee 3.0 reste valable : **Zigbee 4.0** (18/11/2025) est « entièrement rétrocompatible » avec Zigbee 3.0 ([CSA, 18/11/2025](https://csa-iot.org/newsroom/the-connectivity-standards-alliance-announces-zigbee-4-0-and-suzi-empowering-the-next-generation-of-secure-interoperable-iot-devices/), [Silicon Labs](https://www.silabs.com/blog/zigbee-4-0-improves-security-commissioning-and-efficiency)) | Une panne. Le passage à Matter des volets passe par le pont Matter des passerelles Wiser **de 2ᵉ génération** ([forum Schneider](https://community.se.com/t5/Schneider-Electric-Wiser-Forum/Matter-support/td-p/473082), date non affichée) ; la vôtre est *a priori* de 1ʳᵉ génération. **Ne pas changer de passerelle pour ça** : la lecture par le NAS marche déjà, et le gain Matter serait le pilotage depuis une autre application |
+| **Interrupteurs et volets Wiser (Zigbee 3.0)** | Fonctionnent, se programment. Leur relevé par un NAS est **prêt mais pas installé** : le script `scripts/nas/volets.sh` existe (#200), le NAS actuel ne fait tourner que les photos (précision du propriétaire, 04/12/2026). Zigbee 3.0 reste valable : **Zigbee 4.0** (18/11/2025) est « entièrement rétrocompatible » avec Zigbee 3.0 ([CSA, 18/11/2025](https://csa-iot.org/newsroom/the-connectivity-standards-alliance-announces-zigbee-4-0-and-suzi-empowering-the-next-generation-of-secure-interoperable-iot-devices/), [Silicon Labs](https://www.silabs.com/blog/zigbee-4-0-improves-security-commissioning-and-efficiency)) | Une panne. Le passage à Matter des volets passe par le pont Matter des passerelles Wiser **de 2ᵉ génération** ([forum Schneider](https://community.se.com/t5/Schneider-Electric-Wiser-Forum/Matter-support/td-p/473082), date non affichée) ; la vôtre est *a priori* de 1ʳᵉ génération. **Ne pas changer de passerelle pour ça** : le relevé par le NAS se fait avec la passerelle actuelle, et le gain Matter serait le pilotage depuis une autre application |
 | **Station Netatmo** | Officielle, collectée ; un emplacement intérieur libre | — |
 | **Linky** | Quotidien, courbe 30 min, puissance max, déjà collectés. Aucun remplacement généralisé des Linky résidentiels n'a été trouvé : le seul successeur annoncé, **Linky Pro**, vise les sites professionnels, posé au fil des interventions à partir de fin 2026 ([Journal du Net, 2026](https://www.journaldunet.com/economie/immobilier/1531843-linky-pro-cgm), [Journal du Geek, 05/05/2026](https://www.journaldugeek.com/2026/05/05/apres-linky-enedis-va-deployer-son-linky-pro/)) | — |
 | **Prises Meross (Matter, mesurées)** | Collectées par le cloud chaque nuit (#701). Matter sur Wi-Fi : elles resteront utilisables par un futur Home Assistant **en local** | — |
-| **NAS Synology, Raspberry Pi** | Le NAS relève déjà les volets ; le Pi peut devenir l'hôte Home Assistant sans rien acheter d'autre qu'un SSD ([plateforme-domotique.md](plateforme-domotique.md)) | Modèles à vérifier (décision 6) |
+| **NAS Synology, Raspberry Pi** | Le NAS (DS214, 2014) ne sert qu'aux photos ; il est limité à DSM 6.2, sans mise à jour de sécurité depuis le 01/10/2024 ([Synology, fin de vie de DSM 6.2](https://www.synology.com/en-global/products/status/eol-dsm62), à confirmer pour ce modèle). Son remplacement est envisagé par le propriétaire (§ 6). Le Pi peut devenir l'hôte Home Assistant sans rien acheter d'autre qu'un SSD ([plateforme-domotique.md](plateforme-domotique.md)) | Modèles à vérifier (décision 6) |
 | **Ampli Denon AVR-X2700H** | Rien à remplacer ; seulement sa veille réseau à régler (étape 0) | — |
 | **Aspirateur Roborock Saros (Matter)** | Son application fait tout ce que Matter ferait, et plus ; Matter ne sert qu'à le voir dans une autre application | — |
 
@@ -115,7 +115,7 @@ le Raspberry Pi suit la même pente ([Domo-blog](https://www.domo-blog.fr/raspbe
 
 | Étape | Achat | Prix indicatif | Gain attendu | À acheter quand |
 |---|---|---|---|---|
-| **0 · Gratuit** | Rien. (a) Programmer dans l'application Wiser la **fermeture des volets au coucher du soleil** en hiver ; (b) vérifier que le **contacteur du chauffe-eau est sur « Auto »** et, à la lettre du fournisseur annonçant les nouvelles plages, recaler ce qui est réglé à l'heure : programmation HC de l'**Aqua Manager** dans l'application Intuis s'il y en a une (à vérifier), tarif saisi chez Intuis (#278), **contrat de l'archive**, départs différés, horaire de la base du robot ; (c) ampli Denon : désactiver la **veille réseau** si la commande à distance ne sert pas ; (d) relever les modèles du NAS, du Pi, la phase du compteur (mono / tri), et si la clim est réversible (#350) | 0 € | Volets : 15 à 70 €/an ([volets-wiser.md](volets-wiser.md)) ; chauffe-eau qui ne chauffe pas en heures pleines après le changement de plages ; ≈ 24 kWh/an pour l'ampli si sa veille réseau était active ; et les réponses qui conditionnent les étapes suivantes | **Maintenant** ; (b) de nouveau à chaque courrier HC (été / hiver) |
+| **0 · Gratuit** | Rien. (a) Programmer dans l'application Wiser la **fermeture des volets au coucher du soleil** en hiver ; (b) vérifier que le **contacteur du chauffe-eau est sur « Auto »** et, à la lettre du fournisseur annonçant les nouvelles plages, recaler ce qui est réglé à l'heure : programmation HC de l'**Aqua Manager** dans l'application Intuis s'il y en a une (à vérifier), tarif saisi chez Intuis (#278), **contrat de l'archive**, départs différés, horaire de la base du robot ; (c) ampli Denon : désactiver la **veille réseau** si la commande à distance ne sert pas ; (d) relever le modèle du Pi, la phase du compteur (mono / tri), et si la clim est réversible (#350) | 0 € | Volets : 15 à 70 €/an ([volets-wiser.md](volets-wiser.md)) ; chauffe-eau qui ne chauffe pas en heures pleines après le changement de plages ; ≈ 24 kWh/an pour l'ampli si sa veille réseau était active ; et les réponses qui conditionnent les étapes suivantes | **Maintenant** ; (b) de nouveau à chaque courrier HC (été / hiver) |
 | **1 · Mesurer (cloud, sans relais)** | **Deux Shelly Pro EM-50** (rail DIN, deux pinces chacun) posés par un électricien, comme le propose #349 : tableau B sur **sèche-serviettes** et **radiateur du salon** ; tableau A sur **voiture électrique** et **climatisation** (#350). Variante moins chère : un **Shelly EM Gen3** et sa pince sur le **chauffe-eau** (#281) | Pro EM-50 ≈ 100 € pièce ; EM Gen3 ≈ 53-58 € ([audit-appareils.md § 11](audit-appareils.md), relevé novembre 2026) ; **pose : devis d'électricien, à vérifier** | La consommation **mesurée** des quatre postes inconnus (VE, clim, sèche-serviettes, salon) ou du chauffe-eau ; « Autres usages » qui fond ; décide l'étape 3. Lu par la collecte Shelly existante (S-1.30, #279) | **Hiver 2026-2027**, pour avoir une saison de chauffe mesurée |
 | **1 bis · Une pièce de plus** | **Module intérieur Netatmo** (NIM01) pour la chambre des parents | ≈ 45-80 € selon promotions ([audit-appareils.md § 11](audit-appareils.md)) | CO₂ de nuit, écart entre la sonde du radiateur et la température réelle ; zéro code ([module-interieur.md](module-interieur.md)) | Quand une promotion passe |
 | **1 ter · Facultatif** | **Une prise Meross de plus** (même modèle Matter que les trois actuelles) sur la **base du Roborock** | Prix **à vérifier** | Mesure la base (lavage, séchage) **par la collecte Meross existante**, sans interface Roborock non officielle : répond à la question de consommation de #788 | Si la question de #788 (pics inexpliqués) se pose vraiment |
@@ -132,8 +132,8 @@ un gain démontré pour cette maison.
 
 | Achat | Pourquoi pas |
 |---|---|
-| Nouveaux interrupteurs ou volets (Matter, Somfy, autres) | Les Wiser marchent, sont lus par le NAS, et se programment ; le gain (15 à 70 €/an) est déjà atteignable gratuitement. Les volets Matter 1.5 arrivent à peine (premier certifié vu le 31/08/2026) |
-| Une passerelle Wiser 2ᵉ génération « pour Matter » | Elle ne servirait qu'à piloter les volets depuis une autre application ; le relevé actuel du NAS dépend de la passerelle actuelle (#200) |
+| Nouveaux interrupteurs ou volets (Matter, Somfy, autres) | Les Wiser marchent, se programment, et leur relevé par le NAS est prêt (#200) ; le gain (15 à 70 €/an) est déjà atteignable gratuitement. Les volets Matter 1.5 arrivent à peine (premier certifié vu le 31/08/2026) |
+| Une passerelle Wiser 2ᵉ génération « pour Matter » | Elle ne servirait qu'à piloter les volets depuis une autre application ; le relevé prévu par le NAS s'appuie sur la passerelle actuelle (#200) |
 | Têtes thermostatiques, thermostats connectés, « box de chauffage » | Intuis fait déjà la régulation pièce par pièce ; l'échéance légale pour l'existant est 2030 ; deux systèmes sur les mêmes radiateurs se contrediraient |
 | Un « gestionnaire d'énergie » / délestage intelligent en 2027 | Les plages HC bougent jusqu'à fin 2027, le bilan CRE tombe en 2027, les offres dynamiques ne sont pas encore là : il serait réglé sur des règles qui changent |
 | Des prises Zigbee ou Matter supplémentaires « pour mesurer » | Doublon des Meross déjà collectées ; une prise de plus seulement là où une question précise existe (étape 1 ter) |
@@ -164,23 +164,46 @@ un gain démontré pour cette maison.
    c. la consacrer à un projet de travaux (chauffe-eau thermodynamique, #502).
 4. **Règle de remplacement d'un appareil en panne (interrupteur, volet, prise)** :
    a. Matter, quelle que soit la marque ;
-   b. rester en Zigbee Wiser, pour garder une seule passerelle et le relevé du NAS ;
+   b. rester en Zigbee Wiser, pour garder une seule passerelle et le relevé prévu par le NAS ;
    c. au cas par cas.
 5. **Quand les offres à tarification dynamique existeront (2027-2028)** :
    a. les comparer avec l'historique de l'archive, sans rien acheter avant (recommandé) ;
    b. ne pas s'y intéresser, rester en HP/HC.
 6. **Hôte d'un éventuel Home Assistant** (à trancher après relevé des modèles) :
    a. le Raspberry Pi déjà possédé, avec un SSD et une clé ZBT-2 ;
-   b. une machine virtuelle sur le NAS, avec un coordinateur réseau SLZB-06 ;
+   b. une machine virtuelle sur le futur NAS (le DS214 n'en est pas capable), avec un coordinateur réseau SLZB-06 ;
    c. un Home Assistant Green (179 €).
 7. **L'aspirateur Roborock** (complète D129 à D131 de #788) :
    a. une prise Meross sur sa base, pour mesurer sa consommation par la collecte existante ;
    b. l'historique de nettoyage par le cloud Roborock (#788) ;
    c. rien.
 
+## 6. Le NAS (précision du 04/12/2026)
+
+Le NAS actuel, un Synology **DS214** de 2014, ne sert qu'à garder les photos de la famille, en
+RAID 1. Deux constats, plus importants que l'âge du boîtier :
+
+- **Le RAID 1 n'est pas une sauvegarde** : il protège de la panne d'un disque, pas d'une erreur,
+  d'un vol, d'un rançongiciel ni de la panne des deux disques (même âge). Les photos n'existent
+  aujourd'hui qu'à un seul endroit. **Première dépense, avant tout achat de NAS** : un disque USB et
+  une sauvegarde Hyper Backup programmée (lecture seule des disques actuels), puis une copie hors de
+  la maison.
+- **Le DS214 ne reçoit plus de mise à jour de sécurité** : la fin de vie de DSM 6.2 le liste
+  ([Synology](https://www.synology.com/en-global/products/status/eol-dsm62)) ; à confirmer sur la
+  page de statut du modèle.
+
+Remplacement envisagé : un deux-baies récent avec des **disques neufs**, sans déplacer les anciens
+(copie depuis la sauvegarde, ancien NAS gardé intact quelques semaines). Pour des photos seules, un
+DS223j / DS223 suffit ; le DS225+ est plus rapide pour Synology Photos et porte une machine
+virtuelle (décision 6). Depuis DSM 7.3, les modèles 2025 acceptent de nouveau des disques non
+Synology ([Synology, DSM 7.3](https://www.synology.com/en-global/company/news/article/dsm73)). Le
+script des volets (#200) tournerait sur le **nouveau** NAS, mis à jour ; l'ancien, sans mise à
+jour, ne devrait servir que de destination de sauvegarde sur le réseau local, sans accès depuis
+Internet. Décision au propriétaire.
+
 ## Ce qui reste à vérifier
 
-- Le modèle exact du NAS et du Pi, la phase du compteur, la réversibilité de la clim, l'arrivée d'un
+- Le modèle exact du Pi, la phase du compteur, la réversibilité de la clim, l'arrivée d'un
   fil pilote au sèche-serviettes, la génération de la passerelle Wiser.
 - Si l'Aqua Manager suit le contacteur (signal du Linky) ou une programmation horaire propre dans
   l'application Intuis : dans le second cas, il faut le recaler à chaque changement de plages.
