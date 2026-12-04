@@ -1384,3 +1384,22 @@ def test_open_meteo_collects_the_radiation_and_fetches_it_back_once(tmp_path):
     assert all("shortwave_radiation_sum" in a[1] for a in asked)
     assert any(a[0].endswith("/archive") and a[2] == first for a in asked)
     assert store.doc("weather")["sun"] == {days[0]: 2.3, days[2]: 11.0}  # a day without value is not kept
+
+
+def test_a_water_heater_room_is_named_water_heater_in_ai_texts(tmp_path):
+    """A water heater placed in a room named after its place (« Garage ») is restored as « Chauffe-eau »
+    in the AI texts, never as a heated room; a room already named after the water heater keeps its name."""
+    from collector.insights import alias_names, restore_names
+
+    store = Store(tmp_path, "pw")
+    store.save(
+        {"id": "home-xyz", "name": "Villa Rose"},
+        [
+            {"id": "id-salon", "name": "Salon", "category": HEATING},
+            {"id": "id-garage", "name": "Garage", "category": WATER_HEATER},
+            {"id": "id-ballon", "name": "Ballon d'eau chaude", "category": WATER_HEATER},
+        ],
+    )
+    names = alias_names(store)
+    assert names == {"Pièce A": "Salon", "Pièce B": "Chauffe-eau", "Pièce C": "Ballon d'eau chaude"}
+    assert restore_names("Pièce B : 90 kWh.", names) == "Chauffe-eau : 90 kWh."
