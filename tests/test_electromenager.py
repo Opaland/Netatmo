@@ -10,7 +10,8 @@ no network. Names and values are fictitious.
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from claude_factice import FauxClaude, refus, reponse
@@ -19,6 +20,7 @@ from collector import appliances, claude
 from collector.appliances import (
     COLD,
     COLD_DRIFT_PCT,
+    COLD_REFERENCE_DAYS,
     DRYER,
     RUN_DAY_MIN_WH,
     WASHER,
@@ -28,6 +30,7 @@ from collector.appliances import (
     meta_flag,
 )
 from collector.budget import DEFAULT_CAPS, METER
+from collector.fixtures import PASSPHRASE, build
 from collector.insights import _price_at, nightly
 from collector.model import HEATING
 from collector.storage import Store
@@ -280,3 +283,69 @@ def test_the_night_comments_the_month_with_the_analysis_within_the_cap(tmp_path)
     assert nightly(store, client, today=TODAY) == "clé valide, analyse du mois rédigée, électroménager commenté"
     assert len(client.created) == 4 and METER.calls[claude.SOURCE] == 4 <= DEFAULT_CAPS[claude.SOURCE] - 2
     assert claude.stored(store, appliances.APPLIANCE_NOTE)["period"] == "2026-11"
+
+
+# ------------------------------------------------------------------ #817: Meross plugs only (M1)
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    """The demo's fixtures « shelly-seul » (Shelly plugs named « Réfrigérateur », « Congélateur »,
+    « Lave-linge », no Meross plug) and « electromenager-commente », built once."""
+    out = tmp_path_factory.mktemp("fixtures")
+    build(out, ["shelly-seul", "electromenager-commente"])
+    return out
+
+
+def test_shelly_plugs_alone_cost_no_request(built):
+    """M1: the app shows « Électroménager » only with `has_meross` (web/src/views/meter.ts); a home
+    with Shelly plugs named like appliances and no Meross plug pays for nothing it cannot see."""
+    store = Store(built / "shelly-seul", PASSPHRASE)
+    assert store.meta.get("has_shelly") and not store.meta.get("has_meross")
+    names = {str(p.get("name")) for p in store.doc("shelly")["plugs"].values()}
+    assert {appliance_kind(n) for n in names} >= {WASHER, COLD}  # recognisable, yet not commented
+    client = FauxClaude([reponse("Rien.")])
+    today = datetime.now(ZoneInfo("Europe/Paris")).date()  # the day the fixture was built (fixtures.build)
+    month = appliances.last_month(today)
+    assert appliance_facts(store, month) is None
+    assert not generate(store, today=today, client=client) and client.created == []
+    assert not (built / "shelly-seul" / "electromenager.enc.json").exists() and meta_flag(store) == {}
+
+
+def test_a_shelly_plug_beside_the_meross_ones_is_left_out(tmp_path):
+    store = home(tmp_path)
+    store.put("shelly", "plugs", "p0", None, {"name": "Congélateur garage"})
+    for d in NOV:
+        store.put("shelly", "daily", "p0", d, 900.0)
+    store.meta["has_shelly"] = True
+    facts = appliance_facts(store, "2026-11")
+    assert [r["type"] for r in facts["froid"]] == [COLD]  # the Meross fridge only
+    sent = [r["appareil"] for r in facts["froid"] + facts["appareils_a_cycles"]]
+    shelly_alias = appliances.plug_pseudonyms(store)[("shelly", "p0")]
+    assert shelly_alias not in sent
+
+
+# ------------------------------------------------------------------ #817: the numbers of the text (M2)
+def test_the_windows_and_the_threshold_in_wh_are_numbers_of_the_facts(tmp_path):
+    """M2: with fewer than 90 days of reference measured, « les 90 jours d'avant » and « 100 Wh » are
+    still numbers of the facts (those of the keys are not, for `unknown_numbers`)."""
+    store = home(tmp_path)
+    daily = store.doc("meross")["daily"]["m2"]
+    for d in [d for d in daily if d < "2026-11-01"][:8]:  # 82 days of reference, as in the demo
+        del daily[d]
+    facts = appliance_facts(store, "2026-11")
+    cold = facts["froid"][0]
+    assert cold["jours_mesures_90_jours_precedents"] == COLD_REFERENCE_DAYS - 8 < COLD_REFERENCE_DAYS
+    text = (
+        f"prise 3 consomme {cold['kwh_par_jour_30_derniers_jours']} kWh par jour sur les 30 derniers jours, "
+        f"{cold['evolution_pct']} % de plus que les {COLD_REFERENCE_DAYS} jours d'avant. Un jour de "
+        f"fonctionnement est un jour d'au moins {RUN_DAY_MIN_WH:g} Wh."
+    )
+    assert claude.unknown_numbers(text, facts) == []
+    assert facts["jours_de_reference"] == COLD_REFERENCE_DAYS
+    assert facts["seuil_jour_de_fonctionnement_wh"] == RUN_DAY_MIN_WH
+
+
+def test_the_demo_text_passes_the_numbers_check(built):
+    """The example text of the fixture (collector/demo.py `appliance_note`) uses only numbers of its
+    facts, as Claude's text must."""
+    doc = claude.stored(Store(built / "electromenager-commente", PASSPHRASE), appliances.APPLIANCE_NOTE)
+    assert doc["markdown"] and claude.unknown_numbers(doc["markdown"], doc["facts"]) == []
