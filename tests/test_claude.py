@@ -129,12 +129,12 @@ def _scenario_electromenager(path: Path, demo_dir: Path) -> tuple[Store, dict, F
     from collector import appliances
 
     facts = appliances.appliance_facts(Store(demo_dir, "demo"), DEMO_MONTH)
-    assert facts and facts["appareils_a_cycles"] and facts["froid"]  # #721: the demo's washer and fridges
-    washer, fridge = facts["appareils_a_cycles"][0], facts["froid"][0]
+    # #721: the demo's Meross dryer; its Shelly washer and fridges are left out (#817 M1: Meross only)
+    assert facts and facts["appareils_a_cycles"] and "froid" not in facts
+    dryer = facts["appareils_a_cycles"][0]
     text = (
-        f"{MARK} : {washer['appareil']} a tourné {washer['jours_de_fonctionnement']} jours, "
-        f"environ {washer['cout_estime_eur']} € ; {fridge['appareil']} à "
-        f"{fridge['kwh_par_jour_30_derniers_jours']} kWh par jour."
+        f"{MARK} : {dryer['appareil']} a tourné {dryer['jours_de_fonctionnement']} jours, "
+        f"environ {dryer['cout_estime_eur']} €."
     )
     client = _client(text)
     store = _copy(demo_dir, path)
