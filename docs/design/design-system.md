@@ -135,7 +135,7 @@ donc sensibles au texte système. Mode simple : `--font-md` passe à 1,25 rem pa
 | Famille | Jetons |
 |---|---|
 | Espacements (grille de 4 px) | `--space-1` 4 · `--space-2` 8 · `--space-3` 12 · `--space-4` 16 · `--space-5` 24 · `--space-6` 32 · `--space-7` 48 |
-| Rayons | `--radius-sm` 6 (champs, puces) · `--radius-md` 10 (boutons, tuiles) · `--radius-lg` 16 (cartes, feuilles) · `--radius-full` |
+| Rayons | `--radius-xs` 2 (pastilles, clés de légende, barres fines ; #734, proposé) · `--radius-sm` 6 (champs, puces) · `--radius-md` 10 (boutons, tuiles) · `--radius-lg` 16 (cartes, feuilles) · `--radius-full` |
 | Élévation | `--shadow-1` (cartes, clair seulement) · `--shadow-3` (menus, feuilles) ; en sombre, une bordure remplace l'ombre |
 | Cibles | `--target-min` 44 px (tous les contrôles tactiles) |
 | Mouvement | `--ease-out` (Open Props `--ease-out-3`), durées 120 / 200 ms ; **nul** sous `prefers-reduced-motion` |
