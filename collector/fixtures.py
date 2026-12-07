@@ -532,12 +532,14 @@ def electromenager_commente(f: Fixture) -> None:
     outdoor temperatures of the season), written by the collector's own path (collector/meross.py: plug keys hashed,
     `finished`, `keep`), and « Électroménager commenté » of the last month written by the collector's
     path too (facts of collector/appliances.py, text made of their numbers, demo.appliance_note).
-    Names, uuids and values are fictitious."""
+    Names, uuids and values are fictitious. The demo's own Meross plugs (#703, demo.py `_meross`) are
+    taken out first: these three are the only ones."""
     from . import meross
     from .appliances import meta_flag
     from .demo import appliance_note
 
     _without_shelly(f)
+    _without_meross(f)
     today = f.today
     keys = meross.plug_keys(f.store)
     counts = meross.Counts()
