@@ -300,7 +300,7 @@ function contractSection() {
         : alertHtml('info', `${info.source === 'default' ? 'Aucun contrat saisi : 9 kVA, heures pleines / creuses par défaut.' : 'Ce contrat est enregistré sur cet appareil seulement.'} Les autres appareils ne le connaissent pas.`);
   return `<section class="card" id="contract-share">
     <div class="card-head"><h2>Contrat partagé</h2>${scopeTag('foyer')}</div>
-    <p class="hint muted">Le contrat (dates de changement, offre, puissance souscrite) sert au calcul des coûts. Partagé, il est enregistré
+    <p class="hint muted">Le contrat (dates de changement, offre avec ou sans heures creuses, puissance souscrite en kVA) sert au calcul des coûts. Partagé, il est enregistré
       dans le <strong>secret</strong> GitHub <code>CONTRACT_JSON</code>, scellé dans ce navigateur (personne ne peut le relire, pas même cette appli), puis recopié chiffré par la collecte :
       tous les appareils affichent alors le même coût. Il n'apparaît jamais dans les journaux publics.</p>
     ${state}
