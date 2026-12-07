@@ -1,12 +1,12 @@
 /* #469: Historique › Flambées du poêle (lazy chunk, views/fires.ts). */
 .fires-month {
-  margin: 16px 0 8px;
+  margin: var(--space-4) 0 var(--space-2);
   font-size: var(--font-md);
 }
 .fires-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: var(--space-1);
   max-width: 420px;
 }
 .fires-wd {
@@ -17,7 +17,7 @@
 .fires-day {
   display: inline-block;
   min-width: 1.6em;
-  padding: 4px 0;
+  padding: var(--space-1) 0;
   border-radius: var(--radius-sm);
   text-align: center;
   font-size: var(--font-sm);
@@ -38,29 +38,29 @@
   border: 1px dashed var(--border);
 }
 .fires-legend .fires-day {
-  margin: 0 4px 0 8px;
+  margin: 0 var(--space-1) 0 var(--space-2);
 }
 .fires-legend .fires-day:first-child {
   margin-left: 0;
 }
 .fires-list {
   list-style: none;
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .fires-list .s {
   color: var(--text-muted);
 }
 .fires-ask {
-  margin: 12px 0;
-  padding: 12px;
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
 }
 .fires-ask p {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
 .fires-ask .btn[aria-pressed='true'] {
   background: var(--accent-soft);

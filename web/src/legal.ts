@@ -98,7 +98,7 @@ export const SERVICES: LegalService[] = [
   },
   {
     name: 'Anthropic (analyse IA, facultative)',
-    frame: 'API payante, clé du foyer ; seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), les pièces, capteurs et prises sous pseudonyme (« Pièce A », « Capteur B », « prise 1 »), jamais leurs noms.',
+    frame: 'API payante, clé du foyer ; seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom), les pièces, capteurs et prises sous pseudonyme (« Pièce A », « Capteur B », « prise 1 »), jamais leurs noms.',
     terms: 'Conditions commerciales d\'Anthropic, acceptées à la création de la clé ; non relues en détail pour cette page.',
     url: 'https://www.anthropic.com/legal/commercial-terms',
     read: '2026-11-09',
@@ -120,12 +120,12 @@ export function legalHtml(today = localDay()): string {
   return `${alertHtml('info', "<strong>Ceci n'est pas un avis juridique.</strong> Résumé de ce que le projet a lu des conditions des services qu'il appelle, à la date indiquée.")}
     <p class="hint">Cadre : un <strong>usage domestique</strong> de vos propres données (radiateurs, station, compteur), chiffrées, dans votre propre dépôt ; rien n'est vendu ni partagé.
       Le RGPD exempte en principe l'usage strictement personnel ou domestique (article 2.2.c, à vérifier si l'usage change). Pour les membres du foyer : vue foyer (chambres regroupées), verrouillage automatique. Station : la pression est gardée par jour ; le <strong>bruit</strong> du séjour, qui trahit l'occupation, n'est lu qu'avec l'accord du foyer (variable <code>STATION_NOISE</code>), et seulement en heures bruyantes par jour, jamais l'heure, jamais envoyé à l'IA.</p>
-    <ul class="legal-list" style="list-style:none;padding:0;margin:12px 0">${SERVICES.map(
-      (s) => `<li style="padding:10px 0;border-top:1px solid var(--border)">
+    <ul class="legal-list" style="list-style:none;padding:0;margin:var(--space-3) 0">${SERVICES.map(
+      (s) => `<li style="padding:var(--space-2) 0;border-top:1px solid var(--border)">
         <h3 style="font-size:var(--font-md)">${esc(s.name)}</h3>
-        <p class="hint muted" style="margin:2px 0">${esc(s.frame)}</p>
-        <p style="margin:4px 0">${esc(s.terms)} <a href="${esc(s.url)}" target="_blank" rel="noopener">Source</a></p>
-        <p class="hint" style="margin:2px 0">Lu le ${fmt(s.read)}${stale(s.read, today) ? ' <strong class="ko-red">à relire</strong>' : ''} · risque d'arrêt <strong${s.risk === 'élevé' ? ' class="ko-red"' : ''}>${s.risk}</strong></p></li>`,
+        <p class="hint muted" style="margin:0">${esc(s.frame)}</p>
+        <p style="margin:var(--space-1) 0">${esc(s.terms)} <a href="${esc(s.url)}" target="_blank" rel="noopener">Source</a></p>
+        <p class="hint" style="margin:0">Lu le ${fmt(s.read)}${stale(s.read, today) ? ' <strong class="ko-red">à relire</strong>' : ''} · risque d'arrêt <strong${s.risk === 'élevé' ? ' class="ko-red"' : ''}>${s.risk}</strong></p></li>`,
     ).join('')}</ul>
     <p class="hint muted">Si l'accès Intuis est coupé, l'historique déjà collecté reste dans le dépôt et dans vos sauvegardes chiffrées (Outils → Exporter mes données, ou ⚙ Sécurité). Accord Enedis révocable depuis l'espace Enedis, « partage des données avec des tiers ».
       Détails, RGPD, licences : <a href="${docUrl}" target="_blank" rel="noopener">docs/juridique.md</a> (revue du ${fmt(LEGAL_REVIEW)}).</p>`;

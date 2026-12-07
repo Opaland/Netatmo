@@ -31,6 +31,7 @@ import httpx
 
 from . import redact
 from .api import IntuisClient
+from .appliances import meta_flag as appliance_note_flag
 from .budget import METER, CallCapReached, caps_from_env
 from .claude_budget import LEDGER, IABlocked, write_alert_file
 from .cold import cold_alerts, cold_config, write_cold_file
@@ -423,7 +424,8 @@ def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
 
 def _ia(store: Store, key: str, sources: Sources, client=None, day: str | None = None) -> str:
     """#716: the AI step of the night (analysis of the month when due, #720 the explanation of `day`,
-    the home's day before, when it is unusual; else a free check of the key). Never fatal. A key
+    the home's day before, when it is unusual, #721 the appliances of the month when due; else a free
+    check of the key). Never fatal. A key
     refused by Anthropic (401, 403, no credit) opens the renewal alert; a transient failure (429, 5xx,
     network) does not. Returns the row of the job summary (no value)."""
     from .claude import key_refused
@@ -521,6 +523,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         day = yesterday(datetime.now(ZoneInfo(home.timezone)).date())  # #720: the day #725 judges
         rs_rows.append(_ia(store, os.environ["ANTHROPIC_API_KEY"], sources, day=day))
     extra.update(day_note_flag(store))  # #720: the app reads daynotes.enc.json only when it has texts
+    extra.update(appliance_note_flag(store))  # #721: electromenager.enc.json, read only when it has a text
     if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
         extra["ia_budget"] = LEDGER.snapshot()  # #729: encrypted meta only; the log and the issue get counts
     write_alert_file(LEDGER.alert_lines())

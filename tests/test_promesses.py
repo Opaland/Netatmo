@@ -2,7 +2,8 @@
 reading. What the app says is sent to the AI (web/src/legal.ts, views/settings.ts,
 views/insight.ts, README, docs/juridique.md): the month's totals and at most five unusual days,
 rooms, sensors and (#717) plugs under a pseudonym, never their names; and (#720) the night after an
-unusual day, the facts of that day, at most MAX_DAY_NOTES a month, never a date nor an hour."""
+unusual day, the facts of that day, at most MAX_DAY_NOTES a month, never a date nor an hour; and (#721)
+once a month, the figures of the appliances, each under its pseudonym and its generic type."""
 
 import json
 import re
@@ -110,6 +111,30 @@ def test_the_day_explained_sends_one_day_of_facts_under_pseudonyms(sent):
     assert len(facts.get("prises", [])) <= len(plug_series(store))  # one value per plug, never a series
 
 
+def test_the_appliances_send_monthly_figures_under_pseudonyms_and_types(sent):
+    """#721: what leaves for « Électroménager commenté » on the demo: no name, no id, no ISO date, one row
+    per recognised appliance (never a series), the generic type in place of the name."""
+    from claude_factice import FauxClaude, reponse
+
+    from collector import appliances
+
+    store, _blob, _facts = sent
+    client = FauxClaude([reponse("Rien.")])
+    assert appliances.generate(store, today=TODAY, client=client, force=True)
+    blob = "".join(json.dumps(c["messages"], ensure_ascii=False) + c["system"] for c in client.created)
+    names = [r["name"] for r in store.meta["rooms"]] + [p["name"] for p in store.doc("shelly")["plugs"].values()]
+    for name in names + [store.meta["home"]["name"]]:
+        assert not re.search(rf"\b{re.escape(name)}\b", blob), "un nom part chez l'IA"
+    assert not re.search(r"\d{4}-\d{2}-\d{2}|T\d{2}:", blob), "une date ou une heure part chez l'IA"
+    facts = store.doc(appliances.APPLIANCE_NOTE.document)["facts"]
+    rows = facts["appareils_a_cycles"] + facts["froid"]
+    assert {r["type"] for r in rows} <= {appliances.WASHER, appliances.DRYER, appliances.COLD}
+    assert all(re.fullmatch(r"prise \d+", r["appareil"]) for r in rows)
+    assert len(rows) <= len(plug_series(store))  # one row per plug, never a series
+
+
+APPLIANCES = "une fois par mois, les chiffres de l'électroménager"
+
 # Every surface that says what leaves for the AI says the same thing, with the collector's number.
 SURFACES = {
     "web/src/legal.ts": "Anthropic (analyse IA",
@@ -126,10 +151,13 @@ SURFACES = {
 def test_every_surface_promises_what_the_collector_sends(path):
     text = (ROOT / path).read_text(encoding="utf-8")
     i = text.index(SURFACES[path])
-    near = " ".join(text[i : i + 700].split())  # the sentence about the AI, wrapped lines joined
+    # the sentence about the AI, wrapped lines joined (#721 made the README's 60 characters longer)
+    near = " ".join(text[i : i + 800].split())
     assert f"au plus {WORDS[MAX_UNUSUAL_DAYS]} jours inhabituels" in near, f"{path} : limite des jours envoyés non dite"
     day = f"la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus {WORDS[MAX_DAY_NOTES]} par mois)"
     assert day in near, f"{path} : l'explication d'un jour inhabituel (#720) n'est pas dite"
+    appliances = near.replace("\\'", "'")  # the TypeScript sources escape the apostrophe
+    assert APPLIANCES in appliances, f"{path} : l'électroménager commenté (#721) n'est pas dit"
     assert "pseudonyme" in near, f"{path} : les pseudonymes ne sont pas dits"
     for wrong in ("seuls des totaux mensuels", "seuls des agrégats mensuels", "et les noms des pièces"):
         assert wrong not in near, f"{path} : « {wrong} » promet autre chose que ce qui est envoyé"

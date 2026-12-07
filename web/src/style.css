@@ -51,7 +51,7 @@ select {
      sideways (⚙ Mon logement, 225 px at 360 px and text 200 %): the box clips it */
   overflow: hidden;
   appearance: none;
-  padding: 0 30px 0 var(--space-3);
+  padding: 0 calc(var(--space-5) + var(--space-1)) 0 var(--space-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-full);
   background: var(--surface-card)
@@ -174,7 +174,7 @@ html {
 .badge {
   font-size: var(--font-xs);
   font-weight: 600;
-  padding: 2px var(--space-2);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent-text);
@@ -257,7 +257,7 @@ button.icon-btn {
   display: flex;
   flex-wrap: wrap;
   container-type: inline-size;
-  padding: var(--space-1) 2px calc(var(--space-1) + env(safe-area-inset-bottom));
+  padding: var(--space-1) 0 calc(var(--space-1) + env(safe-area-inset-bottom));
   background: var(--surface-card);
   border-top: 1px solid var(--border);
 }
@@ -267,10 +267,10 @@ button.icon-btn {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 0;
   min-width: 44px;
   min-height: 56px;
-  padding: 6px 2px;
+  padding: var(--space-1) 0;
   color: var(--text-muted);
   font-size: var(--font-xs);
   text-decoration: none;
@@ -299,8 +299,8 @@ button.icon-btn {
     flex-direction: row;
     max-width: 100%;
     min-height: var(--target-min);
-    padding: 2px var(--space-2);
-    gap: 6px;
+    padding: 0 var(--space-2);
+    gap: var(--space-1);
   }
   .tabs a span {
     font-size: var(--font-xs);
@@ -308,7 +308,7 @@ button.icon-btn {
     hyphens: manual;
   }
   .tabs a[aria-current='page'] .icon {
-    padding: 2px 6px;
+    padding: 0 var(--space-1);
   }
 }
 .tabs .icon {
@@ -327,7 +327,7 @@ button.icon-btn {
 .tabs a[aria-current='page'] .icon {
   background: var(--accent-soft);
   border-radius: var(--radius-full);
-  padding: 2px 14px;
+  padding: 0 var(--space-3);
   box-sizing: content-box;
 }
 @media (min-width: 760px) {
@@ -346,8 +346,8 @@ button.icon-btn {
     flex-direction: row;
     min-height: var(--target-min);
     font-size: var(--font-sm);
-    padding: 6px var(--space-3);
-    gap: 6px;
+    padding: var(--space-1) var(--space-3);
+    gap: var(--space-1);
   }
   .tabs a span {
     font-size: var(--font-sm);
@@ -503,9 +503,9 @@ button.icon-btn {
 .seg {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 0;
   max-width: 100%;
-  padding: 3px;
+  padding: var(--space-1);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
 }
@@ -565,7 +565,7 @@ button.icon-btn {
   min-height: var(--target-min);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .rooms-picker summary::-webkit-details-marker {
   display: none;
@@ -581,7 +581,7 @@ button.icon-btn {
   width: min(300px, calc(100vw - 32px));
   max-height: 60vh;
   overflow: auto;
-  padding: 10px;
+  padding: var(--space-2);
   background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -591,7 +591,7 @@ button.icon-btn {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1);
 }
 .rooms-actions .btn {
   flex: 1;
@@ -600,8 +600,8 @@ button.icon-btn {
   display: inline-block;
   width: 12px;
   height: 12px;
-  border-radius: 3px;
-  margin-right: 6px;
+  border-radius: var(--radius-xs);
+  margin-right: var(--space-1);
   vertical-align: baseline;
   flex: none;
 }
@@ -669,7 +669,7 @@ button.icon-btn {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
-    gap: 2px var(--space-3);
+    gap: 0 var(--space-3);
     padding: var(--space-3);
   }
   body:not(.is-report) .kpis .kpi > :is(h2, h3) {
@@ -735,7 +735,7 @@ button.icon-btn {
   text-transform: uppercase;
 }
 .kpi-value {
-  margin: var(--space-1) 0 2px;
+  margin: var(--space-1) 0 0;
   font-size: var(--font-kpi);
   font-weight: 600;
   line-height: 1.2;
@@ -936,7 +936,7 @@ details.fold[open] > summary {
   min-width: 0;
   height: 1.6em;
   background: var(--surface-sunken);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 .frise-mark {
@@ -949,7 +949,7 @@ details.fold[open] > summary {
   justify-content: center;
   font-size: var(--font-sm);
   line-height: 1;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--state-warn-soft);
   overflow: hidden;
 }
@@ -1044,7 +1044,7 @@ details.fold[open] > summary {
 .tag {
   font-size: var(--font-xs);
   font-weight: 600;
-  padding: 2px var(--space-2);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-full);
   background: var(--surface-sunken);
   color: var(--text-muted);
@@ -1074,7 +1074,7 @@ details.fold[open] > summary {
 }
 .share {
   display: flex;
-  gap: 2px;
+  gap: 0;
   height: 12px;
   border-radius: var(--radius-full);
   overflow: hidden;
@@ -1084,7 +1084,7 @@ details.fold[open] > summary {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
-  margin: 6px 0 var(--space-1);
+  margin: var(--space-1) 0 var(--space-1);
   font-size: var(--font-sm);
   color: var(--text-muted);
 }
@@ -1097,8 +1097,8 @@ details.fold[open] > summary {
   display: inline-block;
   width: 12px;
   height: 12px;
-  border-radius: 3px;
-  margin-right: 6px;
+  border-radius: var(--radius-xs);
+  margin-right: var(--space-1);
   flex: none;
 }
 .legend i.hatch {
@@ -1179,7 +1179,7 @@ table {
 }
 th,
 td {
-  padding: var(--space-2) 10px;
+  padding: var(--space-2);
   border-bottom: 1px solid var(--grid);
   text-align: left;
   white-space: nowrap;
@@ -1296,18 +1296,18 @@ th {
 /* ---------------------------------------------------------------- tooltip */
 .tt-title {
   font-weight: 600;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 .tt-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   line-height: 1.6;
 }
 .tt-key {
   width: 12px;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 .tt-name {
   color: var(--text-muted);
@@ -1320,8 +1320,8 @@ th {
 }
 .tt-total {
   border-top: 1px solid var(--border);
-  margin-top: 4px;
-  padding-top: 4px;
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
 }
 
 /* ---------------------------------------------------------------- lock */
@@ -1335,7 +1335,7 @@ th {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  padding: 24px 0;
+  padding: var(--space-5) 0;
 }
 .lock-card {
   width: 100%;
@@ -1344,8 +1344,8 @@ th {
   text-align: center;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  padding: 28px 20px;
+  gap: var(--space-3);
+  padding: calc(var(--space-5) + var(--space-1)) calc(var(--space-4) + var(--space-1));
   background: var(--surface-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1365,7 +1365,7 @@ th {
 .lock form {
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* #740: the field's own width (20 characters) sets no floor */
-  gap: 8px;
+  gap: var(--space-2);
   text-align: left;
 }
 .lock label {
@@ -1454,7 +1454,7 @@ th {
 }
 .empty {
   text-align: center;
-  padding: 40px 0;
+  padding: calc(var(--space-6) + var(--space-2)) 0;
   color: var(--text-muted);
 }
 
@@ -1514,19 +1514,19 @@ th {
 fieldset.prices {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 8px 10px 10px;
+  padding: var(--space-2);
   margin: 0;
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .primary.small {
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   font-size: var(--font-sm);
 }
 .insight .md h3,
 .insight .md h4,
 .insight .md h5 {
-  margin: 14px 0 6px;
+  margin: var(--space-3) 0 var(--space-1);
   font-size: var(--font-md);
 }
 .insight .md p,
@@ -1549,19 +1549,27 @@ fieldset.prices {
   margin: 0;
   font-size: var(--font-md);
 }
+/* #721: « Électroménager commenté », the figures the collector computed under the AI's text */
+.appl-note-sub {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--font-md);
+}
+.appl-note-figures {
+  margin-bottom: var(--space-2);
+}
 .report-title {
   font-size: var(--font-xl);
-  margin: 8px 0 14px;
+  margin: var(--space-2) 0 var(--space-3);
 }
 .report h3 {
-  margin: 18px 0 6px;
+  margin: var(--space-4) 0 var(--space-1);
   font-size: var(--font-md);
 }
 .facts {
   margin: 0;
-  padding-left: 20px;
+  padding-left: calc(var(--space-4) + var(--space-1));
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: var(--font-md);
 }
 /* S-5.8 / S-5.9: vote on the AI analysis, canned questions */
@@ -1569,16 +1577,16 @@ fieldset.prices {
 .question-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  margin: 8px 0;
+  margin: var(--space-2) 0;
 }
 .question-list button {
   text-align: left;
   white-space: normal;
 }
 .question-answer {
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 @media print {
   .top,
@@ -1608,14 +1616,14 @@ fieldset.prices {
   }
 }
 .sub-title {
-  margin: 18px 0 4px;
+  margin: var(--space-4) 0 var(--space-1);
   font-size: var(--font-md);
 }
 
 .facts-json {
   max-height: 320px;
   overflow: auto;
-  padding: 10px;
+  padding: var(--space-2);
   border-radius: var(--radius-md);
   background: var(--surface-page);
   font-size: var(--font-xs);
@@ -1625,12 +1633,12 @@ fieldset.prices {
 .contract-row {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 4px;
-  padding: 6px 0;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
   border-bottom: 1px solid var(--grid);
 }
 .contract-row input {
-  padding: 6px 8px;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-card);
@@ -1668,13 +1676,13 @@ fieldset.prices label:not(.radio) {
 .status-list {
   list-style: none;
   padding: 0;
-  margin: 8px 0;
+  margin: var(--space-2) 0;
   display: grid;
   /* #353 (smoke test on real data): a failed source shows the collector's message, which can
      hold a word without a space (an exception name, « body.home.rooms[].therm_setpoint… »):
      the column no longer grows to that word and the word breaks (360 px, text at 200 %). */
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: var(--space-1);
   overflow-wrap: anywhere;
 }
 /* #40: the first-launch assistant (⚙ Sources de données, lock screen without data) */
@@ -1705,10 +1713,10 @@ fieldset.prices label:not(.radio) {
 fieldset.secrets {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 10px 12px 12px;
-  margin: 12px 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  margin: var(--space-3) 0;
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 /* #353 (smoke test on real data, shown only to a real account): the help of a group names hosts
@@ -1725,7 +1733,7 @@ details.secrets-fold {
 }
 details.secrets-fold:last-of-type {
   border-bottom: 1px solid var(--border);
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 details.secrets-fold > summary {
   align-items: center;
@@ -1738,7 +1746,7 @@ details.secrets-fold > summary {
 }
 details.secrets-fold > fieldset.secrets {
   border: 0;
-  padding: 0 0 12px;
+  padding: 0 0 var(--space-3);
   margin: 0;
 }
 .card-head.setup-line {
@@ -1746,18 +1754,18 @@ details.secrets-fold > fieldset.secrets {
 }
 fieldset.secrets legend {
   font-weight: 600;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
 }
 fieldset.secrets label,
 .inline-form label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   font-size: var(--font-sm);
   color: var(--text-muted);
 }
 fieldset.secrets input,
 .inline-form input {
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-card);
@@ -1766,11 +1774,11 @@ fieldset.secrets input,
 }
 .inline-form {
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
 }
 /* #249: a lazy card that could not be shown says so (offline) or shows its error */
 .lazy-failed .link {
-  margin-left: 4px;
+  margin-left: var(--space-1);
 }
 .lazy-error {
   color: var(--state-bad);
@@ -1790,10 +1798,10 @@ fieldset.secrets input,
 }
 /* #744: a term alone in a legend item is not a word of a sentence: at least 24 px high (WCAG
    2.5.8), the padding widening what can be touched and the negative margin keeping the line where
-   it was (21 px in --font-sm). */
+   it was (21 px in --font-sm; #734: one step of the grid, 29 px, was 2 px and 25 px). */
 .legend .term {
-  padding-block: 2px;
-  margin-block: -2px;
+  padding-block: var(--space-1);
+  margin-block: calc(-1 * var(--space-1));
 }
 .term[aria-expanded='true'] {
   text-decoration-style: solid;
@@ -1802,24 +1810,24 @@ fieldset.secrets input,
   font-style: italic;
 }
 .glossary {
-  margin: 0 0 12px;
-  padding: 14px 16px;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
 }
 .glossary ul {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
 }
 /* #748: ⚙ Aide et lexique, every term with its definition */
 .lexicon {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .lexicon dt {
   font-weight: 600;
@@ -1828,7 +1836,7 @@ fieldset.secrets input,
   font-style: normal;
 }
 .lexicon dd {
-  margin: 2px 0 0;
+  margin: 0;
 }
 .glossary .term {
   min-height: 44px;
@@ -1864,8 +1872,8 @@ fieldset.secrets input,
 
 /* ---------------------------------------------------------------- offline (S-7.12) */
 .offline {
-  margin: 0 0 12px;
-  padding: 10px 14px;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   border: 1px solid var(--state-warn);
   background: var(--state-warn-soft);
@@ -1950,9 +1958,9 @@ fieldset.secrets input,
 }
 
 .skeleton {
-  padding-top: 20px;
+  padding-top: calc(var(--space-4) + var(--space-1));
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .sk {
   border-radius: var(--radius-lg);
@@ -1977,7 +1985,7 @@ fieldset.secrets input,
 .badge-suspect {
   font-size: var(--font-xs);
   font-weight: 600;
-  padding: 1px 6px;
+  padding: 0 var(--space-1);
   border-radius: var(--radius-sm);
   border: 1px dashed var(--text-muted);
   color: var(--text-muted);
@@ -1988,13 +1996,13 @@ fieldset.secrets input,
 .money-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  margin: 10px 0 4px;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 var(--space-1);
   font-size: var(--font-sm);
   color: var(--text-muted);
 }
 .money-field input {
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-page);
@@ -2003,35 +2011,35 @@ fieldset.secrets input,
   box-sizing: border-box;
 }
 .money-h {
-  margin-top: 16px;
+  margin-top: var(--space-4);
   font-size: var(--font-md);
 }
 .days-pick {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 6px 0;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-1) 0;
 }
 .absence-add {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: end;
 }
 .absence-list {
   list-style: none;
-  margin: 8px 0 12px;
+  margin: var(--space-2) 0 var(--space-3);
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .absence-list li {
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
 .absence-list .hint {
-  margin: 4px 0;
+  margin: var(--space-1) 0;
 }
 .absence-list .link {
   color: var(--accent-text);
@@ -2053,7 +2061,7 @@ code.hash {
 .badge-warn {
   font-size: var(--font-xs);
   font-weight: 600;
-  padding: 1px 8px;
+  padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   border: 1px solid currentColor;
   white-space: nowrap;
@@ -2079,13 +2087,13 @@ code.hash {
 .works-surfaces {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 10em), 1fr));
-  gap: 0 12px;
+  gap: 0 var(--space-3);
 }
 .research-dialog {
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   box-sizing: border-box;
-  padding: 20px;
+  padding: calc(var(--space-4) + var(--space-1));
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-card);
@@ -2144,7 +2152,7 @@ code.hash {
   width: 40px;
   height: 4px;
   margin: 0 auto var(--space-3);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--border-strong);
 }
 .sheet-choice {
@@ -2175,7 +2183,7 @@ code.hash {
 }
 .research-form {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .research-form h2 {
   margin: 0;
@@ -2183,12 +2191,12 @@ code.hash {
 .research-format {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 6px 12px;
+  padding: var(--space-1) var(--space-3);
 }
 .research-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 /* ---------------------------------------------------------------- S-12.3 invitation */
@@ -2201,16 +2209,16 @@ code.hash {
   color: var(--text-muted);
 }
 .install-steps {
-  margin: 6px 0 0;
+  margin: var(--space-1) 0 0;
   padding-left: 1.1em;
 }
 .install-steps li + li {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .invite {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: var(--space-4);
   align-items: flex-start;
 }
 .invite > div {
@@ -2231,7 +2239,7 @@ code.hash {
   padding-left: 1.3em;
 }
 .invite-steps li + li {
-  margin-top: 6px;
+  margin-top: var(--space-1);
 }
 
 /* ================================================================ components (#310) */
@@ -2268,7 +2276,7 @@ code.hash {
   width: 3px;
   margin-left: -1px;
   background: var(--text);
-  border-radius: 1px;
+  border-radius: var(--radius-xs);
 }
 .gauge .scale {
   display: flex;
@@ -2283,7 +2291,7 @@ code.hash {
 .share-bar {
   display: block;
   height: 6px;
-  margin-top: 6px;
+  margin-top: var(--space-1);
   border-radius: var(--radius-full);
   background: var(--surface-sunken);
   overflow: hidden;
@@ -2570,7 +2578,7 @@ code.hash {
   margin: 0;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px var(--space-3);
+  gap: 0 var(--space-3);
   font-size: var(--font-sm);
 }
 .now dt {
@@ -2604,12 +2612,12 @@ code.hash {
 }
 .sched .comfort {
   inset-block: 6px !important;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--usage-heating);
 }
 .sched .eco {
   inset-block: 10px !important;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--usage-other);
 }
 .sched .now-line {
@@ -2784,7 +2792,7 @@ code.hash {
   top: 0;
   bottom: 0;
   min-width: 1px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .cascade-track i.up {
   background: var(--state-bad);
@@ -2820,7 +2828,7 @@ code.hash {
   width: 0.75em;
   height: 0.75em;
   margin-right: var(--space-1);
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 .hbar-row {
   display: grid;
@@ -2852,7 +2860,7 @@ code.hash {
   top: 0;
   bottom: 0;
   min-width: 1px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .hbar-track i.alt {
   top: 3px;

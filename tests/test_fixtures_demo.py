@@ -113,3 +113,18 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert meta["jour-explique-hier"]["has_day_notes"] is True and len(notes) == 2
     assert notes[yesterday]["markdown"].startswith("Le chauffage a pris") and "Salon" in notes[yesterday]["markdown"]
     assert notes[yesterday]["facts"]["chauffage"]["ecart_kwh"] > 10 and "Pièce A" not in notes[yesterday]["markdown"]
+    # #721: the household's case (Meross alone) with typed appliances, commented for the last month by
+    # the collector's own path; only this fixture has the note
+    note = store("electromenager-commente").doc("electromenager")
+    assert (
+        meta["electromenager-commente"]["has_appliance_note"] is True
+        and "has_shelly" not in meta["electromenager-commente"]
+    )
+    assert not any(m.get("has_appliance_note") for n, m in meta.items() if n != "electromenager-commente")
+    last = (today.replace(day=1) - timedelta(days=1)).isoformat()
+    assert note["period"] == last[:7] and note["verified"] is True and "Lave-linge a tourné" in note["markdown"]
+    washer, dryer = note["facts"]["appareils_a_cycles"]
+    assert washer["type"] == "lave-linge" and washer["jours_de_fonctionnement"] >= 8 and washer["jours_mesures"] > 20
+    assert dryer["type"] == "sèche-linge" and dryer["kwh_par_jour_de_fonctionnement"] == 2.6
+    (fridge,) = note["facts"]["froid"]
+    assert fridge["evolution_pct"] >= 15 and "prise 3" not in note["markdown"]

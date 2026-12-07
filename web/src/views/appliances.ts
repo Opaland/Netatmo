@@ -11,7 +11,8 @@ import { datasetDoc, ds } from '../app';
 import { type Appliances, appliances, plugsFrom } from '../breakdown';
 import { barChart, cssVar } from '../charts';
 import { countedNote, list } from '../components';
-import { type Dataset, loadMeross } from '../data';
+import { applianceNoteHtml } from '../appliance-note';
+import { type Dataset, loadApplianceNote, loadMeross } from '../data';
 import { coverage, coveredText, periodShort } from '../meter';
 import { INCOMPLETE, missingText, shortDate } from '../periods';
 import type { HomeRange } from '../home';
@@ -19,6 +20,8 @@ import { html } from '../trusted';
 import { avgPrice, esc, fmtEur, fmtKwh, table, tableToggle } from '../ui';
 
 const doc = datasetDoc((d: Dataset) => loadMeross(d));
+// #721: the comment of the last month by the AI (electromenager.enc.json), only with the meta's flag
+const noteDoc = datasetDoc((d: Dataset) => loadApplianceNote(d));
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const gran = (r: HomeRange): 'day' | 'month' => (r.period === 'month' ? 'day' : 'month');
 const SETTINGS_LINK = '<a class="link" href="#parametres-sources">⚙ Sources de données</a>';
@@ -78,7 +81,8 @@ export function renderAppliances(zone: HTMLElement, r: HomeRange) {
           ? 'Prises Meross indisponibles : le fichier n’a pas pu être lu.'
           : 'Prises Meross : disponibles au prochain accès réseau.'
         : 'Aucune prise Meross dans les données : cette page additionne les appareils branchés sur des prises Meross, une fois relevés par la collecte.';
-    zone.innerHTML = html(`<section class="card" id="appl-card" aria-labelledby="appl-title">${head}<p class="hint muted">${esc(why)}</p></section>`);
+    zone.innerHTML = html(`<section class="card" id="appl-card" aria-labelledby="appl-title">${head}<p class="hint muted">${esc(why)}</p></section>${noteZone()}`);
+    mountNote();
     return;
   }
   const { a, measured } = f;
@@ -101,8 +105,26 @@ export function renderAppliances(zone: HTMLElement, r: HomeRange) {
     ${countedNote(
       `les prises Meross, un relevé par jour terminé et par prise${cov ? `, ${esc(coveredText(cov))}` : ''} ; un jour sans relevé n’est compté ni à zéro ni estimé. Ces kWh font déjà partie des autres usages du compteur : ils ne s’y ajoutent pas.`,
     )}
-  </section>`);
+  </section>${noteZone()}`);
   if (cov) drawChart(a, r, price);
+  mountNote();
+}
+
+/** #721: where « Électroménager commenté » goes, under the usage; nothing without the meta's flag. */
+function noteZone(): string {
+  return ds!.meta.has_appliance_note ? '<div id="appl-note-zone"></div>' : '';
+}
+
+/** Fill the zone once the note is read; a failed read says so (A2), the usage above stays. */
+function mountNote() {
+  const zone = document.getElementById('appl-note-zone');
+  if (!zone) return;
+  const note = noteDoc.get(ds, () => zone.isConnected && mountNote());
+  if (note) zone.innerHTML = html(applianceNoteHtml(note));
+  else if (noteDoc.status(ds) === 'failed')
+    zone.innerHTML = html(
+      `<p class="hint muted" id="appl-note-failed">${esc(navigator.onLine ? 'Électroménager commenté : le commentaire n’a pas pu être lu.' : 'Électroménager commenté : disponible au prochain accès réseau.')}</p>`,
+    );
 }
 
 function partsList(a: Appliances): string {

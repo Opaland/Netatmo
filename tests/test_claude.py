@@ -125,10 +125,31 @@ def _scenario_jour_inhabituel(path: Path, demo_dir: Path) -> tuple[Store, dict, 
     return store, claude.stored(store, daynote.DAY_NOTE, DEMO_UNUSUAL_DAY), client
 
 
+def _scenario_electromenager(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
+    from collector import appliances
+
+    facts = appliances.appliance_facts(Store(demo_dir, "demo"), DEMO_MONTH)
+    assert facts and facts["appareils_a_cycles"] and facts["froid"]  # #721: the demo's washer and fridges
+    washer, fridge = facts["appareils_a_cycles"][0], facts["froid"][0]
+    text = (
+        f"{MARK} : {washer['appareil']} a tourné {washer['jours_de_fonctionnement']} jours, "
+        f"environ {washer['cout_estime_eur']} € ; {fridge['appareil']} à "
+        f"{fridge['kwh_par_jour_30_derniers_jours']} kWh par jour."
+    )
+    client = _client(text)
+    store = _copy(demo_dir, path)
+    assert appliances.generate(store, today=TODAY, client=client)
+    return store, claude.stored(store, appliances.APPLIANCE_NOTE), client
+
+
 # One scenario per declared function: how to run it on the demo with the fake client, the text of the
 # answer made of numbers of its own facts (and MARK). Returns the store, what was stored, the client. A
 # new function without its scenario fails `test_every_declared_function_has_its_contract_scenario`.
-SCENARIOS = {"analyse": _scenario_analyse, "jour-inhabituel": _scenario_jour_inhabituel}
+SCENARIOS = {
+    "analyse": _scenario_analyse,
+    "jour-inhabituel": _scenario_jour_inhabituel,
+    "electromenager": _scenario_electromenager,
+}
 
 
 def test_every_declared_function_has_its_contract_scenario():
