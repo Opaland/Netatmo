@@ -1,9 +1,11 @@
 """#721: the appliances commented once a month, written by Claude through the harness (collector/claude.py).
 
-The CODE computes every number, from the plugs the monthly analysis reads (`insights.plug_series`, the
-rule of #717: Shelly then Meross, a day without reading absent, never 0, D105–D109):
+The CODE computes every number, from the Meross plugs the monthly analysis reads (`insights.plug_series`,
+the rule of #717: a day without reading absent, never 0, D105–D109). Only the Meross plugs (#817 M1,
+`APPLIANCE_DOCS`): the app's « Électroménager » is theirs (D105 b, web/src/views/meter.ts shows it only
+with `has_meross`), so a home with Shelly plugs alone would pay for a comment it cannot see:
 
-- the washing machine and the dryer: days of operation (a Meross or Shelly plug gives ONE reading a
+- the washing machine and the dryer: days of operation (a Meross plug gives ONE reading a
   day, so a « cycle » here is a day of operation, `RUN_DAY_MIN_WH` at least, and the screen says so),
   kWh per day of operation, their estimated cost under the household's contract (S-12.1, each kWh at
   the « flat » price of its day, 16 h peak and 8 h off-peak, the rule of D124 and of the app's
@@ -68,6 +70,10 @@ COLD_MIN_REFERENCE_DAYS = 30
 # Send the generic type of the appliance (« lave-linge ») with its pseudonym: it makes the advice
 # relevant and is not personal (the issue's question; « prise 1 » alone otherwise).
 SEND_KIND = True
+# The plugs commented (#817 M1): the Meross ones only, the plugs of the app's « Électroménager » (D105 b,
+# shown only with `has_meross`). Piste laissée au propriétaire: show the card without `has_meross` and
+# comment the Shelly plugs too (add "shelly" here).
+APPLIANCE_DOCS = ("meross",)
 
 # The fixed words of the types (also `labels` of the function: a plug named « lave-linge » is not
 # found in them by the name check). Read on the plug's name, lower case without accents.
@@ -207,6 +213,8 @@ def appliance_facts(store: Store, month: str) -> dict | None:
     cycles: list[dict] = []
     cold: list[dict] = []
     for doc, key, plug in plug_series(store):
+        if doc not in APPLIANCE_DOCS:
+            continue
         kind = appliance_kind(str(plug.get("name") or ""))
         if kind is None:
             continue
@@ -229,6 +237,8 @@ def appliance_facts(store: Store, month: str) -> dict | None:
         facts["jour_de_fonctionnement"] = (
             f"un jour où la prise a mesuré au moins {kwh} kWh ; il peut compter plusieurs cycles"
         )
+        # the same threshold in Wh (#817 M2): a text saying « 100 Wh » quotes a number of the facts
+        facts["seuil_jour_de_fonctionnement_wh"] = round(RUN_DAY_MIN_WH)
         facts["appareils_a_cycles"] = cycles
         p = _price_at(contract, last) if contract else None
         if p:
@@ -243,6 +253,10 @@ def appliance_facts(store: Store, month: str) -> dict | None:
                 facts["prix_kwh_eur"] = round(p[1], 4)
     if cold:
         facts["seuil_derive_pct"] = COLD_DRIFT_PCT
+        # the two windows (#817 M2): « les 90 jours d'avant » quotes a number of the facts even when
+        # fewer days were measured (the 30 and 90 of the keys are not numbers for `unknown_numbers`)
+        facts["jours_recents"] = COLD_RECENT_DAYS
+        facts["jours_de_reference"] = COLD_REFERENCE_DAYS
         facts["ecart_de_temperature_admis"] = COLD_WARMER_MAX_C
         facts["froid"] = cold
     return facts
