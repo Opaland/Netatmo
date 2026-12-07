@@ -314,3 +314,15 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : « est-ce affiché ? » se demande aux boîtes peintes (`getClientRects()` d'un
   `Range` sur le texte, puis `document.elementFromPoint` en leur centre), jamais à `innerText` ni
   à `textContent`. Et le test se lance sur `main` avant le correctif : vert là, il ne prouve rien.
+
+### A29 · 07/12/2026 — Deux portes lancées en même temps partageaient un port et un journal
+
+- **Ce qui s'est passé** : pendant le passage de la routine du 07/12, la porte de la session
+  principale et celles de trois agents tournaient en parallèle dans le même conteneur. La
+  première porte est tombée à l'étape 26 : le port des e2e (4199 par défaut) était déjà pris par
+  le serveur d'un agent. Un agent a vu, lui, son journal `porte.log` réécrit par une autre
+  session qui écrivait au même chemin du dossier de travail. Aucun des deux échecs ne venait du
+  code.
+- **Conduite** : chaque porte lancée à côté d'une autre reçoit son propre `E2E_PORT` et son
+  propre fichier de journal, écrits dans le brief de l'agent ; une porte rouge sur un port pris
+  ou un journal mêlé se relance isolée avant d'être lue comme un défaut.
