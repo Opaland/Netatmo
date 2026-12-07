@@ -76,13 +76,14 @@ SEND_KIND = True
 APPLIANCE_DOCS = ("meross",)
 
 # The fixed words of the types (also `labels` of the function: a plug named « lave-linge » is not
-# found in them by the name check). Read on the plug's name, lower case without accents.
+# found in them by the name check). Read on the plug's name, lower case without accents, on whole words
+# (#817 B1: « Dishwasher » is not a washing machine, « Hair dryer » not a clothes dryer).
 WASHER = "lave-linge"
 DRYER = "sèche-linge"
 COLD = "réfrigérateur ou congélateur"
 KINDS = (
-    (WASHER, re.compile(r"lave[- ]?linge|machine a laver|washing machine|washer")),
-    (DRYER, re.compile(r"seche[- ]?linge|sechoir|dryer")),
+    (WASHER, re.compile(r"\b(?:lave[- ]?linge|machine a laver|washing machine|washer)\b")),
+    (DRYER, re.compile(r"\b(?:seche[- ]?linge|sechoir|(?<!hair )(?<!hair-)(?<!blow )dryer)\b")),
     (COLD, re.compile(r"frigo|refrigerateur|congelateur|fridge|freezer")),
 )
 CYCLE_KINDS = (WASHER, DRYER)
@@ -189,12 +190,14 @@ def _cold(store: Store, doc: str, key: str, last: str, weather: dict) -> dict | 
         row["tendance"] = "non jugée : trop peu de jours mesurés"
         return row
     mref = sum(ref.values()) / len(ref) / 1000
-    pct = round((m / mref - 1) * 100) if mref > 0 else None
     row["kwh_par_jour_90_jours_precedents"] = round(mref, 2)
-    if pct is not None:
-        row["evolution_pct"] = pct
+    if mref <= 0:  # #817 B2: no percentage of nothing, and the temperature is not what is missing
+        row["tendance"] = "non jugée : aucune consommation de référence"
+        return row
+    pct = round((m / mref - 1) * 100)
+    row["evolution_pct"] = pct
     t_recent, t_ref = _mean_outdoor(weather, a, last), _mean_outdoor(weather, ra, rb)
-    if t_recent is None or t_ref is None or pct is None:
+    if t_recent is None or t_ref is None:
         row["tendance"] = "non jugée : température extérieure inconnue"
         return row
     row["temperature_exterieure_30_derniers_jours"] = t_recent

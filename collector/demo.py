@@ -1313,9 +1313,13 @@ def appliance_note(store: Store, today: date) -> str | None:
         sentences.append(sentence + ".")
     for row in facts.get("froid", []):
         if row.get("derive_au_dela_du_seuil"):
+            # #817 B3: the days really measured and the outdoor margin admitted, numbers of the facts
+            ref, window = row["jours_mesures_90_jours_precedents"], facts["jours_de_reference"]
+            before = f"sur {ref} jours mesurés des {window} d'avant" if ref < window else f"les {window} jours d'avant"
             sentences.append(
                 f"{row['appareil']} consomme {fr(row['kwh_par_jour_30_derniers_jours'])} kWh par jour, "
-                f"{row['evolution_pct']} % de plus que les 90 jours d'avant, sans temps plus chaud dehors : "
+                f"{row['evolution_pct']} % de plus que {before}, avec au plus "
+                f"{fr(facts['ecart_de_temperature_admis'])} °C de plus dehors : "
                 "un joint de porte ou un réglage à vérifier, peut-être."
             )
     saving = next(
