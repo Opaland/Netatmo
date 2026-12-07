@@ -81,8 +81,13 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     # #702: made-up Meross plugs, flag set, the current day left out, a gap never written as 0
     s = store("prises-meross")
     assert meta["prises-meross"]["has_meross"] is True
-    with_meross = {"prises-meross", "meross-seul", "electromenager-commente"}
-    assert not any(m.get("has_meross") for n, m in meta.items() if n not in with_meross)
+    # #703: the demo has Meross plugs, so every fixture made from it too, but the two without any
+    without_meross = {"shelly-seul", "sans-prise"}
+    assert all(m.get("has_meross") is True for n, m in meta.items() if n not in without_meross)
+    for name in without_meross:
+        assert "has_meross" not in meta[name] and "meross" not in meta[name]["sources"]
+        assert not (tmp_path / name / "meross.enc.json").exists()
+    assert meta["shelly-seul"]["has_shelly"] is True
     # #770: the state of the Meross source as the collection writes it (a success, counts only)
     st = meta["prises-meross"]["sources"]["meross"]
     assert st["ok"] and st["note"].startswith("3 prises, 2 en ligne") and "error" not in st

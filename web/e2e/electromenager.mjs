@@ -2,7 +2,13 @@
 // appliance (Compteur → Électroménager), on the fixture « prises-meross » (collector/fixtures.py:
 // three made-up plugs written by the collector's own path, a gap of three days, a plug without any
 // day). Checked:
-// - the plain demo (no `has_meross`) shows nothing of it and never asks for meross.enc.json;
+// - #703: the published demo has made-up Meross plugs too (collector/demo.py `_meross`, written by
+//   the collection itself: « Sèche-linge » 90 days, « Lave-vaisselle » the same days but a week the
+//   cloud reported at 0 Wh, « Cave à vin » without history): on what is painted, each plug's line
+//   and how many days it was measured, the week said missing and never counted 0, the plug without
+//   any day named;
+// - « shelly-seul » (the demo without Meross, no `has_meross`) shows nothing of it and never asks
+//   for meross.enc.json;
 // - the fixture: the Compteur row says the total and « incomplet »; the page sums the days
 //   measured only (a missing day is neither 0 nor a mean), names each plug that misses days and
 //   the plug without any; « Autres usages en détail » lists the plugs once, marked Meross;
@@ -23,11 +29,16 @@ import { frames, goto, openDemo, ready, seriousAxe, startPreview } from './lib.m
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = 'prises-meross';
+const WITHOUT = 'shelly-seul'; // the demo without its Meross plugs (collector/fixtures.py)
 const NOTE_FIXTURE = 'electromenager-commente'; // #721
-for (const name of [FIXTURE, NOTE_FIXTURE])
-  if (!existsSync(join(WEB, 'dist/demo-fixtures', name, 'meta.enc.json'))) {
-    execFileSync('python3', ['-m', 'collector', 'fixtures', '-o', join(WEB, 'dist/demo-fixtures'), name], { cwd: join(WEB, '..'), stdio: 'inherit' });
+for (const f of [FIXTURE, WITHOUT, NOTE_FIXTURE]) {
+  if (!existsSync(join(WEB, 'dist/demo-fixtures', f, 'meta.enc.json'))) {
+    execFileSync('python3', ['-m', 'collector', 'fixtures', '-o', join(WEB, 'dist/demo-fixtures'), f], { cwd: join(WEB, '..'), stdio: 'inherit' });
   }
+}
+// #703: the demo's made-up plugs (collector/demo.py MEROSS_PLUGS, MEROSS_DAYS, MEROSS_GAP)
+const DEMO_DAYS = 90;
+const DEMO_GAP = 7;
 // The fixture's made-up values (collector/fixtures.py prises_meross), the day n days ago:
 // « Appareil 1 » 900 + 40 × (n mod 5) Wh, « Appareil 2 » 400 + 150 × (n mod 3) Wh except n = 10, 11, 12.
 // Summed as the app does (kWh per day, oldest day first), so that the rounding is the same.
@@ -58,17 +69,79 @@ const period = async (value) => {
   await frames(page);
   await ready(page);
 };
+/**
+ * The rows of the « Électroménager par appareil » list as painted: title, subtitle, value, and
+ * whether the title is the element painted at its centre once scrolled into view (A28: never
+ * innerText alone). Polled until the list is there.
+ */
+async function partsPainted() {
+  for (let i = 0; i < 40; i++) {
+    const rows = await page.evaluate(() => {
+      const ul = document.querySelector('#appl-card ul.list');
+      if (!ul) return null;
+      return [...ul.querySelectorAll(':scope > li')].map((li) => {
+        const t = li.querySelector('.t');
+        t.scrollIntoView({ block: 'center' });
+        const r = t.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        const s = (css) => li.querySelector(css)?.textContent.trim() ?? '';
+        return { title: s('.t'), sub: s('.s'), value: s('.v'), painted: r.width > 0 && !!hit && t.contains(hit) };
+      });
+    });
+    if (rows) return rows;
+    await frames(page);
+  }
+  return [];
+}
+/** The text of `css` if it is painted (its first line's centre hits it), else null. */
+const paintedText = (css) =>
+  page.evaluate((css) => {
+    const el = document.querySelector(css);
+    if (!el) return null;
+    el.scrollIntoView({ block: 'center' });
+    const r = el.getClientRects()[0];
+    const hit = r && document.elementFromPoint(r.x + Math.min(r.width / 2, 40), r.y + r.height / 2);
+    return hit && el.contains(hit) ? el.textContent.replace(/\s+/g, ' ').trim() : null;
+  }, css);
 
 try {
-  // 1. The plain demo: no Meross plug, nothing shown, nothing fetched
-  await openDemo(page, base);
+  // 0. #703: the published demo, its made-up Meross plugs over 12 months (the 90 days inside)
+  {
+    await openDemo(page, base);
+    await goto(page, 'compteur');
+    await period('12m');
+    const demoRow = await paintedText('a[href="#compteur-electromenager"]');
+    check(/kWh sur la période, incomplet · 3 appareils/.test(demoRow ?? ''), `démo : ligne « Électroménager » du Compteur non peinte ou fausse (« ${demoRow} »)`);
+    await goto(page, 'compteur-electromenager');
+    const rows = await partsPainted();
+    const row = (name) => rows.find((r) => r.title === name);
+    for (const name of ['Sèche-linge', 'Lave-vaisselle']) check(row(name)?.painted, `démo : « ${name} » absente ou recouverte (${JSON.stringify(rows)})`);
+    const days = Number(/sur (\d+)$/.exec(row('Sèche-linge')?.sub ?? '')?.[1]);
+    check(days >= 365, `démo : période de 12 mois attendue (« ${row('Sèche-linge')?.sub} »)`);
+    check(row('Sèche-linge')?.sub === `mesuré ${DEMO_DAYS} jours sur ${days}`, `démo : Sèche-linge « ${row('Sèche-linge')?.sub} », attendu ${DEMO_DAYS} jours mesurés`);
+    // the week the cloud reported at 0 Wh is absent: never a measured day at 0
+    check(row('Lave-vaisselle')?.sub === `mesuré ${DEMO_DAYS - DEMO_GAP} jours sur ${days}`, `démo : Lave-vaisselle « ${row('Lave-vaisselle')?.sub} », attendu ${DEMO_DAYS - DEMO_GAP} jours mesurés (la semaine perdue jamais comptée 0)`);
+    check(!row('Cave à vin'), 'démo : « Cave à vin », sans aucun relevé, a une ligne d’énergie');
+    const demoTotal = await paintedText('#appl-total');
+    check(/total incomplet/.test(demoTotal ?? ''), `démo : total sans « incomplet », ou non peint (${demoTotal})`);
+    const missing = (name) => Number(new RegExp(`(\\d+) jours manquants pour ${name}`).exec(demoTotal ?? '')?.[1]);
+    check(missing('Lave-vaisselle') === days - DEMO_DAYS + DEMO_GAP, `démo : jours manquants de Lave-vaisselle non dits ou faux (${demoTotal})`);
+    check(missing('Lave-vaisselle') - missing('Sèche-linge') === DEMO_GAP, `démo : la semaine perdue n’est pas dite (${demoTotal})`);
+    check(/aucun relevé pour Cave à vin/.test(demoTotal ?? ''), `démo : la prise sans historique n’est pas nommée (${demoTotal})`);
+    for (const v of await seriousAxe(page)) errors.push(`démo, Électroménager : axe ${v.id} → ${v.targets.join(' | ')}`);
+    check(asked.length > 0, 'démo : meross.enc.json jamais demandé alors que la démo a des prises Meross');
+  }
+
+  // 1. The demo without Meross (« shelly-seul »): nothing shown, nothing fetched
+  asked.length = 0;
+  await openDemo(page, base, WITHOUT);
   await goto(page, 'compteur');
-  check((await page.locator('a[href="#compteur-electromenager"]').count()) === 0, 'démo : la ligne « Électroménager » est affichée sans prise Meross');
+  check((await page.locator('a[href="#compteur-electromenager"]').count()) === 0, `${WITHOUT} : la ligne « Électroménager » est affichée sans prise Meross`);
   await goto(page, 'compteur-autres');
-  check(!/Meross|Électroménager/.test(await text()), 'démo : « Autres usages en détail » parle de Meross sans prise Meross');
+  check(!/Meross|Électroménager/.test(await text()), `${WITHOUT} : « Autres usages en détail » parle de Meross sans prise Meross`);
   await goto(page, 'parametres-sources');
-  check((await page.locator('#devices-meross').count()) === 0, 'démo : ⚙ Sources montre une section Meross');
-  check(asked.length === 0, `démo : meross.enc.json demandé sans le drapeau has_meross (${asked.length})`);
+  check((await page.locator('#devices-meross').count()) === 0, `${WITHOUT} : ⚙ Sources montre une section Meross`);
+  check(asked.length === 0, `${WITHOUT} : meross.enc.json demandé sans le drapeau has_meross (${asked.length})`);
 
   // 2. The fixture: the Compteur row, then the page, over 12 months
   await openDemo(page, base, FIXTURE);
