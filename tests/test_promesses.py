@@ -122,7 +122,9 @@ def test_the_appliances_send_monthly_figures_under_pseudonyms_and_types(sent):
     client = FauxClaude([reponse("Rien.")])
     assert appliances.generate(store, today=TODAY, client=client, force=True)
     blob = "".join(json.dumps(c["messages"], ensure_ascii=False) + c["system"] for c in client.created)
-    names = [r["name"] for r in store.meta["rooms"]] + [p["name"] for p in store.doc("shelly")["plugs"].values()]
+    plugs = [p["name"] for doc in ("shelly", "meross") for p in store.doc(doc)["plugs"].values()]
+    assert any(p["name"] for p in store.doc("meross")["plugs"].values())  # #817 B4: the commented plugs' names
+    names = [r["name"] for r in store.meta["rooms"]] + plugs
     for name in names + [store.meta["home"]["name"]]:
         assert not re.search(rf"\b{re.escape(name)}\b", blob), "un nom part chez l'IA"
     assert not re.search(r"\d{4}-\d{2}-\d{2}|T\d{2}:", blob), "une date ou une heure part chez l'IA"

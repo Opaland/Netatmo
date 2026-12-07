@@ -103,6 +103,15 @@ def flat(day: str) -> tuple[float, float]:
         ("Lave-linge séchant", WASHER),  # the first that matches
         ("SÈCHE-LINGE", DRYER),
         ("Séchoir", DRYER),
+        ("Washer", WASHER),
+        ("Washing machine", WASHER),
+        ("Dryer", DRYER),
+        ("Tumble dryer", DRYER),
+        ("Washer-dryer", WASHER),
+        ("Sèche-linge", DRYER),
+        ("Dishwasher", None),  # #817 B1: word boundaries, a dishwasher is not a washing machine
+        ("Hair dryer", None),  # nor a hair dryer a clothes dryer
+        ("Hair-dryer", None),
         ("Réfrigérateur", COLD),
         ("Frigo du cellier", COLD),
         ("Congélateur coffre", COLD),
@@ -203,6 +212,14 @@ def test_too_few_days_or_no_temperature_is_not_judged(tmp_path):
     store.replace("weather", {})
     cold = appliance_facts(store, "2026-11")["froid"][0]
     assert "derive_au_dela_du_seuil" not in cold and "température" in cold["tendance"] and cold["evolution_pct"] == 20
+
+
+def test_a_reference_of_zero_is_said_as_such_not_as_an_unknown_temperature(tmp_path):
+    """#817 B2: a fridge at 0 Wh the 90 days before (no percentage): the outdoor temperature is known,
+    the trend says there was no consumption of reference."""
+    cold = appliance_facts(home(tmp_path, fridge_ref=0.0), "2026-11")["froid"][0]
+    assert "evolution_pct" not in cold and "derive_au_dela_du_seuil" not in cold
+    assert cold["tendance"] == "non jugée : aucune consommation de référence"
 
 
 # ------------------------------------------------------------------ what leaves, and when
@@ -349,3 +366,20 @@ def test_the_demo_text_passes_the_numbers_check(built):
     facts, as Claude's text must."""
     doc = claude.stored(Store(built / "electromenager-commente", PASSPHRASE), appliances.APPLIANCE_NOTE)
     assert doc["markdown"] and claude.unknown_numbers(doc["markdown"], doc["facts"]) == []
+
+
+def test_the_demo_drift_sentence_says_the_margin_and_the_days_measured(tmp_path):
+    """#817 B3: the example text of a drift (collector/demo.py) does not say « sans temps plus chaud »
+    when up to `ecart_de_temperature_admis` °C warmer is admitted, nor « les 90 jours » over 82 days."""
+    from collector.demo import appliance_note
+
+    store = home(tmp_path)
+    daily = store.doc("meross")["daily"]["m2"]
+    for d in [d for d in daily if d < "2026-11-01"][:8]:  # 82 days of reference
+        del daily[d]
+    assert appliance_note(store, TODAY) == "2026-11"
+    doc = claude.stored(store, appliances.APPLIANCE_NOTE)
+    text = doc["markdown"]
+    assert "plus chaud" not in text
+    assert "au plus 2 °C de plus dehors" in text and "sur 82 jours mesurés des 90 d'avant" in text
+    assert claude.unknown_numbers(text, doc["facts"]) == []

@@ -26,17 +26,22 @@ const FACTS = {
     { appareil: 'prise 2', type: 'sèche-linge', jours_mesures: 5, kwh_mois: 12, jours_de_fonctionnement: 1, kwh_par_jour_de_fonctionnement: 2.4 },
   ],
   seuil_derive_pct: 15,
+  jours_recents: 30,
+  jours_de_reference: 90,
+  ecart_de_temperature_admis: 2,
   froid: [
     {
       appareil: 'prise 3',
       type: 'réfrigérateur ou congélateur',
       kwh_par_jour_30_derniers_jours: 1.2,
       kwh_par_jour_90_jours_precedents: 1,
+      jours_mesures_30_derniers_jours: 30,
+      jours_mesures_90_jours_precedents: 82,
       evolution_pct: 20,
       derive_au_dela_du_seuil: true,
     },
     { appareil: 'prise 4', kwh_par_jour_30_derniers_jours: 0.8, kwh_par_jour_90_jours_precedents: 0.6, evolution_pct: 33, derive_au_dela_du_seuil: false },
-    { appareil: 'prise 5', kwh_par_jour_30_derniers_jours: 0.5, evolution_pct: -3, derive_au_dela_du_seuil: false },
+    { appareil: 'prise 5', kwh_par_jour_30_derniers_jours: 0.5, jours_mesures_30_derniers_jours: 24, evolution_pct: -3, derive_au_dela_du_seuil: false },
     { appareil: 'prise 6', kwh_par_jour_30_derniers_jours: 0.9, tendance: 'non jugée : trop peu de jours mesurés' },
   ],
 };
@@ -47,7 +52,7 @@ const NOTE: ApplianceNote = {
   markdown: 'Le Lave-linge de Zoé a tourné 10 jours, environ 2,91 €.',
   verified: true,
   facts: FACTS,
-  pseudonyms: { 'prise 1': 'Lave-linge de Zoé', 'prise 3': 'Frigo du cellier', 'Pièce A': 'Salon' },
+  pseudonyms: { 'prise 1': 'Lave-linge de Zoé', 'prise 3': 'Frigo du cellier', 'prise 9': 'Box TV', 'Pièce A': 'Salon' },
   usage: { requests: 1, input_tokens: 900, output_tokens: 120, cost_usd: 0.006, cost_eur: 0.0052 },
 };
 
@@ -82,11 +87,28 @@ describe('les chiffres calculés (#721)', () => {
   });
 
   it('disent la dérive du froid, et la distinguent d’une hausse par temps chaud', () => {
-    expect(lines[2]).toEqual({ text: 'Frigo du cellier : 1,2 kWh par jour sur les 30 derniers jours, 1 kWh les 90 jours d’avant (+20 %) : dérive au-delà de +15 %, sans temps plus chaud dehors', drift: true });
-    expect(lines[3].text).toMatch(/\(\+33 %\) : hausse par temps plus chaud dehors, pas comptée comme une dérive$/);
+    expect(lines[2]).toEqual({
+      text: 'Frigo du cellier : 1,2 kWh par jour sur les 30 derniers jours, 1 kWh par jour sur 82 jours mesurés des 90 d’avant (+20 %) : dérive au-delà de +15 %, avec au plus 2 °C de plus dehors',
+      drift: true,
+    });
+    expect(lines[3].text).toMatch(/\(\+33 %\) : hausse avec plus de 2 °C de plus dehors, pas comptée comme une dérive$/);
     expect(lines[4].text).toMatch(/\(−3 %\) : sous le seuil de dérive \(\+15 %\)$/);
+    expect(lines[4].text).toMatch(/^prise 5 : 0,5 kWh par jour sur 24 jours mesurés des 30 derniers \(/);
     expect(lines[5].text).toMatch(/: tendance non jugée : trop peu de jours mesurés$/);
     expect(lines.filter((l) => l.drift)).toHaveLength(1);
+  });
+
+  it('disent les fenêtres et l’écart admis tels que les faits les portent, une seule source (#817 B3)', () => {
+    const f = { ...FACTS, jours_recents: 28, jours_de_reference: 120, ecart_de_temperature_admis: 1.5 };
+    const [, , cold, warm] = applianceLines(f, NOTE.pseudonyms);
+    expect(cold.text).toContain('1,2 kWh par jour sur les 28 derniers jours,');
+    expect(cold.text).toContain('sur 82 jours mesurés des 120 d’avant');
+    expect(cold.text).toMatch(/avec au plus 1,5 °C de plus dehors$/);
+    expect(warm.text).toContain('hausse avec plus de 1,5 °C de plus dehors');
+    // without them (a note written before #817): the windows of the keys' names, the margin unsaid
+    const old = applianceLines({ ...FACTS, jours_recents: undefined, jours_de_reference: undefined, ecart_de_temperature_admis: undefined });
+    expect(old[2].text).toMatch(/sur les 30 derniers jours, 1 kWh par jour sur 82 jours mesurés des 90 d’avant .* à climat comparable$/);
+    expect(old[3].text).toMatch(/hausse par temps plus chaud dehors, pas comptée comme une dérive$/);
   });
 
   it('laissent de côté ce que le collecteur n’écrit pas', () => {
@@ -114,6 +136,7 @@ describe('la carte « Électroménager commenté » (#721)', () => {
     expect(card).toContain('Voir exactement ce qui a été envoyé');
     expect(card).toContain('<li>prise 1 = Lave-linge de Zoé</li>');
     expect(card).not.toContain('Pièce A = Salon');
+    expect(card).not.toContain('prise 9 = Box TV'); // #817 B3: a plug absent from the facts was not sent
   });
 
   it('prévient quand un nombre n’a pas pu être vérifié, et échappe le texte', () => {
