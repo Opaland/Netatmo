@@ -127,7 +127,7 @@ def test_the_appliances_send_monthly_figures_under_pseudonyms_and_types(sent):
         assert not re.search(rf"\b{re.escape(name)}\b", blob), "un nom part chez l'IA"
     assert not re.search(r"\d{4}-\d{2}-\d{2}|T\d{2}:", blob), "une date ou une heure part chez l'IA"
     facts = store.doc(appliances.APPLIANCE_NOTE.document)["facts"]
-    rows = facts["appareils_a_cycles"] + facts["froid"]
+    rows = facts["appareils_a_cycles"] + facts.get("froid", [])  # the demo's fridges are Shelly (#817 M1)
     assert {r["type"] for r in rows} <= {appliances.WASHER, appliances.DRYER, appliances.COLD}
     assert all(re.fullmatch(r"prise \d+", r["appareil"]) for r in rows)
     assert len(rows) <= len(plug_series(store))  # one row per plug, never a series
