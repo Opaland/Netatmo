@@ -1,11 +1,11 @@
 /* #202: the plan of the house (views/plan.ts, lazy chunk). Colours from the tokens only: the
    sequential ramp for the values, the card and borders for the rest. */
 .plan-frame {
-  margin: 8px 0;
+  margin: var(--space-2) 0;
   background: var(--surface-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 4px;
+  padding: var(--space-1);
 }
 .plan-svg {
   display: block;
@@ -71,8 +71,8 @@
 .plan-items {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 4px 0 12px;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-3);
   padding: 0;
   list-style: none;
 }

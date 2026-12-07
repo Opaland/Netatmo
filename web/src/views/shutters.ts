@@ -119,8 +119,8 @@ function draw(zone: HTMLElement) {
   zone.innerHTML = html`<section class="card" id="shutters-card">
     <div class="card-head"><h2>Volets fermés le soir <small class="muted">journal de cet appareil</small></h2></div>
     ${switchField(`Volets fermés ce soir (${longDate(t)})`, notes.includes(t), { 'data-shutters': 'tonight' })}
-    <div class="controls" style="align-items:center;margin:6px 0">
-      <label>Autre soir <input type="date" data-shutters="day" max="${t}" value="${addDays(t, -1)}" style="padding:6px;border:1px solid var(--border);border-radius:8px;background:var(--surface-card)"></label>
+    <div class="controls" style="align-items:center;margin:var(--space-1) 0">
+      <label>Autre soir <input type="date" data-shutters="day" max="${t}" value="${addDays(t, -1)}" style="padding:var(--space-1);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-card)"></label>
       <button type="button" class="primary small" data-shutters="add">Noter</button>
     </div>
     <p class="hint muted">${notes.length ? `${notes.length} soir${notes.length > 1 ? 's' : ''} noté${notes.length > 1 ? 's' : ''}` : 'Aucun soir noté.'}
