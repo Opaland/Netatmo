@@ -456,3 +456,37 @@ def test_the_hourly_snapshot_never_reaches_meross():
 
 def test_the_meross_cap_is_a_default_of_the_budget():
     assert DEFAULT_CAPS["meross"] == 30
+
+
+# ---------------------------------------------------------------- #703: the demo's made-up plugs
+@pytest.mark.parametrize("where", ["generated", "published"])
+def test_the_demo_plugs_are_written_by_the_collection_with_a_gap_never_0(tmp_path, where):
+    """The demo's Meross plugs come from the collection itself (A20), on a made-up account: generic
+    names, no uuid kept, 90 finished days, the week the cloud reported at 0 Wh absent (never 0), a
+    plug without history named without any day; the meter and the log's registry left untouched."""
+    from collector import demo
+
+    today = date(2026, 11, 9)  # the day the published demo was generated (tests/test_audit.py)
+    if where == "generated":
+        before = (dict(METER.calls), redact.registered())
+        demo.generate(tmp_path, today=today)
+        assert (dict(METER.calls), redact.registered()) == before  # the demo is not a collection
+        folder = tmp_path
+    else:
+        folder = ROOT / "web" / "public" / "demo"
+    store = Store(folder, "demo")
+    doc = store.doc("meross")
+    assert store.meta["has_meross"] is True
+    names = {k: p["name"] for k, p in doc["plugs"].items()}
+    assert names == {"m0": "Sèche-linge", "m1": "Lave-vaisselle", "m2": "Cave à vin"}
+    assert "demo-meross" not in json.dumps(doc)  # the uuid never kept, only its salted hash
+    daily = doc["daily"]
+    assert sorted(daily) == ["m0", "m1"]  # « Cave à vin » announces no history: no day at all
+    days = [(today - timedelta(days=n)).isoformat() for n in range(demo.MEROSS_DAYS, 0, -1)]
+    assert sorted(daily["m0"]) == days  # 90 finished days, today left out
+    gap = {(today - timedelta(days=n)).isoformat() for n in range(demo.MEROSS_GAP[1], demo.MEROSS_GAP[0] + 1)}
+    assert len(gap) == 7 and sorted(daily["m1"]) == [d for d in days if d not in gap]
+    assert all(v > 0 for p in daily.values() for v in p.values())
+    st = store.meta["sources"]["meross"]
+    assert st["ok"].startswith(today.isoformat()) and st["since"] == days[0] and "error" not in st
+    assert st["note"].startswith("3 prises, 3 en ligne, 2 avec historique") and "7 à 0 Wh non gardés" in st["note"]

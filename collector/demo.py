@@ -345,6 +345,99 @@ def _shelly(store: Store, today: date) -> None:
         store.put("shelly", "last", key, None, {"ts": 0, "total": round(total, 2)})
 
 
+MEROSS_DAYS = 90
+# #703: Meross plugs of the demo (D105 b, « Électroménager »), generic names and made-up values,
+# never a real name, model or hour. Written by the collection itself (meross.collect_async, A20),
+# from a made-up account that answers in the form of meross_iot (controller/mixins/consumption.py:
+# 21-45, as tests/test_meross.py): the dryer every day of the last MEROSS_DAYS; the dishwasher the
+# same days but MEROSS_GAP (days before today) reported at 0 Wh by the cloud, as it does for a plug
+# unplugged all day: the collection keeps none of them (absent, never 0, A22); the wine cellar's
+# plug announces no daily history (a plug without metering): named, without any day.
+MEROSS_PLUGS = [
+    ("demo-meross-0", "Sèche-linge", (1800.0, 3200.0), 0.35),
+    ("demo-meross-1", "Lave-vaisselle", (900.0, 1400.0), 0.55),
+    ("demo-meross-2", "Cave à vin", None, 0.0),
+]
+MEROSS_GAP = (26, 20)  # days before today, both included: a week the cloud lost
+TOGGLEX = "Appliance.Control.ToggleX"  # meross_iot/model/enums.py (switching only)
+
+
+class _DemoMerossAccount:
+    """A made-up Meross account (collector/meross_cloud.py `Cloud`): the INPUT of the collection, no
+    network. Each plug answers its abilities, then its daily history up to the current day (which
+    the collection leaves out, as the real answer has it)."""
+
+    region = None
+
+    def __init__(self, today: date) -> None:
+        from .meross_cloud import ABILITY, CONSUMPTIONX
+
+        rnd = random.Random(703)  # separate stream: the rest of the demo stays identical
+        self.answers: dict[tuple[str, str], dict] = {}
+        for uuid, _name, cycle, chance in MEROSS_PLUGS:
+            if cycle is None:  # a plug that switches only: no daily history announced
+                self.answers[(uuid, ABILITY)] = {"ability": {"Appliance.System.All": {}, TOGGLEX: {}}}
+                continue
+            self.answers[(uuid, ABILITY)] = {"ability": {"Appliance.System.All": {}, CONSUMPTIONX: {}}}
+            rows = []
+            for back in range(MEROSS_DAYS, -1, -1):
+                d = today - timedelta(days=back)
+                cycles = rnd.random() < chance * (1.3 if d.weekday() >= 5 else 1.0)
+                wh = rnd.uniform(*cycle) if cycles else rnd.uniform(4.0, 12.0)  # a cycle, else standby
+                if uuid == MEROSS_PLUGS[1][0] and MEROSS_GAP[1] <= back <= MEROSS_GAP[0]:
+                    wh = 0  # the cloud's answer for a day it has not
+                ts = int(datetime(d.year, d.month, d.day, 23, 59, tzinfo=PARIS).timestamp())
+                rows.append({"date": d.isoformat(), "time": ts, "value": round(wh)})
+            self.answers[(uuid, CONSUMPTIONX)] = {"consumptionx": rows}
+
+    async def login(self) -> None:
+        return None
+
+    async def devices(self) -> list:
+        from .meross_cloud import Device
+
+        return [Device(uuid=u, name=n, online=True) for u, n, _c, _p in MEROSS_PLUGS]
+
+    async def ask(self, device, namespace: str, payload: dict) -> dict:
+        return self.answers[(device.uuid, namespace)]
+
+    async def logout(self) -> None:
+        return None
+
+    def close(self) -> None:
+        return None
+
+
+def _meross(store: Store, today: date, sources: dict) -> None:
+    """#703: the Meross plugs of the demo, written by the collection (meross.collect_async) from the
+    made-up account, and the state of the source as the collection writes it (collector/__main__.py
+    `_meross`: a credential hash, its first night, the last success and its note, counts only). The
+    call meter and the values registered for the public log are left as they were: the demo is not
+    a collection."""
+    import asyncio
+
+    from . import meross, redact
+    from .budget import METER
+    from .reglages import Sources
+
+    calls, seconds, registered = dict(METER.calls), dict(METER.seconds), redact.registered()
+    try:
+        night = datetime(today.year, today.month, today.day, 4, 12, tzinfo=PARIS)
+        counts = asyncio.run(meross.collect_async(store, _DemoMerossAccount(today), "Europe/Paris", night))
+    finally:
+        METER.calls, METER.seconds = calls, seconds
+        redact.reset()
+        redact.register(*registered)
+    state = Sources(sources)
+    state.now = f"{(today - timedelta(days=MEROSS_DAYS)).isoformat()}T04:12:00+00:00"  # its first night
+    state.credential("meross", "demo@exemple.fr\nmot-de-passe-fictif")
+    state.ok("meross")
+    state.now = f"{today.isoformat()}T04:12:00+00:00"  # the hour of the demo's sources (`_sources`)
+    state.ok("meross", meross.note(counts))
+    sources.clear()
+    sources.update(state.state)
+
+
 ROOMSTATE_DAYS = 365
 # Demo absence (mode « absence » on every radiator, contactor off): a week, a month and a half ago.
 ABSENCE = (45, 39)  # days before today
@@ -1016,6 +1109,8 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
             store.put(day[:4], "estimated", rid, day, 1)
     store.update_coverage()
     _shelly(store, today)
+    sources = _sources(today)
+    _meross(store, today, sources)
     office = _room_states(store, today)
     _devices(store, today)
     _linky_v15(store, today)
@@ -1060,13 +1155,14 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
         "has_linky": True,
         "has_station": True,
         "has_shelly": True,
+        "has_meross": True,  # #703 (collector/__main__.py: the flag once a plug has a day)
         "has_roomstate": True,
         "has_ha": True,
         "has_solar": True,
         "weather_source": "open-meteo",
         "contract": CONTRACT,
         "intuis_contract": INTUIS_CONTRACT,
-        "sources": _sources(today),
+        "sources": sources,
         "stopped_rooms": STOPPED,
         "wood": WOOD,
         "floor_plan": FLOOR_PLAN,  # #202

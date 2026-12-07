@@ -412,9 +412,11 @@ def prises_meross(f: Fixture) -> None:
     """#702: three made-up Meross plugs (the « Électroménager » usage), written by the collector's own
     path (collector/meross.py: plug keys hashed, `finished`, `keep`): « Appareil 1 » every day of the
     last 60, « Appareil 2 » the same days but three days offline ten days ago (absent, never 0),
-    « Appareil 3 » named but without any day. Names, uuids and values are fictitious."""
+    « Appareil 3 » named but without any day. Names, uuids and values are fictitious. The demo's own
+    Meross plugs (#703, demo.py `_meross`) are taken out first: these three are the only ones."""
     from . import meross
 
+    _without_meross(f)
     today = f.today
     keys = meross.plug_keys(f.store)
     counts = meross.Counts()
@@ -454,6 +456,22 @@ def _without_shelly(f: Fixture) -> None:
     f.meta.get("sources", {}).pop("shelly", None)
 
 
+def _without_meross(f: Fixture) -> None:
+    """No Meross plug on the account (#703: the demo has some): no document, no flag, no state."""
+    if "meross" in f.names:
+        f.names.remove("meross")
+    (f.dir / "meross.enc.json").unlink(missing_ok=True)
+    f.store._docs.pop("meross", None)
+    f.store._dirty.discard("meross")
+    f.meta.pop("has_meross", None)
+    f.meta.get("sources", {}).pop("meross", None)
+
+
+def shelly_seul(f: Fixture) -> None:
+    """#703: Shelly plugs and no Meross plug (the demo before #703): nothing of Meross must show."""
+    _without_meross(f)
+
+
 def meross_seul(f: Fixture) -> None:
     """#770: the household's case, Meross plugs and no Shelly plug (« Prises Shelly » must not show)."""
     _without_shelly(f)
@@ -463,6 +481,7 @@ def meross_seul(f: Fixture) -> None:
 def sans_prise(f: Fixture) -> None:
     """#770: no smart plug at all: one generic line « Prises connectées », which leads to the setup."""
     _without_shelly(f)
+    _without_meross(f)
 
 
 def ia_bloquee(f: Fixture) -> None:
@@ -555,6 +574,7 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "trous-reels": trous_reels,
     "prises-meross": prises_meross,
     "meross-seul": meross_seul,
+    "shelly-seul": shelly_seul,
     "sans-prise": sans_prise,
     "ia-bloquee": ia_bloquee,
     "jour-explique-hier": jour_explique_hier,

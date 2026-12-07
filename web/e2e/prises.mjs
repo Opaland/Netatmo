@@ -1,5 +1,6 @@
 // #770, #752: the smart-plug lines of « État des sources » and of the first launch, on three
-// made-up homes (collector/fixtures.py): the demo (Shelly plugs only), « meross-seul » (the
+// made-up homes (collector/fixtures.py): « shelly-seul » (the demo without its Meross plugs, #703),
+// the demo (Shelly and Meross plugs since #703), « meross-seul » (the
 // household's case: Meross plugs only, the state of the source written by the collector's own
 // path) and « sans-prise » (no plug at all). Checked, on what is painted:
 // - each home sees the line of each brand it has, and never the line of a brand it has not;
@@ -21,7 +22,7 @@ import { frames, goto, openData, openDemo, ready, seedStorage, seriousAxe, serve
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(WEB, 'dist/demo-fixtures');
-for (const f of ['meross-seul', 'sans-prise']) {
+for (const f of ['shelly-seul', 'meross-seul', 'sans-prise']) {
   if (!existsSync(join(FIXTURES, f, 'meta.enc.json'))) execFileSync('python3', ['-m', 'collector', 'fixtures', '-o', FIXTURES, f], { cwd: join(WEB, '..'), stdio: 'inherit' });
 }
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
@@ -94,17 +95,36 @@ async function demoPage(fixture) {
 }
 
 try {
-  // 1. The demo: Shelly plugs only
+  // 1. Shelly plugs only (the demo without its Meross plugs)
+  {
+    const { ctx, page } = await demoPage('shelly-seul');
+    const lines = await etatLines(page);
+    check(named(lines, 'Prises Shelly').length === 1 && named(lines, 'Prises Shelly')[0].painted, `shelly-seul : « Prises Shelly » absente ou recouverte (${JSON.stringify(lines)})`);
+    check(/^✓ Prises Shelly dernier succès le /.test(named(lines, 'Prises Shelly')[0]?.text ?? ''), `shelly-seul : « Prises Shelly » ne dit pas son dernier succès (${named(lines, 'Prises Shelly')[0]?.text})`);
+    check(!named(lines, 'Prises Meross').length, 'shelly-seul : « Prises Meross » affichée sans prise Meross');
+    check(!named(lines, 'Prises connectées').length, 'shelly-seul : la ligne générique est affichée alors que Shelly est configuré');
+    const rows = await onboardingRows(page);
+    check(rows.some((r) => /^Prises Shelly gros appareils actif$/.test(r.text) && r.painted), `shelly-seul, premier lancement : « Prises Shelly … actif » absente (${rows.map((r) => r.text).join(' | ')})`);
+    check(!rows.some((r) => /Prises Meross|Prises connectées/.test(r.text)), 'shelly-seul, premier lancement : une autre ligne de prises');
+    await ctx.close();
+  }
+
+  // 1bis. #703: the published demo, both brands (its Meross plugs written by the collection itself)
   {
     const { ctx, page } = await demoPage(null);
     const lines = await etatLines(page);
-    check(named(lines, 'Prises Shelly').length === 1 && named(lines, 'Prises Shelly')[0].painted, `démo : « Prises Shelly » absente ou recouverte (${JSON.stringify(lines)})`);
-    check(/^✓ Prises Shelly dernier succès le /.test(named(lines, 'Prises Shelly')[0]?.text ?? ''), `démo : « Prises Shelly » ne dit pas son dernier succès (${named(lines, 'Prises Shelly')[0]?.text})`);
-    check(!named(lines, 'Prises Meross').length, 'démo : « Prises Meross » affichée sans prise Meross');
-    check(!named(lines, 'Prises connectées').length, 'démo : la ligne générique est affichée alors que Shelly est configuré');
-    const rows = await onboardingRows(page);
-    check(rows.some((r) => /^Prises Shelly gros appareils actif$/.test(r.text) && r.painted), `démo, premier lancement : « Prises Shelly … actif » absente (${rows.map((r) => r.text).join(' | ')})`);
-    check(!rows.some((r) => /Prises Meross|Prises connectées/.test(r.text)), 'démo, premier lancement : une autre ligne de prises');
+    for (const label of ['Prises Shelly', 'Prises Meross']) {
+      check(named(lines, label).length === 1 && named(lines, label)[0].painted, `démo : « ${label} » absente ou recouverte (${JSON.stringify(lines)})`);
+    }
+    check(/^✓ Prises Meross dernier succès le /.test(named(lines, 'Prises Meross')[0]?.text ?? ''), `démo : « Prises Meross » ne dit pas son dernier succès (${named(lines, 'Prises Meross')[0]?.text})`);
+    const note = await page.evaluate(() => {
+      const li = [...document.querySelectorAll('#sources-fold ul.status-list > li')].find((l) => /Prises Meross/.test(l.textContent));
+      const next = li?.nextElementSibling;
+      return next?.classList.contains('hint') ? next.textContent.trim() : '';
+    });
+    // the note as the collection wrote it, the week reported at 0 Wh counted, never kept
+    check(/^3 prises, 3 en ligne, 2 avec historique.*7 à 0 Wh non gardés/.test(note), `démo : la note de la source Meross n'est pas sous sa ligne (« ${note} »)`);
+    check(!named(lines, 'Prises connectées').length, 'démo : la ligne générique est affichée alors que les prises sont configurées');
     await ctx.close();
   }
 

@@ -1,4 +1,4 @@
-// #771 « Ma journée » (« #journee-AAAA-MM-JJ »), on the fixture « prises-meross » (the demo plus three
+// #771 « Ma journée » (« #journee-AAAA-MM-JJ »), on the fixture « prises-meross » (the demo, its own Meross plugs replaced by three
 // made-up Meross plugs, collector/fixtures.py: « Appareil 2 » offline 10, 11 and 12 days before the
 // last day, « Appareil 3 » without any day). Checked:
 // - reached from « Une journée » (Compteur → Journée type) by a touch, and by its address opened directly;

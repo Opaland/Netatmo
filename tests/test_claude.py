@@ -72,7 +72,11 @@ def test_the_analysis_sends_the_same_request_as_before_the_harness(demo_dir, tmp
 
     shutil.copytree(demo_dir, tmp_path / "d")
     client = FauxClaude([reponse("### Bilan\nRien.")])
-    assert generate(Store(tmp_path / "d", "demo"), today=TODAY, force=True, client=client)
+    store = Store(tmp_path / "d", "demo")
+    # #703: the demo has Meross plugs since; the request was recorded on the demo without them (the
+    # Meross plugs in the facts are held by tests/test_analyse_prises.py)
+    assert store.meta.pop("has_meross") is True
+    assert generate(store, today=TODAY, force=True, client=client)
     (kw,) = client.created
     sent = {k: v for k, v in kw.items() if k != "system"}
     sent["system_sha256"] = hashlib.sha256(kw["system"].encode()).hexdigest()
