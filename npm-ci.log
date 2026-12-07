@@ -1,4 +1,0 @@
-npm warn deprecated @types/libsodium-wrappers@0.8.2: This is a stub types definition. libsodium-wrappers provides its own type definitions, so you do not need this installed.
-npm warn deprecated glob@11.1.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
-
-added 370 packages in 9s
