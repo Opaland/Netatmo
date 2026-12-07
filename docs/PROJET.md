@@ -104,7 +104,8 @@ sans jalon.
 - Données de consommation : **toujours chiffrées** avant commit (`data/*.enc.json`).
 - Journaux publics de GitHub Actions : uniquement des comptes et des codes, jamais de noms, de valeurs
   ou d'identifiants (voir `collector/diagnose.py`).
-- IA : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois),
+- IA : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et
+  une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type (#721),
   pièces, capteurs et prises sous
   pseudonyme ; l'application montre exactement ce qui a été envoyé.
 - Origine de l'application (#229) : sur `<compte>.github.io`, l'origine est **partagée** par tous les

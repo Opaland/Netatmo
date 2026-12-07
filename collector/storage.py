@@ -6,6 +6,8 @@ data/
   insights.enc.json       the analysis of the month written by Claude (collector/insights.py)
   daynotes.enc.json       #720: {"entries": {"YYYY-MM-DD": {markdown, facts, pseudonyms, model, verified,
                            usage, generated}}}, an unusual day explained by Claude (collector/daynote.py)
+  electromenager.enc.json #721: {period, markdown, facts, pseudonyms, model, verified, usage, generated}, the
+                           appliances of the month commented by Claude (collector/appliances.py)
   2024.enc.json ...       {"daily":   {room: {"YYYY-MM-DD": Wh}},
                            "tariffs": {room: {"YYYY-MM-DD": [Wh $0, Wh $1, Wh $2]}},
                            "temps":   {room: {"YYYY-MM-DD": [measured °C, setpoint °C]}},

@@ -1549,6 +1549,14 @@ fieldset.prices {
   margin: 0;
   font-size: var(--font-md);
 }
+/* #721: « Électroménager commenté », the figures the collector computed under the AI's text */
+.appl-note-sub {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--font-md);
+}
+.appl-note-figures {
+  margin-bottom: var(--space-2);
+}
 .report-title {
   font-size: var(--font-xl);
   margin: var(--space-2) 0 var(--space-3);
