@@ -502,6 +502,64 @@ def jour_explique_hier(f: Fixture) -> None:
     f.meta["has_day_notes"] = True
 
 
+APPLIANCE_DAYS = 130  # enough for the fridge's 30 days and the 90 before, whatever the day of the month
+
+
+def electromenager_commente(f: Fixture) -> None:
+    """#721: the household's case (Meross plugs, no Shelly) with a washing machine (1 to 1,4 kWh on
+    Mondays, Wednesdays and Saturdays, 2 Wh on standby the other days, offline 4 days), a dryer (2,6 kWh
+    on Saturdays) and a fridge (0,8 kWh a day, 1,1 kWh the last 61 days: a rise over the threshold of
+    the drift, whatever the day the fixture is built; whether it counts as a drift depends on the demo's
+    outdoor temperatures of the season), written by the collector's own path (collector/meross.py: plug keys hashed,
+    `finished`, `keep`), and « Électroménager commenté » of the last month written by the collector's
+    path too (facts of collector/appliances.py, text made of their numbers, demo.appliance_note).
+    Names, uuids and values are fictitious."""
+    from . import meross
+    from .appliances import meta_flag
+    from .demo import appliance_note
+
+    _without_shelly(f)
+    today = f.today
+    keys = meross.plug_keys(f.store)
+    counts = meross.Counts()
+
+    def washer(n: int, d: date) -> float | None:
+        if n in (15, 16, 17, 18):
+            return None  # offline: absent, never 0
+        return 1000.0 + 100 * (n % 5) if d.weekday() in (0, 2, 5) else 2.0
+
+    plugs = [
+        ("fixture-lave", "Lave-linge", washer),
+        ("fixture-seche", "Sèche-linge", lambda n, d: 2600.0 if d.weekday() == 5 else None),
+        # +37 % from 61 days back: the last month's 30 days are all up, its 90 before up to a third
+        ("fixture-frigo", "Réfrigérateur", lambda n, d: 1100.0 + 5 * (n % 3) if n <= 61 else 800.0 + 5 * (n % 3)),
+    ]
+    for uuid, name, wh in plugs:
+        key = keys.key(uuid)
+        f.store.put(meross.DOC, "plugs", key, None, {"name": name})
+        days = {}
+        for n in range(0, APPLIANCE_DAYS + 1):
+            d = today - timedelta(days=n)
+            v = wh(n, d)
+            if v is not None:
+                days[d.isoformat()] = v
+        meross.keep(f.store, key, meross.finished(days, today), counts)  # today is not finished: left out
+    keys.save()
+    f.names.append(meross.DOC)
+    f.meta["has_meross"] = True
+    sources = Sources(f.meta.get("sources"))
+    sources.now = f"{today.isoformat()}T04:12:00+00:00"  # the hour of the demo's sources (demo.py `_sources`)
+    sources.credential("meross", "fixture@exemple.fr\nmot-de-passe-fictif")
+    counts.plugs = counts.online = counts.with_history = len(plugs)
+    sources.ok("meross", meross.note(counts))
+    f.meta["sources"] = sources.state
+    # the store reads its meta for the plugs (insights.plug_series): this night's flags
+    f.store.meta = {**{k: v for k, v in f.store.meta.items() if k != "has_shelly"}, "has_meross": True}
+    assert appliance_note(f.store, today), "aucun appareil reconnu dans la fixture"
+    f.names.append("electromenager")
+    f.meta.update(meta_flag(f.store))
+
+
 VEILLE_HAUSSE_W = 80  # made-up extra standby of « veille-en-hausse », twice D111's threshold
 VEILLE_HAUSSE_NUITS = 7
 
@@ -559,6 +617,7 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "ia-bloquee": ia_bloquee,
     "jour-explique-hier": jour_explique_hier,
     "veille-en-hausse": veille_en_hausse,
+    "electromenager-commente": electromenager_commente,
 }
 
 

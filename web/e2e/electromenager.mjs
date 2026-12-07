@@ -7,7 +7,12 @@
 //   measured only (a missing day is neither 0 nor a mean), names each plug that misses days and
 //   the plug without any; « Autres usages en détail » lists the plugs once, marked Meross;
 // - a name typed in ⚙ Sources de données is kept on the device, shown, and sent nowhere;
-// - axe clean, no horizontal scroll at 360 px with text at 200 %.
+// - axe clean, no horizontal scroll at 360 px with text at 200 %;
+// - #721, « Électroménager commenté » on the fixture « electromenager-commente » (Meross alone, a washing
+//   machine, a dryer and a fridge, the note of the last month written by the collector's own path): the
+//   card, its tag « rédigée par l'IA », « Les chiffres font foi », what a day of operation is, and the
+//   computed figures under the appliances' names are PAINTED at 360 px with text at 200 %; axe clean;
+//   without the meta's flag (« prises-meross ») nothing of it and electromenager.enc.json never asked.
 // Run after `npm run build`: node e2e/electromenager.mjs   (port E2E_PORT; the fixture is made if absent)
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -18,9 +23,11 @@ import { frames, goto, openDemo, ready, seriousAxe, startPreview } from './lib.m
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = 'prises-meross';
-if (!existsSync(join(WEB, 'dist/demo-fixtures', FIXTURE, 'meta.enc.json'))) {
-  execFileSync('python3', ['-m', 'collector', 'fixtures', '-o', join(WEB, 'dist/demo-fixtures'), FIXTURE], { cwd: join(WEB, '..'), stdio: 'inherit' });
-}
+const NOTE_FIXTURE = 'electromenager-commente'; // #721
+for (const name of [FIXTURE, NOTE_FIXTURE])
+  if (!existsSync(join(WEB, 'dist/demo-fixtures', name, 'meta.enc.json'))) {
+    execFileSync('python3', ['-m', 'collector', 'fixtures', '-o', join(WEB, 'dist/demo-fixtures'), name], { cwd: join(WEB, '..'), stdio: 'inherit' });
+  }
 // The fixture's made-up values (collector/fixtures.py prises_meross), the day n days ago:
 // « Appareil 1 » 900 + 40 × (n mod 5) Wh, « Appareil 2 » 400 + 150 × (n mod 3) Wh except n = 10, 11, 12.
 // Summed as the app does (kWh per day, oldest day first), so that the rounding is the same.
@@ -38,9 +45,11 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
 const page = await context.newPage();
 page.on('console', (m) => m.type() === 'error' && errors.push(`console : ${m.text()}`));
 const asked = [];
+const askedNote = [];
 const leaked = [];
 page.on('request', (r) => {
   if (r.url().includes('meross.enc.json')) asked.push(r.url());
+  if (r.url().includes('electromenager.enc.json')) askedNote.push(r.url());
   if (`${r.url()} ${r.postData() ?? ''}`.includes(NAME) || decodeURIComponent(r.url()).includes(NAME)) leaked.push(r.url());
 });
 const text = (css = '#view') => page.locator(css).first().innerText();
@@ -81,6 +90,9 @@ try {
   check(/^57 \/ \d+$/.test(line('Appareil 2')[1] ?? ''), `Électroménager : Appareil 2 « ${line('Appareil 2')[1]} » jours mesurés, attendu 57 (trois jours hors ligne, jamais 0)`);
   check(line('Appareil 2')[2] === kwhText(SUM_2), `Électroménager : Appareil 2 « ${line('Appareil 2')[2]} », attendu ${kwhText(SUM_2)} (sans les jours manquants)`);
   for (const v of await seriousAxe(page)) errors.push(`Électroménager : axe ${v.id} → ${v.targets.join(' | ')}`);
+  // #721: no note without the meta's flag
+  check((await page.locator('#appl-note, #appl-note-zone').count()) === 0, `${FIXTURE} : « Électroménager commenté » montré sans le drapeau has_appliance_note`);
+  check(askedNote.length === 0, `${FIXTURE} : electromenager.enc.json demandé sans le drapeau (${askedNote.length})`);
   await goto(page, 'compteur-autres');
   const parts = await text('#bd-parts');
   check((parts.match(/prise Meross/g) ?? []).length === 2, `Autres usages : les deux prises Meross mesurées, une fois chacune (${parts})`);
@@ -115,6 +127,48 @@ try {
     );
     check(!out.length, `${route} à 360 px, texte 200 % : dépasse de l’écran : ${out.join(', ')}`);
   }
+
+  // 5. #721: « Électroménager commenté », at 360 px with text at 200 % in DejaVu Sans (the worst case, A6)
+  await openDemo(page, base, NOTE_FIXTURE);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
+  await goto(page, 'compteur-electromenager');
+  check((await page.locator('#appl-note').count()) === 1, `${NOTE_FIXTURE} : carte « Électroménager commenté » absente`);
+  // what is painted, not what is in the DOM (A28): each part scrolled into view, the element at the
+  // centre of its first line box inside the window is the part itself (or inside it)
+  const painted = async (css) => {
+    const el = page.locator(css).first();
+    if (!(await el.count())) return false;
+    await el.scrollIntoViewIfNeeded();
+    return el.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const box = [...range.getClientRects()].find((r) => r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight);
+      if (!box) return false;
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return !!hit && (hit === node || node.contains(hit));
+    });
+  };
+  for (const [css, what] of [
+    ['#appl-note-title', 'le titre'],
+    ['#appl-note .tag', 'l’étiquette « rédigée par l’IA »'],
+    ['#appl-note .md', 'le texte'],
+    ['#appl-note .appl-note-figures li', 'la première ligne des chiffres'],
+    ['#appl-note .appl-note-figures li:last-child', 'la ligne du froid'],
+    ['#appl-note .day-note-trust', '« Les chiffres font foi »'],
+  ])
+    check(await painted(css), `${NOTE_FIXTURE} : ${what} de la carte n’est pas peint à 360 px, texte 200 %`);
+  const note = await text('#appl-note');
+  check(/rédigée par l.IA/.test(note) && /Les chiffres font foi/.test(note), `${NOTE_FIXTURE} : étiquette ou « Les chiffres font foi » absents (${note.slice(0, 200)})`);
+  check(/jour de fonctionnement/.test(note) && /un relevé par jour/.test(note), `${NOTE_FIXTURE} : ce qu’est un jour de fonctionnement n’est pas dit`);
+  const figures = await text('#appl-note .appl-note-figures');
+  check(/^Lave-linge : \d+ jours de fonctionnement/m.test(figures), `${NOTE_FIXTURE} : ligne du lave-linge (${figures})`);
+  check(/^Sèche-linge : \d+ jours? de fonctionnement, .*2,6 kWh par jour de fonctionnement/m.test(figures), `${NOTE_FIXTURE} : ligne du sèche-linge (${figures})`);
+  check(/^Réfrigérateur : [\d,]+ kWh par jour sur les 30 derniers jours, .*\(\+\d+ %\) : (dérive|hausse par temps plus chaud)/m.test(figures), `${NOTE_FIXTURE} : ligne du réfrigérateur (${figures})`);
+  check(!/prise \d/.test(await text('#appl-note .md')), `${NOTE_FIXTURE} : un pseudonyme reste dans le texte, au lieu du nom`);
+  check(askedNote.length === 1, `${NOTE_FIXTURE} : electromenager.enc.json demandé ${askedNote.length} fois (attendu 1)`);
+  for (const v of await seriousAxe(page)) errors.push(`${NOTE_FIXTURE} : axe ${v.id} → ${v.targets.join(' | ')}`);
+  const out = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(out <= 0, `${NOTE_FIXTURE} à 360 px, texte 200 % : la page défile en largeur de ${out} px`);
 } catch (err) {
   errors.push(`exception : ${err?.stack ?? err}`);
 } finally {

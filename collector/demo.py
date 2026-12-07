@@ -1189,3 +1189,69 @@ def day_note(store: Store, day: str | None = None) -> str | None:
         },
     )
     return day
+
+
+def appliance_note(store: Store, today: date) -> str | None:
+    """#721: « Électroménager commenté » for the month before `today`, as the night would store it: the
+    facts the collector computes (collector/appliances.py), a text made of their numbers only (an
+    example, not Claude's). Returns the month, None without a recognised appliance. The fixture
+    « electromenager-commente »."""
+    from .appliances import APPLIANCE_NOTE, appliance_facts, last_month
+    from .insights import alias_names, restore_names
+
+    month = last_month(today)
+    facts = appliance_facts(store, month)
+    if not facts:
+        return None
+
+    def fr(v: float) -> str:
+        return f"{v:g}".replace(".", ",")
+
+    sentences = []
+    for row in facts.get("appareils_a_cycles", []):
+        sentence = f"{row['appareil']} a tourné {row['jours_de_fonctionnement']} jours ce mois-ci"
+        if "kwh_par_jour_de_fonctionnement" in row:
+            sentence += f", environ {fr(row['kwh_par_jour_de_fonctionnement'])} kWh par jour de fonctionnement"
+        if "cout_estime_eur" in row:
+            sentence += f", soit environ {fr(row['cout_estime_eur'])} €"
+        sentences.append(sentence + ".")
+    for row in facts.get("froid", []):
+        if row.get("derive_au_dela_du_seuil"):
+            sentences.append(
+                f"{row['appareil']} consomme {fr(row['kwh_par_jour_30_derniers_jours'])} kWh par jour, "
+                f"{row['evolution_pct']} % de plus que les 90 jours d'avant, sans temps plus chaud dehors : "
+                "un joint de porte ou un réglage à vérifier, peut-être."
+            )
+    saving = next(
+        (r for r in facts.get("appareils_a_cycles", []) if r.get("economie_si_tout_en_heures_creuses_eur")), None
+    )
+    if saving:
+        sentences.append(
+            f"Conseil : lancer {saving['appareil']} en heures creuses aurait économisé environ "
+            f"{fr(saving['economie_si_tout_en_heures_creuses_eur'])} €."
+        )
+    names = alias_names(store)
+    store.replace(
+        APPLIANCE_NOTE.document,
+        {
+            "period": month,
+            "markdown": restore_names(" ".join(sentences), names),
+            "facts": facts,
+            "pseudonyms": names,
+            "generated": f"{today.isoformat()}T04:40:00+00:00",
+            "model": "exemple (démo)",
+            "verified": True,
+            "usage": {
+                "requests": 1,
+                "input_tokens": 1100,
+                "output_tokens": 140,
+                "cache_read_input_tokens": 0,
+                "cache_creation_input_tokens": 0,
+                "cost_usd": 0.0072,
+                "cost_eur": 0.0063,
+                "eur_per_usd": 0.87,
+                "served_by": ["claude-opus-5-5"],
+            },
+        },
+    )
+    return month

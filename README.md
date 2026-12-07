@@ -374,7 +374,7 @@ Valeurs proposées, à confirmer (D112), réglables par variable de dépôt (ong
 
 | Garde | Par défaut | Variable |
 |---|---|---|
-| Appels par collecte | 4 | `MAX_CALLS_IA` |
+| Appels par collecte | 6 | `MAX_CALLS_IA` |
 | Appels par jour (UTC) | 20 | `IA_MAX_APPELS_JOUR` |
 | Dépense estimée par mois | 2 $ | `IA_BUDGET_MOIS_USD` |
 | Disjoncteur | plus de 10 appels en une heure, plus de 4 collectes appelant Claude le même jour, ou un appel qui coûte plus de 5 fois la médiane des appels connus de la même fonction | — |
@@ -395,9 +395,11 @@ si un contrat est partagé, °C, degrés-jours, pourcentages), au plus cinq jour
 et la puissance maximale Linky, des compteurs de confort de la station (CO₂, humidité, heures sous
 19 °C), le total du mois et les jours mesurés de chaque prise connectée, et la couverture des
 données ; et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) : écart du chauffage, degrés-jours, pièces les plus écartées, heures de fenêtre
-ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
+ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
 « prise 1 ») : leurs vrais noms sont remis dans le texte localement, avant
-l'enregistrement chiffré. Ni nom du logement, ni adresse, ni coordonnées, ni identifiants, ni autre donnée
+l'enregistrement chiffré. Pour l'électroménager, les jours de fonctionnement, les kWh et le coût du
+lave-linge et du sèche-linge et la tendance du réfrigérateur, chaque appareil sous son pseudonyme et son
+type (« lave-linge » plutôt que son nom). Ni nom du logement, ni adresse, ni coordonnées, ni identifiants, ni autre donnée
 journalière, ni heure (`tests/test_promesses.py` le vérifie sur la démonstration). La clé reste un secret GitHub : elle n'est jamais dans le site.
 
 Dans l'onglet Analyse, la carte affiche le modèle, les jetons consommés et le **coût estimé** de

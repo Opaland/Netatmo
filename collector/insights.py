@@ -622,19 +622,27 @@ ANALYSE = claude.declare(
 
 
 def nightly(store: Store, client=None, today: date | None = None, day: str | None = None) -> str:
-    """#716: the AI step of a collection. The analysis of the last month when it is due, and #720 the
-    explanation of `day` (the home's day before) when it is unusual; else a free check of the key, so
-    that a refused key is known the next night, not at the next month. Returns the line of the summary
-    (no value); raises what the SDK raises (see `claude.key_refused`)."""
+    """#716: the AI step of a collection. The analysis of the last month when it is due, #720 the
+    explanation of `day` (the home's day before) when it is unusual, and #721 the appliances of the last
+    month when due; else a free check of the key, so that a refused key is known the next night, not at
+    the next month. Returns the line of the summary (no value); raises what the SDK raises (see
+    `claude.key_refused`)."""
+    from .appliances import generate as comment_appliances
     from .daynote import generate as explain_day
 
     client = client or claude.client()
     before = METER.calls.get(claude.SOURCE, 0)
     written = generate(store, today=today, client=client)
     explained = bool(day) and explain_day(store, day, client)
+    commented = comment_appliances(store, today=today, client=client)
     if METER.calls.get(claude.SOURCE, 0) == before:  # no request tonight: nothing said whether the key works
         claude.check_key(client)
-    done = [w for w, ok in (("analyse du mois rédigée", written), ("jour inhabituel expliqué", explained)) if ok]
+    steps = (
+        ("analyse du mois rédigée", written),
+        ("jour inhabituel expliqué", explained),
+        ("électroménager commenté", commented),
+    )
+    done = [w for w, ok in steps if ok]
     return ", ".join(["clé valide", *done])
 
 

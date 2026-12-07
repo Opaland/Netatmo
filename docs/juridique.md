@@ -147,7 +147,8 @@ toutes ouvertes.
     révèle l'occupation (soirées, télévision) : il n'est lu qu'avec la variable de dépôt
     `STATION_NOISE` = `true` (accord du foyer), réduit aussitôt en **heures bruyantes par jour**
     (au-dessus de 55 dB en moyenne horaire), jamais l'heure ; chiffré ; rien n'est envoyé à l'IA ;
-  - **IA** : seuls les totaux du mois et au plus cinq jours inhabituels partent chez Anthropic, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois)
+  - **IA** : seuls les totaux du mois et au plus cinq jours inhabituels partent chez Anthropic, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et
+    une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type (#721)
     (#720), les pièces, capteurs et prises sous
     pseudonyme (« Pièce A », « Capteur B », S-5.7, `collector/insights.py` `pseudonyms()` ; « prise 1 », #717), jamais
     leurs noms ; la correspondance reste dans les données chiffrées et l'application montre
