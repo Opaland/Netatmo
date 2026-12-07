@@ -39,8 +39,10 @@
   --cyan-d9: #00a2c7; --red-d9: #e5484d;
 
   /* Open Props scales */
+  /* #734: --radius-xs for the small marks (swatches, keys, bars of a few px), proposed: the four
+     radii of the scale started at 6 px, too round for a 3 px key */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
-  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px; --radius-full: 999px;
+  --radius-xs: 2px; --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px; --radius-full: 999px;
   --font-xs: 0.8125rem; --font-sm: 0.875rem; --font-md: 1rem; --font-lg: 1.125rem; --font-xl: 1.375rem; --font-2xl: 2rem;
   /* #317: the body size that the simple view does not enlarge (it overrides --font-md), and the
      larger figures (tile value, compact tile on a phone, simple mode, temperature now) */

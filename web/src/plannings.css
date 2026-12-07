@@ -1,15 +1,15 @@
 /* S-4.13 (#211): Outils → Mes plannings et les heures creuses (lazy chunk). */
 .plan-rises {
   list-style: none;
-  margin: 8px 0 12px;
+  margin: var(--space-2) 0 var(--space-3);
   padding: 0;
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .plan-rises li > p {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-1);
   overflow-wrap: anywhere;
 }
 .plan-room .sched {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }

@@ -90,6 +90,49 @@ export function offTokenUses(files: Record<string, string>): string[] {
   return found;
 }
 
+/**
+ * #734: spacings and radii come from the scales too. A margin, a padding, a gap or a radius (and
+ * their longhands) is written with `var(--space-…)`, resp. `var(--radius-…)`, a sum of steps in a
+ * calc(), 0, a percentage or em — never in px, and never with the other scale. The steps are on
+ * the 4 px grid (checked below), so is any sum of them. Inset, width, height, offsets of a mark
+ * and ECharts paddings (canvas) are outside the rule.
+ */
+const SPACING_PROP = /^(?:margin|padding|gap|row-gap|column-gap)(?:-[a-z]+)*$/;
+const RADIUS_PROP = /^border(?:-[a-z]+)*-radius$/;
+/** The exceptions, `file` + exact `prop: value`; the test fails if one is no longer used. */
+const SPACING_ALLOWED: { file: string; literal: string; why: string }[] = [
+  {
+    file: 'style.css',
+    literal: 'padding: 0 var(--space-4) calc(max(84px, var(--tabbar-h, 0px) + 19px) + env(safe-area-inset-bottom))',
+    why: 'the room left under the page for the tab bar (#747): its measured height plus a margin, not a step of spacing',
+  },
+  { file: 'style.css', literal: 'margin-left: -1px', why: 'centres the 3 px mark of a gauge on its value: half its width, not a spacing' },
+];
+const PX = /(?<![\w.-])-?\d*\.?\d+px\b/;
+/** Spacing or radius literals outside the scales: `file: prop: value`. */
+export function offScaleSpacing(files: Record<string, string>): string[] {
+  const found: string[] = [];
+  const check = (file: string, prop: string, value: string) => {
+    const spacing = SPACING_PROP.test(prop);
+    if (!spacing && !RADIUS_PROP.test(prop)) return;
+    const line = `${prop}: ${value}`;
+    if (SPACING_ALLOWED.some((a) => a.file === file.split('/').pop() && a.literal === line)) return;
+    const bare = value.replace(/var\((?:[^()]|\([^()]*\))*\)/g, '');
+    const wrongScale = spacing ? /var\(--radius-/.test(value) : /var\(--space-/.test(value);
+    if (PX.test(bare) || wrongScale) found.push(`${file}: ${line}`);
+  };
+  for (const [file, text] of Object.entries(files)) {
+    if (file.endsWith('.css')) {
+      for (const { prop, value } of declarations(text)) check(file, prop, value);
+    } else {
+      // an inline style of a view: `padding:6px`, `border-radius:${r}px`
+      for (const m of stripTs(text).matchAll(/(?<![\w-])((?:margin|padding|gap|row-gap|column-gap)(?:-[a-z]+)*|border(?:-[a-z]+)*-radius)\s*:\s*([^;"'`]+)/g))
+        check(file, m[1], m[2].replace(/\$\{[^}]*\}px/g, '0px').replace(/\$\{[^}]*\}/g, 'x').trim());
+    }
+  }
+  return found;
+}
+
 /** The old classes: none may be set by a view, nor styled by a sheet. */
 export const OLD_CLASSES = ['notice', 'stale', 'error', 'ok', 'ko', 'toggle', 'check', 'settings-msg'];
 
@@ -263,6 +306,36 @@ describe('design system usage (#317)', () => {
       const text = Object.entries(files).find(([f]) => f.split('/').pop() === a.file)?.[1] ?? '';
       expect(text.includes(a.literal), `${a.file}: ${a.literal}`).toBe(true);
     }
+  });
+
+  it('#734: no spacing and no radius outside the scales (--space-*, --radius-*)', () => {
+    expect(offScaleSpacing(files)).toEqual([]);
+    for (const a of SPACING_ALLOWED) {
+      const text = Object.entries(files).find(([f]) => f.split('/').pop() === a.file)?.[1] ?? '';
+      expect(declarations(text).some((d) => `${d.prop}: ${d.value}` === a.literal), `${a.file}: ${a.literal}`).toBe(true);
+    }
+  });
+
+  it('#734: the steps of the spacing scale are on the 4 px grid', () => {
+    const steps = [...read('styles/tokens.primitives.css').matchAll(/--space-(\d+):\s*([\d.]+)px/g)].map((m) => [m[1], Number(m[2])] as const);
+    expect(steps.length).toBeGreaterThanOrEqual(7);
+    for (const [n, px] of steps) expect(px % 4, `--space-${n}: ${px}px`).toBe(0);
+  });
+
+  it('#734: the spacing guard sees what it guards', () => {
+    expect(offScaleSpacing({ 'x.css': '.a { padding: 10px; }' })).toEqual(['x.css: padding: 10px']);
+    expect(offScaleSpacing({ 'x.css': '.a { margin: 0 var(--space-2) 6px; gap: 2px var(--space-3); }' })).toHaveLength(2);
+    expect(offScaleSpacing({ 'x.css': '@media (min-width: 760px) { .a { border-top-left-radius: 3px; padding-inline: 0.5px; } }' })).toHaveLength(2);
+    expect(offScaleSpacing({ 'x.css': '.a { margin-block: -2px; }' })).toHaveLength(1);
+    expect(offScaleSpacing({ 'x.css': '.a { padding: var(--radius-sm); border-radius: var(--space-1); }' })).toHaveLength(2);
+    expect(offScaleSpacing({ 'views/x.ts': 'const a = `<p style="margin:6px 0">`;' })).toEqual(['views/x.ts: margin: 6px 0']);
+    expect(offScaleSpacing({ 'views/x.ts': 'const a = `<i style="border-radius:${r}px">`;' })).toHaveLength(1);
+    expect(
+      offScaleSpacing({
+        'x.css': '.a { padding: calc(var(--space-4) + var(--space-1)) 0; margin-block: calc(-1 * var(--space-1)); border-radius: 50%; padding-left: 1.2em; width: 12px; gap: 0; }',
+        'views/x.ts': "const o = { padding: [8, 0, 0, 0], gaps: 3 }; const a = `<p style=\"margin:var(--space-1) 0\">`;",
+      }),
+    ).toEqual([]);
   });
 
   it('no old message or on / off class comes back', () => {

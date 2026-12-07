@@ -2,21 +2,21 @@
 .sim-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  margin: 8px 0 12px;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-3);
 }
 .sim-form label {
   display: grid;
   /* #746: the field's own width (a number input at text 200 % is ~212 px) does not size the
      column: at 390 px, two columns of 157 px, Des panneaux solaires scrolled 23 px sideways */
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
+  gap: var(--space-1);
   font-size: var(--font-sm);
   color: var(--text-muted);
   min-width: 0;
 }
 .sim-form input {
-  padding: 8px 10px;
+  padding: var(--space-2);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface-card);
@@ -31,19 +31,19 @@
 }
 .sim-choices {
   display: grid;
-  gap: 6px;
-  margin: 8px 0;
+  gap: var(--space-1);
+  margin: var(--space-2) 0;
 }
 .sim-json {
   display: block;
   overflow-wrap: anywhere;
-  padding: 8px 10px;
+  padding: var(--space-2);
   border-radius: var(--radius-md);
   background: var(--surface-page);
   font-size: var(--font-xs);
 }
 .sim-result {
-  margin: 8px 0;
+  margin: var(--space-2) 0;
 }
 /* #453: in the simple view (FALC, text up to 200 %), a word of the assumptions must fit the
    card's line (proche.css): no list indent there, the bullet stays inside the line. */

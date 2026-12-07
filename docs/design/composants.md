@@ -36,7 +36,7 @@ TypeScript).
 | Usages | `--usage-heating` (orange, chauffage seulement), `--usage-water` (bleu, eau chaude seulement), `-text` et `-soft` de chacun, `--usage-other`, `--usage-standby` |
 | Séries | `--series-measure` (une mesure), `--series-reference` (souscrit, attendu), `--year-0` … `--year-3` (0 = année ou saison en cours), `--room-1` … `--room-8`, `--seq-1` … `--seq-5` |
 | États | `--state-good`, `--state-warn`, `--state-bad`, `--state-info` et leur `-soft` |
-| Échelles | `--space-1` … `--space-7` (4 px), `--radius-sm/md/lg/full`, `--font-xs` … `--font-2xl`, `--shadow-1`, `--shadow-3`, `--target-min` (44 px), `--ease-out`, `--duration-1/2`, `--content-max` |
+| Échelles | `--space-1` … `--space-7` (4 px), `--radius-xs/sm/md/lg/full`, `--font-xs` … `--font-2xl`, `--shadow-1`, `--shadow-3`, `--target-min` (44 px), `--ease-out`, `--duration-1/2`, `--content-max` |
 
 Corrections faites au validateur de contraste (`tokens.test.ts`) par rapport aux valeurs Radix
 brutes : chauffage en clair = orange **10** (`#ef5f00`, l'orange 9 fait 2,97:1 sur blanc), attention
@@ -90,6 +90,12 @@ vue — la liste blanche (`ALLOWED`, neuf entrées : taille de base de la page, 
 couleurs résolues d'ECharts) donne la raison de chacune et échoue si l'une n'est plus utilisée —,
 et si une ancienne classe (`notice`, `stale`, `error`, `ok`, `ko`, `toggle`, `check`,
 `settings-msg`) revient dans une vue ou une feuille (`.pill.ok` reste l'état « bon » d'une pastille).
+Depuis #734, il échoue aussi sur un `margin`, un `padding`, un `gap` ou un `border-radius` (et leurs
+variantes) écrit en px : les espacements prennent `--space-*` (ou une somme de pas dans un `calc()`,
+comme `calc(var(--space-4) + var(--space-1))` pour 20 px), les rayons `--radius-*`, jamais l'une
+pour l'autre ; les pas d'espacement sont des multiples de 4 px. Deux exceptions motivées
+(`SPACING_ALLOWED`) : la réserve laissée sous la page pour la barre d'onglets (sa hauteur mesurée,
+#747) et le décalage d'un demi-repère de jauge.
 
 ## Graphiques
 
