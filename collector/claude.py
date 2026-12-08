@@ -64,6 +64,13 @@ PRICES_USD = {
 }
 EUR_PER_USD = 0.87  # indicative rate for the cost shown in euros
 
+# #821, proposed, to be confirmed by the owner: a refusal of the model holds for its period (the month
+# analysed, the day explained). The request is not made again the next nights of the same period, only
+# for the next one or when asked by hand (`force`), and the night's summary says the refusal. Pistes
+# écartées: ask again every night (paid every night until the end of the month, the same facts getting
+# the same answer), ask again after N nights (a threshold nothing measured). False: the behaviour before.
+REFUSAL_HOLDS_PERIOD = True
+
 # The pseudonyms the functions send in place of the names ("Pièce A", "Capteur B", #717 "prise 1"):
 # never a name.
 PSEUDONYM = re.compile(r"\b(?:(?:Pièce|Capteur) [A-Z]+|prise \d+)\b")
@@ -331,11 +338,12 @@ class Answer:
     truncated: bool = False  # stop_reason "max_tokens": kept as before #728, said in the log (count only)
 
 
-def ask(fn: IAFunction, store: Store, facts: dict, cl=None) -> Answer:
+def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None = None) -> Answer:
     """Asks `fn` about `facts`, under the contract. Raises ContractError before any request when the
     facts carry a real name or id, CallCapReached at the per-run cap, IABlocked at a budget cap or
     with the breaker open (#729), and what the SDK raises
-    (`key_refused` tells a refused key apart). The log carries counts only."""
+    (`key_refused` tells a refused key apart). A refusal of the model is kept in the ledger for
+    `period` (#821, `due`). The log carries counts only."""
     _declared(fn)
     content = check_facts(fn, store, facts)
     cl = cl or client()
@@ -357,6 +365,8 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None) -> Answer:
         if response.stop_reason == "refusal":
             category = getattr(getattr(response, "stop_details", None), "category", None)
             log.warning("IA « %s » refusée par le modèle (catégorie %s)", fn.name, category)
+            if period is not None:
+                LEDGER.note_refusal(fn.name, period)
             return Answer("", False, finish_usage(usage), refused=True)
         truncated = response.stop_reason == "max_tokens"
         if truncated:
@@ -397,6 +407,28 @@ def store_answer(store: Store, fn: IAFunction, answer: Answer, entry: str | None
     else:
         store.put(fn.document, ENTRIES, entry, None, doc)
     return doc
+
+
+def due(store: Store, fn: IAFunction, period: str, entry: str | None = None, force: bool = False) -> bool:
+    """Whether `fn` is to be asked for `period` (a month; with `entry`, the key of one text, a day):
+    not when its text is stored, nor (#821, REFUSAL_HOLDS_PERIOD) when the model refused it for that
+    same period. `force` asks all the same. One rule for every AI function (AGENTS.md §5)."""
+    if force:
+        return True
+    text = stored(store, fn, entry)
+    written = bool(text) if entry is not None else text.get("period") == period
+    if written:
+        log.info("IA « %s » déjà rédigée pour cette période", fn.name)
+        return False
+    if REFUSAL_HOLDS_PERIOD and LEDGER.refused(fn.name) == period:
+        log.info("IA « %s » refusée par le modèle pour cette période : pas de nouvel appel", fn.name)
+        return False
+    return True
+
+
+def refusals() -> dict[str, str]:
+    """The periods refused so far, per AI function (a copy): the night compares them to say a refusal."""
+    return dict(LEDGER.state["refusals"])
 
 
 def stored(store: Store, fn: IAFunction, entry: str | None = None) -> dict:

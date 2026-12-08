@@ -38,6 +38,7 @@ from .cold import cold_alerts, cold_config, write_cold_file
 from .config import Settings
 from .daynote import meta_flag as day_note_flag
 from .errors import SourceError
+from .insights import plugs_measured
 from .reglages import HOUSEHOLD_SETTINGS as HOUSEHOLD_SETTINGS  # read by the tests (#641)
 from .reglages import (
     LINKY_CONSENT_DAYS,
@@ -432,22 +433,30 @@ def _ia(store: Store, key: str, sources: Sources, client=None, day: str | None =
     from .insights import nightly
 
     sources.credential("ia", key)  # a new key starts a new lifetime (hash only)
+    done: list[str] = []  # the steps ended before a failure (#821): the key answered, the text is kept
+
+    def after(state: str, unchecked: str) -> str:
+        """The row's text: what the night did, then the failure; « clé non vérifiée » only when no
+        request answered (#821)."""
+        return f"clé valide, {', '.join(done)} ; puis {state}" if done else unchecked
+
     try:
-        note = nightly(store, client=client, day=day)
+        note = nightly(store, client=client, day=day, done=done)
     except IABlocked as err:
         # #729: a budget cap or the breaker held the request; the night goes on (no amount in the log).
         sources.failed("ia", str(err))
         _warn(f"IA : {err}")
-        return f"| IA | {err} |"
+        return f"| IA | {after(str(err), str(err))} |"
     except CallCapReached as err:
         sources.error("ia", err)
         _warn(redact.safe_message(err))
-        return "| IA | clé non vérifiée (plafond d'appels atteint) |"
+        return f"| IA | {after("plafond d'appels atteint", "clé non vérifiée (plafond d'appels atteint)")} |"
     except Exception as err:  # noqa: BLE001 - never lose a night of data because of the optional AI step
         # S-1.16 #263: the type only (an SDK message may quote the request or the answer).
         refused = key_refused(err)
         sources.failed("ia", f"erreur {type(err).__name__}", auth=refused)
-        state = "clé refusée" if refused else f"clé non vérifiée (erreur {type(err).__name__})"
+        kind = f"erreur {type(err).__name__}"
+        state = after("clé refusée", "clé refusée") if refused else after(kind, f"clé non vérifiée ({kind})")
         _warn(f"IA : {state}")
         return f"| IA | {state} |"
     sources.ok("ia", note)
@@ -509,9 +518,9 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         extra["has_roomstate"] = True
     if store.doc("linky").get("daily"):
         extra["has_linky"] = True
-    if store.doc("shelly").get("daily"):
+    if plugs_measured(store, "shelly"):  # #821: the rule `plug_series` reads, one place
         extra["has_shelly"] = True
-    if store.doc("meross").get("daily"):
+    if plugs_measured(store, "meross"):
         extra["has_meross"] = True  # #701: the app reads meross.enc.json only when it has days
     if store.doc("ha").get("daily"):
         extra["has_ha"] = True

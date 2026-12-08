@@ -231,8 +231,7 @@ def written_in_month(store: Store, month: str) -> int:
 def generate(store: Store, day: str, client=None) -> bool:
     """Explain `day` when it is unusual: at most one text per day and MAX_DAY_NOTES per month, no
     request otherwise. Raises what `claude.ask` raises. True when a text was stored."""
-    if claude.stored(store, DAY_NOTE, day):
-        log.info("Jour inhabituel déjà expliqué")
+    if not claude.due(store, DAY_NOTE, day, entry=day):  # written, or refused for that day (#821)
         return False
     cap = max_day_notes()
     if written_in_month(store, day[:7]) >= cap:
@@ -242,7 +241,7 @@ def generate(store: Store, day: str, client=None) -> bool:
     if facts is None:
         return False
     names = alias_names(store)
-    answer = claude.ask(DAY_NOTE, store, facts, client)
+    answer = claude.ask(DAY_NOTE, store, facts, client, period=day)
     if answer.refused:
         return False
     claude.store_answer(

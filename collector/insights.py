@@ -131,16 +131,24 @@ def _key_order(key: str) -> tuple:
     return tuple(int(t) if t.isdigit() else t for t in re.split(r"(\d+)", key))
 
 
+def plugs_measured(store: Store, doc: str) -> bool:
+    """Whether the plug document `doc` (shelly, meross) has days: the flag `has_<doc>` the collection
+    puts in the meta (collector/__main__.py), and what `plug_series` reads, one rule (#821)."""
+    return bool(store.doc(doc).get("daily"))
+
+
 def plug_series(store: Store) -> list[tuple[str, str, dict]]:
     """(document, key, plug) of the plugs the analysis reads, with the app's rule (`plugsFrom`): a plug
     marked unusable is left out. Unlike the app, every channel of a clamp meter is left out too (#717):
     its role (main supply, water heater, already counted by Intuis) is chosen in the browser and never
-    reaches the collector, so its energy could be counted twice. Only the documents announced by meta
-    (`has_shelly`, `has_meross`) are read."""
+    reaches the collector, so its energy could be counted twice. Only the documents that have days are
+    read (`plugs_measured`, the rule of the meta's `has_shelly` and `has_meross`), from the document
+    itself: the meta is saved after the AI step, so the night the plugs appear it does not announce
+    them yet (#821)."""
     out: list[tuple[str, str, dict]] = []
     seen: set[str] = set()
     for doc in PLUG_DOCS:
-        if not store.meta.get(f"has_{doc}"):
+        if not plugs_measured(store, doc):
             continue
         plugs = store.doc(doc).get("plugs", {})
         for key in sorted(plugs, key=_key_order):
@@ -621,45 +629,50 @@ ANALYSE = claude.declare(
 )
 
 
-def nightly(store: Store, client=None, today: date | None = None, day: str | None = None) -> str:
+def nightly(
+    store: Store, client=None, today: date | None = None, day: str | None = None, done: list[str] | None = None
+) -> str:
     """#716: the AI step of a collection. The analysis of the last month when it is due, #720 the
     explanation of `day` (the home's day before) when it is unusual, and #721 the appliances of the last
     month when due; else a free check of the key, so that a refused key is known the next night, not at
     the next month. Returns the line of the summary (no value); raises what the SDK raises (see
-    `claude.key_refused`)."""
+    `claude.key_refused`). `done` receives each step as it ends (a text written, or refused by the
+    model, #821): when a later step raises, the caller still says what the night did."""
     from .appliances import generate as comment_appliances
     from .daynote import generate as explain_day
 
+    done = [] if done is None else done
     client = client or claude.client()
     before = METER.calls.get(claude.SOURCE, 0)
-    written = generate(store, today=today, client=client)
-    explained = bool(day) and explain_day(store, day, client)
-    commented = comment_appliances(store, today=today, client=client)
+    steps = (
+        ("analyse du mois", "rédigée", lambda: generate(store, today=today, client=client)),
+        ("jour inhabituel", "expliqué", lambda: bool(day) and explain_day(store, day, client)),
+        ("électroménager", "commenté", lambda: comment_appliances(store, today=today, client=client)),
+    )
+    for what, verb, run in steps:
+        refused = claude.refusals()
+        if run():
+            done.append(f"{what} {verb}")
+        elif claude.refusals() != refused:
+            done.append(f"{what} : refus du modèle")  # said, never hidden; not asked again (#821)
     if METER.calls.get(claude.SOURCE, 0) == before:  # no request tonight: nothing said whether the key works
         claude.check_key(client)
-    steps = (
-        ("analyse du mois rédigée", written),
-        ("jour inhabituel expliqué", explained),
-        ("électroménager commenté", commented),
-    )
-    done = [w for w, ok in steps if ok]
     return ", ".join(["clé valide", *done])
 
 
 def generate(store: Store, today: date | None = None, force: bool = False, client=None) -> bool:
-    """Write the analysis of the last complete month, once per month."""
+    """Write the analysis of the last complete month, once per month: a refusal of the model holds for
+    the month too (#821, `claude.due`), `force` asks all the same."""
     today = today or datetime.now(UTC).date()
     last_month = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
-    current = store.doc("insights")
-    if current.get("period") == last_month and not force:
-        log.info("Analyse IA déjà rédigée pour %s", last_month)
+    if not claude.due(store, ANALYSE, last_month, force=force):  # written, or refused (#821)
         return False
     facts = compute_facts(store, last_month)
     if not facts["total_kwh"]:
         log.info("Pas de consommation en %s : pas d'analyse", last_month)
         return False
     names = alias_names(store)
-    answer = claude.ask(ANALYSE, store, facts, client)
+    answer = claude.ask(ANALYSE, store, facts, client, period=last_month)
     if answer.refused:
         return False
     claude.store_answer(

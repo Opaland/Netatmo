@@ -22,7 +22,8 @@ refusal kept out, cost counted, encrypted text (electromenager.enc.json), real n
 The type of an appliance (« lave-linge ») is read from the plug's name with fixed words; only that
 generic word is sent, never the name, while `SEND_KIND` is True. Every threshold below is « proposée, à
 confirmer » by the owner (#721); none changes a stored number, only what is computed for this comment.
-No request without a recognised appliance measured in the month, none twice for the same month. Logs
+No request without a recognised appliance measured in the month, none twice for the same month (nor
+after a refusal of the model, #821). Logs
 carry counts only, never a fact nor the text.
 """
 
@@ -276,17 +277,17 @@ def meta_flag(store: Store) -> dict:
 
 
 def generate(store: Store, today: date | None = None, client=None, force: bool = False) -> bool:
-    """Comment the appliances of the last complete month, once per month; no request without a
-    recognised appliance measured. Raises what `claude.ask` raises. True when a text was stored."""
+    """Comment the appliances of the last complete month, once per month (a refusal of the model holds
+    for the month too, #821); no request without a recognised appliance measured. Raises what
+    `claude.ask` raises. True when a text was stored."""
     month = last_month(today or datetime.now(UTC).date())
-    if claude.stored(store, APPLIANCE_NOTE).get("period") == month and not force:
-        log.info("Électroménager déjà commenté pour ce mois")
+    if not claude.due(store, APPLIANCE_NOTE, month, force=force):  # written, or refused (#821)
         return False
     facts = appliance_facts(store, month)
     if facts is None:
         return False
     names = alias_names(store)
-    answer = claude.ask(APPLIANCE_NOTE, store, facts, client)
+    answer = claude.ask(APPLIANCE_NOTE, store, facts, client, period=month)
     if answer.refused:
         return False
     claude.store_answer(
