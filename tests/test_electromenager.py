@@ -286,7 +286,7 @@ def test_an_invented_number_is_rewritten_and_a_refusal_stores_nothing(tmp_path):
     assert claude.stored(store, appliances.APPLIANCE_NOTE) == {} and meta_flag(store) == {}
     facts = appliance_facts(store, "2026-11")
     client = FauxClaude([reponse("prise 1 : 777 € par an."), reponse(text_of(facts))])
-    assert generate(store, today=TODAY, client=client)
+    assert generate(store, today=TODAY, client=client, force=True)  # #821: a refusal holds for the month
     assert len(client.created) == 2 and "[777.0]" in client.created[1]["messages"][-1]["content"]
     assert claude.stored(store, appliances.APPLIANCE_NOTE)["usage"]["requests"] == 2
 

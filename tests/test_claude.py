@@ -76,6 +76,7 @@ def test_the_analysis_sends_the_same_request_as_before_the_harness(demo_dir, tmp
     # #703: the demo has Meross plugs since; the request was recorded on the demo without them (the
     # Meross plugs in the facts are held by tests/test_analyse_prises.py)
     assert store.meta.pop("has_meross") is True
+    store.replace("meross", {})  # #821: the plugs read are those of a document with days, not of the meta
     assert generate(store, today=TODAY, force=True, client=client)
     (kw,) = client.created
     sent = {k: v for k, v in kw.items() if k != "system"}
@@ -301,7 +302,9 @@ def test_a_refusal_stores_nothing_and_a_cut_answer_is_said(tmp_path, caplog):
     store = january(tmp_path)
     assert not generate(store, today=date(2024, 2, 10), client=FauxClaude([refus()]))
     assert store.doc("insights") == {}
-    assert generate(store, today=date(2024, 2, 10), client=FauxClaude([tronquee()]))
+    # #821: the refusal holds for the month (tests/test_ia_nuits.py); asked by hand, it does not
+    assert not generate(store, today=date(2024, 2, 11), client=FauxClaude([tronquee()]))
+    assert generate(store, today=date(2024, 2, 10), force=True, client=FauxClaude([tronquee()]))
     assert "réponse coupée" in caplog.text and store.doc("insights")["verified"] is True  # as before #728
 
 

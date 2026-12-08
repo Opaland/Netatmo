@@ -366,6 +366,13 @@ Les autres nuits, la collecte vérifie la clé sans rien générer ni payer (lec
 modèle) : le résumé du run affiche « IA : clé valide » ou « clé refusée ». Une clé refusée (révoquée,
 sans droit ou sans crédit) ouvre l'issue « 🔑 Jeton à renouveler » dès la nuit suivante ; une panne
 passagère d'Anthropic (surcharge, réseau) ne l'ouvre pas.
+Quand une étape échoue après qu'une autre a abouti la même nuit, la ligne « IA » dit d'abord ce qui
+a été fait (« clé valide, analyse du mois rédigée ; puis erreur … ») : le texte écrit est gardé.
+Si Claude refuse de rédiger un texte (refus du modèle), le résumé du run le dit (« analyse du mois :
+refus du modèle ») et la demande payante n'est pas refaite les nuits suivantes pour le même mois (le
+même jour, pour un jour inhabituel) : elle repart avec le mois suivant, ou à la main pour l'analyse
+(`python -m collector insights --force`). Règle proposée, à confirmer (#821, `REFUSAL_HOLDS_PERIOD`
+dans `collector/claude.py`).
 
 **Protections budgétaires (#729)**, en plus de la limite de dépense que vous posez dans la Console
 Anthropic (*Settings* → *Limits*). Chaque appel à Claude est vérifié **avant** de partir ; un plafond

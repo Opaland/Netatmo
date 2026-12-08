@@ -104,10 +104,15 @@ def test_without_linky_no_share_and_without_plugs_nothing(tmp_path):
     assert "prises" not in compute_facts(home(tmp_path / "b", shelly=False, meross=False), "2026-10")
 
 
-def test_a_document_not_announced_by_meta_is_not_read(tmp_path):
+def test_a_document_is_read_when_it_has_days_not_when_the_meta_announces_it(tmp_path):
+    """#821: the meta of the previous night does not announce the plugs whose first days came tonight
+    (the collection saves `has_meross` after the AI step); they are read all the same. A document
+    without days is not read, whatever the meta says (`plugs_measured`, the rule of the flag)."""
     store = home(tmp_path)
     store.save(store.meta["home"], store.meta["rooms"], {"has_shelly": True, "has_linky": True})
-    assert [p["appareil"] for p in compute_facts(store, "2026-10")["prises"]["prises"]] == ["prise 1"]
+    assert [p["appareil"] for p in compute_facts(store, "2026-10")["prises"]["prises"]] == ["prise 1", "prise 2"]
+    store.doc("meross")["daily"] = {}
+    store.meta["has_meross"] = True
     assert [(doc, key) for doc, key, _ in plug_series(store)] == [("shelly", "p0")]
 
 
