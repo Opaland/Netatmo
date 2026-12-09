@@ -14,7 +14,7 @@ export interface LegalService {
   frame: string; // how the project uses it
   terms: string; // what was read, in short
   url: string; // where to read it
-  read: string; // YYYY-MM-DD
+  read: string | null; // YYYY-MM-DD; null: not read by the project, the owner's to read (#704)
   risk: Risk;
 }
 
@@ -89,6 +89,17 @@ export const SERVICES: LegalService[] = [
     risk: 'moyen',
   },
   {
+    // #704: no official API; the account terms are the owner's to read (gesture G2 of the v3.1 scoping),
+    // never claimed read here (docs/juridique.md says the same, legal.test.ts holds both).
+    name: 'Meross (prises, facultatif)',
+    frame: 'API non officielle : le cloud de l\'application Meross, par la bibliothèque communautaire meross_iot (licence MIT), avec l\'e-mail et le mot de passe de votre compte ; en lecture seule, une connexion par nuit, l\'historique par jour de chaque prise.',
+    terms:
+      'Meross ne publie aucune API pour ses comptes et a déjà changé son protocole sans préavis : la source Meross tombe alors en échec, les autres continuent. Conditions du compte Meross non lues par le projet : à vérifier par le propriétaire (tolèrent-elles un client non officiel pour ses propres appareils ?).',
+    url: 'https://github.com/albertogeniola/MerossIot',
+    read: null,
+    risk: 'élevé',
+  },
+  {
     name: 'Home Assistant (import manuel, facultatif)',
     frame: 'Logiciel libre installé chez le foyer ; export local, puis import par le collecteur sur votre ordinateur. Aucun service tiers, aucun jeton HA chez GitHub.',
     terms: 'Licence Apache 2.0 du logiciel ; pas de conditions de service. Seuls des agrégats quotidiens par capteur sont gardés, chiffrés ; le fichier d\'export, en clair, est à supprimer après l\'import.',
@@ -125,7 +136,7 @@ export function legalHtml(today = localDay()): string {
         <h3 style="font-size:var(--font-md)">${esc(s.name)}</h3>
         <p class="hint muted" style="margin:0">${esc(s.frame)}</p>
         <p style="margin:var(--space-1) 0">${esc(s.terms)} <a href="${esc(s.url)}" target="_blank" rel="noopener">Source</a></p>
-        <p class="hint" style="margin:0">Lu le ${fmt(s.read)}${stale(s.read, today) ? ' <strong class="ko-red">à relire</strong>' : ''} · risque d'arrêt <strong${s.risk === 'élevé' ? ' class="ko-red"' : ''}>${s.risk}</strong></p></li>`,
+        <p class="hint" style="margin:0">${s.read === null ? 'Conditions non lues par le projet : à vérifier par le propriétaire' : `Lu le ${fmt(s.read)}${stale(s.read, today) ? ' <strong class="ko-red">à relire</strong>' : ''}`} · risque d'arrêt <strong${s.risk === 'élevé' ? ' class="ko-red"' : ''}>${s.risk}</strong></p></li>`,
     ).join('')}</ul>
     <p class="hint muted">Si l'accès Intuis est coupé, l'historique déjà collecté reste dans le dépôt et dans vos sauvegardes chiffrées (Outils → Exporter mes données, ou ⚙ Sécurité). Accord Enedis révocable depuis l'espace Enedis, « partage des données avec des tiers ».
       Détails, RGPD, licences : <a href="${docUrl}" target="_blank" rel="noopener">docs/juridique.md</a> (revue du ${fmt(LEGAL_REVIEW)}).</p>`;

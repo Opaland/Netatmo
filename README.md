@@ -307,17 +307,39 @@ Netatmo renouvelle le jeton à chaque utilisation : le collecteur garde le nouve
    les données horaires existent) en W, kWh/an et €/an au prix du moment ; la demi-heure la plus
    chargée des 12 derniers mois face à la puissance souscrite ; et la courbe d'un jour au choix.
 
-**Prises connectées Meross** (#701, décisions D106 à D109 du 02/12/2026) : avec les secrets
-`MEROSS_EMAIL` et `MEROSS_PASSWORD` (saisis dans ⚙ Paramètres → Sources de données, groupe
-« Prises connectées Meross », ou à la main ; marche à suivre dans
-[docs/INSTALLER.md](docs/INSTALLER.md#ajouter-des-prises-connectées-facultatif), #752), la collecte de nuit se connecte **une fois** au cloud Meross
-(compte sans double authentification) et garde, chiffrés dans `data/meross.enc.json` avec le nom de
-chaque prise, les kWh de chaque **jour terminé** que le cloud rend (le jour en cours n'est jamais
-écrit, un jour gardé n'est jamais réécrit, une prise hors ligne laisse ses jours absents). Le journal
-public ne dit que des nombres (« 3 prises, 3 en ligne… ») ; un échec Meross ne fait pas échouer la
-collecte. « État des sources » montre la ligne **Prises Meross** (dernier succès ou échec, nombre de
-prises) ; un foyer sans aucune prise n'y voit qu'une ligne « Prises connectées » (#770). L'usage
-**Électroménager** de Compteur additionne les prises (#702). Détails dans
+**Prises connectées Meross** (#701, décisions D106 à D109 du 02/12/2026 ; réfrigérateur,
+lave-linge, sèche-linge…). Meross ne publie **aucune API officielle** : la collecte passe par la
+bibliothèque communautaire `meross_iot` (licence MIT), comme l'intégration Home Assistant « Meross
+Cloud ». Meross peut la casser sans préavis ; la source Meross tombe alors en échec, les autres
+continuent.
+1. **Les conditions de votre compte Meross** : lisez-les vous-même avant de donner vos identifiants
+   (le projet ne les a pas lues, [docs/juridique.md](docs/juridique.md)).
+2. **Le compte** : celui de l'application Meross qui voit les prises, **sans double
+   authentification** (une collecte de nuit ne peut pas saisir de code à usage unique : le compte
+   qui en demande un est refusé, et l'issue « 🔑 Jeton à renouveler » s'ouvre), de préférence avec un
+   mot de passe propre à Meross.
+3. **Les secrets** `MEROSS_EMAIL` et `MEROSS_PASSWORD` (⚙ Paramètres → Sources de données, groupe
+   « Prises connectées Meross », ou à la main ; marche à suivre dans
+   [docs/INSTALLER.md](docs/INSTALLER.md#ajouter-des-prises-connectées-facultatif), #752). Hors
+   d'Europe seulement, une **variable** (onglet *Variables*) `MEROSS_API_BASE` =
+   `https://iotx-us.meross.com` ou `https://iotx-ap.meross.com` ; sans elle, l'hôte européen, et si
+   Meross indique l'une des deux autres régions, la connexion s'y refait une fois.
+4. **Le diagnostic d'abord** (conseillé) : workflow **Diagnostic**, case « Prises Meross » seule. Il
+   se connecte une fois et dit, sans nom, identifiant ni valeur, combien d'appareils le compte voit,
+   lesquels annoncent l'historique par jour, et si la connexion passe sans double authentification
+   (commande `meross-diagnostic` ci-dessous ; il n'écrit rien dans `data/`).
+
+Chaque nuit, la collecte se connecte **une fois** au cloud Meross (déconnexion à la fin, même sur
+erreur) et garde, chiffrés dans `data/meross.enc.json` avec le nom de chaque prise (l'identifiant de
+la prise n'y est jamais en clair : une empreinte salée), l'énergie de chaque **jour terminé** que le
+cloud rend (le jour en cours n'est jamais écrit, un jour gardé n'est jamais réécrit, une prise hors
+ligne laisse ses jours absents, jamais 0). Ni puissance instantanée, ni courbe dans la journée. Au
+plus `MAX_CALLS_MEROSS` appels par collecte (30 par défaut ; une nuit à trois prises en fait 8). Le
+journal public ne dit que des nombres (« 3 prises, 3 en ligne… ») ; un échec Meross ne fait pas
+échouer la collecte. « État des sources » montre la ligne **Prises Meross** (dernier succès ou échec,
+nombre de prises) ; un foyer sans aucune prise n'y voit qu'une ligne « Prises connectées » (#770).
+L'usage **Électroménager** de Compteur additionne les prises (#702), et l'analyse IA, si elle est
+activée, commente l'électroménager une fois par mois (#721, ci-dessous). Détails dans
 [docs/api-notes.md](docs/api-notes.md#prises-meross-cloud-meross-701).
 
 **Prises connectées Shelly** (consommation des gros appareils : réfrigérateur, congélateur,
@@ -671,7 +693,7 @@ l'erreur est notée dans l'état des sources et le résumé de la collecte.
 
 Le résumé de chaque collecte donne aussi le **nombre d'appels et leur durée par source**. Chaque
 source a un plafond par collecte : Intuis 300 (3 000 pour la récupération de tout l'historique),
-station Netatmo 400, Linky 200, Open-Meteo 20, Shelly 30, Meross 30, PVGIS 8, IA (Anthropic) 4. Plafond atteint : la collecte s'arrête proprement
+station Netatmo 400, Linky 200, Open-Meteo 20, Shelly 30, Meross 30, PVGIS 8, IA (Anthropic) 8. Plafond atteint : la collecte s'arrête proprement
 pour cette source, garde ce qui a été récupéré et reprend la nuit suivante (une récupération
 d'historique interrompue continue d'elle-même). Pour changer un plafond, ajoutez une **variable**
 (onglet *Variables*, pas *Secrets*) `MAX_CALLS_INTUIS`, `MAX_CALLS_NETATMO`, `MAX_CALLS_LINKY` ou

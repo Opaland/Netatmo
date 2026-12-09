@@ -87,4 +87,35 @@ describe('chiffres de la documentation (#362)', () => {
     expect(port).toBeTruthy();
     agree(port!, [['CONTRIBUTING.md', /`vite preview` sur le port (\d+)/]]);
   });
+
+  // #704: the call caps per collection written in the README and docs/api-notes.md = DEFAULT_CAPS of
+  // collector/budget.py (the README said « IA (Anthropic) 4 » while the code allowed 6).
+  it('les plafonds d\'appels cités = DEFAULT_CAPS de collector/budget.py', () => {
+    const block = /DEFAULT_CAPS = \{([^}]*)\}/.exec(read('collector/budget.py'))?.[1];
+    expect(block, 'DEFAULT_CAPS introuvable').toBeTruthy();
+    const caps = Object.fromEntries([...block!.matchAll(/"([\w-]+)": (\d+)/g)].map((m) => [m[1], m[2]]));
+    const written: [string, string, RegExp][] = [
+      ['intuis', 'README.md', /source a un plafond par collecte : Intuis (\d+)/],
+      ['netatmo', 'README.md', /station Netatmo (\d+), Linky/],
+      ['linky', 'README.md', /Netatmo \d+, Linky (\d+)/],
+      ['open-meteo', 'README.md', /Linky \d+, Open-Meteo (\d+)/],
+      ['shelly', 'README.md', /Open-Meteo \d+, Shelly (\d+)/],
+      ['meross', 'README.md', /Shelly \d+, Meross (\d+)/],
+      ['meross', 'README.md', /`MAX_CALLS_MEROSS` appels par collecte \((\d+) par défaut/],
+      ['pvgis', 'README.md', /Meross \d+, PVGIS (\d+)/],
+      ['ia', 'README.md', /PVGIS \d+, IA \(Anthropic\) (\d+)/],
+      ['intuis', 'docs/api-notes.md', /^\| Intuis \| (\d+) /m],
+      ['netatmo', 'docs/api-notes.md', /^\| Netatmo \| (\d+) /m],
+      ['linky', 'docs/api-notes.md', /^\| Linky \(Conso API\) \| (\d+) /m],
+      ['open-meteo', 'docs/api-notes.md', /^\| Open-Meteo \| (\d+) /m],
+      ['shelly', 'docs/api-notes.md', /^\| Shelly Cloud \| (\d+) /m],
+      ['meross', 'docs/api-notes.md', /^\| Meross \(cloud\) \| (\d+) /m],
+      ['meross', 'docs/juridique.md', /au plus `MAX_CALLS_MEROSS` = (\d+) appels/],
+      ['ia', 'docs/api-notes.md', /^\| Anthropic \(IA\) \| (\d+) /m],
+    ];
+    for (const [source, file, re] of written) {
+      expect(caps[source], `${source} absent de DEFAULT_CAPS`).toBeTruthy();
+      agree(caps[source]!, [[file, re]]);
+    }
+  });
 });

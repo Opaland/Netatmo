@@ -4,7 +4,7 @@
 > d'utilisation des services qu'il appelle, et comment il les applique. Elle peut être incomplète ou
 > dépassée : en cas de doute, lisez les textes eux-mêmes ou consultez un professionnel du droit.
 
-Dernière revue : **10 novembre 2026** (S-8.14 ; PVGIS et localisation de la maison, #204, #356). La même information est résumée dans l'application,
+Dernière revue : **10 novembre 2026** (S-8.14 ; PVGIS et localisation de la maison, #204, #356). Ligne Meross ajoutée le 9 décembre 2026 (#704), ses conditions **non lues** (à vérifier par le propriétaire). La même information est résumée dans l'application,
 ⚙ Paramètres → À propos et confidentialité → **Cadre juridique** (fichier source : `web/src/legal.ts`, à mettre
 à jour en même temps que cette page).
 
@@ -33,6 +33,7 @@ chaque service et on met à jour la date de lecture ci-dessous. Une date de plus
 | CRE, via [data.gouv.fr](https://www.data.gouv.fr/datasets/historique-des-tarifs-reglementes-de-vente-delectricite-pour-les-consommateurs-residentiels) (tarifs réglementés) | Données publiques ouvertes | Licence indiquée sur la fiche du jeu de données (Licence Ouverte Etalab pour la plupart des jeux publics : **à confirmer sur la fiche**) | 9 nov. 2026 | Faible |
 | [api-couleur-tempo.fr](https://www.api-couleur-tempo.fr) (couleurs Tempo) | API gratuite, sans compte | Pas de conditions trouvées ; à défaut, la couleur Tempo manque et seul le comparateur Tempo est touché | 9 nov. 2026 | Moyen |
 | [Shelly Cloud](https://shelly-api-docs.shelly.cloud/cloud-control-api/) (prises, facultatif, S-1.17) | API officielle « Cloud Control », clé cloud du foyer (*Paramètres utilisateur* → *Clé d'autorisation cloud*) ; **deux points d'accès non documentés** pour lister les appareils (voir ci-dessous) | Documentation de l'API : ouverte à « tout utilisateur enregistré » pour **ses propres appareils**, 1 appel par seconde, clé à ne partager avec personne, serveur susceptible de changer. Pas de CGU propres à l'API ; conditions du compte Shelly acceptées dans l'application. Les conditions de l'[Integrator API](https://shelly-api-docs.shelly.cloud/integrator-api/terms-and-conditions) (offre réservée aux entreprises) **ne s'appliquent pas** ici | 9 nov. 2026 | Moyen |
+| Meross (prises, facultatif, #701) | **API non officielle** : le cloud de l'application Meross, par la bibliothèque communautaire [`meross_iot`](https://github.com/albertogeniola/MerossIot) (licence **MIT**), avec l'e-mail et le mot de passe du compte du foyer | Meross ne publie aucune API pour ses comptes. Les conditions d'utilisation du compte Meross **n'ont pas été lues par le projet** (aucune requête vers Meross depuis une session de développement) : elles sont **à vérifier par le propriétaire**, qui seul peut dire si elles tolèrent un client non officiel pour ses propres appareils (geste G2, hypothèse H9 de l'[étude](etudes/meross-cloud.md)) | non lues | **Élevé** |
 | Home Assistant (import manuel, facultatif, S-1.18) | Logiciel libre installé **chez le foyer** ; aucun service tiers : export local, import par le collecteur sur l'ordinateur du foyer | Licence Apache 2.0 du logiciel ; pas de conditions de service. Le [jeton longue durée](https://www.home-assistant.io/docs/authentication/) sert seulement à l'export, sur le réseau local ; il n'est ni dans le dépôt ni dans les secrets GitHub | 9 nov. 2026 | Faible |
 | Anthropic (analyse IA, facultative) | API payante, clé du foyer | Conditions commerciales d'Anthropic, acceptées à la création de la clé sur platform.claude.com (anciennement console.anthropic.com) ; non relues en détail pour cette page | 9 nov. 2026 | Faible |
 | GitHub (dépôt, Actions, Pages) | Compte du foyer | Conditions de GitHub (non relues en détail pour cette page) ; un dépôt public expose le code et les fichiers **chiffrés**, jamais les secrets | 9 nov. 2026 | Faible |
@@ -81,10 +82,40 @@ chaque service et on met à jour la date de lecture ci-dessous. Une date de plus
   de passe Shelly change (issue « 🔑 Jeton à renouveler »). Elle n'apparaît jamais dans les journaux
   (les URL qui la portent ne sont pas journalisées).
 - **Minimisation** : une prise révèle l'usage d'un appareil (lave-linge, bouilloire…), donc des
-  habitudes. Le pas journalier suffit à l'usage (« Autres usages en détail ») ; rien n'est envoyé à
-  l'IA. Nommer les prises d'après l'appareil (« Réfrigérateur ») et non d'après une personne.
+  habitudes. Le pas journalier suffit à l'usage (« Autres usages en détail ») ; l'analyse IA du mois
+  ne reçoit les prises que sous pseudonyme (« prise 1 », #717), jamais leur nom (section 3). Nommer
+  les prises d'après l'appareil (« Réfrigérateur ») et non d'après une personne.
 - **Consentement** : les prises mesurent un usage commun du foyer ; informer les membres du foyer
   avant d'en équiper une pièce privée (chambre, bureau d'un colocataire).
+
+### Meross : ce qui est appelé, ce qui est gardé, où
+
+- **Cadre** : Meross n'a pas d'API publique. Le collecteur utilise la bibliothèque communautaire
+  `meross_iot` (licence MIT, 0.4.10.4, verrouillée par empreintes dans `requirements-meross.txt`), qui
+  refait le protocole de l'application mobile, comme l'intégration Home Assistant « Meross Cloud ».
+  Meross l'a déjà changé trois fois sans préavis et pourrait en théorie suspendre un compte dont
+  l'usage lui paraît anormal. Détails techniques : [api-notes.md](api-notes.md#prises-meross-cloud-meross-701).
+- **Conditions du compte** : non lues par le projet. Le propriétaire les lit dans l'application ou
+  sur le site de Meross et dit si elles tolèrent un client non officiel pour ses propres appareils ;
+  tant qu'il ne l'a pas dit par écrit, cette page et l'application disent « à vérifier ». La
+  bibliothèque n'accepte aucune condition au nom du foyer (champ `agree` laissé à 0 à la connexion).
+- **Appelé** (une collecte par nuit, au plus `MAX_CALLS_MEROSS` = 30 appels, 8 pour trois prises) :
+  une connexion, la liste des appareils, puis, par prise en ligne, ses capacités et son historique
+  par jour ; une déconnexion à la fin, même sur erreur (trop de connexions sans déconnexion peuvent
+  suspendre le compte un temps, code 1301). Aucune commande n'est envoyée aux prises (lecture seule),
+  rien dans le relevé horaire, pas de puissance instantanée (décision D109).
+- **Envoyé à Meross** : l'e-mail, le mot de passe haché, un code de pays et le système de la machine
+  de GitHub qui collecte ; aucune donnée du projet.
+- **Gardé** : dans `data/meross.enc.json`, **chiffré** : par prise, un pseudonyme (`m0`, `m1`…), une
+  empreinte salée de son identifiant (jamais l'identifiant), son nom tel que saisi dans l'application
+  Meross et des **Wh par jour terminé**, jamais réécrits.
+- **Secret** : `MEROSS_EMAIL` et `MEROSS_PASSWORD` dans les secrets GitHub ; un compte sans double
+  authentification (décision D106), donc un mot de passe propre à Meross. Ni eux, ni le jeton, ni un
+  nom ou un identifiant de prise n'apparaissent dans les journaux publics (journaux de la
+  bibliothèque coupés, masquage `redact`).
+- **Minimisation et consentement** : comme pour Shelly ci-dessus. L'analyse IA reçoit les prises
+  sous pseudonyme et, une fois par mois, les chiffres de l'électroménager avec le seul type de
+  l'appareil (« lave-linge »), jamais son nom (#721, section 3).
 
 ### Home Assistant : ce qui est importé, ce qui est gardé, où
 

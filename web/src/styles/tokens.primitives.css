@@ -36,6 +36,8 @@
   --brown-11: #815e46; --cyan-9: #00a2c7; --cyan-11: #107d98; --red-11: #ce2c31;
   --teal-d11: #0bd8b6; --teal-d12: #adf0dd; --crimson-d11: #ff92ad; --yellow-d9: #ffe629;
   --plum-d9: #ab4aba; --plum-d10: #b658c4; --grass-d9: #46a758; --brown-d9: #ad7f58;
+  /* #738: the ink of a measure in dark (--series-measure), not a room: Radix brown dark 11 */
+  --brown-d11: #dbb594;
   --cyan-d9: #00a2c7; --red-d9: #e5484d;
 
   /* Open Props scales */

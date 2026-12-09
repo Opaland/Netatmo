@@ -215,7 +215,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
         ['Intuis (Muller)', 'Consommation des radiateurs et du chauffe-eau', 'Vos identifiants Intuis'],
         ['Netatmo', 'Station météo (si activée)', 'Votre jeton Netatmo'],
         ['Conso API (conso.<wbr>boris.<wbr>sh) → Enedis', 'Linky (si activé)', 'Votre jeton et votre PDL'],
-        ['Meross (iotx-*.<wbr>meross.<wbr>com)', 'Historique par jour des prises Meross (si activé)', 'Votre e-mail et votre mot de passe Meross'],
+        ['Meross (iotx-*.<wbr>meross.<wbr>com)', 'Historique par jour des prises Meross (si activé)', 'Votre e-mail, votre mot de passe Meross (haché) et le système de la machine de collecte ; aucune donnée du projet'],
         ['Shelly Cloud (*.shelly.<wbr>cloud)', 'Compteurs des prises Shelly (si activé)', 'Votre clé cloud Shelly'],
         ['Open-Meteo', 'Météo de la commune', 'Coordonnées arrondies à ~1 km'],
         ['PVGIS (Commission européenne)', 'Production solaire de vos toits (si localisation saisie)', 'Coordonnées arrondies à ~1 km, orientation et pente des toits'],
