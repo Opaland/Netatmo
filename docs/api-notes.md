@@ -263,7 +263,7 @@ Plafonds par collecte, réglables par variable de dépôt (transmise par `collec
 | Linky (Conso API) | 200 | `MAX_CALLS_LINKY` |
 | Open-Meteo | 20 | `MAX_CALLS_OPEN_METEO` |
 | Shelly Cloud | 30 | `MAX_CALLS_SHELLY` |
-| Meross (cloud) | 30 (une nuit à trois prises : 9) | `MAX_CALLS_MEROSS` |
+| Meross (cloud) | 30 (une nuit à trois prises : 8) | `MAX_CALLS_MEROSS` |
 | Anthropic (IA) | 6 (analyse du mois : 2 au plus ; explication du jour inhabituel de la veille, #720 : 2 au plus ; électroménager du mois, #721 : 2 au plus ; vérification gratuite de la clé les nuits sans autre requête : 1, #716) | `MAX_CALLS_IA` |
 
 Les nouvelles tentatives (429, 5xx) comptent. Plafond atteint : la source s'arrête proprement, ce qui
@@ -573,16 +573,51 @@ et `MEROSS_PASSWORD` existent (variable facultative `MEROSS_API_BASE` hors d'Eur
 propriétaire du 02/12/2026 ([tableau](bmad/decisions.md)) : D106 a (compte principal sans double
 authentification, nouvelle connexion chaque nuit, aucun jeton gardé), D107 a (`meross_iot`), D108 a
 (document à part, rien ne bouge pour Shelly), D109 a (l'historique par jour seulement, rien dans le
-relevé horaire). Ce que l'API rend a été vu sur le compte réel par le diagnostic du 02/12 (#700,
-run 46862479343) : 3 prises, `ConsumptionX` sur les trois, 4 jours d'historique (prises récentes), le
-jour en cours compris, pas de double authentification.
+relevé horaire).
 
-- **Une nuit** : une connexion (HTTPS), la liste des appareils, puis par prise en ligne
-  `GET Appliance.System.Ability` et, si elle annonce `Appliance.Control.ConsumptionX` (sinon
-  `Consumption`), `GET` de cet espace avec `{"channel": 0}` (par MQTT, port 443) ; la déconnexion
-  dans un `finally`, même sur erreur ou plafond atteint (code 1301 sinon). Appels comptés : connexion,
-  liste et deux par prise (9 pour trois prises ; la déconnexion n'est pas comptée, pour qu'un plafond
-  ne la saute jamais).
+**API non officielle** : Meross ne publie aucune API pour ses comptes. Le collecteur passe par la
+bibliothèque communautaire `meross_iot` 0.4.10.4 (licence MIT), qui refait le protocole de
+l'application mobile ; Meross l'a déjà cassée trois fois sans préavis
+([étude](etudes/meross-cloud.md) § 2.6). Seul `collector/meross_cloud.py` (`MerossCloud`) l'importe ;
+ses appels réels ne sont prouvés que par les lancements du propriétaire (le diagnostic, puis la
+collecte de nuit), jamais par les tests, qui donnent au code un faux compte en entrée.
+
+- **Une nuit** (ordre des appels, `collector/meross.py` `collect_async`) :
+
+  | Appel | Transport | Rôle |
+  |---|---|---|
+  | `POST /v1/Auth/signIn` | HTTPS, hôte régional `iotx-eu` (ou `iotx-us`, `iotx-ap`) `.meross.com` | connexion : e-mail, mot de passe haché (MD5), le code de pays par défaut de la bibliothèque (`us`), le système de la machine (celui du runner) et un identifiant tiré au hasard ; aucune condition acceptée au nom du foyer (`agree` à 0) ; rend un jeton |
+  | `POST /v1/Device/devList` | HTTPS | la liste des appareils : uuid, nom, état en ligne, domaine MQTT |
+  | `GET Appliance.System.Ability` | MQTT sur TLS, port 443, par prise **en ligne** | ses capacités (une prise hors ligne n'est pas interrogée) |
+  | `GET Appliance.Control.ConsumptionX` (sinon `…Consumption`), `{"channel": 0}` | MQTT, par prise qui l'annonce | l'historique par jour |
+  | `POST /v1/Profile/logout` | HTTPS | la déconnexion, dans un `finally`, même sur erreur ou plafond atteint |
+
+  Le relevé de statistiques que la bibliothèque enverrait après la connexion (`/v1/log/user`) n'est
+  pas appelé, ni la découverte automatique des appareils, ni `Appliance.Control.Electricity`
+  (puissance instantanée, D109). Appels comptés dans `MAX_CALLS_MEROSS` : connexion, liste et deux par
+  prise en ligne qui annonce l'historique (8 pour trois prises ; la déconnexion n'est pas comptée,
+  pour qu'un plafond ne la saute jamais ; `tests/test_meross.py` tient ce nombre d'accord avec cette
+  page).
+- **Codes traités** (`collector/meross_cloud.py` `classify`, d'après le type de l'erreur de la
+  bibliothèque et son `error_code`, jamais son message, qui peut contenir la réponse entière) :
+
+  | Code | Sens | Ce que fait le collecteur |
+  |---|---|---|
+  | 1033 | double authentification demandée | arrêt, aucun code n'est envoyé ; identifiants à changer (« 🔑 Jeton à renouveler ») |
+  | 1032 | code de double authentification refusé | idem |
+  | 1004, 1002 | identifiants refusés, compte inconnu | idem |
+  | 1030 | autre région | une seule nouvelle connexion, sur l'hôte que Meross indique s'il est l'un des trois connus ; sinon l'échec |
+  | 1028 | requêtes trop fréquentes | à la connexion ou à la liste, la source en échec cette nuit (les autres continuent), reprise la nuit suivante |
+  | 1301 | trop de jetons émis sans déconnexion : compte peut-être suspendu un temps | idem ; une connexion et une déconnexion par nuit pour ne pas y arriver |
+  | délai | aucune réponse en 40 s par appel (10 s par commande MQTT dans la bibliothèque) | à la connexion ou à la liste, la source en échec ; pour une prise, comptée « sans réponse », ses jours redemandés la nuit suivante |
+- **Formes relevées par le diagnostic** du 02/12/2026 (#700, run 46862479343, journal public : des
+  comptes seulement, résultats rapportés dans #701) : 3 appareils dans le compte, 3 en ligne, les 3
+  joignables par MQTT ; `ConsumptionX` et `Electricity` annoncés par les trois ; 4 jours d'historique
+  par prise, de J-3 à J (prises branchées depuis 4 jours : la profondeur réelle, environ 30 jours
+  d'après la communauté, reste à voir, H4) ; le jour en cours dans la réponse (H5 : d'où les jours
+  terminés seulement) ; connexion sans double authentification (H7) ; ni 1028 ni 1301 pour ce
+  lancement (H8). Le total d'un jour comparé à l'application Meross (H6) reste un geste du
+  propriétaire (G4).
 - **Réponse** (`meross_iot/controller/mixins/consumption.py:21-45`) :
   `{"consumptionx": [{"date": "AAAA-MM-JJ", "time": s, "value": Wh}, …]}`. Lecteur pur
   `meross.read_history` (fuzz à graine fixe) ; une autre forme lève `FormatError` (chemin du champ,
