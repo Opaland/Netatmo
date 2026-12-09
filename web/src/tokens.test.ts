@@ -43,7 +43,8 @@ function parse(src: string): Rule[] {
       if (kind === 'rule' && current) {
         for (const d of buf.split(';')) {
           const i = d.indexOf(':');
-          if (i > 0 && d.trim().startsWith('--')) current.decls.set(d.slice(0, i).trim(), d.slice(i + 1).trim());
+          // every declaration, color-scheme included (#738: the dark blocks are compared whole)
+          if (i > 0) current.decls.set(d.slice(0, i).trim(), d.slice(i + 1).trim());
         }
         rules.push(current);
         current = null;
@@ -261,6 +262,20 @@ describe('jetons du design system (#310)', () => {
       expect(fails).toEqual([]);
     });
   }
+  // #738: in dark, the measure took the near white of the text (sand d12): « Puissance maximale » in
+  // dazzling bars. It stays ≥ 20 apart (ΔE*ab, the distinction threshold of #399) from the text, and
+  // is no more contrasted on the cards than step 11 of the warm grey (sand d11, the muted text):
+  // both thresholds of presentation, set at judgment. Its distance from the tariffs (#446) is
+  // held by the test of the series tokens above.
+  for (const [name, env] of THEMES.filter(([, e]) => e.theme === 'dark' || (e.dark && e.theme !== 'light'))) {
+    it(`${name} : la série de mesure n'est pas le blanc du texte (cran 11)`, () => {
+      const t = tokens(env);
+      const measure = resolve(t, '--series-measure');
+      expect(deltaE(measure, resolve(t, '--text'))).toBeGreaterThanOrEqual(20);
+      const card = resolve(t, '--surface-card');
+      expect(contrast(measure, card)).toBeLessThanOrEqual(contrast(resolve(t, '--sand-d11'), card) * 1.15);
+    });
+  }
   // #742: a colour that is only drawn (a line, a bar, a cell) reaches 3:1 on the card (GRAPHIC).
   // The palest step of the plan's ramp (--seq-1, « the least ») stays paler: each room of the plan
   // is then outlined, by a token itself ≥ 3:1 on the card (plan.css), and its value is written on it.
@@ -290,6 +305,30 @@ describe('jetons du design system (#310)', () => {
       expect(fails).toEqual([]);
     });
   }
+  // #738: the dark tokens are written twice, for the system's dark (unless « Clair » is chosen) and for
+  // « Sombre » chosen on the device, and the high-contrast dark ones twice as well: CSS cannot say
+  // « this media query or this attribute » in one selector. Each pair is held equal here, whole
+  // (every token, color-scheme too), rather than by a comment. One source through light-dark() was
+  // set aside: charts.ts reads the tokens as strings (getPropertyValue) for ECharts, which would get
+  // « light-dark(…) » unresolved, and shadows, color-scheme and the four high-contrast cases are not
+  // colours of two themes.
+  const block = (media: string[], selector: string) => {
+    const found = RULES.filter((r) => r.selector === selector && r.media.join(' | ') === media.join(' | '));
+    expect(found, `${media.join(' | ') || '(sans media)'} ${selector}`).toHaveLength(1);
+    return Object.fromEntries(found[0].decls);
+  };
+  const SYSTEM_DARK = ":root:where(:not([data-theme='light']))";
+  const CHOSEN_DARK = ":root[data-theme='dark']";
+  it('sombre : le bloc du système et celui de « Sombre » choisi sont identiques', () => {
+    const system = block(['(prefers-color-scheme: dark)'], SYSTEM_DARK);
+    expect(Object.keys(system).length).toBeGreaterThan(50);
+    expect(block([], CHOSEN_DARK)).toEqual(system);
+  });
+  it('contraste élevé sombre : le bloc du système et celui de « Sombre » choisi sont identiques', () => {
+    const system = block(['(prefers-contrast: more) and (prefers-color-scheme: dark)'], SYSTEM_DARK);
+    expect(Object.keys(system).length).toBeGreaterThan(30);
+    expect(block(['(prefers-contrast: more)'], CHOSEN_DARK)).toEqual(system);
+  });
   it('ΔE*ab : valeurs de référence', () => {
     expect(deltaE('#ffffff', '#000000')).toBeCloseTo(100, 0);
     expect(deltaE('#cbb99f', '#dbb594')).toBeLessThan(10); // ancien or / brun du sombre
