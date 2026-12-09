@@ -16,8 +16,9 @@ from contextlib import contextmanager
 # Calls per collection. A daily sync uses a few dozen at most; the first run (backfill)
 # walks back year by year and needs more, hence the larger Intuis cap in that case. "ia" (#716):
 # the monthly analysis asks at most twice (one rewrite), #720 the unusual day as much, #721 the
-# appliances of the month as much (the same night as the analysis), the free key check once (only on a
-# night without any other request).
+# appliances of the month as much (the same night as the analysis), #722 the review of the season or of
+# the year as much (one a night; due on May 1st and January 1st, the same night as the analysis: 8, the
+# cap « proposé, à confirmer »), the free key check once (only on a night without any other request).
 DEFAULT_CAPS = {
     "intuis": 300,
     "netatmo": 400,
@@ -26,7 +27,7 @@ DEFAULT_CAPS = {
     "shelly": 30,
     "meross": 30,
     "pvgis": 8,
-    "ia": 6,
+    "ia": 8,
 }
 BACKFILL_CAPS = {"intuis": 3000}
 

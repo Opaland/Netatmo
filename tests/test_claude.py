@@ -143,6 +143,32 @@ def _scenario_electromenager(path: Path, demo_dir: Path) -> tuple[Store, dict, F
     return store, claude.stored(store, appliances.APPLIANCE_NOTE), client
 
 
+def _scenario_bilan(key: str):
+    """#722: the review of the demo's latest season or year (`latest_periods` of TODAY)."""
+
+    def run(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
+        from collector import review
+
+        facts = review.review_facts(Store(demo_dir, "demo"), key)
+        assert facts and facts["comparaison"]["evolution_a_climat_egal_pct"] is not None and len(facts["pistes"]) == 3
+        track = facts["pistes"][0]
+        client = _client(
+            f"### En bref {MARK}\n{facts['total_kwh']} kWh, à climat égal "
+            f"{facts['comparaison']['evolution_a_climat_egal_pct']} %.\n\n### Trois pistes\n1. {track['piste']} : "
+            f"environ {track['eur_economises']} €, {track['kwh_economises']} kWh."
+        )
+        store = _copy(demo_dir, path)
+        fn = {f.name: f for f, _k in review.latest_periods(TODAY)}
+        name = "bilan-saison" if key.startswith("saison") else "bilan-annee"
+        for _f, k in review.latest_periods(TODAY):  # the other one written already: one review a night
+            if k != key:
+                store.put("bilan", "entries", k, None, {"period": k, "markdown": "Écrit."})
+        assert review.generate(store, today=TODAY, client=client)
+        return store, claude.stored(store, fn[name], key), client
+
+    return run
+
+
 # One scenario per declared function: how to run it on the demo with the fake client, the text of the
 # answer made of numbers of its own facts (and MARK). Returns the store, what was stored, the client. A
 # new function without its scenario fails `test_every_declared_function_has_its_contract_scenario`.
@@ -150,6 +176,8 @@ SCENARIOS = {
     "analyse": _scenario_analyse,
     "jour-inhabituel": _scenario_jour_inhabituel,
     "electromenager": _scenario_electromenager,
+    "bilan-saison": _scenario_bilan("saison-2025-2026"),
+    "bilan-annee": _scenario_bilan("annee-2025"),
 }
 
 

@@ -128,3 +128,18 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert dryer["type"] == "sèche-linge" and dryer["kwh_par_jour_de_fonctionnement"] == 2.6
     (fridge,) = note["facts"]["froid"]
     assert fridge["evolution_pct"] >= 15 and "prise 3" not in note["markdown"]
+    # #722: the reviews of the latest season and year, written by the collector's own path; only this
+    # fixture has them, and every number of each text is a number of its facts (pseudonyms put back)
+    from collector import claude
+    from collector.review import latest_periods
+
+    reviews = store("bilan-redige").doc("bilan")["entries"]
+    assert meta["bilan-redige"]["has_bilan"] is True
+    assert not any(m.get("has_bilan") for n, m in meta.items() if n != "bilan-redige")
+    assert sorted(reviews) == sorted(key for _fn, key in latest_periods(today))
+    for entry in reviews.values():
+        text = entry["markdown"]
+        for alias, name in entry["pseudonyms"].items():
+            text = text.replace(name, alias)
+        assert entry["verified"] is True and claude.unknown_numbers(text, entry["facts"]) == []
+        assert len(entry["facts"]["pistes"]) == 3 and "Pièce A" not in entry["markdown"]

@@ -219,7 +219,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
         ['Shelly Cloud (*.shelly.<wbr>cloud)', 'Compteurs des prises Shelly (si activé)', 'Votre clé cloud Shelly'],
         ['Open-Meteo', 'Météo de la commune', 'Coordonnées arrondies à ~1 km'],
         ['PVGIS (Commission européenne)', 'Production solaire de vos toits (si localisation saisie)', 'Coordonnées arrondies à ~1 km, orientation et pente des toits'],
-        ['Anthropic (Claude)', 'Analyse du mois, « Pourquoi ce jour-là ? » et électroménager commenté (si activée)', 'Totaux du mois et au plus cinq jours inhabituels ; la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) ; une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom) ; pièces et prises sous pseudonyme (fenêtres ouvertes et boost : chambres regroupées)'],
+        ['Anthropic (Claude)', 'Analyse du mois, « Pourquoi ce jour-là ? », électroménager commenté et bilan de saison ou d\'année (si activée)', 'Totaux du mois et au plus cinq jours inhabituels ; la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) ; une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom) ; une fois par saison de chauffe et par année, les totaux du bilan ; pièces et prises sous pseudonyme (fenêtres ouvertes et boost : chambres regroupées)'],
         ['CRE, api-couleur-tempo.fr', 'Tarifs et couleurs Tempo publics', 'Rien de personnel'],
       ],
       'Services tiers : pour quoi, ce qui leur est envoyé',
