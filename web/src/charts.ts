@@ -106,10 +106,21 @@ function describe(el: HTMLElement, labels: string[], series: Series[], unit = 'k
 /** S-7.7: high contrast asked by the system (or forced colours): series also differ by pattern. */
 const highContrast = () => matchMedia('(prefers-contrast: more), (forced-colors: active)').matches;
 
+/**
+ * #738: the theme the tokens are drawn in: the one chosen on this device ([data-theme] on <html>,
+ * set by main.ts and read by styles/tokens.css), else the system's. Reading the system alone drew
+ * white patterns on a light page for someone who chose « Clair » on a dark system.
+ */
+export function darkTheme(): boolean {
+  const chosen = document.documentElement.dataset.theme;
+  if (chosen === 'light' || chosen === 'dark') return chosen === 'dark';
+  return matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
 /** Distinct fill patterns (stripes, dots, cross-hatch…), one per series index; the first stays plain. */
-function decal(i: number) {
+export function decal(i: number) {
   if (!highContrast() || i === 0) return undefined;
-  const ink = matchMedia('(prefers-color-scheme: dark)').matches ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.5)';
+  const ink = darkTheme() ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.5)';
   const patterns = [
     { symbol: 'rect', dashArrayX: [1, 0], dashArrayY: [2, 4], rotation: Math.PI / 4 },
     { symbol: 'circle', symbolSize: 0.7, dashArrayX: [[4, 3]], dashArrayY: [4, 3] },

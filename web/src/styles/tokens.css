@@ -113,7 +113,10 @@
     --usage-water-soft: var(--blue-d3);
     --usage-other: var(--sand-d9);
     --usage-standby: var(--sand-d11);
-    --series-measure: var(--sand-d12);
+    /* #738 (proposed, to confirm): sand d12 was the near white of the text, a dazzling bar. Step 11
+       of a warm hue: a neutral step 11 is 7 from the slate of peak hours and is « Veille » itself
+       (sand d11); brown d11 stays ≥ 20 apart (ΔE*ab) from every room, usage, tariff and ink */
+    --series-measure: var(--brown-d11);
     --series-reference: var(--sand-d10);
     --year-0: var(--iris-d12);
     --year-1: var(--sand-d9);
@@ -147,6 +150,8 @@
     --hatch-ink: rgb(0 0 0 / 0.6);
   }
 }
+/* #738: the same tokens as the block above, for « Sombre » chosen on the device; tokens.test.ts holds
+   the two blocks (and the two high-contrast dark ones) equal */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --surface-page: var(--sand-d1);
@@ -172,7 +177,7 @@
   --usage-water-soft: var(--blue-d3);
   --usage-other: var(--sand-d9);
   --usage-standby: var(--sand-d11);
-  --series-measure: var(--sand-d12);
+  --series-measure: var(--brown-d11);
   --series-reference: var(--sand-d10);
   --year-0: var(--iris-d12);
   --year-1: var(--sand-d9);
