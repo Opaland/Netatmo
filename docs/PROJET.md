@@ -104,6 +104,15 @@ sans jalon.
 - Données de consommation : **toujours chiffrées** avant commit (`data/*.enc.json`).
 - Journaux publics de GitHub Actions : uniquement des comptes et des codes, jamais de noms, de valeurs
   ou d'identifiants (voir `collector/diagnose.py`).
+- Prises Meross (#700, #701) : l'e-mail et le mot de passe du compte Meross en secrets seulement
+  (`MEROSS_EMAIL`, `MEROSS_PASSWORD`), passés aux seules étapes qui se connectent (« Collecte », et
+  « Prises Meross » du workflow Diagnostic) ; la bibliothèque est installée, verrouillée par
+  empreintes, dans une étape sans secret (#265). Ce qui part chez Meross
+  à la connexion : l'e-mail, le mot de passe haché, un code de pays et le système du runner (un
+  identifiant tiré au hasard) ; **aucune donnée du projet**. Les journaux de la bibliothèque
+  `meross_iot` sont coupés ; le collecteur n'écrit que des comptes et des codes, jamais un nom de
+  prise, un uuid (masqué même s'il échappait : 32 caractères hexadécimaux) ni une valeur. Le nom des
+  prises et leurs jours sont chiffrés dans `meross.enc.json`, l'uuid seulement sous empreinte salée.
 - IA : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et
   une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type (#721),
   pièces, capteurs et prises sous
