@@ -326,3 +326,15 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : chaque porte lancée à côté d'une autre reçoit son propre `E2E_PORT` et son
   propre fichier de journal, écrits dans le brief de l'agent ; une porte rouge sur un port pris
   ou un journal mêlé se relance isolée avant d'être lue comme un défaut.
+
+### A30 · 09/12/2026 — Une boucle de fusion à liste d'exclusion a fusionné une PR de Dependabot
+
+- **Ce qui s'est passé** : pendant le passage du 07/12, la boucle qui met à jour et fusionne les PR
+  vertes de la routine recevait la liste des PR **à écarter**. Une PR de Dependabot ouverte
+  pendant qu'elle tournait (#820) n'y figurait pas : verte, elle a été fusionnée, alors que la
+  routine laisse ces PR au propriétaire. Le propriétaire l'a gardée ; la CI de `main` est restée
+  verte.
+- **Conduite** : une boucle qui fusionne reçoit la liste des PR **qu'elle a le droit** de
+  fusionner (liste d'inclusion), jamais celle des PR à éviter : ce qui arrive après son lancement
+  doit être exclu par défaut. Une PR de Dependabot, ou de qui que ce soit d'autre que la routine,
+  ne se fusionne pas sans geste du propriétaire.
