@@ -1,7 +1,9 @@
 // #638: « à climat égal » — the change of heating per degree day between two periods — is one
 // rule (perDjuChange, ratioChange in aggregate.ts, beside pctChange), not six hand-written ratios with five guards
 // (AGENTS.md §5). And the window around a marker is one rule too (markerWindow, works.ts).
-import { MIN_DJU_SPAN, perDjuChange, ratioChange } from './aggregate';
+import { type DayRecord, MIN_DJU_SPAN, perDjuChange, ratioChange } from './aggregate';
+import vector from './__fixtures__/climat-egal.json';
+import { unmeasuredReasons } from './room-offline';
 import { describe, expect, it } from 'vitest';
 import { markerWindow } from './works';
 
@@ -109,5 +111,25 @@ describe('markerWindow', () => {
       before: ['2025-05-28', '2025-05-31'],
       after: ['2025-06-01', '2025-06-03'],
     });
+  });
+});
+
+// #722: the review of a season or a year (collector/review.py) writes « à climat égal » with the
+// collector's copy of these rules; both sides read the same cases (tests/test_bilan.py, AGENTS.md §5).
+describe('à climat égal : les mêmes cas que le collecteur (#722)', () => {
+  it('le seuil des degrés-jours est le même', () => {
+    expect(vector.min_dju_span).toBe(MIN_DJU_SPAN);
+  });
+
+  it.each(vector.per_dju_change.map((c) => [c.name, c] as const))('perDjuChange : %s', (_n, c) => {
+    const got = perDjuChange(c.now, c.now_dju, c.before, c.before_dju, 'min_dju' in c ? c.min_dju : undefined);
+    if (c.expected === null) expect(got).toBeNull();
+    else expect(got).toBeCloseTo(c.expected, 5);
+  });
+
+  it.each(vector.unmeasured.map((c) => [c.name, c] as const))('unmeasuredReasons : %s', (_n, c) => {
+    const records: DayRecord[] = Object.entries(c.days as unknown as Record<string, string[]>).flatMap(([room, days]) => days.map((day) => ({ day, room, cat: 'heating' as const, kwh: 1 })));
+    const got = unmeasuredReasons(records, c.from, c.to, c.prev_from, c.prev_to, new Set(c.keep));
+    expect(Object.fromEntries(got)).toEqual(c.expected);
   });
 });

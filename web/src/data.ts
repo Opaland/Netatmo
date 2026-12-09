@@ -118,6 +118,20 @@ export interface ApplianceNote {
   usage?: InsightUsage;
 }
 
+/** #722: the reviews of a heating season or a year written by the AI (bilan.enc.json, collector/review.py),
+ * one entry per period (« saison-2025-2026 », « annee-2025 »), the shape of an appliance note. */
+export interface ReviewNotes {
+  entries?: Record<string, ApplianceNote>;
+}
+
+/** The review of `period`, or null: none written, or not the shape the collector writes (A9: hasOwn). */
+export function reviewNoteOf(doc: ReviewNotes | null | undefined, period: string): ApplianceNote | null {
+  const entries = doc && typeof doc === 'object' ? doc.entries : null;
+  if (!entries || typeof entries !== 'object' || !Object.hasOwn(entries, period)) return null;
+  const note = applianceNoteOf(entries[period]);
+  return note && note.period === period ? note : null;
+}
+
 /** The note, or null: none written, or not the shape the collector writes. */
 export function applianceNoteOf(doc: unknown): ApplianceNote | null {
   if (!doc || typeof doc !== 'object') return null;
@@ -292,10 +306,10 @@ export async function load(source: Source, key: CryptoKey): Promise<Dataset> {
 // view), so toggling the household view neither downloads nor decrypts anything again: the
 // room merge of the hourly documents is applied afterwards. #232: emptied on lock.
 type Cache<V> = WeakMap<CryptoKey, Map<string, Promise<V>>>;
-let caches: { hourly: Cache<Hourly>; station: Cache<StationHourly>; roomState: Cache<import('./windows').RoomState | null>; curve: Cache<Map<string, number>>; ha: Cache<import('./ha').HaDoc | null>; room30: Cache<Room30>; volets: Cache<import('./shutters').VoletsDoc | null>; meross: Cache<ShellyDoc | null>; dayNotes: Cache<DayNotes | null>; applianceNote: Cache<ApplianceNote | null> };
+let caches: { hourly: Cache<Hourly>; station: Cache<StationHourly>; roomState: Cache<import('./windows').RoomState | null>; curve: Cache<Map<string, number>>; ha: Cache<import('./ha').HaDoc | null>; room30: Cache<Room30>; volets: Cache<import('./shutters').VoletsDoc | null>; meross: Cache<ShellyDoc | null>; dayNotes: Cache<DayNotes | null>; applianceNote: Cache<ApplianceNote | null>; reviews: Cache<ReviewNotes | null> };
 /** Forget every decrypted document (on lock). */
 export function clearDataCaches() {
-  caches = { hourly: new WeakMap(), station: new WeakMap(), roomState: new WeakMap(), curve: new WeakMap(), ha: new WeakMap(), room30: new WeakMap(), volets: new WeakMap(), meross: new WeakMap(), dayNotes: new WeakMap(), applianceNote: new WeakMap() };
+  caches = { hourly: new WeakMap(), station: new WeakMap(), roomState: new WeakMap(), curve: new WeakMap(), ha: new WeakMap(), room30: new WeakMap(), volets: new WeakMap(), meross: new WeakMap(), dayNotes: new WeakMap(), applianceNote: new WeakMap(), reviews: new WeakMap() };
   merged = new WeakMap();
 }
 let merged = new WeakMap<Hourly, WeakMap<Map<string, string>, Hourly>>();
@@ -416,6 +430,12 @@ export function loadDayNotes(ds: Dataset): Promise<DayNotes | null> {
 export function loadApplianceNote(ds: Dataset): Promise<ApplianceNote | null> {
   if (!ds.meta.has_appliance_note) return Promise.resolve(null);
   return once(caches.applianceNote, ds, 'electromenager', async () => applianceNoteOf(await optional<unknown>(ds.source, 'electromenager', ds.key)));
+}
+
+/** #722: the reviews of the seasons and years written by the AI (bilan.enc.json), once written. */
+export function loadReviews(ds: Dataset): Promise<ReviewNotes | null> {
+  if (!ds.meta.has_bilan) return Promise.resolve(null);
+  return once(caches.reviews, ds, 'bilan', () => optional<ReviewNotes>(ds.source, 'bilan', ds.key));
 }
 
 export function loadMeross(ds: Dataset): Promise<ShellyDoc | null> {

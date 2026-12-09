@@ -1,0 +1,44 @@
+{
+ "_": "#722: « à climat égal » is one rule, the app's (web/src/aggregate.ts perDjuChange, MIN_DJU_SPAN; web/src/room-offline.ts unmeasuredReasons) and the collector's for the review of a season or a year (collector/review.py per_dju_change, unmeasured_reasons). Read by web/src/climat-egal.test.ts and tests/test_bilan.py (AGENTS.md §5). `per_dju_change`: kWh and degree days of both spans, `min_dju` when not the default, the change in % rounded to 1e-6 or null. `unmeasured`: the days with a reading of each room, the two windows, the rooms kept (switched off on purpose); expected, each room left out with its first reading (added since) or null (no reading on one side). Fictitious data. Rebuilt by hand only when the rule changes on purpose.",
+ "min_dju_span": 50,
+ "per_dju_change": [
+  { "name": "plus de froid, même chauffage : en baisse", "now": 1000, "now_dju": 125, "before": 1000, "before_dju": 100, "expected": -20 },
+  { "name": "moins de froid, même chauffage : en hausse", "now": 1000, "now_dju": 100, "before": 1000, "before_dju": 125, "expected": 25 },
+  { "name": "aucun chauffage avant : rien, jamais +∞ %", "now": 500, "now_dju": 900, "before": 0, "before_dju": 900, "expected": null },
+  { "name": "une période trop douce (au seuil) : rien", "now": 1000, "now_dju": 50, "before": 1000, "before_dju": 400, "expected": null },
+  { "name": "juste au-dessus du seuil", "now": 1000, "now_dju": 51, "before": 1000, "before_dju": 100, "expected": 96.078431 },
+  { "name": "un seuil plus petit (un mois)", "now": 100, "now_dju": 20, "before": 100, "before_dju": 25, "min_dju": 10, "expected": 25 }
+ ],
+ "unmeasured": [
+  {
+   "name": "chauffe-eau sans relevé avant, radiateur ajouté depuis, pièce gardée, pièce hors des deux périodes",
+   "days": {
+    "r-salon": ["2024-10-01", "2024-12-15", "2025-10-01", "2026-01-10"],
+    "r-eau": ["2025-11-02", "2026-02-01"],
+    "r-bureau": ["2024-11-20", "2025-11-03"],
+    "r-cuisine": ["2024-10-05"],
+    "r-cave": ["2023-02-01"]
+   },
+   "from": "2025-10-01",
+   "to": "2026-04-30",
+   "prev_from": "2024-10-01",
+   "prev_to": "2025-04-30",
+   "keep": ["r-cuisine"],
+   "expected": { "r-eau": "2025-11-02", "r-bureau": "2024-11-20" }
+  },
+  {
+   "name": "les données commencent après le début de la période d'avant : une pièce lue dès le premier jour n'est pas « ajoutée »",
+   "days": {
+    "r-salon": ["2024-12-01", "2025-11-01"],
+    "r-chambre": ["2024-12-01", "2025-03-01"],
+    "r-eau": ["2024-12-01", "2026-01-01"]
+   },
+   "from": "2025-10-01",
+   "to": "2026-04-30",
+   "prev_from": "2024-10-01",
+   "prev_to": "2025-04-30",
+   "keep": [],
+   "expected": { "r-chambre": null }
+  }
+ ]
+}

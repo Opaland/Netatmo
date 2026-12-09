@@ -9,7 +9,7 @@ MAX_DAY_NOTES, the refusal, and the nightly step. No network: the fake client of
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from claude_factice import FauxClaude, refus, reponse
@@ -20,6 +20,7 @@ from collector.budget import DEFAULT_CAPS, METER
 from collector.insights import nightly
 from collector.model import HEATING, WATER_HEATER
 from collector.reglages import Sources
+from collector.review import latest_periods
 from collector.storage import Store
 
 DAY = "2025-12-05"  # a Friday, t = 6 °C, the living room 9 kWh above its line
@@ -219,6 +220,8 @@ def test_the_collection_step_says_it_without_a_value(tmp_path):
     store = home(tmp_path)
     store.replace("insights", {"period": "2025-11"})
     store.replace("electromenager", {"period": "2025-11"})
+    for _fn, key in latest_periods(datetime.now(UTC).date()):  # #722: the reviews due today, written
+        store.put("bilan", "entries", key, None, {"period": key, "markdown": "Écrit."})
     sources = Sources(None)
     client = FauxClaude([reponse(text_of(daynote.day_facts(store, DAY)))])
     row = main._ia(store, KEY, sources, client=client, day=DAY)

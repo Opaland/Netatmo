@@ -59,6 +59,7 @@ from .reglages import ContractError as ContractError  # read by the tests (#641)
 from .reglages import parse_contract as parse_contract  # read by the tests (#641)
 from .resume import _call_lines, _cold_label, _failure_summary, _job_summary
 from .resume import _format_lines as _format_lines  # read by the tests (#641)
+from .review import meta_flag as review_flag
 from .schema import FormatError
 from .standby import write_standby_file
 from .storage import Store
@@ -425,7 +426,8 @@ def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
 
 def _ia(store: Store, key: str, sources: Sources, client=None, day: str | None = None) -> str:
     """#716: the AI step of the night (analysis of the month when due, #720 the explanation of `day`,
-    the home's day before, when it is unusual, #721 the appliances of the month when due; else a free
+    the home's day before, when it is unusual, #721 the appliances of the month when due, #722 the review
+    of the latest season or year when due; else a free
     check of the key). Never fatal. A key
     refused by Anthropic (401, 403, no credit) opens the renewal alert; a transient failure (429, 5xx,
     network) does not. Returns the row of the job summary (no value)."""
@@ -533,6 +535,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         rs_rows.append(_ia(store, os.environ["ANTHROPIC_API_KEY"], sources, day=day))
     extra.update(day_note_flag(store))  # #720: the app reads daynotes.enc.json only when it has texts
     extra.update(appliance_note_flag(store))  # #721: electromenager.enc.json, read only when it has a text
+    extra.update(review_flag(store))  # #722: bilan.enc.json, read only when it has a text
     if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
         extra["ia_budget"] = LEDGER.snapshot()  # #729: encrypted meta only; the log and the issue get counts
     write_alert_file(LEDGER.alert_lines())

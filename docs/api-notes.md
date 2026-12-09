@@ -264,7 +264,7 @@ Plafonds par collecte, réglables par variable de dépôt (transmise par `collec
 | Open-Meteo | 20 | `MAX_CALLS_OPEN_METEO` |
 | Shelly Cloud | 30 | `MAX_CALLS_SHELLY` |
 | Meross (cloud) | 30 (une nuit à trois prises : 8) | `MAX_CALLS_MEROSS` |
-| Anthropic (IA) | 6 (analyse du mois : 2 au plus ; explication du jour inhabituel de la veille, #720 : 2 au plus ; électroménager du mois, #721 : 2 au plus ; vérification gratuite de la clé les nuits sans autre requête : 1, #716) | `MAX_CALLS_IA` |
+| Anthropic (IA) | 8 (analyse du mois : 2 au plus ; explication du jour inhabituel de la veille, #720 : 2 au plus ; électroménager du mois, #721 : 2 au plus ; bilan de la saison ou de l'année, #722 : 2 au plus, un seul bilan par nuit ; vérification gratuite de la clé les nuits sans autre requête : 1, #716) | `MAX_CALLS_IA` |
 
 Les nouvelles tentatives (429, 5xx) comptent. Plafond atteint : la source s'arrête proprement, ce qui
 a été récupéré est enregistré, et la collecte se termine sans erreur (avertissement dans le journal).

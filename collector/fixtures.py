@@ -581,6 +581,18 @@ def electromenager_commente(f: Fixture) -> None:
     f.meta.update(meta_flag(f.store))
 
 
+def bilan_redige(f: Fixture) -> None:
+    """#722: the reviews of the latest finished heating season and year, written by the collector's own
+    path (facts of collector/review.py, text made of their numbers, demo.review_notes). Only this
+    fixture has them: the demo and the other fixtures show nothing of it."""
+    from .demo import review_notes
+    from .review import meta_flag
+
+    assert len(review_notes(f.store, f.today)) == 2, "la démo n'a pas de saison et d'année à résumer"
+    f.names.append("bilan")
+    f.meta.update(meta_flag(f.store))
+
+
 VEILLE_HAUSSE_W = 80  # made-up extra standby of « veille-en-hausse », twice D111's threshold
 VEILLE_HAUSSE_NUITS = 7
 
@@ -640,6 +652,7 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "jour-explique-hier": jour_explique_hier,
     "veille-en-hausse": veille_en_hausse,
     "electromenager-commente": electromenager_commente,
+    "bilan-redige": bilan_redige,
 }
 
 

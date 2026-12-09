@@ -8,6 +8,9 @@ data/
                            usage, generated}}}, an unusual day explained by Claude (collector/daynote.py)
   electromenager.enc.json #721: {period, markdown, facts, pseudonyms, model, verified, usage, generated}, the
                            appliances of the month commented by Claude (collector/appliances.py)
+  bilan.enc.json          #722: {"entries": {"saison-YYYY-YYYY" | "annee-YYYY": {period, markdown, facts,
+                           pseudonyms, model, verified, usage, generated}}}, the review of a heating
+                           season or of a year written by Claude (collector/review.py)
   2024.enc.json ...       {"daily":   {room: {"YYYY-MM-DD": Wh}},
                            "tariffs": {room: {"YYYY-MM-DD": [Wh $0, Wh $1, Wh $2]}},
                            "temps":   {room: {"YYYY-MM-DD": [measured °C, setpoint °C]}},

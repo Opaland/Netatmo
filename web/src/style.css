@@ -1550,12 +1550,24 @@ fieldset.prices {
   font-size: var(--font-md);
 }
 /* #721: « Électroménager commenté », the figures the collector computed under the AI's text */
-.appl-note-sub {
+.appl-note-sub,
+.review-sub {
   margin: var(--space-3) 0 var(--space-2);
   font-size: var(--font-md);
 }
-.appl-note-figures {
+.appl-note-figures,
+.review-figures {
   margin-bottom: var(--space-2);
+}
+/* #722: the reviews of the season and of the year, inside the Rapport annuel */
+.review-note {
+  margin: var(--space-4) 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.review-tracks {
+  margin: 0 0 var(--space-2);
+  padding-left: 2em; /* the markers « 1. » grow with the text (200 %): inside the card */
 }
 .report-title {
   font-size: var(--font-xl);

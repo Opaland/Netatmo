@@ -1355,3 +1355,74 @@ def appliance_note(store: Store, today: date) -> str | None:
         },
     )
     return month
+
+
+def review_notes(store: Store, today: date) -> list[str]:
+    """#722: the reviews of the latest finished season and year before `today`, as the night would store
+    them: the facts the collector computes (collector/review.py), a text made of their numbers only (an
+    example, not Claude's). Returns the periods written. The fixture « bilan-redige »."""
+    from .claude import ENTRIES
+    from .insights import alias_names, restore_names
+    from .review import latest_periods, review_facts
+
+    def fr(v: float) -> str:
+        return f"{abs(v):g}".replace(".", ",")
+
+    names = alias_names(store)
+    written = []
+    for fn, key in latest_periods(today):
+        facts = review_facts(store, key)
+        if not facts:
+            continue
+        cmp = facts.get("comparaison", {})
+        article = "l'" if facts["bilan"].startswith("année") else "la "
+        lines = ["### En bref", f"Pour {article}{facts['bilan']}, le logement a consommé {fr(facts['total_kwh'])} kWh"]
+        if "cout_energie_estime_eur" in facts:
+            lines[-1] += f", pour environ {fr(facts['cout_energie_estime_eur'])} € d'énergie"
+        lines[-1] += "."
+        if "evolution_a_climat_egal_pct" in cmp:
+            pct = cmp["evolution_a_climat_egal_pct"]
+            lines.append(
+                f"À climat égal, le chauffage a {'baissé' if pct < 0 else 'augmenté'} de {fr(pct)} % "
+                f"par degré-jour ({fr(cmp['chauffage_kwh_par_dju'])} kWh contre "
+                f"{fr(cmp['chauffage_kwh_par_dju_periode_precedente'])})."
+            )
+        first = facts["pieces"][0]
+        lines += [
+            "",
+            "### Pièce par pièce",
+            f"{first['piece']} reste la pièce la plus consommatrice, {fr(first['kwh'])} kWh.",
+        ]
+        lines += ["", "### Trois pistes pour la saison prochaine"]
+        for t in facts["pistes"]:
+            kwh = f"{fr(t['kwh_economises'])} kWh"
+            gain = f"environ {fr(t['eur_economises'])} € ({kwh})" if "eur_economises" in t else f"environ {kwh}"
+            lines.append(f"- {t['piste']} : {gain}, une estimation.")
+        store.put(
+            fn.document,
+            ENTRIES,
+            key,
+            None,
+            {
+                "period": key,
+                "markdown": restore_names("\n".join(lines), names),
+                "facts": facts,
+                "pseudonyms": names,
+                "generated": f"{today.isoformat()}T04:45:00+00:00",
+                "model": "exemple (démo)",
+                "verified": True,
+                "usage": {
+                    "requests": 1,
+                    "input_tokens": 2600,
+                    "output_tokens": 520,
+                    "cache_read_input_tokens": 0,
+                    "cache_creation_input_tokens": 0,
+                    "cost_usd": 0.0208,
+                    "cost_eur": 0.0181,
+                    "eur_per_usd": 0.87,
+                    "served_by": ["claude-opus-5-5"],
+                },
+            },
+        )
+        written.append(key)
+    return written

@@ -3,7 +3,8 @@ reading. What the app says is sent to the AI (web/src/legal.ts, views/settings.t
 views/insight.ts, README, docs/juridique.md): the month's totals and at most five unusual days,
 rooms, sensors and (#717) plugs under a pseudonym, never their names; and (#720) the night after an
 unusual day, the facts of that day, at most MAX_DAY_NOTES a month, never a date nor an hour; and (#721)
-once a month, the figures of the appliances, each under its pseudonym and its generic type."""
+once a month, the figures of the appliances, each under its pseudonym and its generic type; and (#722)
+once a season and once a year, the totals of the review, rooms under their pseudonym."""
 
 import json
 import re
@@ -135,7 +136,33 @@ def test_the_appliances_send_monthly_figures_under_pseudonyms_and_types(sent):
     assert len(rows) <= len(plug_series(store))  # one row per plug, never a series
 
 
+def test_the_review_sends_period_totals_under_pseudonyms(sent):
+    """#722: what leaves for the review of the demo's season and year: no name, no id, no ISO date,
+    one row per room (never a series), rooms under their pseudonym."""
+    from claude_factice import FauxClaude, reponse
+
+    from collector import review
+
+    store, _blob, _facts = sent
+    client = FauxClaude([reponse("Rien.")])
+    assert review.generate(store, today=TODAY, client=client)  # the season, then the year the next night
+    assert review.generate(store, today=TODAY, client=client)
+    assert len(client.created) == 2
+    sent_periods = [c["messages"][0]["content"].split("\n", 1)[0] for c in client.created]
+    assert "saison de chauffe" in sent_periods[0] and "année" in sent_periods[1], sent_periods
+    blob = "".join(json.dumps(c["messages"], ensure_ascii=False) + c["system"] for c in client.created)
+    names = [r["name"] for r in store.meta["rooms"]] + [p["name"] for p in store.doc("shelly")["plugs"].values()]
+    for name in names + [store.meta["home"]["name"]]:
+        assert not re.search(rf"\b{re.escape(name)}\b", blob), "un nom part chez l'IA"
+    assert not re.search(r"\d{4}-\d{2}-\d{2}|T\d{2}:", blob), "une date ou une heure part chez l'IA"
+    for c in client.created:
+        facts = json.loads(c["messages"][0]["content"].split(":\n", 1)[1])
+        assert all(re.fullmatch(r"Pièce [A-Z]+", p["piece"]) for p in facts["pieces"])
+        assert len(facts["pieces"]) <= len(store.meta["rooms"])  # one row per room, never a series
+
+
 APPLIANCES = "une fois par mois, les chiffres de l'électroménager"
+REVIEW = "une fois par saison de chauffe et par année, les totaux du bilan"
 
 # Every surface that says what leaves for the AI says the same thing, with the collector's number.
 SURFACES = {
@@ -153,13 +180,14 @@ SURFACES = {
 def test_every_surface_promises_what_the_collector_sends(path):
     text = (ROOT / path).read_text(encoding="utf-8")
     i = text.index(SURFACES[path])
-    # the sentence about the AI, wrapped lines joined (#721 made the README's 60 characters longer)
-    near = " ".join(text[i : i + 800].split())
+    # the sentence about the AI, wrapped lines joined (#721, #722 made the README longer)
+    near = " ".join(text[i : i + 950].split())
     assert f"au plus {WORDS[MAX_UNUSUAL_DAYS]} jours inhabituels" in near, f"{path} : limite des jours envoyés non dite"
     day = f"la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus {WORDS[MAX_DAY_NOTES]} par mois)"
     assert day in near, f"{path} : l'explication d'un jour inhabituel (#720) n'est pas dite"
     appliances = near.replace("\\'", "'")  # the TypeScript sources escape the apostrophe
     assert APPLIANCES in appliances, f"{path} : l'électroménager commenté (#721) n'est pas dit"
+    assert REVIEW in near, f"{path} : le bilan de la saison et de l'année (#722) n'est pas dit"
     assert "pseudonyme" in near, f"{path} : les pseudonymes ne sont pas dits"
     for wrong in ("seuls des totaux mensuels", "seuls des agrégats mensuels", "et les noms des pièces"):
         assert wrong not in near, f"{path} : « {wrong} » promet autre chose que ce qui est envoyé"

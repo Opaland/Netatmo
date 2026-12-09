@@ -114,7 +114,8 @@ sans jalon.
   prise, un uuid (masqué même s'il échappait : 32 caractères hexadécimaux) ni une valeur. Le nom des
   prises et leurs jours sont chiffrés dans `meross.enc.json`, l'uuid seulement sous empreinte salée.
 - IA : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et
-  une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type (#721),
+  une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type (#721), et
+  une fois par saison de chauffe et par année, les totaux du bilan (pièces, chauffe-eau, prises, coût, trois pistes d'économie, #722),
   pièces, capteurs et prises sous
   pseudonyme ; l'application montre exactement ce qui a été envoyé.
 - Origine de l'application (#229) : sur `<compte>.github.io`, l'origine est **partagée** par tous les

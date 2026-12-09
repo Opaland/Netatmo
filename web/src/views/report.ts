@@ -127,6 +127,7 @@ export function renderReport(view: HTMLElement) {
       ${fit ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${(-fit.slope).toFixed(2).replace('.', ',')} kWh</strong> de plus par jour pour chaque degré en moins dehors.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
+    ${ds!.meta.has_bilan ? '<div id="report-review-zone"></div>' : ''}
     <h3>Mois par mois</h3>
     <div class="chart" id="report-chart" role="img" aria-label="Consommation mensuelle comparée à l'année précédente"></div>
     <h3>Par pièce</h3>
@@ -177,6 +178,8 @@ export function renderReport(view: HTMLElement) {
   );
   // #570: the rooms not measured on both sides are no step of the waterfall (named above it)
   drawWaterfall(document.getElementById('report-waterfall')!, new Map([...deltas].filter(([id]) => !both?.ids.has(id))), year, windowSuffix(win));
+  // #722: the reviews of the season and of the year written by the AI, only with the meta's flag (lazy module)
+  if (ds!.meta.has_bilan) void lazyCard(() => import('./review'), (m) => m.renderReviews(document.getElementById('report-review-zone'), year), { zone: 'report-review-zone', what: 'Bilan rédigé par l’IA' });
   // S-6.3: offer comparator and maximum power, lazy module (entry chunk budget)
   void lazyCard(() => import('./annual-share'), (m) => m.renderReportExtras(document.getElementById('report-extras'), year), { zone: 'report-extras', what: 'Comparateur d’offres' });
   // #127: kWh/m²/an against the DPE thresholds, hidden without any surface (lazy module)

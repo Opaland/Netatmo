@@ -100,6 +100,7 @@ jobs:
       - run: npm run e2e:jour-inhabituel # #725 : le jour d’une alerte « ⚠️ Jour inhabituel » (jour, pièce sous son nom, écart ; peint, axe, 360 px 200 %) ; #720 : « Pourquoi ce jour-là ? » (jour signalé, Accueil sur jour-explique-hier) ; #726 : « Cette semaine » sur l’Accueil (repliée, chiffres peints, jour inhabituel de la semaine et son lien)
       - run: npm run e2e:veille-en-hausse # #724 : « Veille en hausse » sur le Compteur (fixture veille-en-hausse : nuits, watts au-dessus de la référence, € par an ; peint, axe, 360 px 200 %) ; rien sur la démo
       - run: npm run e2e:journee # #771 : « Ma journée » (prises-meross : répartition du jour peinte, lignes + reste = compteur, « non mesuré » jamais 0, courbe et ses valeurs, jour précédent / suivant, axe, 360 px 200 %)
+      - run: npm run e2e:bilan # #722 : bilan de la saison de chauffe et de l'année rédigé par l'IA dans le Rapport annuel (fixture bilan-redige : carte, étiquette, chiffres, trois pistes classées, hypothèse, « Les chiffres font foi » peints, à climat égal égal au rapport, axe, 360 px 200 %) ; rien sur la démo
       - run: npm run e2e:sweep
       - uses: actions/upload-artifact@v4
         if: always()
