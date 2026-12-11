@@ -68,7 +68,7 @@ const linkedRooms = (page) =>
  */
 async function segmentKeepsPlace(page, where, want) {
   const target = await page.evaluate((w) => {
-    const all = [...document.querySelectorAll(w ?? '#view .seg button[aria-checked="false"]')].filter((b) => b.offsetParent);
+    const all = [...document.querySelectorAll(w ?? '#view .seg button[aria-checked="false"]')].filter((b) => b.offsetParent && !b.closest('details:not([open])')); // #736: a folded segment is not on screen
     const top = (b) => b.getBoundingClientRect().top + window.scrollY;
     const below = all.filter((b) => top(b) > window.innerHeight);
     // a period bar sits at the top of its page: scroll just enough to tuck the header away

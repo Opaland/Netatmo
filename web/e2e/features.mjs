@@ -860,6 +860,11 @@ try {
   progress('destinations des cartes');
   for (const [key, wants] of Object.entries(DESTINATIONS)) {
     await go(page, key);
+    // #736 (D115): the Compteur opens on « Mois », whose 8 days of the demo hold no shedding: its table over 12 months
+    if (key === 'compteur') {
+      await page.click('[data-set=meter][data-value="12m"]');
+      await ready(page);
+    }
     for (const want of wants) {
       if (want.startsWith('text:')) {
         if (!(await page.locator('#view').innerText()).includes(want.slice(5))) errors.push(`${BROWSER} #${key} : « ${want.slice(5)} » absent`);
