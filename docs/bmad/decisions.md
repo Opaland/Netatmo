@@ -251,7 +251,7 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 :
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (128 lignes : les 109 numéros, les trois sous-décisions et seize décisions posées par une
+**Bilan au relevé** (129 lignes : les 109 numéros, les trois sous-décisions et dix-sept décisions posées par une
 issue) : ouvertes 33 ; en place,
-à confirmer 80 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
+à confirmer 81 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
 D109, D113, D114 et D117, le 02/12/2026 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
