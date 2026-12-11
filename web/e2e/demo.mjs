@@ -332,7 +332,10 @@ try {
     for (const view of name === 'mobile-360' ? [] : ['accueil', 'pieces', 'historique', 'compteur', 'outils', 'parametres']) {
       await go(page, view);
       if (view === 'compteur') {
-        // #301: maximum power with its load shedding per room (lazy module + room states, in « Voir les valeurs »)
+        // #301: maximum power with its load shedding per room (lazy module + room states, in « Voir les valeurs »),
+        // over the 12 months (#736, D115: the tab opens on « Mois », whose 8 days of the demo hold no shedding)
+        await page.click('[data-set=meter][data-value="12m"]');
+        await ready(page);
         try {
           await page.waitForSelector('#offload-zone:not([hidden]) table', { state: 'attached', timeout: 15000 });
           if (!/Pic du compteur/.test(await page.locator('#offload-summary').textContent())) errors.push(`${name}/compteur: délestage sans pic du compteur`);
