@@ -126,7 +126,13 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
   const sigWood = part === 'signature' ? verdictWood(state.cat, state.rooms) : null;
   const sigWithWood = !!sigWood && state.sigEnergy !== 'elec';
   const cards: [AnalysePart, () => string][] = [
-    ['ia', () => (ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : '<section class="card"><p class="hint muted">Analyse du mois : à activer dans ⚙ Paramètres → Sources de données (clé Anthropic).</p></section>')],
+    [
+      'ia',
+      () =>
+        (ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : '<section class="card"><p class="hint muted">Analyse du mois : à activer dans ⚙ Paramètres → Sources de données (clé Anthropic).</p></section>') +
+        // #727: the answers of the month to the fixed questions, only with the meta's flag
+        (ds!.meta.has_ia_questions ? '<section class="card insight ia-questions" id="ia-questions-card" aria-labelledby="ia-questions-title" aria-busy="true"><h2 id="ia-questions-title">Vos questions sur le mois</h2></section>' : ''),
+    ],
     [
       'signature',
       () =>
@@ -267,6 +273,8 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
   }
   // S-5.7/S-5.8: AI card loaded on demand (markdown renderer, votes, usage)
   if (ds!.insights && has('insight-card')) void lazyCard(() => import('./insight'), (m) => m.mountInsight(document.getElementById('insight-card')), { zone: 'insight-card', what: 'Analyse IA' });
+  // #727: the answers to the fixed questions, lazy module (questions-ia.enc.json read only with the flag)
+  if (has('ia-questions-card')) void lazyCard(() => import('./ia-questions'), (m) => m.mountIaQuestions(document.getElementById('ia-questions-card')), { zone: 'ia-questions-card', what: 'Questions du mois' });
   drawStation();
   drawHourly(records, range);
   // the water heater's hours need the hourly data: loaded for its page too

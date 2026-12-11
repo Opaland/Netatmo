@@ -79,7 +79,7 @@ export const GROUPS: SecretGroup[] = [
   {
     id: 'ia',
     title: 'Analyse IA mensuelle (facultatif)',
-    help: 'platform.claude.com → Settings → API keys. Seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom), et une fois par saison de chauffe et par année, les totaux du bilan ; pièces et prises sous pseudonyme.',
+    help: 'platform.claude.com → Settings → API keys. Seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom), et une fois par saison de chauffe et par année, les totaux du bilan, et une fois par mois, les faits des questions toutes faites ; pièces et prises sous pseudonyme.',
     fields: [{ name: 'ANTHROPIC_API_KEY', label: 'Clé API Anthropic', secret: true, placeholder: 'sk-ant-…' }],
   },
 ];

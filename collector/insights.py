@@ -634,13 +634,15 @@ def nightly(
 ) -> str:
     """#716: the AI step of a collection. The analysis of the last month when it is due, #720 the
     explanation of `day` (the home's day before) when it is unusual, #721 the appliances of the last
-    month when due, and #722 the review of the latest season or year when due; else a free check of the
+    month when due, #722 the review of the latest season or year when due, and #727 the answers to the
+    questions of the month the night after its analysis; else a free check of the
     key, so that a refused key is known the next night, not at the next month. Returns the line of the
     summary (no value); raises what the SDK raises (see `claude.key_refused`). `done` receives each step
     as it ends (a text written, or refused by the model, #821): when a later step raises, the caller
     still says what the night did."""
     from .appliances import generate as comment_appliances
     from .daynote import generate as explain_day
+    from .questions import generate as answer_questions
     from .review import generate as review
 
     done = [] if done is None else done
@@ -651,6 +653,7 @@ def nightly(
         ("jour inhabituel", "expliqué", lambda: bool(day) and explain_day(store, day, client)),
         ("électroménager", "commenté", lambda: comment_appliances(store, today=today, client=client)),
         ("bilan", "rédigé", lambda: review(store, today=today, client=client)),
+        ("questions du mois", "répondues", lambda: answer_questions(store, today=today, client=client)),
     )
     for what, verb, run in steps:
         refused = claude.refusals()

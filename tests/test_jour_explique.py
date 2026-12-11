@@ -207,6 +207,7 @@ def test_the_night_explains_the_day_before(tmp_path):
     store = home(tmp_path)
     store.replace("insights", {"period": "2025-11"})  # the analysis of the month is already written
     store.replace("electromenager", {"period": "2025-11"})  # #721: and the appliances commented
+    store.replace("questions-ia", {"period": "2025-11"})  # #727: and the questions answered
     client = FauxClaude([reponse(text_of(daynote.day_facts(store, DAY)))])
     assert nightly(store, client, today=date(2025, 12, 6), day=DAY) == "clé valide, jour inhabituel expliqué"
     assert len(client.created) == 1 and client.retrieved == []

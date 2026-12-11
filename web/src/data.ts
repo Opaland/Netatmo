@@ -132,6 +132,41 @@ export function reviewNoteOf(doc: ReviewNotes | null | undefined, period: string
   return note && note.period === period ? note : null;
 }
 
+/** #727: the answers of a month to the fixed questions, written by the AI (questions-ia.enc.json,
+ * collector/questions.py): one per question the collector had enough facts for, real names put back. */
+export interface IaAnswer {
+  id: string;
+  question: string;
+  markdown: string;
+}
+export interface IaQuestions {
+  period: string;
+  generated: string;
+  model: string;
+  answers: IaAnswer[];
+  verified?: boolean;
+  facts?: unknown;
+  pseudonyms?: Record<string, string>;
+  usage?: InsightUsage;
+}
+
+/** The answers, or null: none written, or not the shape the collector writes. An answer without its
+ * question, its id or its text is dropped (never shown under another question), and so is an id seen twice. */
+export function iaQuestionsOf(doc: unknown): IaQuestions | null {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
+  const d = doc as Partial<IaQuestions>;
+  if (typeof d.period !== 'string' || typeof d.model !== 'string' || typeof d.generated !== 'string' || !Array.isArray(d.answers)) return null;
+  const seen = new Set<string>();
+  const answers = (d.answers as unknown[]).filter((a): a is IaAnswer => {
+    if (!a || typeof a !== 'object') return false;
+    const { id, question, markdown } = a as Partial<IaAnswer>;
+    const ok = typeof id === 'string' && /^[a-z][a-z-]*$/.test(id) && !seen.has(id) && typeof question === 'string' && !!question.trim() && typeof markdown === 'string' && !!markdown.trim();
+    if (ok) seen.add(id);
+    return ok;
+  });
+  return answers.length ? ({ ...d, answers } as IaQuestions) : null;
+}
+
 /** The note, or null: none written, or not the shape the collector writes. */
 export function applianceNoteOf(doc: unknown): ApplianceNote | null {
   if (!doc || typeof doc !== 'object') return null;
@@ -306,10 +341,10 @@ export async function load(source: Source, key: CryptoKey): Promise<Dataset> {
 // view), so toggling the household view neither downloads nor decrypts anything again: the
 // room merge of the hourly documents is applied afterwards. #232: emptied on lock.
 type Cache<V> = WeakMap<CryptoKey, Map<string, Promise<V>>>;
-let caches: { hourly: Cache<Hourly>; station: Cache<StationHourly>; roomState: Cache<import('./windows').RoomState | null>; curve: Cache<Map<string, number>>; ha: Cache<import('./ha').HaDoc | null>; room30: Cache<Room30>; volets: Cache<import('./shutters').VoletsDoc | null>; meross: Cache<ShellyDoc | null>; dayNotes: Cache<DayNotes | null>; applianceNote: Cache<ApplianceNote | null>; reviews: Cache<ReviewNotes | null> };
+let caches: { hourly: Cache<Hourly>; station: Cache<StationHourly>; roomState: Cache<import('./windows').RoomState | null>; curve: Cache<Map<string, number>>; ha: Cache<import('./ha').HaDoc | null>; room30: Cache<Room30>; volets: Cache<import('./shutters').VoletsDoc | null>; meross: Cache<ShellyDoc | null>; dayNotes: Cache<DayNotes | null>; applianceNote: Cache<ApplianceNote | null>; reviews: Cache<ReviewNotes | null>; iaQuestions: Cache<IaQuestions | null> };
 /** Forget every decrypted document (on lock). */
 export function clearDataCaches() {
-  caches = { hourly: new WeakMap(), station: new WeakMap(), roomState: new WeakMap(), curve: new WeakMap(), ha: new WeakMap(), room30: new WeakMap(), volets: new WeakMap(), meross: new WeakMap(), dayNotes: new WeakMap(), applianceNote: new WeakMap(), reviews: new WeakMap() };
+  caches = { hourly: new WeakMap(), station: new WeakMap(), roomState: new WeakMap(), curve: new WeakMap(), ha: new WeakMap(), room30: new WeakMap(), volets: new WeakMap(), meross: new WeakMap(), dayNotes: new WeakMap(), applianceNote: new WeakMap(), reviews: new WeakMap(), iaQuestions: new WeakMap() };
   merged = new WeakMap();
 }
 let merged = new WeakMap<Hourly, WeakMap<Map<string, string>, Hourly>>();
@@ -436,6 +471,12 @@ export function loadApplianceNote(ds: Dataset): Promise<ApplianceNote | null> {
 export function loadReviews(ds: Dataset): Promise<ReviewNotes | null> {
   if (!ds.meta.has_bilan) return Promise.resolve(null);
   return once(caches.reviews, ds, 'bilan', () => optional<ReviewNotes>(ds.source, 'bilan', ds.key));
+}
+
+/** #727: the answers of the month to the fixed questions, written by the AI (questions-ia.enc.json), once written. */
+export function loadIaQuestions(ds: Dataset): Promise<IaQuestions | null> {
+  if (!ds.meta.has_ia_questions) return Promise.resolve(null);
+  return once(caches.iaQuestions, ds, 'questions-ia', async () => iaQuestionsOf(await optional<unknown>(ds.source, 'questions-ia', ds.key)));
 }
 
 export function loadMeross(ds: Dataset): Promise<ShellyDoc | null> {

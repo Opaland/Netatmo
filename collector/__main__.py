@@ -39,6 +39,7 @@ from .config import Settings
 from .daynote import meta_flag as day_note_flag
 from .errors import SourceError
 from .insights import plugs_measured
+from .questions import meta_flag as questions_flag
 from .reglages import HOUSEHOLD_SETTINGS as HOUSEHOLD_SETTINGS  # read by the tests (#641)
 from .reglages import (
     LINKY_CONSENT_DAYS,
@@ -427,7 +428,8 @@ def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
 def _ia(store: Store, key: str, sources: Sources, client=None, day: str | None = None) -> str:
     """#716: the AI step of the night (analysis of the month when due, #720 the explanation of `day`,
     the home's day before, when it is unusual, #721 the appliances of the month when due, #722 the review
-    of the latest season or year when due; else a free
+    of the latest season or year when due, #727 the answers to the questions of the month the night after
+    its analysis; else a free
     check of the key). Never fatal. A key
     refused by Anthropic (401, 403, no credit) opens the renewal alert; a transient failure (429, 5xx,
     network) does not. Returns the row of the job summary (no value)."""
@@ -536,6 +538,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     extra.update(day_note_flag(store))  # #720: the app reads daynotes.enc.json only when it has texts
     extra.update(appliance_note_flag(store))  # #721: electromenager.enc.json, read only when it has a text
     extra.update(review_flag(store))  # #722: bilan.enc.json, read only when it has a text
+    extra.update(questions_flag(store))  # #727: questions-ia.enc.json, read only when it has an answer
     if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
         extra["ia_budget"] = LEDGER.snapshot()  # #729: encrypted meta only; the log and the issue get counts
     write_alert_file(LEDGER.alert_lines())

@@ -21,7 +21,7 @@ détail (et la PR qui l'a posée).
 **Les décisions posées par une issue.** L'audit design, UX et accessibilité du 02/12/2026 n'a pas de
 revue : ses décisions, D110 à D117, sont posées dans des issues. Celles que le propriétaire a tranchées
 ont ici une ligne, dont la colonne « Posée par » commence par le lien vers l'issue : D113 (#730), D114
-(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), D127 (#751), D128 (#725), D132 (#738), D115 (#736), mises en place par leur PR et à confirmer. Les autres (D110, D112, D116) restent dans leurs issues tant qu'elles
+(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), D127 (#751), D128 (#725), D132 (#738), D133 (#727), D115 (#736), mises en place par leur PR et à confirmer. Les autres (D110, D112, D116) restent dans leurs issues tant qu'elles
 ne sont pas tranchées.
 
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
@@ -196,6 +196,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D40 | Le **pont** local : go ou no-go, puis son architecture | aucune mesure, aucun go | mesurer 4 semaines d'hiver puis décider (ADR-7) : débloque #25 et le jalon « Matériel » (#282 à #285) ; abandonner le pont | [v2.0](revues/v2.0.md) · #25, #24 | ouverte |
 | D41 | La **clé IA** (#14) : comment mesurer « synthèse lue 2 mois sur 3 » sans compteur ni pistage ? | aucune mesure | une case « lue » sur l'appareil ; un relevé déclaratif du propriétaire ; abandonner. Ferme #14 | [v2.0](revues/v2.0.md) · #14, ADR-5 | ouverte |
 | D121 | Combien d'**explications « Pourquoi ce jour-là ? »** par mois, et sur quels faits ? | au plus **8 par mois** (`MAX_DAY_NOTES`, variable de dépôt, 0 pour aucune ; `collector/daynote.py`), une par jour, seulement la nuit qui suit un jour inhabituel au sens de l'alerte (même règle, D119) ; prises et Linky comparés à la **médiane des 28 jours** d'avant, degrés-jours à la moyenne des **7 jours** d'avant, les **3 pièces** les plus écartées de leur habitude | 8 ; 4 ; 15 ; aucun plafond propre (ceux de D112 seulement) ; un seuil « inhabituel » propre à l'explication, différent de celui des « Jours inhabituels » ; d'autres fenêtres de référence | [#720](https://github.com/Opaland/Netatmo/issues/720) · jour inhabituel expliqué par l’IA | en place, à confirmer |
+| D133 | Les **questions du mois** répondues par l'IA : lesquelles, quand, et où ? | six questions fixes (`QUESTIONS`, `collector/questions.py`) : le coût face à l'an dernier, le froid, la pièce qui a le plus dérivé, le chauffe-eau (par jour mesuré), les autres usages (Linky), le premier geste (1 °C de moins dans la pièce qui chauffe le plus, la règle du bilan de #722) ; une question sans assez de faits n'est pas posée ; une requête par mois, la **nuit qui suit l'analyse**, jamais la même : le plafond de 8 appels par collecte (`MAX_CALLS_IA`) tient sans changer ; sous l'analyse (Outils → Analyse IA), une liste de questions et, au toucher, la question et sa réponse en deux bulles (« rédigée par l'IA », « Les chiffres font foi ») | ajouter « Mon contrat est-il le bon ? » quand le comparateur Base / heures creuses / Tempo sera partagé avec le collecteur (aujourd'hui dans l'appli seule : le réécrire serait une seconde règle) ; d'autres questions ; la même nuit que l'analyse, le plafond relevé à 10 (le disjoncteur de #729 coupe au-delà de 10 appels en une heure) ; les réponses sur l'Accueil ou dans le Rapport | [#727](https://github.com/Opaland/Netatmo/issues/727) · questions toutes faites répondues par l'IA | en place, à confirmer |
 | D51 | Le **lien du guide** dans la copie du NAS | le dépôt d'origine, sauf `VITE_SOURCE_REPO` posée | le déduire de `DEPOT_URL` dans `copie-locale.sh` ; garder la variable | [v2.1](revues/v2.1.md) · PR #538 | en place, à confirmer |
 
 ## 6. Tests, CI et outils
@@ -238,7 +239,7 @@ D80 : [v2.5](revues/v2.5.md) ; D81 à D85 : [v2.6](revues/v2.6.md) ; D86 à D89 
 D90 à D93 : [v2.8](revues/v2.8.md) ; D94 à D97 : [v2.9](revues/v2.9.md) ; D98 à D104 : [v3.0](revues/v3.0.md) ;
 D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 : issues #730, #731, #754, #747 (audit design du
 02/12/2026) ; D119, D120 : issue #725 (alerte du lendemain d'un jour inhabituel) ; D121, D122 : issue #720
-(jour inhabituel expliqué par l'IA) ; D123, D124 : issue #771 (Ma journée) ; D126 : issue #726 (carte « Cette semaine ») ; D111 : issue #724 (dérive de la consommation de veille) ; D127 : issue #751 (⚙ Sources, la configuration d'abord) ; D128 : issue #725 (pièce en retard la dernière nuit) ; D132 : issue #738 (la couleur d'une mesure en sombre) ; D115 : issue #736 (une seule barre de filtres, la même période par défaut).
+(jour inhabituel expliqué par l'IA) ; D123, D124 : issue #771 (Ma journée) ; D126 : issue #726 (carte « Cette semaine ») ; D111 : issue #724 (dérive de la consommation de veille) ; D127 : issue #751 (⚙ Sources, la configuration d'abord) ; D128 : issue #725 (pièce en retard la dernière nuit) ; D132 : issue #738 (la couleur d'une mesure en sombre) ; D133 : issue #727 (questions du mois répondues par l'IA) ; D115 : issue #736 (une seule barre de filtres, la même période par défaut).
 
 | Sujet | Numéros |
 |---|---|
@@ -246,7 +247,7 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 :
 | 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
 | 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120, D124, D111, D128 |
 | 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123, D126, D127, D132, D115 |
-| 5. Installation, pont, IA | D38, D40, D41, D51, D121 |
+| 5. Installation, pont, IA | D38, D40, D41, D51, D121, D133 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 

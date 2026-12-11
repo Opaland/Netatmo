@@ -40,6 +40,7 @@
     "e2e:veille-en-hausse": "node --import ./e2e/dist-a-jour.mjs e2e/veille-en-hausse.mjs",
     "e2e:journee": "node --import ./e2e/dist-a-jour.mjs e2e/journee.mjs",
     "e2e:bilan": "node --import ./e2e/dist-a-jour.mjs e2e/bilan.mjs",
+    "e2e:questions-ia": "node --import ./e2e/dist-a-jour.mjs e2e/questions-ia.mjs",
     "size": "node scripts/size-budget.mjs",
     "porte": "node ../scripts/porte.mjs",
     "porte:rapide": "node ../scripts/porte.mjs --rapide",
