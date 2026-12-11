@@ -276,12 +276,15 @@ def test_the_worst_night_fits_the_cap(tmp_path, monkeypatch):
     """#828: the night above only makes two requests. The worst night (the 1st of May or of January)
     runs every step of `nightly`, each asking once and rewriting as many times as its function allows;
     the review is the last step, so it is the one a cap too low would lose. The steps are read from
-    `nightly` itself: a fifth step, or one more rewrite, makes this red until the cap follows."""
-    from collector import appliances, daynote, insights
+    `nightly` itself and from the REGISTRY of the harness: a new step, a new AI function, or one more
+    rewrite, makes this red until the cap follows. The questions of the month (#727, D133) never run the
+    night their analysis is written: their worst night is the next one, counted apart."""
+    from collector import appliances, daynote, insights, questions
 
     ran: list[str] = []
-    for module, name in ((insights, "generate"), (daynote, "generate"), (appliances, "generate"), (review, "generate")):
-        monkeypatch.setattr(module, name, lambda *a, _n=module.__name__, **k: ran.append(_n) and False)
+    modules = (insights, daynote, appliances, review, questions)
+    for module in modules:
+        monkeypatch.setattr(module, "generate", lambda *a, _n=module.__name__, **k: ran.append(_n) and False)
     monkeypatch.setattr(claude, "check_key", lambda client: None)
     nightly(Store(tmp_path, "pw"), FauxClaude([]), today=MAY_2, day="2026-05-01")
     by_step = {
@@ -289,10 +292,25 @@ def test_the_worst_night_fits_the_cap(tmp_path, monkeypatch):
         "collector.daynote": [daynote.DAY_NOTE],
         "collector.appliances": [appliances.APPLIANCE_NOTE],
         "collector.review": [review.SEASON_REVIEW, review.YEAR_REVIEW],  # one review a night at most
+        "collector.questions": [questions.QUESTIONS_IA],
     }
     assert sorted(ran) == sorted(by_step), "a step of nightly is not counted here"
-    worst = sum(max(fn.rewrites + 1 for fn in fns) for fns in by_step.values())
-    assert worst <= DEFAULT_CAPS[claude.SOURCE]
+    declared = {fn.module for fn in claude.REGISTRY.values()}
+    assert declared <= set(by_step), f"an AI function of the harness is not counted here: {declared - set(by_step)}"
+    cost = {m: max(fn.rewrites + 1 for fn in fns) for m, fns in by_step.items()}
+    first_of_month = sum(c for m, c in cost.items() if m != "collector.questions")
+    night_after = cost["collector.questions"] + cost["collector.daynote"] + cost["collector.review"]
+    assert max(first_of_month, night_after) <= DEFAULT_CAPS[claude.SOURCE]
+
+
+def test_the_questions_never_run_the_night_of_their_analysis(tmp_path):
+    """D133, what the cap above leans on: the analysis written tonight, the questions wait a night."""
+    from collector import questions
+
+    store = home(tmp_path)
+    store.replace("insights", {"period": "2026-04", "generated": "2026-05-01T03:00:00+00:00"})
+    assert questions.due_month(store, date(2026, 5, 1)) is None
+    assert questions.due_month(store, date(2026, 5, 2)) == "2026-04"
 
 
 def test_every_surface_says_the_cap_of_the_collector():
