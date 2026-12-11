@@ -24,13 +24,17 @@ import {
 import { dayLong, hourRange, vsLabel } from './glossary';
 import { html } from './trusted';
 import { HOME_PERIODS } from './period-default';
+import { TAG_TONES, type TagTone, tagClass } from './tag';
+
+/** #732: the five tones of the label, by name. */
+const TONE_NAME: Record<TagTone, string> = { neutral: 'neutre', info: 'info', good: 'bon', warn: 'attention', bad: 'mauvais' };
 
 const app = document.getElementById('app')!;
 const section = (title: string, body: string) => `<h2 class="sub-title">${title}</h2>${body}`;
 
 function render() {
   app.innerHTML = html`
-  <header class="top"><div class="title"><h1>Composants <span class="badge">v1.6</span></h1><p class="muted">Design system « Foyer » : jetons, composants, graphiques.</p></div></header>
+  <header class="top"><div class="title"><h1>Composants <span class="tag tag-info">v1.6</span></h1><p class="muted">Design system « Foyer » : jetons, composants, graphiques.</p></div></header>
   ${seg('theme', document.documentElement.dataset.theme ?? 'auto', [['auto', 'Système'], ['light', 'Clair'], ['dark', 'Sombre']], 'Thème')}
   ${section('Sélecteur de période et ligne de portée', periodBar({
     screen: 'accueil',
@@ -68,6 +72,8 @@ function render() {
   })}
   ${card({ title: 'Simulation', tag: 'Simulation', variant: 'sim', body: '<p>Une carte de simulation a une bordure pointillée.</p>' })}
   ${card({ title: 'À activer', variant: 'off', body: stateBlock('empty', 'Ajoutez votre compteur Linky pour voir cette carte.', '<button type="button" class="btn secondary">Ajouter</button>') })}
+  ${section('Étiquettes', `<p>${TAG_TONES.map((t) => `<span class="${tagClass(t)}">${TONE_NAME[t]}</span>`).join(' ')}</p>
+    <p>${(['good', 'warn', 'bad'] as const).map((t) => `<span class="${tagClass(t, true)}"><span class="dot" aria-hidden="true"></span><span>${TONE_NAME[t]}</span></span>`).join(' ')}</p>`)}
   ${section('Puces et interrupteur', `<div class="chips">${chip('2026', true, {}, '--year-0')}${chip('2025', true, {}, '--year-1')}${chip('2024', false, {}, '--year-2')}</div>
     ${switchField('À climat égal', true, { 'data-demo': 'switch' })}`)}
   ${section('Boutons', `<div class="chips"><button type="button" class="btn primary">Enregistrer</button><button type="button" class="btn secondary">Comparer les offres</button><button type="button" class="btn tertiary">Annuler</button></div>`)}

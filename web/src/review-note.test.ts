@@ -3,7 +3,7 @@
 // to save under the rooms' real names, in their rank, their hypothesis said; nothing without a text.
 import { describe, expect, it } from 'vitest';
 import { type ReviewNotes, reviewNoteOf } from './data';
-import { reviewFigures, reviewNoteHtml, reviewPeriodsFor, reviewTitle, withNames } from './review-note';
+import { reviewFigures, reviewNoteHtml, reviewPeriodsFor, reviewTitle, tracksTitle, withNames } from './review-note';
 
 // The shape of tests/test_bilan.py's home (made-up values).
 const HYPOTHESIS = 'règle simple : environ 7 % de chauffage en moins par degré de consigne en moins, sur la consommation de la pièce pendant la période ; non mesurée sur ce logement ; euros au prix moyen du kWh de la période, abonnement exclu';
@@ -103,6 +103,23 @@ describe('les chiffres calculés et les trois pistes', () => {
       expect(r.figures).toEqual([]);
       expect(r.tracks).toEqual([]);
     }
+  });
+});
+
+describe('l’intertitre des pistes dit leur nombre et leur unité (#828)', () => {
+  it('trois pistes en euros, deux en kWh seulement, une seule, aucune', () => {
+    expect(tracksTitle(3, true)).toBe('Trois pistes, classées par euros économisés');
+    expect(tracksTitle(2, false)).toBe('Deux pistes, classées par kWh économisés');
+    expect(tracksTitle(1, true)).toBe('Une piste, en euros économisés');
+    expect(tracksTitle(0, true)).toBe('');
+  });
+
+  it('deux pistes sans contrat : la carte ne promet ni trois pistes ni des euros', () => {
+    const facts = { pistes: [{ piste: 'Pièce A', kwh_economises: 120 }, { piste: 'Pièce B', kwh_economises: 60 }] };
+    const card = reviewNoteHtml({ ...NOTE, facts } as never);
+    expect(card).toContain('<h4 class="review-sub">Deux pistes, classées par kWh économisés</h4>');
+    expect(card).not.toContain('Trois pistes');
+    expect(card).not.toContain('euros économisés');
   });
 });
 

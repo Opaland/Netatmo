@@ -47,7 +47,10 @@ export function withNames(text: string, names: Record<string, string> | undefine
  * then the three ways to save, in their rank, with the kWh and the euros, and their hypothesis (said once:
  * it is the same rule for the three). Shapes the collector does not write are skipped.
  */
-export function reviewFigures(facts: unknown, names?: Record<string, string>): { figures: string[]; tracks: string[]; hypothesis: string } {
+export function reviewFigures(
+  facts: unknown,
+  names?: Record<string, string>,
+): { figures: string[]; tracks: string[]; tracksTitle: string; hypothesis: string } {
   const f = obj(facts);
   const figures: string[] = [];
   if (num(f.total_kwh)) figures.push(`Consommation : ${kwh(f.total_kwh)}${num(f.cout_energie_estime_eur) ? `, environ ${eur(f.cout_energie_estime_eur)} d’énergie (abonnement exclu)` : ''}`);
@@ -61,22 +64,33 @@ export function reviewFigures(facts: unknown, names?: Record<string, string>): {
   else if (num(cmp.evolution_pct)) figures.push(`Évolution : ${signed(cmp.evolution_pct)} (pas de comparaison à climat égal : hiver trop doux ou pas de chauffage avant)`);
   const out = Array.isArray(cmp.pieces_hors_comparaison) ? cmp.pieces_hors_comparaison.filter((p): p is string => typeof p === 'string') : [];
   if (out.length) figures.push(`Hors comparaison, non mesurés sur les deux périodes : ${out.map((p) => withNames(p, names)).join(', ')}`);
-  const tracks = rows(f.pistes)
-    .filter((t) => str(t.piste) && num(t.kwh_economises))
-    .map((t) => {
+  const kept = rows(f.pistes).filter((t) => str(t.piste) && num(t.kwh_economises));
+  const tracks = kept.map((t) => {
       const setpoint = num(t.consigne_moyenne_c) && num(t.consigne_proposee_c) ? ` (de ${nf(1).format(t.consigne_moyenne_c)} à ${nf(1).format(t.consigne_proposee_c)} °C en moyenne)` : '';
       const gain = num(t.eur_economises) ? `environ ${eur(t.eur_economises)} (${kwh(t.kwh_economises as number)})` : `environ ${kwh(t.kwh_economises as number)}`;
-      return `${withNames(str(t.piste), names)}${setpoint} : ${gain}`;
-    });
+    return `${withNames(str(t.piste), names)}${setpoint} : ${gain}`;
+  });
   const hypothesis = str(rows(f.pistes)[0]?.hypothese);
-  return { figures, tracks, hypothesis: hypothesis ? `Hypothèse : ${hypothesis}.` : '' };
+  const inEuros = kept.length > 0 && kept.every((t) => num(t.eur_economises));
+  return { figures, tracks, tracksTitle: tracksTitle(tracks.length, inEuros), hypothesis: hypothesis ? `Hypothèse : ${hypothesis}.` : '' };
+}
+
+const COUNT = ['', 'Une piste', 'Deux pistes', 'Trois pistes'];
+
+/** #828: the title says how many ways there are (collector/review.py gives up to MAX_TRACKS, fewer in a
+ * home with fewer active rooms) and what ranks them: euros with a shared contract, kWh without one. */
+export function tracksTitle(count: number, inEuros: boolean): string {
+  const what = COUNT[count] ?? `${count} pistes`;
+  if (!count) return '';
+  if (count === 1) return `${what}, en ${inEuros ? 'euros' : 'kWh'} économisés`;
+  return `${what}, classées par ${inEuros ? 'euros' : 'kWh'} économisés`;
 }
 
 /** The card (a string: the sink wraps it with `html`). */
 export function reviewNoteHtml(note: ApplianceNote): string {
   const id = `review-${note.period.replace(/[^\w-]/g, '')}`;
   const verified = note.verified === false ? ' <strong>Attention : certains nombres du texte n’ont pas pu être vérifiés.</strong>' : '';
-  const { figures, tracks, hypothesis } = reviewFigures(note.facts, note.pseudonyms);
+  const { figures, tracks, tracksTitle: tracksHead, hypothesis } = reviewFigures(note.facts, note.pseudonyms);
   const f = obj(note.facts);
   const legend = pseudonymLegend(note.pseudonyms).filter(([a]) => a.startsWith('Pièce ') || a.startsWith('prise '));
   return `<section class="insight review-note" id="${id}" aria-labelledby="${id}-title">
@@ -86,7 +100,7 @@ export function reviewNoteHtml(note: ApplianceNote): string {
     ${figures.length ? `<h4 class="review-sub">Les chiffres calculés</h4><ul class="facts review-figures">${figures.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${
       tracks.length
-        ? `<h4 class="review-sub">Trois pistes, classées par euros économisés</h4><ol class="review-tracks">${tracks.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+        ? `<h4 class="review-sub">${esc(tracksHead)}</h4><ol class="review-tracks">${tracks.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
     ${hypothesis ? `<p class="hint muted review-hypothesis">${esc(hypothesis)} Une estimation, pas une mesure.</p>` : ''}`
         : ''
     }

@@ -76,6 +76,7 @@ doivent déjà être sûrs. Couleur : un nom de jeton (`'--usage-heating'`) ou u
 | Planning 24 h | `scheduleBand({ slots, offPeak, now, label })` | `role="img"` + phrase listant les créneaux ; heures creuses hachurées |
 | Légende | `legend([{ label, color, kind: 'swatch' \| 'hatch' \| 'line' }])` | hachure = période partielle, trait pointillé = référence |
 | Boutons | classes `btn primary`, `btn secondary`, `btn tertiary` | 44 px, focus 3 px `--focus` |
+| Étiquette (#732) | classe `tag`, `tagClass(ton, état)` de `tag.ts` : cinq tons (neutre sans classe, `tag-info`, `tag-good`, `tag-warn` « attention », `tag-bad`) et deux formes (l'étiquette, fond pâle et mots dans le ton ; la pastille d'état `tag-state`, boîte neutre et rond dans le ton, D114) | le ton double toujours un mot (« confort », « à vérifier »), jamais la couleur seule ; même hauteur et même rayon partout, mesurés sur ce qui est peint dans six écrans (`web/e2e/etiquettes.mjs`, lancé par `e2e/demo.mjs`) ; la pastille d'état de l'en-tête, un lien, garde sa cible de 44 px ; contour visible en couleurs forcées. Remplace `.badge`, `.badge-ok`, `.badge-warn`, `.badge-suspect`, `.pill` et `.status-pill` |
 
 Toutes les cibles font au moins 44 × 44 px (`--target-min`, WCAG 2.5.5), en largeur comme en hauteur ;
 un bouton d'icône (`icon-btn`, dont le ✕ « Supprimer cette période ») aussi. Un bouton texte (`link`,
@@ -89,7 +90,10 @@ police écrite en dur (hors jetons `styles/tokens*.css`) apparaît dans une feui
 vue — la liste blanche (`ALLOWED`, neuf entrées : taille de base de la page, manifeste, QR code,
 couleurs résolues d'ECharts) donne la raison de chacune et échoue si l'une n'est plus utilisée —,
 et si une ancienne classe (`notice`, `stale`, `error`, `ok`, `ko`, `toggle`, `check`,
-`settings-msg`) revient dans une vue ou une feuille (`.pill.ok` reste l'état « bon » d'une pastille).
+`settings-msg`) revient dans une vue ou une feuille ; depuis #732, de même pour les anciennes étiquettes
+(`badge`, `badge-ok`, `badge-warn`, `badge-suspect`, `pill`, `status-pill`), pour une classe `tag-…`
+hors des cinq tons et des deux formes, et pour une règle qui colorerait une étiquette ailleurs que dans
+celles du composant (`tagFaults`).
 Depuis #734, il échoue aussi sur un `margin`, un `padding`, un `gap` ou un `border-radius` (et leurs
 variantes) écrit en px : les espacements prennent `--space-*` (ou une somme de pas dans un `calc()`,
 comme `calc(var(--space-4) + var(--space-1))` pour 20 px), les rayons `--radius-*`, jamais l'une
@@ -144,7 +148,9 @@ surfaces, liens, accent, usages, états sur carte, page et fond pâle) :
 
 Éléments graphiques : usages, couleurs des pièces, année en cours, mesure, accent, focus, contour
 des champs, sur les cartes. Le test affiche ces minimums à chaque exécution
-(`npx vitest run src/tokens.test.ts`). En plus, axe (`color-contrast`, et `color-contrast-enhanced`
+(`npx vitest run src/tokens.test.ts`). Les cinq tons des étiquettes (#732) y sont lus dans `style.css`
+et mesurés dans chaque thème : les mots sur leur fond à 4,5:1 (7:1 en contraste élevé), et, pour la
+pastille d'état, les mots sur la boîte neutre et le rond de chaque ton à 3:1. En plus, axe (`color-contrast`, et `color-contrast-enhanced`
 en contraste élevé) passe sur l'appli et sur la page de démonstration.
 
 ## Étape 2 (navigation, #308 #309 #257 #258)

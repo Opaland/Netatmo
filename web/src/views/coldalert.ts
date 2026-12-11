@@ -105,7 +105,7 @@ export function mountColdSettings(card: HTMLElement | null, repo: () => string, 
     ${alertHtml('warn', "<strong>Ce n'est pas un dispositif de sécurité.</strong> Avec une collecte par nuit, l'alerte peut arriver jusqu'à 24 h après la journée froide, davantage si la collecte échoue ou si une sonde ne remonte plus. Pour une personne fragile, gardez un autre moyen de contact.")}
     <p class="hint">${
       active
-        ? `<span class="badge">active</span> Enregistrée par la collecte : ${active.rooms.length} pièce${active.rooms.length > 1 ? 's' : ''}, seuil ${num1(active.threshold)}\u00a0°C pendant ${active.days} jour${active.days > 1 ? 's' : ''}.`
+        ? `<span class="tag tag-info">active</span> Enregistrée par la collecte : ${active.rooms.length} pièce${active.rooms.length > 1 ? 's' : ''}, seuil ${num1(active.threshold)}\u00a0°C pendant ${active.days} jour${active.days > 1 ? 's' : ''}.`
         : '<span class="muted">Aucune alerte enregistrée par la collecte.</span>'
     }</p>
     <div class="sim-form">
