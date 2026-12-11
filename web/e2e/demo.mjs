@@ -1011,11 +1011,13 @@ try {
       await page.click('#view [data-period-bar] details.filters-more > summary');
       const opened = await measure();
       check(opened.granPainted === opened.gran && opened.gran > 0, `390 px/historique : « Filtres » ouvert, granularité non peinte (${opened.granPainted}/${opened.gran})`);
-      await page.click('#view [data-period-bar] [data-set=gran][data-value=week]');
+      // a choice outside the fold (the period: the focus goes back to it, not into the fold, which
+      // Chromium would open by itself) redraws the card: the fold stays as it was left
+      await page.click('#view [data-period-bar] [data-set=period][data-value=all]');
       await ready(page);
       const after = await measure();
-      check(after.granPainted === after.gran && after.gran > 0, `390 px/historique : « Filtres » refermé par le choix de la granularité`);
-      await page.click('#view [data-period-bar] [data-set=gran][data-value=month]');
+      check(after.value === 'all' && after.granPainted === after.gran && after.gran > 0, `390 px/historique : « Filtres » refermé par le choix de la période (${after.granPainted}/${after.gran})`);
+      await page.click('#view [data-period-bar] [data-set=period][data-value="12m"]');
       await ready(page);
     }
     await ctx.close();
