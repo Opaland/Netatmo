@@ -293,7 +293,7 @@ def test_an_invented_number_is_rewritten_and_a_refusal_stores_nothing(tmp_path):
 
 def test_the_night_comments_the_month_with_the_analysis_within_the_cap(tmp_path):
     """The first night of a month, the analysis and the appliances may each ask for a rewrite: 4
-    requests, under MAX_CALLS_IA (6), and an unusual day the same night still has its two."""
+    requests, under MAX_CALLS_IA (8), and an unusual day the same night still has its two."""
     store = home(tmp_path)
     facts = appliance_facts(store, "2026-11")
     client = FauxClaude([reponse("999 kWh."), reponse("Rien."), reponse("888 €."), reponse(text_of(facts))])
