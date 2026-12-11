@@ -287,7 +287,8 @@
     --room-7: var(--cyan-d9);
     --room-8: var(--red-d9);
     /* #435: apart from the deeper water blue of high contrast; #446: indigo 12 b, ≥ 20 apart
-       (ΔE*ab) from the near white of --series-measure too (indigo 12: 17.5) */
+       (ΔE*ab) from --series-measure too, held by tokens.test.ts (the warm sand brown-d11 since #738:
+       ΔE 44.2; plain indigo 12 was 17.5 from the near white it replaced) */
     --tariff-offpeak: var(--indigo-d12b);
     --state-good: var(--grass-d12);
     --state-warn: var(--amber-d12);
@@ -330,7 +331,8 @@
     --room-7: var(--cyan-d9);
     --room-8: var(--red-d9);
     /* #435: apart from the deeper water blue of high contrast; #446: indigo 12 b, ≥ 20 apart
-       (ΔE*ab) from the near white of --series-measure too (indigo 12: 17.5) */
+       (ΔE*ab) from --series-measure too, held by tokens.test.ts (the warm sand brown-d11 since #738:
+       ΔE 44.2; plain indigo 12 was 17.5 from the near white it replaced) */
     --tariff-offpeak: var(--indigo-d12b);
     --state-good: var(--grass-d12);
     --state-warn: var(--amber-d12);
