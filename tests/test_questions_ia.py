@@ -50,7 +50,7 @@ def _days(year: int) -> list[str]:
 NOW, PREV = _days(2025), _days(2024)
 
 
-def home(tmp_path, *, contract=CONTRACT, linky=40000.0, weather=True, water_before=True) -> Store:
+def home(tmp_path, *, contract=CONTRACT, linky=40000.0, linky_days=30, weather=True, water_before=True) -> Store:
     """November 2025 against November 2024, 30 days each:
     - « Salon de Zoé » (Pièce A): 10 kWh a day before, 12 now (+60 kWh), setpoint 20,5 °C now;
     - « Chambre » (Pièce B): 5 before, 4 now (−30 kWh);
@@ -78,7 +78,7 @@ def home(tmp_path, *, contract=CONTRACT, linky=40000.0, weather=True, water_befo
             store.merge("400", d, 3500.0)
         if weather:
             store.put("weather", "outdoor", d, None, [3.0, 9.0, 6.0])
-        if linky:
+        if linky and i < linky_days:
             store.put("linky", "daily", d, None, linky)
         store.put("2025", "temps", "100", d, [20.0, 20.5])
     rooms = [
@@ -122,13 +122,18 @@ def test_each_question_gets_the_facts_the_code_computes(tmp_path):
     assert list(got) == [qid for qid, _label in QUESTIONS]  # the six, in the app's order
     assert [q["question"] for q in facts["questions"]] == [label for _qid, label in QUESTIONS]
 
+    # the Bureau, added since, is measured on one side only: out of the year's comparison, named (the
+    # review's rule, `unmeasured_reasons`), for the cost and the cold as for the room
     cost = got["cout"]
-    assert cost["total_kwh"] == round(12 * 30 + 4 * 30 + 15 * 30 + 3 * 16 + 3.5 * 20, 1)
+    assert cost["total_kwh"] == round(12 * 30 + 4 * 30 + 15 * 30 + 3.5 * 20, 1)
     assert cost["total_kwh_annee_precedente"] == (10 + 5 + 15 + 4) * 30
+    assert cost["pieces_hors_comparaison"] == ["Pièce C"]
     assert cost["ecart_eur"] == cost["cout_energie_estime_eur"] - cost["cout_energie_estime_eur_annee_precedente"]
 
     cold = got["froid"]
     assert cold["dju"] == 12 * 30 and cold["dju_annee_precedente"] == 13 * 30
+    assert cold["chauffage_kwh"] == (12 + 4 + 15) * 30 and cold["pieces_hors_comparaison"] == ["Pièce C"]
+    assert cold["evolution_a_climat_egal_pct"] == round(((12 + 4 + 15) / 12) / ((10 + 5 + 15) / 13) * 100 - 100)
     assert cold["evolution_a_climat_egal_pct"] == cost["evolution_a_climat_egal_pct"]
 
     # the Salon moved the most (+60 kWh, against −30 for the Chambre); the Bureau, added since, is never
@@ -143,9 +148,10 @@ def test_each_question_gets_the_facts_the_code_computes(tmp_path):
     assert water["kwh_par_jour"] == 3.5 and water["kwh_par_jour_annee_precedente"] == 4.0
     assert water["jours_mesures"] == 20 and water["jours_du_mois"] == 30 and water["evolution_par_jour_pct"] == -12
 
+    # the rest of the home: every room, the Bureau included (no year compared here)
     other = got["autres-usages"]
     assert other["logement_total_kwh_linky"] == 1200.0
-    assert other["autres_usages_kwh"] == round(1200 - cost["total_kwh"], 1)
+    assert other["autres_usages_kwh"] == round(1200 - (cost["total_kwh"] + 3 * 16), 1)
     assert other["part_autres_usages_pct"] == round(other["autres_usages_kwh"] / 1200 * 100)
 
     # the Cuisine heats the most but is switched off on purpose: the Salon's degree, the review's rule
@@ -153,6 +159,16 @@ def test_each_question_gets_the_facts_the_code_computes(tmp_path):
     assert step["piste"] == "1 °C de moins sur la consigne de Pièce A"
     assert step["kwh_economises"] == round(360 * SAVING_PCT_PER_C / 100)
     assert step["consigne_proposee_c"] == 19.5 and "eur_economises" in step and "non mesurée" in step["hypothese"]
+
+
+def test_the_other_uses_count_the_days_of_the_meter_only(tmp_path):
+    """The Linky read on 25 days of 30: the radiators and the water heater on those 25 days only, never
+    the whole month taken from 25 days of meter (a rest far too small, or none)."""
+    other = asked(question_facts(home(tmp_path, linky_days=25), MONTH))["autres-usages"]
+    radiators = (12 + 4 + 15) * 25 + 3 * 11 + 3.5 * 20  # the Bureau from the 15th, the water heater 20 days
+    assert other["logement_total_kwh_linky"] == 1000.0 and other["chauffage_et_chauffe_eau_kwh"] == radiators
+    assert other["autres_usages_kwh"] == round(1000 - radiators, 1)
+    assert other["jours_linky"] == 25 and other["jours_du_mois"] == 30
 
 
 def test_no_name_and_no_day_in_the_facts(tmp_path):
