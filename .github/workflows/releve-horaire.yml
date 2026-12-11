@@ -59,7 +59,7 @@ jobs:
           ROOM_STATE_PRESENCE: ${{ vars.ROOM_STATE_PRESENCE }}
           MAX_CALLS_INTUIS_HOURLY: ${{ vars.MAX_CALLS_INTUIS_HOURLY }}
         run: python -m collector snapshot --out "$RUNNER_TEMP/etat"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: etat-pieces-${{ github.run_id }}
           path: ${{ runner.temp }}/etat/
