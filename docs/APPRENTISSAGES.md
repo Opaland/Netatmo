@@ -338,3 +338,14 @@ quand un outil la rend impossible à refaire.
   fusionner (liste d'inclusion), jamais celle des PR à éviter : ce qui arrive après son lancement
   doit être exclu par défaut. Une PR de Dependabot, ou de qui que ce soit d'autre que la routine,
   ne se fusionne pas sans geste du propriétaire.
+
+### A31 · 11/12/2026 — Remettre un essai « rouge » par `git checkout` a effacé le test qu'il éprouvait
+
+- **Ce qui s'est passé** : pour voir rouge le test du pire soir (revue de code du 11/12, PR #833),
+  une ligne du test a été retirée par `sed`, le test lancé, puis le fichier remis par
+  `git checkout tests/test_bilan.py`. Le test réécrit n'était pas encore commité : `git checkout`
+  a remis le fichier à `main` et effacé la réécriture avec la mutation. Vu aussitôt (`git diff`
+  vide), le test a été réécrit ; rien n'a été poussé à moitié.
+- **Conduite** : commiter (sur la branche, `--no-verify` au besoin) **avant** de muter un fichier
+  pour voir un test rouge, puis remettre la mutation par `git checkout HEAD -- <fichier>` ou en
+  inversant l'édition. Pour un fichier Python, A23 vaut toujours (cache à effacer).
