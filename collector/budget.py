@@ -18,7 +18,8 @@ from contextlib import contextmanager
 # the monthly analysis asks at most twice (one rewrite), #720 the unusual day as much, #721 the
 # appliances of the month as much (the same night as the analysis), #722 the review of the season or of
 # the year as much (one a night; due on May 1st and January 1st, the same night as the analysis: 8, the
-# cap « proposé, à confirmer »), the free key check once (only on a night without any other request).
+# cap « proposé, à confirmer »), #727 the questions of the month as much, the night AFTER the analysis (never
+# the same night, D133: the cap holds), the free key check once (only on a night without any other request).
 DEFAULT_CAPS = {
     "intuis": 300,
     "netatmo": 400,

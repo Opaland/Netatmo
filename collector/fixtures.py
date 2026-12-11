@@ -593,6 +593,18 @@ def bilan_redige(f: Fixture) -> None:
     f.meta.update(meta_flag(f.store))
 
 
+def questions_repondues(f: Fixture) -> None:
+    """#727: the answers to the fixed questions of the last month, written by the collector's own path
+    (facts of collector/questions.py, each answer made of its numbers, demo.question_answers). Only this
+    fixture has them: the demo and the other fixtures show nothing of it."""
+    from .demo import question_answers
+    from .questions import DOCUMENT, meta_flag
+
+    assert question_answers(f.store, f.today), "la démo n'a pas de mois à questionner"
+    f.names.append(DOCUMENT)
+    f.meta.update(meta_flag(f.store))
+
+
 VEILLE_HAUSSE_W = 80  # made-up extra standby of « veille-en-hausse », twice D111's threshold
 VEILLE_HAUSSE_NUITS = 7
 
@@ -653,6 +665,7 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "veille-en-hausse": veille_en_hausse,
     "electromenager-commente": electromenager_commente,
     "bilan-redige": bilan_redige,
+    "questions-repondues": questions_repondues,
 }
 
 

@@ -182,6 +182,31 @@ def _long(day: str) -> str:
     return f"{'1er' if d == 1 else d} {MONTHS[int(day[5:7]) - 1]} {day[:4]}"
 
 
+# ------------------------------------------------------------------ one way to save (also #727)
+def saving_hypothesis(priced: bool) -> str:
+    """The hypothesis written in every way to save: the simple rule, never a measure of this home."""
+    return (
+        f"règle simple : environ {SAVING_PCT_PER_C} % de chauffage en moins par degré de consigne en moins, "
+        "sur la consommation de la pièce pendant la période ; non mesurée sur ce logement"
+        + (" ; euros au prix moyen du kWh de la période, abonnement exclu" if priced else "")
+    )
+
+
+def saving_track(alias: str, kwh: float, setpoint: float | None, price: float | None) -> dict:
+    """`LOWER_BY_C` °C less on the setpoint of the room `alias` (pseudonym) that heated `kwh` in the period,
+    at `SAVING_PCT_PER_C` % per degree; euros at `price` (€/kWh) when known. One rule for the review's
+    three ways and the answer « Que changer en premier ? » (#727, AGENTS.md §5)."""
+    saved = kwh * SAVING_PCT_PER_C / 100 * LOWER_BY_C
+    track: dict = {"piste": f"{LOWER_BY_C} °C de moins sur la consigne de {alias}"}
+    if setpoint is not None:
+        track["consigne_moyenne_c"] = setpoint
+        track["consigne_proposee_c"] = round(setpoint - LOWER_BY_C, 1)
+    track["kwh_economises"] = round(saved)
+    if price is not None:
+        track["eur_economises"] = round(saved * price)
+    return track
+
+
 # ------------------------------------------------------------------ the facts
 def review_facts(store: Store, key: str) -> dict | None:
     """Every number the review may use, pseudonyms only; None without heating measured in the period
@@ -285,30 +310,16 @@ def review_facts(store: Store, key: str) -> dict | None:
 
     # three ways to save, computed here: one degree less in the rooms that heat the most
     price = cost / sum(now.values()) if cost is not None and sum(now.values()) else None
-    hypothesis = (
-        f"règle simple : environ {SAVING_PCT_PER_C} % de chauffage en moins par degré de consigne en moins, "
-        "sur la consommation de la pièce pendant la période ; non mesurée sur ce logement"
-        + (" ; euros au prix moyen du kWh de la période, abonnement exclu" if price is not None else "")
-    )
     tracks = []
     # one average price for every room: ranked by kWh saved is ranked by euros saved
     for rid in sorted(heat, key=lambda r: -heat[r]):
         # a radiator switched off on purpose (#346, A8) is no setpoint to lower
         if not heat[rid] or rid in keep or len(tracks) == MAX_TRACKS:
             continue
-        saved = heat[rid] * SAVING_PCT_PER_C / 100 * LOWER_BY_C
-        track: dict = {"piste": f"{LOWER_BY_C} °C de moins sur la consigne de {room_alias[rid]}"}
-        sp = setpoint(rid)
-        if sp is not None:
-            track["consigne_moyenne_c"] = sp
-            track["consigne_proposee_c"] = round(sp - LOWER_BY_C, 1)
-        track["kwh_economises"] = round(saved)
-        if price is not None:
-            track["eur_economises"] = round(saved * price)
-        tracks.append(track)
+        tracks.append(saving_track(room_alias[rid], heat[rid], setpoint(rid), price))
     for i, t in enumerate(tracks):
         t["rang"] = i + 1
-        t["hypothese"] = hypothesis
+        t["hypothese"] = saving_hypothesis(price is not None)
     facts["pistes"] = tracks
     return facts
 

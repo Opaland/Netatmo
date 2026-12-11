@@ -1426,3 +1426,93 @@ def review_notes(store: Store, today: date) -> list[str]:
         )
         written.append(key)
     return written
+
+
+def question_answers(store: Store, today: date) -> str | None:
+    """#727: the answers to the fixed questions of the month before `today`, as the night would store them:
+    the facts the collector computes (collector/questions.py), each answer made of its numbers only (an
+    example, not Claude's). Returns the month, None without a question answerable. The fixture
+    « questions-repondues »."""
+    from .appliances import last_month
+    from .insights import alias_names, restore_names
+    from .questions import DOCUMENT, question_facts
+
+    month = last_month(today)
+    facts = question_facts(store, month)
+    if not facts:
+        return None
+
+    def fr(v: float) -> str:
+        return f"{abs(v):g}".replace(".", ",")
+
+    def more(v: float) -> str:
+        return "de plus" if v > 0 else "de moins"
+
+    def answer(qid: str, f: dict) -> str:
+        if qid == "cout":
+            return (
+                f"Ce mois a coûté environ {fr(f['cout_energie_estime_eur'])} € d'énergie, contre "
+                f"{fr(f['cout_energie_estime_eur_annee_precedente'])} € un an avant, soit {fr(f['ecart_eur'])} € "
+                f"{more(f['ecart_eur'])}. Le logement a consommé {fr(f['total_kwh'])} kWh, contre "
+                f"{fr(f['total_kwh_annee_precedente'])} kWh."
+            )
+        if qid == "froid":
+            return (
+                f"Le mois a compté {fr(f['dju'])} degrés-jours, contre {fr(f['dju_annee_precedente'])} un an avant. "
+                f"Par degré-jour, le chauffage a pris {fr(f['chauffage_kwh_par_dju'])} kWh contre "
+                f"{fr(f['chauffage_kwh_par_dju_annee_precedente'])} : à climat égal, "
+                f"{fr(f['evolution_a_climat_egal_pct'])} % {more(f['evolution_a_climat_egal_pct'])}."
+            )
+        if qid == "piece":
+            return (
+                f"{f['piece']} a le plus bougé : {fr(f['kwh'])} kWh contre {fr(f['kwh_annee_precedente'])} "
+                f"un an avant, {fr(f['evolution_pct'])} % {more(f['evolution_pct'])}."
+            )
+        if qid == "chauffe-eau":
+            return (
+                f"Le chauffe-eau a pris {fr(f['kwh_par_jour'])} kWh par jour mesuré, contre "
+                f"{fr(f['kwh_par_jour_annee_precedente'])} un an avant : rien d'inhabituel à ce rythme."
+            )
+        if qid == "autres-usages":
+            text = (
+                f"Le compteur a vu {fr(f['logement_total_kwh_linky'])} kWh, dont {fr(f['autres_usages_kwh'])} kWh "
+                f"hors chauffage et chauffe-eau, {fr(f['part_autres_usages_pct'])} % du total."
+            )
+            if "prises" in f:
+                text += f" Les prises mesurées en expliquent {fr(f['prises']['total_kwh_mesures'])} kWh."
+            return text
+        gain = f"environ {fr(f['eur_economises'])} €, " if "eur_economises" in f else ""
+        return f"{f['piste']} : {gain}{fr(f['kwh_economises'])} kWh de moins sur le mois, une estimation."
+
+    names = alias_names(store)
+    store.replace(
+        DOCUMENT,
+        {
+            "period": month,
+            "answers": [
+                {
+                    "id": q["id"],
+                    "question": q["question"],
+                    "markdown": restore_names(answer(q["id"], q["faits"]), names),
+                }
+                for q in facts["questions"]
+            ],
+            "facts": facts,
+            "pseudonyms": names,
+            "generated": f"{today.isoformat()}T04:50:00+00:00",
+            "model": "exemple (démo)",
+            "verified": True,
+            "usage": {
+                "requests": 1,
+                "input_tokens": 1800,
+                "output_tokens": 480,
+                "cache_read_input_tokens": 0,
+                "cache_creation_input_tokens": 0,
+                "cost_usd": 0.0168,
+                "cost_eur": 0.0146,
+                "eur_per_usd": 0.87,
+                "served_by": ["claude-opus-5-5"],
+            },
+        },
+    )
+    return month

@@ -101,6 +101,7 @@ jobs:
       - run: npm run e2e:veille-en-hausse # #724 : « Veille en hausse » sur le Compteur (fixture veille-en-hausse : nuits, watts au-dessus de la référence, € par an ; peint, axe, 360 px 200 %) ; rien sur la démo
       - run: npm run e2e:journee # #771 : « Ma journée » (prises-meross : répartition du jour peinte, lignes + reste = compteur, « non mesuré » jamais 0, courbe et ses valeurs, jour précédent / suivant, axe, 360 px 200 %)
       - run: npm run e2e:bilan # #722 : bilan de la saison de chauffe et de l'année rédigé par l'IA dans le Rapport annuel (fixture bilan-redige : carte, étiquette, chiffres, trois pistes classées, hypothèse, « Les chiffres font foi » peints, à climat égal égal au rapport, axe, 360 px 200 %) ; rien sur la démo
+      - run: npm run e2e:questions-ia # #727 : questions du mois répondues par l'IA sous l'analyse (fixture questions-repondues : liste, bulle de la question et de la réponse au toucher, étiquette, « Les chiffres font foi » peints dans la carte, noms réels, axe, 360 px 200 %) ; rien sur la démo
       - run: npm run e2e:sweep
       - uses: actions/upload-artifact@v4
         if: always()
