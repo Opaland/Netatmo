@@ -87,6 +87,21 @@ _HEADING = re.compile(r"^#{1,4}\s*([\w-]+)\s*$")
 
 
 # ------------------------------------------------------------------ the facts
+def _left_out(store: Store, month: str) -> set[str]:
+    """The rooms measured on one side only of the year's comparison (the app's rule, `unmeasured_reasons`;
+    a radiator switched off on purpose stays, #346): never compared, for the cost, the cold or a room."""
+    rooms = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") != "ignore"}
+    first, last = _month_bounds(month)
+    daily = {rid: list(days) for rid, days in store.daily().items() if rid in rooms}
+    keep = {str(s.get("room")) for s in store.meta.get("stopped_rooms") or [] if isinstance(s, dict)}
+    return set(unmeasured_reasons(daily, first, last, _minus_year(first), _minus_year(last), keep))
+
+
+def _named(store: Store, ids: set[str]) -> list[str]:
+    alias, _modules = pseudonyms(store)
+    return sorted(alias[r] for r in ids if r in alias)
+
+
 def _cost(f: dict) -> dict | None:
     now, prev = f.get("cout_energie_estime_eur"), f.get("cout_energie_estime_eur_annee_precedente")
     if now is None or not prev:
@@ -124,16 +139,12 @@ def _cold(f: dict) -> dict | None:
     return {k: f[k] for k in keys if f.get(k) is not None}
 
 
-def _room(store: Store, month: str, f: dict) -> dict | None:
+def _room(store: Store, f: dict, left: set[str]) -> dict | None:
     """The heating room whose kWh moved the most against the same month a year before, among the rooms
     measured on both sides (the app's rule, `unmeasured_reasons`); the others named, never compared."""
     rooms = {r["id"]: r for r in store.meta.get("rooms", []) if r.get("category") != "ignore"}
     alias, _modules = pseudonyms(store)
-    first, last = _month_bounds(month)
-    pfirst, plast = _minus_year(first), _minus_year(last)
-    daily = {rid: list(days) for rid, days in store.daily().items() if rid in rooms}
-    keep = {str(s.get("room")) for s in store.meta.get("stopped_rooms") or [] if isinstance(s, dict)}
-    left_out = {alias[r] for r in unmeasured_reasons(daily, first, last, pfirst, plast, keep) if r in alias}
+    left_out = set(_named(store, left))
     heating = {alias[r] for r, room in rooms.items() if room.get("category") == "heating"}
     rows = [
         p
@@ -198,18 +209,28 @@ def _water(store: Store, month: str) -> dict | None:
     return out
 
 
-def _other_uses(f: dict) -> dict | None:
-    """The Linky total against the heating and the water heater: what the rest of the home drew."""
-    home = f.get("logement_total_kwh_linky")
-    if not home or home < f["total_kwh"]:
-        return None  # no meter, or radiators above the meter: no rest to speak of
-    other = round(home - f["total_kwh"], 1)
+def _other_uses(store: Store, month: str, f: dict) -> dict | None:
+    """The Linky total against the heating and the water heater: what the rest of the home drew, over
+    the days the meter was read only (both totals on the same days: a day without reading is unknown)."""
+    if not f.get("logement_total_kwh_linky"):
+        return None  # the analysis's rule: more than 20 days of meter, else no total of the home
+    first, last = _month_bounds(month)
+    linky = {d: v for d, v in store.doc("linky").get("daily", {}).items() if first <= d <= last and v}
+    rooms = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") != "ignore"}
+    radiators = sum(wh for rid, days in store.daily().items() if rid in rooms for d, wh in days.items() if d in linky)
+    home, radiators = round(sum(linky.values()) / 1000, 1), round(radiators / 1000, 1)
+    if not home or home < radiators:
+        return None  # radiators above the meter: no rest to speak of
+    other = round(home - radiators, 1)
     out: dict = {
         "logement_total_kwh_linky": home,
-        "chauffage_et_chauffe_eau_kwh": f["total_kwh"],
+        "chauffage_et_chauffe_eau_kwh": radiators,
         "autres_usages_kwh": other,
         "part_autres_usages_pct": round(other / home * 100),
     }
+    days_in_month = int(last[8:10])
+    if len(linky) < days_in_month:
+        out["jours_linky"], out["jours_du_mois"] = len(linky), days_in_month
     if "talon_logement_w" in f:
         out["talon_logement_w"] = f["talon_logement_w"]
     plugs = f.get("prises")
@@ -252,12 +273,20 @@ def question_facts(store: Store, month: str) -> dict | None:
     f = compute_facts(store, month)
     if not f["total_kwh"]:
         return None
+    left = _left_out(store, month)
+    # the year's comparison (cost, cold): the rooms measured on both sides only, the others named
+    fc = compute_facts(store, month, exclude=frozenset(left)) if left else f
+    hors = {"pieces_hors_comparaison": _named(store, left)} if left else {}
+
+    def compared(facts: dict | None) -> dict | None:
+        return {**facts, **hors} if facts else None
+
     builders = {
-        "cout": lambda: _cost(f),
-        "froid": lambda: _cold(f),
-        "piece": lambda: _room(store, month, f),
+        "cout": lambda: compared(_cost(fc)),
+        "froid": lambda: compared(_cold(fc)),
+        "piece": lambda: _room(store, f, left),
         "chauffe-eau": lambda: _water(store, month),
-        "autres-usages": lambda: _other_uses(f),
+        "autres-usages": lambda: _other_uses(store, month, f),
         "premier-geste": lambda: _first_step(store, f),
     }
     asked = []

@@ -455,10 +455,11 @@ def _plugs(store: Store, first: str, last: str, pfirst: str, plast: str, linky: 
     return out
 
 
-def compute_facts(store: Store, month: str) -> dict:
-    """All the numbers the model may use, computed here, with pseudonyms only."""
+def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset()) -> dict:
+    """All the numbers the model may use, computed here, with pseudonyms only. `exclude`: room ids left
+    out of every sum (#727: the rooms not measured on both sides of the year's comparison)."""
     meta = store.meta
-    rooms = {r["id"]: r for r in meta.get("rooms", []) if r.get("category") != "ignore"}
+    rooms = {r["id"]: r for r in meta.get("rooms", []) if r.get("category") != "ignore" and r["id"] not in exclude}
     room_alias, module_alias = pseudonyms(store)
     first, last = _month_bounds(month)
     pfirst, plast = _minus_year(first), _minus_year(last)
