@@ -9,6 +9,7 @@ import {
   type FineInput,
   type Gap,
   LEVEL_LABEL,
+  LEVEL_TONE,
   type QualityInput,
   type QualityReport,
   type SourceQuality,
@@ -31,6 +32,7 @@ import { suspectDays } from '../reconstitute';
 import { html } from '../trusted';
 import { lazyCard } from '../lazy';
 import { esc } from '../ui';
+import { tagClass } from '../tag';
 import { stoppedRooms } from './offline-rooms';
 import { incidentsCard } from './incidents';
 import { cutCausesOf } from '../incidents';
@@ -114,7 +116,7 @@ export function mountEtat(el: HTMLElement | null) {
       <p class="card-sub">Jours où toutes les pièces ont une valeur (mesurée ou estimée depuis le total du mois), et ce qui explique les manques.</p>
       ${verdicts
         .map(
-          (v) => `<div class="year-verdict ${v.level}"><h3>${v.year} <span class="tag level">qualité ${LEVEL_LABEL[v.level]}</span></h3>
+          (v) => `<div class="year-verdict ${v.level}"><h3>${v.year} <span class="${tagClass(LEVEL_TONE[v.level])}">qualité ${LEVEL_LABEL[v.level]}</span></h3>
         <p>${esc(v.headline)}.</p>${v.counts ? `<p class="hint muted">${esc(v.counts)}</p>` : ''}${v.reasons.length ? `<ul>${v.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${v.answer ? `<p class="hint${v.reasons.length ? '' : ' muted'}">${esc(v.answer)}</p>` : ''}</div>`,
         )
         .join('')}

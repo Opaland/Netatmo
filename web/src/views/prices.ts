@@ -72,7 +72,7 @@ function sharing() {
   const demo = ds!.source === 'demo';
   const share = demo ? '' : '<button type="button" class="link" data-share-contract>Partager</button>';
   if (info.source === 'shared') {
-    return `<p class="hint"><span class="badge">partagé</span> <span class="muted">Contrat commun à tous les appareils (enregistré par la collecte).</span></p>${
+    return `<p class="hint"><span class="tag tag-info">partagé</span> <span class="muted">Contrat commun à tous les appareils (enregistré par la collecte).</span></p>${
       info.differs
         ? alertHtml(
             'info',

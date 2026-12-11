@@ -25,6 +25,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { chromium, devices, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
 import { axeAudit, axeKept, knownFailures } from './lib.mjs';
+import { paintedTags, tagSizeFaults } from './etiquettes.mjs';
 
 const PORT = Number(process.env.E2E_PORT ?? 4179);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
@@ -106,7 +107,7 @@ const tileAmounts = (page) =>
  */
 const headerLine = (page) =>
   page.evaluate(() => {
-    const [name, pill, gear] = ['.top .home-name', '.top .status-pill', '.top .icon-btn'].map((s) => document.querySelector(s));
+    const [name, pill, gear] = ['.top .home-name', '.top .tag-state', '.top .icon-btn'].map((s) => document.querySelector(s));
     if (!name || !pill || !gear) return 'en-tête incomplet';
     const [n, p, g] = [name, pill, gear].map((e) => e.getBoundingClientRect());
     const out = [];
@@ -458,7 +459,7 @@ try {
       await go(page, 'outils-analyse');
       if (!(await page.locator('#insight-card .insight-usage').count())) errors.push(`${name}/outils-analyse: carte IA (S-5.8) non rendue`);
       // S-1.10: lost days rebuilt apart, on demand (lazy module), in État des données (header pill)
-      await page.click('.top .status-pill');
+      await page.click('.top .tag-state');
       await page.waitForSelector('#view[data-page=etat][data-ready]', { state: 'attached' });
       // #318 / #336: the quality report, year by year, with the causes (demo: 26 days lost at Intuis in 2024)
       try {
@@ -791,6 +792,27 @@ try {
     await ctx.close();
   }
 
+  // #732: one label component: on six screens, every label painted has the same height (n lines:
+  // n times the line) and the same radius — the « démo » of the header, « rédigée par l'IA », the
+  // comfort of the rooms, a row's state on two lines, « et si ? », « foyer », « partagé ».
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`étiquettes: ${e.message}`));
+    await openDemo(page);
+    const measured = [];
+    for (const view of ['accueil', 'pieces', 'outils', 'parametres-contrat', 'parametres-sources', 'parametres-logement']) {
+      progress(`étiquettes : ${view}`);
+      await go(page, view);
+      measured.push({ where: view, tags: await paintedTags(page) });
+    }
+    const count = measured.reduce((n, m) => n + m.tags.length, 0);
+    check(count >= 20 && measured.every((m) => m.tags.length), `étiquettes : ${count} mesurées, un écran sans étiquette (${measured.map((m) => `${m.where} ${m.tags.length}`).join(', ')})`);
+    const bad = tagSizeFaults(measured);
+    check(!bad.length, `étiquettes : ${bad.slice(0, 6).join(' ; ')}`);
+    await ctx.close();
+  }
+
   // #319: 360 px phone, system text at 200 %, normal mode: no horizontal page scroll, segments
   // wrap, nothing sticks out of the screen, and axe still passes (WCAG 1.4.4, 1.4.10).
   {
@@ -804,7 +826,7 @@ try {
       const bad = await headerLine(page);
       check(!bad, `360 px/${view} : en-tête ${bad}`);
     }
-    check(/Données du/.test(await page.locator('.top .status-pill').innerText()), '360 px : la pastille longue « Données du … » n’est plus affichée à 100 %');
+    check(/Données du/.test(await page.locator('.top .tag-state').innerText()), '360 px : la pastille longue « Données du … » n’est plus affichée à 100 %');
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     for (const view of ['accueil', 'pieces', 'piece-r-bureau', 'historique', 'compteur', 'outils', 'confort', 'etat', 'parametres', 'parametres-contrat', 'parametres-affichage']) {
       progress(`360 px, texte 200 % : ${view}`);

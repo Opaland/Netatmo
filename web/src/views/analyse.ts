@@ -345,7 +345,7 @@ function anomaliesCard(records: DayRecord[], day?: string) {
         `<a href="#historique-jours-${a.day}"${a.day === day ? ' aria-current="true"' : ''}>${esc(longDate(a.day))}</a>`, // #725: its detail (room, gap)
         fmtKwh(a.kwh),
         fmtKwh(Math.max(0, a.expected)),
-        `<span class="delta ${a.z > 0 ? 'up' : 'down'}"><span aria-hidden="true">${a.z > 0 ? '▲' : '▼'}</span> ${a.z > 0 ? '+' : '−'}${fmtKwh(Math.abs(a.kwh - a.expected))}</span>${suspect(a) ? ' <span class="badge-suspect" title="Très en dessous de l’attendu : donnée peut-être incomplète chez Intuis">à vérifier</span>' : ''}`,
+        `<span class="delta ${a.z > 0 ? 'up' : 'down'}"><span aria-hidden="true">${a.z > 0 ? '▲' : '▼'}</span> ${a.z > 0 ? '+' : '−'}${fmtKwh(Math.abs(a.kwh - a.expected))}</span>${suspect(a) ? ' <span class="tag tag-warn" title="Très en dessous de l’attendu : donnée peut-être incomplète chez Intuis">à vérifier</span>' : ''}`,
         ...(withExplain ? [esc(explanation(a.day, a.z < 0, withStates, cut))] : []),
       ]),
     )}${countedHtml(true)}</section>`;
