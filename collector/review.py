@@ -103,14 +103,14 @@ ne fais que les commenter.
 
 Règles impératives :
 - Une page au plus : 250 mots, en Markdown, avec trois intertitres de niveau 3 : « En bref », « Pièce \
-par pièce », « Trois pistes pour la saison prochaine ».
+par pièce », « Les pistes pour la saison prochaine ».
 - N'utilise QUE les chiffres présents dans les données. N'invente, n'extrapole et ne recalcule aucun \
 chiffre ; tu peux arrondir un chiffre fourni à l'entier.
 - « evolution_a_climat_egal_pct » corrige la rigueur de l'hiver (degrés-jours) : c'est le chiffre qui \
 dit si le logement a vraiment consommé plus ou moins. Les pièces de « pieces_hors_comparaison » \
 n'ont pas été mesurées sur les deux périodes : ne les compare pas.
-- Les trois pistes sont celles de « pistes », dans l'ordre de leur rang (euros économisés) ; reprends \
-pour chacune ses kWh et ses euros, et dis que c'est une estimation par la règle indiquée dans \
+- Les pistes sont celles de « pistes » (trois au plus), dans l'ordre de leur rang ; reprends \
+pour chacune ses kWh, et ses euros quand ils sont donnés, et dis que c'est une estimation par la règle indiquée dans \
 « hypothese », pas une mesure. N'en propose pas d'autre.
 - Les coûts sont des estimations au contrat du foyer, abonnement exclu : dis « environ ».
 - Les pièces et les prises sont désignées par des pseudonymes (« Pièce A », « prise 1 ») : reprends-les \

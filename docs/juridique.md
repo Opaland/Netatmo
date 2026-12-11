@@ -180,7 +180,7 @@ toutes ouvertes.
     (au-dessus de 55 dB en moyenne horaire), jamais l'heure ; chiffré ; rien n'est envoyé à l'IA ;
   - **IA** : seuls les totaux du mois et au plus cinq jours inhabituels partent chez Anthropic, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et
     une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type (#721), et
-    une fois par saison de chauffe et par année, les totaux du bilan (pièces, chauffe-eau, prises, coût, trois pistes d'économie, #722), et
+    une fois par saison de chauffe et par année, les totaux du bilan (pièces, chauffe-eau, prises, compteur Linky, degrés-jours, comparaison à la même période un an avant, coût, pistes d'économie, #722), et
     une fois par mois, les faits des questions toutes faites (coût, froid, pièce, chauffe-eau, autres usages, premier geste, #727)
     (#720), les pièces, capteurs et prises sous
     pseudonyme (« Pièce A », « Capteur B », S-5.7, `collector/insights.py` `pseudonyms()` ; « prise 1 », #717), jamais
