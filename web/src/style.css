@@ -1006,7 +1006,10 @@ details.fold[open] > summary {
    - form: the label (a soft fill, the words in the tone), or .tag-state, the « pastille d'état »
      (a neutral box, the state said by a round dot in the tone, D114).
    Every label paints the same height and radius (e2e/demo.mjs measures it on six screens); the
-   transparent border keeps that height in forced colours, where it becomes visible. */
+   transparent border keeps that height in forced colours, where it becomes visible. A label goes
+   to the next line whole and wraps inside only when longer than the line (inline-block): #384, the
+   state of a row ran over the amount at 360 px, « confirmée par le mode de consigne » out of the
+   card at 200 % (#732). */
 .tag {
   --tag-bg: var(--surface-sunken);
   --tag-fg: var(--text-muted);
@@ -1019,7 +1022,6 @@ details.fold[open] > summary {
   border-radius: var(--radius-full);
   background: var(--tag-bg);
   color: var(--tag-fg);
-  white-space: nowrap;
 }
 .tag-info {
   --tag-bg: var(--state-info-soft);
@@ -2684,11 +2686,6 @@ code.hash {
 }
 .row .v .s {
   font-weight: 400;
-}
-/* #384: the state of a row (« hors ligne depuis le 5 nov. 2026 ») wraps inside the column of the
-   name: kept on one line, it ran over the amount at 360 px and out of the card at 200 %. */
-.row .tag {
-  white-space: normal;
 }
 .cold-days {
   margin: 0;
