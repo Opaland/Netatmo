@@ -716,12 +716,13 @@ try {
       await go(page, 'compteur');
       const meter = () => page.$eval('.periodbar [aria-checked=true]', (b) => b.dataset.value);
       const m0 = await meter();
-      await swipe(page, '.top .title', -120);
-      check((await meter()) !== m0, `${name}/glisser : la période du Compteur ne change pas (${m0})`);
+      // #736 (D115): the Compteur opens on « Mois » like the Accueil, the first period: the next one first
       await swipe(page, '.top .title', 120);
+      check((await meter()) !== m0, `${name}/glisser : la période du Compteur ne change pas (${m0})`);
+      await swipe(page, '.top .title', -120);
       check((await meter()) === m0, `${name}/glisser : retour impossible à la période ${m0} du Compteur`);
       await go(page, 'historique');
-      const hist = () => page.$eval('#explore-card select[data-set=period]', (s) => s.value);
+      const hist = () => page.$eval('#explore-card [data-period-bar]', (b) => b.dataset.period);
       const h0 = await hist();
       await swipe(page, '.top .title', 120);
       check((await hist()) !== h0, `${name}/glisser : la période de l'Historique ne change pas (${h0})`);
@@ -925,6 +926,98 @@ try {
       check(!hidden, `${width} px, texte 200 %/${view} : ${hidden}`);
     }
     await page.screenshot({ path: `${OUT}/${SHOT}mobile${width}-texte200-onglets.png` });
+    await ctx.close();
+  }
+
+  // #736 (D115, proposée, à confirmer): ONE filter bar per screen with a period, the same default
+  // (« Mois », « 12 mois » on Historique), at 390 px: its checked period is painted, it holds at
+  // most two rows of painted controls, and the secondary filters of Historique are folded (not
+  // painted) until « Filtres » is opened, and stay open across the redraw a choice causes.
+  {
+    const DEFAULTS = { accueil: 'month', pieces: 'month', compteur: 'month', historique: '12m' };
+    const ctx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`390 barre de filtres: ${e.message}`));
+    await openDemo(page);
+    /** What the filter bar of the page paints: its screen, checked period, rows of controls… */
+    const measure = () =>
+      page.evaluate(() => {
+        const painted = (el) => {
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) return false;
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!hit && (el === hit || el.contains(hit) || (hit.tagName === 'LABEL' && hit.contains(el)));
+        };
+        const bars = [...document.querySelectorAll('#view [data-period-bar]')];
+        const groups = [...document.querySelectorAll('#view [role=radiogroup][aria-label="Période"]')];
+        const bar = bars[0];
+        if (!bar) return { bars: 0, groups: groups.length };
+        bar.scrollIntoView({ block: 'center' });
+        const checked = bar.querySelector('.seg [aria-checked=true]');
+        const range = document.createRange();
+        if (checked) range.selectNodeContents(checked);
+        const lines = checked ? [...range.getClientRects()].filter((q) => q.width && q.height) : [];
+        const labelPainted = lines.length > 0 && lines.every((q) => checked.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)));
+        const controls = [...bar.querySelectorAll('button, select, summary, input, a')].filter(painted);
+        const tops = [];
+        for (const c of controls) {
+          const t = c.getBoundingClientRect().top;
+          if (!tops.some((x) => Math.abs(x - t) < 8)) tops.push(t);
+        }
+        const gran = [...bar.querySelectorAll('[data-set=gran]')];
+        return {
+          bars: bars.length,
+          groups: groups.length,
+          inBar: groups.every((g) => bar.contains(g)),
+          screen: bar.dataset.periodBar,
+          value: checked?.dataset.value ?? null,
+          labelPainted,
+          rows: tops.length,
+          gran: gran.length,
+          granPainted: gran.filter(painted).length,
+          width: document.documentElement.scrollWidth,
+        };
+      });
+    const room = async () => {
+      await go(page, 'pieces');
+      await page.locator('#view a[data-room-link]').first().click();
+      await page.waitForSelector('#view[data-page^="piece-"][data-ready]', { state: 'attached', timeout: 30000 });
+    };
+    for (const [where, screen, open] of [
+      ['accueil', 'accueil'],
+      ['pieces', 'pieces'],
+      ['une pièce', 'pieces', room],
+      ['compteur', 'compteur'],
+      ['compteur-veille', 'compteur'],
+      ['historique', 'historique'],
+    ]) {
+      progress(`390 px : barre de filtres sur ${where}`);
+      if (open) await open();
+      else await go(page, where);
+      let m = await measure();
+      for (let i = 0; i < 20 && m.bars === 1 && !m.labelPainted; i++) {
+        await nextFrame(page);
+        m = await measure();
+      }
+      check(m.bars === 1 && m.groups === 1 && m.inBar, `390 px/${where} : ${m.bars} barre(s) de filtres et ${m.groups} commande(s) de période (une seule attendue, dans la barre)`);
+      if (m.bars !== 1) continue;
+      check(m.screen === screen, `390 px/${where} : barre de l’écran « ${m.screen} », attendu « ${screen} »`);
+      check(m.value === DEFAULTS[screen], `390 px/${where} : période par défaut « ${m.value} », attendu « ${DEFAULTS[screen]} » (D115)`);
+      check(m.labelPainted, `390 px/${where} : la période choisie n’est pas peinte`);
+      check(m.rows >= 1 && m.rows <= 2, `390 px/${where} : ${m.rows} rangées de commandes peintes dans la barre (2 au plus)`);
+      check(m.width <= 390, `390 px/${where} : la page défile de côté (${m.width} px)`);
+      if (screen !== 'historique') continue;
+      check(m.gran > 0 && m.granPainted === 0, `390 px/historique : la granularité est peinte sans ouvrir « Filtres » (${m.granPainted}/${m.gran})`);
+      await page.click('#view [data-period-bar] details.filters-more > summary');
+      const opened = await measure();
+      check(opened.granPainted === opened.gran && opened.gran > 0, `390 px/historique : « Filtres » ouvert, granularité non peinte (${opened.granPainted}/${opened.gran})`);
+      await page.click('#view [data-period-bar] [data-set=gran][data-value=week]');
+      await ready(page);
+      const after = await measure();
+      check(after.granPainted === after.gran && after.gran > 0, `390 px/historique : « Filtres » refermé par le choix de la granularité`);
+      await page.click('#view [data-period-bar] [data-set=gran][data-value=month]');
+      await ready(page);
+    }
     await ctx.close();
   }
 

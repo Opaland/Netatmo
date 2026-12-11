@@ -10,7 +10,8 @@ import { type DayRecord, addDays, bucketLabel, minusYears, pctChange, total } fr
 import { type Verdict, projectYear } from '../analysis';
 import { activeRooms, ds, state } from '../app';
 import { barChart, cssVar } from '../charts';
-import { comparison, gauge, howDetails, legend, list, seg, tile } from '../components';
+import { comparison, gauge, howDetails, legend, list, periodBar, tile } from '../components';
+import { screenPeriod } from '../period-default';
 import { CATEGORY, NO_REFERENCE, PERIOD, TEMP, dayShort, localDay, monthLong, vsLabel } from '../glossary';
 import {
   HOME_PERIODS,
@@ -20,7 +21,6 @@ import {
   countedWhat,
   countedRows,
   expectedLabel,
-  homePeriod,
   homeRange,
   monthTick,
   monthlyOutdoor,
@@ -52,7 +52,7 @@ const END_LABEL = { month: 'fin du mois', season: 'fin de saison', year: "fin d'
 
 export function renderHome(view: HTMLElement, records: DayRecord[]) {
   const last = lastDay();
-  const r = homeRange(homePeriod(state.home), last);
+  const r = homeRange(screenPeriod('accueil', state.home), last);
   const all = activeRooms().length;
   const n = state.rooms ? state.rooms.length : all;
   const narrowed = state.cat !== 'all' || n !== all;
@@ -63,9 +63,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   const sc = homeScope(records, r.from, r.to, wood);
   view.innerHTML = html`
   <h1 class="sr-only" id="page-title" tabindex="-1">Accueil</h1>
-  <div class="periodbar">${seg('home', r.period, HOME_PERIODS, 'Période')}<p class="scope" aria-live="polite">${esc(scope)}${
-    narrowed ? ` <button type="button" class="link" data-filter-reset>Tout compter</button>` : ''
-  }</p></div>
+  ${periodBar({ screen: 'accueil', value: r.period, options: HOME_PERIODS, scope, after: narrowed ? ` <button type="button" class="link" data-filter-reset>Tout compter</button>` : '' })}
   ${verdictBlock(r, sc)}
   ${tiles(records, last, wood)}
   <div id="budget-zone"></div>

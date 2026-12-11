@@ -19,7 +19,7 @@ import { type Route, allowed, parentOf, parseRoute, routeKey, simpleTabs, tabOf,
 import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockNotice, markIdleLock } from './session';
 import { isIos, keyLoss, lossMessage, readMark, writeMark } from './storage';
 import { type SwipeDir, onSwipe, step } from './swipe';
-import { HOME_PERIODS, type HomePeriod, homePeriod } from './home';
+import { HOME_PERIODS, type HomePeriod, historyPeriod, screenPeriod } from './period-default';
 import { historyPeriods } from './views/overview';
 import { tenant } from './tenant';
 import { downloadBlob, esc, filtered, keepFocusClear, lastDay, roomName, valuesFold } from './ui';
@@ -36,7 +36,7 @@ import { startPwa } from './pwa';
 import { nothingKept, renderOfflineScreen } from './views/offline-screen';
 import { warmViews } from './views/lazy-views';
 import './style.css';
-import { alertHtml, onRadioKey } from './components';
+import { alertHtml, filtersToggled, onRadioKey } from './components';
 
 // #357: Chrome may offer the installation while the page is still loading: listen first.
 listenInstall();
@@ -448,6 +448,7 @@ app.addEventListener('submit', (e) => ds && dispatch([...pageHandlers(), ...card
 app.addEventListener('toggle', (e) => {
   const t = e.target as HTMLElement;
   if (valuesFold(t)) state.showTables = t.open;
+  else filtersToggled(t); // #736: the fold of a filter bar stays as left across redraws
 }, true);
 
 // #594 (WCAG 2.4.11): a focused element is never left under its pinned column nor the tab bar; and the
@@ -487,12 +488,12 @@ app.addEventListener('keydown', (e) => {
  * periods in the order of their control: swipe right for the next, longer one.
  */
 function swipePeriod(route: Route): { list: [string, string][]; current: string; set(v: string): void } | null {
-  if (route.page === 'accueil') return { list: HOME_PERIODS, current: homePeriod(state.home), set: (v) => setState({ home: v as HomePeriod }) };
+  if (route.page === 'accueil') return { list: HOME_PERIODS, current: screenPeriod('accueil', state.home), set: (v) => setState({ home: v as HomePeriod }) };
   if (route.page === 'compteur' || route.page === 'compteur-detail')
-    return { list: HOME_PERIODS, current: homePeriod(state.meter), set: (v) => setState({ meter: v as HomePeriod }) };
+    return { list: HOME_PERIODS, current: screenPeriod('compteur', state.meter), set: (v) => setState({ meter: v as HomePeriod }) };
   if (route.page === 'pieces' || route.page === 'piece')
-    return { list: HOME_PERIODS, current: homePeriod(state.pieces), set: (v) => setState({ pieces: v as HomePeriod }) };
-  if (route.page === 'historique') return { list: historyPeriods(), current: state.period, set: (v) => setState({ period: v }) };
+    return { list: HOME_PERIODS, current: screenPeriod('pieces', state.pieces), set: (v) => setState({ pieces: v as HomePeriod }) };
+  if (route.page === 'historique') return { list: historyPeriods(), current: historyPeriod(state.period, ds!.meta.years), set: (v) => setState({ period: v }) };
   return null;
 }
 

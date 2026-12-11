@@ -7,7 +7,8 @@ import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
 import { effectiveMapping } from '../comfort';
 import { type YoyWindow, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
-import { homePeriod, homeRange, scopeTitle } from '../home';
+import { homeRange, scopeTitle } from '../home';
+import { screenPeriod } from '../period-default';
 import { countedNote } from '../components';
 import {
   activeRooms,
@@ -52,7 +53,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
 
   // #388: on Pièces, the period of the page (Mois · Saison · 12 mois · Année) against the same
   // days a year earlier, no year of its own; temperatures and cold days over the same days.
-  const r = homeRange(homePeriod(state.pieces), last);
+  const r = homeRange(screenPeriod('pieces', state.pieces), last);
   const pwin = rangeWindow(r.from, r.to, first);
   const pNow = totalsBy(records, r.from, r.to, (x) => x.room);
   const pCmp = pwin ? totalsBy(records, pwin.from, pwin.to, (x) => x.room) : pNow;

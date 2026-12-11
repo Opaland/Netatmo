@@ -9,17 +9,9 @@ import { MONTHS_LONG, MONTHS_SHORT, PERIOD, andList, dayShort, seasonLabel, sign
 import { daysBetween } from './periods';
 import { woodIn } from './wood';
 import { withWood } from './isolation';
-
-export type HomePeriod = 'month' | 'season' | '12m' | 'year';
-/** The segmented control of Accueil, in its order (the swipe on the header follows it). */
-export const HOME_PERIODS: [HomePeriod, string][] = [
-  ['month', 'Mois'],
-  ['season', 'Saison'],
-  ['12m', '12 mois'],
-  ['year', 'Année'],
-];
-/** A remembered value from another version falls back to the month. */
-export const homePeriod = (v: unknown): HomePeriod => (HOME_PERIODS.some(([k]) => k === v) ? (v as HomePeriod) : 'month');
+import type { HomePeriod } from './period-default';
+// #736: the choices and the default of the period live in period-default.ts (one place)
+export { HOME_PERIODS, type HomePeriod } from './period-default';
 
 const lastOfMonth = (day: string) => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).toISOString().slice(0, 10);
 const ord = (day: string) => (Number(day.slice(8, 10)) === 1 ? '1er' : String(Number(day.slice(8, 10))));

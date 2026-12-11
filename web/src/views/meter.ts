@@ -9,7 +9,8 @@ import { type DayRecord, bucketLabel } from '../aggregate';
 import { tariffSplit } from '../analysis';
 import { ds, state } from '../app';
 import { barChart, cssVar } from '../charts';
-import { type LegendItem, alert, countedNote, gauge, legend, list, seg, waiting } from '../components';
+import { type LegendItem, alert, countedNote, gauge, legend, list, periodBar, waiting } from '../components';
+import { screenPeriod } from '../period-default';
 import { HOME_PERIODS, type HomeRange, homeRange, scopeTitle } from '../home';
 import { lazyCard } from '../lazy';
 import {
@@ -17,7 +18,6 @@ import {
   coveredText,
   filterNote,
   kva as fmtKva,
-  meterPeriod,
   offPeakShare,
   peakOf,
   peakTimeText,
@@ -44,10 +44,10 @@ const head = (id: string, title: string, sub: string) =>
 
 /** The period of the tab, as a range of days ending on the last day of the data. */
 export function meterRange(): HomeRange {
-  return homeRange(meterPeriod(state.meter), lastDay());
+  return homeRange(screenPeriod('compteur', state.meter), lastDay());
 }
 
-function periodBar(r: HomeRange, what = 'tout le logement, relevé par le compteur Linky'): string {
+function meterBar(r: HomeRange, what = 'tout le logement, relevé par le compteur Linky'): string {
   const all = activeRooms().length;
   const note = filterNote({
     cat: state.cat,
@@ -55,9 +55,7 @@ function periodBar(r: HomeRange, what = 'tout le logement, relevé par le compte
     rooms: state.rooms ? state.rooms.length : all,
     allRooms: all,
   });
-  return `<div class="periodbar">${seg('meter', r.period, HOME_PERIODS, 'Période')}<p class="scope" aria-live="polite">${esc(scopeTitle(r))} · ${esc(what)}${
-    note ? `<br>${esc(note)}` : ''
-  }</p></div>`;
+  return periodBar({ screen: 'compteur', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · ${what}`, after: note ? `<br>${esc(note)}` : '' });
 }
 
 /** Entry point of the tab and of its detail pages (`route.page === 'compteur-detail'`). */
@@ -76,13 +74,13 @@ export function renderMeter(view: HTMLElement, route: Route) {
     return;
   }
   if (!sub) return renderMain(view, title, r);
-  view.innerHTML = html(`${periodBar(r, sub === 'heures-creuses' ? 'radiateurs et chauffe-eau, relevés par tarif' : undefined)}<div id="meter-detail"></div>`);
+  view.innerHTML = html(`${meterBar(r, sub === 'heures-creuses' ? 'radiateurs et chauffe-eau, relevés par tarif' : undefined)}<div id="meter-detail"></div>`);
   renderDetail(document.getElementById('meter-detail')!, sub, r);
 }
 
 // ------------------------------------------------------------------ main page
 function renderMain(view: HTMLElement, title: string, r: HomeRange) {
-  view.innerHTML = html(`${title}${periodBar(r)}${shareCard(r)}${powerCard(r)}${rows(r)}`);
+  view.innerHTML = html(`${title}${meterBar(r)}${shareCard(r)}${powerCard(r)}${rows(r)}`);
   drawShare(r);
   drawPower(r);
   const veille = view.querySelector<HTMLElement>('a[href="#compteur-veille"] .s');

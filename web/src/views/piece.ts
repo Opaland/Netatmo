@@ -15,7 +15,8 @@ import { BEDROOMS_ID } from '../household';
 import { periodsFromR30, rangesOn, rangesText, toHours } from '../offpeak';
 import { NO_REFERENCE, TEMP, dayLong, dayShort, fmt1, fmtTemp, hourMin, hourRange, plural, signedPct, vsLabel } from '../glossary';
 import { GOAL_CHOICES, goalOf, goalProgress, goalSentence, validGoals, withGoal } from '../goal';
-import { HOME_PERIODS, type HomeRange, homePeriod, homeRange, scopeTitle } from '../home';
+import { HOME_PERIODS, type HomeRange, homeRange, scopeTitle } from '../home';
+import { screenPeriod } from '../period-default';
 import { daysBetween } from '../periods';
 import { bucketMarks, countIn, missingText } from '../periods';
 import { uncertainDays } from '../checks';
@@ -62,7 +63,7 @@ onDatasetLoaded(() => {
  * is apart. The half hours are loaded for the last 40 days only: the time at the requested
  * temperature and the falls of temperature are said over the month, and only then.
  */
-export const piecesRange = (last: string): HomeRange => homeRange(homePeriod(state.pieces), last);
+export const piecesRange = (last: string): HomeRange => homeRange(screenPeriod('pieces', state.pieces), last);
 const HALF_HOURS = 40;
 
 /** A document, redrawing the page shown once it arrives; undefined while loading, null when absent. */
@@ -247,7 +248,7 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
     return `<li><a class="row" href="#chauffe-eau"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}</span><span class="s">${esc(sub)}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
   });
   view.innerHTML = html(`<h1 class="page-title" id="page-title" tabindex="-1">Pièces</h1>
-  ${periodBar(seg('pieces', r.period, HOME_PERIODS, 'Période'), `${scopeTitle(r)} · coût, température et confort sur la période, trié par coût · froid : moyenne du jour sous ${fmtTemp(thr)}`)}
+  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · coût, température et confort sur la période, trié par coût · froid : moyenne du jour sous ${fmtTemp(thr)}` })}
   ${planSwitch()}
   ${heated.length ? `<ul class="list" aria-label="Pièces chauffées, de la plus chère à la moins chère">${heated.join('')}</ul>` : ''}
   ${water.length ? `<p class="section-title">Appareils</p><ul class="list" aria-label="Appareils">${water.join('')}</ul>` : ''}
@@ -265,7 +266,7 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
  */
 function renderPiecesPlan(view: HTMLElement, o: PiecesOpts, r: HomeRange) {
   view.innerHTML = html(`<h1 class="page-title" id="page-title" tabindex="-1">Pièces</h1>
-  ${periodBar(seg('pieces', r.period, HOME_PERIODS, 'Période'), `${scopeTitle(r)} · le plan de la maison, chaque pièce colorée par la valeur choisie`)}
+  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · le plan de la maison, chaque pièce colorée par la valeur choisie` })}
   ${planSwitch()}
   <div class="part" id="pieces-plan"></div>
   <p class="section-title">Comparer avec l’an dernier</p>
@@ -347,7 +348,7 @@ export function renderPiece(view: HTMLElement, id: string) {
   // #152: a goal at equal climate, over the heating season (apart from the period below, as « Maintenant »)
   if (heating) parts.push(goalCard(id, mine, last));
   // #388: one period for everything below « Maintenant »
-  parts.push(periodBar(seg('pieces', r.period, HOME_PERIODS, 'Période'), scopeTitle(r)));
+  parts.push(periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: scopeTitle(r) }));
   parts.push(tilesRow(mine, m, r30, ids, r, heating));
   if (heating && [...m.days].some(([d, v]) => d >= from && d <= to && v !== null)) {
     parts.push(`<section class="card" id="piece-temp">

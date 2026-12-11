@@ -12,6 +12,7 @@ import { lsKey } from './scope';
 import { DatasetDoc, DatasetHooks } from './loader';
 import { track } from './ready';
 import { CHART_DEFAULT, type ChartPrefs, chartPrefs } from './chart-prefs';
+import { PERIOD_DEFAULT, historyPeriod } from './period-default';
 
 /**
  * #308: the page shown, as its address without « # » (router.ts): « accueil », « piece-r-salon »,
@@ -91,10 +92,11 @@ export const DEFAULT: State = {
   view: 'accueil',
   cat: 'all',
   rooms: null,
-  period: '12m',
-  home: 'month',
-  meter: '12m',
-  pieces: 'month',
+  // #736: the defaults of the periods, D115 (proposée, à confirmer), in period-default.ts only
+  period: PERIOD_DEFAULT.historique,
+  home: PERIOD_DEFAULT.accueil,
+  meter: PERIOD_DEFAULT.compteur,
+  pieces: PERIOD_DEFAULT.pieces,
   piecesShow: 'list',
   gran: 'month',
   split: 'category',
@@ -295,7 +297,7 @@ function initDefaults(fresh: boolean) {
     const kept = translateRooms(state.rooms, ds!, raw!.meta.rooms).filter((r) => valid.has(r));
     patch.rooms = kept.length ? kept : null;
   }
-  if (/^\d{4}$/.test(state.period) && !years.includes(Number(state.period))) patch.period = '12m';
+  if (historyPeriod(state.period, years) !== state.period) patch.period = historyPeriod(state.period, years);
   const lastYear = years[years.length - 1];
   if (!state.analyseYear || !years.includes(state.analyseYear)) patch.analyseYear = lastYear;
   if (!state.reportYear || !years.includes(state.reportYear)) patch.reportYear = years.length > 1 ? years[years.length - 2] : lastYear;

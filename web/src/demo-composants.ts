@@ -23,6 +23,7 @@ import {
 } from './components';
 import { dayLong, hourRange, vsLabel } from './glossary';
 import { html } from './trusted';
+import { HOME_PERIODS } from './period-default';
 
 const app = document.getElementById('app')!;
 const section = (title: string, body: string) => `<h2 class="sub-title">${title}</h2>${body}`;
@@ -31,10 +32,12 @@ function render() {
   app.innerHTML = html`
   <header class="top"><div class="title"><h1>Composants <span class="badge">v1.6</span></h1><p class="muted">Design system « Foyer » : jetons, composants, graphiques.</p></div></header>
   ${seg('theme', document.documentElement.dataset.theme ?? 'auto', [['auto', 'Système'], ['light', 'Clair'], ['dark', 'Sombre']], 'Thème')}
-  ${section('Sélecteur de période et ligne de portée', periodBar(
-    seg('period', 'month', [['month', 'Mois'], ['season', 'Saison'], ['12m', '12 mois'], ['year', 'Année']], 'Période'),
-    `Novembre 2026, du 1er au 8 (8 jours sur 30) · chauffage et eau chaude, hors abonnement`,
-  ))}
+  ${section('Sélecteur de période et ligne de portée', periodBar({
+    screen: 'accueil',
+    value: 'month',
+    options: HOME_PERIODS,
+    scope: `Novembre 2026, du 1er au 8 (8 jours sur 30) · chauffage et eau chaude, hors abonnement`,
+  }))}
   ${section('Tuiles avec comparaison explicite', `<div class="kpis">
     ${tile({ label: 'Ce mois-ci, au 8', value: '32 €', sub: comparison(-16, vsLabel('2026-11-01', '2026-11-08')) })}
     ${tile({ label: 'Depuis le 1er janvier', value: '978 €', sub: comparison(4.2, vsLabel('2026-01-01', '2026-11-08')) })}

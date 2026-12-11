@@ -544,6 +544,19 @@ button.icon-btn {
 .periodbar .seg {
   display: flex;
 }
+/* #736: the secondary filters of a filter bar (usage, granularity…), folded under one line that
+   says them; the fold marker and the 44 px target come from details.fold */
+.filters-more > summary {
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+.filters-now {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.filters-more .controls {
+  align-items: center;
+}
 .scope {
   margin: 0;
   font-size: var(--font-sm);

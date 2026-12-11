@@ -72,7 +72,12 @@ try {
     await openDemo(page);
     await go(page, 'compteur');
     progress('période et « Compté : »');
-    check((await page.locator('[data-set=meter][aria-checked=true]').textContent()) === '12 mois', 'la période du Compteur n’est pas « 12 mois » par défaut');
+    // #736 (D115, proposée): the Compteur opens on « Mois », like the Accueil and Pièces
+    check((await page.locator('[data-set=meter][aria-checked=true]').textContent()) === 'Mois', 'la période du Compteur n’est pas « Mois » par défaut (D115)');
+    check(/nov\. 2026/.test(await page.locator('#share-card .card-period').innerText()), 'la période « Mois » ne s’applique pas à la part des usages');
+    check(/du 1er nov\. au 8 nov\. 2026 \(8 jours\)/.test(await page.locator('#share-card .counted').innerText()), `« Compté » du mois : ${await page.locator('#share-card .counted').innerText()}`);
+    await page.click('[data-set=meter][data-value="12m"]');
+    await ready(page);
     check(/tout le logement, relevé par le compteur Linky/.test(await page.locator('.periodbar .scope').innerText()), 'ligne de portée absente');
     for (const id of ['share-card', 'power-card']) {
       check(/^Compté :/.test((await page.locator(`#${id} .counted`).innerText()).trim()), `#${id} : ne dit pas ce qu’il compte`);
@@ -91,7 +96,6 @@ try {
     await page.click('[data-set=meter][data-value=month]');
     await ready(page);
     check(/nov\. 2026/.test(await page.locator('#share-card .card-period').innerText()), 'la période « Mois » ne s’applique pas à la part des usages');
-    check(/du 1er nov\. au 8 nov\. 2026 \(8 jours\)/.test(await page.locator('#share-card .counted').innerText()), `« Compté » du mois : ${await page.locator('#share-card .counted').innerText()}`);
     await go(page, 'compteur-veille');
     check((await page.locator('[data-set=meter][aria-checked=true]').textContent()) === 'Mois', 'la période n’est pas gardée sur la page Veille');
     check(/8 nuits/.test(await page.locator('#standby-card .counted').innerText()), `Veille : nuits comptées → ${await page.locator('#standby-card .counted').innerText()}`);
