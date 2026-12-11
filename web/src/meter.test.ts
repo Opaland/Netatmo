@@ -9,7 +9,6 @@ import {
   coveredText,
   filterNote,
   kva,
-  meterPeriod,
   offPeakShare,
   peakOf,
   periodShort,
@@ -25,11 +24,6 @@ const LAST = '2026-11-08';
 const rec = (day: string, kwh: number, cat: DayRecord['cat'] = 'heating'): DayRecord => ({ day, kwh, cat, room: 'r' }) as DayRecord;
 
 describe('period of the Compteur tab', () => {
-  it('defaults to the 12 months of the maquette, keeps a known choice', () => {
-    expect(meterPeriod(undefined)).toBe('12m');
-    expect(meterPeriod('weekly')).toBe('12m');
-    expect(meterPeriod('month')).toBe('month');
-  });
   it('says the period in a few words on each card', () => {
     expect(periodShort('12m', LAST)).toBe('12 derniers mois, au 8 nov.');
     expect(periodShort('month', LAST)).toBe('nov. 2026, au 8 nov.');

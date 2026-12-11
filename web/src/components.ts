@@ -4,6 +4,7 @@
 // style.css (« components » section), colours and sizes from styles/tokens.css only.
 import { escapeHtml as esc } from './charts';
 import { hour as hourLabel, signedPct } from './glossary';
+import { PERIOD_KEY, type PeriodScreen } from './period-default';
 
 type Attrs = Record<string, string | number | boolean | null | undefined>;
 /** ` data-x="1" aria-label="…"` from a map (null / undefined / false left out). */
@@ -203,8 +204,39 @@ export const countedInner = (text: string) => `<span class="counted-k">${COUNTED
 export const countedNote = (text: string) => `<p class="counted">${countedInner(text)}</p>`;
 /** « Compté : … » as plain text (a scope line, a card subtitle, escaped by its caller). */
 export const countedText = (text: string) => `${COUNTED} ${text}`;
-/** One period selector per screen, with its scope line (« Novembre 2026, du 1er au 8 · … »). */
-export const periodBar = (segHtml: string, scope: string) => `<div class="periodbar">${segHtml}<p class="scope" aria-live="polite">${esc(scope)}</p></div>`;
+/** The secondary filters of a filter bar, folded under one line (#736): what they hold, as HTML. */
+export interface PeriodBarMore {
+  /** The current choices, in words, said on the folded line (« 2025 · Mois · Par usage »). */
+  summary: string;
+  /** The controls (already escaped HTML). */
+  body: string;
+}
+/** #736: the screens whose fold of secondary filters is open, kept across the redraws of a view. */
+const moreOpen = new Set<string>();
+/** Called on every `toggle` of the page: remembers an opened or closed filter fold; false for other folds. */
+export function filtersToggled(el: Element): boolean {
+  if (!(el instanceof HTMLDetailsElement) || !el.classList.contains('filters-more')) return false;
+  const screen = el.closest<HTMLElement>('[data-period-bar]')?.dataset.periodBar;
+  if (!screen) return false;
+  if (el.open) moreOpen.add(screen);
+  else moreOpen.delete(screen);
+  return true;
+}
+/**
+ * #736 (D115, proposée, à confirmer): THE filter bar of a screen, the only period control of the
+ * app (period-bar.test.ts refuses another): the period in segments on one line (its `data-set` is
+ * the state key of the screen, PERIOD_KEY), the secondary filters (usage, granularity…) folded under
+ * one line that says them, then the scope line (« Novembre 2026, du 1er au 8 · … », escaped;
+ * `after`: trusted HTML at its end, a « Tout compter » button). At 390 px: two rows of controls
+ * at most (e2e/demo.mjs measures what is painted). Choices and defaults: period-default.ts.
+ */
+export function periodBar<T extends string>(o: { screen: PeriodScreen; value: T; options: [T, string][]; scope?: string; after?: string; more?: PeriodBarMore }): string {
+  const more = o.more
+    ? `<details class="fold filters-more"${moreOpen.has(o.screen) ? ' open' : ''}><summary>Filtres <span class="filters-now">· ${esc(o.more.summary)}</span></summary><div class="controls">${o.more.body}</div></details>`
+    : '';
+  const scope = o.scope || o.after ? `<p class="scope" aria-live="polite">${esc(o.scope ?? '')}${o.after ?? ''}</p>` : '';
+  return `<div class="periodbar" data-period-bar="${esc(o.screen)}" data-period="${esc(o.value)}">${seg(PERIOD_KEY[o.screen], o.value, o.options, 'Période')}${more}${scope}</div>`;
+}
 /** Toggle chip (multiple choice, aria-pressed). */
 export function chip(label: string, pressed: boolean, a: Attrs = {}, swatch?: string): string {
   return `<button type="button" class="chip" aria-pressed="${pressed}"${attrs(a)}>${swatch ? `<span class="swatch" style="background:${color(swatch)}" aria-hidden="true"></span>` : ''}${esc(label)}</button>`;

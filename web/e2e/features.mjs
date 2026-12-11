@@ -71,6 +71,12 @@ async function go(page, key) {
   await page.waitForSelector(`#view[data-page="${key}"][data-ready]`, { state: 'attached', timeout: 30000 });
 }
 
+/** #736: the secondary filters of Historique (usage, granularity, detail, year) are folded under « Filtres ». */
+async function openFilters(page) {
+  const s = page.locator('#view details.filters-more:not([open]) > summary');
+  if (await s.count()) await s.click();
+}
+
 /**
  * #308: every card of v1.5 at its new place (docs/design/architecture-cible.md § 3): each page is
  * opened and must show the listed elements. « text: » checks a sentence of the page instead.
@@ -656,6 +662,7 @@ try {
     // for the whole selection and for the heating alone
     for (const [cat, words] of [['all', 'chauffage et eau chaude'], ['heating', 'chauffage seul']]) {
       await go(page, 'historique');
+      await openFilters(page);
       await page.click(`#explore-card [data-set=cat][data-value=${cat}]`);
       await ready(page);
       const figure = await page.locator('.season-tiles + p').innerText();
@@ -666,17 +673,18 @@ try {
       check(scope.includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
     }
     await go(page, 'historique');
+    await openFilters(page);
     await page.click('#explore-card [data-set=cat][data-value=all]');
     await ready(page);
     // #306: « An » only over whole years
     await go(page, 'historique');
-    await page.selectOption('select[data-set=period]', '12m');
+    await page.click('#explore-card [data-set=period][data-value="12m"]');
     await ready(page);
     check((await page.locator('#explore-card [data-set=gran][data-value=year]').count()) === 0, '#306 : granularité « An » proposée sur 12 mois glissants');
-    await page.selectOption('select[data-set=period]', 'all');
+    await page.click('#explore-card [data-set=period][data-value=all]');
     await ready(page);
     check((await page.locator('#explore-card [data-set=gran][data-value=year]').count()) === 1, '#306 : granularité « An » absente sur « Tout »');
-    await page.selectOption('select[data-set=period]', '12m');
+    await page.click('#explore-card [data-set=period][data-value="12m"]');
     await ready(page);
     await audit(page, 'historique');
   }
@@ -852,6 +860,11 @@ try {
   progress('destinations des cartes');
   for (const [key, wants] of Object.entries(DESTINATIONS)) {
     await go(page, key);
+    // #736 (D115): the Compteur opens on « Mois », whose 8 days of the demo hold no shedding: its table over 12 months
+    if (key === 'compteur') {
+      await page.click('[data-set=meter][data-value="12m"]');
+      await ready(page);
+    }
     for (const want of wants) {
       if (want.startsWith('text:')) {
         if (!(await page.locator('#view').innerText()).includes(want.slice(5))) errors.push(`${BROWSER} #${key} : « ${want.slice(5)} » absent`);

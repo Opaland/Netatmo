@@ -21,7 +21,7 @@ détail (et la PR qui l'a posée).
 **Les décisions posées par une issue.** L'audit design, UX et accessibilité du 02/12/2026 n'a pas de
 revue : ses décisions, D110 à D117, sont posées dans des issues. Celles que le propriétaire a tranchées
 ont ici une ligne, dont la colonne « Posée par » commence par le lien vers l'issue : D113 (#730), D114
-(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), D127 (#751), D128 (#725), D132 (#738), D133 (#727), mises en place par leur PR et à confirmer. Les autres (D110, D112, D115, D116) restent dans leurs issues tant qu'elles
+(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), D127 (#751), D128 (#725), D132 (#738), D133 (#727), D115 (#736), mises en place par leur PR et à confirmer. Les autres (D110, D112, D116) restent dans leurs issues tant qu'elles
 ne sont pas tranchées.
 
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
@@ -186,6 +186,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D127 | Où vit le **diagnostic des sources** (état des sources, piles, passerelle, anticipation et abaissement, heure du pic Linky) ? | dans **État des données** (une seule liste « État des sources ») ; l'heure du pic Linky dans le **Compteur** (« Puissance maximale », sur la période de la carte) ; ⚙ Sources de données ne garde que la configuration (assistant, jeton, identifiants pliés par groupe, collecte, noms des prises et pinces) et un lien vers État des données | le diagnostic dans ⚙ Sources de données, la configuration ailleurs ; les deux pages gardent chacune la liste | [#751](https://github.com/Opaland/Netatmo/issues/751) · audit design du 02/12/2026 | en place, à confirmer |
 | D128 | Un **jour dont une pièce de chauffage n'a pas encore sa valeur** est-il jugé (alerte « ⚠️ Jour inhabituel », « Pourquoi ce jour-là ? », « Jours inhabituels ») ? | non : une pièce de chauffage qui a des valeurs dans les **3 jours** d'avant et aucune ce jour-là le laisse non jugé, même après son propre dernier jour (`ACTIVE_ROOM_DAYS`, `collector/unusual.py` et `web/src/checks.ts`, tenus d'accord par `unusual-days.json`) ; au-delà, la pièce est tenue pour retirée ; l'Accueil ne montre le texte de l'IA que si la règle retient encore le jour | 1 jour (le retard dit par `sync.py`) ; 7 jours ; juger la veille seulement la nuit d'après (un jour de plus avant l'alerte) | [#725](https://github.com/Opaland/Netatmo/issues/725) · revue de code du 03/12, constat M2 | en place, à confirmer |
 | D132 | La **couleur d'une mesure en sombre** (`--series-measure` : « Puissance maximale », « Mesurée », un appareil, un budget) | le cran 11 du brun (`--brown-d11`, #dbb594, un sable chaud) en sombre et en contraste élevé sombre, au lieu du blanc du texte (`--sand-d12`) ; le clair inchangé (`--sand-12`) ; à ΔE ≥ 20 du texte, des pièces, des usages, des tarifs et des autres encres (`tokens.test.ts`) | le cran 11 neutre (`--sand-d11`) : c'est déjà « Veille » (ΔE 0) et il est à ΔE 6,8 des heures pleines (`--slate-d11`), il faudrait déplacer ces deux jetons vers le quasi-blanc ; le cran 11 de l'or (`--gold-d11`, ΔE 12,9 de « Veille ») ; garder le quasi-blanc | [#738](https://github.com/Opaland/Netatmo/issues/738) · audit design du 02/12/2026 | en place, à confirmer |
+| D115 | La **période par défaut** des écrans, et la **forme** de la commande de période et de filtres | « **Mois** » sur l'Accueil, Pièces (et la page d'une pièce) et le Compteur (et ses pages de détail), qui disait « 12 mois » ; « **12 mois** » sur l'Historique, dont la carte « Consommation en détail » montre des mois côte à côte (`PERIOD_DEFAULT`, `web/src/period-default.ts`) ; une seule barre de filtres (`periodBar`, `web/src/components.ts`) : la période en segments sur une ligne, les filtres secondaires de l'Historique (année, usage, granularité, détail) repliés sous « Filtres », qui les dit ; deux rangées de commandes au plus à 390 px ; un appareil qui avait déjà une période la garde | « 12 mois » pour le Compteur (sa maquette) ; « 12 mois » partout ; chaque année en segment dans l'Historique (deux rangées dès trois années) ; les filtres secondaires ouverts sur ordinateur | [#736](https://github.com/Opaland/Netatmo/issues/736) · audit design du 02/12/2026 | en place, à confirmer |
 
 ## 5. Installation, copie locale, pont et IA
 
@@ -238,19 +239,19 @@ D80 : [v2.5](revues/v2.5.md) ; D81 à D85 : [v2.6](revues/v2.6.md) ; D86 à D89 
 D90 à D93 : [v2.8](revues/v2.8.md) ; D94 à D97 : [v2.9](revues/v2.9.md) ; D98 à D104 : [v3.0](revues/v3.0.md) ;
 D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 : issues #730, #731, #754, #747 (audit design du
 02/12/2026) ; D119, D120 : issue #725 (alerte du lendemain d'un jour inhabituel) ; D121, D122 : issue #720
-(jour inhabituel expliqué par l'IA) ; D123, D124 : issue #771 (Ma journée) ; D126 : issue #726 (carte « Cette semaine ») ; D111 : issue #724 (dérive de la consommation de veille) ; D127 : issue #751 (⚙ Sources, la configuration d'abord) ; D128 : issue #725 (pièce en retard la dernière nuit) ; D132 : issue #738 (la couleur d'une mesure en sombre) ; D133 : issue #727 (questions du mois répondues par l'IA).
+(jour inhabituel expliqué par l'IA) ; D123, D124 : issue #771 (Ma journée) ; D126 : issue #726 (carte « Cette semaine ») ; D111 : issue #724 (dérive de la consommation de veille) ; D127 : issue #751 (⚙ Sources, la configuration d'abord) ; D128 : issue #725 (pièce en retard la dernière nuit) ; D132 : issue #738 (la couleur d'une mesure en sombre) ; D133 : issue #727 (questions du mois répondues par l'IA) ; D115 : issue #736 (une seule barre de filtres, la même période par défaut).
 
 | Sujet | Numéros |
 |---|---|
 | 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93, D106 |
 | 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
 | 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120, D124, D111, D128 |
-| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123, D126, D127, D132 |
+| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123, D126, D127, D132, D115 |
 | 5. Installation, pont, IA | D38, D40, D41, D51, D121, D133 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (128 lignes : les 109 numéros, les trois sous-décisions et seize décisions posées par une
+**Bilan au relevé** (129 lignes : les 109 numéros, les trois sous-décisions et dix-sept décisions posées par une
 issue) : ouvertes 33 ; en place,
-à confirmer 80 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
+à confirmer 81 ; appliquées 5 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
 D109, D113, D114 et D117, le 02/12/2026 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.

@@ -14,6 +14,8 @@ import { ds, setState, state } from '../app';
 import { type Series, barChart } from '../charts';
 import { OTHER, activeRooms, avgPrice, catColor, esc, eurOf, firstDay, fmtKwh, lastDay, nf0, roomColor, roomGroup, roomName, seg, table, tableToggle, UNMEASURED_CELL } from '../ui';
 import { rangeLabel, usageLabel } from '../glossary';
+import { periodBar } from '../components';
+import { HISTORY_FIXED, historyPeriod } from '../period-default';
 import { yearGranularityAllowed } from '../history';
 import { countedHtml } from './counted';
 import { chartMarks, cutDays, cutDaysIn, uncertainDays } from './quality';
@@ -23,25 +25,49 @@ import { html } from '../trusted';
 import { lazyCard } from '../lazy';
 import { ENERGY_ONLY, EUROS_NOTE } from '../synthese';
 
-/** The periods of « Consommation en détail », shortest first (its menu, and the swipe of main.ts). */
+/** The years of the data, the latest first. */
+const yearsDown = () => ds!.meta.years.slice().reverse().map(String);
+
+/** The periods of « Consommation en détail », shortest first (the swipe of main.ts goes through each year). */
 export function historyPeriods(): [string, string][] {
-  return [
-    ['30d', '30 jours'],
-    ['12m', '12 mois'],
-    ...ds!.meta.years
-      .slice()
-      .reverse()
-      .map((y) => [String(y), String(y)] as [string, string]),
-    ['all', 'Tout'],
-  ];
+  const [d30, m12, all] = HISTORY_FIXED;
+  return [d30, m12, ...yearsDown().map((y) => [y, y] as [string, string]), all];
 }
+
+/** The period shown: the remembered one, or the default of Historique (D115, period-default.ts). */
+const shownPeriod = () => historyPeriod(state.period, ds!.meta.years);
 
 function periodRange(): [string, string] {
   const last = lastDay();
-  if (state.period === 'all') return [firstDay(), last];
-  if (state.period === '12m') return [addDays(minusYears(last), 1), last];
-  if (state.period === '30d') return [addDays(last, -29), last];
-  return [`${state.period}-01-01`, `${state.period}-12-31` < last ? `${state.period}-12-31` : last];
+  const p = shownPeriod();
+  if (p === 'all') return [firstDay(), last];
+  if (p === '12m') return [addDays(minusYears(last), 1), last];
+  if (p === '30d') return [addDays(last, -29), last];
+  return [`${p}-01-01`, `${p}-12-31` < last ? `${p}-12-31` : last];
+}
+
+/**
+ * #736: the filter bar of « Consommation en détail » (periodBar): 30 jours · 12 mois · Année · Tout
+ * on one line, « Année » being the year chosen (the latest by default); the year itself, the usage,
+ * the granularity and the detail are folded under « Filtres », which says them. Left aside: every
+ * year as a segment (two rows at 390 px from three years on), the old list of periods.
+ */
+function exploreBar(period: string, gran: string, yearOk: boolean): string {
+  const years = yearsDown();
+  const year = /^\d{4}$/.test(period) ? period : years[0];
+  const [d30, m12, all] = HISTORY_FIXED;
+  const options: [string, string][] = [d30, m12, ...(year ? [[year, 'Année'] as [string, string]] : []), all];
+  const cats: [string, string][] = [['all', 'Tout'], ['heating', usageLabel('heating')], ['water_heater', usageLabel('water_heater')]];
+  const grans: [string, string][] = [['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ...(yearOk ? [['year', 'An'] as [string, string]] : [])];
+  const splits: [string, string][] = [['category', 'Par usage'], ['room', 'Par pièce']];
+  const label = (list: [string, string][], v: string) => list.find(([k]) => k === v)?.[1] ?? v;
+  const summary = [year === period ? year : '', state.cat === 'all' ? '' : label(cats, state.cat), label(grans, gran), label(splits, state.split)].filter(Boolean).join(' · ');
+  const body = `${
+    years.length
+      ? `<label class="select">Année <select data-set="period">${years.map((y) => `<option value="${y}" ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>`
+      : ''
+  }${seg('cat', state.cat, cats, 'Usage')}${seg('gran', gran, grans, 'Granularité')}${seg('split', state.split, splits, 'Détail')}`;
+  return periodBar({ screen: 'historique', value: period, options, more: { summary, body } });
 }
 
 /**
@@ -63,11 +89,11 @@ export function renderOverview(view: HTMLElement, records: DayRecord[], part: Ov
   const [from, to] = periodRange();
   const split = state.split;
   // #306: « An » only over whole years; over a sliding window the months are shown instead
-  const yearOk = yearGranularityAllowed(state.period);
+  const period = shownPeriod();
+  const yearOk = yearGranularityAllowed(period);
   const gran = state.gran === 'year' && !yearOk ? 'month' : state.gran;
   const byCat = totalsBy(records, from, to, (r) => r.cat);
   const periodTotal = [...byCat.values()].reduce((a, b) => a + b, 0);
-  const periodOptions = historyPeriods();
   const shares = (['heating', 'water_heater'] as Category[])
     .filter((c) => byCat.get(c))
     .map((c) => ({ c, v: byCat.get(c)!, p: (byCat.get(c)! / periodTotal) * 100 }));
@@ -76,15 +102,8 @@ export function renderOverview(view: HTMLElement, records: DayRecord[], part: Ov
   <section class="card" id="explore-card">
     <div class="card-head">
       <h2>Consommation en détail <small class="muted">kWh</small></h2><span class="card-period">${esc(rangeLabel(from, to))}</span>
-      <div class="controls">
-        <label class="select"><span class="sr-only">Période</span><select data-set="period">${periodOptions
-          .map(([v, l]) => `<option value="${v}" ${state.period === v ? 'selected' : ''}>${l}</option>`)
-          .join('')}</select></label>
-        ${seg('cat', state.cat, [['all', 'Tout'], ['heating', usageLabel('heating')], ['water_heater', usageLabel('water_heater')]], 'Usage')}
-        ${seg('gran', gran, [['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ...(yearOk ? [['year', 'An'] as [string, string]] : [])], 'Granularité')}
-        ${seg('split', split, [['category', 'Par usage'], ['room', 'Par pièce']], 'Détail')}
-      </div>
     </div>
+    ${exploreBar(period, gran, yearOk)}
     <p class="period-total"><strong>${fmtKwh(periodTotal)}</strong>${uncertainDays(records, new Set(), from, to).size ? ` <small class="muted">${INCOMPLETE}</small>` : ''} ${periodEur ? `· ${periodEur} ${ENERGY_ONLY}` : ''}${estimatedNote(records, from, to)}</p>
     ${
       shares.length > 1
