@@ -136,7 +136,7 @@ export function mountLocation(card: HTMLElement | null, repo: () => string) {
       <button type="button" class="link" id="loc-cancel">Annuler</button>
     </div>`
     : `<div class="controls"><button type="button" class="btn secondary" id="loc-edit">${current ? 'Modifier la localisation' : 'Indiquer la localisation'}</button></div>`;
-  card.innerHTML = html(`<div class="card-head"><h2 id="loc-title">Localisation et toits</h2><span class="tag scope">foyer</span></div>
+  card.innerHTML = html(`<div class="card-head"><h2 id="loc-title">Localisation et toits</h2><span class="tag">foyer</span></div>
     <p class="hint muted">Pour calculer la production de panneaux solaires sur vos toits (<a href="#outils-solaire">Outils › Panneaux solaires</a>) : où est la maison, et comment chaque toit est orienté et penché.</p>
     ${state ? `<p class="hint muted" role="status">${esc(state)}</p>` : ''}
     <p class="hint">${current && !editing ? `<strong>${esc(locationSummary(current))}</strong><br>` : ''}${esc(savedLine)}</p>

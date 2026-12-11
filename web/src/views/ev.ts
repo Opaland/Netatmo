@@ -143,7 +143,7 @@ export function mountEv(view: HTMLElement) {
     ${table(
       ['Offre (12 mois)', 'Sans voiture', 'Avec', 'Recharge'],
       keys.map((k) => [
-        `${names[k]}${k === bWith ? ' <span class="badge">moins chère</span>' : ''}`,
+        `${names[k]}${k === bWith ? ' <span class="tag tag-info">moins chère</span>' : ''}`,
         fmtEur(tot(without, k)),
         fmtEur(tot(withEv, k)),
         `+${fmtEur(tot(withEv, k) - tot(without, k))}`,

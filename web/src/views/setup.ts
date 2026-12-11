@@ -12,7 +12,7 @@ import { currentRepo, setCurrentRepo, tokenAdvice } from './settings';
 
 const INTUIS = GROUPS.find((g) => g.id === 'intuis')!;
 const MARK: Record<Step['status'], [string, string]> = {
-  fait: ['pill ok', '✓'],
+  fait: ['tag tag-good', '✓'],
   'a-faire': ['muted', '○'],
   'en-cours': ['muted', '…'],
   echec: ['ko-red', '!'],

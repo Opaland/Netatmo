@@ -81,7 +81,7 @@ function result(inv: Invoice): string {
   const share = (v: number | null) => (v === null || inv.amount <= 0 ? '' : ` (${nf0.format((v / inv.amount) * 100)} % de la facture)`);
   const sourceKwh = r.scope === 'heating' ? 'radiateurs et chauffe-eau (pas de compteur Linky)' : 'compteur Linky';
   return `<div class="invoice-result">
-    <p><strong>Facture ${period}</strong> <span class="${r.verdict === 'ok' ? 'badge-ok' : 'badge-warn'}">${r.verdict === 'ok' ? 'écart expliqué' : 'écart en partie inexpliqué'}</span></p>
+    <p><strong>Facture ${period}</strong> <span class="tag ${r.verdict === 'ok' ? 'tag-good' : 'tag-warn'}">${r.verdict === 'ok' ? 'écart expliqué' : 'écart en partie inexpliqué'}</span></p>
     ${outside ? `<p class="hint">La période dépasse les données de l'appli (du ${longDate(firstDay())} au ${longDate(lastDay())}) : les jours hors données sont comptés comme manquants.</p>` : ''}
     <div class="table-wrap" tabindex="0"><table><tbody>
       <tr><th scope="row">Montant de la facture</th><td class="num">${eur2(inv.amount)}${inv.kwh !== null ? ` · ${fmtKwh(inv.kwh)}` : ''}</td></tr>

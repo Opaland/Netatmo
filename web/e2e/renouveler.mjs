@@ -36,8 +36,8 @@ const browser = await (BROWSER === 'webkit' ? webkit : chromium).launch();
 /** The pill's state: its class, the words painted (long or short form) and those read aloud. */
 const pill = (page) =>
   page.evaluate(() => {
-    const p = document.querySelector('.top .status-pill');
-    const shown = [...p.querySelectorAll('.pill-long, .pill-short')].find((s) => getComputedStyle(s).display !== 'none');
+    const p = document.querySelector('.top .tag-state');
+    const shown = [...p.querySelectorAll('.tag-long, .tag-short')].find((s) => getComputedStyle(s).display !== 'none');
     const r = p.getBoundingClientRect();
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     const dot = getComputedStyle(p.querySelector('.dot')).backgroundColor;
@@ -152,7 +152,7 @@ try {
 
   // from the alert to the field to fill
   const fromHome = await walk(page, 'accueil', ['#renew-accueil a[href="#parametres-sources"]', '[data-renew-field="ENEDIS_TOKEN"]'], 'depuis l’Accueil');
-  const fromPill = await walk(page, 'accueil', ['.top .status-pill', '#renew-etat a[href="#parametres-sources"]', '[data-renew-field="ENEDIS_TOKEN"]'], 'depuis la pastille');
+  const fromPill = await walk(page, 'accueil', ['.top .tag-state', '#renew-etat a[href="#parametres-sources"]', '[data-renew-field="ENEDIS_TOKEN"]'], 'depuis la pastille');
   const sources = await page.locator('#renew-sources').innerText();
   check(/Connectez-vous d’abord à GitHub/.test(sources), `Sources : l’alerte ne dit pas de se connecter d’abord (${sources})`);
   check(/Aller au champ « Clé API Anthropic »/.test(sources), 'Sources : pas de chemin vers la clé Anthropic (#716)');

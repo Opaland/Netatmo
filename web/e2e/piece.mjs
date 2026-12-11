@@ -128,7 +128,7 @@ try {
     const eur = await values(page, 'Pièces chauffées, de la plus chère à la moins chère');
     check(eur.length >= 4, `${name} : liste des pièces vide (${eur.join(', ')})`);
     check(eur.every((v, i) => i === 0 || v <= eur[i - 1]), `${name} : pièces non triées par coût (${eur.join(', ')})`);
-    check((await page.locator('#view .row .pill').count()) >= 4, `${name} : pastilles de confort absentes`);
+    check((await page.locator('#view .row .tag').count()) >= 4, `${name} : pastilles de confort absentes`);
     check((await page.locator('#view ul[aria-label=Appareils] a[href="#chauffe-eau"]').count()) === 1, `${name} : chauffe-eau absent de la section Appareils`);
     check((await page.locator('#view a[href="#confort"]').count()) >= 1, `${name} : lien Air et confort absent`);
     check((await wide(page)) <= 1, `${name} : défilement horizontal sur Pièces (${await wide(page)} px)`);

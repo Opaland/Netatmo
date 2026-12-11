@@ -31,6 +31,7 @@ import { SIMPLE_PAGES } from './views/proche';
 import { followTabBar } from './tabbar';
 import * as settings from './views/settings';
 import { html } from './trusted';
+import { stateTone, tagClass } from './tag';
 import { listenInstall } from './install';
 import { startPwa } from './pwa';
 import { nothingKept, renderOfflineScreen } from './views/offline-screen';
@@ -172,9 +173,9 @@ function render() {
   app.innerHTML = html`
   <header class="top" data-swipe="${swipePeriod(route) ? 'period' : 'tab'}">
     <div class="title">
-      <p class="home-name">${esc(meta.home.name)}${ds.source === 'demo' ? ' <span class="badge">démo</span>' : ''}</p>
+      <p class="home-name">${esc(meta.home.name)}${ds.source === 'demo' ? ' <span class="tag tag-info">démo</span>' : ''}</p>
     </div>
-    <div class="top-actions"><a class="status-pill ${s.level}" href="#etat" data-view="etat" title="État des données"><span class="dot" aria-hidden="true"></span><span class="pill-long">${esc(s.label)}</span><span class="pill-short">${esc(s.short)}</span><span class="sr-only"> : ${esc(s.text)}, voir l'état des données</span></a>
+    <div class="top-actions"><a class="${tagClass(stateTone(s.level), true)}" href="#etat" data-view="etat" title="État des données"><span class="dot" aria-hidden="true"></span><span class="tag-long">${esc(s.label)}</span><span class="tag-short">${esc(s.short)}</span><span class="sr-only"> : ${esc(s.text)}, voir l'état des données</span></a>
     <a class="icon-btn" href="#parametres" data-view="parametres" aria-label="Paramètres"${route.page === 'parametres' ? ' aria-current="page"' : ''}>${icon('settings')}</a></div>
   </header>
   <nav class="tabs${tabs.length === 3 ? ' three' : ''}" aria-label="Onglets" data-swipe="tab">

@@ -34,6 +34,7 @@ import {
 } from '../piece';
 import { type Room30, tempDrops, unpack } from '../room30';
 import { html } from '../trusted';
+import { stateTone, tagClass } from '../tag';
 import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, roomColor } from '../ui';
 import { ABSENCE_MODES, type RoomState, type StateCell, bits, modeLabel } from '../windows';
 import { lazyCard } from '../lazy';
@@ -234,9 +235,9 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
     const f = roomFigures(x.room.id, from, to);
     const pill = comfortPill(f.cold ?? 0, f.open, thr);
     const sub = x.run
-      ? `<span class="pill${x.run.stopped ? '' : ' warn'}">${esc(offlineText(x.run))}</span>${x.est ? ` · ≈ ${esc(fmtKwh(x.est))} estimés` : ''}`
+      ? `<span class="${tagClass(x.run.stopped ? 'neutral' : 'warn')}">${esc(offlineText(x.run))}</span>${x.est ? ` · ≈ ${esc(fmtKwh(x.est))} estimés` : ''}`
       : f.temp !== null
-        ? `${fmt1(f.temp)}\u00a0°C · <span class="pill ${pill.level}">${esc(pill.text)}</span>`
+        ? `${fmt1(f.temp)}\u00a0°C · <span class="${tagClass(stateTone(pill.level))}">${esc(pill.text)}</span>`
         : '<span class="muted">pas de température relevée</span>';
     const tag = x.room.id === BEDROOMS_ID ? ' <span class="tag">regroupées</span>' : '';
     return `<li><a class="row" href="#piece-${esc(encodeURIComponent(x.room.id))}" data-room-link="${esc(x.room.id)}"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}${tag}</span><span class="s">${sub}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;

@@ -275,8 +275,8 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
     const hours = periodHours(p, run, moved);
     const start = run && run.startHour !== null ? (moved ? shiftBack(run.from, run.startHour, AUTO_AWAY_DELAY_H) : { day: run.from, hour: run.startHour }) : null;
     const span = run
-      ? `<strong>du ${esc(start ? at(start.day, start.hour) : at(run.from, null))} au ${esc(at(run.to, run.endHour))}</strong> <small class="muted">${duration(hours.reduce((a, [, h]) => a + h, 0))}, <span class="badge">confirmée par le mode de consigne</span></small>`
-      : `<strong>${shortDate(p.from)} → ${shortDate(p.to)}</strong> <small class="muted">${s.days} jours, ${p.manual ? 'ajoutée' : p.confirmed ? '<span class="badge">confirmée par le mode de consigne</span>' : 'détectée'}</small>`;
+      ? `<strong>du ${esc(start ? at(start.day, start.hour) : at(run.from, null))} au ${esc(at(run.to, run.endHour))}</strong> <small class="muted">${duration(hours.reduce((a, [, h]) => a + h, 0))}, <span class="tag tag-info">confirmée par le mode de consigne</span></small>`
+      : `<strong>${shortDate(p.from)} → ${shortDate(p.to)}</strong> <small class="muted">${s.days} jours, ${p.manual ? 'ajoutée' : p.confirmed ? '<span class="tag tag-info">confirmée par le mode de consigne</span>' : 'détectée'}</small>`;
     const saving = expect ? absenceSaving(hours, heat, expect) : null;
     const savedEur = saving && heatPrice !== null ? saving.kwh * heatPrice : null;
     if (savedEur !== null) totalSaved += savedEur;

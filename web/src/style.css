@@ -171,58 +171,32 @@ html {
   line-height: 1.3;
   overflow-wrap: break-word;
 }
-.badge {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  vertical-align: middle;
-}
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+/* #732: the state pill of the header is the « pastille d'état » form of .tag (below), a link: it
+   keeps the 44 px target (WCAG 2.5.5) and the size of the header's text. */
+.top .tag-state {
   min-height: var(--target-min);
   padding: 0 var(--space-3);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  background: var(--surface-card);
-  color: var(--text);
   font-size: var(--font-sm);
+  font-weight: 400;
   text-decoration: none;
 }
-.status-pill .pill-short {
+.tag-state .tag-short {
   display: none;
 }
-.status-pill > span:not(.sr-only) {
+.tag-state > span:not(.sr-only) {
   white-space: nowrap;
 }
 @container (max-width: 19em) {
-  .status-pill {
+  .top .tag-state {
     gap: var(--space-1);
     padding: 0 var(--space-2);
   }
-  .status-pill .pill-long {
+  .tag-state .tag-long {
     display: none;
   }
-  .status-pill .pill-short {
+  .tag-state .tag-short {
     display: inline;
   }
-}
-.status-pill .dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--state-good);
-}
-.status-pill.warn .dot {
-  background: var(--state-warn);
-}
-.status-pill.bad .dot {
-  background: var(--state-bad);
 }
 .icon-btn {
   min-width: var(--target-min);
@@ -406,9 +380,6 @@ button.icon-btn {
   font-size: var(--font-sm);
   font-weight: 600;
   color: var(--text-muted);
-}
-.tag.scope {
-  white-space: nowrap;
 }
 .filter-chip {
   display: flex;
@@ -797,18 +768,6 @@ button.icon-btn {
   margin-bottom: var(--space-2);
   overflow-wrap: anywhere;
 }
-.year-verdict.good .tag.level {
-  background: var(--state-good-soft);
-  color: var(--state-good);
-}
-.year-verdict.fair .tag.level {
-  background: var(--state-warn-soft);
-  color: var(--state-warn);
-}
-.year-verdict.poor .tag.level {
-  background: var(--state-bad-soft);
-  color: var(--state-bad);
-}
 /* #387: a reading page shows one line per subject (a <summary>), the detail folded under it. */
 details.fold > summary,
 .source-quality > summary {
@@ -1041,14 +1000,64 @@ details.fold[open] > summary {
   font-size: var(--font-sm);
   color: var(--text-muted);
 }
+/* #732: ONE label component, in five tones and two forms (docs/design/composants.md).
+   - tone: neutral (.tag alone), .tag-info, .tag-good, .tag-warn (« attention »), .tag-bad; a tone
+     only sets --tag-bg and --tag-fg, from the state tokens (their contrasts: tokens.test.ts);
+   - form: the label (a soft fill, the words in the tone), or .tag-state, the « pastille d'état »
+     (a neutral box, the state said by a round dot in the tone, D114).
+   Every label paints the same height and radius (e2e/demo.mjs measures it on six screens); the
+   transparent border keeps that height in forced colours, where it becomes visible. A label goes
+   to the next line whole and wraps inside only when longer than the line (inline-block): #384, the
+   state of a row ran over the amount at 360 px, « confirmée par le mode de consigne » out of the
+   card at 200 % (#732). */
 .tag {
+  --tag-bg: var(--surface-sunken);
+  --tag-fg: var(--text-muted);
+  display: inline-block;
   font-size: var(--font-xs);
   font-weight: 600;
+  line-height: 1.5;
   padding: 0 var(--space-2);
+  border: 1px solid transparent;
   border-radius: var(--radius-full);
-  background: var(--surface-sunken);
-  color: var(--text-muted);
-  white-space: nowrap;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+}
+.tag-info {
+  --tag-bg: var(--state-info-soft);
+  --tag-fg: var(--state-info);
+}
+.tag-good {
+  --tag-bg: var(--state-good-soft);
+  --tag-fg: var(--state-good);
+}
+.tag-warn {
+  --tag-bg: var(--state-warn-soft);
+  --tag-fg: var(--state-warn);
+}
+.tag-bad {
+  --tag-bg: var(--state-bad-soft);
+  --tag-fg: var(--state-bad);
+}
+.tag-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-color: var(--border);
+  background: var(--surface-card);
+  color: var(--text);
+}
+.tag-state .dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tag-fg);
+}
+@media (forced-colors: active) {
+  .tag {
+    border-color: CanvasText;
+  }
 }
 .controls {
   display: flex;
@@ -2026,16 +2035,6 @@ fieldset.secrets input,
 }
 
 
-/* S-1.10: suspect days (very low against the signature) */
-.badge-suspect {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--text-muted);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
 
 /* v1.3 money cards (S-2.11, S-2.12, S-2.13) and habits (S-4.9, S-4.10) */
 .money-field {
@@ -2102,21 +2101,6 @@ code.hash {
 }
 
 /* v1.4: invoice (S-2.3), works and surfaces (S-6.2), research export (S-6.6) */
-.badge-ok,
-.badge-warn {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  border: 1px solid currentColor;
-  white-space: nowrap;
-}
-.badge-ok {
-  color: var(--state-good);
-}
-.badge-warn {
-  color: var(--state-bad);
-}
 .invoice-result th {
   position: static;
   text-align: left;
@@ -2733,31 +2717,8 @@ code.hash {
     display: none;
   }
 }
-/* #313: comfort pill of the Pièces list, cold days of a room. */
-.pill {
-  display: inline-block;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  font-size: var(--font-xs);
-  font-weight: 600;
-  line-height: 1.6;
-  white-space: nowrap;
-}
-.pill.ok {
-  background: var(--state-good-soft);
-  color: var(--state-good);
-}
-.pill.warn {
-  background: var(--state-warn-soft);
-  color: var(--state-warn);
-}
 .row .v .s {
   font-weight: 400;
-}
-/* #384: the state of a row (« hors ligne depuis le 5 nov. 2026 ») wraps inside the column of the
-   name: kept on one line, it ran over the amount at 360 px and out of the card at 200 %. */
-.row .pill {
-  white-space: normal;
 }
 .cold-days {
   margin: 0;
@@ -2778,11 +2739,6 @@ code.hash {
 }
 .now ~ .section-title {
   margin-top: var(--space-4);
-}
-@media (forced-colors: active) {
-  .pill {
-    border: 1px solid CanvasText;
-  }
 }
 
 /* #337 « D'où vient l'écart » : short name | bar from a shared 0 line | value, nothing overlaps */
