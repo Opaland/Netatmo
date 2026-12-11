@@ -265,6 +265,7 @@ def test_the_night_writes_the_review_within_the_cap(tmp_path):
     rewrite; the cap (« proposé, à confirmer ») holds two requests for each of the four AI steps."""
     store = home(tmp_path)
     store.replace("insights", {"period": "2026-04"})  # the analysis of April already written
+    store.replace("questions-ia", {"period": "2026-04"})  # #727: and its questions answered
     client = FauxClaude([reponse("999999 kWh."), reponse(text_of(review_facts(store, SEASON)))])
     assert nightly(store, client, today=MAY_2) == "clé valide, bilan rédigé"
     assert METER.calls[claude.SOURCE] == 2 and client.retrieved == []

@@ -169,6 +169,23 @@ def _scenario_bilan(key: str):
     return run
 
 
+def _scenario_questions(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
+    """#727: the questions of the demo's last month, the night after its analysis."""
+    from collector import questions
+
+    facts = questions.question_facts(Store(demo_dir, "demo"), DEMO_MONTH)
+    assert facts and len(facts["questions"]) >= 5
+    cost, room = facts["questions"][0]["faits"], facts["questions"][2]["faits"]
+    client = _client(
+        f"### cout\n{MARK} : environ {cost['cout_energie_estime_eur']} €, {cost['total_kwh']} kWh.\n"
+        f"### piece\n{room['piece']} : {room['kwh']} kWh."
+    )
+    store = _copy(demo_dir, path)
+    store.replace("insights", {"period": DEMO_MONTH, "generated": "2026-11-08T04:30:00+00:00", "markdown": "Écrit."})
+    assert questions.generate(store, today=TODAY, client=client)
+    return store, claude.stored(store, questions.QUESTIONS_IA), client
+
+
 # One scenario per declared function: how to run it on the demo with the fake client, the text of the
 # answer made of numbers of its own facts (and MARK). Returns the store, what was stored, the client. A
 # new function without its scenario fails `test_every_declared_function_has_its_contract_scenario`.
@@ -178,6 +195,7 @@ SCENARIOS = {
     "electromenager": _scenario_electromenager,
     "bilan-saison": _scenario_bilan("saison-2025-2026"),
     "bilan-annee": _scenario_bilan("annee-2025"),
+    "questions": _scenario_questions,
 }
 
 

@@ -109,7 +109,7 @@ export const SERVICES: LegalService[] = [
   },
   {
     name: 'Anthropic (analyse IA, facultative)',
-    frame: 'API payante, clé du foyer ; seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom), et une fois par saison de chauffe et par année, les totaux du bilan (pièces, chauffe-eau, prises, coût, trois pistes d\'économie), les pièces, capteurs et prises sous pseudonyme (« Pièce A », « Capteur B », « prise 1 »), jamais leurs noms.',
+    frame: 'API payante, clé du foyer ; seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom), et une fois par saison de chauffe et par année, les totaux du bilan (pièces, chauffe-eau, prises, coût, trois pistes d\'économie), et une fois par mois, les faits des questions toutes faites (coût, froid, pièce, chauffe-eau, autres usages, premier geste), les pièces, capteurs et prises sous pseudonyme (« Pièce A », « Capteur B », « prise 1 »), jamais leurs noms.',
     terms: 'Conditions commerciales d\'Anthropic, acceptées à la création de la clé ; non relues en détail pour cette page.',
     url: 'https://www.anthropic.com/legal/commercial-terms',
     read: '2026-11-09',

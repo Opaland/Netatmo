@@ -4,7 +4,8 @@ views/insight.ts, README, docs/juridique.md): the month's totals and at most fiv
 rooms, sensors and (#717) plugs under a pseudonym, never their names; and (#720) the night after an
 unusual day, the facts of that day, at most MAX_DAY_NOTES a month, never a date nor an hour; and (#721)
 once a month, the figures of the appliances, each under its pseudonym and its generic type; and (#722)
-once a season and once a year, the totals of the review, rooms under their pseudonym."""
+once a season and once a year, the totals of the review, rooms under their pseudonym; and (#727) once a
+month, the facts of the fixed questions, rooms and plugs under their pseudonym."""
 
 import json
 import re
@@ -161,8 +162,34 @@ def test_the_review_sends_period_totals_under_pseudonyms(sent):
         assert len(facts["pieces"]) <= len(store.meta["rooms"])  # one row per room, never a series
 
 
+def test_the_questions_send_month_facts_under_pseudonyms(sent):
+    """#727: what leaves for the questions of the demo's last month, the night after its analysis: one
+    request, no name, no id, no ISO date, rooms and plugs under their pseudonym, never a series."""
+    from claude_factice import FauxClaude, reponse
+
+    from collector import questions
+
+    store, _blob, _facts = sent
+    store.replace("insights", {"period": "2026-10", "generated": "2026-11-08T04:30:00+00:00", "markdown": "x"})
+    client = FauxClaude([reponse("### cout\nRien.")])
+    assert questions.generate(store, today=TODAY, client=client)
+    (call,) = client.created
+    blob = json.dumps(call["messages"], ensure_ascii=False) + call["system"]
+    names = [r["name"] for r in store.meta["rooms"]] + [p["name"] for p in store.doc("shelly")["plugs"].values()]
+    for name in names + [store.meta["home"]["name"]]:
+        assert not re.search(rf"\b{re.escape(name)}\b", blob), "un nom part chez l'IA"
+    assert not re.search(r"\d{4}-\d{2}-\d{2}|T\d{2}:", blob), "une date ou une heure part chez l'IA"
+    facts = json.loads(call["messages"][0]["content"].split(":\n", 1)[1])
+    rooms = [q["faits"]["piece"] for q in facts["questions"] if "piece" in q["faits"]]
+    plugs = [p["appareil"] for q in facts["questions"] for p in q["faits"].get("prises", {}).get("prises", [])]
+    assert rooms and all(re.fullmatch(r"Pièce [A-Z]+", r) for r in rooms)
+    assert plugs and all(re.fullmatch(r"prise \d+", p) for p in plugs)
+    assert len(plugs) <= len(plug_series(store))  # one row per plug, never a series
+
+
 APPLIANCES = "une fois par mois, les chiffres de l'électroménager"
 REVIEW = "une fois par saison de chauffe et par année, les totaux du bilan"
+QUESTIONS = "une fois par mois, les faits des questions toutes faites"
 
 # Every surface that says what leaves for the AI says the same thing, with the collector's number.
 SURFACES = {
@@ -180,14 +207,15 @@ SURFACES = {
 def test_every_surface_promises_what_the_collector_sends(path):
     text = (ROOT / path).read_text(encoding="utf-8")
     i = text.index(SURFACES[path])
-    # the sentence about the AI, wrapped lines joined (#721, #722 made the README longer)
-    near = " ".join(text[i : i + 950].split())
+    # the sentence about the AI, wrapped lines joined (#721, #722, #727 made the README longer)
+    near = " ".join(text[i : i + 1100].split())
     assert f"au plus {WORDS[MAX_UNUSUAL_DAYS]} jours inhabituels" in near, f"{path} : limite des jours envoyés non dite"
     day = f"la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus {WORDS[MAX_DAY_NOTES]} par mois)"
     assert day in near, f"{path} : l'explication d'un jour inhabituel (#720) n'est pas dite"
     appliances = near.replace("\\'", "'")  # the TypeScript sources escape the apostrophe
     assert APPLIANCES in appliances, f"{path} : l'électroménager commenté (#721) n'est pas dit"
     assert REVIEW in near, f"{path} : le bilan de la saison et de l'année (#722) n'est pas dit"
+    assert QUESTIONS in near, f"{path} : les questions du mois (#727) ne sont pas dites"
     assert "pseudonyme" in near, f"{path} : les pseudonymes ne sont pas dits"
     for wrong in ("seuls des totaux mensuels", "seuls des agrégats mensuels", "et les noms des pièces"):
         assert wrong not in near, f"{path} : « {wrong} » promet autre chose que ce qui est envoyé"

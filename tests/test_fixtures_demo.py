@@ -1,5 +1,6 @@
 """#353: the named demo fixtures of the end-to-end tests (collector/fixtures.py)."""
 
+import re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -143,3 +144,19 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
             text = text.replace(name, alias)
         assert entry["verified"] is True and claude.unknown_numbers(text, entry["facts"]) == []
         assert len(entry["facts"]["pistes"]) == 3 and "Pièce A" not in entry["markdown"]
+    # #727: the answers to the fixed questions of the last month, written by the collector's own path; only
+    # this fixture has them, every question with enough facts is answered, and every number of each answer
+    # is a number of its question's facts (pseudonyms put back)
+    from collector.questions import QUESTIONS
+
+    doc = store("questions-repondues").doc("questions-ia")
+    assert meta["questions-repondues"]["has_ia_questions"] is True
+    assert not any(m.get("has_ia_questions") for n, m in meta.items() if n != "questions-repondues")
+    assert [a["id"] for a in doc["answers"]] == [q["id"] for q in doc["facts"]["questions"]]
+    assert len(doc["answers"]) >= 5 and {a["id"] for a in doc["answers"]} <= {qid for qid, _label in QUESTIONS}
+    for answer, question in zip(doc["answers"], doc["facts"]["questions"], strict=True):
+        text = answer["markdown"]
+        for alias, name in doc["pseudonyms"].items():
+            text = text.replace(name, alias)
+        assert claude.unknown_numbers(text, question["faits"]) == [], answer["id"]
+        assert not re.search(r"Pièce [A-Z]\b|prise \d", answer["markdown"]), "un pseudonyme reste dans la réponse"
