@@ -5,6 +5,7 @@
 import { type DayRecord, MONTHS_SHORT, addDays, rawRecords } from './aggregate';
 import { dayShort, plural, rangeLabel, withUnit } from './glossary';
 import type { CutKind } from './periods';
+import type { TagTone } from './tag';
 
 export type SourceId = 'heating' | 'water' | 'linky' | 'station' | 'room30' | 'linky30' | 'roomstate';
 
@@ -846,6 +847,8 @@ export function qualityReport(input: QualityInput): QualityReport {
 
 export type Level = 'good' | 'fair' | 'poor';
 export const LEVEL_LABEL: Record<Level, string> = { good: 'bonne', fair: 'correcte', poor: 'à vérifier' };
+/** #732: the tone of the label that says the level (`.tag`, tag.ts). */
+export const LEVEL_TONE: Record<Level, TagTone> = { good: 'good', fair: 'warn', poor: 'bad' };
 
 export interface YearVerdict {
   year: number;

@@ -2,6 +2,7 @@
 // dark, AAA (7:1) in high contrast; graphical colours (usages, rooms, years, accent, focus,
 // field outlines) reach 3:1 on the cards (WCAG 1.4.11). Reads the real CSS files.
 import { afterAll, describe, expect, it } from 'vitest';
+import { TAG_TONES } from './tag';
 
 // Read from disk: vitest stubs CSS imports (even ?raw). No @types/node in this project.
 const fsName = 'node:fs';
@@ -337,5 +338,87 @@ describe('jetons du design system (#310)', () => {
     const t = tokens(THEMES[0][1]);
     const all = [...GRAPHIC.slice(-8), '--usage-heating', '--usage-water', '--year-0'].map((g) => resolve(t, g).toLowerCase());
     expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+// #732: the label component (`.tag`, style.css) in its five tones and its two forms. Its colours are
+// read in style.css (the rules `.tag`, `.tag-<tone>`, `.tag-state`, `.tag-state .dot`), never
+// copied here, then resolved in every theme: the words of each tone on its fill reach 4.5:1 (7:1 in
+// high contrast); in the « pastille d'état » form, the words on the neutral box too, and the dot of
+// each tone 3:1 on it (WCAG 1.4.11).
+const styleCss = readFileSync(new URL('./style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/** Declarations of the top-level rules of a sheet whose selector is exactly `selector`. */
+export function topRule(css: string, selector: string): Map<string, string> {
+  const out = new Map<string, string>();
+  let depth = 0;
+  let head = '';
+  let body = '';
+  for (const ch of css) {
+    if (ch === '{') {
+      depth++;
+      if (depth === 1) body = '';
+      else head = '';
+      continue;
+    }
+    if (ch === '}') {
+      if (depth === 1 && head.trim().replace(/\s+/g, ' ') === selector)
+        for (const d of body.split(';')) {
+          const i = d.indexOf(':');
+          if (i > 0) out.set(d.slice(0, i).trim(), d.slice(i + 1).trim());
+        }
+      depth--;
+      if (depth === 0) head = '';
+      continue;
+    }
+    if (depth === 0) head += ch;
+    else if (depth === 1) body += ch;
+  }
+  return out;
+}
+/** The token a declaration names: `var(--x)` → `--x` (anything else is not a token: it fails). */
+const tokenOf = (v: string | undefined, what: string): string => {
+  const m = v?.match(/^var\((--[\w-]+)\)$/);
+  if (!m) throw new Error(`${what} : « ${v} » n'est pas un jeton`);
+  return m[1];
+};
+/** For a tone, the tokens of its fill and of its words, as style.css sets them. */
+export function toneTokens(css: string, tone: string): { bg: string; fg: string } {
+  const rule = topRule(css, tone === 'neutral' ? '.tag' : `.tag-${tone}`);
+  return { bg: tokenOf(rule.get('--tag-bg'), `${tone} --tag-bg`), fg: tokenOf(rule.get('--tag-fg'), `${tone} --tag-fg`) };
+}
+
+describe('étiquettes : un seul composant, cinq tons (#732)', () => {
+  it('style.css a exactement les cinq tons de tag.ts, et le composant peint ses deux variables', () => {
+    const tones = [...styleCss.matchAll(/(?:^|\})\s*\.tag-([a-z]+)\s*\{[^}]*--tag-fg/g)].map((m) => m[1]);
+    expect(['neutral', ...tones].sort()).toEqual([...TAG_TONES].sort());
+    const base = topRule(styleCss, '.tag');
+    expect(base.get('background')).toBe('var(--tag-bg)');
+    expect(base.get('color')).toBe('var(--tag-fg)');
+    expect(topRule(styleCss, '.tag-state .dot').get('background')).toBe('var(--tag-fg)');
+  });
+  for (const [name, env] of THEMES) {
+    const t = tokens(env);
+    const min = env.contrast ? 7 : 4.5;
+    it(`${name} : chaque ton ≥ ${min}:1, la pastille d'état lisible et son rond ≥ 3:1`, () => {
+      const fails: string[] = [];
+      const state = topRule(styleCss, '.tag-state');
+      const box = resolve(t, tokenOf(state.get('background'), 'tag-state background'));
+      const words = contrast(resolve(t, tokenOf(state.get('color'), 'tag-state color')), box);
+      if (words < min) fails.push(`pastille d'état : texte ${words.toFixed(2)}`);
+      for (const tone of TAG_TONES) {
+        const { bg, fg } = toneTokens(styleCss, tone);
+        const r = contrast(resolve(t, fg), resolve(t, bg));
+        if (r < min) fails.push(`${tone} : ${fg} sur ${bg} ${r.toFixed(2)}`);
+        const dot = contrast(resolve(t, fg), box);
+        if (dot < 3) fails.push(`${tone} : rond ${fg} ${dot.toFixed(2)}`);
+      }
+      expect(fails).toEqual([]);
+    });
+  }
+  it('la lecture des règles voit ce qu’elle lit', () => {
+    const css = '.tag { --tag-bg: var(--a); --tag-fg: var(--b); }\n@media (x) { .tag { --tag-fg: #fff; } }\n.tag-good { --tag-bg: var(--c); --tag-fg: var(--d); }';
+    expect(toneTokens(css, 'neutral')).toEqual({ bg: '--a', fg: '--b' });
+    expect(toneTokens(css, 'good')).toEqual({ bg: '--c', fg: '--d' });
+    expect(() => toneTokens('.tag-bad { --tag-bg: var(--a); --tag-fg: #b8290d; }', 'bad')).toThrow(/pas un jeton/);
   });
 });

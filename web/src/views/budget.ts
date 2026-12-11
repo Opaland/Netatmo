@@ -121,7 +121,7 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
     budgetHtml = '<p class="hint">Fixez un budget annuel pour le chauffage et l\'eau chaude : l\'écart projeté s\'affichera ici et dans le mode simple.</p>';
   }
   return `<section class="card" id="money-card">
-    <div class="card-head"><h2>Budget et empreinte ${year} <small class="muted">chauffage + eau chaude</small></h2><span class="tag scope" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span></div>
+    <div class="card-head"><h2>Budget et empreinte ${year} <small class="muted">chauffage + eau chaude</small></h2><span class="tag" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span></div>
     ${budgetHtml}
     ${
       costAvailable()

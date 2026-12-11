@@ -72,8 +72,8 @@ export type SettingsSection = 'sources' | 'etat' | 'contrat' | 'foyer' | 'object
 /** « foyer » (written in the repository, every device) or « ce téléphone » (this device only). */
 export function scopeTag(kind: 'foyer' | 'appareil'): string {
   return kind === 'foyer'
-    ? '<span class="tag scope" title="Tout le foyer : enregistré dans le dépôt, valable sur tous les appareils">foyer</span>'
-    : '<span class="tag scope" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span>';
+    ? '<span class="tag" title="Tout le foyer : enregistré dans le dépôt, valable sur tous les appareils">foyer</span>'
+    : '<span class="tag" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span>';
 }
 
 export function renderSettings(view: HTMLElement, section: SettingsSection) {
@@ -96,7 +96,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
       : s?.ok
         ? `<span class="muted">dernier succès le ${when(s.ok)}</span>`
         : `<span class="muted">${on ? 'actif' : 'non configuré'}</span>`;
-    return `<li><span class="${failing ? 'ko-red' : on ? 'pill ok' : 'muted'}" aria-hidden="true">${failing ? '!' : on ? '✓' : '○'}</span> ${label} ${detail}${withExpiry ? expiry(s) : ''}${after}</li>`;
+    return `<li><span class="${failing ? 'ko-red' : on ? 'tag tag-good' : 'muted'}" aria-hidden="true">${failing ? '!' : on ? '✓' : '○'}</span> ${label} ${detail}${withExpiry ? expiry(s) : ''}${after}</li>`;
   };
   // #751: one line per group (its <summary>), the fields folded under it, so that the assistant
   // and the identifiers fit in the first screen; « Aller au champ » opens the group (renew.ts).
@@ -109,7 +109,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
       ${g.fields
         .map(
           (f) => `<label>${esc(f.label)} ${
-            configured ? (configured.has(f.name) ? '<span class="pill ok">✓ enregistré</span>' : '<span class="muted">non enregistré</span>') : ''
+            configured ? (configured.has(f.name) ? '<span class="tag tag-good">✓ enregistré</span>' : '<span class="muted">non enregistré</span>') : ''
           }
           <input name="${f.name}" ${noSaveAttrs(f.secret)} placeholder="${esc(
             f.placeholder ?? (configured?.has(f.name) ? 'laisser vide pour garder la valeur actuelle' : ''),
@@ -292,7 +292,7 @@ function contractSection() {
   const n = info.periods.length;
   const state =
     info.source === 'shared'
-      ? `<p><span class="badge">partagé</span> Ce contrat (${n} période${n > 1 ? 's' : ''}) s'applique sur tous les appareils.${
+      ? `<p><span class="tag tag-info">partagé</span> Ce contrat (${n} période${n > 1 ? 's' : ''}) s'applique sur tous les appareils.${
           info.differs ? ' Le contrat saisi sur cet appareil en diffère : il est ignoré (voir « Mon contrat » ci-dessus).' : ''
         }</p>`
       : info.shared
