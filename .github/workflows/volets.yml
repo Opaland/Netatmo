@@ -53,7 +53,7 @@ jobs:
             echo "::error::Secrets VOLETS_PRIVATE_KEY ou DATA_PASSPHRASE absents : voir docs/etudes/volets-wiser.md"
             exit 1
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
       - name: Données (branche choisie)
         env:
