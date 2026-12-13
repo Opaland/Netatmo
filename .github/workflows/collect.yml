@@ -51,6 +51,8 @@ jobs:
           fi
       - uses: actions/checkout@v5
         if: steps.check.outputs.configured == 'true'
+        with:
+          persist-credentials: false
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
       - name: Données (branche choisie)
         if: steps.check.outputs.configured == 'true'
@@ -187,6 +189,8 @@ jobs:
       - name: Commit des données chiffrées
         id: commit
         if: steps.check.outputs.configured == 'true'
+        env:
+          GIT_PUSH_TOKEN: ${{ github.token }} # #837: this step only pushes; the checkout keeps none
         run: |
           cd "$DATA_REPO"
           "$GITHUB_WORKSPACE/scripts/commit-data.sh" "data: collecte du $(date -u +%Y-%m-%d)" data/
@@ -195,6 +199,8 @@ jobs:
       # committed here: otherwise the next run would reuse a consumed token (invalid_grant).
       - name: Sauvegarde du jeton Netatmo renouvelé
         if: always() && steps.check.outputs.configured == 'true' && steps.commit.outcome != 'success'
+        env:
+          GIT_PUSH_TOKEN: ${{ github.token }} # #837: this step only pushes; the checkout keeps none
         run: |
           cd "$DATA_REPO"
           "$GITHUB_WORKSPACE/scripts/commit-data.sh" "data: jeton Netatmo renouvelé ($(date -u +%Y-%m-%d))" data/netatmo-token.enc.json

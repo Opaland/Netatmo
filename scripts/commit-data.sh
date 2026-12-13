@@ -11,6 +11,8 @@
 # Run from $DATA_REPO (scripts/donnees.sh ouvrir): the checkout itself while the data lives on
 # main, a worktree of the data branch otherwise (#23), which then exports DATA_BRANCH.
 set -euo pipefail
+# shellcheck source=scripts/git-jeton.sh
+. "$(dirname "${BASH_SOURCE[0]}")/git-jeton.sh"  # #837: the token for the push only
 
 msg=$1
 shift
@@ -36,14 +38,14 @@ elif [ -z "$(git rev-list "origin/$branch..HEAD" 2>/dev/null)" ]; then
 fi
 
 for attempt in $(seq 1 "$attempts"); do
-  if git push -q origin "HEAD:$branch"; then
+  if avec_jeton git push -q origin "HEAD:$branch"; then
     echo "Données envoyées sur $branch."
     exit 0
   fi
   [ "$attempt" -lt "$attempts" ] || break
   echo "::warning::Envoi refusé ($attempt/$attempts) : $branch a bougé pendant la collecte, intégration puis nouvel essai"
   sleep $((attempt * pause))
-  git fetch -q origin "$branch"
+  avec_jeton git fetch -q origin "$branch"
   if ! git rebase -q --autostash "origin/$branch"; then
     git rebase --abort
     if ! git merge -q --no-edit "origin/$branch"; then
