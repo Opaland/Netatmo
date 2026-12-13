@@ -2,7 +2,7 @@
 // entry: how it is drawn, from the v1.5 cards moved there (architecture-cible.md § 3), and the
 // event handlers that apply while it is shown. main.ts draws the shell (header, tab bar, back
 // arrow) and dispatches the events to the entry of the page shown only.
-import { activeRooms, ds, householdStatus, rawDataset, state } from './app';
+import { COMFORT_THRESHOLDS, activeRooms, ds, householdStatus, rawDataset, state } from './app';
 import { alert, list, pendingText, seg as segment, statusLine, switchField, waiting } from './components';
 import type { Handlers } from './events';
 import { dayShort, fmt1, localDay } from './glossary';
@@ -431,7 +431,6 @@ function renderParametres(view: HTMLElement) {
 
 const demoBanner = () => (ds!.source === 'demo' ? alert('info', 'Démo', 'Explorez librement : les réglages restent sur cet appareil et rien n’est envoyé à GitHub.') : '');
 
-const THRESHOLDS = [17, 17.5, 18, 18.5, 19, 19.5, 20, 20.5, 21];
 const scopeTag = settings.scopeTag;
 
 function renderSettingsPage(view: HTMLElement, route: Route) {
@@ -476,7 +475,7 @@ function renderSettingsPage(view: HTMLElement, route: Route) {
       view.innerHTML = html`${head}<div id="money-zone"></div>
         <section class="card"><div class="card-head"><h2>Seuil de confort</h2>${scopeTag('appareil')}</div>
           <p class="hint muted">Une heure (ou un jour en moyenne) sous ce seuil compte comme froide, dans Pièces et Air et confort.</p>
-          <label class="select">Seuil <select data-threshold>${THRESHOLDS.map((t) => `<option value="${t}" ${t === state.comfortThreshold ? 'selected' : ''}>${fmt1(t)} °C</option>`).join('')}</select></label>
+          <label class="select">Seuil <select data-threshold>${COMFORT_THRESHOLDS.map((t) => `<option value="${t}" ${t === state.comfortThreshold ? 'selected' : ''}>${fmt1(t)} °C</option>`).join('')}</select></label>
         </section>
         <div id="goals-cold"></div>`;
       void lazyCard(() => import('./views/budget'), (m) => m.fillGoals(), { zone: 'money-zone', what: 'Budget et CO₂' });

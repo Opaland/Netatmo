@@ -5,7 +5,7 @@
 // replace the notes; the evenings with neither are left out of the comparison.
 import { addDays, minusYears } from '../aggregate';
 import { ds } from '../app';
-import { cssVar, scatterChart } from '../charts';
+import { cssVar, scatterChart, replaceHtml } from '../charts';
 import { loadHourly, loadVolets } from '../data';
 import { unavailable } from '../offline';
 import {
@@ -24,7 +24,6 @@ import {
   saveNotes,
   summarize,
 } from '../shutters';
-import { html } from '../trusted';
 import { activeRooms, downloadBlob, esc, fmt1 as num1, fmtKwh, lastDay, longDate, table } from '../ui';
 import { onCard } from '../events';
 import { switchField, waiting } from '../components';
@@ -116,7 +115,7 @@ onCard({
 function draw(zone: HTMLElement) {
   const t = today();
   const recent = notes.slice(-8).reverse();
-  zone.innerHTML = html`<section class="card" id="shutters-card">
+  replaceHtml(zone, `<section class="card" id="shutters-card">
     <div class="card-head"><h2>Volets fermés le soir <small class="muted">journal de cet appareil</small></h2></div>
     ${switchField(`Volets fermés ce soir (${longDate(t)})`, notes.includes(t), { 'data-shutters': 'tonight' })}
     <div class="controls" style="align-items:center;margin:var(--space-1) 0">
@@ -140,7 +139,7 @@ function draw(zone: HTMLElement) {
     ${msg ? `<p class="hint" role="status">${esc(msg)}</p>` : ''}
     ${autoSection()}
     <div id="shutters-result" aria-live="polite"></div>
-  </section>`;
+  </section>`);
   msg = '';
   void drawComparison();
 }
@@ -148,19 +147,19 @@ function draw(zone: HTMLElement) {
 async function drawComparison() {
   const out = document.getElementById('shutters-result');
   if (!out || !ds) return;
-  if (!ds.weather) return void (out.innerHTML = html('<p class="hint muted">La comparaison demande la météo (prochaine collecte).</p>'));
+  if (!ds.weather) return replaceHtml(out, '<p class="hint muted">La comparaison demande la météo (prochaine collecte).</p>');
   if (!(ds.meta.hourly_years ?? []).length) {
-    out.innerHTML = html('<p class="hint muted">La comparaison demande les données horaires (prochaine collecte complète).</p>');
+    replaceHtml(out, '<p class="hint muted">La comparaison demande les données horaires (prochaine collecte complète).</p>');
     return;
   }
-  out.innerHTML = html(waiting('des données horaires'));
+  replaceHtml(out, waiting('des données horaires'));
   const d = ds;
   const weather = ds.weather;
   let hourly;
   try {
     hourly = await loadHourly(d, addDays(minusYears(lastDay()), 1)); // #251: the 12 months compared below
   } catch {
-    if (ds === d) out.innerHTML = html(`<p class="hint muted">${esc(unavailable('Données horaires'))}</p>`);
+    if (ds === d) replaceHtml(out, `<p class="hint muted">${esc(unavailable('Données horaires'))}</p>`);
     return;
   }
   if (ds !== d) return; // #247: locked or another dataset since: the hourly data belong to the old one
@@ -172,14 +171,14 @@ async function drawComparison() {
   if (!document.body.contains(out)) return;
   if (!cmp) {
     const n = all.filter((x) => x.closed && x.t < 15).length;
-    out.innerHTML = html(
+    replaceHtml(out, 
       ev.auto
         ? `<p class="hint muted">Comparaison avec / sans volets fermés dès ${MIN_CLOSED} soirs fermés et ${MIN_OPEN} autres en période de chauffe, relevés ou notés, avec données horaires (${n} soirs fermés pour l'instant).</p>`
         : `<p class="hint muted">Comparaison avec / sans volets fermés dès ${MIN_CLOSED} soirs notés en période de chauffe avec données horaires (${n} pour l'instant) ; comptez environ 4 semaines en alternant les soirs.</p>`,
     );
     return;
   }
-  out.innerHTML = html(result(cmp, ev.auto > 0));
+  replaceHtml(out, result(cmp, ev.auto > 0));
   const el = document.getElementById('shutters-chart');
   if (!el) return;
   const xs = [...cmp.open, ...cmp.closed].map((n) => n.t);
