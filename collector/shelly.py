@@ -17,7 +17,9 @@ S-1.30 (#279): clamp meters. Shelly EM Gen3 / Pro EM keep their energy in `em1da
 (Wh), the Pro 3EM in `emdata:N.total_act` (the returned energy `*_ret_*` is ignored). A device with
 several measuring channels gives ONE SERIES PER CHANNEL ("p2c0", "p2c1", named « Device · canal N »)
 instead of their sum, which would mean nothing (water heater + main supply). A one-channel device
-keeps its key pN, so existing plugs keep their history.
+keeps its key pN, so existing plugs keep their history. #838: a channel's key comes from the
+channel itself (kept in "plugs", else its number: em1data:2 → p2c2), never from its rank among the
+channels that answered: a channel missing one night is simply not read, and the others keep theirs.
 
 Document `shelly.enc.json` (plugs are keyed p0, p1…; the Shelly device id, derived from its MAC
 address, is never stored: only a salted hash in "plug_keys", collector/storage.py KeyMap. The "id"
@@ -120,6 +122,35 @@ def channels(status: dict) -> tuple[dict[str, float], bool]:
 def _channel_order(name: str) -> tuple[str, int]:
     kind, _, n = name.partition(":")
     return kind, int(n) if n.isdigit() else 0
+
+
+def channel_keys(plugs: dict, key: str) -> dict[str, str]:
+    """{channel: series key} of the channels of device `key` already archived (#838)."""
+    return {
+        str(p["channel"]): k
+        for k, p in plugs.items()
+        if isinstance(p, dict) and p.get("parent") == key and isinstance(p.get("channel"), str)
+    }
+
+
+def channel_key(known: dict[str, str], key: str, channel: str) -> str:
+    """Series key of `channel` of device `key`, stable from night to night (#838). A channel
+    already archived keeps its key: the series written by rank before #838 (every channel
+    answering, so rank = number) are read as they are. A new channel takes `{key}c{N}` from its own
+    number (em1data:2 → c2), never from its rank among the channels that answered that night, so
+    a missing channel can no longer shift the others; if that key is held by another channel, the
+    first free number."""
+    if channel in known:
+        return known[channel]
+    taken = set(known.values())
+    _kind, _, n = channel.partition(":")
+    first = int(n) if n.isdigit() else 0
+    ckey = f"{key}c{first}"
+    i = 0
+    while ckey in taken:
+        ckey = f"{key}c{i}"
+        i += 1
+    return ckey
 
 
 def reading(status: dict) -> tuple[float | None, bool]:
@@ -302,8 +333,11 @@ def collect(
                 "gen": str(st.get("gen") or meta.get("gen") or "")[:8],
                 "usable": bool(found),
             }
-            if len(found) > 1:
-                plug["channels"] = len(found)
+            known = channel_keys(doc.get("plugs", {}), key)
+            # #838: a device seen with several channels stays multi-channel on a night when only one answers.
+            multi = len(found) > 1 or bool(known)
+            if multi:
+                plug["channels"] = len(set(known) | set(found))
             store.put(DOC, "plugs", key, None, {**(doc.get("plugs", {}).get(key) or {}), **plug})
             counts["plugs"] += 1
             if not found:
@@ -313,12 +347,13 @@ def collect(
                 counts["offline"] += 1
                 continue
             ts = device_time(status) or time.time()
-            if len(found) == 1:
+            if not multi:
                 add_reading(store, key, ts, next(iter(found.values())), tz)
             else:
                 counts["channels"] += len(found)
-                for i, (channel, wh) in enumerate(found.items()):
-                    ckey = f"{key}c{i}"
+                for channel, wh in found.items():
+                    ckey = channel_key(known, key, channel)
+                    known[channel] = ckey
                     store.put(
                         DOC,
                         "plugs",
@@ -327,7 +362,7 @@ def collect(
                         {
                             "parent": key,
                             "channel": channel,
-                            "name": f"{plug['name'][:48]} · canal {i + 1}",
+                            "name": f"{plug['name'][:48]} · canal {int(ckey[len(key) + 1 :]) + 1}",
                             "model": plug["model"],
                             "gen": plug["gen"],
                             "usable": True,

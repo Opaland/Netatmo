@@ -340,6 +340,9 @@ def _linky(s: Settings, store: Store, tz: str, sources: Sources) -> None:
     except (LinkyError, httpx.HTTPError, FormatError, CallCapReached) as err:
         sources.error("linky", err)
         _warn(redact.safe_message(err))
+    except Exception as err:  # noqa: BLE001 - #838: never lose the night (the type only, never the message)
+        sources.failed("linky", f"erreur {type(err).__name__}")
+        _warn(f"Linky non relevé (erreur {type(err).__name__})")
     issued, expires = token_dates(s.enedis_token)
     sources.expiry("linky", expires, issued, LINKY_CONSENT_DAYS)
     if sources.state["linky"].get("auth_expired") or "linky" in METER.capped:
@@ -358,6 +361,9 @@ def _linky(s: Settings, store: Store, tz: str, sources: Sources) -> None:
         # Usually no consent for the load curve: the daily totals are unaffected.
         sources.failed("linky-30min", redact.safe_message(err), err=err)
         _warn(f"{redact.safe_message(err)} — la consommation quotidienne Linky n'est pas affectée")
+    except Exception as err:  # noqa: BLE001 - #838: never lose the night (the type only, never the message)
+        sources.failed("linky-30min", f"erreur {type(err).__name__}")
+        _warn(f"Courbe Linky non relevée (erreur {type(err).__name__})")
 
 
 def _linky_index(s: Settings, store: Store, tz: str, first: str) -> None:
@@ -369,6 +375,8 @@ def _linky_index(s: Settings, store: Store, tz: str, first: str) -> None:
         print(f"Linky : {n} index par cadran")
     except (LinkyError, httpx.HTTPError, FormatError, CallCapReached) as err:
         _warn(f"Index Linky par cadran non relevés : {redact.safe_message(err)}")
+    except Exception as err:  # noqa: BLE001 - #838: never lose the night (the type only, never the message)
+        _warn(f"Index Linky par cadran non relevés (erreur {type(err).__name__})")
 
 
 def _solar(store: Store, sources: Sources) -> None:
@@ -401,6 +409,9 @@ def _shelly(s: Settings, store: Store, tz: str, sources: Sources) -> None:
     except (ShellyError, FormatError, CallCapReached) as err:
         sources.error("shelly", err)
         _warn(redact.safe_message(err))
+    except Exception as err:  # noqa: BLE001 - #838: never lose the night (the type only, never the message)
+        sources.failed("shelly", f"erreur {type(err).__name__}")
+        _warn(f"Prises Shelly non lues (erreur {type(err).__name__})")
 
 
 def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
