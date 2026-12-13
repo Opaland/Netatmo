@@ -4,7 +4,7 @@
 // Surfaces and markers stay on this device, encrypted with the data key (local-store.ts).
 import { type DayRecord, addDays, bucketKey, bucketKeys, bucketLabel, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded, state } from '../app';
-import { barChart, chartOf, cssVar, scatterChart } from '../charts';
+import { barChart, chartOf, cssVar, disposeAll, replaceHtml, scatterChart } from '../charts';
 import { loadNote, saveNote } from '../local-store';
 import { BEDROOMS_ID, displaySurfaces } from '../household';
 import { html } from '../trusted';
@@ -64,8 +64,11 @@ function draw(keepGrid = false) {
   const el = document.getElementById('works-zone') ?? document.getElementById('works-card');
   if (!el || !ds) return;
   const grid = keepGrid ? el.querySelector('#works-surfaces > .works-surfaces') : null;
-  if (grid) patchAround(el, card(), grid);
-  else el.outerHTML = html(card());
+  // #840: the two charts of the card are drawn again on new elements: the old ones are disposed
+  if (grid) {
+    disposeAll(el);
+    patchAround(el, card(), grid);
+  } else replaceHtml(el, card(), true);
   drawCharts();
 }
 

@@ -9,7 +9,7 @@
 import { bucketLabel } from '../aggregate';
 import { datasetDoc, ds } from '../app';
 import { type Appliances, appliances, plugsFrom } from '../breakdown';
-import { barChart, cssVar } from '../charts';
+import { barChart, cssVar, replaceHtml } from '../charts';
 import { countedNote, list } from '../components';
 import { applianceNoteHtml } from '../appliance-note';
 import { type Dataset, loadApplianceNote, loadMeross } from '../data';
@@ -81,7 +81,7 @@ export function renderAppliances(zone: HTMLElement, r: HomeRange) {
           ? 'Prises Meross indisponibles : le fichier n’a pas pu être lu.'
           : 'Prises Meross : disponibles au prochain accès réseau.'
         : 'Aucune prise Meross dans les données : cette page additionne les appareils branchés sur des prises Meross, une fois relevés par la collecte.';
-    zone.innerHTML = html(`<section class="card" id="appl-card" aria-labelledby="appl-title">${head}<p class="hint muted">${esc(why)}</p></section>${noteZone()}`);
+    replaceHtml(zone, `<section class="card" id="appl-card" aria-labelledby="appl-title">${head}<p class="hint muted">${esc(why)}</p></section>${noteZone()}`);
     mountNote();
     return;
   }
@@ -97,7 +97,7 @@ export function renderAppliances(zone: HTMLElement, r: HomeRange) {
       f.incomplete ? ` : total <strong>${INCOMPLETE}</strong>, ${esc(missingLine(f))} (non comptés, ni à zéro ni estimés).` : ', tous les jours de la période relevés.'
     }</p>`
     : '<p class="hint muted" id="appl-total">Aucun jour relevé par les prises Meross sur la période : choisissez une période plus longue.</p>';
-  zone.innerHTML = html(`<section class="card" id="appl-card" aria-labelledby="appl-title">${head}${total}
+  replaceHtml(zone, `<section class="card" id="appl-card" aria-labelledby="appl-title">${head}${total}
     ${cov ? partsList(a) : ''}
     ${cov ? `<div class="chart" id="appl-chart" role="img" aria-label="Électroménager par ${gran(r) === 'day' ? 'jour' : 'mois'}, jours sans relevé laissés vides"></div>` : ''}
     ${cov ? tableToggle(partsTable(a, price)) : ''}

@@ -5,9 +5,10 @@ import type { Category, Granularity } from './aggregate';
 import { NO_PRICES, type Prices } from './analysis';
 import type { Dataset } from './data';
 import { bedroomIds, householdView, translateRooms } from './household';
-import { sameContract, validContract } from './contract';
+import { KVAS, sameContract, validContract } from './contract';
 import type { ContractPeriod } from './offers';
-import { DEFAULT_LOCK_MINUTES } from './session';
+import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES } from './session';
+import { validGoals } from './goal';
 import { lsKey } from './scope';
 import { DatasetDoc, DatasetHooks } from './loader';
 import { track } from './ready';
@@ -130,18 +131,113 @@ export const DEFAULT: State = {
   chart: CHART_DEFAULT,
 };
 
+/** S-11.3: the cold thresholds offered (°C), in « Air et confort » and in ⚙ Affichage. */
+export const COMFORT_THRESHOLDS = [17, 17.5, 18, 18.5, 19, 19.5, 20, 20.5, 21];
+
+/**
+ * #840: how each field of the state is read back from this device. A field that is not what it
+ * should be (another type, out of its bounds, an unknown value) takes its default: a preference
+ * edited by hand, written by another version or damaged left the app on « Chargement » forever
+ * (`compareYears: "x"` made initDefaults throw). `undefined`: the default. Typed over every key of
+ * State, so a new field cannot be added without saying how it is read.
+ */
+type Reader<T> = (v: unknown) => T | undefined;
+/** One of the keys of `values` (a record, so that the compiler checks the list is complete). */
+const oneOf =
+  <T extends string>(values: Record<T, true>): Reader<T> =>
+  (v) =>
+    typeof v === 'string' && Object.hasOwn(values, v) ? (v as T) : undefined;
+const PERIODS = { month: true, season: true, '12m': true, year: true } as const;
+const bool: Reader<boolean> = (v) => (typeof v === 'boolean' ? v : undefined);
+const text =
+  (max: number): Reader<string> =>
+  (v) =>
+    typeof v === 'string' && v.length <= max ? v : undefined;
+const ID = /^[\w.:-]{1,64}$/; // a room or module id (goal.ts, lower.ts)
+const idOrNull: Reader<string | null> = (v) => (v === null || (typeof v === 'string' && ID.test(v)) ? v : undefined);
+const isYear = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1900 && (v as number) <= 2200;
+const yearOrNull: Reader<number | null> = (v) => (v === null || isYear(v) ? v : undefined);
+const years: Reader<number[]> = (v) => (Array.isArray(v) ? [...new Set(v.filter(isYear))].slice(0, 50) : undefined);
+const ids: Reader<string[]> = (v) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && ID.test(x)))].slice(0, 200) : undefined);
+const price = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000 ? v : null);
+const READERS: { [K in keyof State]: Reader<State[K]> } = {
+  view: text(200), // a page address (router.ts reads it, an unknown one opens Accueil)
+  cat: oneOf<CatFilter>({ all: true, heating: true, water_heater: true, ignore: true }),
+  rooms: (v) => (v === null ? null : ids(v)),
+  period: text(20), // historyPeriod() fits it to the years of the dataset
+  home: oneOf(PERIODS),
+  meter: oneOf(PERIODS),
+  pieces: oneOf(PERIODS),
+  piecesShow: oneOf({ list: true, plan: true }),
+  gran: oneOf<Granularity>({ day: true, week: true, month: true, year: true }),
+  split: oneOf({ category: true, room: true }),
+  compareYears: years,
+  compareMode: oneOf({ monthly: true, cumul: true, season: true }),
+  compareSeasons: (v) => (v === null ? null : years(v)),
+  roomsYear: yearOrNull,
+  focusRoom: idOrNull,
+  prices: (v) => {
+    const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+    return { base: price(o.base), t1: price(o.t1), t2: price(o.t2), sub: price(o.sub) };
+  },
+  priceMode: oneOf({ trve: true, manual: true }),
+  kva: (v) => (KVAS.includes(v as number) ? (v as number) : undefined),
+  contracts: (v) => (Array.isArray(v) ? (validContract(v) ?? undefined) : undefined),
+  contractLocalEdit: bool,
+  climate: bool,
+  sigEnergy: oneOf({ wood: true, elec: true }),
+  analyseYear: yearOrNull,
+  tempRoom: idOrNull,
+  reportYear: yearOrNull,
+  stationMetric: oneOf({ temp: true, hum: true, co2: true }),
+  simKva: (v) => (v === null || KVAS.includes(v as number) ? (v as number | null) : undefined),
+  simple: bool,
+  showTables: bool,
+  lockAfter: (v) => (LOCK_CHOICES.includes(v as (typeof LOCK_CHOICES)[number]) ? (v as number) : undefined), // #840: never « abc » or -5 minutes
+  pinnedRoom: idOrNull,
+  comfortThreshold: (v) => (COMFORT_THRESHOLDS.includes(v as number) ? (v as number) : undefined),
+  roomModuleMap: (v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const out: Record<string, string> = {};
+    for (const [k, m] of Object.entries(v as Record<string, unknown>)) {
+      // '' = deliberately not linked (S-3.8)
+      if (ID.test(k) && typeof m === 'string' && (m === '' || ID.test(m))) Object.defineProperty(out, k, { value: m, enumerable: true, writable: true, configurable: true });
+    }
+    return out;
+  },
+  moduleMatchNo: (v) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length <= 200))].slice(0, 500) : undefined),
+  roomGoals: (v) => validGoals(v),
+  groupBedrooms: bool,
+  theme: oneOf<Theme>({ system: true, light: true, dark: true }),
+  chart: (v) => chartPrefs(v),
+};
+
+/**
+ * #840: the state as read back from this device (any JSON value, whatever its shape): every
+ * field of State, each of its type and in its bounds, the defaults for the rest. What older
+ * versions saved is migrated first (v1.0 single price, v1.4 `household`, v1.5 view names).
+ */
+export function parseState(raw: unknown): State {
+  const saved: Record<string, unknown> = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>) } : {};
+  // v1.0 stored a single price per kWh
+  if (typeof saved.price === 'number' && !saved.prices) saved.prices = { ...NO_PRICES, base: saved.price };
+  // v1.6 (#308): the five v1.5 views became pages of the new navigation
+  if (typeof saved.view === 'string' && Object.hasOwn(LEGACY_VIEWS, saved.view)) saved.view = LEGACY_VIEWS[saved.view];
+  // v1.4 persisted the household view as `household: true` by default: dropped (not a field
+  // of State, like `price`), the view is opt-in
+  const out: Record<string, unknown> = { ...DEFAULT };
+  for (const k of Object.keys(READERS) as (keyof State)[]) {
+    // a field absent is read as undefined: the default (`prices` and `chart`, objects, are rebuilt)
+    const v = READERS[k](Object.hasOwn(saved, k) ? saved[k] : undefined);
+    if (v !== undefined) out[k] = v;
+  }
+  return out as unknown as State;
+}
+
 const LS_KEY = lsKey('state');
 export function loadState(): State {
   try {
-    const saved = JSON.parse(localStorage.getItem(LS_KEY) ?? '{}');
-    // v1.0 stored a single price per kWh
-    if (typeof saved.price === 'number' && !saved.prices) saved.prices = { ...NO_PRICES, base: saved.price };
-    delete saved.price;
-    // v1.4 persisted the household view as `household: true` by default: dropped, the view is opt-in
-    delete saved.household;
-    // v1.6 (#308): the five v1.5 views became pages of the new navigation
-    if (typeof saved.view === 'string' && LEGACY_VIEWS[saved.view]) saved.view = LEGACY_VIEWS[saved.view];
-    return { ...DEFAULT, ...saved, prices: { ...NO_PRICES, ...(saved.prices ?? {}) }, chart: chartPrefs(saved.chart) };
+    return parseState(JSON.parse(localStorage.getItem(LS_KEY) ?? '{}'));
   } catch {
     return { ...DEFAULT };
   }

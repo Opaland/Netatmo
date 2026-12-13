@@ -109,9 +109,39 @@ def _client() -> httpx.Client:
     return httpx.Client(timeout=60.0, headers={"User-Agent": USER_AGENT})
 
 
-def _readings(obj: object) -> list[tuple[str, float]]:
-    """Find (day, value) pairs anywhere in the response (its format changed in 2026)."""
-    return [(stamp[:10], value) for stamp, value, _step in _points(obj)]
+_ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def iso_day(stamp: str) -> str | None:
+    """The day "YYYY-MM-DD" a timestamp starts with, None when it is not a real ISO date (#838):
+    "2026/12/01" archived as a key would stop every later collection (`date.fromisoformat`)."""
+    day = stamp[:10]
+    if not _ISO_DAY.fullmatch(day):
+        return None
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        return None
+    return day
+
+
+def _readings(obj: object, endpoint: str) -> list[tuple[str, float]]:
+    """Find (day, value) pairs anywhere in the response (its format changed in 2026). A reading
+    whose date is not ISO is left out and counted in the log (the count only, #838); readings
+    present but none with a readable date is a format change."""
+    rows: list[tuple[str, float]] = []
+    rejected = 0
+    for stamp, value, _step in _points(obj):
+        day = iso_day(stamp)
+        if day is None:
+            rejected += 1
+        else:
+            rows.append((day, value))
+    if rejected:
+        log.warning("Linky : %d mesures à la date illisible ignorées (%s)", rejected, endpoint)
+        if not rows:
+            raise FormatError("Linky (Conso API)", endpoint, "date", f"illisible ({rejected} mesures)")
+    return rows
 
 
 def _units(obj: object) -> set[str]:
@@ -193,8 +223,9 @@ def collect(
     today = datetime.now(ZoneInfo(tz)).date()
     # Enedis keeps about 3 years; refresh the last 10 days, fetch the rest once.
     start = max(date.fromisoformat(first_day), today - timedelta(days=3 * 365))
-    if have:
-        start = max(start, date.fromisoformat(max(have)) - timedelta(days=10))
+    days = [d for d in have if iso_day(d) == d]  # #838: a key archived before the check never stops a night
+    if days:
+        start = max(start, date.fromisoformat(max(days)) - timedelta(days=10))
     rows: list[tuple[str, float]] = []
     bodies: list[object] = []
     chunk_start = start
@@ -211,7 +242,7 @@ def collect(
         raise_for_status(resp, LinkyError, endpoint_of(API))
         body = _json(resp, "consommation_quotidienne")
         bodies.append(body)
-        found = _readings(body)
+        found = _readings(body, "consommation_quotidienne")
         _check_found(body, len(found), "consommation_quotidienne")
         if not found:
             log.info("Linky : aucune mesure sur %s → %s", chunk_start, chunk_end)
@@ -242,8 +273,8 @@ def _collect_pmax(store: Store, api: _Paced, prm: str, start: date, today: date,
             return
         body = _json(resp, "puissance_conso_max_quotidienne")
         bodies.append(body)
-        found = _readings(body)
         try:
+            found = _readings(body, "puissance_conso_max_quotidienne")
             _check_found(body, len(found), "puissance_conso_max_quotidienne")
         except FormatError as err:  # best effort: the daily totals are already fetched
             log.warning("%s", err)
@@ -271,7 +302,7 @@ def peak_times(body: object, tz: str) -> dict[str, str]:
     zone = ZoneInfo(tz)
     out: dict[str, str] = {}
     for stamp, _v, _step in _points(body):
-        if len(stamp) <= 10 or ("T" not in stamp and " " not in stamp):
+        if len(stamp) <= 10 or ("T" not in stamp and " " not in stamp) or iso_day(stamp) is None:
             continue
         try:
             at = datetime.fromisoformat(stamp.replace("Z", "+00:00").replace(" ", "T", 1))
@@ -380,7 +411,9 @@ def _points(obj: object, step: str | None = None) -> list[tuple[str, float, str 
         vk = next((k for k in VALUE_KEYS if k in obj), None)
         if dk and vk is not None:
             with contextlib.suppress(TypeError, ValueError):
-                out.append((obj[dk], float(obj[vk]), step))
+                value = float(obj[vk])
+                if math.isfinite(value):  # #838: "NaN" / "Infinity" would make the archive unreadable
+                    out.append((obj[dk], value, step))
         for v in obj.values():
             out += _points(v, step)
     elif isinstance(obj, list):
