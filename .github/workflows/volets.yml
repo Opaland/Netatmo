@@ -54,6 +54,8 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
       - name: Données (branche choisie)
         env:
@@ -78,6 +80,7 @@ jobs:
       - name: Commit des données chiffrées
         env:
           VOLETS_JOUR: ${{ inputs.jour }}
+          GIT_PUSH_TOKEN: ${{ github.token }} # #837: this step only pushes; the checkout keeps none
         run: |
           cd "$DATA_REPO"
           "$GITHUB_WORKSPACE/scripts/commit-data.sh" "data: volets du $VOLETS_JOUR" data/volets.enc.json

@@ -46,6 +46,8 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
       - name: Données (branche choisie)
         env:
@@ -75,6 +77,7 @@ jobs:
       - name: Commit
         env:
           DERIVATION: ${{ inputs.derivation }}
+          GIT_PUSH_TOKEN: ${{ github.token }} # #837: this step only pushes; the checkout keeps none
         run: |
           cd "$DATA_REPO"
           git config user.name "github-actions[bot]"
@@ -82,7 +85,8 @@ jobs:
           git add data/
           git commit -m "data: rechiffrement (dérivation : $DERIVATION)"
           # #23: never forced, to the branch the data was read from (DATA_BRANCH, else this run's).
-          git push origin "HEAD:${DATA_BRANCH:-$GITHUB_REF_NAME}"
+          . "$GITHUB_WORKSPACE/scripts/git-jeton.sh"  # #837: the token for this push only
+          avec_jeton git push origin "HEAD:${DATA_BRANCH:-$GITHUB_REF_NAME}"
       - name: Étape suivante
         env:
           NEW_DATA_PASSPHRASE: ${{ secrets.NEW_DATA_PASSPHRASE }}
