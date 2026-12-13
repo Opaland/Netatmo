@@ -102,7 +102,9 @@ try {
     // the room out of reach is said in the verdict that leaves it out, with what to do (#346,
     // #311), in the very phrase that says the scope of its figures (#383)
     const warn = (await page.locator('.verdict .verdict-warn').allInnerTexts()).join(' ');
-    check(/^⚠ hors Chambre enfant, hors ligne depuis le 5 nov\. \(que faire \?\)$/.test(warn.trim()), `${name} : « hors ligne » absent du verdict (« ${warn} »)`);
+    check(/^hors Chambre enfant, hors ligne depuis le 5 nov\. \(que faire \?\)$/.test(warn.trim()), `${name} : « hors ligne » absent du verdict (« ${warn} »)`);
+    // #733: its mark is the warning icon of the sprite, before the words
+    check((await page.locator('.verdict .verdict-warn > svg.icon:first-child use[href="#i-warning"]').count()) === 1, `${name} : la pièce hors ligne du verdict sans son icône d'alerte`);
     check(!/Cuisine/.test(warn), `${name} : la Cuisine, arrêtée volontairement, signalée hors ligne (« ${warn} »)`);
     // #383: the figures of the verdict add up, over one scope said in the sentence
     {
@@ -111,7 +113,7 @@ try {
       const said = (await page.locator('.verdict .verdict-sub').first().innerText()).replace(/\s+/g, ' ');
       // #433: the demo's stove: the verdict counts the heating electricity + wood, and says so
       const h = title === "Comme d'habitude" ? ['', '0', 'plus'] : /^([\d\s  ]+)\s€ de (moins|plus) que d'habitude$/.exec(title);
-      const s = /^([\d\s  ]+)\s€ d’électricité \+ bois \(([\d\s  ]+)\skWh\) ⚠ hors Chambre enfant, hors ligne depuis le 5 nov\. \(que faire \?\), en novembre \(au 8\), pour ([\d\s  ]+)\s€ attendus .*?\(([−+]?[\d\s  ]+)\s%\)/.exec(said);
+      const s = /^([\d\s  ]+)\s€ d’électricité \+ bois \(([\d\s  ]+)\skWh\)\s+hors Chambre enfant, hors ligne depuis le 5 nov\. \(que faire \?\), en novembre \(au 8\), pour ([\d\s  ]+)\s€ attendus .*?\(([−+]?[\d\s  ]+)\s%\)/.exec(said);
       check(h && s, `${name} : verdict illisible (« ${title} » / « ${said.slice(0, 200)} »)`);
       if (h && s) {
         const gap = num(h[1]) * (h[2] === 'moins' ? -1 : 1);

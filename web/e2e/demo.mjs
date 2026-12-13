@@ -26,6 +26,7 @@ import { chromium, devices, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
 import { axeAudit, axeKept, knownFailures } from './lib.mjs';
 import { paintedTags, tagSizeFaults } from './etiquettes.mjs';
+import { iconFaults, paintedIcons } from './icones.mjs';
 
 const PORT = Number(process.env.E2E_PORT ?? 4179);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
@@ -814,6 +815,39 @@ try {
     check(count >= 20 && measured.every((m) => m.tags.length), `étiquettes : ${count} mesurées, un écran sans étiquette (${measured.map((m) => `${m.where} ${m.tags.length}`).join(', ')})`);
     const bad = tagSizeFaults(measured);
     check(!bad.length, `étiquettes : ${bad.slice(0, 6).join(' ; ')}`);
+    await ctx.close();
+  }
+
+  // #733: one set of icons, the sprite of src/icons.ts: every icon of nine screens (folds open) is
+  // drawn from the sprite, painted, hidden from assistive tech and labelled by text next to it; the
+  // icons the old emoji and glyphs stood for are there; no emoji nor icon glyph is left in the text.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`icônes: ${e.message}`));
+    await openDemo(page);
+    const measured = [];
+    const glyphs = [];
+    for (const view of ['accueil', 'pieces', 'historique', 'compteur', 'outils', 'confort', 'etat', 'parametres-sources', 'parametres-contrat']) {
+      progress(`icônes : ${view}`);
+      await go(page, view);
+      await page.evaluate(() => document.querySelectorAll('#view details:not([open])').forEach((d) => (d.open = true)));
+      await nextFrame(page);
+      await ready(page);
+      measured.push({ where: view, icons: await paintedIcons(page) });
+      const text = await page.evaluate(() => document.body.innerText);
+      for (const m of text.matchAll(/\p{Emoji_Presentation}|\uFE0F|[⚙⚠✓✔✕✖▲▼▸▾○☀⇄⌁]/gu)) glyphs.push(`${view} : « ${m[0]} »`);
+    }
+    const names = new Set(measured.flatMap((m) => m.icons.map((i) => i.name)));
+    // (the vote of the analysis, thumb-up / thumb-down, needs a month's analysis: not in the demo)
+    for (const want of ['settings', 'battery', 'power', 'check', 'warning', 'info', 'bang'])
+      check(names.has(want), `icônes : « ${want} » peinte nulle part (${[...names].join(', ')})`);
+    check(names.has('up') || names.has('down'), `icônes : aucune flèche de comparaison peinte (${[...names].join(', ')})`);
+    const content = measured.flatMap((m) => m.icons.filter((i) => !/^(accueil|pieces|historique|compteur|outils|settings|back|piece|aide)$/.test(i.name)));
+    check(content.length >= 20, `icônes : ${content.length} icône(s) de contenu peintes sur neuf écrans, 20 au moins attendues`);
+    const bad = iconFaults(measured);
+    check(!bad.length, `icônes : ${bad.slice(0, 6).join(' ; ')}${bad.length > 6 ? ` (+${bad.length - 6})` : ''}`);
+    check(!glyphs.length, `icônes : émoji ou glyphe dans le texte, ${glyphs.slice(0, 6).join(' ; ')}`);
     await ctx.close();
   }
 

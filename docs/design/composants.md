@@ -57,7 +57,7 @@ doivent déjà être sûrs. Couleur : un nom de jeton (`'--usage-heating'`) ou u
 | Composant | Fonction | Notes d'accessibilité |
 |---|---|---|
 | Carte | `card({ title, sub, tag, variant: 'sim' \| 'off', body, how })` | `section` nommée par son titre ; « Comment c'est calculé » repliable |
-| Tuile chiffrée | `tile({ label, value, sub })` + `comparison(p, vs)` | comparaison toujours explicite : « ▼ −16 % vs nov. 2025 au 8 » (flèche + texte, jamais la couleur seule) |
+| Tuile chiffrée | `tile({ label, value, sub })` + `comparison(p, vs)` | comparaison toujours explicite : « −16 % vs nov. 2025 au 8 » précédé de l’icône flèche (flèche + texte, jamais la couleur seule) |
 | Jauge | `gauge({ label, value, max, expected, projected, color, scale })` | `role="img"` + phrase complète ; repère « attendu », projection hachurée |
 | Barre de part | `shareBar(pct, color)` | décorative (`aria-hidden`), la valeur est écrite à côté |
 | Liste | `list(rows)`, `listRow({ title, sub, value, color, share, href \| attrs })` | ligne ≥ 56 px ; lien, bouton ou ligne simple |
@@ -76,10 +76,11 @@ doivent déjà être sûrs. Couleur : un nom de jeton (`'--usage-heating'`) ou u
 | Planning 24 h | `scheduleBand({ slots, offPeak, now, label })` | `role="img"` + phrase listant les créneaux ; heures creuses hachurées |
 | Légende | `legend([{ label, color, kind: 'swatch' \| 'hatch' \| 'line' }])` | hachure = période partielle, trait pointillé = référence |
 | Boutons | classes `btn primary`, `btn secondary`, `btn tertiary` | 44 px, focus 3 px `--focus` |
+| Icône (#733) | `icon(nom, 'inline')` de `icons.ts`, un symbole du sprite SVG monté une fois (`mountIcons`) ; `GEAR` pour la roue dans une phrase qui montre le bouton des paramètres ; `iconDataUrl` pour un graphique (canvas) | au trait comme la barre d'onglets (D134, proposée, à confirmer) ; toujours `aria-hidden="true"` et un libellé en texte à côté ; aucun émoji ni glyphe d'icône (⚙ ⚠ ✓ ▲ ▼ ○ ✕…) dans le code, gardé par `icons.test.ts` ; dessinée, peinte et libellée sur neuf écrans (`web/e2e/icones.mjs`, lancé par `e2e/demo.mjs`) |
 | Étiquette (#732) | classe `tag`, `tagClass(ton, état)` de `tag.ts` : cinq tons (neutre sans classe, `tag-info`, `tag-good`, `tag-warn` « attention », `tag-bad`) et deux formes (l'étiquette, fond pâle et mots dans le ton ; la pastille d'état `tag-state`, boîte neutre et rond dans le ton, D114) | le ton double toujours un mot (« confort », « à vérifier »), jamais la couleur seule ; même hauteur et même rayon partout, mesurés sur ce qui est peint dans six écrans (`web/e2e/etiquettes.mjs`, lancé par `e2e/demo.mjs`) ; la pastille d'état de l'en-tête, un lien, garde sa cible de 44 px ; contour visible en couleurs forcées. Remplace `.badge`, `.badge-ok`, `.badge-warn`, `.badge-suspect`, `.pill` et `.status-pill` |
 
 Toutes les cibles font au moins 44 × 44 px (`--target-min`, WCAG 2.5.5), en largeur comme en hauteur ;
-un bouton d'icône (`icon-btn`, dont le ✕ « Supprimer cette période ») aussi. Un bouton texte (`link`,
+un bouton d'icône (`icon-btn`, dont la croix « Supprimer cette période ») aussi. Un bouton texte (`link`,
 `term`) fait au moins 24 × 24 px (WCAG 2.5.8), sauf quand il est un mot d'une phrase (texte avant ou
 après lui dans le même bloc : l'exception « en ligne » de 2.5.8). Le balayage et la page des
 composants le mesurent par la même fonction (`web/e2e/cibles.mjs`, #744). Le focus est un contour de

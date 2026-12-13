@@ -37,12 +37,16 @@ function frise(m: MonthIncidents): string {
   const lanes = LANES.filter(([, kinds]) => m.events.some((e) => kinds.includes(e.kind)));
   return `<div class="frise" aria-hidden="true">${lanes
     .map(([label, kinds]) => {
+      // #733: the long bands first, so that a short mark drawn over one keeps its icon on top
       const marks = m.events
         .filter((e) => kinds.includes(e.kind))
         .map((e) => {
           const left = pos(e.day);
           const end = e.to && e.to.slice(0, 7) === m.month ? pos(e.to) + 100 / n : e.to ? 100 : left + 100 / n;
-          const width = Math.max(100 / n, end - left);
+          return { e, left, width: Math.max(100 / n, end - left) };
+        })
+        .sort((a, b) => b.width - a.width)
+        .map(({ e, left, width }) => {
           return `<span class="frise-mark k-${e.kind}" style="left:min(${left.toFixed(2)}%, calc(100% - 1.4em));width:${width.toFixed(2)}%" title="${esc(`${when(e)} : ${e.label}`)}">${icon(KIND_ICON[e.kind], 'inline')}</span>`;
         })
         .join('');
