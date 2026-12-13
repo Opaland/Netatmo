@@ -177,7 +177,10 @@ n'importez jamais `echarts` ailleurs. Un nouvel écran ou une nouvelle carte se 
 (`import()` différé), comme `views/linky.ts` ou `legal.ts`. Les vues de l'Historique, du Compteur et
 des outils (`views/analyse.ts`, `views/compare.ts`) passent par `views/lazy-views.ts` : chargées à la
 première page qui les montre, ou plus tôt quand le navigateur est inoccupé après le premier écran ; le
-script de taille échoue si l'une d'elles revient dans le premier écran (#555).
+script de taille échoue si l'une d'elles revient dans le premier écran (#555). Une carte qui redessine
+sa propre zone, graphique compris, l'écrit par `replaceHtml` (`charts.ts`), qui libère d'abord les
+graphiques qu'elle contenait : ECharts garde une instance en mémoire jusqu'à `dispose()`, quoi que
+devienne son élément (#840, nombre d'instances vivantes vérifié par `e2e/features.mjs`).
 
 Les données de démonstration se régénèrent avec `python -m collector demo` (phrase de passe « demo »).
 

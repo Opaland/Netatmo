@@ -103,17 +103,19 @@ async function open(source: Source, pass: string, remember: boolean) {
   } finally {
     opening = false;
   }
-  setDataset(opened);
-  showApp();
+  showApp(opened);
   showUnreadableNotes(source); // #139: device notes this passphrase cannot open, kept untouched
 }
 
 /**
- * #250: draw the app once a dataset is installed. A rendering error is a bug, not a lock
- * problem: it gets its own screen (and a console.error), the data stay decrypted until locked.
+ * #250: install the dataset just opened, then draw the app. A rendering error is a bug, not a
+ * lock problem: it gets its own screen (and a console.error), the data stay decrypted until
+ * locked. #840: installing it is in the same `try` (the state fixed against the dataset, the
+ * hooks of every view): an error there left « Chargement » on screen forever, with nothing said.
  */
-export function showApp() {
+export function showApp(opened: Dataset) {
   try {
+    setDataset(opened);
     rerender();
   } catch (err) {
     console.error(err);
