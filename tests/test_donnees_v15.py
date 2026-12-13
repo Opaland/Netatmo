@@ -516,6 +516,67 @@ def test_clamp_meter_channels_are_separate_series_and_returned_energy_is_ignored
     assert total("p0") == 1000
 
 
+def clamp_cloud(totals: dict[int, float | None], t: int):
+    """A three-channel clamp meter (fictitious); a channel whose total is None has no counter that night."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/interface/device/list":
+            return httpx.Response(200, json={"isok": True, "data": {"devices": {"em3": {"name": "Pinces"}}}})
+        status: dict = {"sys": {"unixtime": t}}
+        for n, wh in totals.items():
+            status[f"em1data:{n}"] = {"id": n} if wh is None else {"id": n, "total_act_energy": wh}
+        return httpx.Response(200, json=[{"id": "em3", "online": 1, "status": status}])
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_a_missing_channel_never_shifts_the_others(tmp_path):
+    """#838: the key of a channel comes from the channel, not from its rank among those that answered."""
+    store = Store(tmp_path, "pw")
+    nights = [
+        ({0: 1000.0, 1: 50_000.0, 2: 90_000.0}, "2025-01-10"),
+        ({0: 1100.0, 1: 50_200.0, 2: 90_300.0}, "2025-01-11"),  # +100, +200, +300 Wh
+        ({0: 1200.0, 1: None, 2: 90_600.0}, "2025-01-12"),  # channel 1 without its counter
+        ({0: 1300.0, 2: 90_900.0}, "2025-01-13"),  # channel 1 gone from the answer
+        ({2: 91_200.0}, "2025-01-14"),  # a single channel answers: still a channel, not the device
+    ]
+    for totals, day in nights:
+        shelly.collect(store, "K", "a.shelly.cloud", TZ, http=clamp_cloud(totals, at(day, 5)), min_interval=0)
+    doc = store.doc("shelly")
+    em = shelly.plug_keys(store).get("em3")
+    assert {k: doc["plugs"][f"{em}c{k}"]["channel"] for k in range(3)} == {
+        0: "em1data:0",
+        1: "em1data:1",
+        2: "em1data:2",
+    }
+    assert doc["plugs"][f"{em}c2"]["name"] == "Pinces · canal 3"
+    total = lambda key: round(sum(doc["daily"][key].values()))  # noqa: E731
+    assert total(f"{em}c0") == 300 and total(f"{em}c1") == 200 and total(f"{em}c2") == 1200
+    assert doc["last"][f"{em}c1"]["total"] == 50_200.0  # not read since, its own counter kept
+    assert em not in doc.get("daily", {}) and em not in doc.get("last", {})
+    assert doc["plugs"][em]["channels"] == 3
+
+
+def test_channel_keys_written_by_rank_are_kept(tmp_path):
+    """#838: an archive written before (key by rank) keeps its series, and a new channel never takes
+    a key already held by another one."""
+    store = Store(tmp_path, "pw")
+    shelly.collect(
+        store, "K", "a.shelly.cloud", TZ, http=clamp_cloud({1: 10.0, 2: 20.0}, at("2025-01-10", 5)), min_interval=0
+    )
+    em = shelly.plug_keys(store).get("em3")
+    plugs = store.doc("shelly")["plugs"]
+    # As the rank used to name them, then a new channel 0 appears: c0 is held, it takes the first free key.
+    store.put("shelly", "plugs", f"{em}c0", None, {**plugs[f"{em}c1"], "channel": "em1data:1"})
+    store.put("shelly", "plugs", f"{em}c1", None, {**plugs[f"{em}c2"], "channel": "em1data:2"})
+    store.doc("shelly")["plugs"].pop(f"{em}c2")
+    known = shelly.channel_keys(store.doc("shelly")["plugs"], em)
+    assert known == {"em1data:1": f"{em}c0", "em1data:2": f"{em}c1"}
+    assert shelly.channel_key(known, em, "em1data:1") == f"{em}c0"
+    assert shelly.channel_key(known, em, "em1data:0") == f"{em}c2"
+    assert shelly.channel_key(known, em, "em1data:5") == f"{em}c5"
+
+
 def test_channels_reading_of_each_family():
     found, power = shelly.channels(EM_GEN3)
     assert found == {"em1data:0": 0.0, "em1data:1": 0.0} and power
