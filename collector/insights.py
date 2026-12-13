@@ -74,6 +74,11 @@ une certitude ; ne parle pas des chambres une par une.
 - « prises » : l'électroménager mesuré par des prises connectées. « jours_mesures » sur \
 « jours_du_mois » : un jour sans mesure est inconnu, pas nul ; dis-le quand des jours manquent. \
 « part_des_prises_dans_le_logement_pct » rapporte chaque prise au compteur Linky des mêmes jours.
+- « comparaison_annee_precedente », quand il est fourni, porte seul la comparaison avec l'an dernier : \
+les pièces de « pieces_hors_comparaison » n'ont pas été mesurées sur les deux mois, ne les compare pas.
+- « logement_total_kwh_linky » couvre « jours_mesures_linky » jours quand des jours manquent ; \
+« part_chauffage_et_chauffe_eau_pct » rapporte radiateurs et chauffe-eau au compteur des mêmes jours \
+(« jours_de_la_part_chauffage » quand il en manque).
 
 Format Markdown, 120 à 250 mots :
 ### <titre en une phrase qui donne le verdict>
@@ -455,6 +460,38 @@ def _plugs(store: Store, first: str, last: str, pfirst: str, plast: str, linky: 
     return out
 
 
+# ------------------------------------------------------------------ the radiators in the Linky (#839)
+def linky_split(store: Store, first: str, last: str) -> tuple[float, float, int] | None:
+    """(Linky kWh, radiators and water heater kWh, days) over the days of [first, last] where the meter
+    AND every room in service have a reading: a day missing on either side is unknown, never 0 (D105–D109,
+    A22), so it leaves both sums. One rule for the analysis's share of the heating in the home and for
+    « Où sont passés les autres usages ? » (AGENTS.md §5). None without such a day.
+
+    « In service » (proposée, à confirmer, #839): a room counts from its first reading ever on — before
+    it, it was not there, and its 0 is true (a radiator added in the middle of the month); from the day
+    it was declared switched off on purpose (⚙ Mon logement, `devices.stopped_on`, #346: a stove, the
+    radiators taken down) it does not either, whatever it still sends. Any other day without its
+    reading (a day lost at Intuis, the water heater without reading, A22) leaves the day out. Piste
+    écartée: up to its last reading too — a loss that lasts until today would then read as a 0."""
+    from .devices import stopped_on
+
+    rooms = [r["id"] for r in store.meta.get("rooms", []) if r.get("category") != "ignore"]
+    stopped = [s for s in store.meta.get("stopped_rooms") or [] if isinstance(s, dict) and "from" in s]
+    daily = store.daily()
+    start = {rid: min(daily[rid]) for rid in rooms if daily.get(rid)}
+    linky = {d: v for d, v in store.doc("linky").get("daily", {}).items() if first <= d <= last and v}
+    home = devices = 0.0
+    days = 0
+    for d, v in linky.items():
+        due = [rid for rid in rooms if rid in start and start[rid] <= d and not stopped_on(stopped, rid, d)]
+        if any(d not in daily[rid] for rid in due):
+            continue
+        home += v
+        devices += sum(daily[rid][d] for rid in rooms if d in daily.get(rid, {}))
+        days += 1
+    return (home / 1000, devices / 1000, days) if days else None
+
+
 def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset()) -> dict:
     """All the numbers the model may use, computed here, with pseudonyms only. `exclude`: room ids left
     out of every sum (#727: the rooms not measured on both sides of the year's comparison)."""
@@ -585,9 +622,17 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
     linky_doc = store.doc("linky")
     linky = {d: v for d, v in linky_doc.get("daily", {}).items() if first <= d <= last}
     if len(linky) > 20 and facts["total_kwh"]:
-        home = sum(linky.values()) / 1000
-        facts["logement_total_kwh_linky"] = r1(home)
-        facts["part_chauffage_et_chauffe_eau_pct"] = round(facts["total_kwh"] / home * 100)
+        facts["logement_total_kwh_linky"] = r1(sum(linky.values()) / 1000)
+        days = int(last[8:10])
+        if len(linky) < days:  # the total of the days read, said as such (as `review_facts`)
+            facts["jours_mesures_linky"], facts["jours_du_mois"] = len(linky), days
+        # #839: the radiators against the meter of the same days only, never the whole month's heating
+        # against the days the meter was read
+        split = linky_split(store, first, last)
+        if split and split[0]:
+            facts["part_chauffage_et_chauffe_eau_pct"] = round(split[1] / split[0] * 100)
+            if split[2] < len(linky):  # a day of meter without a radiator's reading: said too
+                facts["jours_de_la_part_chauffage"] = split[2]
     # #724: the talon of the app's « Veille » page, one rule (collector/standby.py)
     nights = {k[:10] for k in store.doc(f"{month[:4]}.linky30").get("curve", {}) if first <= k[:10] <= last}
     if len(nights) > 20:
@@ -610,6 +655,50 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
     plugs = _plugs(store, first, last, pfirst, plast, linky)
     if plugs:
         facts["prises"] = plugs
+    return facts
+
+
+# ------------------------------------------------------------------ the year's comparison (#839, #834)
+_COMPARED_PAIRS = ("total_kwh", "chauffage_kwh", "chauffe_eau_kwh", "cout_energie_estime_eur")
+_COMPARED_CLIMATE = (
+    "chauffage_kwh_par_dju",
+    "chauffage_kwh_par_dju_annee_precedente",
+    "evolution_a_climat_egal_pct",
+)
+
+
+def analysis_facts(store: Store, month: str) -> dict:
+    """The facts of the analysis: the month on every room, and its comparison with the same month a year
+    before on the rooms measured on both sides only (`review.left_out_rooms`, the rule of the review and
+    of the questions, AGENTS.md §5). A room read on one side only would count 0 on the other (A22: the
+    water heater without reading for months), so when there is one the compared numbers move into
+    « comparaison_annee_precedente », computed without it, and it is named there
+    (« pieces_hors_comparaison »), its row of « pieces » without a year before."""
+    from .review import left_out_rooms
+
+    facts = compute_facts(store, month)
+    left = left_out_rooms(store, month)
+    if not left:
+        return facts
+    both = compute_facts(store, month, exclude=frozenset(left))
+    room_alias, _modules = pseudonyms(store)
+    named = sorted(room_alias[r] for r in left if r in room_alias)
+    block: dict = {}
+    for key in _COMPARED_PAIRS:
+        prev = f"{key}_annee_precedente"
+        facts.pop(prev, None)
+        if both.get(key) or both.get(prev):
+            block.update({k: both[k] for k in (key, prev) if k in both})
+    for key in _COMPARED_CLIMATE:
+        facts.pop(key, None)
+        if key in both:
+            block[key] = both[key]
+    block["pieces_hors_comparaison"] = named
+    facts["comparaison_annee_precedente"] = block
+    for row in facts["pieces"]:
+        if row["piece"] in named:
+            row.pop("kwh_annee_precedente")
+            row.pop("evolution_kwh")
     return facts
 
 
@@ -674,7 +763,7 @@ def generate(store: Store, today: date | None = None, force: bool = False, clien
     last_month = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
     if not claude.due(store, ANALYSE, last_month, force=force):  # written, or refused (#821)
         return False
-    facts = compute_facts(store, last_month)
+    facts = analysis_facts(store, last_month)
     if not facts["total_kwh"]:
         log.info("Pas de consommation en %s : pas d'analyse", last_month)
         return False
