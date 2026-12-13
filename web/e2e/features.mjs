@@ -686,6 +686,23 @@ try {
     check((await page.locator('#explore-card [data-set=gran][data-value=year]').count()) === 1, '#306 : granularité « An » absente sur « Tout »');
     await page.click('#explore-card [data-set=period][data-value="12m"]');
     await ready(page);
+    // #834: outside a yearly period, the folded « Année » list shows no year as chosen (what the closed
+    // list paints is its selected option's text), and picking the latest year does choose it
+    await openFilters(page);
+    const list = page.locator('#explore-card select[data-set=period]');
+    const shown = await list.evaluate((s) => {
+      const r = s.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { text: s.selectedOptions[0]?.text ?? '', painted: hit === s || s.contains(hit), latest: [...s.options].map((o) => o.value).find(Boolean) };
+    });
+    check(shown.painted, '#834 : la liste « Année » n’est pas peinte une fois « Filtres » ouvert');
+    check(!/\d{4}/.test(shown.text), `#834 : sur 12 mois, la liste « Année » montre « ${shown.text} » comme choisie`);
+    await list.selectOption(shown.latest);
+    await ready(page);
+    const chosen = await page.locator(`#explore-card [data-set=period][data-value="${shown.latest}"]`).getAttribute('aria-checked');
+    check(chosen === 'true', `#834 : choisir ${shown.latest} dans la liste ne choisit pas l’année (${chosen})`);
+    await page.click('#explore-card [data-set=period][data-value="12m"]');
+    await ready(page);
     await audit(page, 'historique');
   }
 
