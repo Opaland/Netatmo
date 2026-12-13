@@ -138,6 +138,62 @@ async function go(page, key) {
 }
 
 /**
+ * #753: the analysis of the AI linked to the app. On the demo's example: « salle de bain » and « bureau »
+ * are links PAINTED in the text (the element at the centre of the word's box is the link) that open
+ * their room's page; the technical line (model, tokens, cost) is folded under « Détails »: the summary
+ * is painted, the line is not until it is opened; the example has no vote, and « État des sources »
+ * (État des données since #751, the issue says ⚙ Sources) does not invite to give one (D134). Leaves the
+ * page on État des données.
+ */
+async function insightLinks(page) {
+  const out = [];
+  const paintedAt = (loc) =>
+    loc.evaluate((el) => {
+      el.scrollIntoView({ block: 'center' });
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const box = [...range.getClientRects()].find((r) => r.width > 0 && r.height > 0);
+      if (!box) return null;
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return hit && (hit === el || el.contains(hit)) ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
+    });
+  await page.waitForSelector('#insight-card .md', { timeout: 15000 });
+  for (const [word, room] of [['salle de bain', 'r-sdb'], ['bureau', 'r-bureau']]) {
+    const link = page.locator('#insight-card .md a.link', { hasText: new RegExp(`^${word}$`, 'i') }).first();
+    if (!(await link.count())) {
+      out.push(`« ${word} » n'est pas un lien dans l'analyse IA (#753)`);
+      continue;
+    }
+    const href = await link.getAttribute('href');
+    if (href !== `#piece-${room}`) out.push(`le lien « ${word} » mène à ${href}, attendu #piece-${room}`);
+    if (!(await paintedAt(link))) out.push(`le lien « ${word} » n'est pas peint (#753)`);
+  }
+  const details = page.locator('#insight-card details.insight-details');
+  if ((await details.count()) !== 1) out.push('la ligne technique n’est pas sous « Détails » (#753)');
+  else {
+    if (await details.evaluate((d) => d.open)) out.push('« Détails » est déplié à l’ouverture (#753)');
+    if (!(await paintedAt(details.locator('summary')))) out.push('« Détails » n’est pas peint (#753)');
+    // a closed <details> keeps boxes for its content in Chromium (content-visibility): what is painted is asked
+    if (await paintedAt(page.locator('#insight-card .insight-usage'))) out.push('la ligne technique est peinte sans ouvrir « Détails » (#753)');
+    await details.locator('summary').click();
+    if (!(await paintedAt(page.locator('#insight-card .insight-usage')))) out.push('la ligne technique n’est pas peinte une fois « Détails » ouvert (#753)');
+  }
+  if (await page.locator('#insight-card [data-insight-vote]').count()) out.push('la démo montre un vote sur l’exemple (#753, D134)');
+  // the link opens the room's page (the address of the link, as a touch would follow it)
+  const sdb = page.locator('#insight-card .md a.link[href="#piece-r-sdb"]').first();
+  if (await sdb.count()) {
+    await sdb.click();
+    await page.waitForSelector('#view[data-page="piece-r-sdb"][data-ready]', { state: 'attached', timeout: 30000 }).catch(() => out.push('le lien « salle de bain » n’ouvre pas la page de la pièce (#753)'));
+  }
+  // the line of the votes lives in « État des sources », in État des données since #751
+  await go(page, 'etat');
+  const fold = page.locator('#sources-fold');
+  if (!(await fold.count())) out.push('État des sources absent d’État des données (#753)');
+  else if ((await fold.textContent()).includes('notez-la')) out.push('État des sources invite à noter une analyse que la démo ne laisse pas noter (#753, D134)');
+  return out;
+}
+
+/**
  * #741 (WAI-ARIA APG « Radio Group », WCAG 4.1.2 and 2.1.1): the period control of Accueil is ONE
  * Tab stop, on the checked option; → checks the next option, moves the focus to it and changes
  * the period shown (its scope line); ← comes back; Fin and Début reach the ends, → wraps.
@@ -461,6 +517,7 @@ try {
       await page.waitForSelector('#contactor-line:not([hidden])', { timeout: 15000 }).catch((err) => errors.push(`${name}/chauffe-eau: contacteur non rendu (${err})`));
       await go(page, 'outils-analyse');
       if (!(await page.locator('#insight-card .insight-usage').count())) errors.push(`${name}/outils-analyse: carte IA (S-5.8) non rendue`);
+      for (const e of await insightLinks(page)) errors.push(`${name}/outils-analyse: ${e}`);
       // S-1.10: lost days rebuilt apart, on demand (lazy module), in État des données (header pill)
       await page.click('.top .tag-state');
       await page.waitForSelector('#view[data-page=etat][data-ready]', { state: 'attached' });

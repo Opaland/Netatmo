@@ -8,11 +8,17 @@ export type Votes = Record<string, Vote>; // analysed month "YYYY-MM" -> vote
 
 const KEY = lsKey('insight-votes');
 
+/**
+ * Whether an analysis can be voted on: one of a month (« 2026-11 »), the key of the votes. #753: the
+ * demo's example (period « exemple ») cannot, and ⚙ Sources then does not invite to vote either.
+ */
+export const votable = (period: string): boolean => /^\d{4}-\d{2}$/.test(period);
+
 export function loadVotes(storage: Pick<Storage, 'getItem'> | null = safeStorage()): Votes {
   try {
     const v = JSON.parse(storage?.getItem(KEY) ?? '{}');
     if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
-    return Object.fromEntries(Object.entries(v).filter(([k, x]) => /^\d{4}-\d{2}$/.test(k) && (x === 'up' || x === 'down'))) as Votes;
+    return Object.fromEntries(Object.entries(v).filter(([k, x]) => votable(k) && (x === 'up' || x === 'down'))) as Votes;
   } catch {
     return {};
   }
