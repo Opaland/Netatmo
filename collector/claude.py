@@ -43,6 +43,7 @@ from . import redact
 from .budget import METER
 from .claude_budget import LEDGER, IABlocked  # noqa: F401 - IABlocked: what `ask` and `check_key` raise
 from .storage import Store
+from .weather import DJU_BASE
 
 log = logging.getLogger(__name__)
 
@@ -241,14 +242,30 @@ _THOUSANDS_SPACE = " \u00a0\u202f"
 _NUM = re.compile(rf"(?<![\w.])[-\u2212]?(?:\d{{1,3}}(?:[{_THOUSANDS_SPACE}]\d{{3}})+(?!\d)|\d+)(?:[.,]\d+)?")
 
 
+# #839: a number followed by one of these is a measure (a share, an energy, a cost, a temperature, a
+# power), never a day of the month nor a small count: it must be in the facts, however small.
+_UNIT = re.compile(
+    rf"[{_THOUSANDS_SPACE}]?"
+    r"(?:%|pour ?cents?\b|kWh|Wh|kW|kVA|VA|W|watts?|€|euros?|centimes?|° ?[CF]?|degrés?|ppm)"
+    r"(?![^\W\d_])",  # a unit, not the first letter of a word (« 17 wagons »)
+    re.IGNORECASE,
+)
+
+
+def _read(m: re.Match[str]) -> float:
+    raw = m.group(0).replace("\u2212", "-").replace(",", ".")
+    for space in _THOUSANDS_SPACE:
+        raw = raw.replace(space, "")
+    return float(raw)  # the pattern only matches what float reads once the spaces are out
+
+
 def _numbers(text: str) -> list[float]:
-    out = []
-    for m in _NUM.finditer(text):
-        raw = m.group(0).replace("\u2212", "-").replace(",", ".")
-        for space in _THOUSANDS_SPACE:
-            raw = raw.replace(space, "")
-        out.append(float(raw))  # the pattern only matches what float reads once the spaces are out
-    return out
+    return [_read(m) for m in _NUM.finditer(text)]
+
+
+def _measures(text: str) -> list[tuple[float, bool]]:
+    """Each number of the text, and whether a unit follows it (`_UNIT`)."""
+    return [(_read(m), bool(_UNIT.match(text, m.end()))) for m in _NUM.finditer(text)]
 
 
 def unknown_numbers(markdown: str, facts: dict) -> list[float]:
@@ -272,9 +289,16 @@ def unknown_numbers(markdown: str, facts: dict) -> list[float]:
             walk(_numbers(o))
 
     walk(facts)
-    # Calendar words and small counts ("2 conseils", "18 °C" base) are fine.
-    allowed.update({float(n) for n in range(0, 32)} | {18.0})
-    return [n for n in _numbers(markdown) if round(n, 2) not in allowed and round(abs(n), 2) not in allowed]
+    # Calendar words and small counts (« 2 conseils », « le 12 janvier ») are fine when bare; a small
+    # number with a unit (« 17 % », « 25 kWh », « 3 € ») is a measure, and must be in the facts (#839).
+    # The base of the degree days (« base 18 °C », weather.DJU_BASE) is the one measure always allowed.
+    small = {float(n) for n in range(0, 32)}
+    known = lambda n: round(n, 2) in allowed or round(abs(n), 2) in allowed  # noqa: E731
+    return [
+        n
+        for n, unit in _measures(markdown)
+        if not known(n) and not (round(abs(n), 2) in small and not unit) and not (unit and n == DJU_BASE)
+    ]
 
 
 # ------------------------------------------------------------------ usage and cost (S-5.8)

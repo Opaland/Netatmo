@@ -148,11 +148,13 @@ def test_each_question_gets_the_facts_the_code_computes(tmp_path):
     assert water["kwh_par_jour"] == 3.5 and water["kwh_par_jour_annee_precedente"] == 4.0
     assert water["jours_mesures"] == 20 and water["jours_du_mois"] == 30 and water["evolution_par_jour_pct"] == -12
 
-    # the rest of the home: every room, the Bureau included (no year compared here)
+    # the rest of the home: every room, the Bureau included (no year compared here), on the 20 days the
+    # water heater was read too (#839: its 10 lost days are unknown, not 0 counted to the other uses)
     other = got["autres-usages"]
-    assert other["logement_total_kwh_linky"] == 1200.0
-    assert other["autres_usages_kwh"] == round(1200 - (cost["total_kwh"] + 3 * 16), 1)
-    assert other["part_autres_usages_pct"] == round(other["autres_usages_kwh"] / 1200 * 100)
+    assert other["logement_total_kwh_linky"] == 40 * 20 and other["jours_linky"] == 20
+    assert other["chauffage_et_chauffe_eau_kwh"] == (12 + 4 + 15 + 3.5) * 20 + 3 * 6  # the Bureau from the 15th
+    assert other["autres_usages_kwh"] == round(800 - other["chauffage_et_chauffe_eau_kwh"], 1)
+    assert other["part_autres_usages_pct"] == round(other["autres_usages_kwh"] / 800 * 100)
 
     # the Cuisine heats the most but is switched off on purpose: the Salon's degree, the review's rule
     step = got["premier-geste"]
@@ -161,14 +163,41 @@ def test_each_question_gets_the_facts_the_code_computes(tmp_path):
     assert step["consigne_proposee_c"] == 19.5 and "eur_economises" in step and "non mesurée" in step["hypothese"]
 
 
-def test_the_other_uses_count_the_days_of_the_meter_only(tmp_path):
-    """The Linky read on 25 days of 30: the radiators and the water heater on those 25 days only, never
-    the whole month taken from 25 days of meter (a rest far too small, or none)."""
+def test_the_other_uses_count_the_days_of_the_meter_and_of_every_room_only(tmp_path):
+    """#839: the Linky read on 25 days of 30, the water heater on 20: both totals on the 20 days read on
+    both sides only. A day without the water heater kept its Linky and counted all of it to the other
+    uses (the defect this test held before #839)."""
     other = asked(question_facts(home(tmp_path, linky_days=25), MONTH))["autres-usages"]
-    radiators = (12 + 4 + 15) * 25 + 3 * 11 + 3.5 * 20  # the Bureau from the 15th, the water heater 20 days
-    assert other["logement_total_kwh_linky"] == 1000.0 and other["chauffage_et_chauffe_eau_kwh"] == radiators
-    assert other["autres_usages_kwh"] == round(1000 - radiators, 1)
-    assert other["jours_linky"] == 25 and other["jours_du_mois"] == 30
+    radiators = (12 + 4 + 15 + 3.5) * 20 + 3 * 6  # the Bureau from the 15th (its first reading), 6 of them
+    assert other["logement_total_kwh_linky"] == 800.0 and other["chauffage_et_chauffe_eau_kwh"] == radiators
+    assert other["autres_usages_kwh"] == round(800 - radiators, 1)
+    assert other["jours_linky"] == 20 and other["jours_du_mois"] == 30
+
+
+def test_a_room_added_or_switched_off_on_purpose_does_not_hide_a_day(tmp_path):
+    """#839, the rule of the days counted: before its first reading a room was not there (its 0 is
+    true), and from the day it was declared switched off on purpose it may send nothing; neither leaves
+    the day out. Any other day without its reading does (here the Salon's 5 November)."""
+    store = Store(tmp_path, "pw")
+    for d in PREV + NOW:
+        if d != "2025-11-05":
+            store.merge("100", d, 10000.0)  # Salon
+        if d < "2025-11-10":
+            store.merge("500", d, 15000.0)  # Cuisine, nothing from its stop on
+        if d >= "2025-11-15":
+            store.merge("300", d, 3000.0)  # Bureau, added on the 15th
+        if d in NOW:
+            store.put("linky", "daily", d, None, 40000.0)
+    rooms = [
+        {"id": "100", "name": "Salon de Zoé", "category": HEATING},
+        {"id": "300", "name": "Bureau", "category": HEATING},
+        {"id": "500", "name": "Cuisine", "category": HEATING},
+    ]
+    stopped = [{"room": "500", "from": "2025-11-10", "reason": "poele", "label": ""}]
+    store.save({"id": "home-fictif", "name": "Villa Rose"}, rooms, {"stopped_rooms": stopped})
+    other = asked(question_facts(store, MONTH))["autres-usages"]
+    assert other["jours_linky"] == 29 and other["logement_total_kwh_linky"] == 40 * 29
+    assert other["chauffage_et_chauffe_eau_kwh"] == 10 * 29 + 15 * 8 + 3 * 16  # Cuisine: 1–9 Nov. less the 5th
 
 
 def test_no_name_and_no_day_in_the_facts(tmp_path):

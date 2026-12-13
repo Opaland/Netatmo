@@ -26,8 +26,17 @@ from datetime import UTC, date, datetime
 
 from . import claude
 from .appliances import last_month
-from .insights import ANALYSE, _minus_year, _month_bounds, alias_names, compute_facts, pseudonyms, restore_names
-from .review import pct_change, saving_hypothesis, saving_track, unmeasured_reasons
+from .insights import (
+    ANALYSE,
+    _minus_year,
+    _month_bounds,
+    alias_names,
+    compute_facts,
+    linky_split,
+    pseudonyms,
+    restore_names,
+)
+from .review import left_out_rooms, pct_change, saving_hypothesis, saving_track
 from .storage import Store
 
 log = logging.getLogger(__name__)
@@ -87,16 +96,6 @@ _HEADING = re.compile(r"^#{1,4}\s*([\w-]+)\s*$")
 
 
 # ------------------------------------------------------------------ the facts
-def _left_out(store: Store, month: str) -> set[str]:
-    """The rooms measured on one side only of the year's comparison (the app's rule, `unmeasured_reasons`;
-    a radiator switched off on purpose stays, #346): never compared, for the cost, the cold or a room."""
-    rooms = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") != "ignore"}
-    first, last = _month_bounds(month)
-    daily = {rid: list(days) for rid, days in store.daily().items() if rid in rooms}
-    keep = {str(s.get("room")) for s in store.meta.get("stopped_rooms") or [] if isinstance(s, dict)}
-    return set(unmeasured_reasons(daily, first, last, _minus_year(first), _minus_year(last), keep))
-
-
 def _named(store: Store, ids: set[str]) -> list[str]:
     alias, _modules = pseudonyms(store)
     return sorted(alias[r] for r in ids if r in alias)
@@ -211,14 +210,15 @@ def _water(store: Store, month: str) -> dict | None:
 
 def _other_uses(store: Store, month: str, f: dict) -> dict | None:
     """The Linky total against the heating and the water heater: what the rest of the home drew, over
-    the days the meter was read only (both totals on the same days: a day without reading is unknown)."""
+    the days the meter AND every room in service were read only (`linky_split`, the analysis's rule,
+    #839): a day without reading on either side is unknown, never 0 counted to the other uses."""
     if not f.get("logement_total_kwh_linky"):
         return None  # the analysis's rule: more than 20 days of meter, else no total of the home
     first, last = _month_bounds(month)
-    linky = {d: v for d, v in store.doc("linky").get("daily", {}).items() if first <= d <= last and v}
-    rooms = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") != "ignore"}
-    radiators = sum(wh for rid, days in store.daily().items() if rid in rooms for d, wh in days.items() if d in linky)
-    home, radiators = round(sum(linky.values()) / 1000, 1), round(radiators / 1000, 1)
+    split = linky_split(store, first, last)
+    if split is None:
+        return None
+    home, radiators, days = round(split[0], 1), round(split[1], 1), split[2]
     if not home or home < radiators:
         return None  # radiators above the meter: no rest to speak of
     other = round(home - radiators, 1)
@@ -229,8 +229,8 @@ def _other_uses(store: Store, month: str, f: dict) -> dict | None:
         "part_autres_usages_pct": round(other / home * 100),
     }
     days_in_month = int(last[8:10])
-    if len(linky) < days_in_month:
-        out["jours_linky"], out["jours_du_mois"] = len(linky), days_in_month
+    if days < days_in_month:  # the days counted on both sides
+        out["jours_linky"], out["jours_du_mois"] = days, days_in_month
     if "talon_logement_w" in f:
         out["talon_logement_w"] = f["talon_logement_w"]
     plugs = f.get("prises")
@@ -273,7 +273,7 @@ def question_facts(store: Store, month: str) -> dict | None:
     f = compute_facts(store, month)
     if not f["total_kwh"]:
         return None
-    left = _left_out(store, month)
+    left = left_out_rooms(store, month)
     # the year's comparison (cost, cold): the rooms measured on both sides only, the others named
     fc = compute_facts(store, month, exclude=frozenset(left)) if left else f
     hors = {"pieces_hors_comparaison": _named(store, left)} if left else {}
