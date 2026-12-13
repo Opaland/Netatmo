@@ -318,6 +318,19 @@ def test_a_line_break_or_a_plain_space_does_not_join_two_numbers():
     assert claude._numbers("2026 180 jours, 12 345,5 kWh") == [2026.0, 180.0, 12345.5]
 
 
+def test_a_small_number_with_a_unit_must_be_in_the_facts():
+    """#839: 0 to 31 stay allowed bare (a day, a count of tips), never as a measure: a share, an energy, a
+    cost, a temperature or a power recomputed by the model is caught, however small."""
+    facts = {"chauffage_kwh": 310.0, "chauffage_kwh_annee_precedente": 372.0}
+    assert claude.unknown_numbers("Le chauffage a baissé de 17 % (310 kWh contre 372 kWh).", facts) == [17.0]
+    for text in ("17\u00a0%", "17 pour cent", "25 kWh", "3 €", "4 euros", "19,5 °C", "20°", "4 W", "6 kVA", "12 Wh"):
+        assert claude.unknown_numbers(text, facts) == [float(text.split()[0].rstrip("°").replace(",", "."))], text
+    assert claude.unknown_numbers("2 conseils, le 12 janvier, 3 jours, 2 à 4 fois", facts) == []
+    assert claude.unknown_numbers("base 18 °C des degrés-jours", facts) == []  # weather.DJU_BASE
+    assert claude.unknown_numbers("12 % de plus", {"part_pct": 12}) == []  # in the facts: allowed
+    assert claude.unknown_numbers("17 wagons, 3 watts", facts) == [3.0]  # a word is not a unit; watts is
+
+
 def test_the_per_run_cap_stops_the_call_and_the_rewrite(tmp_path):
     store = january(tmp_path)
     METER.reset({claude.SOURCE: 1})
