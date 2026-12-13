@@ -15,6 +15,7 @@ import type { CutKind } from './periods';
 export type { CutKind };
 import { type DevicesDoc, LOW_BATTERY, type StationHealth, typeLabel } from './devices';
 import { stoppedOn } from './room-offline';
+import { type IconName } from './icons';
 
 export type IncidentKind = 'power' | 'internet' | 'module' | 'station' | 'battery' | 'collect';
 
@@ -43,7 +44,8 @@ export const KIND_LABEL: Record<IncidentKind, string> = {
   battery: 'pile faible',
   collect: 'collecte en échec',
 };
-export const KIND_ICON: Record<IncidentKind, string> = { power: '⚡', internet: '🌐', module: '📡', station: '📡', battery: '🔋', collect: '⚠' };
+/** #733: the icon of each kind, drawn from the sprite (icons.ts); its label is KIND_LABEL. */
+export const KIND_ICON: Record<IncidentKind, IconName> = { power: 'power', internet: 'internet', module: 'signal', station: 'signal', battery: 'battery', collect: 'warning' };
 
 export interface IncidentInput {
   devices?: DevicesDoc | null;
@@ -209,7 +211,7 @@ export function cutDays(list: Incident[], kind: 'power' | 'internet'): string[] 
   return [...new Set(list.filter((e) => e.kind === kind).map((e) => e.day))].sort();
 }
 
-export const CUT_ICON: Record<CutKind, string> = { power: KIND_ICON.power, internet: KIND_ICON.internet };
+export const CUT_ICON: Record<CutKind, IconName> = { power: KIND_ICON.power, internet: KIND_ICON.internet };
 
 /**
  * #394: every day touched by a power or Internet cut, with its probable cause (a power cut wins

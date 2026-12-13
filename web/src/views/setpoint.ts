@@ -9,6 +9,7 @@ import { activeRooms, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, table } from '.
 import { currentHcHp } from './waterheater';
 import { html } from '../trusted';
 import { fmt1 as num1 } from '../glossary';
+import { icon } from '../icons';
 
 let dT = -1; // °C, negative = lower setpoint (kept while the app is open)
 
@@ -60,7 +61,7 @@ export function drawSetpoint(records: DayRecord[]) {
     const eur = price !== null ? Math.abs(sim.savedKwh) * price : null;
     const gap = Math.abs(sim.pct) - Math.abs(sim.ademePct);
     zone.innerHTML = html`<div class="verdict verdict-${gain ? 'low' : 'high'}">
-      <span class="verdict-icon" aria-hidden="true">${gain ? '▼' : '▲'}</span>
+      <span class="verdict-icon" aria-hidden="true">${icon(gain ? 'down' : 'up', 'inline')}</span>
       <div><p class="verdict-title">${gain ? 'Économie' : 'Surcoût'} estimé${gain ? 'e' : ''} : ${fmtKwh(Math.abs(sim.savedKwh))} (${nf0.format(Math.abs(sim.pct))} %)${eur !== null ? ` · ${fmtEur(eur)}` : ''} sur la saison</p>
       <p class="verdict-sub">Saison ${esc(sim.season.replace('-', '–'))} : pente ${num1(sim.slope)} kWh/°C, plus de chauffage au-dessus de ${num1(sim.balance)} °C, qui passerait à ${num1(sim.balance + dT)} °C. Chauffage modélisé ${fmtKwh(sim.modelKwh)} → ${fmtKwh(sim.newKwh)}${price !== null ? `, à ${num1(price * 100)} c€/kWh (prix actuels)` : ''}.</p></div>
     </div>

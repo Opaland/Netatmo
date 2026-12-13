@@ -6,6 +6,7 @@ import { renderMarkdown } from '../markdown';
 import { esc, longDate } from '../ui';
 import { localDateTime } from '../glossary';
 import { html } from '../trusted';
+import { icon, type IconName } from '../icons';
 
 /** Summary for Accueil (#308, #311): the first heading of the text and the first two sentences after it. */
 export function summaryOf(md: string): string {
@@ -28,8 +29,8 @@ export function mountInsight(el: HTMLElement | null, summary = false) {
   }
   const vote = loadVotes()[ins.period];
   const legend = pseudonymLegend(ins.pseudonyms);
-  const btn = (v: Vote, label: string, icon: string) =>
-    `<button type="button" class="chip" data-insight-vote="${v}" aria-pressed="${vote === v}"><span aria-hidden="true">${icon}</span>&nbsp;${label}</button>`;
+  const btn = (v: Vote, label: string, mark: IconName) =>
+    `<button type="button" class="chip" data-insight-vote="${v}" aria-pressed="${vote === v}">${icon(mark, 'inline')}&nbsp;${label}</button>`;
   el.removeAttribute('aria-busy');
   el.innerHTML = html`<div class="card-head"><h2>Analyse du mois <small class="muted">rédigée par l'IA</small></h2></div>
     <div class="md">${renderMarkdown(ins.markdown)}</div>
@@ -39,7 +40,7 @@ export function mountInsight(el: HTMLElement | null, summary = false) {
     <p class="hint muted insight-usage">${esc(usageLine(ins.model, ins.usage))}</p>
     ${/^\d{4}-\d{2}$/.test(ins.period) ? `<div class="controls insight-vote" role="group" aria-label="Cette analyse vous a-t-elle été utile ?">
       <span class="muted">Cette analyse vous a-t-elle été utile ?</span>
-      ${btn('up', 'Utile', '👍')} ${btn('down', 'Pas utile', '👎')}
+      ${btn('up', 'Utile', 'thumb-up')} ${btn('down', 'Pas utile', 'thumb-down')}
     </div>` : ''}
     ${
       ins.facts

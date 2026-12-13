@@ -99,7 +99,7 @@ export interface IaBudget {
   days?: Record<string, { calls?: number }>;
   limits?: { day_calls?: number; month_usd?: number };
   breaker?: { since?: string; reason?: string };
-  /** The lines of the issue « 🛑 IA bloquée », the same text here (guard, date, how to rearm, no amount). */
+  /** The lines of the issue « IA bloquée », the same text here (guard, date, how to rearm, no amount). */
   alerts?: string[];
 }
 

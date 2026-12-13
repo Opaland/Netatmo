@@ -348,7 +348,7 @@ describe('#441 heures creuses saisies « à compter du »', () => {
     expect(rangesOn(o.periods, CHANGE)).toEqual(NEW);
     expect(shareOn(o, '2026-06-30')).toEqual(slotShares(OLD));
     expect(offPeakSentence(o)).toBe(
-      `Heures creuses saisies dans ⚙ Mon contrat : ${rangesText(NEW)} depuis le 1er juillet 2026 ; avant le 1er juillet 2026, ${rangesText(OLD)}`,
+      `Heures creuses saisies dans Paramètres → Mon contrat : ${rangesText(NEW)} depuis le 1er juillet 2026 ; avant le 1er juillet 2026, ${rangesText(OLD)}`,
     );
   });
 
@@ -363,7 +363,7 @@ describe('#441 heures creuses saisies « à compter du »', () => {
     expect(old).toEqual(OLD);
     const o = resolveOffPeak(null, old);
     expect(o.periods).toEqual([{ since: null, ranges: OLD, share: slotShares(OLD) }]);
-    expect(offPeakSentence(o)).toBe(`Heures creuses saisies dans ⚙ Mon contrat : ${rangesText(OLD)}`);
+    expect(offPeakSentence(o)).toBe(`Heures creuses saisies dans Paramètres → Mon contrat : ${rangesText(OLD)}`);
     expect(parseHcRanges([{ from: 100, to: 400, since: '2026-02-30' }, { from: 100, to: 400, since: '2026-7-1' }, { from: 100, to: 400, since: 20260701 }])).toEqual([]);
     expect(parseHcRanges([{ from: 100, to: 400, since: '' }, { from: 500, to: 600, since: null }])).toEqual([
       { from: 100, to: 400 },

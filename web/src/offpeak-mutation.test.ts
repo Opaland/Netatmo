@@ -183,9 +183,9 @@ describe('#678 : ce que le module définit au chargement (module rechargé)', ()
     expect(m.slotMask(o.ranges).filter(Boolean)).toHaveLength(16);
     expect(m.toHours([{ from: 135, to: 465 }])).toEqual([[2.25, 7.75]]);
     expect(sp(m.offPeakSentence(o))).toBe(
-      'Heures creuses supposées (celles de votre compteur, sur votre facture, peuvent différer : saisissez-les dans ⚙ Mon contrat) : 22 h → 6 h',
+      'Heures creuses supposées (celles de votre compteur, sur votre facture, peuvent différer : saisissez-les dans Paramètres → Mon contrat) : 22 h → 6 h',
     );
-    expect(sp(m.offPeakSentence(m.resolveOffPeak(null, [{ from: 60, to: 120 }])))).toBe('Heures creuses saisies dans ⚙ Mon contrat : 1 h → 2 h');
+    expect(sp(m.offPeakSentence(m.resolveOffPeak(null, [{ from: 60, to: 120 }])))).toBe('Heures creuses saisies dans Paramètres → Mon contrat : 1 h → 2 h');
     const read = m.resolveOffPeak([{ since: null, ranges: [{ from: 60, to: 120 }] }, { since: '2025-03-01', ranges: [{ from: 120, to: 180 }] }], null);
     expect(read.source).toBe('releves');
     expect(m.rangesOn(read.periods, '2025-02-28')).toEqual([{ from: 60, to: 120 }]);
@@ -219,6 +219,6 @@ describe('#678 : les heures creuses dites en mots', () => {
   });
   it('un objet d’avant les périodes : ses plages', () => {
     const o = { ranges: R, share: [], source: 'saisies' } as unknown as OffPeak;
-    expect(sp(offPeakSentence(o))).toBe('Heures creuses saisies dans ⚙ Mon contrat : 1 h 05 → 2 h, 22 h → 6 h');
+    expect(sp(offPeakSentence(o))).toBe('Heures creuses saisies dans Paramètres → Mon contrat : 1 h 05 → 2 h, 22 h → 6 h');
   });
 });

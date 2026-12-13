@@ -33,6 +33,7 @@ import { alertHtml, formMsg, switchField } from '../components';
 import { checkPlain, migrateText, plainOffer, saveSecretText } from './household-secret';
 import { goToField, renewAlert } from './renew';
 import { NO_PLUG_FIELD, plugLines } from '../plug-sources';
+import { icon } from '../icons';
 
 /** #497: the shared contract is a household secret, sealed in this browser. */
 const CONTRACT_SECRET = 'CONTRACT_JSON';
@@ -96,7 +97,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
       : s?.ok
         ? `<span class="muted">dernier succès le ${when(s.ok)}</span>`
         : `<span class="muted">${on ? 'actif' : 'non configuré'}</span>`;
-    return `<li><span class="${failing ? 'ko-red' : on ? 'tag tag-good' : 'muted'}" aria-hidden="true">${failing ? '!' : on ? '✓' : '○'}</span> ${label} ${detail}${withExpiry ? expiry(s) : ''}${after}</li>`;
+    return `<li><span class="${failing ? 'ko-red' : on ? 'tag tag-good' : 'muted'}" aria-hidden="true">${icon(failing ? 'bang' : on ? 'check' : 'todo', 'inline')}</span> ${label} ${detail}${withExpiry ? expiry(s) : ''}${after}</li>`;
   };
   // #751: one line per group (its <summary>), the fields folded under it, so that the assistant
   // and the identifiers fit in the first screen; « Aller au champ » opens the group (renew.ts).
@@ -109,7 +110,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
       ${g.fields
         .map(
           (f) => `<label>${esc(f.label)} ${
-            configured ? (configured.has(f.name) ? '<span class="tag tag-good">✓ enregistré</span>' : '<span class="muted">non enregistré</span>') : ''
+            configured ? (configured.has(f.name) ? `<span class="tag tag-good">${icon('check', 'inline')} enregistré</span>` : '<span class="muted">non enregistré</span>') : ''
           }
           <input name="${f.name}" ${noSaveAttrs(f.secret)} placeholder="${esc(
             f.placeholder ?? (configured?.has(f.name) ? 'laisser vide pour garder la valeur actuelle' : ''),

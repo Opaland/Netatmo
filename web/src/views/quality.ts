@@ -83,7 +83,7 @@ export function drawReconstitution() {
 /** #394: what a screen reader hears of the cut days of a chart (the 6 latest named). */
 function cutSummary(days: string[], cuts: Map<string, CutKind>): string {
   const named = days.slice(-6).map((d) => `${shortDate(d)} (${cuts.get(d) === 'power' ? 'courant' : 'Internet'})`);
-  return `Jours de coupure, marqués ${CUT_ICON.power} ou ${CUT_ICON.internet} et d’un trait pointillé : ${days.length > 6 ? `${days.length}, dont ` : ''}${named.join(', ')}`;
+  return `Jours de coupure, marqués d’un éclair (courant) ou d’un globe (Internet) et d’un trait pointillé : ${days.length > 6 ? `${days.length}, dont ` : ''}${named.join(', ')}`;
 }
 
 /**

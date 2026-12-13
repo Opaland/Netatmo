@@ -6,6 +6,7 @@ import { alert } from '../components';
 import { hasToken, migratePlainVariable, plainVariable, saveHouseholdSecret } from '../settings';
 import { track } from '../ready';
 import { esc } from '../ui';
+import { GEAR } from '../icons';
 
 type Plain = 'checking' | 'present' | 'absent' | 'unknown';
 const plain = new Map<string, Plain>();
@@ -16,7 +17,7 @@ export const secretWhere = (name: string) =>
   `Secret du dépôt <code>${esc(name)}</code>, scellé dans ce navigateur avec la clé publique du dépôt (personne ne peut le relire, pas même cette appli) ; la collecte de la nuit le recopie chiffré. Contenu envoyé :`;
 
 /** Without a token: what to connect. */
-export const tokenHint = 'Connectez un jeton GitHub (⚙ Sources de données, permissions Secrets et Variables) pour enregistrer.';
+export const tokenHint = `Connectez un jeton GitHub (${GEAR}Sources de données, permissions Secrets et Variables) pour enregistrer.`;
 
 /** Ask GitHub once whether the old plaintext variable is still there; `done` re-renders the card. */
 export function checkPlain(repo: string, name: string, done: () => void): void {

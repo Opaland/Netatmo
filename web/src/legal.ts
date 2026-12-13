@@ -6,6 +6,7 @@
 import { alertHtml } from './components';
 import { localDay } from './glossary';
 import { repoDoc } from './source-repo';
+import { GEAR } from './icons';
 
 export type Risk = 'faible' | 'moyen' | 'élevé';
 
@@ -138,6 +139,6 @@ export function legalHtml(today = localDay()): string {
         <p style="margin:var(--space-1) 0">${esc(s.terms)} <a href="${esc(s.url)}" target="_blank" rel="noopener">Source</a></p>
         <p class="hint" style="margin:0">${s.read === null ? 'Conditions non lues par le projet : à vérifier par le propriétaire' : `Lu le ${fmt(s.read)}${stale(s.read, today) ? ' <strong class="ko-red">à relire</strong>' : ''}`} · risque d'arrêt <strong${s.risk === 'élevé' ? ' class="ko-red"' : ''}>${s.risk}</strong></p></li>`,
     ).join('')}</ul>
-    <p class="hint muted">Si l'accès Intuis est coupé, l'historique déjà collecté reste dans le dépôt et dans vos sauvegardes chiffrées (Outils → Exporter mes données, ou ⚙ Sécurité). Accord Enedis révocable depuis l'espace Enedis, « partage des données avec des tiers ».
+    <p class="hint muted">Si l'accès Intuis est coupé, l'historique déjà collecté reste dans le dépôt et dans vos sauvegardes chiffrées (Outils → Exporter mes données, ou ${GEAR}Sécurité). Accord Enedis révocable depuis l'espace Enedis, « partage des données avec des tiers ».
       Détails, RGPD, licences : <a href="${docUrl}" target="_blank" rel="noopener">docs/juridique.md</a> (revue du ${fmt(LEGAL_REVIEW)}).</p>`;
 }

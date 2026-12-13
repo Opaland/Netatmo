@@ -23,12 +23,14 @@ import {
 } from './components';
 import { dayLong, hourRange, vsLabel } from './glossary';
 import { html } from './trusted';
+import { mountIcons } from './icons';
 import { HOME_PERIODS } from './period-default';
 import { TAG_TONES, type TagTone, tagClass } from './tag';
 
 /** #732: the five tones of the label, by name. */
 const TONE_NAME: Record<TagTone, string> = { neutral: 'neutre', info: 'info', good: 'bon', warn: 'attention', bad: 'mauvais' };
 
+mountIcons();
 const app = document.getElementById('app')!;
 const section = (title: string, body: string) => `<h2 class="sub-title">${title}</h2>${body}`;
 

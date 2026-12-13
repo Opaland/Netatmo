@@ -26,6 +26,7 @@ import { contracts, costAvailable, costOf, esc, fmtEur, fmtKwh, lastDay, longDat
 import { html } from '../trusted';
 import { onCard } from '../events';
 import { alert, gauge } from '../components';
+import { GEAR } from '../icons';
 
 const signedEur = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtEur(Math.abs(v))}`;
 const num = (v: number, d = 2) => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -107,7 +108,7 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
   const f = co2Factor();
   let budgetHtml: string;
   if (!costAvailable()) {
-    budgetHtml = '<p class="hint muted">Renseignez votre contrat ou vos prix (⚙ Paramètres → Contrat et prix) pour suivre un budget en euros.</p>';
+    budgetHtml = `<p class="hint muted">Renseignez votre contrat ou vos prix (${GEAR}Paramètres → Contrat et prix) pour suivre un budget en euros.</p>`;
   } else if (b) {
     const share = Math.min(100, (b.spent / b.budget) * 100);
     budgetHtml = `<p>Dépensé depuis le 1<sup>er</sup> janvier : <strong>${fmtEur(b.spent)}</strong>${

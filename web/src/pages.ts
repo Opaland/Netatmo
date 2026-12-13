@@ -324,7 +324,7 @@ function renderEtat(view: HTMLElement) {
   const title = last ? `Données du ${dayShort(last, true)} : ${s.text}` : '';
   const head = last
     ? s.stale
-      ? alert('bad', `Données arrêtées au ${dayShort(last, true)} (il y a ${s.days} jours)`, 'La collecte est peut-être en panne : une alerte est ouverte dans les issues GitHub du dépôt ; vous pouvez la relancer depuis ⚙ Paramètres → Sources de données.')
+      ? alert('bad', `Données arrêtées au ${dayShort(last, true)} (il y a ${s.days} jours)`, 'La collecte est peut-être en panne : une alerte est ouverte dans les issues GitHub du dépôt ; vous pouvez la relancer depuis Paramètres → Sources de données.')
       : s.renew.length
         ? renewAlert((ds!.meta as { sources?: Record<string, SourceStatus> }).sources, localDay(), 'etat', false, title)
         : s.level === 'warn'

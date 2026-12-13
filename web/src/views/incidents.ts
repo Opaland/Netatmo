@@ -6,6 +6,7 @@ import type { Dataset } from '../data';
 import { MONTHS_LONG, dayShort } from '../glossary';
 import { type Incident, type IncidentKind, KIND_ICON, type MonthIncidents, byMonth, incidents, monthSummary, simpleSentence } from '../incidents';
 import { esc } from '../ui';
+import { icon } from '../icons';
 
 const LANES: [string, IncidentKind[]][] = [
   ['Courant', ['power']],
@@ -42,7 +43,7 @@ function frise(m: MonthIncidents): string {
           const left = pos(e.day);
           const end = e.to && e.to.slice(0, 7) === m.month ? pos(e.to) + 100 / n : e.to ? 100 : left + 100 / n;
           const width = Math.max(100 / n, end - left);
-          return `<span class="frise-mark k-${e.kind}" style="left:min(${left.toFixed(2)}%, calc(100% - 1.4em));width:${width.toFixed(2)}%" title="${esc(`${when(e)} : ${e.label}`)}">${KIND_ICON[e.kind]}</span>`;
+          return `<span class="frise-mark k-${e.kind}" style="left:min(${left.toFixed(2)}%, calc(100% - 1.4em));width:${width.toFixed(2)}%" title="${esc(`${when(e)} : ${e.label}`)}">${icon(KIND_ICON[e.kind], 'inline')}</span>`;
         })
         .join('');
       return `<div class="frise-lane"><span class="frise-label">${label}</span><span class="frise-track">${marks}</span></div>`;
@@ -56,7 +57,7 @@ function monthBlock(m: MonthIncidents, open: boolean): string {
     <ul class="incident-list">${m.events
       .map((e) => {
         const d = duration(e);
-        return `<li class="k-${e.kind}"><span class="incident-icon" aria-hidden="true">${KIND_ICON[e.kind]}</span><p><strong>${esc(when(e))}</strong> : ${esc(e.label)}${d ? `, ${esc(d)}` : ''}.<br><small class="muted">Source : ${esc(e.source)}.</small></p></li>`;
+        return `<li class="k-${e.kind}"><span class="incident-icon" aria-hidden="true">${icon(KIND_ICON[e.kind], 'inline')}</span><p><strong>${esc(when(e))}</strong> : ${esc(e.label)}${d ? `, ${esc(d)}` : ''}.<br><small class="muted">Source : ${esc(e.source)}.</small></p></li>`;
       })
       .join('')}</ul>`;
   return `<details class="incident-month" ${open ? 'open' : ''}><summary><strong>${esc(monthName(m.month))}</strong> : ${esc(sum)}</summary>${body}</details>`;
