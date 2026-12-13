@@ -32,6 +32,7 @@ from .insights import (
     MONTHS,
     _energy_cost,
     _minus_year,
+    _month_bounds,
     _plugs,
     alias_names,
     pseudonyms,
@@ -95,6 +96,17 @@ def unmeasured_reasons(
         elif not now or not prev:
             out[room] = None
     return out
+
+
+def left_out_rooms(store: Store, month: str) -> set[str]:
+    """The rooms measured on one side only of the year's comparison of `month` (the app's rule,
+    `unmeasured_reasons`; a radiator switched off on purpose stays, #346): never compared. One rule for
+    the analysis of the month (#839) and the questions (#727)."""
+    rooms = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") != "ignore"}
+    first, last = _month_bounds(month)
+    daily = {rid: list(days) for rid, days in store.daily().items() if rid in rooms}
+    keep = {str(s.get("room")) for s in store.meta.get("stopped_rooms") or [] if isinstance(s, dict)}
+    return set(unmeasured_reasons(daily, first, last, _minus_year(first), _minus_year(last), keep))
 
 
 SYSTEM = """Tu rédiges pour un foyer français, en français simple, le bilan d'une saison de chauffe ou \

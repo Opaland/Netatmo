@@ -582,7 +582,9 @@ pas par la fonction :
    Meross et Shelly, valeurs enregistrées pour le journal par `redact.register`) ni aucun identifiant :
    sinon `ContractError` **avant** toute requête, avec un compte et jamais la valeur ;
 2. chaque nombre du texte existe dans les faits (`unknown_numbers`), une réécriture est demandée,
-   puis `verified` dit ce qu'il en est ;
+   puis `verified` dit ce qu'il en est ; seuls les nombres nus de 0 à 31 (un jour du mois, « 2
+   conseils ») sont tolérés hors des faits, jamais suivis d'une unité (« 17 % », « 25 kWh », « 3 € »,
+   « 19 °C », « 4 W », « 6 kVA » : #839), sauf la base 18 °C des degrés-jours ;
 3. le texte est rangé dans le magasin (chiffré), le journal ne porte que des comptes ;
 4. les jetons et le coût sont rangés avec le texte (`usage`).
 
