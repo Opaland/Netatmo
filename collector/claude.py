@@ -10,7 +10,8 @@ invented number (AGENTS.md §5). So the harness, not the function, holds them:
 - the CONTRACT of each call, checked before and after it:
   1. the facts sent carry no real name (home, room, station module, Meross or Shelly plug) and no
      identifier (`forbidden_values`): a call that would send one is refused before leaving;
-  2. every number of the text exists in the facts (`unknown_numbers`), with one rewrite asked;
+  2. every number of the text exists in the facts (`unknown_numbers`), or in the part of them a function
+     narrows each part of its text to (`IAFunction.scope`, #834), with one rewrite asked;
   3. the text is stored in the store (encrypted), the log carries counts only (a whole document, or
      one entry of it per key, #720);
   4. the tokens and the estimated cost are stored with the text (`store_answer`);
@@ -33,7 +34,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -96,6 +97,10 @@ class IAFunction:
     # Fixed words of the function that may look like a name (« Chambres (regroupées) »): left out of the
     # name check, as the pseudonyms are.
     labels: tuple[str, ...] = field(default_factory=tuple)
+    # Contract 2, narrowed by the function (#834): `scope(text, facts)` gives the numbers of `text` absent
+    # from the part of the facts each part of the text may use (`unknown_numbers` on each), for both the
+    # rewrite and `verified`. None: the whole text against all the facts.
+    scope: Callable[[str, dict], list[float]] | None = None
 
 
 REGISTRY: dict[str, IAFunction] = {}
@@ -374,6 +379,7 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
     messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
     usage = new_usage()
     text, truncated = "", False
+    check = fn.scope or unknown_numbers
     for attempt in range(fn.rewrites + 1):
         with _guarded(fn.name):
             response = cl.beta.messages.create(
@@ -396,7 +402,7 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
         if truncated:
             log.warning("IA « %s » : réponse coupée à %d jetons", fn.name, fn.max_tokens)
         text = "".join(b.text for b in response.content if b.type == "text").strip()
-        bad = unknown_numbers(text, facts)
+        bad = check(text, facts)
         if not bad:
             break
         # Count only: the numbers come from the generated text (public log).
@@ -406,7 +412,7 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
                 {"role": "assistant", "content": response.content},
                 {"role": "user", "content": fn.rewrite.format(bad=bad)},
             ]
-    verified = not unknown_numbers(text, facts)  # on the text as received, before names are restored
+    verified = not check(text, facts)  # on the text as received, before names are restored
     return Answer(text, verified, finish_usage(usage), truncated=truncated)
 
 

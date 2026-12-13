@@ -109,13 +109,18 @@ def left_out_rooms(store: Store, month: str) -> set[str]:
     return set(unmeasured_reasons(daily, first, last, _minus_year(first), _minus_year(last), keep))
 
 
+# The three headings the review asks, in order: the prompt and the demo's example text (demo.review_notes)
+# write them from here, one place (AGENTS.md §5, #834).
+HEADINGS = ("En bref", "Pièce par pièce", "Les pistes pour la saison prochaine")
+
 SYSTEM = """Tu rédiges pour un foyer français, en français simple, le bilan d'une saison de chauffe ou \
 d'une année de consommation d'électricité. Les données (en JSON) sont calculées par l'application ; tu \
 ne fais que les commenter.
 
 Règles impératives :
-- Une page au plus : 250 mots, en Markdown, avec trois intertitres de niveau 3 : « En bref », « Pièce \
-par pièce », « Les pistes pour la saison prochaine ».
+- Une page au plus : 250 mots, en Markdown, avec trois intertitres de niveau 3 : """ + ", ".join(
+    f"« {h} »" for h in HEADINGS
+) + """.
 - N'utilise QUE les chiffres présents dans les données. N'invente, n'extrapole et ne recalcule aucun \
 chiffre ; tu peux arrondir un chiffre fourni à l'entier.
 - « evolution_a_climat_egal_pct » corrige la rigueur de l'hiver (degrés-jours) : c'est le chiffre qui \
