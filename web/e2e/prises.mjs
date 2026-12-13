@@ -159,7 +159,7 @@ try {
     await goto(page, 'etat');
     await page.evaluate(() => (document.getElementById('sources-fold').open = true));
     const etat = await plugLinesPainted(page, 'etat');
-    check(etat.length === 1 && /^○ Prises connectées non configuré Ajouter des prises$/.test(etat[0].text) && etat[0].painted, `sans-prise, État des données : « ${etat.map((l) => l.text).join(' | ')} »`);
+    check(etat.length === 1 && /^Prises connectées non configuré Ajouter des prises$/.test(etat[0].text) && etat[0].mark === 'todo' && etat[0].painted, `sans-prise, État des données : « ${etat.map((l) => l.text).join(' | ')} »`);
     await page.locator('#sources-fold ul.status-list a[href="#parametres-sources"]').click();
     await frames(page);
     await ready(page);
@@ -186,7 +186,7 @@ try {
     await openData(page, base, 'demo', 'etat');
     // #751: the line is in État des données only; its link leads to the Meross field of ⚙ Sources
     const lines = await etatLines(page);
-    check(lines.length === 1 && /^○ Prises connectées non configuré Ajouter des prises$/.test(lines[0].text) && lines[0].painted, `sans-prise, État des données : « ${lines.map((l) => l.text).join(' | ')} »`);
+    check(lines.length === 1 && /^Prises connectées non configuré Ajouter des prises$/.test(lines[0].text) && lines[0].mark === 'todo' && lines[0].painted, `sans-prise, État des données : « ${lines.map((l) => l.text).join(' | ')} »`);
     await page.locator('#sources-fold [data-go-field="MEROSS_EMAIL"]').click();
     await frames(page);
     await ready(page);
