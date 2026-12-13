@@ -28,6 +28,7 @@ jobs:
       # no data history.
       - uses: actions/checkout@v5
         with:
+          persist-credentials: false
           sparse-checkout: |
             collector
             requirements-lock.txt
