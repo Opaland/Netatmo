@@ -26,7 +26,7 @@ import { lazyAction, lazyCard } from '../lazy';
 import { showBuild } from '../build';
 import { track } from '../ready';
 import { handleAppClick, mountAppCard } from './app-card';
-import { iaBudgetLine, iaBudgetState, loadVotes, usefulRate } from '../insight';
+import { iaBudgetLine, iaBudgetState, loadVotes, usefulRate, votable } from '../insight';
 import { tenant, tenantNote } from '../tenant';
 import { intuisContractLine } from './devices-quality';
 import { alertHtml, formMsg, switchField } from '../components';
@@ -527,7 +527,9 @@ function iaBudgetItems(raw: unknown, now = new Date()) {
 }
 
 function iaRateLine() {
-  if (!ds!.insights) return '';
+  // #753: no invitation to rate an analysis that has no vote (the demo's example, D134); this line is in
+  // « État des sources », État des données (#751)
+  if (!ds!.insights || !votable(ds!.insights.period)) return '';
   const r = usefulRate(loadVotes(), localDay());
   return `<p class="hint muted">Analyse IA jugée utile sur cet appareil : ${
     r.rated ? `<strong>${r.useful} sur ${r.rated}</strong> analyse${r.rated > 1 ? 's' : ''} notée${r.rated > 1 ? 's' : ''} des 3 derniers mois` : 'aucune analyse notée sur les 3 derniers mois'

@@ -19,6 +19,8 @@ import { parseHaLinks } from './ha';
 import { parseHeatPumpInputs } from './heatpump';
 import { HW_FIELDS, parseHotWaterInputs } from './hotwater';
 import { iaBudgetLine, iaBudgetState, loadVotes } from './insight';
+import { insightTargets, linkSplitter } from './insight-links';
+import { renderMarkdown } from './markdown';
 import { INSTALL_HASH, inviteUrl } from './invite';
 import { validInvoice } from './invoice';
 import { loadNote } from './local-store';
@@ -861,6 +863,21 @@ describe('#204 #356 fuzz : localisation et profil solaire', () => {
       assert(Object.keys(v).length === HW_FIELDS.length, 'clé en trop');
     });
   });
+  it('#753 texte de l’IA relié aux pièces : le texte entier, aucune balise hors des siennes, des liens de l’appli seulement', () => {
+    const WORDS = ['Salon', 'salle de bain', 'Chambre', 'Chambre enfant', 'planning', 'relance', 'Pièce A', '**', '*', '<a href="x">', '"', '\uE000', '\uE0010\uE001', '\n', '- ', '## ', 'javascript:'];
+    fuzz('insightLinks', (r) => {
+      const rooms = Array.from({ length: Math.floor(r() * 5) }, (_, i) => ({ id: r() < 0.7 ? `r-${i}` : String(pick(r, STRINGS)), name: r() < 0.6 ? pick(r, WORDS) : randomString(r), category: pick(r, ['heating', 'water_heater', 'ignore']) }));
+      const pseudonyms = r() < 0.5 ? { 'Pièce A': r() < 0.5 ? pick(r, WORDS) : randomString(r) } : undefined;
+      const targets = insightTargets(rooms, pseudonyms);
+      const text = Array.from({ length: Math.floor(r() * 12) }, () => (r() < 0.6 ? pick(r, WORDS) : randomString(r))).join(r() < 0.5 ? ' ' : '');
+      const split = linkSplitter(targets);
+      const parts = split(text);
+      assert(parts.map((p) => (typeof p === 'string' ? p : p.text)).join('') === text, 'texte changé');
+      const out = renderMarkdown(text, 3, split);
+      const rest = out.replace(/<\/?(p|ul|li|strong|em|h[3-6])>|<a class="link" href="#(piece-[^"<>&]*|outils-plannings)">|<\/a>/g, '');
+      assert(!/[<>"\uE000\uE001]/.test(rest), `balise ou marque hors des siennes : ${rest.slice(0, 80)}`);
+    });
+  }, 30_000); // one case-insensitive Unicode pattern compiled per case: ≈ 2,5 s alone, more under the porte's load
 });
 
 describe('#359 défauts trouvés par le fuzz, gardés comme exemples', () => {
