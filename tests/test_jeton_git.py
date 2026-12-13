@@ -100,6 +100,9 @@ def test_avec_jeton_hands_the_token_to_one_command_only():
         check=True,
     ).stdout
     assert "GIT_CONFIG_VALUE_0" not in after  # the shell itself keeps nothing
+    # and git itself reads it, as it reads the header actions/checkout would have stored
+    header = _env_of("git config --get http.https://github.com/.extraheader", "jeton-fictif").strip()
+    assert header == f"AUTHORIZATION: basic {auth}"
 
 
 def test_avec_jeton_without_a_token_runs_the_command_as_is():
