@@ -5,7 +5,7 @@ import { type DayRecord, addDays, bucketLabel, minusYears, seasonOf } from '../a
 import { anomalies, dayProfile, daysAbove, roomGaps, weekHourGrid } from '../analysis';
 import { type CiFit, MIN_DAYS, type SeasonSignatures, seasonSignatures, signatureDays } from '../indoorsig';
 import { datasetDoc, ds, rerender, setState, state } from '../app';
-import { calendarChart, gridHeatmap, lineChart, scatterChart } from '../charts';
+import { calendarChart, gridHeatmap, lineChart, scatterChart, replaceHtml } from '../charts';
 import { loadHourly, loadRoom30, loadRoomState } from '../data';
 import { lazyCard } from '../lazy';
 import { unavailable } from '../offline';
@@ -441,7 +441,7 @@ function drawHourly(records: DayRecord[], range?: [string, string]) {
   if (!zone || !(ds!.meta.hourly_years ?? []).length) return;
   const hourly = hourlyDoc.get(ds, redraw);
   if (!hourly) {
-    if (hourlyDoc.status(ds) === 'failed') zone.innerHTML = html`<p class="hint muted">${unavailable('Données horaires')}</p>`;
+    if (hourlyDoc.status(ds) === 'failed') replaceHtml(zone, `<p class="hint muted">${unavailable('Données horaires')}</p>`);
     return;
   }
   // #301: the period of the Compteur tab (within the 12 months loaded), else the last 90 days
@@ -461,13 +461,13 @@ function drawHourly(records: DayRecord[], range?: [string, string]) {
   const half = r30 ? (set: Set<string>) => r30!.mod.halfHourProfile(r30!.data, set, from, last, ds!.roomMap) : null;
   const halfDays = half ? half(new Set([...heatRooms, ...waterRooms])).days : 0;
   const byHalf = !!half && halfDays >= HALF_HOUR_MIN_DAYS;
-  zone.innerHTML = html`<div class="chart" id="hour-grid" style="height:280px" role="img" aria-label="Consommation moyenne par jour de semaine et par heure"></div>
+  replaceHtml(zone, `<div class="chart" id="hour-grid" style="height:280px" role="img" aria-label="Consommation moyenne par jour de semaine et par heure"></div>
     <div class="chart" id="hour-profile" style="height:240px" role="img" aria-label="Journée type${byHalf ? ' au pas de 30 minutes' : ''}"></div>
     ${countedNote(
       `les radiateurs et le chauffe-eau (pas tout le logement), kWh moyens par heure, du ${esc(longDate(from))} au ${esc(longDate(last))}${
         byHalf ? ` ; courbe au pas de 30 minutes sur ${halfDays} jours mesurés pièce par pièce` : ''
       }.`,
-    )}`;
+    )}`);
   const gridEl = document.getElementById('hour-grid')!;
   gridHeatmap(gridEl, {
     xLabels: hours,

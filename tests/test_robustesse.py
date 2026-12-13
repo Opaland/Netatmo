@@ -176,6 +176,98 @@ def test_linky_renamed_fields_are_a_format_change_but_an_empty_answer_is_not(tmp
     assert _linky(tmp_path, {"grandeur": [{"points": [{"d": "2024-01-01", "v": None}]}]}) == 0
 
 
+def _linky_store(tmp_path, body, store=None):
+    from collector.enedis import collect
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=body)  # daily totals and daily maximum power alike
+
+    store = store or Store(tmp_path, "pw")
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    collect(store, "tok", "1", "2024-01-01", "Europe/Paris", http=http, min_interval=0)
+    return store
+
+
+def test_linky_keeps_only_iso_dates_and_counts_the_others_without_their_value(tmp_path, caplog):
+    """#838: "2026/12/01" archived as a day made every later collection stop (date.fromisoformat)."""
+    points = [{"d": "2024/12/01", "v": "4321"}, {"d": "2024-13-45", "v": "4322"}, {"d": "2024-12-02", "v": "1000"}]
+    with caplog.at_level("WARNING", logger="collector.enedis"):
+        store = _linky_store(tmp_path, {"grandeur": [{"unite": "Wh", "points": points}]})
+    linky = store.doc("linky")
+    assert linky["daily"] == {"2024-12-02": 1000.0} and linky["pmax"] == {"2024-12-02": 1.0}
+    assert "2 mesures à la date illisible ignorées (consommation_quotidienne)" in caplog.text
+    assert "4321" not in caplog.text and "2024/12/01" not in caplog.text
+    # Readings present, none with a readable date: a format change, not "no data".
+    with pytest.raises(FormatError, match="consommation_quotidienne.*date » illisible \\(1 mesures\\)") as err:
+        _linky_store(tmp_path, {"grandeur": [{"unite": "Wh", "points": [{"d": "01/12/2024", "v": "4321"}]}]})
+    assert "4321" not in str(err.value) and "01/12/2024" not in str(err.value)
+
+
+def test_linky_a_non_iso_day_archived_before_never_stops_the_night(tmp_path):
+    store = Store(tmp_path, "pw")
+    store.put("linky", "daily", "2024/12/01", None, 1000.0)  # as written before #838
+    points = [{"d": "2024-12-02", "v": "500"}]
+    store = _linky_store(tmp_path, {"grandeur": [{"unite": "Wh", "points": points}]}, store)
+    assert store.doc("linky")["daily"]["2024-12-02"] == 500.0
+
+
+def test_linky_non_finite_values_are_never_archived(tmp_path):
+    """#838: "NaN" / "Infinity" made the archive unreadable by the app (JSON.parse) and rewritten every night."""
+    points = [{"d": "2024-12-01", "v": "NaN"}, {"d": "2024-12-02", "v": "Infinity"}, {"d": "2024-12-03", "v": "-inf"}]
+    points.append({"d": "2024-12-04", "v": "800"})
+    store = _linky_store(tmp_path, {"grandeur": [{"unite": "Wh", "points": points}]})
+    assert store.doc("linky")["daily"] == {"2024-12-04": 800.0}
+    assert store.doc("linky")["pmax"] == {"2024-12-04": 0.8}
+
+
+def test_encryption_refuses_a_non_finite_value_without_quoting_it():
+    import os
+
+    from collector.crypto import encrypt_json
+
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError, match="valeur non finie") as err:
+            encrypt_json({"daily": {"2024-12-01": bad}}, "pw", os.urandom(16), 1000)
+        assert str(err.value) == "chiffrement refusé : une valeur non finie (NaN ou infini) n'est pas du JSON"
+    with pytest.raises(ValueError, match="Circular"):  # another error of json.dumps keeps its own message
+        loop: dict = {}
+        loop["x"] = loop
+        encrypt_json(loop, "pw", os.urandom(16), 1000)
+
+
+@pytest.mark.parametrize("source", ["linky", "shelly"])
+def test_an_unexpected_error_of_linky_or_shelly_never_loses_the_night(tmp_path, monkeypatch, source):
+    """#838: like Meross and the devices, Linky and Shelly catch everything: the Intuis night is
+    written and the source marked failing by the type of the error only."""
+    import collector.__main__ as main
+    from collector import enedis, shelly
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(main, "_client", lambda s: intuis(intuis_handler()))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
+
+    def boom(*a, **k):
+        raise ValueError("Invalid isoformat string: '2024/12/01' 4321")
+
+    monkeypatch.setattr(enedis, "collect", boom)
+    monkeypatch.setattr(enedis, "collect_curve", boom)
+    monkeypatch.setattr(enedis, "collect_index", boom)
+    monkeypatch.setattr(shelly, "collect", boom)
+    extra = (
+        {"enedis_token": "tok", "enedis_prm": "12345678901234"}
+        if source == "linky"
+        else {"shelly_auth_key": "K", "shelly_server": "a.shelly.cloud"}
+    )
+    settings = Settings(passphrase="pw", data_dir=tmp_path / "data", **extra)
+    main.cmd_sync(settings, argparse.Namespace(days=10))  # no exception: the night goes on
+    store = Store(tmp_path / "data", "pw")
+    assert store.year(2024)["100"]["2024-01-01"] == 1200.0  # the Intuis night is written
+    state = store.meta["sources"][source]
+    assert state["message"] == "erreur ValueError" and "error" in state
+    if source == "linky":
+        assert store.meta["sources"]["linky-30min"]["message"] == "erreur ValueError"
+
+
 def test_linky_curve_format_change(tmp_path):
     from datetime import date
 

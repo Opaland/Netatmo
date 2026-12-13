@@ -1,7 +1,7 @@
 // Comfort ("Confort"), loaded on demand: night CO₂ (S-11.1), cellar humidity (S-11.2),
 // hours under a threshold per room (S-11.3) and radiator probe vs station (S-3.8).
 import { addDays, bucketLabel, minusYears } from '../aggregate';
-import { datasetDoc, ds, householdStatus, onDatasetLoaded, rerender, revealBedrooms, setState, state } from '../app';
+import { COMFORT_THRESHOLDS, datasetDoc, ds, householdStatus, onDatasetLoaded, rerender, revealBedrooms, setState, state } from '../app';
 import {
   type NightRow,
   type StationHourly,
@@ -54,7 +54,6 @@ onDatasetLoaded(() => {
   showBedrooms = false;
 });
 
-export const THRESHOLDS = [17, 17.5, 18, 18.5, 19, 19.5, 20, 20.5, 21];
 const HUMID_HOURS = 65; // % — threshold of the collected `hours.humid`
 const HUMID_DAYS = 70; // % daily mean, more than 7 days in a row (S-11.2, to be confirmed)
 const days = (from: string, to: string) => {
@@ -363,7 +362,7 @@ function coldCard(st: Station | null, map: Map<string, string>) {
   const stationRooms = rooms.filter((r) => r.source === 'station');
   return `<section class="card">
     <div class="card-head"><h2>Heures sous ${t} <small class="muted">pièces chauffées</small></h2>
-      <div class="controls"><label class="select"><span class="sr-only">Seuil</span><select data-comfort="threshold">${THRESHOLDS.map(
+      <div class="controls"><label class="select"><span class="sr-only">Seuil</span><select data-comfort="threshold">${COMFORT_THRESHOLDS.map(
         (v) => `<option value="${v}" ${v === thr ? 'selected' : ''}>Sous ${f1(v)}\u00a0°C</option>`,
       ).join('')}</select></label></div></div>
     ${waiting ? (hourlyFailed ? statusLine('Relevés horaires indisponibles pour ce seuil.') : waitingLine('des relevés horaires pour ce seuil')) : ''}

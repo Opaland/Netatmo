@@ -1363,7 +1363,7 @@ def review_notes(store: Store, today: date) -> list[str]:
     example, not Claude's). Returns the periods written. The fixture « bilan-redige »."""
     from .claude import ENTRIES
     from .insights import alias_names, restore_names
-    from .review import latest_periods, review_facts
+    from .review import HEADINGS, latest_periods, review_facts
 
     def fr(v: float) -> str:
         return f"{abs(v):g}".replace(".", ",")
@@ -1376,7 +1376,10 @@ def review_notes(store: Store, today: date) -> list[str]:
             continue
         cmp = facts.get("comparaison", {})
         article = "l'" if facts["bilan"].startswith("année") else "la "
-        lines = ["### En bref", f"Pour {article}{facts['bilan']}, le logement a consommé {fr(facts['total_kwh'])} kWh"]
+        lines = [
+            f"### {HEADINGS[0]}",
+            f"Pour {article}{facts['bilan']}, le logement a consommé {fr(facts['total_kwh'])} kWh",
+        ]
         if "cout_energie_estime_eur" in facts:
             lines[-1] += f", pour environ {fr(facts['cout_energie_estime_eur'])} € d'énergie"
         lines[-1] += "."
@@ -1390,10 +1393,10 @@ def review_notes(store: Store, today: date) -> list[str]:
         first = facts["pieces"][0]
         lines += [
             "",
-            "### Pièce par pièce",
+            f"### {HEADINGS[1]}",
             f"{first['piece']} reste la pièce la plus consommatrice, {fr(first['kwh'])} kWh.",
         ]
-        lines += ["", "### Trois pistes pour la saison prochaine"]
+        lines += ["", f"### {HEADINGS[2]}"]
         for t in facts["pistes"]:
             kwh = f"{fr(t['kwh_economises'])} kWh"
             gain = f"environ {fr(t['eur_economises'])} € ({kwh})" if "eur_economises" in t else f"environ {kwh}"

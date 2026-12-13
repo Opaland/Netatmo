@@ -131,8 +131,8 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert fridge["evolution_pct"] >= 15 and "prise 3" not in note["markdown"]
     # #722: the reviews of the latest season and year, written by the collector's own path; only this
     # fixture has them, and every number of each text is a number of its facts (pseudonyms put back)
-    from collector import claude
-    from collector.review import latest_periods
+    from collector import claude, review
+    from collector.review import HEADINGS, latest_periods
 
     reviews = store("bilan-redige").doc("bilan")["entries"]
     assert meta["bilan-redige"]["has_bilan"] is True
@@ -144,6 +144,9 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
             text = text.replace(name, alias)
         assert entry["verified"] is True and claude.unknown_numbers(text, entry["facts"]) == []
         assert len(entry["facts"]["pistes"]) == 3 and "Pièce A" not in entry["markdown"]
+        # #834: the example text has the headings the prompt asks, in order (« Trois pistes » was neither)
+        headings = [line[4:] for line in entry["markdown"].splitlines() if line.startswith("### ")]
+        assert headings == list(HEADINGS) and all(f"« {h} »" in review.SYSTEM for h in HEADINGS)
     # #727: the answers to the fixed questions of the last month, written by the collector's own path; only
     # this fixture has them, every question with enough facts is answered, and every number of each answer
     # is a number of its question's facts (pseudonyms put back)

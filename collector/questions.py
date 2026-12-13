@@ -77,6 +77,19 @@ inconnu, pas nul.
 - Les pièces et les prises sont désignées par des pseudonymes (« Pièce A », « prise 1 ») : reprends-les \
 tels quels, sans deviner de quoi il s'agit."""
 
+
+def answer_unknown_numbers(text: str, facts: dict) -> list[float]:
+    """Contract 2 per answer (#834): each answer shown, read as `split_answers` reads it, against « mois »,
+    « comparaison » and the facts of ITS question only; a number of another question's facts is unknown
+    there. What is not shown (text outside a « ### id », an id not asked) is not checked."""
+    common = {k: facts[k] for k in ("mois", "comparaison") if k in facts}
+    own = {q["id"]: q["faits"] for q in facts.get("questions", [])}
+    bad: list[float] = []
+    for qid, body in split_answers(text, list(own)).items():
+        bad += claude.unknown_numbers(body, {**common, "faits": own[qid]})
+    return bad
+
+
 QUESTIONS_IA = claude.declare(
     claude.IAFunction(
         name="questions",
@@ -89,6 +102,7 @@ QUESTIONS_IA = claude.declare(
         max_tokens=4000,
         effort="medium",
         labels=tuple(label for _id, label in QUESTIONS),
+        scope=answer_unknown_numbers,
     )
 )
 

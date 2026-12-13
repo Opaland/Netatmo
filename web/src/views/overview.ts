@@ -50,7 +50,8 @@ function periodRange(): [string, string] {
  * #736: the filter bar of « Consommation en détail » (periodBar): 30 jours · 12 mois · Année · Tout
  * on one line, « Année » being the year chosen (the latest by default); the year itself, the usage,
  * the granularity and the detail are folded under « Filtres », which says them. Left aside: every
- * year as a segment (two rows at 390 px from three years on), the old list of periods.
+ * year as a segment (two rows at 390 px from three years on), the old list of periods. Outside a
+ * yearly period, the list shows no year (#834).
  */
 function exploreBar(period: string, gran: string, yearOk: boolean): string {
   const years = yearsDown();
@@ -60,11 +61,14 @@ function exploreBar(period: string, gran: string, yearOk: boolean): string {
   const cats: [string, string][] = [['all', 'Tout'], ['heating', usageLabel('heating')], ['water_heater', usageLabel('water_heater')]];
   const grans: [string, string][] = [['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ...(yearOk ? [['year', 'An'] as [string, string]] : [])];
   const splits: [string, string][] = [['category', 'Par usage'], ['room', 'Par pièce']];
+  // #834: outside a yearly period no year is chosen: a first empty option, selected and disabled, so the
+  // list neither shows the latest year as chosen nor makes picking it a change that does nothing
+  const blank = year === period ? '' : '<option value="" selected disabled></option>';
   const label = (list: [string, string][], v: string) => list.find(([k]) => k === v)?.[1] ?? v;
   const summary = [year === period ? year : '', state.cat === 'all' ? '' : label(cats, state.cat), label(grans, gran), label(splits, state.split)].filter(Boolean).join(' · ');
   const body = `${
     years.length
-      ? `<label class="select">Année <select data-set="period">${years.map((y) => `<option value="${y}" ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>`
+      ? `<label class="select">Année <select data-set="period">${blank}${years.map((y) => `<option value="${y}" ${y === period ? 'selected' : ''}>${y}</option>`).join('')}</select></label>`
       : ''
   }${seg('cat', state.cat, cats, 'Usage')}${seg('gran', gran, grans, 'Granularité')}${seg('split', state.split, splits, 'Détail')}`;
   return periodBar({ screen: 'historique', value: period, options, more: { summary, body } });

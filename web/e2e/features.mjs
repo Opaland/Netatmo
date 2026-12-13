@@ -165,6 +165,26 @@ const checkViolations = async (page, where) => {
   for (const v of await page.evaluate(() => window.__csp ?? [])) errors.push(`${BROWSER} ${where}: violation CSP ${v}`);
 };
 
+/**
+ * #840: the ECharts instances alive (src/charts.ts notes them on <html data-charts-live>) against
+ * those drawn on an element of the page. More alive than drawn: a chart whose element was
+ * rewritten without being disposed, kept in memory until the page is reloaded.
+ */
+const chartsAlive = (page) =>
+  page.evaluate(() => ({
+    live: Number(document.documentElement.dataset.chartsLive ?? 'NaN'),
+    shown: [...document.querySelectorAll('[_echarts_instance_]')].filter((el) => el.isConnected && el.getAttribute('_echarts_instance_')).length,
+  }));
+/** Charts alive with no element in the page; `before`: the same count before the gestures (each card judged alone). */
+async function checkNoLeak(page, where, gestures, before = 0) {
+  const c = await chartsAlive(page);
+  check(c.shown > 0 && c.live - c.shown === before, `#840 ${where} : ${c.live} graphiques ECharts vivants pour ${c.shown} dessinés après ${gestures} gestes (${before} perdus avant)`);
+}
+const leaked = async (page) => {
+  const c = await chartsAlive(page);
+  return c.live - c.shown;
+};
+
 /** Previous full month of the demo, from the date input bounds. */
 function previousMonth(max) {
   const [y, m] = max.split('-').map(Number);
@@ -412,6 +432,45 @@ try {
     }
     await c.close();
   }
+
+  // ---------------------------------------------------------------- #840: a preference of this device that is not what it should be
+  // A state edited by hand, written by another version or damaged made setDataset throw
+  // (`compareYears: "x"`, `rooms: 5`), out of any `try`: the page stayed on « Chargement » at
+  // every opening, « Rester connecté » or not. Each field read back takes its default when it is
+  // not of its type or in its bounds (app.ts parseState), the lock delay among the four offered.
+  progress('préférences abîmées');
+  {
+    const c = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+    await c.addInitScript(() => {
+      if (sessionStorage.getItem('e2e-seeded')) return;
+      sessionStorage.setItem('e2e-seeded', '1');
+      localStorage.setItem('intuis-history:state', JSON.stringify({ compareYears: 'x', rooms: 5, compareSeasons: null, lockAfter: 'abc', prices: { base: 'x' }, theme: 42, contracts: 'x' }));
+    });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`${BROWSER} préférences abîmées : ${e.message}`));
+    await p.goto(base);
+    await p.click('#demo');
+    const opened = await ready(p, 20000).then(
+      () => true,
+      () => false,
+    );
+    // painted: the header of the app, not the « Chargement » skeleton
+    const painted = await p.evaluate(() => {
+      const h = document.querySelector('header.top');
+      if (!h || document.querySelector('.skeleton')) return false;
+      const r = h.getBoundingClientRect();
+      return !!h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    check(opened && painted, '#840 : une préférence abîmée laisse l’appli sur « Chargement »');
+    if (opened) {
+      await go(p, 'parametres-securite');
+      check((await p.locator('select[data-lock-after]').inputValue()) === '15', '#840 : un délai de verrouillage relu « abc » n’est pas ramené à 15 min');
+    }
+    await c.close();
+  }
+
+  // #840: an error while the dataset is installed leads to the error screen: src/views/lock.test.ts
+  // (an error of a view's hook is already caught one by one, loader.ts runAll: not forceable here).
 
   // ---------------------------------------------------------------- demo on an iPhone
   const ctx = await browser.newContext({ ...iphone, acceptDownloads: true });
@@ -686,6 +745,23 @@ try {
     check((await page.locator('#explore-card [data-set=gran][data-value=year]').count()) === 1, '#306 : granularité « An » absente sur « Tout »');
     await page.click('#explore-card [data-set=period][data-value="12m"]');
     await ready(page);
+    // #834: outside a yearly period, the folded « Année » list shows no year as chosen (what the closed
+    // list paints is its selected option's text), and picking the latest year does choose it
+    await openFilters(page);
+    const list = page.locator('#explore-card select[data-set=period]');
+    const shown = await list.evaluate((s) => {
+      const r = s.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { text: s.selectedOptions[0]?.text ?? '', painted: hit === s || s.contains(hit), latest: [...s.options].map((o) => o.value).find(Boolean) };
+    });
+    check(shown.painted, '#834 : la liste « Année » n’est pas peinte une fois « Filtres » ouvert');
+    check(!/\d{4}/.test(shown.text), `#834 : sur 12 mois, la liste « Année » montre « ${shown.text} » comme choisie`);
+    await list.selectOption(shown.latest);
+    await ready(page);
+    const chosen = await page.locator(`#explore-card [data-set=period][data-value="${shown.latest}"]`).getAttribute('aria-checked');
+    check(chosen === 'true', `#834 : choisir ${shown.latest} dans la liste ne choisit pas l’année (${chosen})`);
+    await page.click('#explore-card [data-set=period][data-value="12m"]');
+    await ready(page);
     await audit(page, 'historique');
   }
 
@@ -803,6 +879,7 @@ try {
   progress('travaux');
   await go(page, 'parametres-logement');
   await page.waitForSelector('#works-card #works-add', { timeout: 15000 });
+  const worksLeak = await leaked(page);
   const y = Number(max.slice(0, 4)) - 1;
   await page.fill('#works-day', `${y}-${max.slice(5, 7)}-01`);
   await page.selectOption('#works-kind', 'isolation');
@@ -828,6 +905,9 @@ try {
     await ready(page);
   }
   await page.waitForFunction(() => /kWh\/m²/.test(document.querySelector('#works-card')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+  // #840: each surface redraws the card and its two charts: the old ones are disposed
+  await page.waitForSelector('#works-chart canvas', { timeout: 15000 }).catch(() => {});
+  await checkNoLeak(page, 'Travaux', n + 1, worksLeak);
   works = await page.locator('#works-card').innerText();
   check(/kWh\/m²/.test(works), 'travaux : kWh/m² absent après saisie des surfaces');
   // #460: the stove's wood counted in the kWh/m² of the home; the Cuisine (stove) never at 0 kWh/m²
@@ -882,6 +962,31 @@ try {
   await page.goBack();
   await page.waitForSelector('#view[data-page=pieces]', { state: 'attached', timeout: 10000 }).catch(() => errors.push(`${BROWSER} retour du système : la liste des pièces ne revient pas`));
   await audit(page, 'pieces');
+
+  // #840: « Volets fermés » and « Journée type » redraw their own card at each gesture, charts included
+  progress('graphiques libérés');
+  await go(page, 'outils-volets');
+  const shutterChart = await page.waitForSelector('#shutters-chart canvas', { timeout: 20000 }).then(
+    () => true,
+    () => false,
+  );
+  check(shutterChart, '#840 : la démo ne dessine pas la comparaison des volets (le test de fuite n’éprouverait rien)');
+  if (shutterChart) {
+    const before = await leaked(page);
+    for (let i = 0; i < 4; i++) {
+      await page.locator('[data-shutters=tonight]').click();
+      await page.waitForSelector('#shutters-chart canvas', { timeout: 20000 }).catch(() => errors.push(`${BROWSER} #840 : volets : comparaison absente après une note`));
+    }
+    await checkNoLeak(page, 'Volets fermés', 4, before);
+  }
+  await go(page, 'compteur-journee');
+  await page.waitForSelector('#curve-typical canvas', { timeout: 20000 }).catch(() => errors.push(`${BROWSER} #840 : Journée type absente`));
+  const typicalLeak = await leaked(page);
+  for (const g of ['weekend', 'weekday', 'weekend', 'weekday']) {
+    await page.locator(`[data-curve-group="${g}"]`).click();
+    await page.waitForSelector('#curve-typical canvas', { timeout: 20000 }).catch(() => errors.push(`${BROWSER} #840 : Journée type absente après « ${g} »`));
+  }
+  await checkNoLeak(page, 'Journée type', 4, typicalLeak);
 
   // S-6.6: research export
   progress('export recherche');
