@@ -131,8 +131,7 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert fridge["evolution_pct"] >= 15 and "prise 3" not in note["markdown"]
     # #722: the reviews of the latest season and year, written by the collector's own path; only this
     # fixture has them, and every number of each text is a number of its facts (pseudonyms put back)
-    from collector import claude
-    from collector import review
+    from collector import claude, review
     from collector.review import HEADINGS, latest_periods
 
     reviews = store("bilan-redige").doc("bilan")["entries"]

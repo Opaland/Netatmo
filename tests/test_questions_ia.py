@@ -294,7 +294,9 @@ def test_a_number_of_another_question_is_not_verified(tmp_path):
         for qid, f in own.items()
         if qid != "cout"
         for v in f.values()
-        if isinstance(v, int | float) and not isinstance(v, bool) and v > 31
+        if isinstance(v, int | float)
+        and not isinstance(v, bool)
+        and v > 31
         and claude.unknown_numbers(f"{v} kWh", {**common, "faits": own["cout"]})
     )
     assert not claude.unknown_numbers(f"{other} kWh", facts)  # the whole facts hold it: the old check passed

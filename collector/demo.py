@@ -1376,7 +1376,10 @@ def review_notes(store: Store, today: date) -> list[str]:
             continue
         cmp = facts.get("comparaison", {})
         article = "l'" if facts["bilan"].startswith("année") else "la "
-        lines = [f"### {HEADINGS[0]}", f"Pour {article}{facts['bilan']}, le logement a consommé {fr(facts['total_kwh'])} kWh"]
+        lines = [
+            f"### {HEADINGS[0]}",
+            f"Pour {article}{facts['bilan']}, le logement a consommé {fr(facts['total_kwh'])} kWh",
+        ]
         if "cout_energie_estime_eur" in facts:
             lines[-1] += f", pour environ {fr(facts['cout_energie_estime_eur'])} € d'énergie"
         lines[-1] += "."
