@@ -33,6 +33,7 @@ jobs:
             collector
             requirements-lock.txt
             scripts/donnees.sh
+            scripts/git-jeton.sh
             data/keyinfo.json
             data/meta.enc.json
           sparse-checkout-cone-mode: false
