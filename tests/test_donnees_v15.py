@@ -586,6 +586,22 @@ def test_channels_reading_of_each_family():
     assert shelly.reading(gen1_em) == (1500.0, True)
 
 
+def test_a_counter_that_is_not_finite_is_not_read():
+    """Revue de code du 15/12 : Shelly's JSON may carry NaN or Infinity, which Python's json reads.
+    Archived, the value made `encrypt_json` refuse the document in the middle of `Store.save`, and
+    the whole night was lost (the documents after it and meta). A counter that is not finite is not
+    a reading, as for Meross."""
+    nan, inf = float("nan"), float("inf")
+    status = {
+        "switch:0": {"apower": 1, "aenergy": {"total": nan}},
+        "em1data:0": {"total_act_energy": inf},
+        "em1data:1": {"total_act_energy": 12.0},
+        "meters": [{"power": 1, "total": -inf}],
+    }
+    found, power = shelly.channels(status)
+    assert found == {"em1data:1": 12.0} and power
+
+
 def test_silent_rooms_alert_after_48_hours_without_reading(tmp_path):
     """#346: a room without a daily reading for 48 h while the others have theirs: one alert
     line, module type and date only (public issue), never the room."""
