@@ -33,7 +33,14 @@ export const paintedIcons = (page) =>
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       let r = svg.getBoundingClientRect();
       if (!r.width || !r.height) continue;
-      svg.scrollIntoView({ block: 'center', inline: 'nearest' });
+      // an icon of a fixed bar (the tab bar) is always on screen: it is measured where it is, the
+      // page not scrolled for it. In WebKit (CI, 15/12/2026) the Accueil tab alone was covered on
+      // Pièces, by the open room panel (z-index 15, above the bar's 10): what Chromium shows once the
+      // page is scrolled by some 380 px; WebKit's scrollIntoView on a fixed element is the likely
+      // scroller (not reproduced: no WebKit here)
+      let fixed = false;
+      for (let e = svg; e && !fixed; e = e.parentElement) fixed = getComputedStyle(e).position === 'fixed';
+      if (!fixed) svg.scrollIntoView({ block: 'center', inline: 'nearest' });
       r = svg.getBoundingClientRect();
       const use = svg.querySelector('use');
       const href = use?.getAttribute('href') ?? '';

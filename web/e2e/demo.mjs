@@ -888,7 +888,9 @@ try {
     for (const view of ['accueil', 'pieces', 'historique', 'compteur', 'outils', 'confort', 'etat', 'parametres-sources', 'parametres-contrat']) {
       progress(`icônes : ${view}`);
       await go(page, view);
-      await page.evaluate(() => document.querySelectorAll('#view details:not([open])').forEach((d) => (d.open = true)));
+      // the folds, not the room picker: a menu over the page (z-index above the tab bar), that covers
+      // what lies under it while open, and holds no icon
+      await page.evaluate(() => document.querySelectorAll('#view details:not([open]):not(.rooms-picker)').forEach((d) => (d.open = true)));
       await nextFrame(page);
       await ready(page);
       measured.push({ where: view, icons: await paintedIcons(page) });
