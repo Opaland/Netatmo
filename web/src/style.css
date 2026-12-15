@@ -59,21 +59,41 @@ select {
     no-repeat right 10px center;
   font-size: var(--font-sm);
 }
+/* #735: typographic roles (docs/design/design-system.md § 3.3, D135 proposed): one class per role,
+   not per heading level. A heading without a class takes the role of its level (h1 page title, h2
+   card title, h3 sub-title); a heading whose role is not the one of its level names its role, and
+   the label of a tile is never a heading (.t-tile). e2e/titres.mjs measures the painted sizes. */
 h1,
 h2,
-h3 {
+h3,
+.t-page,
+.t-card,
+.t-sub {
   margin: 0;
   line-height: 1.3;
   font-weight: 600;
 }
-h1 {
+h1,
+.t-page {
   font-size: var(--font-xl);
 }
-h2 {
+h2,
+.t-card {
   font-size: var(--font-lg);
 }
-h3 {
+h3,
+.t-sub {
   font-size: var(--font-md);
+}
+.t-tile {
+  margin: 0;
+  line-height: 1.3;
+  font-size: var(--font-sm);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.t-tile::first-letter {
+  text-transform: uppercase;
 }
 a {
   color: var(--accent-text);
@@ -689,7 +709,7 @@ button.icon-btn {
     gap: 0 var(--space-3);
     padding: var(--space-3);
   }
-  body:not(.is-report) .kpis .kpi > :is(h2, h3) {
+  body:not(.is-report) .kpis .kpi > .t-tile {
     grid-column: 1;
     min-width: 0;
   }
@@ -699,7 +719,7 @@ button.icon-btn {
     margin: 0;
     font-size: var(--font-kpi-compact);
   }
-  body:not(.is-report) .kpis .kpi > :not(h3, .kpi-value) {
+  body:not(.is-report) .kpis .kpi > :not(.t-tile, .kpi-value) {
     grid-column: 1 / -1;
   }
   /* #353: the report keeps its tiles side by side; with the text at 200 % (and a wider system
@@ -742,14 +762,6 @@ button.icon-btn {
 .kpi {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-}
-.kpi :is(h2, h3) {
-  font-size: var(--font-sm);
-  font-weight: 400;
-  color: var(--text-muted);
-}
-.kpi :is(h2, h3)::first-letter {
-  text-transform: uppercase;
 }
 .kpi-value {
   margin: var(--space-1) 0 0;
@@ -1016,7 +1028,9 @@ details.fold[open] > summary {
   .page-title,
   .subhead h1,
   .verdict-title,
-  .kpi :is(h2, h3) {
+  .t-page,
+  .t-card,
+  .t-tile {
     hyphens: auto;
     hyphenate-limit-chars: 9 4 4;
   }

@@ -573,7 +573,7 @@ try {
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           const text = n.textContent;
           const kpi = n.parentElement.closest('.kpi');
-          if (kpi && !/^Ce mois-ci/.test(kpi.querySelector('h3')?.textContent ?? '')) continue; // another period
+          if (kpi && !/^Ce mois-ci/.test(kpi.querySelector('.t-tile')?.textContent ?? '')) continue; // another period
           for (const m of text.matchAll(AMOUNT)) {
             const start = m.index + m[0].indexOf(m[1]);
             const end = m.index + m[0].length;
@@ -728,7 +728,7 @@ try {
       check(figure.toLowerCase().startsWith(`${words} :`), `#466 : « Hiver contre hiver » ne dit pas « ${words} » (« ${figure} »)`);
       await go(page, 'accueil');
       const scope = await page.locator('.periodbar .scope').innerText();
-      const month = await page.locator('.home-tiles .kpi h3').first().innerText();
+      const month = await page.locator('.home-tiles .kpi .t-tile').first().innerText();
       check(scope.includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
     }
     await go(page, 'historique');
