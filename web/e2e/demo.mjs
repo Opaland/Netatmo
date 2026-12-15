@@ -100,6 +100,48 @@ const tileAmounts = (page) =>
   );
 
 /**
+ * #737: the page grid, measured on the painted boxes of the blocks of the view (cards, parts,
+ * lists, alerts, period bar). `wide` (1280 px): each block spans the whole width or half of it
+ * (6 of the 12 columns, gap included) against one edge, at least `pairs` rows hold two blocks side
+ * by side, the grid has 12 tracks, and no segment button is wider than 200 px. Not wide (390 px):
+ * one column, every block from edge to edge. Returns what is wrong.
+ */
+const gridFaults = (page, { wide, pairs = 0 }) =>
+  page.evaluate(
+    ({ wide, pairs }) => {
+      const view = document.getElementById('view');
+      const cs = getComputedStyle(view);
+      const v = view.getBoundingClientRect();
+      const L = v.left + parseFloat(cs.paddingLeft);
+      const R = v.right - parseFloat(cs.paddingRight);
+      const full = R - L;
+      const gap = parseFloat(cs.columnGap) || 0;
+      const half = (full - gap) / 2;
+      const near = (a, b) => Math.abs(a - b) <= 1.5;
+      const blocks = [...view.querySelectorAll(':scope > :is(section, .card, .part, .list, .alerts, .periodbar)')]
+        .filter((el) => !['absolute', 'fixed'].includes(getComputedStyle(el).position))
+        .map((el) => ({ name: el.id || el.classList[0] || el.tagName.toLowerCase(), r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.width > 0 && r.height > 0);
+      const out = [];
+      for (const { name, r } of blocks) {
+        const edgeToEdge = near(r.left, L) && near(r.right, R);
+        const onGrid = edgeToEdge || (near(r.width, half) && (near(r.left, L) || near(r.right, R)));
+        if (wide ? !onGrid : !edgeToEdge) out.push(`${name} hors de la grille (x ${Math.round(r.left - L)}, largeur ${Math.round(r.width)} sur ${Math.round(full)})`);
+      }
+      if (wide) {
+        const rows = new Set(blocks.filter((a) => blocks.some((b) => b !== a && near(a.r.top, b.r.top) && !near(a.r.left, b.r.left))).map((a) => Math.round(a.r.top)));
+        if (rows.size < pairs) out.push(`${rows.size} rangée(s) de deux cartes côte à côte, ${pairs} attendue(s)`);
+        const tracks = cs.gridTemplateColumns.split(' ').filter(Boolean).length;
+        if (cs.display !== 'grid' || tracks !== 12) out.push(`grille de ${cs.display === 'grid' ? tracks : 0} colonnes, 12 attendues`);
+        const wideSegs = [...view.querySelectorAll('.seg button')].map((b) => b.getBoundingClientRect().width).filter((w) => w > 200.5);
+        if (wideSegs.length) out.push(`segment(s) de plus de 200 px : ${wideSegs.map(Math.round).join(', ')}`);
+      }
+      return out;
+    },
+    { wide, pairs },
+  );
+
+/**
  * #348: the header (name, data pill, ⚙) on one line when it fits; #397: when it does not (360 px
  * at 200 %, a long name), the name keeps its words on its own line(s) and the pill and ⚙ follow
  * together on the line below — never a name squeezed beside them. None leaves the screen and the
@@ -475,6 +517,13 @@ try {
       }
       const cut = await tileAmounts(page);
       check(!cut.length, `${name}/${view} : montant de tuile coupé → ${cut.join(', ')}`);
+      // #737: at 1280 px the same 12-column grid on these four pages (D136: which cards take 6);
+      // on the iPhone (390 px), one column as before
+      const GRID_PAIRS = { accueil: 2, historique: 1, pieces: 0, compteur: 1 };
+      if (view in GRID_PAIRS && (name === 'bureau' || name === 'mobile-clair')) {
+        const grid = await gridFaults(page, { wide: name === 'bureau', pairs: GRID_PAIRS[view] });
+        check(!grid.length, `${name}/${view} : grille → ${grid.join(' ; ')}`);
+      }
       await checkViolations(page, `${name}/${view}`);
       await page.screenshot({ path: `${OUT}/${SHOT}${name}-${view}.png`, fullPage: true });
       await audit(page, `${name}/${view}`);

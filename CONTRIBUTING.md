@@ -119,7 +119,7 @@ tableau est tenu d'accord avec les workflows et `package.json` par `web/src/cont
 
 | Script | Ce qu'il vérifie | Jobs de `ci.yml` | Autres workflows | Avant |
 |---|---|---|---|---|
-| `e2e` | parcours de la démo (`e2e/demo.mjs`) : les vues, les captures de référence, le hors-ligne par le service worker (Chromium seulement, en-tête du script) | `e2e`, `e2e-webkit-parcours` | `revue-agents.yml` | build |
+| `e2e` | parcours de la démo (`e2e/demo.mjs`) : les vues, la grille de 12 colonnes à 1 280 px et une colonne à 390 px (boîtes peintes, segments de 200 px au plus, #737), les captures de référence, le hors-ligne par le service worker (Chromium seulement, en-tête du script) | `e2e`, `e2e-webkit-parcours` | `revue-agents.yml` | build |
 | `e2e:features` | facture, travaux, export recherche, clé effacée (v1.4), et la garde des limites de hauteur | `e2e`, `e2e-webkit` | — | build |
 | `e2e:hauteurs` | hauteur de chaque écran des revues (360 px, 200 %, DejaVu Sans), limites et marges ; en WebKit, mesure sans juger | `e2e`, `e2e-webkit-parcours` | — | build |
 | `e2e:composants` | page de démonstration des composants (axe, 200 %, cibles de 44 px), servie par `vite` lui-même | `e2e`, `e2e-webkit-parcours` | — | — |

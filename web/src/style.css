@@ -453,19 +453,42 @@ button.icon-btn {
 #view :is(p, li:not(.list > li), dd) {
   max-inline-size: 70ch;
 }
-/* #408: from 760 px (the one break point, where the tabs go up), the pages made of independent
-   cards (Compteur, Air et confort) lay them out in two columns, in their reading order (down the
-   first column, then the second); the period bar, a message or a heading spans both. */
+/* #408: from 760 px (the one break point, where the tabs go up), Air et confort, a mosaic of
+   independent sensor cards of very different heights, lays them out in two columns, in their
+   reading order (down the first column, then the second); a message or a heading spans both. */
 @media (min-width: 760px) {
-  #view:is([data-page='compteur'], [data-page='confort']) {
+  #view[data-page='confort'] {
     columns: 2;
     column-gap: var(--space-4);
   }
-  #view:is([data-page='compteur'], [data-page='confort']) > * {
+  #view[data-page='confort'] > * {
     break-inside: avoid;
   }
-  #view:is([data-page='compteur'], [data-page='confort']) > :not(.card) {
+  #view[data-page='confort'] > :not(.card) {
     column-span: all;
+  }
+  /* #737: the one page grid of the wide screen, shared by Accueil, Historique, Pièces and the
+     Compteur: 12 columns, each block spans the 12 (the default) or 6 of them, in its reading
+     order (no `order`: the focus follows what is seen). Which blocks take 6 is D136 (proposed, to
+     be confirmed): blocks of close heights side by side, a wide chart or a list kept whole. An
+     inline box (a segment, a picker) keeps its own width. Below 760 px nothing of this applies:
+     one column, as before. */
+  #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='compteur']) {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--space-4);
+    align-items: start;
+  }
+  #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='compteur']) > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='compteur'])
+    > :is(.verdict, .home-tiles, #counted-card, #consumption-card, #part-1, #part-2, #share-card, #power-card) {
+    grid-column: span 6;
+  }
+  #view > :is(.seg, .rooms-picker) {
+    justify-self: start;
   }
 }
 
@@ -514,6 +537,16 @@ button.icon-btn {
 }
 .periodbar .seg {
   display: flex;
+}
+/* #737: on a wide screen a segment keeps the width of its words, never more than 200 px a button
+   (four of them ran 260 px each across the page); on a phone the period still fills its line. */
+@media (min-width: 760px) {
+  .periodbar .seg {
+    justify-self: start;
+  }
+  .seg button {
+    max-inline-size: 200px;
+  }
 }
 /* #736: the secondary filters of a filter bar (usage, granularity…), folded under one line that
    says them; the fold marker and the 44 px target come from details.fold */
