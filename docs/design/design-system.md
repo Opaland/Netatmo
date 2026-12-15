@@ -126,6 +126,24 @@ au lieu de 93,75 %) pour la persona senior (#22).
 | `--font-xl` | 1,375 rem (22 px) | 1,25 | titre de page, verdict |
 | `--font-2xl` | 2 rem (32 px) | 1,1 | chiffre clé des tuiles |
 
+**Rôles typographiques (#735, [D135](../bmad/decisions.md), proposée, à confirmer).** La taille d'un
+texte dit son **rôle**, pas le niveau de son titre : une classe par rôle (`web/src/style.css`), chacune
+lue sur un seul jeton. Un titre sans classe prend le rôle de son niveau (h1, h2, h3) ; un titre dont le
+rôle n'est pas celui de son niveau porte la classe du rôle (le niveau suit l'ordre de la page, #745).
+
+| Rôle | Classe | Jeton | Taille, graisse | Élément |
+|---|---|---|---|---|
+| Titre de page | `.t-page` | `--font-xl` | 22 px, 600 | le h1 de l'écran (un seul, #403) |
+| Titre de carte | `.t-card` | `--font-lg` | 18 px, 600 | le premier titre d'une carte (h2, `card()`) |
+| Sous-titre | `.t-sub` | `--font-md` | 16 px, 600 | une partie d'une carte (h3) |
+| Étiquette de tuile | `.t-tile` | `--font-sm` | 14 px, 400, gris | un paragraphe, **jamais un titre** (`tile()`) |
+
+La phrase du **verdict** (`.verdict-title`, `--font-xl`) est un rôle à part : la phrase clé de l'écran,
+pas un titre de carte. `npm run e2e:titres` mesure les titres **peints** des 12 écrans principaux (les
+cinq onglets, une pièce, Air et confort, Chauffe-eau, État des données, Rapport, Aide, ⚙ Paramètres) :
+chaque rôle à la taille de son jeton, la même partout. Les tailles sont un défaut réversible : la
+direction graphique (D113) changera les jetons, pas les classes.
+
 Graisses : 400 et 600 (plus de 500 ni 650). Chiffres `tabular-nums` partout où ils sont alignés.
 Graphiques : tailles **dérivées de `--font-xs` / `--font-sm`** lues au rendu (`getComputedStyle`),
 donc sensibles au texte système. Mode simple : `--font-md` passe à 1,25 rem par redéfinition du jeton.
@@ -147,8 +165,8 @@ donc sensibles au texte système. Mode simple : `--font-md` passe à 1,25 rem pa
 |---|---|---|---|
 | **Barre d'onglets** | 5 boutons icône + libellé, `aria-current="page"`, fond `--accent-soft` sur l'actif ; sur téléphone, libellé de l'actif en graisse normale (il tient dans son onglet à 320 px, #434) | bas (mobile), haut (≥ 760 px) | `.tabs` |
 | **En-tête** | titre, **pastille d'état** (point coloré + « Données du 8 nov. »), bouton ⚙ ; en sous-page : flèche retour + titre | page, sous-page | `.top`, menu ⋮ |
-| **Carte** | titre (`--font-lg`), sous-titre gris (période · source), contenu, pied « Comment c'est calculé » | standard, **simulation** (bordure pointillée + étiquette « Simulation »), **à activer** (grise, action) | `.card` (défini 2 ×), sous-cartes |
-| **Tuile chiffrée** | libellé, chiffre (`--font-2xl`), ligne d'écart (▲▼ + texte « que l'an dernier ») | standard, mise en avant, compacte (grille 2 × 2) | `.kpi` |
+| **Carte** | titre (`.t-card`, `--font-lg`), sous-titre gris (période · source), contenu, pied « Comment c'est calculé » | standard, **simulation** (bordure pointillée + étiquette « Simulation »), **à activer** (grise, action) | `.card` (défini 2 ×), sous-cartes |
+| **Tuile chiffrée** | libellé (`.t-tile`, un paragraphe, pas un titre), chiffre (`--font-2xl`), ligne d'écart (▲▼ + texte « que l'an dernier ») | standard, mise en avant, compacte (grille 2 × 2) | `.kpi` |
 | **Verdict** | icône d'état (forme + couleur), phrase, détail ; **seulement** pour le verdict du mois | moins / comme d'habitude / plus | `.verdict` |
 | **Alerte** | icône, titre court, texte, action | info, attention, erreur, succès ; repliable ; groupe d'alertes | `.verdict` détourné, `.stale`, `.notice`, `.error`, `.settings-msg`, `.ok/.ko` |
 | **Sélecteur de période** | puce « 12 derniers mois ▾ » → feuille avec les libellés du § 4.1 de l'architecture + « Choisir des dates » | — | `select` de période, `.seg` Jour/Sem./Mois/An (passent dans la feuille, #20) |

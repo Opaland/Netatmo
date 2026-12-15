@@ -122,6 +122,7 @@ tableau est tenu d'accord avec les workflows et `package.json` par `web/src/cont
 | `e2e` | parcours de la démo (`e2e/demo.mjs`) : les vues, les captures de référence, le hors-ligne par le service worker (Chromium seulement, en-tête du script) | `e2e`, `e2e-webkit-parcours` | `revue-agents.yml` | build |
 | `e2e:features` | facture, travaux, export recherche, clé effacée (v1.4), et la garde des limites de hauteur | `e2e`, `e2e-webkit` | — | build |
 | `e2e:hauteurs` | hauteur de chaque écran des revues (360 px, 200 %, DejaVu Sans), limites et marges ; en WebKit, mesure sans juger | `e2e`, `e2e-webkit-parcours` | — | build |
+| `e2e:titres` | rôles typographiques (#735) : titres de page, de carte et étiquettes de tuile peints à la taille de leur jeton sur les 12 écrans principaux (360 px, DejaVu Sans), étiquette de tuile jamais un titre | `e2e` | — | build |
 | `e2e:composants` | page de démonstration des composants (axe, 200 %, cibles de 44 px), servie par `vite` lui-même | `e2e`, `e2e-webkit-parcours` | — | — |
 | `e2e:compteur` | onglet Compteur (période, « Compté : », 360 px à 200 %, axe en clair, sombre et contraste élevé) | `e2e`, `e2e-webkit-parcours` | — | build |
 | `e2e:proche` | premier lancement et vue Proche | `e2e`, `e2e-webkit-parcours` | — | build |
