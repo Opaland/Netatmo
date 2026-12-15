@@ -19,6 +19,7 @@ import {
   invalidFields,
 } from '../settings';
 import { cardTable, contractInfo, esc, longDate, table } from '../ui';
+import { breakAtDots } from '../host-break';
 import { agreePlurals, localDateTime, localDay } from '../glossary';
 import { html } from '../trusted';
 import { SOURCE_REPO } from '../source-repo';
@@ -354,7 +355,7 @@ export function sharedOriginWarning(host: string): string {
   if (!host.endsWith('.github.io')) return '';
   return alertHtml(
     'warn',
-    `<strong>« Rester connecté » sur ${esc(host)} :</strong> cette adresse est partagée par tous les sites GitHub Pages du compte
+    `<strong>« Rester connecté » sur ${breakAtDots(esc(host))} :</strong> cette adresse est partagée par tous les sites GitHub Pages du compte
       ${esc(host.replace(/\.github\.io$/, ''))}. La clé gardée sur cet appareil ne peut pas être copiée, mais un script d'un autre site
       Pages de ce compte, ouvert dans ce navigateur, pourrait s'en servir pour déchiffrer vos données et vos notes.
       Ne publiez aucun autre site Pages sur ce compte, ou désactivez « Rester connecté » (la phrase de passe est alors demandée
