@@ -349,3 +349,15 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : commiter (sur la branche, `--no-verify` au besoin) **avant** de muter un fichier
   pour voir un test rouge, puis remettre la mutation par `git checkout HEAD -- <fichier>` ou en
   inversant l'édition. Pour un fichier Python, A23 vaut toujours (cache à effacer).
+
+### A32 · 15/12/2026 — Une dépendance ajoutée à un script n'a pas été cherchée dans les checkouts partiels
+
+- **Ce qui s'est passé** : la PR #842 (jeton de poussée, revue complète du 12/12) a fait charger
+  `scripts/git-jeton.sh` par `scripts/donnees.sh`. Le relevé horaire (`releve-horaire.yml`) ne
+  tire du dépôt qu'une liste de fichiers (`sparse-checkout`) où `donnees.sh` figurait seul : ses
+  passages des 13 et 14/12 se sont arrêtés à « No such file or directory ». La porte ne lance pas
+  ce workflow ; la revue a lu chaque étape qui pousse, pas chaque étape qui lance le script.
+- **Conduite** : un fichier dont un script dépend désormais se cherche dans tous les workflows qui
+  lancent ce script, checkouts partiels compris. Le test
+  `test_a_sparse_checkout_holds_the_scripts_its_scripts_load` (`tests/test_jeton_git.py`) refuse
+  maintenant un checkout partiel qui liste un script sans les scripts qu'il charge.
