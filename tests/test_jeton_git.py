@@ -107,3 +107,45 @@ def test_avec_jeton_hands_the_token_to_one_command_only():
 
 def test_avec_jeton_without_a_token_runs_the_command_as_is():
     assert "GIT_CONFIG" not in _env_of("env", None)
+
+
+SOURCED = re.compile(r'^\s*\.\s+"\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([\w.-]+)"', re.M)
+
+
+def _sourced(script: str) -> set[str]:
+    """The scripts a script of scripts/ loads next to itself (`. "$(dirname …)/x.sh"`), transitively."""
+    seen: set[str] = set()
+    todo = [script]
+    while todo:
+        path = ROOT / todo.pop()
+        if not path.is_file():
+            continue
+        for name in SOURCED.findall(path.read_text(encoding="utf-8")):
+            dep = f"{Path(script).parent.as_posix()}/{name}"
+            if dep not in seen:
+                seen.add(dep)
+                todo.append(dep)
+    return seen
+
+
+def test_a_sparse_checkout_holds_the_scripts_its_scripts_load():
+    """13–14/12: the hourly reading checked out scripts/donnees.sh alone; since #842 it loads
+    scripts/git-jeton.sh, absent there, and the step stopped at « No such file or directory »."""
+    missing = []
+    for p in WORKFLOWS:
+        for s in steps(p):
+            m = re.search(r"^(\s*)sparse-checkout:\s*\|\s*\n((?:\1\s+\S.*\n?)+)", s, re.M)
+            if not m:
+                continue
+            listed = {line.strip() for line in m.group(2).splitlines() if line.strip()}
+            covered = lambda f: any(f == x or f.startswith(x.rstrip("/") + "/") for x in listed)  # noqa: E731
+            for f in sorted(listed):
+                if f.endswith(".sh"):
+                    missing += [f"{p.name}: {f} charge {d}" for d in sorted(_sourced(f)) if not covered(d)]
+    assert not missing, f"checkout partiel incomplet : {missing}"
+
+
+def test_the_sourced_scripts_are_found():
+    """The pattern above reads the way the scripts load their neighbours (otherwise the test checks nothing)."""
+    assert "scripts/git-jeton.sh" in _sourced("scripts/donnees.sh")
+    assert "scripts/git-jeton.sh" in _sourced("scripts/commit-data.sh")
