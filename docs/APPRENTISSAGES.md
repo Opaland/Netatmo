@@ -361,3 +361,23 @@ quand un outil la rend impossible à refaire.
   lancent ce script, checkouts partiels compris. Le test
   `test_a_sparse_checkout_holds_the_scripts_its_scripts_load` (`tests/test_jeton_git.py`) refuse
   maintenant un checkout partiel qui liste un script sans les scripts qu'il charge.
+
+### A33 · 15/12/2026 — Un texte qui n'existe qu'à l'adresse publiée échappe à la porte
+
+- **Ce qui s'est passé** : #850 a élargi l'icône des alertes (un SVG au lieu d'un glyphe). Sa porte
+  locale et sa CI étaient vertes. C'est le balayage du site en ligne, après le déploiement de
+  6177754, qui a trouvé le défaut : « github » coupé au milieu, à 360 px et texte à 200 %, dans
+  l'avertissement « Rester connecté ».
+  - Cet avertissement n'apparaît que sur une adresse `*.github.io`. Sur 127.0.0.1, aucune porte ne
+    pouvait le voir.
+  - Pour reproduire, une sonde Chromium avec `--host-resolver-rules` passait en fait par le proxy du
+    conteneur et atteignait le vrai site. Son rouge venait de la version publiée, pas du correctif.
+    C'est en lisant `build.json` et le `innerHTML` servis qu'on l'a vu.
+- **Conduite** :
+  - Un changement de largeur d'un composant partagé (alerte, icône, colonne) se vérifie aussi sur
+    les textes qui dépendent de l'adresse.
+  - Pour les voir avant le déploiement : servir `dist` en HTTPS local sous le nom publié
+    (`--host-resolver-rules`, `--ignore-certificate-errors`), et lancer la sonde **sans** les
+    variables de proxy (`env -u HTTPS_PROXY -u HTTP_PROXY …`).
+  - Ne croire une sonde qu'après avoir vérifié qu'elle sert bien la version construite (un fichier
+    ou une chaîne que seule celle-ci contient).
