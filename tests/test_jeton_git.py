@@ -128,6 +128,11 @@ def _sourced(script: str) -> set[str]:
     return seen
 
 
+def _covered(path: str, listed: set[str]) -> bool:
+    """A path a sparse checkout brings: listed itself, or under a listed folder."""
+    return any(path == x or path.startswith(x.rstrip("/") + "/") for x in listed)
+
+
 def test_a_sparse_checkout_holds_the_scripts_its_scripts_load():
     """13–14/12: the hourly reading checked out scripts/donnees.sh alone; since #842 it loads
     scripts/git-jeton.sh, absent there, and the step stopped at « No such file or directory »."""
@@ -138,10 +143,9 @@ def test_a_sparse_checkout_holds_the_scripts_its_scripts_load():
             if not m:
                 continue
             listed = {line.strip() for line in m.group(2).splitlines() if line.strip()}
-            covered = lambda f: any(f == x or f.startswith(x.rstrip("/") + "/") for x in listed)  # noqa: E731
             for f in sorted(listed):
                 if f.endswith(".sh"):
-                    missing += [f"{p.name}: {f} charge {d}" for d in sorted(_sourced(f)) if not covered(d)]
+                    missing += [f"{p.name}: {f} charge {d}" for d in sorted(_sourced(f)) if not _covered(d, listed)]
     assert not missing, f"checkout partiel incomplet : {missing}"
 
 
