@@ -91,10 +91,10 @@ export function anonReportHtml(r: AnonReport): string {
       lease ? ', <strong>période du bail uniquement</strong> : aucun jour avant ou après n\'est compté.' : `, comparée aux mêmes jours de ${r.year - 1}.`
     }</p>
     <div class="kpis">
-      <article class="kpi"><h3>Consommation</h3><p class="kpi-value">${kwh(r.total)}</p>${lease ? '' : `<p class="kpi-sub">${change(r.total, r.prevTotal)} vs ${r.year - 1}</p>`}</article>
-      ${r.cost !== null ? `<article class="kpi"><h3>Coût estimé (abonnement inclus)</h3><p class="kpi-value">${nf0.format(r.cost)} €</p></article>` : ''}
-      <article class="kpi"><h3>Chauffage / chauffe-eau</h3><p class="kpi-value">${share(r.heating)} % / ${share(r.water)} %</p><p class="kpi-sub">${kwh(r.heating)} · ${kwh(r.water)}</p></article>
-      ${r.dju !== null ? `<article class="kpi"><h3>Rigueur de l'hiver (DJU, base ${DJU_BASE} °C)</h3><p class="kpi-value">${nf0.format(r.dju)}</p>${r.djuPrev && !lease ? `<p class="kpi-sub">${change(r.dju, r.djuPrev)} vs ${r.year - 1}</p>` : ''}</article>` : ''}
+      <article class="kpi"><p class="t-tile">Consommation</p><p class="kpi-value">${kwh(r.total)}</p>${lease ? '' : `<p class="kpi-sub">${change(r.total, r.prevTotal)} vs ${r.year - 1}</p>`}</article>
+      ${r.cost !== null ? `<article class="kpi"><p class="t-tile">Coût estimé (abonnement inclus)</p><p class="kpi-value">${nf0.format(r.cost)} €</p></article>` : ''}
+      <article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${share(r.heating)} % / ${share(r.water)} %</p><p class="kpi-sub">${kwh(r.heating)} · ${kwh(r.water)}</p></article>
+      ${r.dju !== null ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (DJU, base ${DJU_BASE} °C)</p><p class="kpi-value">${nf0.format(r.dju)}</p>${r.djuPrev && !lease ? `<p class="kpi-sub">${change(r.dju, r.djuPrev)} vs ${r.year - 1}</p>` : ''}</article>` : ''}
     </div>
     <h3>Faits marquants</h3>
     <ul class="facts">

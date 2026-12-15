@@ -1,0 +1,96 @@
+// #735: the typographic roles (docs/design/design-system.md § 3.3, D135 proposed): one size per
+// role, read from the token of the role, measured on what is PAINTED on the 12 main screens of the
+// demo (the five tabs, a room, the four simple pages, the help and ⚙ Paramètres), at 360 × 800, in
+// the CI's font (DejaVu Sans, A6):
+// - page title: the painted h1 of each screen in --font-xl;
+// - card title: the first heading of every painted card in --font-lg, the same on every screen;
+// - tile label: the label of every tile in --font-sm, and never a heading (it served three roles
+//   as a h3, #735; a h2 under the page title on État des données and a room).
+// « Painted »: the box of the text (a Range's rects, A28) is on screen and
+// document.elementFromPoint at its centre is the element or inside it, after scrolling it into
+// view; innerText and toBeVisible are not asked (they answer for hidden text).
+// Run after `npm run build`: npm run e2e:titres   (port E2E_PORT, default 4214)
+import { chromium } from 'playwright';
+import { frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.mjs';
+
+const PORT = Number(process.env.E2E_PORT ?? 4214);
+const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }';
+/** The 12 main screens; « piece » is the first room of the list. */
+const SCREENS = ['accueil', 'pieces', 'piece', 'historique', 'compteur', 'outils', 'confort', 'chauffe-eau', 'etat', 'rapport', 'aide', 'parametres'];
+
+const { base, stop } = await startPreview(PORT);
+const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
+const failures = [];
+const seen = { card: new Map(), tile: new Map(), page: new Map() };
+try {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`erreur de la page : ${e.message}`));
+  await openDemo(page, base);
+  await page.addStyleTag({ content: FONT });
+  const room = (await roomRoutes(page))[0];
+  if (!room) throw new Error('aucune pièce dans la liste de la démo');
+  for (const screen of SCREENS) {
+    const route = screen === 'piece' ? room : screen;
+    await goto(page, route);
+    await frames(page);
+    await ready(page);
+    const found = await page.evaluate(() => {
+      const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const token = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) * root;
+      /** The element is painted: its text has a box on screen and is what the screen shows there. */
+      const painted = (el) => {
+        el.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const r = [...range.getClientRects()].find((b) => b.width > 0 && b.height > 0);
+        if (!r || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false;
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && (hit === el || el.contains(hit));
+      };
+      const text = (el) => el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40);
+      const size = (el) => parseFloat(getComputedStyle(el).fontSize);
+      const out = { tokens: { page: token('--font-xl'), card: token('--font-lg'), tile: token('--font-sm') }, page: [], card: [], tile: [], tileHeadings: [] };
+      for (const h of document.querySelectorAll('h1')) if (painted(h)) out.page.push({ text: text(h), size: size(h) });
+      for (const card of document.querySelectorAll('#view .card')) {
+        if (card.parentElement.closest('.card')) continue; // a sub-card: its parent's title counts
+        const title = [...card.querySelectorAll('h1, h2, h3, h4, h5, h6')].find((h) => h.closest('.card') === card);
+        if (title && painted(title)) out.card.push({ text: text(title), size: size(title) });
+      }
+      for (const kpi of document.querySelectorAll('#view .kpi')) {
+        for (const h of kpi.querySelectorAll('h1, h2, h3, h4, h5, h6')) out.tileHeadings.push(`${h.tagName} « ${text(h)} »`);
+        const label = kpi.querySelector('.t-tile') ?? kpi.firstElementChild;
+        if (label && painted(label)) out.tile.push({ text: text(label), size: size(label) });
+      }
+      return out;
+    });
+    const where = `${screen === 'piece' ? `pièce (${route})` : screen}`;
+    for (const [role, label] of [
+      ['page', 'titre de page'],
+      ['card', 'titre de carte'],
+      ['tile', 'étiquette de tuile'],
+    ])
+      for (const t of found[role]) {
+        seen[role].set(t.size, [...(seen[role].get(t.size) ?? []), `${where} « ${t.text} »`]);
+        if (Math.abs(t.size - found.tokens[role]) > 0.05) failures.push(`${where} : ${label} « ${t.text} » à ${t.size} px, son rôle dit ${found.tokens[role]} px`);
+      }
+    for (const h of found.tileHeadings) failures.push(`${where} : l'étiquette d'une tuile est un titre (${h})`);
+    console.log(`${where} : ${found.page.length} titre(s) de page, ${found.card.length} titre(s) de carte, ${found.tile.length} étiquette(s) de tuile peints`);
+  }
+  for (const [role, label] of [
+    ['page', 'titres de page'],
+    ['card', 'titres de carte'],
+    ['tile', 'étiquettes de tuile'],
+  ]) {
+    if (seen[role].size > 1) failures.push(`${label} de tailles différentes : ${[...seen[role]].map(([s, w]) => `${s} px (${w.length}, dont ${w[0]})`).join(' ; ')}`);
+    if (!seen[role].size) failures.push(`aucun ${label.replace(/s\b/g, '')} peint sur les ${SCREENS.length} écrans : le test ne mesure rien`);
+  }
+} finally {
+  await browser.close();
+  stop();
+}
+if (failures.length) {
+  console.error(`Rôles typographiques : ${failures.length} défaut(s)\n- ${failures.join('\n- ')}`);
+  process.exit(1);
+}
+console.log(`Rôles typographiques : une taille par rôle sur les ${SCREENS.length} écrans (titres de page, de carte, étiquettes de tuile).`);
