@@ -528,7 +528,6 @@ function tilesRow(
   const delta = !run && before > 0 ? (eur !== null && eurBefore ? pctChange(eur, eurBefore) : pctChange(kwh, before)) : null;
   const tiles = [
     tile({
-      level: 2,
       label: `${eur === null ? 'Consommation' : 'Coût'}${run ? ', jours mesurés' : ''}`,
       value: eur === null ? fmtKwh(kwh) : fmtEur(eur),
       sub: `${eur === null ? '' : `${esc(fmtKwh(kwh))} · `}${comparison(delta, vsLabel(from, to), { none: run ? `${offlineText(run)} : ${run.stopped ? 'changement de mode de chauffage' : 'non comparé'}` : NO_REFERENCE })}`,
@@ -541,7 +540,6 @@ function tilesRow(
     if (t)
       tiles.push(
         tile({
-          level: 2,
           label: 'Température moyenne',
           value: `${fmt1(t.mean)}\u00a0°C`,
           sub: esc(`${sourceLabel(m.source)}${sp ? ` · demandée ${fmtTemp(sp.mean)}` : ''}`),
@@ -553,7 +551,6 @@ function tilesRow(
     if (at)
       tiles.push(
         tile({
-          level: 2,
           label: 'Temps à la consigne',
           value: `${nf0.format(at.share * 100)}\u00a0%`,
           sub: 'part des heures',

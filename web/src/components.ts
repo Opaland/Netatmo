@@ -37,7 +37,7 @@ export interface CardOpts {
 export function card(o: CardOpts): string {
   const hid = o.id ? `${o.id}-title` : undefined;
   return `<section class="card${o.variant ? ` ${o.variant}` : ''}"${attrs({ id: o.id, 'aria-labelledby': hid })}>
-  <div class="card-head"><h2${attrs({ id: hid })}>${esc(o.title)}</h2>${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ''}</div>
+  <div class="card-head"><h2${attrs({ class: 't-card', id: hid })}>${esc(o.title)}</h2>${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ''}</div>
   ${o.sub ? `<p class="card-sub">${esc(o.sub)}</p>` : ''}${o.body}${o.how ? howDetails('Comment c’est calculé', o.how) : ''}
 </section>`;
 }
@@ -66,18 +66,15 @@ export interface TileOpts {
   sub?: string;
   cls?: string;
   id?: string;
-  /**
-   * #745: level of the label's heading, 3 by default (a row under a section heading, as the
-   * verdict of Accueil); 2 for a row that sits right under the page title (État des données, a
-   * room), so that no level is skipped. Same look either way (style.css, .kpi :is(h2, h3)).
-   */
-  level?: 2 | 3;
 }
-/** KPI tile: label, key figure, one explicit comparison. */
+/**
+ * KPI tile: label, key figure, one explicit comparison. #735: the label is not a heading (it
+ * served three roles as a h3, and a h2 under a page title): a paragraph in the tile-label role
+ * (.t-tile), the same look on every page; the heading levels go on without it (#745).
+ */
 export function tile(o: TileOpts): string {
-  const h = `h${o.level ?? 3}`;
   return `<article class="kpi${o.cls ? ` ${o.cls}` : ''}"${attrs({ id: o.id })}>
-  <${h}>${esc(o.label)}</${h}>
+  <p class="t-tile">${esc(o.label)}</p>
   <p class="kpi-value">${esc(o.value)}</p>
   ${o.sub ? `<p class="kpi-sub">${o.sub}</p>` : ''}
 </article>`;
