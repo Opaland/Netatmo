@@ -19,6 +19,7 @@ import { fmt1, plural } from '../glossary';
 import { stoppedRooms } from './offline-rooms';
 import { stoppedOn } from '../room-offline';
 import { alertHtml } from '../components';
+import { icon } from '../icons';
 
 export const roomLabel = (id?: string) => (id ? ((rawDataset() ?? ds!).meta.rooms.find((r) => r.id === id)?.name ?? 'pièce inconnue') : '—');
 /** #258: the shared one-decimal format (typographic minus). */
@@ -103,7 +104,7 @@ export function devicesQualityHtml(): string {
           .map((o) => `${esc(longDate(o.day))} (${f1(o.index)} contre ${f1(o.daily)} kWh)`)
           .join(', ')}.</p>`,
       );
-    } else if (chk.days) out.push(`<h3>Index Linky</h3><p class="hint muted">✓ Index par cadran cohérents avec la consommation quotidienne sur ${chk.days} jours.</p>`);
+    } else if (chk.days) out.push(`<h3>Index Linky</h3><p class="hint muted">${icon('check', 'inline')} Index par cadran cohérents avec la consommation quotidienne sur ${chk.days} jours.</p>`);
   }
   return out.length ? `<section class="devices-quality">${out.join('')}</section>` : '';
 }

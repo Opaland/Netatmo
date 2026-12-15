@@ -38,6 +38,7 @@ import { alertHtml, howDetails, statusLine, waiting as waitingLine } from '../co
 import { pressureCard } from './pressure';
 import { lazyCard } from '../lazy';
 import { linkRoom } from '../module-match';
+import { icon } from '../icons';
 
 // #247: station hourly readings of the dataset shown; `hourly` / `hourlyFailed` refreshed from it.
 const stationDoc = datasetDoc((d) => loadStationHourly(d));
@@ -63,7 +64,7 @@ const days = (from: string, to: string) => {
 };
 const dayLabel = (d: string) => bucketLabel(d, 'day');
 const verdictBox = (level: 'low' | 'mid' | 'high', title: string, sub = '') =>
-  `<div class="verdict verdict-${level}" role="status"><span class="verdict-icon" aria-hidden="true">${level === 'low' ? '✓' : level === 'high' ? '!' : '~'}</span><div><p class="verdict-title">${title}</p>${sub ? `<p class="verdict-sub">${sub}</p>` : ''}</div></div>`;
+  `<div class="verdict verdict-${level}" role="status"><span class="verdict-icon" aria-hidden="true">${icon(level === 'low' ? 'check' : level === 'high' ? 'bang' : 'approx', 'inline')}</span><div><p class="verdict-title">${title}</p>${sub ? `<p class="verdict-sub">${sub}</p>` : ''}</div></div>`;
 
 function heatingRooms() {
   return activeRooms().filter((r) => r.category === 'heating');

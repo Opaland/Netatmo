@@ -13,6 +13,7 @@ import { esc, longDate, nf0 } from '../ui';
 import { howDetails } from '../components';
 import { loadWorks } from './works';
 import { stoveRooms, verdictWood } from './wood-state';
+import { GEAR } from '../icons';
 
 const f1 = (v: number) => v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -47,7 +48,7 @@ export async function dpeHtml(end: string): Promise<string> {
   const figures = `<p id="dpe-figure">Mesuré : <strong>${nf0.format(Math.round(m.finalPerM2))} kWh/m²</strong> d’énergie finale (${esc(what)}), soit ≈ <strong>${nf0.format(Math.round(m.primaryPerM2))} kWh/m²</strong> d’énergie primaire${
     m.cls ? ` : <strong>classe ${m.cls}</strong> à titre indicatif.` : '.'
   }</p>`;
-  const partial = m.cls ? '' : `<p class="hint muted">Pas de classe : ${m.known} pièce${m.known > 1 ? 's' : ''} chauffée${m.known > 1 ? 's' : ''} sur ${m.rooms} ont leur surface ; l’eau chaude de tout le logement sur une partie de sa surface paraîtrait trop haute. Complétez les surfaces dans <a class="link" href="#parametres-logement">⚙ Mon logement</a>.</p>`;
+  const partial = m.cls ? '' : `<p class="hint muted">Pas de classe : ${m.known} pièce${m.known > 1 ? 's' : ''} chauffée${m.known > 1 ? 's' : ''} sur ${m.rooms} ont leur surface ; l’eau chaude de tout le logement sur une partie de sa surface paraîtrait trop haute. Complétez les surfaces dans <a class="link" href="#parametres-logement">${GEAR}Mon logement</a>.</p>`;
   // #518: the figure and the class on screen; why it is not a DPE, the dated factors and the grid folded
   const why = howDetails(
     'Comment c’est calculé',

@@ -11,6 +11,7 @@ import { hour } from '../glossary';
 import { lsKey } from '../scope';
 import { lazyCard } from '../lazy';
 import { statusLine, waiting } from '../components';
+import { icon } from '../icons';
 
 const LS_THRESHOLD = lsKey('hc-threshold');
 function threshold(): number {
@@ -71,7 +72,7 @@ export function waterHeaterCard(): string {
   return `<section class="card" id="waterheater-card">
     <div class="card-head"><h2>Chauffe-eau : heures creuses ? <small class="muted">12 derniers mois</small></h2></div>
     <div class="verdict verdict-${v.ok ? 'low' : 'high'}" role="status">
-      <span class="verdict-icon" aria-hidden="true">${v.ok ? '✓' : '!'}</span>
+      <span class="verdict-icon" aria-hidden="true">${icon(v.ok ? 'check' : 'bang', 'inline')}</span>
       <div><p class="verdict-title">${esc(v.text)}</p>
       <p class="verdict-sub">${fmtKwh(hc.off)} en heures creuses, ${fmtKwh(hc.peak)} en heures pleines${
         prices && hc.peak > 0

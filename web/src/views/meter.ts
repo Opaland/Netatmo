@@ -35,6 +35,7 @@ import { tenant, tenantNote } from '../tenant';
 import { html } from '../trusted';
 import { activeRooms, avgPrice, catColor, chartValues, contracts, esc, fmtKwh, lastDay, longDate, nf0, table, tableToggle, tariffColor, tariffNames } from '../ui';
 import { analyseView } from './lazy-views';
+import { GEAR } from '../icons';
 
 const hasCurve = () => !!((ds!.meta as { linky_curve_years?: number[] }).linky_curve_years ?? []).length;
 const hasTariffs = () => !!ds!.meta.has_tariffs;
@@ -240,14 +241,14 @@ function renderDetail(zone: HTMLElement, sub: MeterPage, r: HomeRange) {
       zone.innerHTML = html('<div id="curve-zone"></div><div id="hourly-part"></div>');
       const curve = document.getElementById('curve-zone')!;
       if (hasCurve()) void lazyCard(() => import('./linky'), (m) => curve.isConnected && m.renderTypical(curve, range), { zone: curve, what: 'Journée type' });
-      else curve.innerHTML = html('<p class="hint muted">Sans la courbe de charge du compteur (à activer dans ⚙ Sources de données), la journée type montre les radiateurs et le chauffe-eau seulement.</p>');
+      else curve.innerHTML = html(`<p class="hint muted">Sans la courbe de charge du compteur (à activer dans ${GEAR}Sources de données), la journée type montre les radiateurs et le chauffe-eau seulement.</p>`);
       const hourly = document.getElementById('hourly-part')!;
       analyseView.draw(hourly, (m) => m.renderAnalyse(hourly, ds!.records, 'compteur', null, [r.from, r.to]), 'Journée type');
       return;
     }
     case 'veille':
       if (!hasCurve()) {
-        zone.innerHTML = html('<section class="card"><p class="hint muted">La veille se calcule avec la courbe de charge du compteur : à activer dans ⚙ Sources de données.</p></section>');
+        zone.innerHTML = html(`<section class="card"><p class="hint muted">La veille se calcule avec la courbe de charge du compteur : à activer dans ${GEAR}Sources de données.</p></section>`);
         return;
       }
       void lazyCard(() => import('./linky'), (m) => zone.isConnected && m.renderStandby(zone, range), { zone, what: 'Veille' });

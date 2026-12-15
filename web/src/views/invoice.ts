@@ -10,6 +10,7 @@ import { costAvailable, costOf, dayPrices, esc, fmtKwh, firstDay, lastDay, longD
 import { html } from '../trusted';
 import { onCard } from '../events';
 import { alertHtml, switchField } from '../components';
+import { GEAR } from '../icons';
 
 const NOTE = 'invoices';
 let invoices: Invoice[] | null = null;
@@ -107,7 +108,7 @@ function card(): string {
     <div class="card-head"><h2>Recouper avec une facture <small class="muted">écart expliqué</small></h2></div>
     ${
       !costAvailable()
-        ? '<p class="hint">Renseignez votre contrat ou vos prix (⚙ Paramètres → Contrat et prix) pour comparer une facture.</p>'
+        ? `<p class="hint">Renseignez votre contrat ou vos prix (${GEAR}Paramètres → Contrat et prix) pour comparer une facture.</p>`
         : `<p class="hint muted">Recopiez la période de consommation et le montant TTC d'une facture d'électricité : l'appli calcule ce qu'elle aurait facturé avec ${ds!.linky.size ? 'le compteur Linky' : 'les radiateurs et le chauffe-eau'} et le tarif de votre contrat, puis explique l'écart.</p>
     ${current ? result(current) : ''}
     <div class="absence-add invoice-form">

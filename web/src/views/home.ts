@@ -46,6 +46,7 @@ import { stoveName, verdictWood, woodOver } from './wood-state';
 import { woodSpread } from '../wood';
 import { renewAlert } from './renew';
 import type { SourceStatus } from '../settings';
+import { GEAR, icon } from '../icons';
 
 const ord = (day: string) => (Number(day.slice(8, 10)) === 1 ? '1er' : String(Number(day.slice(8, 10))));
 const END_LABEL = { month: 'fin du mois', season: 'fin de saison', year: "fin d'année", '12m': '' } as const;
@@ -132,7 +133,7 @@ function verdictBlock(r: HomeRange, sc: Scope): string {
   }
   const m = sc.m;
   const gap = writtenGap(m);
-  const icon = gap < 0 ? '▼' : gap > 0 ? '▲' : '=';
+  const mark = icon(gap < 0 ? 'down' : gap > 0 ? 'up' : 'equal', 'inline');
   const ref = v.climate ? 'à météo comparable' : 'd’après les années passées';
   const max = Math.max(m.actual, m.expected, end ?? 0) || 1;
   const endTxt = end !== null && END_LABEL[r.period] ? `${END_LABEL[r.period]} ≈ ${fmtMoney(end, m.unit)}` : '';
@@ -151,7 +152,7 @@ function verdictBlock(r: HomeRange, sc: Scope): string {
     scale: ['0', `attendu au ${dayShort(r.to)} : ${w.expectedAmount}`, ...(endTxt ? [endTxt] : [])],
   });
   return `<section class="verdict verdict-${m.level}" aria-labelledby="verdict-title">
-    <span class="verdict-icon" aria-hidden="true">${icon}</span>
+    <span class="verdict-icon" aria-hidden="true">${mark}</span>
     <div>
       <h2 class="verdict-title" id="verdict-title">${esc(w.headline)}</h2>
       <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${offlineNote(left)}${explainLink(r)}</p>
@@ -161,7 +162,7 @@ function verdictBlock(r: HomeRange, sc: Scope): string {
         `<p class="hint">Attendu = consommation des mêmes dates des années passées (jusqu'à quatre)${
           v.climate ? ', le chauffage corrigé des degrés-jours (le froid réellement constaté)' : ''
         }, ${m.unit === '€' ? 'au prix payé sur la période' : 'en kWh (prix non renseignés)'}. ${
-          sc.wood ? `Avec le poêle, le bois de vos achats (⚙ Mon logement), ${woodSpread()}, s’ajoute à l’électricité, cette année comme les années passées. ` : ''
+          sc.wood ? `Avec le poêle, le bois de vos achats (${GEAR}Mon logement), ${woodSpread()}, s’ajoute à l’électricité, cette année comme les années passées. ` : ''
         }${
           endTxt ? `La projection ajoute le reste de la période comme les années passées, au rythme constaté ; elle suppose un hiver normal. ` : ''
         }${m.unit === '€' ? 'Prix du contrat en vigueur chaque jour, hors abonnement.' : ''}</p>`,
@@ -304,6 +305,8 @@ function woodRow(records: DayRecord[], r: HomeRange, euros: boolean) {
  * matters: « ⚠ hors Chambre enfant, hors ligne depuis le 5 nov. (que faire ?) ». One phrase for
  * the scope and the alert (#311: the screen holds in three iPhone screens).
  */
+/** #733: the mark of a room left out, before its name (its words say it: « hors … »). */
+const WARN = `${icon('warning', 'inline')} `;
 function scopeHtml(left: string[]): string {
   if (!left.length) return '';
   const now = offlineNow();
@@ -314,7 +317,7 @@ function scopeHtml(left: string[]): string {
       : `${esc(name)}, hors ligne`;
   });
   const text = `hors ${items.length < 2 ? items[0] : `${items.slice(0, -1).join(', ')} et ${items.at(-1)}`}`;
-  return left.some((name) => now.some((x) => x.name === name)) ? `<span class="verdict-warn"><span aria-hidden="true">⚠ </span>${text}</span>` : text;
+  return left.some((name) => now.some((x) => x.name === name)) ? `<span class="verdict-warn">${WARN}${text}</span>` : text;
 }
 
 /**
@@ -326,7 +329,7 @@ function offlineNote(named: string[] = []): string {
     .filter((o) => !named.includes(o.name))
     .map(
       (o) =>
-        ` <span class="verdict-warn"><span aria-hidden="true">⚠ </span><b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>, ${esc('non comptée')} (<a class="link" href="#${routeKey({ page: 'piece', room: o.id })}">que faire ?</a>).</span>`,
+        ` <span class="verdict-warn">${WARN}<b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>, ${esc('non comptée')} (<a class="link" href="#${routeKey({ page: 'piece', room: o.id })}">que faire ?</a>).</span>`,
     )
     .join('');
 }

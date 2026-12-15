@@ -46,12 +46,14 @@ async function plugLinesPainted(page, where) {
         if (!ul) return null;
         return [...ul.querySelectorAll(':scope > li')]
           .map((li) => ({ li, text: li.innerText.replace(/\s+/g, ' ').trim() }))
-          .filter(({ text }) => labels.some((l) => text.replace(/^[✓○!]\s*/, '').startsWith(l)))
+          .filter(({ text }) => labels.some((l) => text.startsWith(l)))
           .map(({ li, text }) => {
             li.scrollIntoView({ block: 'center' });
             const r = li.getBoundingClientRect();
             const hit = document.elementFromPoint(r.x + Math.min(r.width / 2, 40), r.y + r.height / 2);
-            return { text, painted: r.width > 0 && !!hit && li.contains(hit) };
+            // #733: the state of the line is an icon of the sprite (check, todo, bang), not a glyph
+            const mark = li.querySelector(':scope > span[aria-hidden="true"] > svg.icon use')?.getAttribute('href')?.replace('#i-', '') ?? '';
+            return { text, mark, painted: r.width > 0 && !!hit && li.contains(hit) };
           });
       },
       { where, labels: LABELS },
@@ -70,7 +72,7 @@ async function etatLines(page) {
 }
 
 /** The lines named `label` among `lines`. */
-const named = (lines, label) => lines.filter((l) => l.text.replace(/^[✓○!]\s*/, '').startsWith(label));
+const named = (lines, label) => lines.filter((l) => l.text.startsWith(label));
 
 /** The rows of the first launch, step 3 (« Vos sources de données »), as painted. */
 async function onboardingRows(page) {
@@ -100,7 +102,7 @@ try {
     const { ctx, page } = await demoPage('shelly-seul');
     const lines = await etatLines(page);
     check(named(lines, 'Prises Shelly').length === 1 && named(lines, 'Prises Shelly')[0].painted, `shelly-seul : « Prises Shelly » absente ou recouverte (${JSON.stringify(lines)})`);
-    check(/^✓ Prises Shelly dernier succès le /.test(named(lines, 'Prises Shelly')[0]?.text ?? ''), `shelly-seul : « Prises Shelly » ne dit pas son dernier succès (${named(lines, 'Prises Shelly')[0]?.text})`);
+    check(/^Prises Shelly dernier succès le /.test(named(lines, 'Prises Shelly')[0]?.text ?? '') && named(lines, 'Prises Shelly')[0]?.mark === 'check', `shelly-seul : « Prises Shelly » ne dit pas son dernier succès (${named(lines, 'Prises Shelly')[0]?.text})`);
     check(!named(lines, 'Prises Meross').length, 'shelly-seul : « Prises Meross » affichée sans prise Meross');
     check(!named(lines, 'Prises connectées').length, 'shelly-seul : la ligne générique est affichée alors que Shelly est configuré');
     const rows = await onboardingRows(page);
@@ -116,7 +118,7 @@ try {
     for (const label of ['Prises Shelly', 'Prises Meross']) {
       check(named(lines, label).length === 1 && named(lines, label)[0].painted, `démo : « ${label} » absente ou recouverte (${JSON.stringify(lines)})`);
     }
-    check(/^✓ Prises Meross dernier succès le /.test(named(lines, 'Prises Meross')[0]?.text ?? ''), `démo : « Prises Meross » ne dit pas son dernier succès (${named(lines, 'Prises Meross')[0]?.text})`);
+    check(/^Prises Meross dernier succès le /.test(named(lines, 'Prises Meross')[0]?.text ?? '') && named(lines, 'Prises Meross')[0]?.mark === 'check', `démo : « Prises Meross » ne dit pas son dernier succès (${named(lines, 'Prises Meross')[0]?.text})`);
     const note = await page.evaluate(() => {
       const li = [...document.querySelectorAll('#sources-fold ul.status-list > li')].find((l) => /Prises Meross/.test(l.textContent));
       const next = li?.nextElementSibling;
@@ -134,7 +136,7 @@ try {
     const lines = await etatLines(page);
     const meross = named(lines, 'Prises Meross');
     check(meross.length === 1 && meross[0].painted, `meross-seul : « Prises Meross » absente ou recouverte (${JSON.stringify(lines)})`);
-    check(/^✓ Prises Meross dernier succès le /.test(meross[0]?.text ?? ''), `meross-seul : « Prises Meross » ne dit pas son dernier succès (${meross[0]?.text})`);
+    check(/^Prises Meross dernier succès le /.test(meross[0]?.text ?? '') && meross[0]?.mark === 'check', `meross-seul : « Prises Meross » ne dit pas son dernier succès (${meross[0]?.text})`);
     check(!named(lines, 'Prises Shelly').length, `meross-seul : « Prises Shelly » est affichée (${JSON.stringify(lines)})`);
     check(!named(lines, 'Prises connectées').length, 'meross-seul : la ligne générique est affichée');
     const note = await page.evaluate(() => {
@@ -157,7 +159,7 @@ try {
     await goto(page, 'etat');
     await page.evaluate(() => (document.getElementById('sources-fold').open = true));
     const etat = await plugLinesPainted(page, 'etat');
-    check(etat.length === 1 && /^○ Prises connectées non configuré Ajouter des prises$/.test(etat[0].text) && etat[0].painted, `sans-prise, État des données : « ${etat.map((l) => l.text).join(' | ')} »`);
+    check(etat.length === 1 && /^Prises connectées non configuré Ajouter des prises$/.test(etat[0].text) && etat[0].mark === 'todo' && etat[0].painted, `sans-prise, État des données : « ${etat.map((l) => l.text).join(' | ')} »`);
     await page.locator('#sources-fold ul.status-list a[href="#parametres-sources"]').click();
     await frames(page);
     await ready(page);
@@ -184,7 +186,7 @@ try {
     await openData(page, base, 'demo', 'etat');
     // #751: the line is in État des données only; its link leads to the Meross field of ⚙ Sources
     const lines = await etatLines(page);
-    check(lines.length === 1 && /^○ Prises connectées non configuré Ajouter des prises$/.test(lines[0].text) && lines[0].painted, `sans-prise, État des données : « ${lines.map((l) => l.text).join(' | ')} »`);
+    check(lines.length === 1 && /^Prises connectées non configuré Ajouter des prises$/.test(lines[0].text) && lines[0].mark === 'todo' && lines[0].painted, `sans-prise, État des données : « ${lines.map((l) => l.text).join(' | ')} »`);
     await page.locator('#sources-fold [data-go-field="MEROSS_EMAIL"]').click();
     await frames(page);
     await ready(page);

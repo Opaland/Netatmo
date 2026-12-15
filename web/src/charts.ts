@@ -28,6 +28,7 @@ import { type Measure, changeSummary, chartSentence, daysSummary, endSentence, g
 import { html, node } from './trusted';
 import { track } from './ready';
 import { CHART_DEFAULT, type ChartPrefs, keepLastYear, movingAverage, SMOOTH_DAYS, smoothable, zeroAxis } from './chart-prefs';
+import { icon, iconDataUrl, type IconName } from './icons';
 
 // #227: ECharts lives in its own chunk (./echarts-lib), loaded on the first chart drawn — or
 // earlier, when the browser is idle — so the entry chunk stays light for the lock screen.
@@ -318,10 +319,6 @@ export function chartOf(el: HTMLElement): ChartHandle {
   };
 }
 
-/** Sliders, the icon of « Réglages du graphique ». */
-const SLIDERS =
-  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
-
 /**
  * #20: the button that opens the « Réglages du graphique » sheet (chart-sheet.ts), written once
  * under every chart of the app; the sheet is common to all of them.
@@ -336,7 +333,7 @@ function settingsButton(el: HTMLElement) {
   b.setAttribute('aria-haspopup', 'dialog');
   // a short visible label, so that it shares the line of « Voir les valeurs » (the Accueil holds
   // in 3 phone screens, #311); the full name for assistive tech (it contains the visible word)
-  b.innerHTML = html(`${SLIDERS}<span>Réglages</span>`);
+  b.innerHTML = html(`${icon('sliders')}<span>Réglages</span>`);
   el.after(b);
   settingsName(el);
 }
@@ -685,7 +682,7 @@ export function barChart(
     /** A reference line (subscribed power, alert threshold), dashed, labelled on the line. */
     mark?: { value: number; label: string };
     /** #394: per bucket, an icon above the bar (a power or Internet cut), said in the summary by `text`. */
-    flags?: { icons: (string | null)[]; text: string };
+    flags?: { icons: (IconName | null)[]; text: string };
   },
 ) {
   const surface = cssVar('--surface-card');
@@ -709,11 +706,20 @@ export function barChart(
   describe(el, opts.fullLabels ?? opts.labels, all, unit);
   const flags = opts.flags;
   if (flags) el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${flags.text}.`);
-  // #394: a dotted vertical line through the bucket, its icon on top (a day at 0 kWh has no bar to carry it)
+  // #394: a dotted vertical line through the bucket, its icon on top (a day at 0 kWh has no bar to carry it);
+  // #733: the icon of the sprite, as an image (a canvas cannot `<use>` it), in the colour of the line
+  const muted = cssVar('--text-muted');
+  const px = axisPx() + 2;
   const flagLines = flags
     ? flags.icons.flatMap((f, j) =>
         f
-          ? [{ xAxis: j, lineStyle: { color: cssVar('--text-muted'), type: 'dotted' as const, width: 1 }, label: { show: true, formatter: f, position: 'end' as const, fontSize: axisPx() } }]
+          ? [
+              {
+                xAxis: j,
+                lineStyle: { color: muted, type: 'dotted' as const, width: 1 },
+                label: { show: true, formatter: '{i|}', position: 'end' as const, rich: { i: { width: px, height: px, backgroundColor: { image: iconDataUrl(f, muted) } } } },
+              },
+            ]
           : [],
       )
     : [];

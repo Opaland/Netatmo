@@ -9,14 +9,15 @@ import { DEMO_FACTS, INTUIS_SECRETS, STATUS_LABEL, type SetupFacts, type Step, s
 import { html } from '../trusted';
 import { esc } from '../ui';
 import { currentRepo, setCurrentRepo, tokenAdvice } from './settings';
+import { icon, type IconName } from '../icons';
 
 const INTUIS = GROUPS.find((g) => g.id === 'intuis')!;
-const MARK: Record<Step['status'], [string, string]> = {
-  fait: ['tag tag-good', '✓'],
-  'a-faire': ['muted', '○'],
-  'en-cours': ['muted', '…'],
-  echec: ['ko-red', '!'],
-  'a-verifier': ['muted', '?'],
+const MARK: Record<Step['status'], [string, IconName]> = {
+  fait: ['tag tag-good', 'check'],
+  'a-faire': ['muted', 'todo'],
+  'en-cours': ['muted', 'loading'],
+  echec: ['ko-red', 'bang'],
+  'a-verifier': ['muted', 'aide'],
 };
 
 interface Ctx {
@@ -82,7 +83,7 @@ function stepHtml(s: Step, off: string): string {
       <button type="button" class="primary small" id="setup-intuis-save"${off}>Chiffrer et enregistrer dans GitHub</button></fieldset>`;
   if (s.action === 'enable-collect') act = `<button type="button" class="btn secondary small" id="setup-enable"${off}>Activer la collecte quotidienne</button>`;
   if (s.action === 'run-collect') act = `<button type="button" class="primary small" id="setup-run"${off}>Lancer la première collecte (tout l’historique)</button>`;
-  return `<li data-step="${s.id}" data-status="${s.status}"><p><span class="${cls}" aria-hidden="true">${mark}</span> <strong>${esc(s.title)}</strong> <span class="muted">· ${esc(STATUS_LABEL[s.status])}</span></p>
+  return `<li data-step="${s.id}" data-status="${s.status}"><p><span class="${cls}" aria-hidden="true">${icon(mark, 'inline')}</span> <strong>${esc(s.title)}</strong> <span class="muted">· ${esc(STATUS_LABEL[s.status])}</span></p>
     <p class="hint">${esc(s.text)}</p>${link}${act}</li>`;
 }
 
