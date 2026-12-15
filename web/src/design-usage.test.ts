@@ -298,16 +298,10 @@ function texts(code: string): string[] {
   return out;
 }
 /**
- * #401: a warning says so with the icon of alert() / alertHtml(), not with an emoji; #406: a count
- * is agreed with its noun (plural() of glossary.ts), never « jour(s) ». In the texts of the views:
- * `file: text`. Left aside: the inline mark of the verdict of Accueil (« ⚠ hors Chambre enfant »,
- * hidden from assistive tech, #383) and the icons of the incident log (one per kind).
+ * #406: a count is agreed with its noun (plural() of glossary.ts), never « jour(s) ». In the texts
+ * of the views: `file: text`. (#401, #733: no emoji and no glyph for a warning or any other icon:
+ * icons.test.ts, one rule for every icon of the app.)
  */
-const EMOJI_ALLOWED = [
-  { file: 'views/home.ts', literal: '<span aria-hidden="true">⚠ </span>' },
-  { file: 'incidents.ts', literal: '⚠' },
-  { file: 'incidents.ts', literal: '🔋' },
-];
 /** #427: « Compté : » is written by countedNote / countedInner / countedText (components.ts) only. */
 export function countedLiterals(files: Record<string, string>): string[] {
   return Object.entries(files)
@@ -320,7 +314,6 @@ export function wordingFaults(files: Record<string, string>): string[] {
     if (file.endsWith('.css')) continue;
     for (const t of texts(text)) {
       for (const m of t.matchAll(/[\p{L}]{2,}\((?:s|x|es)\)/gu)) found.push(`${file}: « ${m[0]} »`);
-      if (/[⚠🔋❗]/u.test(t) && !EMOJI_ALLOWED.some((a) => file.endsWith(a.file) && t.includes(a.literal))) found.push(`${file}: émoji d'avertissement « ${t.trim().slice(0, 50)} »`);
     }
   }
   return found;
@@ -408,7 +401,6 @@ describe('design system usage (#317)', () => {
 
   it('the wording guard sees what it guards', () => {
     expect(wordingFaults({ 'views/x.ts': 'const a = `${n} jour(s) au-dessus`;' })).toEqual(['views/x.ts: « jour(s) »']);
-    expect(wordingFaults({ 'views/x.ts': "const a = `${h.low ? ' ⚠️' : ''}`;" })).toHaveLength(1);
     expect(wordingFaults({ 'views/x.ts': 'const a = get(s); const b = `${xs.map((s) => esc(s)).join(\', \')}`;' })).toEqual([]);
   });
 

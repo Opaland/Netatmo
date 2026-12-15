@@ -18,6 +18,7 @@ import { contracts, esc } from '../ui';
 import { scopeTag } from './settings';
 import * as prices from './prices';
 import '../proche.css';
+import { GEAR } from '../icons';
 
 const demo = () => ds!.source === 'demo';
 
@@ -77,7 +78,7 @@ function who() {
         `<label class="radio-card"><input type="radio" name="onb-who" data-onb-who="${v}" value="${v}"${v === cur ? ' checked' : ''}><span><b>${esc(t)}</b><br><span class="sub">${esc(s)}</span></span></label>`,
     ).join('')}
   </fieldset>
-  <p class="hint muted">${scopeTag('appareil')} Réglage de ce téléphone seulement ; il se change dans ⚙ Paramètres.</p>
+  <p class="hint muted">${scopeTag('appareil')} Réglage de ce téléphone seulement ; il se change dans ${GEAR}Paramètres.</p>
   ${forward(2)}`;
 }
 
@@ -96,7 +97,7 @@ function sources() {
   ].map((r) => (r.value === 'actif' ? r : { ...r, href }));
   return `${head(3, 'Vos sources de données')}
   ${list(rows, 'Sources de données')}
-  <p class="hint muted">${scopeTag('foyer')} Les sources valent pour tout le foyer ; « à activer » ouvre ⚙ Paramètres → Sources de données.</p>
+  <p class="hint muted">${scopeTag('foyer')} Les sources valent pour tout le foyer ; « à activer » ouvre ${GEAR}Paramètres → Sources de données.</p>
   ${forward(3)}${later(3)}`;
 }
 
@@ -129,7 +130,7 @@ function contract() {
   return `${head(4, 'Votre contrat')}
   <p>Aucun contrat partagé n'a été trouvé. Deux renseignements suffisent :</p>
   ${fields}
-  <p class="hint muted">${scopeTag('appareil')} Enregistré sur ce téléphone ; vous pourrez le partager au foyer dans ⚙ Paramètres → Contrat et prix.</p>
+  <p class="hint muted">${scopeTag('appareil')} Enregistré sur ce téléphone ; vous pourrez le partager au foyer dans ${GEAR}Paramètres → Contrat et prix.</p>
   ${finish}<a class="btn secondary block" href="#parametres-contrat">Plus de réglages</a>`;
 }
 

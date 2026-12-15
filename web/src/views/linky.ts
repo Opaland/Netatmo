@@ -98,7 +98,7 @@ function drift(v: Loaded): StandbyDrift | null {
 
 /**
  * #724: « Veille en hausse », when the nightly rule finds it: the nights, the watts above the reference
- * and what they cost in a year at the current price. The issue « 📈 Consommation de veille en hausse »
+ * and what they cost in a year at the current price. The issue « Consommation de veille en hausse »
  * links here (#compteur-veille) and says no value: they are here.
  */
 function driftNote(d: StandbyDrift | null): string {

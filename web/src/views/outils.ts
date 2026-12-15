@@ -60,7 +60,7 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
     [
       row('absences', 'absences repérées par la consommation, confirmées par le mode absence'),
       row('volets', closed ? `${closed} soir${closed > 1 ? 's notés' : ' noté'}, ${closed >= MIN_CLOSED ? 'assez pour comparer' : `${MIN_CLOSED} nécessaires pour comparer`}` : `aucun soir noté (${MIN_CLOSED} nécessaires pour comparer)`),
-      ...(t ? [] : [{ title: 'Travaux', sub: 'saisis dans ⚙ Mon logement, avec les surfaces ; avant / après', href: '#parametres-logement' }]),
+      ...(t ? [] : [{ title: 'Travaux', sub: 'saisis dans Paramètres → Mon logement, avec les surfaces ; avant / après', href: '#parametres-logement' }]),
     ],
     'Journaux',
   )}
@@ -69,7 +69,7 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
     [
       // #337: why a month cost more or less than a year earlier (calculated, no AI)
       row('expliquer', 'pourquoi un mois a coûté plus ou moins que l’an dernier : météo, pièces, températures demandées, pièces hors ligne'),
-      ins ? { title: /^\d{4}-\d{2}$/.test(ins.period) ? cap(monthLong(ins.period)) : TOOLS.analyse, sub: firstSentence(ins.markdown) || 'rédigée par l’IA, avec ce qui a été envoyé', value: 'IA', href: href('analyse') } : row('analyse', 'à activer (⚙ Sources de données, clé Anthropic)'),
+      ins ? { title: /^\d{4}-\d{2}$/.test(ins.period) ? cap(monthLong(ins.period)) : TOOLS.analyse, sub: firstSentence(ins.markdown) || 'rédigée par l’IA, avec ce qui a été envoyé', value: 'IA', href: href('analyse') } : row('analyse', 'à activer (Paramètres → Sources de données, clé Anthropic)'),
     ],
     'Analyse du mois',
   )}

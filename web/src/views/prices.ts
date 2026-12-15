@@ -7,6 +7,7 @@ import { tenant, tenantPricesForm } from '../tenant';
 import { dayLong } from '../glossary';
 import { term } from '../lexicon';
 import { alertHtml, radioField } from '../components';
+import { icon } from '../icons';
 
 export function pricesForm(labelledBy: string) {
   const p = state.prices;
@@ -23,7 +24,7 @@ export function pricesForm(labelledBy: string) {
         <input type="date" aria-label="À partir du" data-contract="${i}" data-field="from" value="${c.from}">
         <select aria-label="Offre" data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select>
         <select aria-label="Puissance" data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}" ${k === c.kva ? 'selected' : ''}>${k} kVA</option>`).join('')}</select>
-        ${i > 0 ? `<button type="button" class="icon-btn contract-del" data-contract-del="${i}" aria-label="Supprimer cette période"><span aria-hidden="true">✕</span></button>` : ''}
+        ${i > 0 ? `<button type="button" class="icon-btn contract-del" data-contract-del="${i}" aria-label="Supprimer cette période">${icon('close', 'inline')}</button>` : ''}
       </div>`,
     )
     .join('');

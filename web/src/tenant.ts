@@ -5,6 +5,7 @@
 // No import of the app: the caller re-renders after setTenant().
 import { lsKey } from './scope';
 import { term } from './lexicon';
+import { GEAR } from './icons';
 
 export interface Tenant {
   on: boolean;
@@ -56,7 +57,7 @@ export function leaseWindow(t: Tenant, first: string, last: string): { from: str
 
 /** The sentence that replaces a card hidden in tenant mode. */
 export function tenantNote(what: string): string {
-  return `<section class="card tenant-note"><p class="hint"><span class="tag tag-info">locataire</span> ${what} en mode locataire : ce calcul suppose le compteur Linky et le contrat du titulaire. Vos coûts utilisent votre prix moyen au kWh (⚙ Paramètres → Contrat et prix). Réglage : ⚙ Paramètres → Foyer et partage.</p></section>`;
+  return `<section class="card tenant-note"><p class="hint"><span class="tag tag-info">locataire</span> ${what} en mode locataire : ce calcul suppose le compteur Linky et le contrat du titulaire. Vos coûts utilisent votre prix moyen au kWh (${GEAR}Paramètres → Contrat et prix). Réglage : ${GEAR}Paramètres → Foyer et partage.</p></section>`;
 }
 
 /** ⚙ Contrat et prix in tenant mode: one average price (and an optional subscription). */

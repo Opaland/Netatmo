@@ -101,7 +101,7 @@ export function mountColdSettings(card: HTMLElement | null, repo: () => string, 
   const cfg: ColdConfig = { ...c, rooms: chosen };
   card.hidden = false;
   card.innerHTML = html`<h2>Alerte froid prolongé <small class="muted">désactivée par défaut</small></h2>
-    <p class="hint">Pour un proche âgé ou une résidence secondaire : quand une pièce choisie reste sous le seuil sur une journée entière (moyenne de 24 h), la collecte de la nuit ouvre une issue GitHub « 🥶 Alerte froid prolongé » (GitHub vous l'envoie par e-mail), qui se ferme d'elle-même au retour au-dessus du seuil. L'issue est publique : <strong>ni température ni nom de pièce</strong>, seulement un pseudonyme (Pièce A, B…) dont la correspondance n'est visible qu'ici.</p>
+    <p class="hint">Pour un proche âgé ou une résidence secondaire : quand une pièce choisie reste sous le seuil sur une journée entière (moyenne de 24 h), la collecte de la nuit ouvre une issue GitHub « Alerte froid prolongé » (GitHub vous l'envoie par e-mail), qui se ferme d'elle-même au retour au-dessus du seuil. L'issue est publique : <strong>ni température ni nom de pièce</strong>, seulement un pseudonyme (Pièce A, B…) dont la correspondance n'est visible qu'ici.</p>
     ${alertHtml('warn', "<strong>Ce n'est pas un dispositif de sécurité.</strong> Avec une collecte par nuit, l'alerte peut arriver jusqu'à 24 h après la journée froide, davantage si la collecte échoue ou si une sonde ne remonte plus. Pour une personne fragile, gardez un autre moyen de contact.")}
     <p class="hint">${
       active

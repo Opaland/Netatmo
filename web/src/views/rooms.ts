@@ -30,6 +30,7 @@ import { offlineText } from '../room-offline';
 import { offlineRun } from './offline-rooms';
 import { countedHtml } from './counted';
 import { term } from '../lexicon';
+import { GEAR } from '../icons';
 
 /**
  * #308: « list » (Pièces, under the list by cost of #313: this year against the last one, room
@@ -106,7 +107,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
         ];
       }),
     )}
-    ${hasTemps ? `<p class="hint muted">Températures et jours froids : mêmes jours que les kWh. Jours à moyenne sous ${thrLabel} : jours relevés dont la température moyenne est sous le seuil ; mesurée par la station Netatmo quand la pièce y est liée (« station »), sinon par la sonde du radiateur. Seuil dans ⚙ Paramètres → Objectifs et alertes, heures détaillées dans Air et confort.</p>` : ''}
+    ${hasTemps ? `<p class="hint muted">Températures et jours froids : mêmes jours que les kWh. Jours à moyenne sous ${thrLabel} : jours relevés dont la température moyenne est sous le seuil ; mesurée par la station Netatmo quand la pièce y est liée (« station »), sinon par la sonde du radiateur. Seuil dans ${GEAR}Paramètres → Objectifs et alertes, heures détaillées dans Air et confort.</p>` : ''}
   </section>`;
   // #346: the rooms offline over either window are left out of « Qu'est-ce qui a changé ? »
   const cFrom = win?.from ?? `${year}-01-01`;

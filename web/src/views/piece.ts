@@ -46,6 +46,7 @@ import { roomPerM2Text } from '../isolation';
 import { stoveRooms, woodDays, woodSettings } from './wood-state';
 import { stoveWarm, stoveWarmText, woodSeasons } from '../wood';
 import { currentPlan } from './plan-state';
+import { GEAR } from '../icons';
 
 // ------------------------------------------------------------------ documents (loaded on demand)
 /** Hourly room states (window, load shedding, modes): one document, a year of daily aggregates. */
@@ -277,7 +278,7 @@ function renderPiecesPlan(view: HTMLElement, o: PiecesOpts, r: HomeRange) {
   const plan = currentPlan();
   if (!plan) {
     zone.innerHTML = html(`<section class="card" id="plan-card"><div class="card-head"><h2>Plan de la maison</h2></div>
-      <p class="hint">Pas encore de plan. Dessinez les pièces et placez les appareils dans <a href="#parametres-logement">⚙ Mon logement</a> : elles s’affichent ici, colorées par la consommation, la température ou le confort.</p></section>`);
+      <p class="hint">Pas encore de plan. Dessinez les pièces et placez les appareils dans <a href="#parametres-logement">${GEAR}Mon logement</a> : elles s’affichent ici, colorées par la consommation, la température ou le confort.</p></section>`);
     return o.compare(document.getElementById('pieces-compare')!);
   }
   void lazyCard(
@@ -396,7 +397,7 @@ export function renderPiece(view: HTMLElement, id: string) {
         el.outerHTML = html(
           m2
             ? listRow({ title: 'Surface · kWh par m²', sub: 'sur la période', value: `${fmt1(m2).replace(/,0$/, '')} m² · ${roomPerM2Text(kwh, m2, stove, (v) => nf0.format(v)).replace(' kWh/m²', '\u00a0kWh/m²')}` })
-            : listRow({ title: 'Surface', sub: 'à saisir dans ⚙ Mon logement, pour les kWh par m²', href: '#parametres-logement' }),
+            : listRow({ title: 'Surface', sub: 'à saisir dans Paramètres → Mon logement, pour les kWh par m²', href: '#parametres-logement' }),
         );
       },
       { zone: 'piece-surface', what: 'Surface' },
@@ -654,7 +655,7 @@ function coldCard(
     ${rs ? '' : '<p class="hint muted">L’état des radiateurs (fenêtre, délestage, mode) n’est pas relevé pour ce logement : seules la température demandée et les chutes brusques de température sont lues.</p>'}
     ${howDetails(
       'Comment c’est calculé',
-      `<p class="hint">Un jour est froid quand sa température moyenne (${esc(sourceLabel(m.source))}) est sous le seuil de ${esc(fmt1(thr))}\u00a0°C, réglable dans ⚙ Paramètres → Objectifs et alertes. Pour chacun, l’application regarde l’état des radiateurs relevé chaque heure (fenêtre ouverte, délestage, mode absence ou hors-gel), la température demandée ce jour-là, et les chutes brusques de la température de la demi-heure (au moins 1,5 °C en une heure sans baisse de la consigne).</p>`,
+      `<p class="hint">Un jour est froid quand sa température moyenne (${esc(sourceLabel(m.source))}) est sous le seuil de ${esc(fmt1(thr))}\u00a0°C, réglable dans ${GEAR}Paramètres → Objectifs et alertes. Pour chacun, l’application regarde l’état des radiateurs relevé chaque heure (fenêtre ouverte, délestage, mode absence ou hors-gel), la température demandée ce jour-là, et les chutes brusques de la température de la demi-heure (au moins 1,5 °C en une heure sans baisse de la consigne).</p>`,
     )}
   </section>`;
 }

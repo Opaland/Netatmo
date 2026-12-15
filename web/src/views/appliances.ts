@@ -18,13 +18,14 @@ import { INCOMPLETE, missingText, shortDate } from '../periods';
 import type { HomeRange } from '../home';
 import { html } from '../trusted';
 import { avgPrice, esc, fmtEur, fmtKwh, table, tableToggle } from '../ui';
+import { GEAR } from '../icons';
 
 const doc = datasetDoc((d: Dataset) => loadMeross(d));
 // #721: the comment of the last month by the AI (electromenager.enc.json), only with the meta's flag
 const noteDoc = datasetDoc((d: Dataset) => loadApplianceNote(d));
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const gran = (r: HomeRange): 'day' | 'month' => (r.period === 'month' ? 'day' : 'month');
-const SETTINGS_LINK = '<a class="link" href="#parametres-sources">⚙ Sources de données</a>';
+const SETTINGS_LINK = `<a class="link" href="#parametres-sources">${GEAR}Sources de données</a>`;
 
 /** The usage over the period, or a reason it cannot be shown. */
 interface Figures {

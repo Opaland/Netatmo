@@ -32,6 +32,7 @@ import {
 import { html } from '../trusted';
 import { esc, longDate } from '../ui';
 import '../simulators.css';
+import { GEAR } from '../icons';
 
 export const LOCATION_SECRET = 'HOME_LOCATION_JSON';
 const solarDoc = datasetDoc((d) => loadSolarDoc(d).then(parseSolarDoc));
@@ -145,7 +146,7 @@ export function mountLocation(card: HTMLElement | null, repo: () => string) {
     <details class="table-details"><summary>Où va cette information</summary>
       <p class="hint">Dans le secret <code>${LOCATION_SECRET}</code> du dépôt, chiffré dans ce navigateur avec la clé publique du dépôt : personne ne peut le relire, pas même cette appli. La collecte de la nuit le recopie dans <code>solar.enc.json</code>, chiffré avec votre phrase de passe.</p>
       <p class="hint">PVGIS (Commission européenne) reçoit les coordonnées <strong>arrondies à environ 1 km</strong>, l’orientation et la pente des toits, jamais plus précis. Elles n’apparaissent dans aucun journal de collecte, aucune adresse, aucun export, ni le rapport anonymisé ni ce qui est envoyé à l’IA.</p>
-      <p class="hint muted">${demo ? 'Démo : une localisation fictive ; rien n’est envoyé.' : hasToken() ? 'Le jeton GitHub doit avoir la permission « Secrets » en écriture.' : 'Connectez un jeton GitHub (⚙ Sources de données, permission Secrets) pour enregistrer.'}</p>
+      <p class="hint muted">${demo ? 'Démo : une localisation fictive ; rien n’est envoyé.' : hasToken() ? 'Le jeton GitHub doit avoir la permission « Secrets » en écriture.' : `Connectez un jeton GitHub (${GEAR}Sources de données, permission Secrets) pour enregistrer.`}</p>
     </details>`);
   const rerender = () => mountLocation(card, repo);
   /** Keep what is typed, then redraw (a message or a roof more must not lose it). */

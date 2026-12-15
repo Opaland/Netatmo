@@ -13,6 +13,7 @@ import { devicesQualityHtml, f1, intuisContractLine, plural, roomLabel } from '.
 import { stoppedRooms } from './offline-rooms';
 import { stoppedOn } from '../room-offline';
 import { alertHtml } from '../components';
+import { GEAR, icon } from '../icons';
 
 const stationName = (key: string) => ds!.station?.modules?.[key]?.name ?? key;
 
@@ -53,7 +54,7 @@ export function mountDevices(el: HTMLElement | null) {
         off.length > 1 ? `${off.length} modules Intuis ne répondent plus` : 'Un module Intuis ne répond plus',
       ),
     );
-  } else if (doc?.reach && !stopped.length) parts.push('<p class="hint muted">✓ Tous les radiateurs, relais et le chauffe-eau répondaient lors de la dernière collecte.</p>');
+  } else if (doc?.reach && !stopped.length) parts.push(`<p class="hint muted">${icon('check', 'inline')} Tous les radiateurs, relais et le chauffe-eau répondaient lors de la dernière collecte.</p>`);
   // #276
   const boots = restarts(doc, addDays(last, -30));
   const wifi = wifiSummary(doc, addDays(last, -30), last);
@@ -95,7 +96,7 @@ export function mountDevices(el: HTMLElement | null) {
   // #218 (and #214 per room), from the hourly snapshots: loaded on demand
   if (d.meta.has_roomstate) parts.push('<div id="devices-rooms"></div>');
   // #279 (#387: the forms only in ⚙ Sources de données; État des données, a reading page, links to them)
-  if (shellySection()) parts.push('<p class="hint muted">Nom et rôle des compteurs Shelly à pinces : <a class="link" href="#parametres-sources">⚙ Sources de données</a>.</p>');
+  if (shellySection()) parts.push(`<p class="hint muted">Nom et rôle des compteurs Shelly à pinces : <a class="link" href="#parametres-sources">${GEAR}Sources de données</a>.</p>`);
   // #387: firmware, power cuts of the year (formerly the « Qualité des données » card of the page)
   parts.push(devicesQualityHtml());
   el.hidden = false;

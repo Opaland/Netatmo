@@ -5,6 +5,7 @@
 import { escapeHtml as esc } from './charts';
 import { hour as hourLabel, signedPct } from './glossary';
 import { PERIOD_KEY, type PeriodScreen } from './period-default';
+import { type IconName, icon } from './icons';
 
 type Attrs = Record<string, string | number | boolean | null | undefined>;
 /** ` data-x="1" aria-label="…"` from a map (null / undefined / false left out). */
@@ -55,8 +56,8 @@ export function comparison(p: number | null, vs: string, opts: { none?: string; 
   if (p === null) return `<span class="delta neutral">${esc(opts.none ?? "pas de comparaison avec l'an dernier")}</span>`;
   const r = Math.round(p);
   const cls = opts.neutral || r === 0 ? 'neutral' : r > 0 ? 'up' : 'down';
-  const arrow = r === 0 ? '=' : r > 0 ? '▲' : '▼';
-  return `<span class="delta ${cls}"><span aria-hidden="true">${arrow}</span> <b>${signedPct(p)}</b> <span class="vs">${esc(vs)}</span></span>`;
+  const arrow = icon(r === 0 ? 'equal' : r > 0 ? 'up' : 'down', 'inline');
+  return `<span class="delta ${cls}">${arrow} <b>${signedPct(p)}</b> <span class="vs">${esc(vs)}</span></span>`;
 }
 export interface TileOpts {
   label: string;
@@ -256,11 +257,11 @@ export function radioField(label: string, checked: boolean, a: Attrs = {}): stri
 export const formMsg = (text: string, a: Attrs = {}) => `<p class="form-msg"${attrs({ role: 'alert', ...a })}>${esc(text)}</p>`;
 
 // ------------------------------------------------------------------ messages and states
-const ICON = { info: 'i', warn: '!', bad: '!', good: '✓' } as const;
+const ICON = { info: 'info', warn: 'warning', bad: 'bang', good: 'check' } as const satisfies Record<string, IconName>;
 /** Alert (info, warn, bad, good): icon, short title, text, optional action (safe HTML). */
 export function alert(kind: keyof typeof ICON, title: string, text = '', action = ''): string {
   const role = kind === 'bad' ? 'alert' : 'note';
-  return `<div class="alert${kind === 'info' ? '' : ` ${kind}`}" role="${role}"><span class="ico" aria-hidden="true">${ICON[kind]}</span><div><p><b>${esc(title)}</b></p>${
+  return `<div class="alert${kind === 'info' ? '' : ` ${kind}`}" role="${role}"><span class="ico" aria-hidden="true">${icon(ICON[kind], 'inline')}</span><div><p><b>${esc(title)}</b></p>${
     text ? `<p>${esc(text)}</p>` : ''
   }${action}</div></div>`;
 }
@@ -272,7 +273,7 @@ export function alert(kind: keyof typeof ICON, title: string, text = '', action 
  */
 export function alertHtml(kind: keyof typeof ICON, body: string, a: Attrs = {}, title = ''): string {
   const content = /^\s*<(p|ul|ol|div|details)\b/.test(body) ? body : `<p>${body}</p>`;
-  return `<div class="alert${kind === 'info' ? '' : ` ${kind}`}"${attrs({ role: kind === 'bad' ? 'alert' : 'note', ...a })}><span class="ico" aria-hidden="true">${ICON[kind]}</span><div>${
+  return `<div class="alert${kind === 'info' ? '' : ` ${kind}`}"${attrs({ role: kind === 'bad' ? 'alert' : 'note', ...a })}><span class="ico" aria-hidden="true">${icon(ICON[kind], 'inline')}</span><div>${
     title ? `<p><b>${esc(title)}</b></p>` : ''
   }${content}</div></div>`;
 }
@@ -297,10 +298,10 @@ export function statusLine(text: string, cls = 'hint muted', tag: 'p' | 'span' =
 }
 /** #579: `statusLine(loadingText(what))`, the wait of a card or a page. */
 export const waiting = (what = '', cls?: string, tag?: 'p' | 'span') => statusLine(loadingText(what), cls, tag);
-const STATE_ICON = { empty: '○', loading: '…', error: '!', offline: '⌁' } as const;
+const STATE_ICON = { empty: 'todo', loading: 'loading', error: 'bang', offline: 'offline' } as const satisfies Record<string, IconName>;
 /** Empty, loading, error or offline state of a card (same classes as the lazy cards, lazy.ts). */
 export function stateBlock(kind: keyof typeof STATE_ICON, text: string, action = ''): string {
-  return `<div class="state state-${kind}" role="${kind === 'error' ? 'alert' : 'status'}"${kind === 'loading' ? ' aria-busy="true"' : ''}><span class="ico" aria-hidden="true">${STATE_ICON[kind]}</span><p>${esc(text)}</p>${action}</div>`;
+  return `<div class="state state-${kind}" role="${kind === 'error' ? 'alert' : 'status'}"${kind === 'loading' ? ' aria-busy="true"' : ''}><span class="ico" aria-hidden="true">${icon(STATE_ICON[kind], 'inline')}</span><p>${esc(text)}</p>${action}</div>`;
 }
 
 // ------------------------------------------------------------------ room

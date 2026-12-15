@@ -126,6 +126,20 @@ summary {
   width: 22px;
   height: 22px;
 }
+/* #733: an icon in a line of text (a message, a verdict, a sentence that points at the gear):
+   the size of the text, on its baseline, never shrunk by a flex row. The sprite takes no room. */
+.icon.inline {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -837,14 +851,23 @@ details.fold > summary::-webkit-details-marker,
 .source-quality > summary::-webkit-details-marker {
   display: none;
 }
+/* #733: the chevron of the sprite (icons.ts `next`, kept in step by icons.test.ts), not a ▸ glyph
+   whose drawing changes with the system font; a mask so that it takes the colour of the text. */
 details.fold > summary::before,
 .source-quality > summary::before {
-  content: '▸';
-  color: var(--text-muted);
+  content: '';
+  flex: none;
+  align-self: center;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  background: var(--text-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18l6-6-6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 details.fold[open] > summary::before,
 .source-quality[open] > summary::before {
-  content: '▾';
+  transform: rotate(90deg);
 }
 details.fold > summary {
   display: flex;
@@ -956,6 +979,8 @@ details.fold[open] > summary {
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
+/* #733: the icon at the start of its mark (the day it began), so that a long band does not put
+   it under a short mark of the same lane */
 .frise-mark {
   position: absolute;
   top: 0;
@@ -963,7 +988,8 @@ details.fold[open] > summary {
   min-width: 1.4em;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  padding-inline: 0.2em;
   font-size: var(--font-sm);
   line-height: 1;
   border-radius: var(--radius-sm);
@@ -2043,6 +2069,12 @@ fieldset.secrets input,
   .sched .lane i {
     forced-color-adjust: none;
   }
+  /* #733: the chevron of a fold is a mask over its background: the text colour of the system */
+  details.fold > summary::before,
+  .source-quality > summary::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
   .switch input {
     forced-color-adjust: none;
     border: 2px solid CanvasText;
@@ -2965,6 +2997,6 @@ code.hash {
 .verdict-warn b {
   color: var(--text);
 }
-.verdict-warn > span[aria-hidden] {
+.verdict-warn > .icon {
   color: var(--state-warn);
 }

@@ -29,6 +29,7 @@ import { woodSpread } from '../wood';
 import { fillPerM2, isolationBlock } from './isolation';
 import { dayNoteFor } from './daynote';
 import { DAY_PAGE_TITLE } from '../router';
+import { GEAR, icon } from '../icons';
 
 // #247: documents loaded on demand for the dataset shown; a late result of another dataset is dropped.
 // #251: 12 months (water heater), 90 days (profile)
@@ -129,7 +130,7 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
     [
       'ia',
       () =>
-        (ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : '<section class="card"><p class="hint muted">Analyse du mois : à activer dans ⚙ Paramètres → Sources de données (clé Anthropic).</p></section>') +
+        (ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : `<section class="card"><p class="hint muted">Analyse du mois : à activer dans ${GEAR}Paramètres → Sources de données (clé Anthropic).</p></section>`) +
         // #727: the answers of the month to the fixed questions, only with the meta's flag
         (ds!.meta.has_ia_questions ? '<section class="card insight ia-questions" id="ia-questions-card" aria-labelledby="ia-questions-title" aria-busy="true"><h2 id="ia-questions-title">Vos questions sur le mois</h2></section>' : ''),
     ],
@@ -181,7 +182,7 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
     ],
     ['teletravail', () => '<div id="telework-zone"></div>'],
     ['chauffe-eau', () => waterHeaterCard() || '<section class="card"><p class="hint muted">Pas de chauffe-eau suivi, ou pas encore de relevé heures pleines / creuses.</p></section>'],
-    ['station', () => stationCard() || '<section class="card"><p class="hint muted">Pas de station Netatmo reliée : à activer dans ⚙ Paramètres → Sources de données.</p></section>'],
+    ['station', () => stationCard() || `<section class="card"><p class="hint muted">Pas de station Netatmo reliée : à activer dans ${GEAR}Paramètres → Sources de données.</p></section>`],
     [
       'temps',
       () =>
@@ -345,7 +346,7 @@ function anomaliesCard(records: DayRecord[], day?: string) {
   const since = list[list.length - 1].day;
   return `<section class="card" id="unusual-card"><div class="card-head"><h2>Jours inhabituels</h2><span class="card-period">${esc(`les ${list.length} plus récents, depuis le ${dayShort(since, true)}`)}</span></div>
     ${focus}${alerts}
-    <p class="hint muted">Jours où le chauffage s'écarte nettement de ce qu'annonçait la température dehors (plus de 2 fois l'écart habituel et plus de 3 kWh) : fenêtre ouverte, absence, invités, réglage oublié… « Attendu » : le chauffage d'un jour ordinaire à la même température, lu sur la saison. Les jours perdus chez Intuis ou estimés, et ceux d'une coupure de courant ou d'Internet (journal des incidents), n'y figurent pas ; un jour très en dessous de l'attendu est marqué <strong>à vérifier</strong> (donnée peut-être incomplète, voir « État des données » dans Outils). Touchez un jour pour voir la pièce qui s’est le plus écartée de son habitude : c’est là que mène l’alerte du lendemain (issue « ⚠️ Jour inhabituel »).</p>
+    <p class="hint muted">Jours où le chauffage s'écarte nettement de ce qu'annonçait la température dehors (plus de 2 fois l'écart habituel et plus de 3 kWh) : fenêtre ouverte, absence, invités, réglage oublié… « Attendu » : le chauffage d'un jour ordinaire à la même température, lu sur la saison. Les jours perdus chez Intuis ou estimés, et ceux d'une coupure de courant ou d'Internet (journal des incidents), n'y figurent pas ; un jour très en dessous de l'attendu est marqué <strong>à vérifier</strong> (donnée peut-être incomplète, voir « État des données » dans Outils). Touchez un jour pour voir la pièce qui s’est le plus écartée de son habitude : c’est là que mène l’alerte du lendemain (issue « Jour inhabituel »).</p>
     ${withExplain ? `<p class="hint muted">« Explication possible », une piste et non une certitude${withStates ? ' : heures de fenêtre ouverte de toutes les pièces ce jour-là, ou mode absence relevé (relevé horaire de l’état des pièces). Une fenêtre ouverte coupe le radiateur de la pièce, qui relance ensuite : le jour peut se retrouver au-dessus ou en dessous de l’attendu' : ''}${cut !== null ? `${withStates ? '. Pour un jour en dessous de l’attendu' : ' : pour un jour en dessous de l’attendu'}, une journée plus ensoleillée que la moitié des jours de chauffe (rayonnement du jour au-dessus de ${esc(fmt1(cut))}\u00a0MJ/m², d’après Open-Meteo) : le soleil entré par les fenêtres a pu chauffer à la place des radiateurs` : ''}.</p>` : ''}
     ${table(
       ['Jour', 'Consommé', 'Attendu', 'Écart', ...(withExplain ? ['Explication possible'] : [])],
@@ -353,7 +354,7 @@ function anomaliesCard(records: DayRecord[], day?: string) {
         `<a href="#historique-jours-${a.day}"${a.day === day ? ' aria-current="true"' : ''}>${esc(longDate(a.day))}</a>`, // #725: its detail (room, gap)
         fmtKwh(a.kwh),
         fmtKwh(Math.max(0, a.expected)),
-        `<span class="delta ${a.z > 0 ? 'up' : 'down'}"><span aria-hidden="true">${a.z > 0 ? '▲' : '▼'}</span> ${a.z > 0 ? '+' : '−'}${fmtKwh(Math.abs(a.kwh - a.expected))}</span>${suspect(a) ? ' <span class="tag tag-warn" title="Très en dessous de l’attendu : donnée peut-être incomplète chez Intuis">à vérifier</span>' : ''}`,
+        `<span class="delta ${a.z > 0 ? 'up' : 'down'}">${icon(a.z > 0 ? 'up' : 'down', 'inline')} ${a.z > 0 ? '+' : '−'}${fmtKwh(Math.abs(a.kwh - a.expected))}</span>${suspect(a) ? ' <span class="tag tag-warn" title="Très en dessous de l’attendu : donnée peut-être incomplète chez Intuis">à vérifier</span>' : ''}`,
         ...(withExplain ? [esc(explanation(a.day, a.z < 0, withStates, cut))] : []),
       ]),
     )}${countedHtml(true)}</section>`;
