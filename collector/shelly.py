@@ -39,6 +39,7 @@ Nothing about a plug (id, name, value) is ever logged: GitHub Actions logs are p
 from __future__ import annotations
 
 import logging
+import math
 import re
 import time
 from datetime import datetime, timedelta
@@ -86,7 +87,11 @@ def server_url(raw: str) -> str:
 
 # ---------------------------------------------------------------- reading a device state
 def _num(v: Any) -> float | None:
-    return float(v) if isinstance(v, int | float) and not isinstance(v, bool) else None
+    """A finite number, else None: Shelly's JSON may carry NaN or Infinity, which Python's json
+    reads and `encrypt_json` refuses, losing the whole night (revue de code du 15/12)."""
+    if isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v):
+        return None
+    return float(v)
 
 
 def channels(status: dict) -> tuple[dict[str, float], bool]:
