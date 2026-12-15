@@ -6,7 +6,7 @@
 //
 // Every icon is decoration: aria-hidden, with its label as text next to it (or the accessible
 // name of its button). The line style is the default proposed for direction A of D113,
-// « proposée, à confirmer » (docs/bmad/decisions.md, D134).
+// « proposée, à confirmer » (docs/bmad/decisions.md, D137).
 import { html } from './trusted';
 
 const PATHS = {

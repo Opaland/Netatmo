@@ -171,9 +171,23 @@ export const axisPx = () => Math.max(11, Math.round(remPx(cssVar('--font-xs'), r
  * Seen red without it in e2e/compteur.mjs (a clock that makes every slice run out).
  */
 function disposeChart(chart: ECharts) {
+  if (chart.isDisposed()) return;
   const painter = (chart.getZr() as unknown as { painter?: { _redrawId?: unknown } } | null)?.painter;
   if (painter) painter._redrawId = null;
   chart.dispose();
+  countLive(-1);
+}
+
+/**
+ * #840: the charts alive (created, not yet disposed), noted on <html data-charts-live> for the
+ * e2e. ECharts keeps every instance in a registry of its own until dispose(): a chart whose
+ * element left the page without it stays in memory (its canvas, model and data) until the page
+ * is reloaded. More alive than drawn in the page is a leak (e2e/features.mjs).
+ */
+let live = 0;
+function countLive(delta: number) {
+  live += delta;
+  document.documentElement.dataset.chartsLive = String(live);
 }
 
 function real(el: HTMLElement, l: Lib): ECharts {
@@ -186,6 +200,7 @@ function real(el: HTMLElement, l: Lib): ECharts {
   if (!chart) {
     chart = l.init(el, key);
     themeOf.set(chart, key);
+    countLive(1);
   }
   if (!observed.has(el)) {
     // #439: the chart of the element now (one recreated for another theme replaces the first),
@@ -343,13 +358,26 @@ function instance(el: HTMLElement): ChartHandle {
   return chartOf(el);
 }
 
-export function disposeAll(root: HTMLElement) {
+export function disposeAll(root: ParentNode) {
   const l = lib;
   if (!l) return;
   root.querySelectorAll<HTMLElement>('.chart').forEach((el) => {
     const chart = l.getInstanceByDom(el);
     if (chart) disposeChart(chart);
   });
+}
+
+/**
+ * #840: rewrite `zone` (its content, or the element itself with `outer`) after disposing the
+ * charts it held. The one way to rewrite a part of a view that holds a chart: written by hand,
+ * Travaux, Volets fermés and Journée type lost two charts in memory at each gesture (ECharts
+ * keeps an instance until dispose(), whatever becomes of its element). A whole view is rewritten
+ * by the shell, which disposes them all first (main.ts, disposeAll(app)).
+ */
+export function replaceHtml(zone: Element, markup: string, outer = false) {
+  disposeAll(zone);
+  if (outer) zone.outerHTML = html(markup);
+  else zone.innerHTML = html(markup);
 }
 
 function tooltip(price: number | null, showTotal: boolean, unit = 'kWh', series: Series[] = [], notes?: (string | null)[]) {

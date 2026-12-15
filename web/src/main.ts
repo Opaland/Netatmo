@@ -587,8 +587,7 @@ async function start() {
     renderLock(startError(err), !(err instanceof NoData));
     return;
   }
-  setDataset(opened);
-  showApp();
+  showApp(opened); // #840: an error while installing it says so too
 }
 
 /** Lock screen, adapted to whether real data exists and to a key lost since the last visit. */

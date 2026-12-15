@@ -6,7 +6,7 @@
 import { addDays, minusYears } from '../aggregate';
 import type { Hourly } from '../analysis';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
-import { areaChart, cssVar } from '../charts';
+import { areaChart, cssVar, replaceHtml } from '../charts';
 import { type Curve, SLOTS, curveVsDay, dayCurve, dayNote, lastCurveDay, measuredWattsCached, peakHalfHour, standbyTalon, typicalDay, typicalHourlyCached } from '../curve';
 import { loadCurve, loadHourly } from '../data';
 import { hourMin } from '../glossary';
@@ -133,13 +133,13 @@ export function renderStandby(zone: HTMLElement, r: Range) {
   const v = loaded(() => zone.isConnected && renderStandby(zone, r));
   const head = `<div class="card-head"><h2>Veille</h2></div>`;
   if (typeof v === 'string') {
-    zone.innerHTML = html`<section class="card">${head}${statusLine(v)}</section>`;
+    replaceHtml(zone, `<section class="card">${head}${statusLine(v)}</section>`);
     return;
   }
   const cov = curveDays(v.curve, r);
   const s = cov && standby(v, cov);
   if (!cov || !s) {
-    zone.innerHTML = html(`<section class="card">${head}${cov ? '<p class="hint muted">Pas assez de mesures de nuit pour l’estimer.</p>' : noCurve(r)}</section>`);
+    replaceHtml(zone, `<section class="card">${head}${cov ? '<p class="hint muted">Pas assez de mesures de nuit pour l’estimer.</p>' : noCurve(r)}</section>`);
     return;
   }
   const price = flatPriceAt(r.to); // #252: 16 h peak, 8 h off-peak, under the price mode in force
@@ -161,19 +161,19 @@ export function renderStandby(zone: HTMLElement, r: Range) {
 export function renderTypical(zone: HTMLElement, r: Range) {
   const v = loaded(() => zone.isConnected && renderTypical(zone, r));
   if (typeof v === 'string') {
-    zone.innerHTML = html`<section class="card"><div class="card-head"><h2>Journée type</h2></div>${statusLine(v)}</section>`;
+    replaceHtml(zone, `<section class="card"><div class="card-head"><h2>Journée type</h2></div>${statusLine(v)}</section>`);
     return;
   }
   const c = v.curve;
   const cov = curveDays(c, r);
   if (!cov) {
-    zone.innerHTML = html(`<section class="card"><div class="card-head"><h2>Journée type</h2></div>${noCurve(r)}</section>`);
+    replaceHtml(zone, `<section class="card"><div class="card-head"><h2>Journée type</h2></div>${noCurve(r)}</section>`);
     return;
   }
   const first = memo(c, 'first', () => [...c.keys()].reduce((a, b) => (b < a ? b : a)).slice(0, 10));
   const last = memo(c, 'last', () => lastCurveDay(c))!;
   if (!pickedDay || pickedDay < first || pickedDay > last) pickedDay = cov.last;
-  zone.innerHTML = html`
+  replaceHtml(zone, `
   <section class="card" id="curve-card" aria-labelledby="curve-title">
     <div class="card-head">
       <h2 id="curve-title">Journée type</h2>
@@ -194,7 +194,7 @@ export function renderTypical(zone: HTMLElement, r: Range) {
     <div class="chart" id="curve-day-chart" role="img" aria-label="Courbe de charge du jour choisi"></div>
     <p class="hint" id="curve-day-total"></p>
     <p class="card-foot"><a class="link" id="curve-day-link" href="#journee-${pickedDay}">${DAY_PAGE_TITLE} : ce jour radiateur par radiateur, chauffe-eau et prises</a></p>
-  </section>`;
+  </section>`);
   zone.querySelectorAll<HTMLButtonElement>('[data-curve-group]').forEach((b) =>
     b.addEventListener('click', () => {
       group = b.dataset.curveGroup as typeof group;
@@ -337,16 +337,17 @@ export function renderDayCurve(zone: HTMLElement, day: string) {
   const v = loaded(() => zone.isConnected && renderDayCurve(zone, day));
   const head = '<div class="card-head"><h2 id="day-curve-title">Par demi-heure</h2></div>';
   if (typeof v === 'string') {
-    zone.innerHTML = html(`<section class="card" id="day-curve-card" aria-labelledby="day-curve-title">${head}${statusLine(v)}</section>`);
+    replaceHtml(zone, `<section class="card" id="day-curve-card" aria-labelledby="day-curve-title">${head}${statusLine(v)}</section>`);
     return;
   }
   if (!dayCurve(v.curve, tz(), day).values.some((x) => x !== null)) {
-    zone.innerHTML = html(
+    replaceHtml(
+      zone,
       `<section class="card" id="day-curve-card" aria-labelledby="day-curve-title">${head}<p class="hint muted">Pas de courbe de charge du compteur le ${esc(longDate(day))} : la courbe par demi-heure n’est pas relevée ce jour-là.</p></section>`,
     );
     return;
   }
-  zone.innerHTML = html(`<section class="card" id="day-curve-card" aria-labelledby="day-curve-title">${head}
+  replaceHtml(zone, `<section class="card" id="day-curve-card" aria-labelledby="day-curve-title">${head}
     <div class="chart" id="day-curve-chart" role="img" aria-label="Courbe de charge du jour"></div>
     <p class="hint" id="day-curve-total">${esc(dayNote(curveVsDay(v.curve, tz(), day, ds!.linky.get(day))))}</p>
     <p class="hint muted" id="day-curve-plugs">Les prises Meross et Shelly ne relèvent qu’un total par jour : elles sont dans le tableau du jour, pas dans cette courbe, où elles font partie des autres usages.</p>

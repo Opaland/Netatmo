@@ -19,6 +19,8 @@ import { parseHaLinks } from './ha';
 import { parseHeatPumpInputs } from './heatpump';
 import { HW_FIELDS, parseHotWaterInputs } from './hotwater';
 import { iaBudgetLine, iaBudgetState, loadVotes } from './insight';
+import { insightTargets, linkSplitter } from './insight-links';
+import { renderMarkdown } from './markdown';
 import { INSTALL_HASH, inviteUrl } from './invite';
 import { validInvoice } from './invoice';
 import { loadNote } from './local-store';
@@ -599,6 +601,70 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
       assert(isStr(lockNotice()), 'message');
     });
   });
+
+  // #840: the state of the app read back at every opening (app.ts loadState). `compareYears: "x"`,
+  // `rooms: 5` or `compareYears: null` made setDataset throw, and the page stayed on « Chargement ».
+  it('#840 état de l’appli relu : chaque champ de son type et dans ses bornes, et setDataset ne lève jamais', async () => {
+    vi.stubGlobal('document', { baseURI: 'https://exemple.github.io/', getElementById: () => null });
+    vi.stubGlobal('localStorage', storageWith(null));
+    vi.resetModules();
+    const app = await import('./app');
+    const { LOCK_CHOICES } = await import('./session');
+    const { validContract } = await import('./contract');
+    const fields = Object.keys(app.DEFAULT) as (keyof typeof app.DEFAULT)[];
+    const nullable = new Set(['rooms', 'compareSeasons', 'roomsYear', 'focusRoom', 'analyseYear', 'tempRoom', 'reportYear', 'simKva', 'pinnedRoom']);
+    // half the cases are an object of state fields (and the legacy `price`, `household`), the
+    // values of any type or taken from the real ones (a year of the dataset, a room id)
+    const real: Record<string, unknown[]> = { compareYears: [[2024, 2025], [2025, 1e308]], rooms: [['s', 'w'], ['s', 5]], view: ['overview', 'piece-s'], lockAfter: [5, 60, 0, 7] };
+    const stateLike = (r: Rng) => {
+      const o: Record<string, unknown> = {};
+      for (const k of [...fields, 'price', 'household', '__proto__', 'constructor']) {
+        if (r() < 0.35) Object.defineProperty(o, k, { value: real[k] && r() < 0.5 ? pick(r, real[k]) : anyValue(r), enumerable: true, configurable: true, writable: true });
+      }
+      return o;
+    };
+    const rec = (y: number, room: string) => ({ day: `${y}-01-15`, room, cat: room === 'w' ? 'water_heater' : 'heating', kwh: 2 });
+    const dataset = {
+      source: 'demo',
+      key: {},
+      meta: { home: { id: 'h', name: 'M', timezone: 'Europe/Paris' }, rooms: [{ id: 's', name: 'Salon', category: 'heating', module_types: [] }, { id: 'w', name: 'Chauffe-eau', category: 'water_heater', module_types: [] }], years: [2024, 2025], first_day: '2024-01-15', last_day: '2025-01-15', updated: '' },
+      records: [rec(2024, 's'), rec(2025, 's'), rec(2025, 'w')],
+      tariffs: new Map(), temps: new Map(), weather: null, indoor: new Map(), linky: new Map(), insights: null, estimated: new Set(), coverage: null, trve: [], offers: new Map(), pmax: new Map(), tempo: { rows: [], days: new Map() }, station: null,
+    } as unknown as Parameters<typeof app.setDataset>[0];
+    fuzz('loadState', (r) => {
+      let text: string | null;
+      try {
+        text = r() < 0.4 ? storedText(r) : JSON.stringify(stateLike(r));
+      } catch {
+        text = null;
+      }
+      vi.stubGlobal('localStorage', storageWith(text));
+      const s = app.loadState();
+      assert(Object.keys(s).sort().join() === [...fields].sort().join(), 'champs en plus ou en moins');
+      for (const k of fields) {
+        const v = s[k] as unknown;
+        if (v === null) assert(nullable.has(k), `${k} null`);
+        else if (app.DEFAULT[k] !== null) assert(typeof v === typeof app.DEFAULT[k] && Array.isArray(v) === Array.isArray(app.DEFAULT[k]), `${k} : ${typeof v}`);
+      }
+      assert(s.compareYears.every(Number.isInteger) && (s.compareSeasons ?? []).every(Number.isInteger), 'années');
+      assert((s.rooms === null || Array.isArray(s.rooms)) && (s.rooms ?? []).every(isStr) && s.moduleMatchNo.every(isStr), 'pièces');
+      assert(s.compareSeasons === null || Array.isArray(s.compareSeasons), 'saisons');
+      for (const k of ['roomsYear', 'analyseYear', 'reportYear'] as const) assert(s[k] === null || Number.isInteger(s[k]), k);
+      for (const k of ['focusRoom', 'tempRoom', 'pinnedRoom'] as const) assert(s[k] === null || isStr(s[k]), k);
+      assert((LOCK_CHOICES as readonly number[]).includes(s.lockAfter), `verrouillage ${s.lockAfter}`);
+      assert(Number.isFinite(s.kva) && Number.isFinite(s.comfortThreshold) && (s.simKva === null || Number.isFinite(s.simKva)), 'nombres');
+      assert(Object.values(s.prices).every((p) => p === null || (Number.isFinite(p) && p >= 0)), 'prix');
+      assert(!s.contracts.length || validContract(s.contracts) !== null, 'contrats');
+      assert(Object.values(s.roomModuleMap).every(isStr), 'liaisons');
+      notPolluted();
+      // the state as the page installs it, then a dataset opened against it
+      app.setState(s);
+      app.setDataset(null);
+      app.setDataset(dataset);
+      assert(app.state.compareYears.every((y) => dataset!.meta.years.includes(y)), 'années gardées hors du jeu');
+    });
+    vi.resetModules();
+  });
 });
 
 describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
@@ -861,6 +927,21 @@ describe('#204 #356 fuzz : localisation et profil solaire', () => {
       assert(Object.keys(v).length === HW_FIELDS.length, 'clé en trop');
     });
   });
+  it('#753 texte de l’IA relié aux pièces : le texte entier, aucune balise hors des siennes, des liens de l’appli seulement', () => {
+    const WORDS = ['Salon', 'salle de bain', 'Chambre', 'Chambre enfant', 'planning', 'relance', 'Pièce A', '**', '*', '<a href="x">', '"', '\uE000', '\uE0010\uE001', '\n', '- ', '## ', 'javascript:'];
+    fuzz('insightLinks', (r) => {
+      const rooms = Array.from({ length: Math.floor(r() * 5) }, (_, i) => ({ id: r() < 0.7 ? `r-${i}` : String(pick(r, STRINGS)), name: r() < 0.6 ? pick(r, WORDS) : randomString(r), category: pick(r, ['heating', 'water_heater', 'ignore']) }));
+      const pseudonyms = r() < 0.5 ? { 'Pièce A': r() < 0.5 ? pick(r, WORDS) : randomString(r) } : undefined;
+      const targets = insightTargets(rooms, pseudonyms);
+      const text = Array.from({ length: Math.floor(r() * 12) }, () => (r() < 0.6 ? pick(r, WORDS) : randomString(r))).join(r() < 0.5 ? ' ' : '');
+      const split = linkSplitter(targets);
+      const parts = split(text);
+      assert(parts.map((p) => (typeof p === 'string' ? p : p.text)).join('') === text, 'texte changé');
+      const out = renderMarkdown(text, 3, split);
+      const rest = out.replace(/<\/?(p|ul|li|strong|em|h[3-6])>|<a class="link" href="#(piece-[^"<>&]*|outils-plannings)">|<\/a>/g, '');
+      assert(!/[<>"\uE000\uE001]/.test(rest), `balise ou marque hors des siennes : ${rest.slice(0, 80)}`);
+    });
+  }, 30_000); // one case-insensitive Unicode pattern compiled per case: ≈ 2,5 s alone, more under the porte's load
 });
 
 describe('#359 défauts trouvés par le fuzz, gardés comme exemples', () => {

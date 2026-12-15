@@ -280,6 +280,38 @@ def test_an_invented_number_is_rewritten_once(tmp_path):
     assert claude.stored(store, QUESTIONS_IA)["verified"] is True
 
 
+def test_a_number_of_another_question_is_not_verified(tmp_path):
+    """#834: each answer is checked against « mois », « comparaison » and its own facts, never those of
+    the other questions: a number right for one question, said under another, is asked again, and kept
+    as unverified when it stays."""
+    store = analysed(home(tmp_path))
+    facts = question_facts(store, MONTH)
+    own = asked(facts)
+    common = {"mois": facts["mois"], "comparaison": facts["comparaison"]}
+    # a number of the other questions' facts that the cost question's facts do not hold (the precondition)
+    other = next(
+        v
+        for qid, f in own.items()
+        if qid != "cout"
+        for v in f.values()
+        if isinstance(v, int | float)
+        and not isinstance(v, bool)
+        and v > 31
+        and claude.unknown_numbers(f"{v} kWh", {**common, "faits": own["cout"]})
+    )
+    assert not claude.unknown_numbers(f"{other} kWh", facts)  # the whole facts hold it: the old check passed
+    crossed = f"### cout\n{other} kWh, environ."
+    client = FauxClaude([reponse(crossed)])
+    assert generate(store, today=DEC_2, client=client)
+    assert len(client.created) == 2 and f"[{float(other)}]" in client.created[1]["messages"][-1]["content"]
+    assert claude.stored(store, QUESTIONS_IA)["verified"] is False
+    # the same number under its own question is verified
+    qid = next(q for q, f in own.items() if not claude.unknown_numbers(f"{other} kWh", {**common, "faits": f}))
+    store2 = analysed(home(tmp_path / "b"))
+    assert generate(store2, today=DEC_2, client=FauxClaude([reponse(f"### {qid}\n{other} kWh, environ.")]))
+    assert claude.stored(store2, QUESTIONS_IA)["verified"] is True
+
+
 def test_a_refusal_stores_nothing_and_holds_for_the_month(tmp_path):
     store = analysed(home(tmp_path))
     client = FauxClaude([refus()])

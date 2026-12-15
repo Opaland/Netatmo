@@ -47,6 +47,13 @@ data/
                           (closing / opening times, mean position, position at 22 h): collector/volets.py
   devices.enc.json        v1.5: health of the devices (modules answering, firmware changes, gateway
                           restarts and Wi-Fi, Tempo colour of the gateway): collector/devices.py
+  roomstate.enc.json      E13: daily counts of the hourly room states (window open, boost, heating,
+                          load shedding, setpoint modes): collector/roomstate.py
+  solar.enc.json          #204, #356: the home's location and its PVGIS production profile, never in
+                          meta: collector/solar.py
+
+Every document above is in the backup downloaded from the app but netatmo-token (#840:
+web/src/backup.ts backupNames, held in step with this list by web/src/backup-names.test.ts).
 """
 
 from __future__ import annotations

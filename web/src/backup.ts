@@ -15,9 +15,13 @@ export interface Bundle {
 }
 
 // #701: has_meross is written by the collector when meross.enc.json holds days (the app reads it in #702).
-type BackupMeta = Meta & { station_hourly_years?: number[]; linky_curve_years?: number[]; has_meross?: boolean; has_day_notes?: boolean; has_appliance_note?: boolean; has_bilan?: boolean; has_ia_questions?: boolean };
+type BackupMeta = Meta & { station_hourly_years?: number[]; linky_curve_years?: number[]; has_meross?: boolean; has_day_notes?: boolean; has_appliance_note?: boolean; has_bilan?: boolean; has_ia_questions?: boolean; has_solar?: boolean };
 
-/** Every encrypted document the meta knows about. The Netatmo refresh token is left out on purpose. */
+/**
+ * Every encrypted document the meta knows about. The Netatmo refresh token is left out on purpose.
+ * #840: held in step with the documents described by collector/storage.py (backup-names.test.ts):
+ * volets.enc.json was missing, and the NAS readings it holds are given back by no API.
+ */
 export function backupNames(meta: BackupMeta): string[] {
   const years = (list: number[] | undefined, suffix: string) => (list ?? []).map((y) => `${y}${suffix}`);
   return [
@@ -29,7 +33,9 @@ export function backupNames(meta: BackupMeta): string[] {
     'shelly',
     'ha',
     'devices',
+    'volets', // #200, #840: the shutters read by the NAS; no flag in the meta, absent = 404, skipped (as loadVolets)
     ...(meta.has_roomstate ? ['roomstate'] : []),
+    ...(meta.has_solar ? ['solar'] : []), // #356, #840: location and production profile (a PVGIS call to rebuild)
     ...(meta.has_meross ? ['meross'] : []), // #701: the Meross plugs, only once the collection wrote some
     ...(meta.has_day_notes ? ['daynotes'] : []), // #720: the unusual days explained by the AI
     ...(meta.has_appliance_note ? ['electromenager'] : []), // #721: the appliances commented by the AI
