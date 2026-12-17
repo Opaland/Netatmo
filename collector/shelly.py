@@ -15,7 +15,8 @@ days of an interval longer than LONG_GAP_HOURS (plug offline, missed collection)
 
 S-1.30 (#279): clamp meters. Shelly EM Gen3 / Pro EM keep their energy in `em1data:N.total_act_energy`
 (Wh), the Pro 3EM in `emdata:N.total_act` (the returned energy `*_ret_*` is ignored). A device with
-several measuring channels gives ONE SERIES PER CHANNEL ("p2c0", "p2c1", named « Device · canal N »)
+several measuring channels gives ONE SERIES PER CHANNEL ("p2c0", "p2c1", named « Device · canal N »,
+N its own number from 1: em1data:0 is « canal 1 » whatever its key, #855)
 instead of their sum, which would mean nothing (water heater + main supply). A one-channel device
 keeps its key pN, so existing plugs keep their history. #838: a channel's key comes from the
 channel itself (kept in "plugs", else its number: em1data:2 → p2c2), never from its rank among the
@@ -138,6 +139,13 @@ def channel_keys(plugs: dict, key: str) -> dict[str, str]:
     }
 
 
+def channel_label(channel: str) -> str:
+    """« canal N » of a channel, from its own number counted from 1 (em1data:0 → « canal 1 »), never
+    from its series key: a channel whose key was taken by another one (em1data:0 stored as c2) is
+    still « canal 1 » (#855)."""
+    return f"canal {_channel_order(channel)[1] + 1}"
+
+
 def channel_key(known: dict[str, str], key: str, channel: str) -> str:
     """Series key of `channel` of device `key`, stable from night to night (#838). A channel
     already archived keeps its key: the series written by rank before #838 (every channel
@@ -148,8 +156,7 @@ def channel_key(known: dict[str, str], key: str, channel: str) -> str:
     if channel in known:
         return known[channel]
     taken = set(known.values())
-    _kind, _, n = channel.partition(":")
-    first = int(n) if n.isdigit() else 0
+    first = _channel_order(channel)[1]
     ckey = f"{key}c{first}"
     i = 0
     while ckey in taken:
@@ -367,7 +374,7 @@ def collect(
                         {
                             "parent": key,
                             "channel": channel,
-                            "name": f"{plug['name'][:48]} · canal {int(ckey[len(key) + 1 :]) + 1}",
+                            "name": f"{plug['name'][:48]} · {channel_label(channel)}",
                             "model": plug["model"],
                             "gen": plug["gen"],
                             "usable": True,
