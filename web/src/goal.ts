@@ -7,12 +7,12 @@ import { type DayRecord, addDays, minusYears, perDjuChange, seasonOf } from './a
 import { type Weather, dju } from './analysis';
 import { ADEME_PER_DEGREE } from './checks';
 import { signedPct } from './glossary';
+import { ROOM_ID as ID } from './room-id';
 
 /** The goals offered (% of kWh per degree day less than last winter). */
 export const GOAL_CHOICES = [5, 10, 15] as const;
 /** A goal read back is kept between 1 and this (%), whole numbers only. */
 export const MAX_GOAL = 50;
-const ID = /^[\w.:-]{1,64}$/;
 
 /** Clean the goals read back from storage: room id → %, never trusted blindly (fuzz.test.ts). */
 export function validGoals(v: unknown): Record<string, number> {

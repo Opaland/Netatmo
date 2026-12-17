@@ -577,6 +577,37 @@ def test_channel_keys_written_by_rank_are_kept(tmp_path):
     assert shelly.channel_key(known, em, "em1data:5") == f"{em}c5"
 
 
+def test_a_channel_is_named_from_its_own_number_not_from_its_key(tmp_path):
+    """#855: em1data:0 appearing after em1data:1 and em1data:2 took c0 and c1 gets the key c2, but it
+    is « canal 1 », not « canal 3 ». Only the name changes: keys and series stay as they are."""
+    store = Store(tmp_path, "pw")
+    shelly.collect(
+        store, "K", "a.shelly.cloud", TZ, http=clamp_cloud({1: 10.0, 2: 20.0}, at("2025-01-10", 5)), min_interval=0
+    )
+    em = shelly.plug_keys(store).get("em3")
+    plugs = store.doc("shelly")["plugs"]
+    # an archive keyed by rank (#838): em1data:1 in c0, em1data:2 in c1
+    store.put("shelly", "plugs", f"{em}c0", None, {**plugs[f"{em}c1"], "channel": "em1data:1"})
+    store.put("shelly", "plugs", f"{em}c1", None, {**plugs[f"{em}c2"], "channel": "em1data:2"})
+    store.doc("shelly")["plugs"].pop(f"{em}c2")
+    assert shelly.channel_keys(store.doc("shelly")["plugs"], em) == {"em1data:1": f"{em}c0", "em1data:2": f"{em}c1"}
+    shelly.collect(
+        store,
+        "K",
+        "a.shelly.cloud",
+        TZ,
+        http=clamp_cloud({0: 5.0, 1: 11.0, 2: 22.0}, at("2025-01-11", 5)),
+        min_interval=0,
+    )
+    plugs = store.doc("shelly")["plugs"]
+    assert {k: (plugs[f"{em}c{k}"]["channel"], plugs[f"{em}c{k}"]["name"]) for k in range(3)} == {
+        0: ("em1data:1", "Pinces · canal 2"),
+        1: ("em1data:2", "Pinces · canal 3"),
+        2: ("em1data:0", "Pinces · canal 1"),
+    }
+    assert [shelly.channel_label(c) for c in ("em1data:0", "emdata:2", "switch:0")] == ["canal 1", "canal 3", "canal 1"]
+
+
 def test_channels_reading_of_each_family():
     found, power = shelly.channels(EM_GEN3)
     assert found == {"em1data:0": 0.0, "em1data:1": 0.0} and power
