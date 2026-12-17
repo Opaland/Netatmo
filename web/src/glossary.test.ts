@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ofMonth,
   agreePlurals,
   dayLong,
   fmtTemp,
@@ -120,5 +121,15 @@ describe('glossaire : usage et pluriels (#406)', () => {
     expect(agreePlurals('12 345 relevé(s)')).toBe('12 345 relevés');
     expect(agreePlurals('relevé(s) manquant(s)')).toBe('relevés manquants');
     expect(agreePlurals('161 relevés sur 168 heures (7 derniers jours)')).toBe('161 relevés sur 168 heures (7 derniers jours)');
+  });
+});
+
+describe('ofMonth : « de » élidé devant une voyelle (revue du 17/12)', () => {
+  it('écrit « d’avril », « d’août », « d’octobre » et « de novembre »', () => {
+    expect(ofMonth('2026-04')).toBe('d’avril 2026');
+    expect(ofMonth('2026-08')).toBe('d’août 2026');
+    expect(ofMonth('2026-10')).toBe('d’octobre 2026');
+    expect(ofMonth('2026-11')).toBe('de novembre 2026');
+    expect(ofMonth('2026-01')).toBe('de janvier 2026');
   });
 });

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { validGoals } from './goal';
 import { validLower } from './lower';
-import { ROOM_ID } from './room-id';
+import { ROOM_ID, ROOM_ID_CHARS } from './room-id';
 
 const fsName = 'node:fs';
 const { readFileSync, readdirSync } = (await import(/* @vite-ignore */ fsName)) as {
@@ -27,6 +27,17 @@ describe('identifiant de pièce : une seule règle (#855)', () => {
     const copy = String.raw`[\w.:-]`;
     expect(ROOM_ID.source).toContain(copy);
     expect(files().filter(([, text]) => text.includes(copy)).map(([f]) => f)).toEqual(['room-id.ts']);
+  });
+
+  it('aucune autre classe de caractères n’écrit la même règle autrement (mots et « . : - »)', () => {
+    // 17/12 review: floorplan.ts held [A-Za-z0-9_:.-], the same set spelled otherwise, unseen by
+    // the literal search above. Any class with word characters and « . », « : », « - » is a copy.
+    const classes = (text: string) => text.match(/\[(?:\\.|[^\]\\\s])*\]/g) ?? [];
+    const word = (c: string) => c.includes(String.raw`\w`) || c.includes('A-Za-z0-9_') || c.includes('a-zA-Z0-9_');
+    const twin = (c: string) => word(c) && c.includes('.') && c.includes(':') && c.includes('-');
+    expect(classes(ROOM_ID_CHARS).filter(twin)).toEqual([ROOM_ID_CHARS]);
+    const others = files().filter(([f]) => f !== 'room-id.ts');
+    expect(others.flatMap(([f, text]) => classes(text).filter(twin).map((c) => `${f}: ${c}`))).toEqual([]);
   });
 
   it('les objectifs et le niveau bas gardent les mêmes identifiants que ROOM_ID', () => {

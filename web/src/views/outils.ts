@@ -7,7 +7,7 @@ import { alert, list } from '../components';
 import { type Tool, TOOLS, routeKey } from '../router';
 import { tenant } from '../tenant';
 import { html } from '../trusted';
-import { dayShort, monthLong } from '../glossary';
+import { dayShort, ofMonth } from '../glossary';
 import { loadNote } from '../local-store';
 import { offersLine } from './offer-comparison';
 import type { Freshness } from '../freshness';
@@ -57,7 +57,7 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
     [
       // #337: why a month cost more or less than a year earlier (calculated, no AI)
       row('expliquer', 'pourquoi un mois a coûté plus ou moins que l’an dernier : météo, pièces, températures demandées, pièces hors ligne'),
-      ins ? { title: /^\d{4}-\d{2}$/.test(ins.period) ? `Analyse IA de ${monthLong(ins.period)}` : TOOLS.analyse, sub: firstSentence(ins.markdown) || 'rédigée par l’IA, avec ce qui a été envoyé', value: 'IA', href: href('analyse') } : row('analyse', 'à activer (Paramètres → Sources de données, clé Anthropic)'),
+      ins ? { title: /^\d{4}-\d{2}$/.test(ins.period) ? `Analyse IA ${ofMonth(ins.period)}` : TOOLS.analyse, sub: firstSentence(ins.markdown) || 'rédigée par l’IA, avec ce qui a été envoyé', value: 'IA', href: href('analyse') } : row('analyse', 'à activer (Paramètres → Sources de données, clé Anthropic)'),
       { title: 'Rapport annuel', sub: 'à imprimer ou en PDF, version anonymisée', href: '#rapport' },
       row('questions', 'réponses calculées, sans IA'),
       row('exports', 'CSV, export long, export recherche'),

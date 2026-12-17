@@ -435,7 +435,7 @@ pistes d'économie chiffrées par l'application ; le bilan s'affiche dans le Rap
 questions toutes faites (« Pourquoi ce mois coûte plus (ou moins) que l'an dernier ? », « Quelle pièce a le plus
 dérivé ? », « Le chauffe-eau est-il normal ? »…), la nuit qui suit l'analyse du mois, les faits de chaque
 question calculés par l'application, en une seule requête ; une question sans assez de faits n'est pas posée.
-Les réponses s'affichent sous l'analyse (Outils → Analyse IA), une bulle par question touchée. Ni nom du logement, ni adresse, ni coordonnées, ni identifiants, ni autre donnée
+Les réponses s'affichent sous l'analyse (Outils → Analyse IA du mois), une bulle par question touchée. Ni nom du logement, ni adresse, ni coordonnées, ni identifiants, ni autre donnée
 journalière, ni heure (`tests/test_promesses.py` le vérifie sur la démonstration). La clé reste un secret GitHub : elle n'est jamais dans le site.
 
 Dans l'onglet Analyse, la carte affiche le modèle, les jetons consommés et le **coût estimé** de
