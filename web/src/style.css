@@ -502,22 +502,22 @@ button.icon-btn {
     column-span: all;
   }
   /* #737: the one page grid of the wide screen, shared by Accueil, Historique, Pièces and the
-     Compteur: 12 columns, each block spans the 12 (the default) or 6 of them, in its reading
+     Usages: 12 columns, each block spans the 12 (the default) or 6 of them, in its reading
      order (no `order`: the focus follows what is seen). Which blocks take 6 is D136 (proposed, to
      be confirmed): blocks of close heights side by side, a wide chart or a list kept whole. An
      inline box (a segment, a picker) keeps its own width. Below 760 px nothing of this applies:
      one column, as before. */
-  #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='compteur']) {
+  #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='usages']) {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     column-gap: var(--space-4);
     align-items: start;
   }
-  #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='compteur']) > * {
+  #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='usages']) > * {
     grid-column: 1 / -1;
     min-width: 0;
   }
-  #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='compteur'])
+  #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='usages'])
     > :is(.verdict, .home-tiles, #counted-card, #consumption-card, #part-1, #part-2, #share-card, #power-card) {
     grid-column: span 6;
   }
@@ -2759,7 +2759,7 @@ code.hash {
   }
 }
 
-/* ------------------------------------------------------------------ Compteur (#301, maquette compteur.html) */
+/* ------------------------------------------------------------------ Usages, ex-Compteur (#301, maquette compteur.html ; #754) */
 .card-period {
   font-size: var(--font-sm);
   color: var(--text-muted);

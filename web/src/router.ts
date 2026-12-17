@@ -2,18 +2,25 @@
 // Each page has a stable address (« #accueil », « #piece-r-salon », « #parametres-contrat ») so
 // that the system Back button, a shared link and the remembered last page all work.
 
-export type Tab = 'accueil' | 'pieces' | 'historique' | 'compteur' | 'outils';
+export type Tab = 'accueil' | 'pieces' | 'historique' | 'usages' | 'outils';
 
-/** The five tabs, in their order on screen (swipe follows it). */
+/**
+ * The five tabs, in their order on screen (swipe follows it). #754 (D117, the owner's decision of
+ * 02/12/2026, option A): « Compteur » became « Usages » (Linky, plugs, appliances).
+ */
 export const TABS: [Tab, string][] = [
   ['accueil', 'Accueil'],
   ['pieces', 'Pièces'],
   ['historique', 'Historique'],
-  ['compteur', 'Compteur'],
+  ['usages', 'Usages'],
   ['outils', 'Outils'],
 ];
 
-/** Tools of the Outils tab, each on its own sub-page (« #outils-facture »), grouped as on screen. */
+/**
+ * Tools of the Outils tab, each on its own sub-page (« #outils-facture »), grouped as on screen.
+ * #754 (D117): Outils keeps the simulators, the checks and the reports; the journals (absences,
+ * shutters) moved to Historique, the works stay in ⚙ Mon logement.
+ */
 export const TOOLS = {
   offres: 'Quelle offre coûte le moins ?',
   voiture: 'Une voiture électrique',
@@ -23,10 +30,8 @@ export const TOOLS = {
   consigne: 'Demander 1\u00a0°C de moins aux radiateurs',
   teletravail: 'Une journée de télétravail',
   facture: 'Une facture',
-  plannings: 'Mes plannings et les heures creuses',
-  absences: 'Absences',
-  volets: 'Volets fermés le soir',
-  analyse: 'Analyse du mois',
+  plannings: 'Mes plannings',
+  analyse: 'Analyse IA du mois',
   expliquer: 'Expliquer un mois',
   questions: 'Questions types',
   exports: 'Exporter mes données',
@@ -47,7 +52,7 @@ export const SETTINGS = {
 } as const;
 export type SettingsPage = keyof typeof SETTINGS;
 
-/** The detail pages of the Compteur tab (« #compteur-veille »), in the order of its list. */
+/** The detail pages of the Usages tab (« #usages-veille »), in the order of its list. */
 export const METER_PAGES = {
   journee: 'Journée type',
   veille: 'Veille',
@@ -67,6 +72,7 @@ export const HISTORY_PAGES = {
   froid: 'Le logement face au froid',
   jours: 'Jours inhabituels',
   calendrier: 'Calendrier et absences',
+  volets: 'Volets fermés le soir', // #754 (D117): a journal, out of Outils
   flambees: 'Flambées du poêle',
   station: 'Station météo',
 } as const;
@@ -77,7 +83,7 @@ export type Route =
   | { page: 'piece'; room: string }
   | { page: 'confort' | 'chauffe-eau' | 'etat' | 'rapport' | 'aide' }
   | { page: 'outil'; tool: Tool; month?: string }
-  | { page: 'compteur-detail'; sub: MeterPage }
+  | { page: 'usages-detail'; sub: MeterPage }
   | { page: 'historique-detail'; sub: HistoryPage; day?: string }
   | { page: 'journee'; day?: string }
   | { page: 'parametres'; section: SettingsPage | null }
@@ -99,9 +105,20 @@ const realDay = (d: string) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && ne
 const SIMPLE_PAGES = new Set(['confort', 'chauffe-eau', 'etat', 'rapport', 'aide']);
 const isTab = (s: string): s is Tab => TABS.some(([t]) => t === s);
 
+/**
+ * #754 (D117): the addresses of before the tidy-up, still read, so that a bookmark, the remembered
+ * last page or the link of an older issue (« #usages-veille ») opens the right screen; main.ts
+ * then rewrites the address to the new one.
+ */
+const MOVED: Readonly<Record<string, string>> = { 'outils-absences': 'historique-calendrier', 'outils-volets': 'historique-volets' };
+export function movedAddress(h: string): string {
+  if (Object.hasOwn(MOVED, h)) return MOVED[h];
+  return /^compteur(?:-|$)/.test(h) ? `usages${h.slice('compteur'.length)}` : h;
+}
+
 /** Route of an address (« piece-r-salon », with or without « # »), or null when unknown. */
 export function parseRoute(hash: string): Route | null {
-  const h = hash.replace(/^#\/?/, '');
+  const h = movedAddress(hash.replace(/^#\/?/, ''));
   if (isTab(h)) return { page: h };
   if (SIMPLE_PAGES.has(h)) return { page: h as 'confort' };
   if (h === 'parametres') return { page: 'parametres', section: null };
@@ -111,8 +128,8 @@ export function parseRoute(hash: string): Route | null {
   // #359: own keys only (`in` also accepts « constructor », « hasOwnProperty »…)
   let m = /^parametres-(.+)$/.exec(h);
   if (m) return Object.hasOwn(SETTINGS, m[1]) ? { page: 'parametres', section: m[1] as SettingsPage } : null;
-  m = /^compteur-(.+)$/.exec(h);
-  if (m) return Object.hasOwn(METER_PAGES, m[1]) ? { page: 'compteur-detail', sub: m[1] as MeterPage } : null;
+  m = /^usages-(.+)$/.exec(h);
+  if (m) return Object.hasOwn(METER_PAGES, m[1]) ? { page: 'usages-detail', sub: m[1] as MeterPage } : null;
   m = /^historique-jours-(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/.exec(h); // #725: the day of an alert
   if (m) return realDay(m[1]) ? { page: 'historique-detail', sub: 'jours', day: m[1] } : null;
   m = /^journee-(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/.exec(h); // #771: « Ma journée »
@@ -144,8 +161,8 @@ export function routeKey(r: Route): string {
       return `piece-${encodeURIComponent(r.room)}`;
     case 'outil':
       return `outils-${r.tool}${r.month ? `-${r.month}` : ''}`;
-    case 'compteur-detail':
-      return `compteur-${r.sub}`;
+    case 'usages-detail':
+      return `usages-${r.sub}`;
     case 'historique-detail':
       return `historique-${r.sub}${r.sub === 'jours' && r.day ? `-${r.day}` : ''}`;
     case 'parametres':
@@ -166,9 +183,9 @@ export function tabOf(r: Route): Tab | null {
     case 'confort':
     case 'chauffe-eau':
       return 'pieces';
-    case 'compteur-detail':
+    case 'usages-detail':
     case 'journee':
-      return 'compteur';
+      return 'usages';
     case 'historique-detail':
       return 'historique';
     case 'outil':
@@ -191,10 +208,10 @@ export function parentOf(r: Route): string | null {
     case 'confort':
     case 'chauffe-eau':
       return 'pieces';
-    case 'compteur-detail':
-      return 'compteur';
+    case 'usages-detail':
+      return 'usages';
     case 'journee':
-      return 'compteur-journee'; // #771: back to « Une journée », its main entry (proposed)
+      return 'usages-journee'; // #771: back to « Une journée », its main entry (proposed)
     case 'historique-detail':
       return 'historique';
     case 'outil':
@@ -229,7 +246,7 @@ export function titleOf(r: Route, roomName: (id: string) => string = (id) => id)
       return 'Bienvenue';
     case 'outil':
       return TOOLS[r.tool];
-    case 'compteur-detail':
+    case 'usages-detail':
       return METER_PAGES[r.sub];
     case 'historique-detail':
       return HISTORY_PAGES[r.sub];
@@ -254,13 +271,13 @@ export function simpleTabs(pinned: string | null): [string, string][] {
   ];
 }
 
-/** Hidden tab: the meter tab is replaced by a line in Outils in tenant mode (#308). */
+/** Hidden tab: the Usages tab (the meter's) is replaced by a line in Outils in tenant mode (#308). */
 export function visibleTabs(tenant: boolean): [Tab, string][] {
-  return tenant ? TABS.filter(([t]) => t !== 'compteur') : TABS;
+  return tenant ? TABS.filter(([t]) => t !== 'usages') : TABS;
 }
 
-/** A route the page can show: the meter pages fall back to Accueil in tenant mode. */
+/** A route the page can show: the meter pages fall back to Outils in tenant mode. */
 export function allowed(r: Route, tenant: boolean): Route {
-  if (tenant && (r.page === 'compteur' || r.page === 'compteur-detail' || r.page === 'journee')) return { page: 'outils' };
+  if (tenant && (r.page === 'usages' || r.page === 'usages-detail' || r.page === 'journee')) return { page: 'outils' };
   return r;
 }

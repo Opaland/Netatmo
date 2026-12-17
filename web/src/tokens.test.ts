@@ -244,7 +244,7 @@ describe('jetons du design system (#310)', () => {
   // #446: the series that are not rooms (a measure, a reference, an estimate) take the two ink
   // tokens, never a room colour. Both stay at least 20 apart from every room, usage and tariff and
   // from each other; the ink of an appliance also from « Veille » and « Non attribué », its
-  // neighbours in Compteur › Autres usages en détail.
+  // neighbours in Usages › Autres usages en détail.
   for (const [name, env] of THEMES) {
     it(`${name} : jetons de série à ΔE ≥ 20 des pièces, des usages, des tarifs et entre eux`, () => {
       const t = tokens(env);

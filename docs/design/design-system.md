@@ -98,7 +98,7 @@ du propriétaire en clôture de v1.7 ; `design-usage.test.ts`, sans exception).
 | `--usage-water` | blue `#0090ff` / `#0d74ce` | **eau chaude**, uniquement |
 | `--usage-other` | sand 9 `#8d8d86` (#742 : ≥ 3:1 sur les cartes ; sand 8 faisait 1,9:1) | autres usages |
 | `--usage-standby` | sand 11 `#63635e` + hachures (#742 : un cran après « Autres usages », à ΔE*ab ≥ 12) | veille |
-| `--series-measure` | sand 12 (trait) | une mesure isolée (puissance, température mesurée) ; aussi : Air et confort › cave, « Température moyenne » ; Compteur › Autres usages en détail, chaque appareil, mesuré par une prise ou saisi (#446) |
+| `--series-measure` | sand 12 (trait) | une mesure isolée (puissance, température mesurée) ; aussi : Air et confort › cave, « Température moyenne » ; Usages › Autres usages en détail, chaque appareil, mesuré par une prise ou saisi (#446) |
 | `--series-reference` | sand 9, pointillé | référence (puissance souscrite, signature, attendu) ; **consigne** (« Température demandée », en tirets : page Pièce, températures d'une pièce ; décision du propriétaire en clôture de v1.7 : la dernière donnée en iris) ; aussi : Air et confort › cave, « Point de rosée » (pointillé) ; Reconstitution, « Reconstitué » (empilé sur « Mesuré ») (#446) |
 | `--year-0` … `--year-3` | iris 12, sand 9, puis sand 11 pour les plus anciennes (sombre : iris 12, sand 9, sand 11 sombres) | **années** : la plus récente en iris plein, la précédente en gris chaud, les plus anciennes dans un gris plus marqué ; toutes ≥ 3:1 sur les cartes (#742, proposé : entre 3:1 sur la carte et 3:1 de l'iris il ne tient qu'un gris, d'où la fin de l'éclaircissement) ; jamais orange ni bleu |
 | `--room-1` … `--room-8` | sarcelle, cramoisi, jaune, prune, herbe, brun, cyan, rouge (Radix), **sans** orange, bleu ni iris ; deux pièces à ΔE*ab ≥ 20 entre elles et des usages, dans chaque thème (#399, `tokens.test.ts`) | pièces, une couleur fixe par pièce (`roomColor`) ; un module de la station prend celle de sa pièce (`moduleColor`), l'extérieur `--series-reference` pointillé |
@@ -157,7 +157,7 @@ donc sensibles au texte système. Mode simple : `--font-md` passe à 1,25 rem pa
 | Élévation | `--shadow-1` (cartes, clair seulement) · `--shadow-3` (menus, feuilles) ; en sombre, une bordure remplace l'ombre |
 | Cibles | `--target-min` 44 px (tous les contrôles tactiles) |
 | Mouvement | `--ease-out` (Open Props `--ease-out-3`), durées 120 / 200 ms ; **nul** sous `prefers-reduced-motion` |
-| Mise en page | `--content-max` 1 100 px ; rupture unique à 760 px (onglets en haut, 2 colonnes pour les pages de cartes indépendantes : Compteur, Air et confort, #408) ; paragraphes limités à 70 ch (~75 caractères, WCAG 1.4.8) |
+| Mise en page | `--content-max` 1 100 px ; rupture unique à 760 px (onglets en haut, 2 colonnes pour les pages de cartes indépendantes : Usages, Air et confort, #408) ; paragraphes limités à 70 ch (~75 caractères, WCAG 1.4.8) |
 
 ## 4. Composants
 

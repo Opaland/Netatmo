@@ -1,4 +1,4 @@
-// #702 (D105 b): the « Électroménager » page of the Compteur tab (#compteur-electromenager), the
+// #702 (D105 b): the « Électroménager » page of the Usages tab (#usages-electromenager), the
 // usage that adds up the Meross plugs (meross.enc.json, #701), with the detail by appliance, over
 // the tab's period. Loaded on demand (import(), AGENTS.md § 8): no weight on the first screen, and
 // meross.enc.json is fetched only here, in « Autres usages en détail » and in ⚙ Sources, and only
@@ -55,7 +55,7 @@ function missingLine(f: Figures): string {
   return [...off, ...f.silent.map((n) => `aucun relevé pour ${n}`)].join(', ');
 }
 
-/** #702: the « Électroménager » row of the Compteur's list, filled once the plugs are read. */
+/** #702: the « Électroménager » row of the Usages tab's list, filled once the plugs are read. */
 export function applianceRow(el: HTMLElement, r: HomeRange) {
   const f = figures(r);
   if (f === 'loading') {

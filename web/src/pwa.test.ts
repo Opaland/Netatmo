@@ -327,7 +327,7 @@ describe('manifeste (#357)', () => {
       expect(s.url).toMatch(/^\.\/#/);
       expect(parseRoute(s.url.slice(2))).not.toBeNull();
     }
-    expect(SHORTCUTS.map((s) => s.hash)).toEqual(['accueil', 'pieces', 'compteur', 'etat']);
+    expect(SHORTCUTS.map((s) => s.hash)).toEqual(['accueil', 'pieces', 'usages', 'etat']);
   });
   it('keeps a maskable icon', () => {
     expect(MANIFEST.icons.some((i) => 'purpose' in i && i.purpose === 'maskable')).toBe(true);

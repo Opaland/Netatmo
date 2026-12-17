@@ -1,7 +1,7 @@
-// Linky 30-min load curve (S-1.11 / S-4.12), loaded on demand by the Compteur tab (views/meter.ts)
+// Linky 30-min load curve (S-1.11 / S-4.12), loaded on demand by the Usages tab (views/meter.ts)
 // only when meta.linky_curve_years exists: « Journée type » (typical day, busiest half hour, one
 // day) and « Veille » (the standby base load) on their detail pages, and the standby line of the
-// Compteur list. #301: every card counts the days of the tab's period that the curve covers,
+// Usages list. #301: every card counts the days of the tab's period that the curve covers,
 // and says so.
 import { addDays, minusYears } from '../aggregate';
 import type { Hourly } from '../analysis';
@@ -99,7 +99,7 @@ function drift(v: Loaded): StandbyDrift | null {
 /**
  * #724: « Veille en hausse », when the nightly rule finds it: the nights, the watts above the reference
  * and what they cost in a year at the current price. The issue « Consommation de veille en hausse »
- * links here (#compteur-veille) and says no value: they are here.
+ * links here (#usages-veille) and says no value: they are here.
  */
 function driftNote(d: StandbyDrift | null): string {
   if (!d?.drifting) return '';
@@ -291,7 +291,7 @@ function drawPeak(c: Curve, cov: Coverage) {
   const end = SLOTS[(SLOTS.indexOf(p.key.slice(11, 16)) + 1) % 48];
   el.innerHTML = html`Demi-heure la plus chargée : <strong>${kw(p.watts)}</strong> le ${longDate(day)} de ${hourMin(p.key.slice(11, 16))} à ${hourMin(end)}${
     kva ? ` (${nf0.format((p.watts / 1000 / kva) * 100)} % des ${kva} kVA souscrits)` : ''
-  }. Une moyenne sur 30 minutes lisse les appels brefs (four, bouilloire) : pour la puissance souscrite, la « Puissance maximale » du Compteur reste la référence.`;
+  }. Une moyenne sur 30 minutes lisse les appels brefs (four, bouilloire) : pour la puissance souscrite, la « Puissance maximale » de l’onglet Usages reste la référence.`;
 }
 
 /** The curve of one day split as « Journée type » splits it (`parts`), drawn in `el`. */

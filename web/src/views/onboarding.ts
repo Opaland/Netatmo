@@ -64,7 +64,7 @@ function welcome() {
 }
 
 const WHO: [Who, string, string][] = [
-  ['gere', 'Moi, je gère le logement', 'Tout voir : pièces, historique, compteur, outils.'],
+  ['gere', 'Moi, je gère le logement', 'Tout voir : pièces, historique, usages, outils.'],
   ['proche', 'Un proche', 'Vue simple : grands caractères, phrases courtes, une pièce.'],
   ['locataire', 'Je suis locataire', 'Sans le compteur ni le contrat du titulaire.'],
 ];

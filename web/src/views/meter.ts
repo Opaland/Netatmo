@@ -1,4 +1,4 @@
-// #308 / #301: the Compteur tab (maquette docs/design/maquettes/compteur.html), everything that
+// #308 / #301: the Usages tab (maquette docs/design/maquettes/compteur.html), everything that
 // comes from the Linky meter. One period for the tab and its detail pages (Mois · Saison ·
 // 12 mois · Année, the control of Accueil), written under the control; every card says what it
 // counts (« Compté : … ») and the room filters, which do not apply to the meter, are named.
@@ -45,7 +45,7 @@ const head = (id: string, title: string, sub: string) =>
 
 /** The period of the tab, as a range of days ending on the last day of the data. */
 export function meterRange(): HomeRange {
-  return homeRange(screenPeriod('compteur', state.meter), lastDay());
+  return homeRange(screenPeriod('usages', state.meter), lastDay());
 }
 
 function meterBar(r: HomeRange, what = 'tout le logement, relevé par le compteur Linky'): string {
@@ -56,13 +56,13 @@ function meterBar(r: HomeRange, what = 'tout le logement, relevé par le compteu
     rooms: state.rooms ? state.rooms.length : all,
     allRooms: all,
   });
-  return periodBar({ screen: 'compteur', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · ${what}`, after: note ? `<br>${esc(note)}` : '' });
+  return periodBar({ screen: 'usages', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · ${what}`, after: note ? `<br>${esc(note)}` : '' });
 }
 
-/** Entry point of the tab and of its detail pages (`route.page === 'compteur-detail'`). */
+/** Entry point of the tab and of its detail pages (`route.page === 'usages-detail'`). */
 export function renderMeter(view: HTMLElement, route: Route) {
-  const sub = route.page === 'compteur-detail' ? route.sub : null;
-  const title = sub ? '' : '<h1 class="page-title" id="page-title" tabindex="-1">Compteur <small class="muted">Linky</small></h1>';
+  const sub = route.page === 'usages-detail' ? route.sub : null;
+  const title = sub ? '' : '<h1 class="page-title" id="page-title" tabindex="-1">Usages <small class="muted">Linky, prises</small></h1>';
   if (tenant().on) {
     view.innerHTML = html(`${title}${tenantNote('Les cartes du compteur (part des usages, puissance, courbe de charge) sont masquées')}`); // S-12.6
     return;
@@ -70,7 +70,7 @@ export function renderMeter(view: HTMLElement, route: Route) {
   const r = meterRange();
   if (!ds!.linky.size && sub !== 'heures-creuses') {
     view.innerHTML = html(`${title}${alert('info', 'Compteur Linky à activer', 'Activez le compteur Linky pour voir la part du chauffage, la puissance et la veille.', '<p><a href="#parametres-sources">Sources de données</a></p>')}${
-      hasTariffs() && !sub ? list([{ title: 'Heures pleines / creuses', sub: 'radiateurs et chauffe-eau', href: '#compteur-heures-creuses' }]) : ''
+      hasTariffs() && !sub ? list([{ title: 'Heures pleines / creuses', sub: 'radiateurs et chauffe-eau', href: '#usages-heures-creuses' }]) : ''
     }`);
     return;
   }
@@ -84,9 +84,9 @@ function renderMain(view: HTMLElement, title: string, r: HomeRange) {
   view.innerHTML = html(`${title}${meterBar(r)}${shareCard(r)}${powerCard(r)}${rows(r)}`);
   drawShare(r);
   drawPower(r);
-  const veille = view.querySelector<HTMLElement>('a[href="#compteur-veille"] .s');
+  const veille = view.querySelector<HTMLElement>('a[href="#usages-veille"] .s');
   if (veille && hasCurve()) void lazyCard(() => import('./linky'), (m) => veille.isConnected && m.standbyRow(veille, r), { zone: null, what: 'Veille' });
-  const appl = view.querySelector<HTMLElement>('a[href="#compteur-electromenager"] .s');
+  const appl = view.querySelector<HTMLElement>('a[href="#usages-electromenager"] .s');
   if (appl) void lazyCard(() => import('./appliances'), (m) => appl.isConnected && m.applianceRow(appl, r), { zone: null, what: 'Électroménager' });
 }
 
@@ -216,12 +216,12 @@ function rows(r: HomeRange): string {
   const hp = hasTariffs() ? offPeakShare(tariffSplit(ds!.records.filter((x) => x.day >= r.from && x.day <= r.to), ds!.tariffs), offPeakCol()) : null;
   return list(
     [
-      { title: 'Journée type', sub: hasCurve() ? 'courbe par demi-heure, semaine et week-end' : 'radiateurs et chauffe-eau, heure par heure', href: '#compteur-journee' },
-      ...(hasCurve() ? [{ title: 'Veille', sub: 'ce que le logement consomme en permanence', href: '#compteur-veille' }] : []),
-      { title: 'Autres usages en détail', sub: 'prises mesurées, appareils saisis, veille', href: '#compteur-autres' },
+      { title: 'Journée type', sub: hasCurve() ? 'courbe par demi-heure, semaine et week-end' : 'radiateurs et chauffe-eau, heure par heure', href: '#usages-journee' },
+      ...(hasCurve() ? [{ title: 'Veille', sub: 'ce que le logement consomme en permanence', href: '#usages-veille' }] : []),
+      { title: 'Autres usages en détail', sub: 'prises mesurées, appareils saisis, veille', href: '#usages-autres' },
       // #702 (D105 b): the Meross plugs, summed, with the detail by appliance; absent without them
-      ...(ds!.meta.has_meross ? [{ title: 'Électroménager', sub: 'prises Meross, appareil par appareil', href: '#compteur-electromenager' }] : []),
-      ...(hasTariffs() ? [{ title: 'Heures pleines / creuses', sub: hp ? `${nf0.format(hp.pct)} % en heures creuses` : 'radiateurs et chauffe-eau', href: '#compteur-heures-creuses' }] : []),
+      ...(ds!.meta.has_meross ? [{ title: 'Électroménager', sub: 'prises Meross, appareil par appareil', href: '#usages-electromenager' }] : []),
+      ...(hasTariffs() ? [{ title: 'Heures pleines / creuses', sub: hp ? `${nf0.format(hp.pct)} % en heures creuses` : 'radiateurs et chauffe-eau', href: '#usages-heures-creuses' }] : []),
     ],
     'Détails du compteur',
   );

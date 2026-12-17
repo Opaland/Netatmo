@@ -338,7 +338,7 @@ plus `MAX_CALLS_MEROSS` appels par collecte (30 par défaut ; une nuit à trois 
 journal public ne dit que des nombres (« 3 prises, 3 en ligne… ») ; un échec Meross ne fait pas
 échouer la collecte. « État des sources » montre la ligne **Prises Meross** (dernier succès ou échec,
 nombre de prises) ; un foyer sans aucune prise n'y voit qu'une ligne « Prises connectées » (#770).
-L'usage **Électroménager** de Compteur additionne les prises (#702), et l'analyse IA, si elle est
+L'usage **Électroménager** de l'onglet Usages (ex-Compteur) additionne les prises (#702), et l'analyse IA, si elle est
 activée, commente l'électroménager une fois par mois (#721, ci-dessous). Détails dans
 [docs/api-notes.md](docs/api-notes.md#prises-meross-cloud-meross-701).
 
@@ -565,7 +565,7 @@ chambre l'est). Les totaux sont identiques avec ou sans la vue foyer.
 
 ### Soirs « volets fermés »
 
-Onglet Analyse, carte **Volets fermés le soir** : cochez « volets fermés ce soir » (ou notez un autre
+Historique › **Volets fermés le soir** (un journal : il était dans Outils jusqu'à #754) : cochez « volets fermés ce soir » (ou notez un autre
 soir). Les dates restent sur l'appareil ; exportez-les en CSV pour les garder ou les reprendre sur un
 autre appareil (bouton Importer). Dès 7 soirs notés en période de chauffe (environ 4
 semaines en alternant), la carte compare le chauffage de nuit (22 h → 7 h, données horaires) des
@@ -616,7 +616,7 @@ leurs relevés horaires existent : le chiffre de la page Veille) des **5 derniè
 **30 jours** d'avant. Quand chacune de ces nuits la dépasse d'au moins **40 W** (valeurs proposées, à
 confirmer, D111), elle ouvre une *issue* « 📈 Consommation de veille en hausse » : un appareil resté
 allumé, un réfrigérateur qui force… Une seule nuit plus haute ne suffit pas. L'issue, publique, ne donne
-**aucune valeur** : seulement un lien vers l'application (`#compteur-veille`), qui dit depuis quand,
+**aucune valeur** : seulement un lien vers l'application (`#usages-veille` ; l'ancienne adresse `#compteur-veille`, celle des issues ouvertes avant #754, y mène aussi), qui dit depuis quand,
 combien de watts en plus et ce qu'ils coûtent par an au prix du contrat. Elle se ferme seule quand la
 veille revient sous le seuil. Rien n'est jugé sans courbe Linky, quand une nuit manque, ou quand un
 radiateur mesuré se tait (hors de portée, il chauffe encore : ses watts passeraient pour de la veille).

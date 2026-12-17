@@ -92,15 +92,15 @@ const DESTINATIONS = {
   'historique-changements': ['#rooms-waterfall canvas', '#changes-card .card-period', '#changes-card .counted'],
   'historique-froid': ['#sig-chart canvas', '#sig-card .counted', '#sig-wind table', 'text:Le vent explique', '#indoor-sig-chart canvas'],
   'historique-jours': ['#unusual-card .card-period', '#unusual-card .counted'],
-  'historique-calendrier': ['#cal-chart canvas', '#calendar-card .card-period', '#calendar-card .counted'],
+  'historique-calendrier': ['#cal-chart canvas', '#calendar-card .card-period', '#calendar-card .counted', '#absence-card'], // #754: the absences live here
   'historique-station': ['#station-chart canvas', '#station-table table'],
   'historique-flambees': ['#fires-card [data-fire-day]', '#fires-card .fires-grid', '#fires-card [data-fire-answer=yes]', 'text:Confiance'], // #469
   // #301: part of the usages, maximum power (shedding in « Voir les valeurs »), then the detail pages
-  compteur: ['#linky-chart canvas', '#pmax-chart canvas', '#offload-zone table', '#share-card .counted', '#power-card .counted', '#peak-time', 'a[href="#compteur-veille"]', 'a[href="#compteur-heures-creuses"]'],
-  'compteur-journee': ['#curve-typical canvas', '#curve-day-chart canvas', '#hour-grid canvas', '#curve-card .counted'],
-  'compteur-veille': ['#standby-card .counted', 'text:en permanence'],
-  'compteur-autres': ['#bd-parts .row', '#breakdown-card .counted'],
-  'compteur-heures-creuses': ['#offpeak-chart canvas', '#offpeak-card .counted', 'text:Heures pleines / creuses'],
+  usages: ['#linky-chart canvas', '#pmax-chart canvas', '#offload-zone table', '#share-card .counted', '#power-card .counted', '#peak-time', 'a[href="#usages-veille"]', 'a[href="#usages-heures-creuses"]'],
+  'usages-journee': ['#curve-typical canvas', '#curve-day-chart canvas', '#hour-grid canvas', '#curve-card .counted'],
+  'usages-veille': ['#standby-card .counted', 'text:en permanence'],
+  'usages-autres': ['#bd-parts .row', '#breakdown-card .counted'],
+  'usages-heures-creuses': ['#offpeak-chart canvas', '#offpeak-card .counted', 'text:Heures pleines / creuses'],
   confort: ['#pressure-card table', 'text:bruyante', '#cold-chart canvas', '#windows-chart canvas', '#ha-card table', '#cellar-0 canvas', '#probe-0 canvas'],
   'chauffe-eau': ['#wh-month-chart canvas', '#contactor-line:not([hidden])'],
   etat: ['#quality', '.status-list', '#devices-card a[href="#parametres-sources"]', '#quality-years .year-verdict', '#incidents .incident-list li', 'text:h sans Internet', 'text:coupure de courant', '#quality-sources [data-source=heating] .gaps li', '#quality-sources [data-source=station]', '#quality-fine [data-source=linky30]', '#quality-fine [data-source=room30]', 'text:Année par année'],
@@ -116,14 +116,13 @@ const DESTINATIONS = {
   'outils-consigne': ['#setpoint-card #sp-result', '.sim-note', 'text:Simulation'],
   'outils-teletravail': ['#telework-card'],
   'outils-facture': ['#invoice-card #inv-add'],
-  'outils-absences': ['#absence-card'],
-  'outils-volets': ['#shutters-card', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
+  'historique-volets': ['#shutters-card', '#shutters-card .card-period', '#shutters-card .counted', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
   'outils-analyse': ['#insight-card .insight-usage'],
   'outils-questions': ['#questions-card [data-question]'],
   'outils-exports': ['#export', '[data-export-long=csv]', '[data-export-long=json]', '[data-research]', '#backup'],
   'parametres-contrat': ['[data-pmode]', '#contract-share'],
   // #366: the stove's wood (demo: three purchases, two seasons), on Accueil too (winter against winter: e2e/expliquer.mjs)
-  'parametres-logement': ['#wood-card [aria-label="Bois par saison"] .row', '#wood-card #wood-add', '#works-card [data-works-surface]', 'a[href="#compteur-autres"]', '#location-card #loc-edit', 'text:Commune d'],
+  'parametres-logement': ['#wood-card [aria-label="Bois par saison"] .row', '#wood-card #wood-add', '#works-card [data-works-surface]', 'a[href="#usages-autres"]', '#location-card #loc-edit', 'text:Commune d'],
   'parametres-sources': ['#sources-state a[href="#etat"]', '#gh-login', '#secrets-form, #setup-open', '#plug-names-card [data-shelly-role]'],
   'parametres-objectifs': ['#money-card #budget-input', '#co2-input', '[data-threshold]', '#cold-card [data-cold-room]'],
   'parametres-affichage': ['[data-set=theme]', '[data-toggle=simple]', 'select[data-pin]', '[data-toggle=household]'],
@@ -487,7 +486,7 @@ try {
   check(roomNames.length >= 3, `pièces introuvables (${roomNames.join(', ')})`);
 
   // S-7.9: the five views
-  for (const view of ['accueil', 'pieces', 'historique', 'compteur', 'confort']) {
+  for (const view of ['accueil', 'pieces', 'historique', 'usages', 'confort']) {
     progress(`page ${view}`);
     await go(page, view);
     try {
@@ -940,8 +939,8 @@ try {
   progress('destinations des cartes');
   for (const [key, wants] of Object.entries(DESTINATIONS)) {
     await go(page, key);
-    // #736 (D115): the Compteur opens on « Mois », whose 8 days of the demo hold no shedding: its table over 12 months
-    if (key === 'compteur') {
+    // #736 (D115): the Usages tab opens on « Mois », whose 8 days of the demo hold no shedding: its table over 12 months
+    if (key === 'usages') {
       await page.click('[data-set=meter][data-value="12m"]');
       await ready(page);
     }
@@ -965,7 +964,7 @@ try {
 
   // #840: « Volets fermés » and « Journée type » redraw their own card at each gesture, charts included
   progress('graphiques libérés');
-  await go(page, 'outils-volets');
+  await go(page, 'historique-volets');
   const shutterChart = await page.waitForSelector('#shutters-chart canvas', { timeout: 20000 }).then(
     () => true,
     () => false,
@@ -979,7 +978,7 @@ try {
     }
     await checkNoLeak(page, 'Volets fermés', 4, before);
   }
-  await go(page, 'compteur-journee');
+  await go(page, 'usages-journee');
   await page.waitForSelector('#curve-typical canvas', { timeout: 20000 }).catch(() => errors.push(`${BROWSER} #840 : Journée type absente`));
   const typicalLeak = await leaked(page);
   for (const g of ['weekend', 'weekday', 'weekend', 'weekday']) {

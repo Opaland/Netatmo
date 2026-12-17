@@ -80,7 +80,7 @@ const MODES = {
   locataire: {
     data: null,
     storage: { tenant: JSON.stringify({ on: true, leaseFrom: daysAgo(200), leaseTo: null }) },
-    applied: () => !!document.querySelector('.tabs') && !document.querySelector('.tabs [data-view="compteur"]'), // no Compteur tab
+    applied: () => !!document.querySelector('.tabs') && !document.querySelector('.tabs [data-view="usages"]'), // no Usages tab
   },
   proche: { data: null, storage: { state: JSON.stringify({ simple: true }) }, applied: () => document.body.classList.contains('simple-nav') },
   // #743: every « Voir les valeurs » fold open (the preference of ⚙ Réglages du graphique): the

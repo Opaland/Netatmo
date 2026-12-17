@@ -1,5 +1,5 @@
 // Overview (v1.5 « Synthèse »), split up (#308, #311): « Consommation en détail » of Historique,
-// invoice and data quality (the Linky cards are the Compteur tab, views/meter.ts). Accueil itself is views/home.ts.
+// invoice and data quality (the Linky cards are the Usages tab, views/meter.ts). Accueil itself is views/home.ts.
 import {
   type Category,
   type DayRecord,

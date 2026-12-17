@@ -150,7 +150,7 @@ export function registryRoutes() {
     ...new Set(tabs),
     ...simple,
     ...keys('TOOLS').map((k) => `outils-${k}`),
-    ...keys('METER_PAGES').map((k) => `compteur-${k}`),
+    ...keys('METER_PAGES').map((k) => `usages-${k}`),
     ...keys('HISTORY_PAGES').map((k) => `historique-${k}`),
     'journee', // #771: « Ma journée », the last day of the data (« #journee-AAAA-MM-JJ »: one day)
     'parametres',

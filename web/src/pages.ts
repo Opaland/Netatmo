@@ -179,7 +179,8 @@ function historyLinks(): string {
         changements: 'pièce par pièce, contre l’an dernier',
         froid: weather ? 'le chauffage selon le froid dehors' : 'avec la météo (prochaine collecte)',
         jours: weather ? 'quand le chauffage dévie de la météo' : 'avec la météo (prochaine collecte)',
-        calendrier: 'chaque jour de l’année, les absences',
+        calendrier: 'chaque jour de l’année, les absences et leurs corrections',
+        volets: 'les soirs notés, et ce qu’ils ont changé',
         flambees: 'les soirs où le poêle a chauffé',
         station: 'température, humidité et CO₂',
       }[p],
@@ -206,6 +207,8 @@ function renderHistoryDetail(view: HTMLElement, route: Route) {
       return stack(view, head, [(el) => drawAnalyse(el, records, 'calendrier')]);
     case 'station':
       return stack(view, head, [(el) => drawAnalyse(el, records, 'station')]);
+    case 'volets':
+      return stack(view, head, [(el) => drawAnalyse(el, records, 'volets')]);
     case 'flambees':
       return stack(view, '', [renderFiresPart]);
   }
@@ -310,7 +313,7 @@ function drawTool(view: HTMLElement, t: Tool) {
     return;
   }
   if (t === 'expliquer') return renderExplainTool(view);
-  const part = ({ consigne: 'consigne', pac: 'pac', teletravail: 'teletravail', absences: 'absences', volets: 'volets', analyse: 'ia' } as const)[t];
+  const part = ({ consigne: 'consigne', pac: 'pac', teletravail: 'teletravail', analyse: 'ia' } as const)[t];
   analyseView.draw(view, (m) => (m.renderAnalyse(view, records, part), simNote(view, t)), 'Outil');
 }
 
@@ -466,8 +469,8 @@ function renderSettingsPage(view: HTMLElement, route: Route) {
         (el) => drawAnalyse(el, records, 'travaux'),
         (el) =>
           (el.innerHTML = html(`<section class="card"><div class="card-head"><h2>Appareils saisis à la main</h2>${scopeTag('appareil')}</div>
-          <p class="hint muted">${ds!.linky.size && !tenant().on ? 'Ils se saisissent sous leur décomposition, dans la carte « Autres usages en détail » du Compteur (une seule carte, pour voir aussitôt leur part).' : 'Disponible avec le compteur Linky.'}</p>
-          ${ds!.linky.size && !tenant().on ? list([{ title: 'Autres usages en détail', sub: 'Compteur : prises, appareils saisis, veille', href: '#compteur-autres' }]) : ''}</section>`)),
+          <p class="hint muted">${ds!.linky.size && !tenant().on ? 'Ils se saisissent sous leur décomposition, dans la carte « Autres usages en détail » de l’onglet Usages (une seule carte, pour voir aussitôt leur part).' : 'Disponible avec le compteur Linky.'}</p>
+          ${ds!.linky.size && !tenant().on ? list([{ title: 'Autres usages en détail', sub: 'Usages : prises, appareils saisis, veille', href: '#usages-autres' }]) : ''}</section>`)),
       ]);
     case 'sources':
       return stack(view, head, [(el) => settings.renderSettings(el, 'sources')]);
@@ -539,8 +542,8 @@ export const PAGES: Record<Route['page'], Page> = {
   historique: { render: renderHistorique, handlers: [h(undefined, overview.handleChange), compareHandlers] },
   'historique-detail': { render: renderHistoryDetail, handlers: [compareHandlers, analyseHandlers, h(undefined, rooms.handleChange)] },
   // #301: the meter tab and its detail pages (views/meter.ts), one period for all of them
-  compteur: { render: renderMeter },
-  'compteur-detail': { render: renderMeter, handlers: [analyseHandlers] },
+  usages: { render: renderMeter },
+  'usages-detail': { render: renderMeter, handlers: [analyseHandlers] },
   journee: { render: renderDayPage },
   outils: { render: renderOutils },
   outil: { render: renderTool, handlers: [compareHandlers, analyseHandlers, h(undefined, (t) => explainView.get()?.handleChange(t) ?? false)], needsData: true },

@@ -1,7 +1,7 @@
 // #771 « Ma journée » (« #journee-AAAA-MM-JJ »), on the fixture « prises-meross » (the demo, its own Meross plugs replaced by three
 // made-up Meross plugs, collector/fixtures.py: « Appareil 2 » offline 10, 11 and 12 days before the
 // last day, « Appareil 3 » without any day). Checked:
-// - reached from « Une journée » (Compteur → Journée type) by a touch, and by its address opened directly;
+// - reached from « Une journée » (Usages → Journée type) by a touch, and by its address opened directly;
 // - the split of the day is PAINTED (elementFromPoint once scrolled into view): the Linky total, each
 //   radiator under its name, the water heater, each plug, the rest; the lines plus the rest give the
 //   Linky total to the rounding of the cells;
@@ -80,8 +80,8 @@ const num = (t) => (/kWh/.test(t) ? Number(t.replace(/[^\d,-]/g, '').replace(','
 try {
   await openDemo(page, base, FIXTURE);
 
-  // 1. From « Une journée » (Compteur → Journée type), by a touch
-  await goto(page, 'compteur-journee');
+  // 1. From « Une journée » (Usages → Journée type), by a touch
+  await goto(page, 'usages-journee');
   const link = page.locator('#curve-day-link');
   check((await link.count()) === 1, '« Une journée » : pas de lien vers Ma journée');
   const href = (await link.getAttribute('href')) ?? '';

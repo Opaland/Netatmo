@@ -26,7 +26,8 @@ import {
 } from '../shutters';
 import { activeRooms, downloadBlob, esc, fmt1 as num1, fmtKwh, lastDay, longDate, table } from '../ui';
 import { onCard } from '../events';
-import { switchField, waiting } from '../components';
+import { countedNote, switchField, waiting } from '../components';
+import { periodLine } from '../glossary';
 
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num1(Math.abs(v))}`;
 /** Today in the device's time zone (the evening being noted). */
@@ -116,7 +117,7 @@ function draw(zone: HTMLElement) {
   const t = today();
   const recent = notes.slice(-8).reverse();
   replaceHtml(zone, `<section class="card" id="shutters-card">
-    <div class="card-head"><h2>Volets fermés le soir <small class="muted">journal de cet appareil</small></h2></div>
+    <div class="card-head"><h2>Volets fermés le soir <small class="muted">journal de cet appareil</small></h2><span class="card-period">${esc(periodLine('12m', lastDay()))}</span></div>
     ${switchField(`Volets fermés ce soir (${longDate(t)})`, notes.includes(t), { 'data-shutters': 'tonight' })}
     <div class="controls" style="align-items:center;margin:var(--space-1) 0">
       <label>Autre soir <input type="date" data-shutters="day" max="${t}" value="${addDays(t, -1)}" style="padding:var(--space-1);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-card)"></label>
@@ -138,6 +139,7 @@ function draw(zone: HTMLElement) {
     </div>
     ${msg ? `<p class="hint" role="status">${esc(msg)}</p>` : ''}
     ${autoSection()}
+    ${countedNote('vos soirs notés et les volets relevés ; pour la comparaison, le chauffage de toutes les pièces chauffées de 22 h à 7 h, nuits de chauffe des 12 derniers mois.')}
     <div id="shutters-result" aria-live="polite"></div>
   </section>`);
   msg = '';
@@ -205,7 +207,7 @@ function result(c: ShutterComparison, readings: boolean) {
     : `<strong>Pas d'écart mesurable</strong> pour l'instant : l'écart (${signed(c.gap)} kWh par nuit) reste dans la marge d'incertitude`;
   return `<p>${verdict}${c.gapPct !== null ? ` (${signed(c.gapPct)} %)` : ''}, à ± ${num1(c.ci95)} kWh près (intervalle à 95 %).</p>
     ${table(
-      ['Nuits de chauffe, 12 mois', 'Nombre', 'kWh moyens par nuit', 'Écart à la signature'],
+      ['Nuits de chauffe, 12 mois', 'Nombre', 'kWh moyens par nuit', 'Écart à l’attendu'],
       [
         ['Volets fermés', c.closed.length, num1(c.meanClosed), `${signed(c.gap)} kWh`],
         ['Volets ouverts (référence)', c.open.length, num1(c.meanOpen), '0'],
@@ -213,7 +215,7 @@ function result(c: ShutterComparison, readings: boolean) {
     )}
     <div class="chart" id="shutters-chart" role="img" aria-label="Chauffage de nuit selon la température extérieure, volets fermés ou non"></div>
     <details class="table-details"><summary>Méthode</summary>
-      <p class="hint">Chauffage (toutes les pièces chauffées, données horaires) de 22 h à 7 h après chaque soir, face à la moyenne des températures extérieures des deux jours. La droite (signature de nuit) est calculée sur les nuits volets non fermés ; chaque nuit est comparée à cette droite, puis on compare l'écart moyen des nuits volets fermés à celui des autres. L'intervalle à 95 % vaut 1,96 fois l'erreur type de la différence : un écart plus petit que lui peut venir du hasard (vent, soleil, présence). ${
+      <p class="hint">Chauffage (toutes les pièces chauffées, données horaires) de 22 h à 7 h après chaque soir, face à la moyenne des températures extérieures des deux jours. La droite (le chauffage de nuit attendu selon la température extérieure) est calculée sur les nuits volets non fermés ; chaque nuit est comparée à cette droite, puis on compare l'écart moyen des nuits volets fermés à celui des autres. L'intervalle à 95 % vaut 1,96 fois l'erreur type de la différence : un écart plus petit que lui peut venir du hasard (vent, soleil, présence). ${
         readings
           ? 'Avec le relevé automatique, un soir compte « volets fermés » quand tous les volets relevés sont fermés à 22 h, et comme les autres soirs sinon ; un soir sans relevé garde votre note, un soir sans relevé ni note est laissé de côté.'
           : 'Une nuit sans note compte comme volets ouverts : notez aussi les soirs où vous les fermez sans y penser.'

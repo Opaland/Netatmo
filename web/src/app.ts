@@ -41,7 +41,7 @@ export interface State {
   period: string; // '12m' | 'all' | 'YYYY' (Historique, « Consommation en détail »)
   /** #311: the one period of Accueil. */
   home: 'month' | 'season' | '12m' | 'year';
-  /** #301: the one period of the Compteur tab and its detail pages. */
+  /** #301: the one period of the Usages tab and its detail pages. */
   meter: 'month' | 'season' | '12m' | 'year';
   /** #388: the one period of Pièces and of the page of a room (« maintenant » apart). */
   pieces: 'month' | 'season' | '12m' | 'year';
@@ -97,7 +97,7 @@ export const DEFAULT: State = {
   // #736: the defaults of the periods, D115 (proposée, à confirmer), in period-default.ts only
   period: PERIOD_DEFAULT.historique,
   home: PERIOD_DEFAULT.accueil,
-  meter: PERIOD_DEFAULT.compteur,
+  meter: PERIOD_DEFAULT.usages,
   pieces: PERIOD_DEFAULT.pieces,
   piecesShow: 'list',
   gran: 'month',

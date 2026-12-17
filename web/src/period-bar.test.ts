@@ -4,7 +4,7 @@
 //    `.periodbar` nor a segmented control on a period key (`seg('home'`, `seg('meter'`…), and no
 //    module reads a remembered period back with its own fallback (`HOME_PERIODS.some(`);
 // 2. the defaults: the state of a new device (app.ts) and the reading of a stale value (the views
-//    and the swipe of main.ts) give PERIOD_DEFAULT, « Mois » on Accueil, Pièces and Compteur,
+//    and the swipe of main.ts) give PERIOD_DEFAULT, « Mois » on Accueil, Pièces and Usages,
 //    « 12 mois » on Historique;
 // 3. the bar itself: the period in segments, the secondary filters folded under one line (the fold
 //    kept open across redraws, and what is painted at 390 px: e2e/demo.mjs).
@@ -75,8 +75,8 @@ describe('#736: one filter bar, one default per screen', () => {
     expect(ownPeriodControls([['components.ts', '`<div class="periodbar" data-period-bar="x">`']])).toEqual([]);
   });
 
-  it('D115 (proposée): « Mois » on Accueil, Pièces and Compteur, « 12 mois » on Historique', () => {
-    expect(PERIOD_DEFAULT).toEqual({ accueil: 'month', pieces: 'month', compteur: 'month', historique: '12m' });
+  it('D115 (proposée): « Mois » on Accueil, Pièces and Usages, « 12 mois » on Historique', () => {
+    expect(PERIOD_DEFAULT).toEqual({ accueil: 'month', pieces: 'month', usages: 'month', historique: '12m' });
   });
 
   it.skipIf(mutating)('the state of a new device opens every screen on its default', () => {
@@ -85,11 +85,11 @@ describe('#736: one filter bar, one default per screen', () => {
 
   it('the guard sees a state default written as a literal (seen red)', () => {
     const app = "export const DEFAULT: State = {\n  period: PERIOD_DEFAULT.historique,\n  home: PERIOD_DEFAULT.accueil,\n  meter: '12m',\n  pieces: PERIOD_DEFAULT.pieces,\n};";
-    expect(ownStateDefaults(app)).toEqual(['compteur']);
+    expect(ownStateDefaults(app)).toEqual(['usages']);
   });
 
   it('a stale remembered value falls back to the default of its screen, a known one is kept', () => {
-    for (const s of ['accueil', 'pieces', 'compteur'] as const) {
+    for (const s of ['accueil', 'pieces', 'usages'] as const) {
       expect(screenPeriod(s, undefined)).toBe(PERIOD_DEFAULT[s]);
       expect(screenPeriod(s, 'weekly')).toBe(PERIOD_DEFAULT[s]);
       expect(screenPeriod(s, '2025')).toBe(PERIOD_DEFAULT[s]);

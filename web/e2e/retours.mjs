@@ -281,7 +281,7 @@ try {
       await selectKeepsPlace(page, `${name}/historique`, '#view select[data-set="compareMode"]', 'monthly');
       await selectKeepsPlace(page, `${name}/historique`, '#view select[data-set="compareMode"]', 'season');
       await segmentKeepsPlace(page, `${name}/historique (autre segment)`);
-      for (const key of ['accueil', 'compteur']) {
+      for (const key of ['accueil', 'usages']) {
         await go(page, key);
         await segmentKeepsPlace(page, `${name}/${key}`);
       }

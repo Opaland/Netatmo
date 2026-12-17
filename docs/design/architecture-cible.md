@@ -46,18 +46,22 @@ Onglets (bas sur mobile, haut ≥ 760 px)
 │     └── Année par année (#historique-annees) : totaux, coût, froid en degrés-jours
 │     └── Qu'est-ce qui a changé ? (#historique-changements) : cascade pièce par pièce
 │     └── Le logement face au froid (#historique-froid) : chauffage selon le froid, écart dedans − dehors, vent
-│     └── Jours inhabituels (#historique-jours) · Calendrier et absences (#historique-calendrier)
+│     └── Jours inhabituels (#historique-jours) · Calendrier et absences (#historique-calendrier, le journal
+│         des absences compris depuis #754)
+│     └── Volets fermés le soir (#historique-volets, journal sorti d'Outils par #754, D117)
 │     └── Station météo (#historique-station) : modules Netatmo, moyenne par semaine
-├── 4. Compteur                        (masqué en mode locataire → remplacé par une ligne dans Outils)
+├── 4. Usages (« Compteur » jusqu'à #754, D117 ; #usages, les anciennes adresses #compteur… y mènent)
+│     (masqué en mode locataire → remplacé par une ligne dans Outils)
 │     Part des usages (chauffage, eau chaude, autres) · Puissance maximale et délestage
 │     · Journée type (courbe de charge) · Veille (talon) · Heures pleines / creuses
 │     └── Autres usages en détail (sous-page) : prises Shelly, appareils saisis, non attribué
-└── 5. Outils
+└── 5. Outils (#754, D117 : simulateurs, vérifications et rapports seulement ; les journaux sont dans
+      Historique, les travaux dans ⚙ Mon logement, les heures creuses dans Usages)
       Simulateurs : Quelle offre ? · Voiture électrique · Pompe à chaleur · Consigne − 1 °C
-                    · Télétravail · Plannings et heures creuses (#211)
-      Vérifier : Une facture (liste des factures) · État des données (aussi via l'en-tête)
-      Journaux : Absences (#210) · Volets (#24, #26, #200) · Travaux
-      Analyse du mois (IA) : texte, archive des mois, ce qui a été envoyé
+                    · Télétravail
+      Vérifier : Une facture (liste des factures) · Mes plannings (#211) · État des données (aussi via l'en-tête)
+      Rapports et exports : Expliquer un mois · Analyse IA du mois (texte, archive des mois, ce qui a été envoyé)
+                    · Rapport annuel · Questions types · Exporter · Sauvegarde
       Rapports et exports : Rapport annuel · Rapport anonymisé · Questions types · CSV · Export long
                             · Export recherche · Sauvegarde chiffrée
 
@@ -113,13 +117,13 @@ Légende : **Garder** (même onglet), **Déplacer**, **Fusionner**, **→ Param�
 | Analyse du mois IA (Analyse) | Résumé sur Accueil, page complète + archive | Accueil ; Outils → Analyse du mois |
 | Signature énergétique (Analyse) | Déplacer en sous-page | Historique → Signature |
 | Signature intérieur − extérieur (Analyse) | Fusionner (onglet de la sous-page) | Historique → Signature |
-| Travaux et surfaces (Analyse) | Saisie → Paramètres / Outils ; résultat avant / après → Signature | ⚙ Mon logement ; Outils → Journaux ; Historique → Signature |
+| Travaux et surfaces (Analyse) | Saisie → Paramètres / Outils ; résultat avant / après → Signature | ⚙ Mon logement ; ⚙ Mon logement seul depuis #754 ; Historique → Signature |
 | Consigne − 1 °C (Analyse) | Déplacer | Outils → Simulateurs |
 | Pompe à chaleur (Analyse) | Déplacer | Outils → Simulateurs |
-| Volets fermés le soir (Analyse) | Déplacer | Outils → Journaux |
+| Volets fermés le soir (Analyse) | Déplacer | Historique (Outils → Journaux jusqu'à #754) |
 | Jours inhabituels (Analyse) | Déplacer | Historique |
 | Calendrier (Analyse) | Déplacer | Historique |
-| Absences probables (Analyse) | Déplacer (fusion avec absences confirmées de Confort, #210) | Outils → Journaux |
+| Absences probables (Analyse) | Déplacer (fusion avec absences confirmées de Confort, #210) | Historique (Outils → Journaux jusqu'à #754) |
 | Profil horaire (Analyse) | Fusionner avec Journée type (même question : quand je consomme) | Compteur (ou Pièce pour une pièce) |
 | Télétravail (Analyse) | Déplacer | Outils → Simulateurs |
 | Heures pleines / creuses (Analyse) | Déplacer | Compteur |

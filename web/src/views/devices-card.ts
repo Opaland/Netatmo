@@ -92,7 +92,7 @@ export function mountDevices(el: HTMLElement | null) {
       )}<p class="hint muted">Signal : radio (modules) ou Wi-Fi (module principal), plus le nombre est bas, meilleur il est. Une valeur par nuit.</p>`,
     );
   }
-  // #219: the time of the Linky peak is in the Compteur since #751 (views/meter.ts, peakTimeLine)
+  // #219: the time of the Linky peak is in the Usages tab since #751 (views/meter.ts, peakTimeLine)
   // #218 (and #214 per room), from the hourly snapshots: loaded on demand
   if (d.meta.has_roomstate) parts.push('<div id="devices-rooms"></div>');
   // #279 (#387: the forms only in ⚙ Sources de données; État des données, a reading page, links to them)

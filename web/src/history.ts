@@ -11,7 +11,7 @@ export interface Selection {
   allRooms: number;
 }
 
-/** #406: the usage is « Eau chaude » (usageLabel), as on Accueil and Compteur. */
+/** #406: the usage is « Eau chaude » (usageLabel), as on Accueil and Usages. */
 const usage = (cat: string) => (cat === 'heating' || cat === 'water_heater' ? usageLabel(cat) : '');
 const roomsText = (o: Selection) => (o.rooms < o.allRooms ? `${o.rooms} pièce${o.rooms > 1 ? 's' : ''} sur ${o.allRooms}` : '');
 

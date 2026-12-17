@@ -41,7 +41,7 @@ export const CATEGORY = {
 } as const;
 /**
  * #406: the name of a category when it is a USAGE (a share, a filter, a series): « Eau chaude »,
- * as on Accueil and Compteur. CATEGORY_LABEL (aggregate.ts) names the APPLIANCE of a room
+ * as on Accueil and Usages. CATEGORY_LABEL (aggregate.ts) names the APPLIANCE of a room
  * (« Chauffe-eau » in the list of rooms).
  */
 export const usageLabel = (c: Category): string => (c === 'heating' ? CATEGORY.heating : c === 'water_heater' ? CATEGORY.water : 'Ignoré');
