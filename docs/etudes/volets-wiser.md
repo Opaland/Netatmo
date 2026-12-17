@@ -78,7 +78,7 @@ puissance : un suivi continu demanderait du matériel en plus, pour un poste né
 passerelle Wiser ──(réseau local, toutes les 10 min, lecture seule)──▶ NAS Synology
 NAS ──(une fois par nuit : journal du jour chiffré avec la clé PUBLIQUE)──▶ GitHub, workflow « Volets »
 workflow ──(déchiffre avec la clé PRIVÉE, vérifie, résume par jour, rechiffre)──▶ data/volets.enc.json
-application ──▶ carte « Volets fermés le soir » (Outils → Journaux → Volets)
+application ──▶ carte « Volets fermés le soir » (Historique › Volets fermés le soir ; Outils → Journaux jusqu'à #754)
 ```
 
 - GitHub ne peut pas joindre votre réseau local : c'est le NAS qui lit la passerelle, avec le script
@@ -202,7 +202,7 @@ Tâche planifiée → Script défini par l'utilisateur*, avec **votre** compte (
 détails d'exécution par e-mail… uniquement en cas d'échec* si les notifications DSM sont réglées.
 
 **9. Le lendemain.** Dans GitHub, onglet *Actions* → **Volets** : une exécution verte « volets du
-<jour> ». Après la collecte de la nuit suivante (qui republie le site), la carte *Outils → Journaux →
+<jour> ». Après la collecte de la nuit suivante (qui republie le site), la carte *Historique ›
 Volets* affiche le **Relevé automatique**. Sur le NAS, `~/volets/donnees/volets.log` dit ce qui a été
 envoyé.
 

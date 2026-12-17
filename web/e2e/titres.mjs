@@ -16,7 +16,7 @@ import { frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.m
 const PORT = Number(process.env.E2E_PORT ?? 4214);
 const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }';
 /** The 12 main screens; « piece » is the first room of the list. */
-const SCREENS = ['accueil', 'pieces', 'piece', 'historique', 'compteur', 'outils', 'confort', 'chauffe-eau', 'etat', 'rapport', 'aide', 'parametres'];
+const SCREENS = ['accueil', 'pieces', 'piece', 'historique', 'usages', 'outils', 'confort', 'chauffe-eau', 'etat', 'rapport', 'aide', 'parametres'];
 
 const { base, stop } = await startPreview(PORT);
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});

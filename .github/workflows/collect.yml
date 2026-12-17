@@ -409,7 +409,7 @@ jobs:
             else
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$OWNER la consommation de veille du logement (le niveau bas des nuits, au compteur) monte depuis plusieurs nuits de suite.
 
-          Combien, depuis quand et ce que cela coûte par an : ${site%/}/#compteur-veille
+          Combien, depuis quand et ce que cela coûte par an : ${site%/}/#usages-veille
 
           Un appareil resté allumé, un nouvel appareil, un réfrigérateur ou un congélateur qui force ? Cette issue se fermera toute seule quand la veille reviendra à son niveau habituel."
             fi

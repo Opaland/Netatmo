@@ -4,7 +4,7 @@
 // tiles, each with its named reference; the annual budget; the alerts grouped; « Ce qui a
 // compté »; consumption with the outdoor temperature; the summary of the AI analysis.
 // What does not answer « où en suis-je ? » lives elsewhere and is reached by a link:
-// « Consommation en détail » (day, week, room, table) in Historique, Linky in Compteur,
+// « Consommation en détail » (day, week, room, table) in Historique, Linky in Usages,
 // invoice and analysis in Outils, budget inputs and CO₂ in ⚙ Objectifs.
 import { type DayRecord, addDays, bucketLabel, minusYears, pctChange, total } from '../aggregate';
 import { type Verdict, projectYear } from '../analysis';
@@ -295,8 +295,9 @@ function woodRow(records: DayRecord[], r: HomeRange, euros: boolean) {
     elec !== null
       ? `chauffage ≈ ${fmtEur(elec + wood.eur)} : bois ${Math.round((wood.eur / (elec + wood.eur)) * 100)} %`
       : `chauffage ≈ ${fmtKwh(total(heat, r.from, r.to) + wood.kwh)} : bois ${Math.round((wood.kwh / (total(heat, r.from, r.to) + wood.kwh)) * 100)} %`;
-  // #731 (D114): the stove is no room, so no colour square: its name says its usage (proposed, to confirm)
-  return [{ title: stoveName(), sub, value: `≈ ${euros ? fmtEur(wood.eur) : fmtKwh(wood.kwh)}`, href: '#parametres-logement' }];
+  // #731 (D114): the stove is no room, so no colour square: its name says its usage (proposed, to confirm).
+  // #754: a reading link opens a reading page (the evenings of the stove), never a setting
+  return [{ title: stoveName(), sub, value: `≈ ${euros ? fmtEur(wood.eur) : fmtKwh(wood.kwh)}`, href: `#${routeKey({ page: 'historique-detail', sub: 'flambees' })}` }];
 }
 
 // ------------------------------------------------------------------ rooms offline (#346)

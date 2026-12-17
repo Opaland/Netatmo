@@ -140,7 +140,7 @@ connectées Meross ».
    Actions** : `MEROSS_EMAIL` et `MEROSS_PASSWORD`.
 3. **Collecter maintenant** (carte 3), ou attendre la nuit. La ligne **Prises Meross** apparaît dans
    « État des sources » (dernier succès, nombre de prises), et l'usage **Électroménager** dans
-   Compteur.
+   l'onglet Usages.
 
 **Prises Shelly** : groupe **Prises connectées Shelly** du même écran (`SHELLY_AUTH_KEY`,
 `SHELLY_SERVER`) ; le détail est dans le README, « Options (facultatives) ».

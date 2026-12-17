@@ -429,41 +429,41 @@ try {
     await audit(page, `${name}/verrou`);
     await page.click('#demo');
     await page.waitForSelector('.kpi', { timeout: 30000 });
-    for (const view of name === 'mobile-360' ? [] : ['accueil', 'pieces', 'historique', 'compteur', 'outils', 'parametres']) {
+    for (const view of name === 'mobile-360' ? [] : ['accueil', 'pieces', 'historique', 'usages', 'outils', 'parametres']) {
       await go(page, view);
-      if (view === 'compteur') {
+      if (view === 'usages') {
         // #301: maximum power with its load shedding per room (lazy module + room states, in « Voir les valeurs »),
         // over the 12 months (#736, D115: the tab opens on « Mois », whose 8 days of the demo hold no shedding)
         await page.click('[data-set=meter][data-value="12m"]');
         await ready(page);
         try {
           await page.waitForSelector('#offload-zone:not([hidden]) table', { state: 'attached', timeout: 15000 });
-          if (!/Pic du compteur/.test(await page.locator('#offload-summary').textContent())) errors.push(`${name}/compteur: délestage sans pic du compteur`);
-          if (!/\d+ jours?/.test(await page.locator('#offload-line').innerText())) errors.push(`${name}/compteur: phrase du délestage absente`);
+          if (!/Pic du compteur/.test(await page.locator('#offload-summary').textContent())) errors.push(`${name}/usages : délestage sans pic du compteur`);
+          if (!/\d+ jours?/.test(await page.locator('#offload-line').innerText())) errors.push(`${name}/usages : phrase du délestage absente`);
         } catch (err) {
-          errors.push(`${name}/compteur: délestage par pièce non rendu (${err})`);
+          errors.push(`${name}/usages : délestage par pièce non rendu (${err})`);
         }
         // Linky 30-min load curve (lazy module + lazy documents): « Journée type » and « Veille » pages
         try {
-          await go(page, 'compteur-journee');
+          await go(page, 'usages-journee');
           await page.waitForSelector('#curve-day-chart canvas', { timeout: 15000 });
-          if ((await page.locator('#curve-card canvas').count()) < 1) errors.push(`${name}/compteur: journée type incomplète`);
+          if ((await page.locator('#curve-card canvas').count()) < 1) errors.push(`${name}/usages : journée type incomplète`);
           // #568: the meter's total of the day, which counts, said under the day's curve
           const dayTotal = await page.locator('#curve-day-total').innerText();
-          if (!/^Total du jour \(compteur\) : [\d\s,]+\skWh/.test(dayTotal)) errors.push(`${name}/compteur: total du jour absent sous la courbe (${dayTotal})`);
-          await go(page, 'compteur-veille');
+          if (!/^Total du jour \(compteur\) : [\d\s,]+\skWh/.test(dayTotal)) errors.push(`${name}/usages : total du jour absent sous la courbe (${dayTotal})`);
+          await go(page, 'usages-veille');
           const talon = await page.locator('#curve-talon').innerText();
-          if (!/\d\s?kWh par an/.test(talon)) errors.push(`${name}/compteur: veille absente (${talon})`);
+          if (!/\d\s?kWh par an/.test(talon)) errors.push(`${name}/usages : veille absente (${talon})`);
         } catch (err) {
-          errors.push(`${name}/compteur: courbe de charge non rendue (${err})`);
+          errors.push(`${name}/usages : courbe de charge non rendue (${err})`);
         }
         // S-4.12 / S-1.17: other usages split into Shelly plugs, declared appliances, standby
         try {
-          await go(page, 'compteur-autres');
+          await go(page, 'usages-autres');
           await page.waitForSelector('#bd-parts .row', { timeout: 15000 });
           const text = await page.locator('#breakdown-card').innerText();
           for (const want of ['Réfrigérateur', 'Lave-linge', 'Veille', 'Non attribué', 'non exploitable sans hub', 'Compté :']) {
-            if (!text.includes(want)) errors.push(`${name}/compteur: décomposition sans « ${want} »`);
+            if (!text.includes(want)) errors.push(`${name}/usages : décomposition sans « ${want} »`);
           }
           await page.fill('#bd-form [name=name]', 'Box internet');
           await page.fill('#bd-form [name=watts]', '12');
@@ -471,12 +471,12 @@ try {
           await page.click('#bd-form button[type=submit]');
           await page.waitForSelector('[data-bd-remove]', { timeout: 5000 });
           if (!(await page.locator('#breakdown-card').innerText()).includes('Box internet'))
-            errors.push(`${name}/compteur: poste saisi absent de la décomposition`);
+            errors.push(`${name}/usages : poste saisi absent de la décomposition`);
           await page.click('[data-bd-remove]');
         } catch (err) {
-          errors.push(`${name}/compteur: carte « Autres usages en détail » non rendue (${err})`);
+          errors.push(`${name}/usages : carte « Autres usages en détail » non rendue (${err})`);
         }
-        await go(page, 'compteur');
+        await go(page, 'usages');
       }
       if (view === 'historique') {
         // S-3.7: indoor − outdoor signature (lazy module), on its sub-page since #386
@@ -520,7 +520,7 @@ try {
       check(!cut.length, `${name}/${view} : montant de tuile coupé → ${cut.join(', ')}`);
       // #737: at 1280 px the same 12-column grid on these four pages (D136: which cards take 6);
       // on the iPhone (390 px), one column as before
-      const GRID_PAIRS = { accueil: 2, historique: 1, pieces: 0, compteur: 1 };
+      const GRID_PAIRS = { accueil: 2, historique: 1, pieces: 0, usages: 1 };
       if (view in GRID_PAIRS && (name === 'bureau' || name === 'mobile-clair')) {
         const grid = await gridFaults(page, { wide: name === 'bureau', pairs: GRID_PAIRS[view] });
         check(!grid.length, `${name}/${view} : grille → ${grid.join(' ; ')}`);
@@ -556,12 +556,12 @@ try {
         errors.push(`${name}/outils-pac: estimation pompe à chaleur non rendue (${err})`);
       }
       // S-13.4: absences confirmed by the setpoint mode; S-13.6: contactor of the water heater
-      await go(page, 'outils-absences');
+      await go(page, 'historique-calendrier'); // #754 (D117): the absences live in Historique
       try {
         await page.waitForSelector('#absence-card', { timeout: 15000 });
-        if (!(await page.locator('#absence-card').textContent()).includes('confirmée par le mode de consigne')) errors.push(`${name}/outils-absences: absence confirmée par le mode de consigne absente`);
+        if (!(await page.locator('#absence-card').textContent()).includes('confirmée par le mode de consigne')) errors.push(`${name}/historique-calendrier: absence confirmée par le mode de consigne absente`);
       } catch (err) {
-        errors.push(`${name}/outils-absences: absences confirmées non rendues (${err})`);
+        errors.push(`${name}/historique-calendrier: absences confirmées non rendues (${err})`);
       }
       await go(page, 'chauffe-eau');
       await page.waitForSelector('#contactor-line:not([hidden])', { timeout: 15000 }).catch((err) => errors.push(`${name}/chauffe-eau: contacteur non rendu (${err})`));
@@ -599,8 +599,8 @@ try {
     }
     if (name === 'bureau') {
       try {
-        // S-9.6: « volets fermés » card (lazy module) in Outils → Journaux
-        await go(page, 'outils-volets');
+        // S-9.6: « volets fermés » card (lazy module) in Historique (#754: the journals left Outils)
+        await go(page, 'historique-volets');
         await page.waitForSelector('#shutters-card', { timeout: 10000 });
         // S-12.2 (v1.5): the household view is opt-in; real per-room figures by default, the
         // switch of ⚙ Affichage merges the bedrooms (display only: same total), detail on demand until the lock
@@ -746,7 +746,7 @@ try {
       errors.push(`${name}/parametres: cartes locataire ou alerte froid non rendues (${err})`);
     }
     // v1.5: state of the devices (station battery, gateway, Intuis contract), in État des données
-    // since #751; the Shelly clamps are named in ⚙ Sources de données; the Linky peak in the Compteur
+    // since #751; the Shelly clamps are named in ⚙ Sources de données; the Linky peak in Usages
     try {
       await go(page, 'etat');
       await page.waitForSelector('#devices-card:not([hidden])', { state: 'attached', timeout: 15000 });
@@ -775,7 +775,7 @@ try {
       errors.push(`${name}/invitation: QR code non rendu (${err})`);
     }
     if (name === 'bureau') {
-      // S-12.6: tenant mode hides the comparator and the Compteur tab, costs at the average price, lease report
+      // S-12.6: tenant mode hides the comparator and the Usages tab, costs at the average price, lease report
       await go(page, 'parametres-foyer');
       await page.check('#tenant-on');
       await page.waitForSelector('#tenant-price');
@@ -785,7 +785,7 @@ try {
       await page.fill('#tenant-from', '2024-07-01');
       await page.locator('#tenant-from').blur();
       await ready(page);
-      if (await page.locator('.tabs [data-view=compteur]').count()) errors.push('locataire : onglet Compteur encore affiché');
+      if (await page.locator('.tabs [data-view=usages]').count()) errors.push('locataire : onglet Usages encore affiché');
       await go(page, 'outils');
       if (!/Mode locataire/.test(await page.locator('#view').innerText())) errors.push("locataire : ligne d'explication absente dans Outils");
       if (await page.locator('#view a[href="#outils-offres"], #view a[href="#outils-voiture"]').count()) errors.push('locataire : comparateur ou recharge encore proposés');
@@ -793,8 +793,8 @@ try {
       if (await page.locator('#offers-chart').count()) errors.push('locataire : comparateur encore affiché');
       if (!(await page.locator('.tenant-note').count())) errors.push("locataire : phrase d'explication absente du comparateur");
       await audit(page, 'locataire/outils-offres');
-      await page.evaluate(() => (location.hash = '#compteur'));
-      await page.waitForSelector('#view[data-page=outils][data-ready]', { state: 'attached' }).catch(() => errors.push('locataire : l’adresse #compteur ne mène pas à Outils'));
+      await page.evaluate(() => (location.hash = '#usages'));
+      await page.waitForSelector('#view[data-page=outils][data-ready]', { state: 'attached' }).catch(() => errors.push('locataire : l’adresse #usages ne mène pas à Outils'));
       await go(page, 'accueil');
       if (await page.locator('#linky-chart, #curve-card').count()) errors.push('locataire : cartes Linky encore affichées');
       if (!/€/.test(await page.locator('.kpis').innerText())) errors.push('locataire : coûts absents malgré le prix moyen');
@@ -823,15 +823,15 @@ try {
       check(older !== before, `${name}/glisser : la période ne change pas (${before})`);
       await swipe(page, '.top .title', -120);
       check((await period()) === before, `${name}/glisser : retour impossible à la période ${before}`);
-      // #348: the same gesture on the other screens with one period (Compteur, Historique)
-      await go(page, 'compteur');
+      // #348: the same gesture on the other screens with one period (Usages, Historique)
+      await go(page, 'usages');
       const meter = () => page.$eval('.periodbar [aria-checked=true]', (b) => b.dataset.value);
       const m0 = await meter();
-      // #736 (D115): the Compteur opens on « Mois » like the Accueil, the first period: the next one first
+      // #736 (D115): the Usages tab opens on « Mois » like the Accueil, the first period: the next one first
       await swipe(page, '.top .title', 120);
-      check((await meter()) !== m0, `${name}/glisser : la période du Compteur ne change pas (${m0})`);
+      check((await meter()) !== m0, `${name}/glisser : la période d’Usages ne change pas (${m0})`);
       await swipe(page, '.top .title', -120);
-      check((await meter()) === m0, `${name}/glisser : retour impossible à la période ${m0} du Compteur`);
+      check((await meter()) === m0, `${name}/glisser : retour impossible à la période ${m0} d’Usages`);
       await go(page, 'historique');
       const hist = () => page.$eval('#explore-card [data-period-bar]', (b) => b.dataset.period);
       const h0 = await hist();
@@ -934,7 +934,7 @@ try {
     await openDemo(page);
     const measured = [];
     const glyphs = [];
-    for (const view of ['accueil', 'pieces', 'historique', 'compteur', 'outils', 'confort', 'etat', 'parametres-sources', 'parametres-contrat']) {
+    for (const view of ['accueil', 'pieces', 'historique', 'usages', 'outils', 'confort', 'etat', 'parametres-sources', 'parametres-contrat']) {
       progress(`icônes : ${view}`);
       await go(page, view);
       // the folds, not the room picker: a menu over the page (z-index above the tab bar), that covers
@@ -951,7 +951,7 @@ try {
     for (const want of ['settings', 'battery', 'power', 'check', 'warning', 'info', 'bang'])
       check(names.has(want), `icônes : « ${want} » peinte nulle part (${[...names].join(', ')})`);
     check(names.has('up') || names.has('down'), `icônes : aucune flèche de comparaison peinte (${[...names].join(', ')})`);
-    const content = measured.flatMap((m) => m.icons.filter((i) => !/^(accueil|pieces|historique|compteur|outils|settings|back|piece|aide)$/.test(i.name)));
+    const content = measured.flatMap((m) => m.icons.filter((i) => !/^(accueil|pieces|historique|usages|outils|settings|back|piece|aide)$/.test(i.name)));
     check(content.length >= 20, `icônes : ${content.length} icône(s) de contenu peintes sur neuf écrans, 20 au moins attendues`);
     const bad = iconFaults(measured);
     check(!bad.length, `icônes : ${bad.slice(0, 6).join(' ; ')}${bad.length > 6 ? ` (+${bad.length - 6})` : ''}`);
@@ -967,14 +967,14 @@ try {
     page.on('pageerror', (e) => errors.push(`360-200: ${e.message}`));
     await openDemo(page);
     // #348: at 100 % too, the header holds on one line with the long pill (« Données du … »)
-    for (const view of ['accueil', 'compteur', 'historique']) {
+    for (const view of ['accueil', 'usages', 'historique']) {
       await go(page, view);
       const bad = await headerLine(page);
       check(!bad, `360 px/${view} : en-tête ${bad}`);
     }
     check(/Données du/.test(await page.locator('.top .tag-state').innerText()), '360 px : la pastille longue « Données du … » n’est plus affichée à 100 %');
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-    for (const view of ['accueil', 'pieces', 'piece-r-bureau', 'historique', 'compteur', 'outils', 'confort', 'etat', 'parametres', 'parametres-contrat', 'parametres-affichage']) {
+    for (const view of ['accueil', 'pieces', 'piece-r-bureau', 'historique', 'usages', 'outils', 'confort', 'etat', 'parametres', 'parametres-contrat', 'parametres-affichage']) {
       progress(`360 px, texte 200 % : ${view}`);
       await go(page, view);
       await nextFrame(page);
@@ -1101,7 +1101,7 @@ try {
   // most two rows of painted controls, and the secondary filters of Historique are folded (not
   // painted) until « Filtres » is opened, and stay open across the redraw a choice causes.
   {
-    const DEFAULTS = { accueil: 'month', pieces: 'month', compteur: 'month', historique: '12m' };
+    const DEFAULTS = { accueil: 'month', pieces: 'month', usages: 'month', historique: '12m' };
     const ctx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`390 barre de filtres: ${e.message}`));
@@ -1154,8 +1154,8 @@ try {
       ['accueil', 'accueil'],
       ['pieces', 'pieces'],
       ['une pièce', 'pieces', room],
-      ['compteur', 'compteur'],
-      ['compteur-veille', 'compteur'],
+      ['usages', 'usages'],
+      ['usages-veille', 'usages'],
       ['historique', 'historique'],
     ]) {
       progress(`390 px : barre de filtres sur ${where}`);
@@ -1222,7 +1222,7 @@ try {
       await audit(page, `${name}/${view}`, axeOpts);
     }
     // S-7.14: captures of the other pages for the design inventory (7:1 audited on the pages above).
-    for (const view of ['pieces', 'compteur', 'confort']) {
+    for (const view of ['pieces', 'usages', 'confort']) {
       await go(page, view);
       await page.screenshot({ path: `${OUT}/${SHOT}${name}-${view}.png`, fullPage: true });
     }
@@ -1248,7 +1248,7 @@ try {
       }
     });
     await openDemo(page); // through the service worker: files are cached
-    await go(page, 'compteur-journee');
+    await go(page, 'usages-journee');
     await page.waitForSelector('#hour-grid canvas', { timeout: 20000 });
     await ctx.setOffline(true);
     progress('hors ligne : ouverture de la démo');
@@ -1271,7 +1271,7 @@ try {
       .then((h) => h.jsonValue())
       .catch(async () => (await page.textContent('#net-status')) ?? '');
     check(/Hors ligne/.test(banner) && /profil horaire compris/.test(banner), `hors-ligne : bandeau inattendu « ${banner} »`);
-    await go(page, 'compteur-journee');
+    await go(page, 'usages-journee');
     await page.waitForSelector('#hour-grid canvas', { timeout: 20000 }).catch(() => errors.push('hors-ligne : profil horaire absent'));
     await page.screenshot({ path: `${OUT}/${SHOT}hors-ligne-compteur.png`, fullPage: true });
     await ctx.close();
@@ -1289,26 +1289,26 @@ try {
     page.on('request', (r) => /\.hourly\.enc\.json$/.test(r.url()) && hourlyRequests++);
     try {
       await openDemo(page);
-      await page.evaluate(() => (location.hash = '#compteur-journee'));
+      await page.evaluate(() => (location.hash = '#usages-journee'));
       await page.waitForSelector('#curve-zone');
       // at once, before the load curve and the hourly data arrive (#247)
       await page.evaluate(() => (location.hash = '#parametres-affichage'));
       await page.check('[data-toggle=household]');
-      await go(page, 'compteur-journee');
+      await go(page, 'usages-journee');
       await page.waitForSelector('#curve-day-chart canvas', { timeout: 20000 });
       await page.waitForSelector('#hour-grid canvas', { timeout: 20000 });
-      await go(page, 'compteur-veille');
+      await go(page, 'usages-veille');
       const talon = await page.locator('#curve-talon').innerText();
       check(/\d\s?kWh/.test(talon), `cycle de vie : veille absente après la bascule (${talon})`);
-      await go(page, 'compteur-autres');
+      await go(page, 'usages-autres');
       await page.waitForSelector('#bd-parts .row', { timeout: 20000 });
-      await go(page, 'compteur-journee');
+      await go(page, 'usages-journee');
       await ready(page); // offline prefetch (idle callback) included
       const before = hourlyRequests;
       for (let i = 0; i < 2; i++) {
         await go(page, 'parametres-affichage');
         await page.click('[data-toggle=household]');
-        await go(page, 'compteur-journee');
+        await go(page, 'usages-journee');
         await page.waitForSelector('#hour-grid canvas', { timeout: 20000 });
       }
       await ready(page);
@@ -1320,7 +1320,7 @@ try {
       check(!(await page.locator('header.top').count()), 'cycle de vie : l’appli reste affichée après le verrouillage');
       await page.click('#demo');
       await page.waitForSelector('header.top', { timeout: 30000 });
-      await go(page, 'compteur-journee');
+      await go(page, 'usages-journee');
       await page.waitForSelector('#curve-day-chart canvas', { timeout: 20000 }).catch(() => errors.push('cycle de vie : courbe de charge absente après réouverture'));
       await page.waitForSelector('#hour-grid canvas', { timeout: 20000 }).catch(() => errors.push('cycle de vie : profil horaire absent après réouverture'));
       await go(page, 'confort');
@@ -1353,7 +1353,7 @@ try {
       // the whole page says « indisponible » or the card, depending on whether the warm-up ran.
       await go(page, 'outils-pac');
       await ctx.setOffline(true);
-      await page.evaluate(() => (location.hash = '#outils-volets'));
+      await page.evaluate(() => (location.hash = '#historique-volets'));
       const failed = page.locator('#shutters-zone .lazy-failed');
       await failed.waitFor({ timeout: 15000 });
       const text = await failed.innerText();
@@ -1363,7 +1363,7 @@ try {
         await checkViolations(page, 'carte hors ligne');
       } else {
         await ctx.setOffline(false);
-        // (#308: Outils → Volets loads no document that would redraw the page when the network comes
+        // (#308: Historique › Volets loads no document that would redraw the page when the network comes
         // back: the « Réessayer » button itself sees that the module failed offline.) #605: it fetches
         // the failed files again, tries in place, and reloads only when that fails again (Chromium
         // keeps the failure in the page until a reload; the demo is then opened again). Seen red in
@@ -1373,7 +1373,7 @@ try {
         await page.waitForSelector('#shutters-card, #demo', { timeout: 15000 }).catch(() => {});
         if (await page.locator('#demo').count()) {
           await openDemo(page);
-          await go(page, 'outils-volets');
+          await go(page, 'historique-volets');
         }
         const back = await page.waitForSelector('#shutters-card', { timeout: 15000 }).then(() => true, () => false);
         known.check('carte-revient', back, `carte hors ligne : la carte ne revient pas par « Réessayer » (${(await page.locator('#shutters-zone').innerText().catch(() => '?')).slice(0, 120)})`);

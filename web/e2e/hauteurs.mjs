@@ -39,7 +39,7 @@ const ROWS = [
   ['État des données', 'etat'],
   ['État des données, « Année par année » et l’audit ouverts (sans rapport)', 'etat', openEtatFolds],
   ['Air et confort', 'confort'],
-  ['Compteur', 'compteur'],
+  ['Usages', 'usages'],
   ['Outils', 'outils'],
   ['Rapport (sans surface)', 'rapport'],
   ['⚙ Mon logement', 'parametres-logement'],

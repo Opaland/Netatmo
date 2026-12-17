@@ -3,7 +3,7 @@
 // words of each term are read from src/lexicon.ts (one list, AGENTS.md §5); the rest is measured on
 // the page: every text the reader sees counts (a label, an option, a button too), but not a
 // definition already opened, what is hidden, nor what only a screen reader reads. A link counts
-// for the page it opens, not this one (« Veille » in the list of the Compteur opens the page
+// for the page it opens, not this one (« Veille » in the list of the Usages tab opens the page
 // Veille, where the term is touchable, and the sweep checks it there): no button fits in a link.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

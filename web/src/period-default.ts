@@ -1,10 +1,10 @@
 // #736 (D115, proposée, à confirmer): the one rule of the period of a screen — its choices, its
 // default, and how a remembered value is read back. Accueil, Pièces (and the page of a room),
-// Compteur (and its detail pages) and Historique read it here, and so do the state defaults
+// Usages (and its detail pages) and Historique read it here, and so do the state defaults
 // (app.ts) and the swipe on the header (main.ts). The control itself is `periodBar`
 // (components.ts); period-bar.test.ts fails if a screen draws its own or keeps another default.
 
-/** The period of Accueil, Pièces and Compteur. */
+/** The period of Accueil, Pièces and Usages. */
 export type HomePeriod = 'month' | 'season' | '12m' | 'year';
 /** Their segmented control, in its order (the swipe on the header follows it). */
 export const HOME_PERIODS: [HomePeriod, string][] = [
@@ -15,21 +15,21 @@ export const HOME_PERIODS: [HomePeriod, string][] = [
 ];
 
 /** The screens with one period for the whole page (and their sub-pages). */
-export type PeriodScreen = 'accueil' | 'pieces' | 'compteur' | 'historique';
-export const PERIOD_SCREENS: PeriodScreen[] = ['accueil', 'pieces', 'compteur', 'historique'];
+export type PeriodScreen = 'accueil' | 'pieces' | 'usages' | 'historique';
+export const PERIOD_SCREENS: PeriodScreen[] = ['accueil', 'pieces', 'usages', 'historique'];
 
 /** Where each screen keeps its period in the state, and the `data-set` of its control. */
-export const PERIOD_KEY = { accueil: 'home', pieces: 'pieces', compteur: 'meter', historique: 'period' } as const satisfies Record<PeriodScreen, string>;
+export const PERIOD_KEY = { accueil: 'home', pieces: 'pieces', usages: 'meter', historique: 'period' } as const satisfies Record<PeriodScreen, string>;
 
 /**
  * D115 (proposée, à confirmer, #736): « Mois » on every screen, so that the Accueil, Pièces and the
- * Compteur open on the same days; Historique is the exception, on « 12 mois »: its card shows
+ * Usages tab open on the same days; Historique is the exception, on « 12 mois »: its card shows
  * months side by side (a month alone would be one bar), and its choices are other ones (30 jours,
  * 12 mois, a calendar year, Tout). Left aside: « 12 mois » for the Compteur (its maquette, until
  * #736: the Accueil then said November and the Compteur twelve months), « 12 mois » everywhere.
  * A device that already remembered a period keeps it (it may be a choice).
  */
-export const PERIOD_DEFAULT = { accueil: 'month', pieces: 'month', compteur: 'month', historique: '12m' } as const satisfies Record<PeriodScreen, string>;
+export const PERIOD_DEFAULT = { accueil: 'month', pieces: 'month', usages: 'month', historique: '12m' } as const satisfies Record<PeriodScreen, string>;
 
 /** The remembered period of a screen, or its default when the value is unknown (another version). */
 export function screenPeriod(screen: Exclude<PeriodScreen, 'historique'>, v: unknown): HomePeriod {

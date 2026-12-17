@@ -168,7 +168,7 @@ export const axisPx = () => Math.max(11, Math.round(remPx(cssVar('--font-xs'), r
  * cell incremental, so a slow device (a loaded CI runner) leaving « Journée type » mid-paint threw.
  * A pending slice stops when the painter's redraw id is no longer its own (the check _paintList
  * makes first): clearing it before dispose() ends the slice instead of painting nothing into null.
- * Seen red without it in e2e/compteur.mjs (a clock that makes every slice run out).
+ * Seen red without it in e2e/usages.mjs (a clock that makes every slice run out).
  */
 function disposeChart(chart: ECharts) {
   if (chart.isDisposed()) return;

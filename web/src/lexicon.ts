@@ -24,7 +24,7 @@ export interface LexiconEntry {
 
 /**
  * The terms, in the order of the lexicon. Vocabulary proposed by #748, to be confirmed by the
- * owner: « talon » and « veille » name the same thing (the Compteur says « Veille », the absences
+ * owner: « talon » and « veille » name the same thing (the Usages tab says « Veille », the absences
  * « talon »); both are defined, each pointing to the other, until one word is chosen.
  */
 export const GLOSSARY: Record<Term, LexiconEntry> = {

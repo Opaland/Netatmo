@@ -1,4 +1,4 @@
-// #301: the figures of the Compteur tab (meter.ts), on small cases and on the demo
+// #301: the figures of the Usages tab (meter.ts), on small cases and on the demo
 // (public/demo, last day 8 November 2026: the numbers of the maquette compteur.html).
 import { describe, expect, it } from 'vitest';
 import type { DayRecord } from './aggregate';
@@ -23,7 +23,7 @@ import {
 const LAST = '2026-11-08';
 const rec = (day: string, kwh: number, cat: DayRecord['cat'] = 'heating'): DayRecord => ({ day, kwh, cat, room: 'r' }) as DayRecord;
 
-describe('period of the Compteur tab', () => {
+describe('period of the Usages tab', () => {
   it('says the period in a few words on each card', () => {
     expect(periodShort('12m', LAST)).toBe('12 derniers mois, au 8 nov.');
     expect(periodShort('month', LAST)).toBe('nov. 2026, au 8 nov.');

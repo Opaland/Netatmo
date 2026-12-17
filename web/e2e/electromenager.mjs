@@ -1,5 +1,5 @@
 // v3.1 #702 (D105 b): the « Électroménager » usage, the Meross plugs added up with the detail by
-// appliance (Compteur → Électroménager), on the fixture « prises-meross » (collector/fixtures.py:
+// appliance (Usages → Électroménager), on the fixture « prises-meross » (collector/fixtures.py:
 // three made-up plugs written by the collector's own path, a gap of three days, a plug without any
 // day). Checked:
 // - #703: the published demo has made-up Meross plugs too (collector/demo.py `_meross`, written by
@@ -9,7 +9,7 @@
 //   any day named;
 // - « shelly-seul » (the demo without Meross, no `has_meross`) shows nothing of it and never asks
 //   for meross.enc.json;
-// - the fixture: the Compteur row says the total and « incomplet »; the page sums the days
+// - the fixture: the Usages row says the total and « incomplet »; the page sums the days
 //   measured only (a missing day is neither 0 nor a mean), names each plug that misses days and
 //   the plug without any; « Autres usages en détail » lists the plugs once, marked Meross;
 // - a name typed in ⚙ Sources de données is kept on the device, shown, and sent nowhere;
@@ -108,11 +108,11 @@ try {
   // 0. #703: the published demo, its made-up Meross plugs over 12 months (the 90 days inside)
   {
     await openDemo(page, base);
-    await goto(page, 'compteur');
+    await goto(page, 'usages');
     await period('12m');
-    const demoRow = await paintedText('a[href="#compteur-electromenager"]');
-    check(/kWh sur la période, incomplet · 3 appareils/.test(demoRow ?? ''), `démo : ligne « Électroménager » du Compteur non peinte ou fausse (« ${demoRow} »)`);
-    await goto(page, 'compteur-electromenager');
+    const demoRow = await paintedText('a[href="#usages-electromenager"]');
+    check(/kWh sur la période, incomplet · 3 appareils/.test(demoRow ?? ''), `démo : ligne « Électroménager » d’Usages non peinte ou fausse (« ${demoRow} »)`);
+    await goto(page, 'usages-electromenager');
     const rows = await partsPainted();
     const row = (name) => rows.find((r) => r.title === name);
     for (const name of ['Sèche-linge', 'Lave-vaisselle']) check(row(name)?.painted, `démo : « ${name} » absente ou recouverte (${JSON.stringify(rows)})`);
@@ -135,21 +135,21 @@ try {
   // 1. The demo without Meross (« shelly-seul »): nothing shown, nothing fetched
   asked.length = 0;
   await openDemo(page, base, WITHOUT);
-  await goto(page, 'compteur');
-  check((await page.locator('a[href="#compteur-electromenager"]').count()) === 0, `${WITHOUT} : la ligne « Électroménager » est affichée sans prise Meross`);
-  await goto(page, 'compteur-autres');
+  await goto(page, 'usages');
+  check((await page.locator('a[href="#usages-electromenager"]').count()) === 0, `${WITHOUT} : la ligne « Électroménager » est affichée sans prise Meross`);
+  await goto(page, 'usages-autres');
   check(!/Meross|Électroménager/.test(await text()), `${WITHOUT} : « Autres usages en détail » parle de Meross sans prise Meross`);
   await goto(page, 'parametres-sources');
   check((await page.locator('#devices-meross').count()) === 0, `${WITHOUT} : ⚙ Sources montre une section Meross`);
   check(asked.length === 0, `${WITHOUT} : meross.enc.json demandé sans le drapeau has_meross (${asked.length})`);
 
-  // 2. The fixture: the Compteur row, then the page, over 12 months
+  // 2. The fixture: the Usages row, then the page, over 12 months
   await openDemo(page, base, FIXTURE);
-  await goto(page, 'compteur');
+  await goto(page, 'usages');
   await period('12m');
-  const row = await text('a[href="#compteur-electromenager"]');
-  check(row.includes(`${kwhText(SUM_1 + SUM_2)} sur la période, incomplet · 3 appareils`), `Compteur : ligne « Électroménager » « ${row} »`);
-  await goto(page, 'compteur-electromenager');
+  const row = await text('a[href="#usages-electromenager"]');
+  check(row.includes(`${kwhText(SUM_1 + SUM_2)} sur la période, incomplet · 3 appareils`), `Usages : ligne « Électroménager » « ${row} »`);
+  await goto(page, 'usages-electromenager');
   const card = await text('#appl-card');
   check(card.includes(kwhText(SUM_1 + SUM_2)), `Électroménager : total attendu ${kwhText(SUM_1 + SUM_2)} (jours mesurés seulement), lu « ${card.slice(0, 200)} »`);
   const total = await text('#appl-total');
@@ -166,7 +166,7 @@ try {
   // #721: no note without the meta's flag
   check((await page.locator('#appl-note, #appl-note-zone').count()) === 0, `${FIXTURE} : « Électroménager commenté » montré sans le drapeau has_appliance_note`);
   check(askedNote.length === 0, `${FIXTURE} : electromenager.enc.json demandé sans le drapeau (${askedNote.length})`);
-  await goto(page, 'compteur-autres');
+  await goto(page, 'usages-autres');
   const parts = await text('#bd-parts');
   check((parts.match(/prise Meross/g) ?? []).length === 2, `Autres usages : les deux prises Meross mesurées, une fois chacune (${parts})`);
 
@@ -176,7 +176,7 @@ try {
   check((await input.count()) === 1, '⚙ Sources : pas de champ pour nommer la prise m1');
   await input.fill(NAME);
   await input.dispatchEvent('change');
-  await goto(page, 'compteur-electromenager');
+  await goto(page, 'usages-electromenager');
   check((await text('#appl-card')).includes(NAME), '⚙ Sources : le nom saisi n’est pas repris dans Électroménager');
   check(leaked.length === 0, `le nom saisi est parti sur le réseau : ${leaked.join(', ')}`);
 
@@ -185,7 +185,7 @@ try {
   await page.setViewportSize({ width: 360, height: 800 });
   // the widest font, DejaVu Sans (the CI's), as e2e/sweep.mjs (A6)
   await page.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
-  for (const route of ['compteur-electromenager', 'parametres-sources']) {
+  for (const route of ['usages-electromenager', 'parametres-sources']) {
     await goto(page, route);
     const out = await page.evaluate(() =>
       [...document.querySelectorAll('#view *')]
@@ -204,7 +204,7 @@ try {
   // 5. #721: « Électroménager commenté », at 360 px with text at 200 % in DejaVu Sans (the worst case, A6)
   await openDemo(page, base, NOTE_FIXTURE);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
-  await goto(page, 'compteur-electromenager');
+  await goto(page, 'usages-electromenager');
   check((await page.locator('#appl-note').count()) === 1, `${NOTE_FIXTURE} : carte « Électroménager commenté » absente`);
   // what is painted, not what is in the DOM (A28): each part scrolled into view, the element at the
   // centre of its first line box inside the window is the part itself (or inside it)

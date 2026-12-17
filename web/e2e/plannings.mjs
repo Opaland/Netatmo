@@ -1,4 +1,4 @@
-// v1.6 #211 / #210: Outils → « Mes plannings et les heures creuses » and the absences rebuilt from
+// v1.6 #211 / #210: Outils → « Mes plannings » (#754: was « … et les heures creuses ») and the absences rebuilt from
 // the absence mode of the radiators, with the demo, in Chromium and in WebKit (E2E_BROWSER=webkit, #596):
 // - plannings: what is counted, share in off-peak hours, a comfort start per room with its real
 //   warm-up, one figured suggestion (the living room: start earlier, in off-peak hours), a slot
@@ -29,8 +29,8 @@ const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
 const t0 = Date.now();
 const progress = (s) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] plannings ${s}`);
-const PAGES = ['outils-plannings', 'outils-absences', 'historique-calendrier', 'parametres-contrat'];
-const WAIT = { 'outils-plannings': '#plannings-summary', 'outils-absences': '#absence-card', 'historique-calendrier': '#hist-absences', 'parametres-contrat': '#hc-card #hc-now', 'outils-voiture': '#ev-card #ev-result table' };
+const PAGES = ['outils-plannings', 'historique-calendrier', 'parametres-contrat'];
+const WAIT = { 'outils-plannings': '#plannings-summary', 'historique-calendrier': '#absence-card', 'parametres-contrat': '#hc-card #hc-now', 'outils-voiture': '#ev-card #ev-result table' };
 
 async function waitForServer() {
   for (let i = 0; i < 50; i++) {
@@ -76,7 +76,7 @@ try {
 
     // ------------------------------------------------------------ the tool, from the Outils tab
     await go(page, 'outils');
-    check(await page.locator('#view a[href="#outils-plannings"]').count(), 'Outils : pas de ligne « Mes plannings et les heures creuses »');
+    check(await page.locator('#view a[href="#outils-plannings"]').count(), 'Outils : pas de ligne « Mes plannings »');
     await go(page, 'outils-plannings');
     progress('plannings');
     const sum = await text(page, '#plannings-summary');
@@ -84,6 +84,8 @@ try {
     check(/En heures creuses \d+\s%/.test(sum), `plannings : part en heures creuses absente → ${sum.slice(0, 300)}`);
     check(/Gain possible/.test(sum), 'plannings : tuile « Gain possible » absente');
     check(/Lecture seule/.test(sum) && /ne modifie jamais/.test(sum), 'plannings : la lecture seule n’est pas dite');
+    // #754 (D117): the off-peak hours have one place, Usages › Heures pleines / creuses: a link from here
+    check(await page.locator('#plannings-hc-link a[href="#usages-heures-creuses"]').count(), 'plannings : pas de lien vers Usages › Heures pleines / creuses');
     const salon = await text(page, '#plan-r-salon');
     check(/7 h → 20,0\s°C/.test(salon), `Salon : relance de 7 h absente → ${salon.slice(0, 300)}`);
     check(/Avancer la relance de 7 h à \d+ h/.test(salon) && /€ par mois de chauffe/.test(salon), `Salon : pas de suggestion chiffrée → ${salon.slice(0, 400)}`);
@@ -135,8 +137,8 @@ try {
       .waitForFunction(() => !/Saisies :/.test(document.querySelector('#hc-form')?.textContent ?? ''), null, { timeout: 10000 })
       .catch(() => errors.push('⚙ Mon contrat : « Effacer les plages saisies » ne les efface pas'));
 
-    // ------------------------------------------------------------ absences (S-13.7)
-    await go(page, 'outils-absences');
+    // ------------------------------------------------------------ absences (S-13.7), in Historique since #754
+    await go(page, 'historique-calendrier');
     progress('absences');
     await page.waitForSelector('#absence-card .absence-list', { timeout: 15000 });
     const abs = await text(page, '#absence-card');
@@ -155,10 +157,13 @@ try {
     await page.waitForFunction(() => !/Début avancé de 12 h/.test(document.querySelector('#absence-card')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => errors.push('absences : la correction ne s’annule pas'));
 
     // ------------------------------------------------------------ Historique: absences next to the calendar (#386)
-    await go(page, 'historique-calendrier');
+    // #754 (D117): one place, Historique › Calendrier et absences: the summary and the journal on
+    // the same page, Outils lists no absences
     const hist = await text(page, '#hist-absences');
     check(/\d+ jours? d'absence l'hiver 2026–2027/.test(hist), `Historique : jours d’absence de l’hiver absents → ${hist.slice(0, 300)}`);
-    check(await page.locator('#hist-absences a[href="#outils-absences"]').count(), 'Historique : pas de lien vers le détail des absences');
+    check(await page.locator('#view #absence-card').count(), 'Historique : le journal des absences n’est pas sur la page du calendrier');
+    await go(page, 'outils');
+    check(!(await page.locator('#view a[href="#outils-absences"], #view a[href="#outils-volets"], #view a[href^="#parametres-logement"]').count()), 'Outils : une ligne de journal (absences, volets, travaux) y est encore');
     await ctx.close();
   }
 

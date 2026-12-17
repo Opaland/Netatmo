@@ -262,14 +262,14 @@ def test_the_step_runs_on_success_only_and_reads_the_file():
 def test_a_drift_opens_the_issue_with_the_link_and_no_value(tmp_path):
     [create] = _writes(_run(tmp_path, "hausse\n"))
     assert create.startswith("issue create") and TITLE in create
-    assert "https://fictif.github.io/depot/#compteur-veille" in create
-    body = create.replace("https://fictif.github.io/depot/#compteur-veille", "")
+    assert "https://fictif.github.io/depot/#usages-veille" in create
+    body = create.replace("https://fictif.github.io/depot/#usages-veille", "")
     assert not any(ch.isdigit() for ch in body), body  # no watts, no euros, no date
 
 
 def test_the_link_follows_the_address_of_the_app(tmp_path):
     assert (
-        "https://energie.example/#compteur-veille"
+        "https://energie.example/#usages-veille"
         in _writes(_run(tmp_path, "hausse\n", app_url="https://energie.example/"))[0]
     )
 

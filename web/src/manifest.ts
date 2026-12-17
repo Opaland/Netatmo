@@ -10,7 +10,7 @@ export const THEME_COLOR = '#f9f9f8';
 export const SHORTCUTS: { name: string; short_name: string; description: string; hash: string }[] = [
   { name: 'Accueil', short_name: 'Accueil', description: 'La période en cours et ce qui a changé', hash: 'accueil' },
   { name: 'Pièces', short_name: 'Pièces', description: 'Chaque pièce, son coût et son confort', hash: 'pieces' },
-  { name: 'Compteur', short_name: 'Compteur', description: 'Le compteur Linky : tout le logement', hash: 'compteur' },
+  { name: 'Usages', short_name: 'Usages', description: 'Linky, prises et électroménager : tout le logement', hash: 'usages' },
   { name: 'État des données', short_name: 'État', description: 'Dernière collecte, sources, retards', hash: 'etat' },
 ];
 

@@ -109,12 +109,13 @@ export function signatureTable(sigs: SeasonSignatures[], current: number, withDe
 /**
  * #308: the v1.5 « Analyse » cards, spread over the new pages. Each part draws only its cards:
  * the sub-pages of Historique (#386: « signature », the home against the cold; « jours », unusual
- * days; « calendrier », the calendar and the absences; « station »), « compteur » (hourly profile of
- * the radiators and the water heater, on the « Journée type » page, over `range`), « chauffe-eau », a tool of Outils (« consigne », « pac », « teletravail »,
- * « absences », « volets », « ia ») or the works card (« travaux », ⚙ Mon logement), and
+ * days; « calendrier », the calendar and the absences, their journal included since #754; « volets »,
+ * the journal of the shutters, out of Outils since #754 (D117); « station »), « compteur » (hourly profile of
+ * the radiators and the water heater, on the « Journée type » page of Usages, over `range`), « chauffe-eau », a tool of Outils (« consigne », « pac », « teletravail »,
+ * « ia ») or the works card (« travaux », ⚙ Mon logement), and
  * « temps » for the temperatures of one room (its page).
  */
-export type AnalysePart = 'signature' | 'jours' | 'calendrier' | 'station' | 'compteur' | 'chauffe-eau' | 'consigne' | 'pac' | 'teletravail' | 'absences' | 'volets' | 'ia' | 'travaux' | 'temps';
+export type AnalysePart = 'signature' | 'jours' | 'calendrier' | 'station' | 'compteur' | 'chauffe-eau' | 'consigne' | 'pac' | 'teletravail' | 'volets' | 'ia' | 'travaux' | 'temps';
 
 export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: AnalysePart = 'signature', room: string | null = null, range?: [string, string], day?: string) {
   const years = ds!.meta.years;
@@ -170,9 +171,9 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
     ${dayLink(String(year) === last.slice(0, 4) ? last : `${year}-12-31`, 'un jour en détail, touchez-le dans le calendrier ou choisissez sa date')}
     ${countedHtml()}
   </section>
-  <div id="hist-absence-zone"></div>`,
+  <div id="hist-absence-zone"></div>
+  <div id="absence-zone"></div>`,
     ],
-    ['absences', () => '<div id="absence-zone"></div>'],
     [
       'compteur',
       () => `<section class="card" aria-labelledby="hourly-title">
@@ -445,7 +446,7 @@ function drawHourly(records: DayRecord[], range?: [string, string]) {
     if (hourlyDoc.status(ds) === 'failed') replaceHtml(zone, `<p class="hint muted">${unavailable('Données horaires')}</p>`);
     return;
   }
-  // #301: the period of the Compteur tab (within the 12 months loaded), else the last 90 days
+  // #301: the period of the Usages tab (within the 12 months loaded), else the last 90 days
   const last = range?.[1] ?? lastDay();
   const yearAgo = addDays(minusYears(lastDay()), 1);
   const from = range ? (range[0] > yearAgo ? range[0] : yearAgo) : addDays(last, -89);

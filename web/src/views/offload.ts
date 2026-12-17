@@ -1,4 +1,4 @@
-// S-13.6, loaded on demand: load shedding per room next to the meter peak (Compteur, power
+// S-13.6, loaded on demand: load shedding per room next to the meter peak (Usages, power
 // card) and the contactor mode of the water heater (Analyse, water heater card), from the
 // hourly room-state snapshots (roomstate.enc.json).
 import { addDays } from '../aggregate';

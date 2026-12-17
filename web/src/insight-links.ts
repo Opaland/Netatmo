@@ -19,7 +19,7 @@ export interface RoomRef {
   category?: string;
 }
 
-/** Comfort starts and schedules are read in Outils → « Mes plannings et les heures creuses ». */
+/** Comfort starts and schedules are read in Outils → « Mes plannings ». */
 export const PLANNING_HREF = `#${routeKey({ page: 'outil', tool: 'plannings' })}`;
 const PLANNING_WORDS = ['planning', 'plannings', 'relance', 'relances'];
 

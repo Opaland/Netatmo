@@ -1,4 +1,4 @@
-// S-4.13 (#211): « Mes plannings et les heures creuses ». From the half hours of each room
+// S-4.13 (#211): « Mes plannings » (Outils). From the half hours of each room
 // (room30.ts: energy HP / HC, measured temperature, requested temperature), read the comfort
 // starts of the schedules (a rise of the requested temperature), how far and how fast the room
 // really warmed, what that cost in peak / off-peak hours, and whether starting earlier, in the

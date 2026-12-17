@@ -668,7 +668,7 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
 });
 
 describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
-  const ROUTE_WORDS = ['', '#', '#/', 'accueil', 'pieces', 'historique', 'compteur', 'outils', 'parametres', 'piece-', 'outils-', 'parametres-', 'compteur-', 'bienvenue', 'bienvenue-', 'expliquer-', '2026-01', '2026-13', 'constructor', '__proto__', 'toString', 'hasOwnProperty', '%', '%20', '%E2%82%AC', '\ud83d', '😀', ...Object.keys(TOOLS), ...Object.keys(SETTINGS), ...Object.keys(METER_PAGES), 'historique-', ...Object.keys(HISTORY_PAGES), 'jours-', 'journee', 'journee-', '2026-12-02', '2026-02-31', '2024-02-29', '2026-02-29', '-', '1', '5'];
+  const ROUTE_WORDS = ['', '#', '#/', 'accueil', 'pieces', 'historique', 'compteur', 'usages', 'outils', 'parametres', 'piece-', 'outils-', 'parametres-', 'compteur-', 'usages-', 'absences', 'volets', 'bienvenue', 'bienvenue-', 'expliquer-', '2026-01', '2026-13', 'constructor', '__proto__', 'toString', 'hasOwnProperty', '%', '%20', '%E2%82%AC', '\ud83d', '😀', ...Object.keys(TOOLS), ...Object.keys(SETTINGS), ...Object.keys(METER_PAGES), 'historique-', ...Object.keys(HISTORY_PAGES), 'jours-', 'journee', 'journee-', '2026-12-02', '2026-02-31', '2024-02-29', '2026-02-29', '-', '1', '5'];
 
   it('routes : null, ou une route connue que routeKey redonne à l\'identique', () => {
     fuzz('parseRoute', (r, n) => {
@@ -678,7 +678,7 @@ describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
       if (route === null) return;
       if (route.page === 'outil') assert(Object.hasOwn(TOOLS, route.tool), `outil ${route.tool}`);
       if (route.page === 'parametres' && route.section !== null) assert(Object.hasOwn(SETTINGS, route.section), `section ${route.section}`);
-      if (route.page === 'compteur-detail') assert(Object.hasOwn(METER_PAGES, route.sub), `page ${route.sub}`);
+      if (route.page === 'usages-detail') assert(Object.hasOwn(METER_PAGES, route.sub), `page ${route.sub}`);
       if (route.page === 'historique-detail') assert(Object.hasOwn(HISTORY_PAGES, route.sub), `page ${route.sub}`);
       if (route.page === 'historique-detail' && route.day !== undefined) assert(route.sub === 'jours' && new Date(`${route.day}T00:00:00Z`).toISOString().slice(0, 10) === route.day, `jour ${route.day}`);
       if (route.page === 'journee' && route.day !== undefined) assert(new Date(`${route.day}T00:00:00Z`).toISOString().slice(0, 10) === route.day, `journée ${route.day}`); // #771
@@ -946,7 +946,7 @@ describe('#204 #356 fuzz : localisation et profil solaire', () => {
 
 describe('#359 défauts trouvés par le fuzz, gardés comme exemples', () => {
   it('une route « constructor » ou « hasOwnProperty » est inconnue', () => {
-    for (const h of ['#parametres-constructor', '#outils-toString', '#compteur-hasOwnProperty', '#compteur-__proto__']) expect(parseRoute(h)).toBeNull();
+    for (const h of ['#parametres-constructor', '#outils-toString', '#compteur-hasOwnProperty', '#compteur-__proto__', '#usages-__proto__']) expect(parseRoute(h)).toBeNull();
     expect(parseRoute('#piece-\ud83d')).toBeNull();
   });
   it('une facture du 30 février est refusée', () => {
