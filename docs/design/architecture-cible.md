@@ -103,8 +103,8 @@ Légende : **Garder** (même onglet), **Déplacer**, **Fusionner**, **→ Param�
 | Puissance maximale appelée (Synthèse) | Déplacer | Compteur |
 | Délestage (Synthèse) | Fusionner avec Puissance (logement) et page Pièce (par pièce) ; retirer la copie de Confort | Compteur, Pièce |
 | Recouper avec une facture (Synthèse) | Déplacer, factures gardées en liste | Outils → Vérifier |
-| Courbe de charge, talon, demi-heure max, un jour (Synthèse) | Déplacer, en 2 cartes (Journée type ; Veille) | Compteur |
-| Autres usages en détail (Synthèse) | Déplacer en sous-page ; saisie des postes → Paramètres | Compteur → sous-page ; ⚙ Mon logement → Appareils |
+| Courbe de charge, talon, demi-heure max, un jour (Synthèse) | Déplacer, en 2 cartes (Journée type ; Veille) | Usages |
+| Autres usages en détail (Synthèse) | Déplacer en sous-page ; saisie des postes → Paramètres | Usages → sous-page ; ⚙ Mon logement → Appareils |
 | Consommation (Synthèse) | Garder, **remonter** en 2ᵉ bloc, réglages en feuille (#20) | Accueil |
 | Qualité des données (Synthèse) | Déplacer | État des données (pastille d'en-tête) |
 | Comparer les années (Comparer) | Garder + préréglages | Historique |
@@ -114,7 +114,7 @@ Légende : **Garder** (même onglet), **Déplacer**, **Fusionner**, **→ Param�
 | Par pièce (Pièces) | Garder, liste **en €** triée, chauffe-eau à part | Pièces |
 | Qu'est-ce qui a changé ? (Pièces) | Déplacer (c'est une comparaison) ; une ligne par pièce dans la page Pièce | Historique ; Pièce |
 | Détail mois par mois d'une pièce (Pièces) | Devient la page **Pièce** | Pièces → Pièce |
-| Analyse du mois IA (Analyse) | Résumé sur Accueil, page complète + archive | Accueil ; Outils → Analyse du mois |
+| Analyse du mois IA (Analyse) | Résumé sur Accueil, page complète + archive | Accueil ; Outils → Rapports et exports → Analyse IA du mois |
 | Signature énergétique (Analyse) | Déplacer en sous-page | Historique → Signature |
 | Signature intérieur − extérieur (Analyse) | Fusionner (onglet de la sous-page) | Historique → Signature |
 | Travaux et surfaces (Analyse) | Saisie → Paramètres / Outils ; résultat avant / après → Signature | ⚙ Mon logement ; ⚙ Mon logement seul depuis #754 ; Historique → Signature |

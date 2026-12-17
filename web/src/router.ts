@@ -107,7 +107,7 @@ const isTab = (s: string): s is Tab => TABS.some(([t]) => t === s);
 
 /**
  * #754 (D117): the addresses of before the tidy-up, still read, so that a bookmark, the remembered
- * last page or the link of an older issue (« #usages-veille ») opens the right screen; main.ts
+ * last page or the link of an older issue (« #compteur-veille ») opens the right screen; main.ts
  * then rewrites the address to the new one.
  */
 const MOVED: Readonly<Record<string, string>> = { 'outils-absences': 'historique-calendrier', 'outils-volets': 'historique-volets' };

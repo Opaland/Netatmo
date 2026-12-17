@@ -105,6 +105,11 @@ export function dayShort(day: string, withYear = false): string {
 }
 /** « novembre 2026 » from « 2026-11 » or a day. */
 export const monthLong = (ym: string) => `${MONTHS_LONG[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+/** « de novembre 2026 », « d’avril 2026 » (elided before a vowel: avril, août, octobre). */
+export const ofMonth = (ym: string) => {
+  const m = monthLong(ym);
+  return /^[aeiouy]/i.test(m) ? `d’${m}` : `de ${m}`;
+};
 /** « nov. 2026 » from « 2026-11 » or a day. */
 export const monthShort = (ym: string) => `${MONTHS_SHORT[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 /** « 19 h », « 0 h ». */
