@@ -5,11 +5,12 @@ import type { Category, Granularity } from './aggregate';
 import { NO_PRICES, type Prices } from './analysis';
 import type { Dataset } from './data';
 import { bedroomIds, householdView, translateRooms } from './household';
-import { KVAS, sameContract, validContract } from './contract';
+import { KVAS, sameContract, validContract, validPeriod } from './contract';
 import type { ContractPeriod } from './offers';
 import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES } from './session';
 import { validGoals } from './goal';
 import { lsKey } from './scope';
+import { ROOM_ID as ID } from './room-id';
 import { DatasetDoc, DatasetHooks } from './loader';
 import { track } from './ready';
 import { CHART_DEFAULT, type ChartPrefs, chartPrefs } from './chart-prefs';
@@ -153,7 +154,6 @@ const text =
   (max: number): Reader<string> =>
   (v) =>
     typeof v === 'string' && v.length <= max ? v : undefined;
-const ID = /^[\w.:-]{1,64}$/; // a room or module id (goal.ts, lower.ts)
 const idOrNull: Reader<string | null> = (v) => (v === null || (typeof v === 'string' && ID.test(v)) ? v : undefined);
 const isYear = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1900 && (v as number) <= 2200;
 const yearOrNull: Reader<number | null> = (v) => (v === null || isYear(v) ? v : undefined);
@@ -182,7 +182,9 @@ const READERS: { [K in keyof State]: Reader<State[K]> } = {
   },
   priceMode: oneOf({ trve: true, manual: true }),
   kva: (v) => (KVAS.includes(v as number) ? (v as number) : undefined),
-  contracts: (v) => (Array.isArray(v) ? (validContract(v) ?? undefined) : undefined),
+  // #855: period by period, an unknown offer (renamed in OFFERS) drops that period only; a list
+  // with no valid period at all is the default (none), as before
+  contracts: (v) => (Array.isArray(v) ? (validContract(v.filter(validPeriod)) ?? undefined) : undefined),
   contractLocalEdit: bool,
   climate: bool,
   sigEnergy: oneOf({ wood: true, elec: true }),

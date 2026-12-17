@@ -33,6 +33,7 @@ import { BURNT_SEASONS, MAX_BURNT_STERES, MAX_PURCHASES, SPECIES, parseWood, woo
 import { HISTORY_PAGES, METER_PAGES, SETTINGS, TOOLS, parseRoute, routeKey } from './router';
 import { LOWER_KINDS, MAX_LOWER_MARKERS, MAX_LOWER_ROOMS, validLower } from './lower';
 import { MAX_GOAL, goalOf, validGoals } from './goal';
+import { ROOM_ID } from './room-id';
 import { lockNotice } from './session';
 import { readShellyPrefs } from './shelly-prefs';
 import { MAX_ANSWERS, isCovered, parseAnswers, parseFires } from './stove-fires';
@@ -183,9 +184,9 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
       const marker = () => (r() < 0.5 ? anyValue(r) : { day: pick(r, [...STRINGS, '2026-01-12', '2026-02-30']), kind: anyValue(r), label: anyValue(r) });
       const raw = r() < 0.4 ? anyValue(r) : { rooms: r() < 0.5 ? anyValue(r) : [anyValue(r), 'r-ch2', anyValue(r)], probe: anyValue(r), markers: Array.from({ length: Math.floor(r() * 4) }, marker) };
       const p = validLower(raw);
-      assert(Array.isArray(p.rooms) && p.rooms.length <= MAX_LOWER_ROOMS && p.rooms.every((x) => isStr(x) && /^[\w.:-]{1,64}$/.test(x)), 'pièces');
+      assert(Array.isArray(p.rooms) && p.rooms.length <= MAX_LOWER_ROOMS && p.rooms.every((x) => isStr(x) && ROOM_ID.test(x)), 'pièces');
       assert(new Set(p.rooms).size === p.rooms.length, 'pièces en double');
-      assert(p.probe === null || (isStr(p.probe) && /^[\w.:-]{1,64}$/.test(p.probe)), 'sonde');
+      assert(p.probe === null || (isStr(p.probe) && ROOM_ID.test(p.probe)), 'sonde');
       assert(p.markers.length <= MAX_LOWER_MARKERS, 'trop de repères');
       for (const m of p.markers) {
         assert(isStr(m.day) && real(m.day), `jour ${m.day}`);
@@ -202,7 +203,7 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
       const g = validGoals(raw);
       assert(Object.getPrototypeOf(g) === Object.prototype, 'prototype');
       for (const [k, v] of Object.entries(g)) {
-        assert(/^[\w.:-]{1,64}$/.test(k) && k !== '__proto__', `pièce ${k}`);
+        assert(ROOM_ID.test(k) && k !== '__proto__', `pièce ${k}`);
         assert(Number.isInteger(v) && v >= 1 && v <= MAX_GOAL, `objectif ${v}`);
         assert(goalOf(g, k) === v, `relu ${k}`);
       }

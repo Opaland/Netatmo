@@ -16,6 +16,7 @@ import { type Weather, dju } from './analysis';
 import { isDay } from './invoice';
 import { HEATING_DAY_BELOW, MIN_SIDE_DAYS, markerWindow } from './works';
 import { median } from './sun';
+import { ROOM_ID as ID } from './room-id';
 
 export type LowerKind = 'joints' | 'rideau' | 'porte' | 'isolation' | 'autre';
 export const LOWER_KINDS: Record<LowerKind, string> = {
@@ -41,7 +42,6 @@ export interface LowerPrefs {
 export const NO_LOWER: LowerPrefs = { rooms: [], probe: null, markers: [] };
 export const MAX_LOWER_ROOMS = 8;
 export const MAX_LOWER_MARKERS = 20;
-const ID = /^[\w.:-]{1,64}$/;
 
 /** Clean what comes back from storage (never trusted blindly; fuzzed in fuzz.test.ts). */
 export function validLower(v: unknown): LowerPrefs {
