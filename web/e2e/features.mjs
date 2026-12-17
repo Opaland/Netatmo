@@ -92,7 +92,7 @@ const DESTINATIONS = {
   'historique-changements': ['#rooms-waterfall canvas', '#changes-card .card-period', '#changes-card .counted'],
   'historique-froid': ['#sig-chart canvas', '#sig-card .counted', '#sig-wind table', 'text:Le vent explique', '#indoor-sig-chart canvas'],
   'historique-jours': ['#unusual-card .card-period', '#unusual-card .counted'],
-  'historique-calendrier': ['#cal-chart canvas', '#calendar-card .card-period', '#calendar-card .counted'],
+  'historique-calendrier': ['#cal-chart canvas', '#calendar-card .card-period', '#calendar-card .counted', '#absence-card'], // #754: the absences live here
   'historique-station': ['#station-chart canvas', '#station-table table'],
   'historique-flambees': ['#fires-card [data-fire-day]', '#fires-card .fires-grid', '#fires-card [data-fire-answer=yes]', 'text:Confiance'], // #469
   // #301: part of the usages, maximum power (shedding in « Voir les valeurs »), then the detail pages
@@ -116,8 +116,7 @@ const DESTINATIONS = {
   'outils-consigne': ['#setpoint-card #sp-result', '.sim-note', 'text:Simulation'],
   'outils-teletravail': ['#telework-card'],
   'outils-facture': ['#invoice-card #inv-add'],
-  'historique-calendrier': ['#absence-card'],
-  'historique-volets': ['#shutters-card', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
+  'historique-volets': ['#shutters-card', '#shutters-card .card-period', '#shutters-card .counted', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
   'outils-analyse': ['#insight-card .insight-usage'],
   'outils-questions': ['#questions-card [data-question]'],
   'outils-exports': ['#export', '[data-export-long=csv]', '[data-export-long=json]', '[data-research]', '#backup'],
