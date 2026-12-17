@@ -29,20 +29,21 @@ export function sameContract(a: ContractPeriod[], b: ContractPeriod[]): boolean 
   return x.every((p, i) => p.from === y[i].from && p.offer === y[i].offer && p.kva === y[i].kva);
 }
 
-/** Light check of what the collector stored (it validated it already). */
+/** One period, as stored: a day, an offer of OFFERS, a power of KVAS (#855: one rule for both readers). */
+export function validPeriod(p: unknown): p is ContractPeriod {
+  if (!p || typeof p !== 'object') return false;
+  const x = p as Record<string, unknown>;
+  return typeof x.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.from) && OFFERS.some((o) => o.id === x.offer) && KVAS.includes(x.kva as number);
+}
+
+/**
+ * Light check of what the collector stored (it validated it already): the periods, sorted, or null
+ * when the list is empty or one period is invalid. The list saved on this device is filtered period
+ * by period first (app.ts, #855).
+ */
 export function validContract(v: unknown): ContractPeriod[] | null {
-  if (!Array.isArray(v) || !v.length) return null;
-  const known = new Set(OFFERS.map((o) => o.id));
-  const ok = v.every(
-    (p) =>
-      p &&
-      typeof p === 'object' &&
-      typeof p.from === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(p.from) &&
-      known.has(p.offer) &&
-      KVAS.includes(p.kva),
-  );
-  return ok ? sorted(v as ContractPeriod[]).map((p) => ({ from: p.from, offer: p.offer, kva: p.kva })) : null;
+  if (!Array.isArray(v) || !v.length || !v.every(validPeriod)) return null;
+  return sorted(v as ContractPeriod[]).map((p) => ({ from: p.from, offer: p.offer, kva: p.kva }));
 }
 
 /**
