@@ -269,12 +269,17 @@ try {
       check((await page.evaluate(() => location.hash)) === `#${now}`, `#754 : #${old} n’est pas réécrite en #${now}`);
       check(await page.locator(`#view ${sel}`).count(), `#754 : #${old} → #${now} sans ${sel}`);
     }
-    // cold: the address first, then the demo opened
-    await page.goto(`${base}#compteur-veille`);
-    await page.click('#demo');
-    const cold = await page.waitForSelector('#view[data-page="usages-veille"][data-ready]', { state: 'attached', timeout: 30000 }).then(() => true, () => false);
-    check(cold, `#754 : le lien d’une ancienne issue (#compteur-veille) n’ouvre pas Usages › Veille (page « ${await page.locator('#view').getAttribute('data-page')} »)`);
     await ctx.close();
+    // cold, in a new browser: the address first, then the demo opened from the lock screen
+    const cold = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const fresh = await cold.newPage();
+    fresh.on('pageerror', (e) => errors.push(`#754 adresse à froid: ${e.message}`));
+    await fresh.goto(`${base}#compteur-veille`);
+    await fresh.click('#demo');
+    const ok = await fresh.waitForSelector('#view[data-page="usages-veille"][data-ready]', { state: 'attached', timeout: 30000 }).then(() => true, () => false);
+    check(ok, `#754 : le lien d’une ancienne issue (#compteur-veille) n’ouvre pas Usages › Veille (page « ${await fresh.locator('#view').getAttribute('data-page')} »)`);
+    if (ok) check((await fresh.evaluate(() => location.hash)) === '#usages-veille', '#754 : #compteur-veille ouverte à froid n’est pas réécrite en #usages-veille');
+    await cold.close();
   }
 
   // #754: « Ce qui a compté » on the Accueil is read, not set: none of its links opens a setting
