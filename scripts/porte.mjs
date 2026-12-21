@@ -39,6 +39,7 @@ export function ciSteps(yaml, jobs = JOBS) {
   let inJobs = false;
   let inDefaults = false;
   let step = null; // the step being read: { line, text, dir, cmd, uses }
+  const declared = new Set(); // read jobs that have a « steps: » key
   const refuse = (n, text, why) => {
     throw new Error(`étape non comprise dans ci.yml, job ${job}, ligne ${n} : « ${text.trim()} » (${why}). La porte ne lit que « run: » sur une ligne, à la ligne « - » de l'étape ou sous elle.`);
   };
@@ -70,7 +71,11 @@ export function ciSteps(yaml, jobs = JOBS) {
     if (!job || !jobs.includes(job) || /^\s*(#.*)?$/.test(line)) continue;
     if (/^ {4}\S/.test(line)) {
       close();
+      // 21/12 review: « - run: » at the indentation of « steps: » is valid YAML the parser does not
+      // read; skipped, it emptied the job and the gate went green without its tests
+      if (/^ {4}- /.test(line)) refuse(n, line, 'étape au niveau de « steps: »');
       inDefaults = /^ {4}defaults:/.test(line);
+      if (/^ {4}steps:/.test(line)) declared.add(job);
       continue;
     }
     if (inDefaults) {
@@ -96,6 +101,8 @@ export function ciSteps(yaml, jobs = JOBS) {
     if (/^\s*(- )?run:/.test(line)) refuse(n, line, 'indentation inattendue');
   }
   close();
+  // a read job whose « steps: » gave nothing was not understood: never an empty job in silence
+  for (const j of declared) if (!steps.some((s) => s.job === j)) throw new Error(`job ${j} de ci.yml : « steps: » ne donne aucune étape lue par la porte.`);
   return steps;
 }
 

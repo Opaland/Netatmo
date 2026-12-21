@@ -19,8 +19,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
  * `X=1 git`) and take global options before the command (`-C dir`, `-c key=value`,
  * `--no-pager`, `--git-dir=…`); `git log --grep commit` stays a log.
  */
+// a value: quoted (« -C "my dir" », « -c 'user.name=A B' ») or one word
+const VALUE = String.raw`(?:"[^"]*"|'[^']*'|\S+)`;
+// 21/12 review: the long options that take their value after a space, and the flags -p / -P
+const GLOBAL = String.raw`(?:\s+-[Cc]\s+${VALUE}|\s+--(?:git-dir|work-tree|namespace|exec-path|super-prefix|config-env)\s+${VALUE}|\s+--[\w-]+(?:=${VALUE})?|\s+-[pP])`;
+const COMMIT = new RegExp(String.raw`(^|[;&|(]\s*|\s)(\S*\/)?git${GLOBAL}*\s+commit(\s|$)`);
+
 export function isCommit(cmd) {
-  return /(^|[;&|(]\s*|\s)(\S*\/)?git(\s+-[Cc]\s+\S+|\s+--[\w-]+(=\S+)?)*\s+commit(\s|$)/.test(String(cmd ?? ''));
+  return COMMIT.test(String(cmd ?? ''));
 }
 
 async function stdin() {
