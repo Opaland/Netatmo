@@ -178,13 +178,13 @@ def day_facts(store: Store, day: str) -> dict | None:
         return None
     weather = store.doc("weather").get("outdoor", {})
     tmin, tmax, tmean = weather[day]
-    kwh, expected = found["kwh"], found["expected"]
-    gap = kwh - expected
+    kwh = found["kwh"]
+    gap = unusual.shown_gap(found)  # #782: against the bounded expected, the one the text says
     facts: dict = {
         "jour": f"{WEEKDAYS[date.fromisoformat(day).weekday()]} {_long_day(day)} {day[:4]}",
         "chauffage": {
             "kwh": _r1(kwh),
-            "attendu_kwh": _r1(max(0.0, expected)),
+            "attendu_kwh": _r1(unusual.shown_expected(found)),
             "ecart_kwh": _r1(gap),
             "sens": "au-dessus de l'attendu" if gap > 0 else "en dessous de l'attendu",
             "ecart_en_fois_l_ecart_habituel": _r1(abs(found["z"])),

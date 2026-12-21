@@ -13,7 +13,7 @@ import { type Dataset, loadRoom30, loadRoomState } from '../data';
 import type { DatasetDoc } from '../loader';
 import { BEDROOMS_ID } from '../household';
 import { periodsFromR30, rangesOn, rangesText, toHours } from '../offpeak';
-import { NO_REFERENCE, TEMP, dayLong, dayShort, fmt1, fmtTemp, hourMin, hourRange, plural, signedPct, vsLabel } from '../glossary';
+import { NO_REFERENCE, TEMP, dayLong, dayShort, fmt1, fmtTemp, hourMin, hourRange, plural, rangeLabel, signedPct, vsLabel } from '../glossary';
 import { GOAL_CHOICES, goalOf, goalProgress, goalSentence, validGoals, withGoal } from '../goal';
 import { HOME_PERIODS, type HomeRange, homeRange, scopeTitle } from '../home';
 import { screenPeriod } from '../period-default';
@@ -379,7 +379,7 @@ export function renderPiece(view: HTMLElement, id: string) {
   view.innerHTML = html(parts.join(''));
 
   const tempEl = document.getElementById('piece-temp-chart');
-  if (tempEl) drawTemp(tempEl, room.name, m, setpoints, days, thr);
+  if (tempEl) drawTemp(tempEl, m, setpoints, days, thr);
   const consoEl = document.getElementById('room-detail');
   if (consoEl) drawConso(consoEl, room.id, mine, r);
   if (document.getElementById('piece-surface')) {
@@ -567,7 +567,7 @@ function tilesRow(
 }
 
 // ------------------------------------------------------------------ temperature chart
-function drawTemp(el: HTMLElement, name: string, m: ReturnType<typeof measured>, sp: Map<string, [number, number | null]> | undefined, days: string[], thr: number) {
+function drawTemp(el: HTMLElement, m: ReturnType<typeof measured>, sp: Map<string, [number, number | null]> | undefined, days: string[], thr: number) {
   const meas = days.map((d) => {
     const v = m.days.get(d);
     return v === null || v === undefined ? null : Math.round(v * 10) / 10;
@@ -576,10 +576,12 @@ function drawTemp(el: HTMLElement, name: string, m: ReturnType<typeof measured>,
   const cold = meas.map((v) => (v !== null && v < thr ? v : null));
   const n = cold.filter((v) => v !== null).length;
   const axis = tempAxis([...meas, ...req]);
-  el.setAttribute('aria-label', `${name}, ${days.length > 1 ? `du ${dayShort(days[0])} au ${dayShort(days[days.length - 1])}` : dayShort(days[0] ?? '')} : ${n ? `${plural(n, 'jour')} sous ${fmt1(thr)}\u00a0°C` : `aucun jour sous ${fmt1(thr)}\u00a0°C`}`);
   const labels = days.map((d) => dayShort(d));
+  // #782: the period with its year, by the rule of the periods (« du 1er nov. au 8 nov. 2026 »)
+  const period = days.length > 1 ? rangeLabel(days[0], days[days.length - 1]) : `le ${dayShort(days[0] ?? '', true)}`;
   lineChart(el, {
     labels,
+    period,
     series: [
       { name: `Mesurée (${sourceLabel(m.source)})`, color: cssVar('--series-measure'), data: meas },
       { name: 'Demandée (consigne)', color: cssVar('--series-reference'), data: req, dashed: true },
@@ -589,6 +591,8 @@ function drawTemp(el: HTMLElement, name: string, m: ReturnType<typeof measured>,
     scale: true,
     endLabels: false,
   });
+  // the cold days after the figures (the name of the chart, kept by `describe`, stays the card's)
+  el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${n ? `${plural(n, 'jour')} sous ${fmt1(thr)}\u00a0°C` : `Aucun jour sous ${fmt1(thr)}\u00a0°C`}.`);
   // points visible, requested temperature dashed, cold days marked, axis around the data (never 0)
   chartOf(el).setOption({
     legend: { show: false },

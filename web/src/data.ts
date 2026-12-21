@@ -9,6 +9,7 @@ import { type DevicesDoc, type StationHealth, type TempoCheck, fillTempo } from 
 import type { DayHours, Night, StationHourly } from './comfort';
 import { type Envelope, type KeyInfo, decryptEnvelope, deriveKey } from './crypto';
 import { migrateSealed, recordSealParams } from './sealed-notes';
+import { plugConfigured } from './plug-sources';
 import type { Room30, Room30Doc } from './room30';
 import { type RememberedKey, freshKey } from './session';
 import { askPersistence, writeMark } from './storage';
@@ -282,7 +283,8 @@ export async function load(source: Source, key: CryptoKey): Promise<Dataset> {
     optional<Station>(source, 'station', key),
     loadOffers(),
     loadTempo(),
-    optional<ShellyDoc>(source, 'shelly', key),
+    // #782: asked only when the collector says Shelly is configured; a home without it has no file (no 404)
+    plugConfigured(meta as Meta & { sources?: Record<string, unknown> }, 'shelly') ? optional<ShellyDoc>(source, 'shelly', key) : Promise.resolve(null),
     optional<DevicesDoc>(source, 'devices', key),
   ]);
   const tariffs: TariffMap = new Map();

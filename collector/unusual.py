@@ -107,6 +107,19 @@ def anomalies(heat: dict[str, float], weather: dict, exclude: set[str] | frozens
     return sorted(out, key=lambda a: a["day"], reverse=True)
 
 
+def shown_expected(a: dict) -> float:
+    """#782 (L1): the expected heating of an unusual day as the alert note and the screens say it, never
+    below 0 (a mild day can make the fit expect less than nothing)."""
+    return max(0.0, a["expected"])
+
+
+def shown_gap(a: dict) -> float:
+    """#782 (L1): the gap of an unusual day against the BOUNDED expected (« 4 kWh pour 0 attendu, +4 »,
+    never « +5,5 »). web/src/analysis.ts shownExpected / shownGap, held to the same cases
+    (`shown_gaps` of web/src/__fixtures__/unusual-days.json)."""
+    return a["kwh"] - shown_expected(a)
+
+
 def room_gaps(
     daily: dict[str, dict[str, float]],
     categories: dict[str, str],
