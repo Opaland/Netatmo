@@ -13,9 +13,14 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** True for a shell command that creates a commit (not `git commit-tree`, not a quoted mention). */
+/**
+ * True for a shell command that creates a commit (not `git commit-tree`, not a quoted mention).
+ * #841: git may be named by a path (`/usr/bin/git`), follow an environment (`env X=1 git`,
+ * `X=1 git`) and take global options before the command (`-C dir`, `-c key=value`,
+ * `--no-pager`, `--git-dir=…`); `git log --grep commit` stays a log.
+ */
 export function isCommit(cmd) {
-  return /(^|[;&|(]\s*|\s)git(\s+-C\s+\S+)?\s+commit(\s|$)/.test(String(cmd ?? ''));
+  return /(^|[;&|(]\s*|\s)(\S*\/)?git(\s+-[Cc]\s+\S+|\s+--[\w-]+(=\S+)?)*\s+commit(\s|$)/.test(String(cmd ?? ''));
 }
 
 async function stdin() {

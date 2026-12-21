@@ -14,11 +14,15 @@ const web = fileURLToPath(new URL('..', import.meta.url));
 /** What `npm run build` reads: a change in any of them makes dist/ stale. */
 export const SOURCES = ['src', 'public', 'index.html', 'composants.html', 'vite.config.ts', 'tsconfig.json', 'package.json'];
 
+/**
+ * The most recent change under a path. A folder counts with its own date (#841): deleting or
+ * renaming a source leaves no newer file behind, only a newer folder.
+ */
 function newest(path) {
   if (!existsSync(path)) return { at: 0, file: null };
   const s = statSync(path);
   if (!s.isDirectory()) return { at: s.mtimeMs, file: path };
-  let best = { at: 0, file: null };
+  let best = { at: s.mtimeMs, file: path };
   for (const name of readdirSync(path)) {
     const n = newest(join(path, name));
     if (n.at > best.at) best = n;

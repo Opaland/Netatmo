@@ -16,7 +16,7 @@ const fs = (await import(/* @vite-ignore */ fsName)) as {
 const osName = 'node:os';
 const { tmpdir } = (await import(/* @vite-ignore */ osName)) as { tmpdir: () => string };
 
-const { gateSteps } = await load<{ gateSteps: (yaml: string, quick?: boolean) => Step[] }>('../../scripts/porte.mjs');
+const { gateSteps, ciSteps } = await load<{ gateSteps: (yaml: string, quick?: boolean) => Step[]; ciSteps: (yaml: string, jobs?: string[]) => Step[] }>('../../scripts/porte.mjs');
 const { staleDist } = await load<{ staleDist: (dir: string) => string | null }>('../e2e/dist-a-jour.mjs');
 const { isCommit } = await load<{ isCommit: (cmd: string) => boolean }>('../../.claude/hooks/crochet.mjs');
 const ci = fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
@@ -36,6 +36,26 @@ describe('porte (#361)', () => {
     expect(steps.find((s) => s.cmd.startsWith('python -m collector fixtures'))?.dir).toBe('.');
     // build before the e2e
     expect(cmds.indexOf('npm run build')).toBeLessThan(cmds.indexOf('npm run e2e'));
+  });
+
+  it('lit une étape nommée (« - name: » puis « run: »), son dossier compris (#841)', () => {
+    const yaml = 'jobs:\n  web:\n    defaults:\n      run:\n        working-directory: web\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          persist-credentials: false\n      - run: npm test\n      - name: Lint\n        run: npm run lint # comment\n      - name: Fixtures\n        working-directory: .\n        run: python -m collector fixtures\n        env:\n          X: 1\n      - run: npm run build\n';
+    expect(gateSteps(yaml).map((s) => [s.dir, s.cmd])).toEqual([
+      ['web', 'npm test'],
+      ['web', 'npm run lint'],
+      ['.', 'python -m collector fixtures'],
+      ['web', 'npm run build'],
+    ]);
+  });
+
+  it('refuse, en la nommant, une étape dont la forme n’est pas comprise (#841)', () => {
+    const job = (steps: string) => `jobs:\n  web:\n    steps:\n      - run: npm test\n${steps}`;
+    // a multi-line run, a step with neither run nor uses, a run at an unexpected indentation
+    expect(() => gateSteps(job('      - name: Lint\n        run: |\n          npm run lint\n'))).toThrow(/job web.*ligne 6.*run: \|/);
+    expect(() => gateSteps(job('      - name: Rien\n        shell: bash\n'))).toThrow(/job web.*ligne 5.*Rien/);
+    expect(() => gateSteps(job('      - name: Lint\n          run: npm run lint\n'))).toThrow(/job web.*ligne 6/);
+    // a job the gate does not read is not judged
+    expect(() => ciSteps('jobs:\n  autre:\n    steps:\n      - name: x\n        run: |\n          y\n')).not.toThrow();
   });
 
   it('la porte rapide : lint, types et tests, rien qui construit', () => {
@@ -63,8 +83,37 @@ describe('porte (#361)', () => {
     }
   });
 
+  it('les e2e refusent un dist/ construit avant qu’un fichier source soit supprimé (#841)', () => {
+    const dir = fs.mkdtempSync(`${tmpdir()}/porte-`);
+    try {
+      fs.mkdirSync(`${dir}/src/views`, { recursive: true });
+      fs.mkdirSync(`${dir}/dist`, { recursive: true });
+      for (const f of ['src/a.ts', 'src/views/b.ts', 'dist/index.html']) fs.writeFileSync(`${dir}/${f}`, 'x');
+      const t = Date.now() / 1000;
+      for (const p of ['src/a.ts', 'src/views/b.ts', 'src/views', 'src']) fs.utimesSync(`${dir}/${p}`, t - 100, t - 100);
+      fs.utimesSync(`${dir}/dist/index.html`, t - 50, t - 50);
+      expect(staleDist(dir)).toBeNull();
+      fs.rmSync(`${dir}/src/views/b.ts`, { recursive: true, force: true }); // deleted after the build
+      expect(staleDist(dir)).toMatch(/plus ancien que \/src\/views : lancer `npm run build`/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('le crochet reconnaît un git commit, et seulement lui', () => {
     for (const c of ['git commit -m x', 'git add -A && git commit -F f', 'cd web; git commit', 'git -C /x commit --amend']) expect(isCommit(c), c).toBe(true);
-    for (const c of ['git status', 'git commit-tree abc', 'echo commit', 'git log --grep commit', '']) expect(isCommit(c), c).toBe(false);
+    // #841: global options, a path to git, an environment set before it
+    for (const c of [
+      'git -c user.name=x commit -m y',
+      'git -c a=b -C /x -c c=d commit',
+      'git --no-pager commit -m y',
+      'git --git-dir=/x/.git commit',
+      '/usr/bin/git commit -m y',
+      'cd web && /usr/local/bin/git -c x=1 commit',
+      'env X=1 git commit -m y',
+      'GIT_AUTHOR_NAME=x git commit',
+    ])
+      expect(isCommit(c), c).toBe(true);
+    for (const c of ['git status', 'git commit-tree abc', 'echo commit', 'git log --grep commit', 'git log --grep=commit', 'git -c x=1 log --grep commit', 'echo "git commit"', '']) expect(isCommit(c), c).toBe(false);
   });
 });
