@@ -54,6 +54,10 @@ describe('porte (#361)', () => {
     expect(() => gateSteps(job('      - name: Lint\n        run: |\n          npm run lint\n'))).toThrow(/job web.*ligne 6.*run: \|/);
     expect(() => gateSteps(job('      - name: Rien\n        shell: bash\n'))).toThrow(/job web.*ligne 5.*Rien/);
     expect(() => gateSteps(job('      - name: Lint\n          run: npm run lint\n'))).toThrow(/job web.*ligne 6/);
+    // 21/12 review: steps written at the indentation of « steps: » (valid YAML) emptied the job
+    const flat = 'jobs:\n  collector:\n    runs-on: x\n    steps:\n    - run: pytest -q\n    - run: ruff check .\n';
+    expect(() => ciSteps(flat)).toThrow(/job collector.*ligne 5.*niveau de « steps: »/);
+    expect(() => ciSteps('jobs:\n  web:\n    steps:\n      - uses: a/b@v1\n')).toThrow(/job web.*aucune étape/);
     // a job the gate does not read is not judged
     expect(() => ciSteps('jobs:\n  autre:\n    steps:\n      - name: x\n        run: |\n          y\n')).not.toThrow();
   });
@@ -112,6 +116,13 @@ describe('porte (#361)', () => {
       'cd web && /usr/local/bin/git -c x=1 commit',
       'env X=1 git commit -m y',
       'GIT_AUTHOR_NAME=x git commit',
+      // 21/12 review: a quoted value, a long option and its value after a space, -p / -P
+      'git -C "my dir" commit',
+      "git -c 'user.name=A B' commit",
+      'git --git-dir .git commit',
+      'git --work-tree /x commit -m y',
+      'git -p commit',
+      'git -P commit',
     ])
       expect(isCommit(c), c).toBe(true);
     for (const c of ['git status', 'git commit-tree abc', 'echo commit', 'git log --grep commit', 'git log --grep=commit', 'git -c x=1 log --grep commit', 'echo "git commit"', '']) expect(isCommit(c), c).toBe(false);
