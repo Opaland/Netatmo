@@ -97,10 +97,10 @@ const tip =
 const observed = new WeakSet<HTMLElement>();
 
 /** S-7.2: a sentence a screen reader can read instead of the canvas (wording in summary.ts, #295). */
-function describe(el: HTMLElement, labels: string[], series: Series[], unit = 'kWh') {
+function describe(el: HTMLElement, labels: string[], series: Series[], unit = 'kWh', period?: string) {
   const base = el.getAttribute('data-label') ?? el.getAttribute('aria-label') ?? 'Graphique';
   el.setAttribute('data-label', base);
-  el.setAttribute('aria-label', chartSentence(base, labels, summarize(labels, series, unit)));
+  el.setAttribute('aria-label', chartSentence(base, labels, summarize(labels, series, unit), period));
   settingsName(el);
 }
 
@@ -826,12 +826,14 @@ export function lineChart(
     /** Axis bounds when the question has its own range (« 50 – 100 % »). */
     min?: number;
     max?: number;
+    /** #782: the bounds said by the summary, written by `rangeLabel` (labels of days leave the year out). */
+    period?: string;
   },
 ) {
   const chart = instance(el);
   const unit = opts.unit ?? 'kWh';
   const shown = keepLastYear(opts.series, prefs);
-  describe(el, opts.labels, shown, unit);
+  describe(el, opts.labels, shown, unit, opts.period);
   // #20: day-by-day curves smoothed when asked (the summary above keeps the raw values)
   const smooth = smoothable(prefs, opts.labels.length);
   opts = { ...opts, series: smooth ? shown.map((s) => ({ ...s, name: `${s.name} (moyenne sur ${SMOOTH_DAYS} jours)`, data: movingAverage(s.data) })) : shown };
