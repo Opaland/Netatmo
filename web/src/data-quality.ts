@@ -915,7 +915,7 @@ export function yearVerdicts(r: QualityReport): YearVerdict[] {
 }
 
 /** #750: written once in freshness.ts (first screen), read here by État des données and by the pill. */
-export { monthStatus } from './freshness';
+export { monthNote, monthStatus } from './freshness';
 
 /** Level of a share of covered days: the thresholds of the year verdicts and of the bars. */
 export const coverLevel = (c: number | null): Level => (c === null || c >= 0.98 ? 'good' : c >= 0.9 ? 'fair' : 'poor');

@@ -16,7 +16,7 @@ import { framedHtml, isFramed } from './frame';
 import { prefetchForOffline, unavailable, updateNetStatus } from './offline';
 import { PAGES, currentSelection, dataStatus, keptFilterHtml } from './pages';
 import { type Route, allowed, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
-import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockNotice, markIdleLock } from './session';
+import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockMinutes, lockNotice, markIdleLock } from './session';
 import { isIos, keyLoss, lossMessage, readMark, writeMark } from './storage';
 import { type SwipeDir, onSwipe, step } from './swipe';
 import { HOME_PERIODS, type HomePeriod, historyPeriod, screenPeriod } from './period-default';
@@ -364,7 +364,7 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
 /** Changes of the shell: room selection, simple view, lock delay, pinned room, threshold. */
 function shellChange(t: Ctl): boolean {
   if (t.dataset.lockAfter !== undefined) {
-    setState({ lockAfter: Number(t.value) });
+    setState({ lockAfter: lockMinutes(Number(t.value)) });
     idle.configure(state.lockAfter);
     return true;
   }

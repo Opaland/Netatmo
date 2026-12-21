@@ -20,6 +20,7 @@ import {
   fineSource,
   gapPeriod,
   gapTreatment,
+  monthNote,
   monthStatus,
   qualityReport,
   seenParts,
@@ -101,7 +102,7 @@ export function mountEtat(el: HTMLElement | null) {
       ${tile({
         label: `Radiateurs en ${month}, au ${dayShort(i.last)}`,
         value: `${m.ok + m.estimated} / ${m.expected} jours`,
-        sub: esc(m.missing ? `${plural(m.missing, 'jour')} incomplet${m.missing > 1 ? 's' : ''}` : m.estimated ? `dont ${m.estimated} estimé${m.estimated > 1 ? 's' : ''}` : 'tous complets'),
+        sub: esc(monthNote(m)),
       })}
     </section>
     <section class="card" id="quality-sources" aria-labelledby="qs-title">
