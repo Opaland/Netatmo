@@ -178,11 +178,13 @@ try {
     await serveFixtureAsData(ctx, base, join(FIXTURES, 'sans-prise'));
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`sans-prise (données) : erreur JS ${e.message}`));
-    // A home without Shelly has no shelly.enc.json: the app asks for it as an optional document
-    // (data.ts `optional`), the browser logs the 404. Any other missing file is an error.
+    // #782: a home without Shelly has no shelly.enc.json and the app no longer asks for it
+    // (plug-sources.ts plugConfigured): no request, no 404, nothing in the console.
     const missing = [];
+    const asked = [];
+    page.on('request', (r) => /\/data\/shelly\.enc\.json$/.test(new URL(r.url()).pathname) && asked.push(r.url()));
     page.on('response', (r) => r.status() === 404 && missing.push(new URL(r.url()).pathname.replace(/^.*\/data\//, 'data/')));
-    page.on('console', (m) => m.type() === 'error' && !/status of 404/.test(m.text()) && errors.push(`sans-prise (données) : console ${m.text()}`));
+    page.on('console', (m) => m.type() === 'error' && errors.push(`sans-prise (données) : console ${m.text()}`));
     await openData(page, base, 'demo', 'etat');
     // #751: the line is in État des données only; its link leads to the Meross field of ⚙ Sources
     const lines = await etatLines(page);
@@ -230,7 +232,8 @@ try {
         .slice(0, 3),
     );
     check(!out.length, `sans-prise, ⚙ Sources à 360 px, texte 200 % : dépasse de l'écran : ${out.join(', ')}`);
-    check(missing.every((f) => f === 'data/shelly.enc.json'), `sans-prise (données) : fichiers absents ${missing.join(', ')}`);
+    check(!asked.length, `sans-prise (données) : shelly.enc.json demandé sans Shelly configuré (#782)`);
+    check(!missing.length, `sans-prise (données) : fichiers absents ${missing.join(', ')}`);
     await ctx.close();
   }
 } catch (err) {
