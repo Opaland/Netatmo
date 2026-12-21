@@ -30,7 +30,9 @@ cd web && npm ci && npm run dev     # puis « Essayer avec des données de démo
 
 **Une seule commande les enchaîne** : `node scripts/porte.mjs` (ou `npm run porte` dans `web/`) lance
 les étapes de `.github/workflows/ci.yml` dans leur ordre (hors WebKit) et s'arrête à la première rouge
-en la nommant ; `--rapide` (lint, types, tests) suffit avant un commit. Le détail :
+en la nommant ; une étape qu'elle ne sait pas lire (un `run: |` sur plusieurs lignes, par exemple) la
+fait échouer avant la première, nommée, plutôt que d'être sautée (#841). `--rapide` (lint, types,
+tests) suffit avant un commit. Le détail :
 
 | Où | Commande | Rôle |
 |---|---|---|
@@ -43,7 +45,8 @@ en la nommant ; `--rapide` (lint, types, tests) suffit avant un commit. Le déta
 
 `npm run e2e` lance `vite preview` sur le port 4179 ; s'il est pris, choisissez-en un autre :
 `E2E_PORT=4200 npm run e2e`. Les e2e refusent de démarrer sur un `dist/` plus ancien que les sources
-(`web/e2e/dist-a-jour.mjs`) : lancer `npm run build` d'abord.
+(`web/e2e/dist-a-jour.mjs`), ou à une source supprimée depuis le build (la date du dossier compte,
+#841) : lancer `npm run build` d'abord.
 
 Les **captures de référence** (`web/e2e/screenshots/`) sont celles d'un runner de la CI, rendues en
 DejaVu Sans. Le dossier des captures est écrit une fois, dans `web/e2e/captures.mjs` : sur un poste

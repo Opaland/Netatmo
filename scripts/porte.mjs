@@ -26,7 +26,11 @@ const QUICK = /^(ruff |pytest|npm test|npx tsc)/;
 /**
  * The `run:` steps of the given jobs of a GitHub workflow, with their folder (the job's
  * `defaults.run.working-directory`, or the step's own). A line parser that knows only what
- * ci.yml uses: one-line `run:`, `working-directory:` on the step or under `defaults: run:`.
+ * ci.yml uses: a one-line `run:`, on the step's first line (`- run: …`) or under it (`- name: …`
+ * then `run: …`, #841), `working-directory:` on the step or under `defaults: run:`. A step of a
+ * read job it does not understand (a multi-line `run: |`, neither `run` nor `uses`, a `run:` at
+ * another indentation) throws, naming it: the gate never drops a step of the CI in silence
+ * (AGENTS.md §5).
  */
 export function ciSteps(yaml, jobs = JOBS) {
   const steps = [];
@@ -34,27 +38,64 @@ export function ciSteps(yaml, jobs = JOBS) {
   let jobDir = '.';
   let inJobs = false;
   let inDefaults = false;
-  for (const line of yaml.split('\n')) {
-    if (/^\S/.test(line)) inJobs = /^jobs:\s*$/.test(line);
+  let step = null; // the step being read: { line, text, dir, cmd, uses }
+  const refuse = (n, text, why) => {
+    throw new Error(`étape non comprise dans ci.yml, job ${job}, ligne ${n} : « ${text.trim()} » (${why}). La porte ne lit que « run: » sur une ligne, à la ligne « - » de l'étape ou sous elle.`);
+  };
+  const close = () => {
+    if (step && step.cmd == null && !step.uses) refuse(step.line, step.text, 'ni run ni uses');
+    if (step?.cmd != null) steps.push({ job, dir: step.dir, cmd: step.cmd });
+    step = null;
+  };
+  const setRun = (n, line, value) => {
+    const cmd = value.replace(/(^|\s+)#.*$/, '').trim();
+    if (!cmd || /^[|>]/.test(cmd)) refuse(n, line, 'run sur plusieurs lignes');
+    step.cmd = cmd;
+  };
+  for (const [i, line] of yaml.split('\n').entries()) {
+    const n = i + 1;
+    if (/^\S/.test(line)) {
+      if (inJobs) close();
+      inJobs = /^jobs:\s*$/.test(line);
+    }
     if (!inJobs) continue;
     const j = /^ {2}([\w-]+):\s*$/.exec(line);
     if (j) {
+      close();
       job = j[1];
       jobDir = '.';
       inDefaults = false;
       continue;
     }
-    if (!job || !jobs.includes(job)) continue;
-    if (/^ {4}\S/.test(line)) inDefaults = /^ {4}defaults:/.test(line);
-    const wd = /^ {8}working-directory: (\S+)\s*$/.exec(line);
-    if (wd) {
-      if (inDefaults) jobDir = wd[1];
-      else if (steps.length && steps[steps.length - 1].job === job) steps[steps.length - 1].dir = wd[1]; // the step's own, after its run:
+    if (!job || !jobs.includes(job) || /^\s*(#.*)?$/.test(line)) continue;
+    if (/^ {4}\S/.test(line)) {
+      close();
+      inDefaults = /^ {4}defaults:/.test(line);
       continue;
     }
-    const run = /^ {6}- run: (.+?)\s*(?:#.*)?$/.exec(line);
-    if (run) steps.push({ job, dir: jobDir, cmd: run[1] });
+    if (inDefaults) {
+      const wd = /^ {8}working-directory: (\S+)\s*$/.exec(line);
+      if (wd) jobDir = wd[1];
+      continue;
+    }
+    const first = /^ {6}- ([\w-]+):\s*(.*)$/.exec(line);
+    if (first) {
+      close();
+      step = { line: n, text: line, dir: jobDir, cmd: null, uses: false };
+      if (first[1] === 'run') setRun(n, line, first[2]);
+      if (first[1] === 'uses') step.uses = true;
+      continue;
+    }
+    const key = step && /^ {8}([\w-]+):\s*(.*)$/.exec(line);
+    if (key) {
+      if (key[1] === 'run') setRun(n, line, key[2]);
+      else if (key[1] === 'uses') step.uses = true;
+      else if (key[1] === 'working-directory') step.dir = key[2].trim();
+      continue;
+    }
+    if (/^\s*(- )?run:/.test(line)) refuse(n, line, 'indentation inattendue');
   }
+  close();
   return steps;
 }
 
@@ -78,7 +119,13 @@ export function gateSteps(yaml, quick = false) {
 
 function main() {
   const quick = process.argv.includes('--rapide');
-  const steps = gateSteps(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'), quick);
+  let steps;
+  try {
+    steps = gateSteps(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8'), quick);
+  } catch (e) {
+    console.error(`\n✗ porte rouge avant la première étape : ${e.message}`);
+    process.exit(1);
+  }
   const t0 = Date.now();
   for (const [i, s] of steps.entries()) {
     console.log(`\n▶ porte ${i + 1}/${steps.length} [${s.job}] (${s.dir}) ${s.cmd}`);
