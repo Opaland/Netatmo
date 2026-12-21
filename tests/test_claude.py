@@ -438,9 +438,31 @@ def outside_the_harness(files: dict[str, str]) -> list[str]:
     return found
 
 
+def _dotted(node: ast.expr) -> str:
+    """`a.b.c` of a Name or an Attribute chain, else ""."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        head = _dotted(node.value)
+        return f"{head}.{node.attr}" if head else ""
+    return ""
+
+
+def _harness_aliases(tree: ast.Module) -> set[str]:
+    """#782: every name the harness module goes by in a file (`from . import claude as x`,
+    `from collector import claude as x`, `import collector.claude [as x]`), `claude` always."""
+    out = {"claude"}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and (n.module == "collector" or (n.module is None and n.level)):
+            out |= {a.asname or a.name for a in n.names if a.name == "claude"}
+        elif isinstance(n, ast.Import):
+            out |= {a.asname or a.name for a in n.names if a.name == "collector.claude"}
+    return out
+
+
 def undeclared_calls(files: dict[str, str]) -> list[str]:
-    """Calls to `claude.ask` (or `ask` imported from the harness) whose function is not a declared
-    function of the calling module."""
+    """Calls to `claude.ask` (the harness module under whatever name, or `ask` imported from it under
+    whatever name) whose function is not a declared function of the calling module."""
     _import_all()
     found = []
     for path, text in sorted(files.items()):
@@ -456,11 +478,12 @@ def undeclared_calls(files: dict[str, str]) -> list[str]:
             for a in n.names
             if a.name == "ask"
         }
+        modules = _harness_aliases(tree)
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
             f = node.func
-            is_ask = (isinstance(f, ast.Attribute) and f.attr == "ask" and getattr(f.value, "id", "") == "claude") or (
+            is_ask = (isinstance(f, ast.Attribute) and f.attr == "ask" and _dotted(f.value) in modules) or (
                 isinstance(f, ast.Name) and f.id in names
             )
             if not is_ask:
@@ -518,6 +541,19 @@ def test_the_structural_guard_sees_an_undeclared_function():
         "collector/insights.py:5 : fonction IA non déclarée"
     ]
     assert undeclared_calls({"collector/insights.py": "def ask(x):\n    pass\n\nask(1)\n"}) == []  # another `ask`
+    # #782: the harness module under another name
+    for imp, call in (
+        ("from . import claude as x", "x.ask"),
+        ("from collector import claude as ia", "ia.ask"),
+        ("import collector.claude as cl", "cl.ask"),
+        ("import collector.claude", "collector.claude.ask"),
+    ):
+        aliased = f"{imp}\nROGUE = 1\n\ndef run(s, f):\n    return {call}(ROGUE, s, f)\n"
+        assert undeclared_calls({"collector/insights.py": aliased}) == [
+            "collector/insights.py:5 : fonction IA non déclarée"
+        ], imp
+    other = "from . import storage as x\n\ndef run(s):\n    return x.ask(1)\n"
+    assert undeclared_calls({"collector/insights.py": other}) == []  # the `ask` of another module
     assert undeclared_calls({"collector/insights.py": good}) == []
     assert undeclared_calls({"collector/meross.py": good}) != []  # declared, but by another module
 
