@@ -7,7 +7,7 @@ import type { Dataset } from './data';
 import { bedroomIds, householdView, translateRooms } from './household';
 import { KVAS, sameContract, validContract, validPeriod } from './contract';
 import type { ContractPeriod } from './offers';
-import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES } from './session';
+import { DEFAULT_LOCK_MINUTES, lockMinutes } from './session';
 import { validGoals } from './goal';
 import { lsKey } from './scope';
 import { ROOM_ID as ID } from './room-id';
@@ -195,7 +195,7 @@ const READERS: { [K in keyof State]: Reader<State[K]> } = {
   simKva: (v) => (v === null || KVAS.includes(v as number) ? (v as number | null) : undefined),
   simple: bool,
   showTables: bool,
-  lockAfter: (v) => (LOCK_CHOICES.includes(v as (typeof LOCK_CHOICES)[number]) ? (v as number) : undefined), // #840: never « abc » or -5 minutes
+  lockAfter: lockMinutes, // #840, #841: never « abc », null or -5 minutes (the default instead)
   pinnedRoom: idOrNull,
   comfortThreshold: (v) => (COMFORT_THRESHOLDS.includes(v as number) ? (v as number) : undefined),
   roomModuleMap: (v) => {

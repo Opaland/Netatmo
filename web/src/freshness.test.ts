@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RENEW_WARNING_DAYS, freshness, toRenew } from './freshness';
+import { RENEW_WARNING_DAYS, freshness, monthNote, toRenew } from './freshness';
 import { type SourceStatus, expiryInfo } from './settings';
 import vector from './__fixtures__/renew-cases.json';
 
@@ -39,5 +39,18 @@ describe('the header pill (#750)', () => {
   it('the incomplete days of État des données (monthStatus), before the estimated ones', () => {
     expect(freshness({ last: '2026-11-08', now, demo: false, month: { estimated: 1, missing: 4 } })).toMatchObject({ level: 'warn', incomplete: 4, text: '4 jours incomplets ce mois-ci' });
     expect(freshness({ last: '2026-11-08', now, demo: false, month: { estimated: 0, missing: 1 } }).text).toBe('1 jour incomplet ce mois-ci');
+  });
+});
+
+// #841: « 26 / 28 jours » counts the estimated days: they are said even when days are missing.
+describe('the line of État des données under the days of the month (#841)', () => {
+  it('estimated and incomplete days, both said', () => {
+    expect(monthNote({ estimated: 6, missing: 2 })).toBe('dont 6 estimés · 2 jours incomplets');
+    expect(monthNote({ estimated: 1, missing: 1 })).toBe('dont 1 estimé · 1 jour incomplet');
+  });
+  it('one of them, or neither', () => {
+    expect(monthNote({ estimated: 0, missing: 4 })).toBe('4 jours incomplets');
+    expect(monthNote({ estimated: 3, missing: 0 })).toBe('dont 3 estimés');
+    expect(monthNote({ estimated: 0, missing: 0 })).toBe('tous complets');
   });
 });
