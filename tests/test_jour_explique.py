@@ -9,6 +9,7 @@ MAX_DAY_NOTES, the refusal, and the nightly step. No network: the fake client of
 from __future__ import annotations
 
 import json
+import os
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -131,6 +132,17 @@ def test_the_gap_is_said_against_the_bounded_expected(tmp_path, monkeypatch):
     assert heat["attendu_kwh"] == 0.0
     assert heat["ecart_kwh"] == 4.0
     assert heat["sens"] == "au-dessus de l'attendu"
+
+
+def test_a_local_max_day_notes_does_not_reach_the_tests(monkeypatch):
+    """#782: the shared fixture (tests/conftest.py `_fresh_ia_budget`) removes MAX_DAY_NOTES too, so a
+    value left in the shell cannot change the cap the tests of #720 see."""
+    from conftest import drop_ia_env
+
+    monkeypatch.setenv(daynote.ENV_MAX, "0")
+    drop_ia_env(monkeypatch)
+    assert daynote.ENV_MAX not in os.environ
+    assert daynote.max_day_notes() == daynote.MAX_DAY_NOTES
 
 
 def test_no_real_name_nor_id_in_the_facts(tmp_path):
