@@ -24,9 +24,11 @@ tabulaires de la direction B. Avant d'appliquer la refonte écran par écran, il
 - **Pour les refaire et mesurer le contraste** (depuis la racine du dépôt, après `npm ci` dans `web/`) :
   `FONTCONFIG_FILE=$PWD/web/e2e/polices-ci.conf node docs/design/maquettes/rendre-accueil-a.mjs`
   (`PW_CHROMIUM_PATH` choisit un Chromium, comme pour les e2e). Le script écrit les quatre captures,
-  mesure **chaque texte peint** contre la surface qui est sous lui et échoue sous 4,5:1, si la police
+  mesure **chaque texte peint** contre la surface qui est sous lui et échoue sous 4,5:1, sur tout texte
+  qu'il ne sait pas mesurer (posé sur une `background-image`, dégradé ou hachures, ou sous une
+  `opacity` inférieure à 1 : compté « non mesuré » et nommé, #860), si la police
   de titres ne s'est pas chargée, si la page défile en largeur ou si elle demande quoi que ce soit
-  hors du fichier. Mesure du 17/12/2026 : 91 textes par capture ; le plus bas est 5,07:1 en clair
+  hors du fichier. Mesure du 17/12/2026, refaite le 21/12/2026 : 91 textes par capture, aucun non mesuré ; le plus bas est 5,07:1 en clair
   (les pourcentages verts « −15 % », `--state-good` sur blanc) et 7,22:1 en sombre (« démo »,
   « Comparer les offres » sur le fond iris) ; aucune requête, aucun débordement.
 
