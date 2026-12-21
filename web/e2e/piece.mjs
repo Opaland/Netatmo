@@ -176,7 +176,7 @@ try {
     check(/Surface/.test(await page.locator('#piece-radiator').innerText()), `${name} : surface absente du radiateur`);
     check(/CO₂ la nuit/.test(text), `${name} : air (CO₂ des nuits) absent`);
     const axis = await page.locator('#piece-temp-chart').getAttribute('aria-label');
-    check(/jours? sous|aucun jour sous/.test(axis ?? ''), `${name} : résumé du graphique de température sans les jours froids (« ${axis} »)`);
+    check(/jours? sous|Aucun jour sous/.test(axis ?? ''), `${name} : résumé du graphique de température sans les jours froids (« ${axis} »)`);
     // #782 (reste de #746): the period of the summary says its year, by the rule of the periods
     // (glossary.ts rangeLabel), never « de 1er nov. à 8 nov. »
     check(/, (du \S+ \S+( \d{4})? au \S+ \S+ \d{4}|le \S+ \S+ \d{4})\./.test(axis ?? '') && !/\bde 1er\b/.test(axis ?? ''), `${name} : résumé du graphique de température sans l’année ou en « de 1er » (« ${axis} »)`);

@@ -592,7 +592,7 @@ function drawTemp(el: HTMLElement, m: ReturnType<typeof measured>, sp: Map<strin
     endLabels: false,
   });
   // the cold days after the figures (the name of the chart, kept by `describe`, stays the card's)
-  el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${n ? `${plural(n, 'jour')} sous ${fmt1(thr)}\u00a0°C` : `aucun jour sous ${fmt1(thr)}\u00a0°C`}.`);
+  el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${n ? `${plural(n, 'jour')} sous ${fmt1(thr)}\u00a0°C` : `Aucun jour sous ${fmt1(thr)}\u00a0°C`}.`);
   // points visible, requested temperature dashed, cold days marked, axis around the data (never 0)
   chartOf(el).setOption({
     legend: { show: false },
