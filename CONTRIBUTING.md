@@ -174,7 +174,7 @@ vérifie toujours après `ready(page)`. Tout nouveau chargement en arrière-plan
 Le **budget de taille** (`web/scripts/size-budget.mjs`, 281 kB gzip) compte le chunk d'entrée **et**
 tous les chunks que `index.html` précharge (`modulepreload`) ; il échoue au-delà de 80 % du budget
 (#227). ECharts est dans son propre chunk, chargé au premier graphique (`charts.ts` → `echarts-lib.ts`) :
-n'importez jamais `echarts` ailleurs. Un nouvel écran ou une nouvelle carte se charge à la demande
+n'importez jamais `echarts` ailleurs (`web/src/echarts-import.test.ts` échoue sinon ; un `import type`, effacé à la compilation, reste permis). Un nouvel écran ou une nouvelle carte se charge à la demande
 (`import()` différé), comme `views/linky.ts` ou `legal.ts`. Les vues de l'Historique, d'Usages et
 des outils (`views/analyse.ts`, `views/compare.ts`) passent par `views/lazy-views.ts` : chargées à la
 première page qui les montre, ou plus tôt quand le navigateur est inoccupé après le premier écran ; le

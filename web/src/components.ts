@@ -1,5 +1,6 @@
 // #310: shared components of the design system (docs/design/composants.md, demo: composants.html).
-// Each one is an HTML template: it returns a string where every value is escaped, to be placed
+// Each one is an HTML template: it returns a string where every value is escaped (#841: tested
+// field by field with a hostile name, components.test.ts), to be placed
 // in a view template that goes through `html` (trusted.ts, the only HTML sink). Styles in
 // style.css (« components » section), colours and sizes from styles/tokens.css only.
 import { escapeHtml as esc } from './charts';
@@ -279,7 +280,7 @@ export function alertHtml(kind: keyof typeof ICON, body: string, a: Attrs = {}, 
 }
 /**
  * #579: the one wording of a wait, « Chargement… » or « Chargement de la courbe de charge… ».
- * Written nowhere else (components.test.ts): a wait is said through `waiting()`, or inside a
+ * Written nowhere else (attente.test.ts): a wait is said through `waiting()`, or inside a
  * zone that is already announced (`aria-live`), the only places allowed to call this.
  */
 export const loadingText = (what = '') => `Chargement${what ? ` ${what}` : ''}…`;

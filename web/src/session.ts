@@ -19,6 +19,17 @@ const DAY_MS = 86_400_000;
 export const LOCK_CHOICES = [5, 15, 60, 0] as const;
 export const DEFAULT_LOCK_MINUTES = 15;
 
+/**
+ * #841: the delay actually applied, for any value read back (preference, menu, caller): one of
+ * LOCK_CHOICES, else the default. `null`, « abc » or -5 used to disable the lock without a word
+ * (only 0 says « désactivé » in the menu), and 1e12 minutes overflowed setTimeout (2^31-1 ms) into
+ * a loop of timers. The one rule of the delay: loadState (app.ts), the menu (main.ts), IdleLock
+ * and idleSince all go through it.
+ */
+export function lockMinutes(v: unknown): (typeof LOCK_CHOICES)[number] {
+  return (LOCK_CHOICES as readonly unknown[]).includes(v) ? (v as (typeof LOCK_CHOICES)[number]) : DEFAULT_LOCK_MINUTES;
+}
+
 export interface RememberedKey {
   key: CryptoKey;
   at: number; // ms since epoch, when "Rester connecté" was ticked
@@ -48,7 +59,8 @@ export function storedActivity(): number | null {
 /** True when the last interaction saved on this device is older than `minutes` (0 = never). */
 export function idleSince(minutes: number, now = Date.now()): boolean {
   const last = storedActivity();
-  return minutes > 0 && last !== null && now - last > minutes * 60_000;
+  const m = lockMinutes(minutes);
+  return m > 0 && last !== null && now - last > m * 60_000;
 }
 
 // #334: why the app locked by itself, shown once on the lock screen (no secret: the delay only).
@@ -111,7 +123,7 @@ export class IdleLock {
   };
 
   start(minutes: number) {
-    this.minutes = minutes;
+    this.minutes = lockMinutes(minutes);
     if (!this.running && this.target) {
       for (const e of EVENTS) this.target.addEventListener(e, this.onActivity, { passive: true, capture: true });
       this.target.addEventListener('visibilitychange', this.onVisibility);
@@ -123,7 +135,7 @@ export class IdleLock {
   /** Change the delay (menu); 0 disables the lock on this device. */
   configure(minutes: number) {
     if (this.running) this.start(minutes);
-    else this.minutes = minutes;
+    else this.minutes = lockMinutes(minutes);
   }
 
   stop() {

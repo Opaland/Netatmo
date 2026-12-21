@@ -34,7 +34,7 @@ import { HISTORY_PAGES, METER_PAGES, SETTINGS, TOOLS, parseRoute, routeKey } fro
 import { LOWER_KINDS, MAX_LOWER_MARKERS, MAX_LOWER_ROOMS, validLower } from './lower';
 import { MAX_GOAL, goalOf, validGoals } from './goal';
 import { ROOM_ID } from './room-id';
-import { lockNotice } from './session';
+import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES, lockMinutes, lockNotice } from './session';
 import { readShellyPrefs } from './shelly-prefs';
 import { MAX_ANSWERS, isCovered, parseAnswers, parseFires } from './stove-fires';
 import { addDays } from './aggregate';
@@ -591,6 +591,17 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
         assert(!/NaN|Infinity|undefined|null/.test(iaBudgetLine(s)), 'ligne');
       }
       notPolluted();
+    });
+  });
+
+  // #841: the inactivity delay, whoever reads it back (preference, menu, IdleLock, idleSince):
+  // one of the menu's, the value itself when it is one, the default otherwise (never « off »).
+  it('#841 délai de verrouillage : toujours un choix du menu, le défaut sinon', () => {
+    fuzz('lockMinutes', (r) => {
+      const v = r() < 0.3 ? pick(r, [...LOCK_CHOICES, 7, -5, 1e12, null, '15']) : anyValue(r);
+      const m = lockMinutes(v);
+      assert((LOCK_CHOICES as readonly unknown[]).includes(m), `délai ${String(m)}`);
+      assert(m === ((LOCK_CHOICES as readonly unknown[]).includes(v) ? v : DEFAULT_LOCK_MINUTES), `délai (${typeof v}) → ${m}`);
     });
   });
 
