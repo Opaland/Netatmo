@@ -553,6 +553,15 @@ export function anomalies(records: DayRecord[], weather: Weather, exclude: Set<s
   return out.sort((a, b) => (a.day < b.day ? 1 : -1));
 }
 
+/**
+ * #782 (L1): what the screens and the note of the day say of an unusual day. The fit can expect less
+ * than nothing on a mild day: the expected is shown at 0 at least, and the gap is taken against that
+ * same bounded figure (« 4 kWh pour 0 attendu, +4 », never « +5,5 »). collector/unusual.py
+ * `shown_expected` / `shown_gap`, held to the same cases (`shown_gaps` of unusual-days.json).
+ */
+export const shownExpected = (a: { expected: number }): number => Math.max(0, a.expected);
+export const shownGap = (a: { kwh: number; expected: number }): number => a.kwh - shownExpected(a);
+
 /** #725: a room's day against its own signature. */
 export interface RoomGap {
   room: string;

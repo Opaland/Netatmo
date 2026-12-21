@@ -317,7 +317,7 @@ def _unusual_days(store: Store, weather: dict, first: str, last: str) -> list[di
         {
             "jour": _long_day(a["day"]),
             "chauffage_kwh": round(a["kwh"], 1),
-            "attendu_kwh": round(max(0.0, a["expected"]), 1),
+            "attendu_kwh": round(unusual.shown_expected(a), 1),
             "temperature_exterieure": round(weather[a["day"]][2], 1),
         }
         for a in sorted(out, key=lambda a: a["day"])

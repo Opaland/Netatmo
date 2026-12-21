@@ -122,6 +122,17 @@ def test_the_facts_of_an_unusual_day(tmp_path):
     }
 
 
+def test_the_gap_is_said_against_the_bounded_expected(tmp_path, monkeypatch):
+    """#782 (L1): a fit that expects less than nothing on a mild day: « 4 kWh pour 0 attendu, +4 »,
+    never « +5,5 » (the gap against the raw −1.5)."""
+    store = home(tmp_path)
+    monkeypatch.setattr(daynote.unusual, "unusual_day", lambda _s, _d: {"kwh": 4.0, "expected": -1.5, "z": 3.2})
+    heat = daynote.day_facts(store, DAY)["chauffage"]
+    assert heat["attendu_kwh"] == 0.0
+    assert heat["ecart_kwh"] == 4.0
+    assert heat["sens"] == "au-dessus de l'attendu"
+
+
 def test_no_real_name_nor_id_in_the_facts(tmp_path):
     sent = json.dumps(daynote.day_facts(home(tmp_path), DAY), ensure_ascii=False)
     for real in NAMES:

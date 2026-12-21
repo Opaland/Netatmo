@@ -1,5 +1,5 @@
 {
- "_": "#725: one rule for the unusual days, the app (web/src/analysis.ts anomalies, web/src/checks.ts notJudged, web/src/away.ts homeAwayHours) and the collector (collector/unusual.py). Fictitious data. Each case: rooms of the meta, daily Wh per room, outdoor [min, max, mean], estimated room days, the gateway of devices.enc.json; expected: the days not judged, the unusual days (z = residual / sigma) and, #720, the rooms of some days against their own signature (`room_gaps`: roomGaps, collector/unusual.py room_gaps), numbers rounded to 1e-6. `active_room_days`: the days a heating room still reporting leaves a day without its value out (M2, ACTIVE_ROOM_DAYS of both sides). Rebuilt by hand only when the rule changes on purpose.",
+ "_": "#725: one rule for the unusual days, the app (web/src/analysis.ts anomalies, web/src/checks.ts notJudged, web/src/away.ts homeAwayHours) and the collector (collector/unusual.py). Fictitious data. Each case: rooms of the meta, daily Wh per room, outdoor [min, max, mean], estimated room days, the gateway of devices.enc.json; expected: the days not judged, the unusual days (z = residual / sigma) and, #720, the rooms of some days against their own signature (`room_gaps`: roomGaps, collector/unusual.py room_gaps), numbers rounded to 1e-6. `active_room_days`: the days a heating room still reporting leaves a day without its value out (M2, ACTIVE_ROOM_DAYS of both sides). Rebuilt by hand only when the rule changes on purpose. `shown_gaps` (#782, L1): what is said of an unusual day, the expected never below 0 and the gap against that bounded figure (web/src/analysis.ts shownExpected/shownGap, collector/unusual.py shown_expected/shown_gap).",
  "cases": [
   {
    "name": "deux saisons, pièces de chaque sorte, jours écartés",
@@ -1328,5 +1328,31 @@
    "2025-11-04": 24
   }
  },
- "active_room_days": 3
+ "active_room_days": 3,
+ "shown_gaps": [
+  {
+   "kwh": 4.0,
+   "expected": -1.5,
+   "shown_expected": 0.0,
+   "shown_gap": 4.0
+  },
+  {
+   "kwh": 8.0,
+   "expected": 3.0,
+   "shown_expected": 3.0,
+   "shown_gap": 5.0
+  },
+  {
+   "kwh": 2.0,
+   "expected": 10.0,
+   "shown_expected": 10.0,
+   "shown_gap": -8.0
+  },
+  {
+   "kwh": 3.5,
+   "expected": 0.0,
+   "shown_expected": 0.0,
+   "shown_gap": 3.5
+  }
+ ]
 }

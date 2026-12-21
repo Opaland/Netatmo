@@ -2,7 +2,7 @@
 // peak / off-peak split, Netatmo station and room temperatures.
 import { alertHtml, countedNote, statusLine, waiting } from '../components';
 import { type DayRecord, addDays, bucketLabel, minusYears, seasonOf } from '../aggregate';
-import { anomalies, dayProfile, daysAbove, roomGaps, weekHourGrid } from '../analysis';
+import { anomalies, dayProfile, daysAbove, roomGaps, shownExpected, shownGap, weekHourGrid } from '../analysis';
 import { type CiFit, MIN_DAYS, type SeasonSignatures, seasonSignatures, signatureDays } from '../indoorsig';
 import { datasetDoc, ds, rerender, setState, state } from '../app';
 import { calendarChart, gridHeatmap, lineChart, scatterChart, replaceHtml } from '../charts';
@@ -318,7 +318,7 @@ function focusDay(records: DayRecord[], all: ReturnType<typeof anomalies>, exclu
   return (
     alertHtml(
       'warn',
-      `<p><strong>${esc(longDate(day))}</strong> : ${esc(fmtKwh(a.kwh))} de chauffage pour ${esc(fmtKwh(Math.max(0, a.expected)))} attendus à cette température, soit ${esc(gap(a.kwh - a.expected))} ${up ? 'de plus' : 'de moins'}.</p>${who}`,
+      `<p><strong>${esc(longDate(day))}</strong> : ${esc(fmtKwh(a.kwh))} de chauffage pour ${esc(fmtKwh(shownExpected(a)))} attendus à cette température, soit ${esc(gap(shownGap(a)))} ${up ? 'de plus' : 'de moins'}.</p>${who}`,
       { id: 'unusual-focus' },
       'Le jour signalé',
     ) + dayLink(day, 'ce jour radiateur par radiateur, chauffe-eau et prises') + dayNoteFor(day, redraw) // #720: « Pourquoi ce jour-là ? », when the AI wrote it
@@ -354,8 +354,8 @@ function anomaliesCard(records: DayRecord[], day?: string) {
       list.map((a) => [
         `<a href="#historique-jours-${a.day}"${a.day === day ? ' aria-current="true"' : ''}>${esc(longDate(a.day))}</a>`, // #725: its detail (room, gap)
         fmtKwh(a.kwh),
-        fmtKwh(Math.max(0, a.expected)),
-        `<span class="delta ${a.z > 0 ? 'up' : 'down'}">${icon(a.z > 0 ? 'up' : 'down', 'inline')} ${a.z > 0 ? '+' : '−'}${fmtKwh(Math.abs(a.kwh - a.expected))}</span>${suspect(a) ? ' <span class="tag tag-warn" title="Très en dessous de l’attendu : donnée peut-être incomplète chez Intuis">à vérifier</span>' : ''}`,
+        fmtKwh(shownExpected(a)),
+        `<span class="delta ${a.z > 0 ? 'up' : 'down'}">${icon(a.z > 0 ? 'up' : 'down', 'inline')} ${a.z > 0 ? '+' : '−'}${fmtKwh(Math.abs(shownGap(a)))}</span>${suspect(a) ? ' <span class="tag tag-warn" title="Très en dessous de l’attendu : donnée peut-être incomplète chez Intuis">à vérifier</span>' : ''}`,
         ...(withExplain ? [esc(explanation(a.day, a.z < 0, withStates, cut))] : []),
       ]),
     )}${countedHtml(true)}</section>`;

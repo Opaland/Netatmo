@@ -2,6 +2,7 @@
 // screen keeps its budget (CONTRIBUTING.md § 2). Folded to one line (a <summary>): the Accueil holds in
 // three iPhone screens (#311, e2e/hauteurs-limites.mjs) with too little room for an open card.
 import type { DayRecord } from '../aggregate';
+import { shownExpected, shownGap } from '../analysis';
 import { ds } from '../app';
 import { comparison } from '../components';
 import { html } from '../trusted';
@@ -30,8 +31,8 @@ export function weekHtml(w: WeekSummary): string {
             .map(
               (a) =>
                 `<li><a class="link" href="#historique-jours-${a.day}">${esc(longDate(a.day))}</a> : ${esc(fmtKwh(a.kwh))} de chauffage pour ${esc(
-                  fmtKwh(Math.max(0, a.expected)),
-                )} attendus (${esc(gap(a.kwh - a.expected))})</li>`,
+                  fmtKwh(shownExpected(a)),
+                )} attendus (${esc(gap(shownGap(a)))})</li>`,
             )
             .join('')}</ul>`
         : '<p class="week-unusual-none">Aucun jour inhabituel.</p>';
