@@ -1,0 +1,8 @@
+# Optional: modules that only the tests of the collector need (#759), installed by ci.yml before `pytest`.
+# No workflow that handles a secret or data installs this file. Keep in sync with pyproject.toml (extra "dev").
+# Constrained by requirements-lock.txt so that both files install together with --require-hashes.
+# Regenerate with (Python 3.12, the version of the workflows):
+#   uv pip compile --python-version 3.12 --generate-hashes --output-file=requirements-test.txt requirements-test.in
+-c requirements-lock.txt
+pyyaml>=6
+jsonschema>=4

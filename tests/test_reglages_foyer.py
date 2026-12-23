@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from collector import __main__ as cli
 
@@ -51,7 +52,6 @@ def test_a_secret_alone_says_nothing_and_an_unset_setting_is_not_recorded(env, c
 
 
 def test_the_collection_reads_each_household_setting_from_a_secret():
-    yaml = pytest.importorskip("yaml")
     steps = yaml.safe_load((ROOT / ".github" / "workflows" / "collect.yml").read_text())["jobs"]["collect"]["steps"]
     collect = next(s for s in steps if s.get("name") == "Collecte")["env"]
     for name in (*cli.HOUSEHOLD_SETTINGS, "HOME_LOCATION_JSON"):

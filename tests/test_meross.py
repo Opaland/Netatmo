@@ -19,6 +19,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+import yaml
 
 from collector import meross, redact
 from collector.audit import SERIES_LABEL, SERIES_UNIT, Audit
@@ -450,7 +451,6 @@ def test_the_quality_report_counts_the_meross_days(tmp_path):
 
 # ---------------------------------------------------------------- the dependency and the workflows
 def test_the_collection_installs_the_meross_lock_without_secret_and_gives_the_secrets_to_one_step():
-    yaml = pytest.importorskip("yaml")
     wf = yaml.safe_load((ROOT / ".github" / "workflows" / "collect.yml").read_text())
     steps = wf["jobs"]["collect"]["steps"]
     installs = [i for i, s in enumerate(steps) if "pip install" in str(s.get("run", ""))]
