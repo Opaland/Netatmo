@@ -25,8 +25,7 @@ def _skips_for_a_module(source: str) -> list[int]:
             if any(_name(n) in ("ImportError", "ModuleNotFoundError") for n in ast.walk(node.type)):
                 found += [n.lineno for n in ast.walk(node) if isinstance(n, ast.Call) and _name(n.func) == "skip"]
         elif isinstance(node, ast.Call) and _name(node.func) in ("skip", "skipif"):
-            if any(_name(n) == "find_spec" for n in ast.walk(node)):
-                found.append(node.lineno)
+            found += [node.lineno for n in ast.walk(node) if _name(n) == "find_spec"]
     return found
 
 
@@ -69,6 +68,7 @@ def test_the_ci_installs_the_test_lock_with_its_hashes_and_dev_names_the_same_mo
     locked = ci.index("pip install --require-hashes -r requirements-test.txt")
     assert locked < ci.index('pip install -e ".[dev]"') < ci.index("run: pytest -q")
     asked = (ROOT / "requirements-test.in").read_text(encoding="utf-8").splitlines()
-    dev = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]["dev"]
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    dev = project["optional-dependencies"]["dev"]
     wanted = [line for line in asked if line and not line.startswith(("#", "-"))]
     assert wanted and set(wanted) <= set(dev)
