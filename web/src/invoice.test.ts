@@ -84,6 +84,19 @@ describe('reconcile', () => {
     expect(r.gap).toBeCloseTo(0);
   });
 
+  it('prices the days without a price at the average, and says the subscription days (#841)', () => {
+    const late = (d: string) => (d >= '2025-03-16' ? row : null); // the contract starts mid-invoice
+    const r = reconcile(inv({ amount: energy + 16, kwh: 620 }), { ...data, priceAt: late });
+    expect(r.appTotal).toBeCloseTo(energy + 16); // 620 kWh, and 16 days of subscription
+    expect(r.gap).toBeCloseTo(0);
+    expect(r.otherCost).toBeCloseTo(186 * 0.23);
+    expect(r.lines.find((l) => l.kind === 'unpriced')!.text).toMatch(/^15 jours sans prix connu .*300 kWh .*69,00 €/);
+    expect(r.lines.find((l) => l.kind === 'subscription')!.text).toMatch(/16,00 € pour 16 jours sur 31/);
+    const whole = reconcile(inv({ amount: energy + sub }), data);
+    expect(whole.lines.some((l) => l.kind === 'unpriced')).toBe(false);
+    expect(whole.lines.find((l) => l.kind === 'subscription')!.text).toContain('pour 31 jours.');
+  });
+
   it('fills missing meter days with the average of the others', () => {
     const linky = new Map(data.linky);
     linky.delete('2025-03-10');
