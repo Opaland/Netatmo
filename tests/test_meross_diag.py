@@ -420,3 +420,12 @@ def test_the_workflow_gives_the_meross_secrets_to_one_step_of_a_job_of_its_own()
     installs = [i for i, s in enumerate(steps) if "pip install" in str(s.get("run", ""))]
     secret = [i for i, s in enumerate(steps) if s.get("env")]
     assert installs and secret and max(installs) < min(secret)
+
+
+def test_no_workflow_says_the_collection_does_without_meross_iot():
+    """#841: written before #701, the comments kept saying so while collect.yml installs it in the job
+    that holds every secret."""
+    workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    assert "requirements-meross.txt" in (workflows / "collect.yml").read_text(encoding="utf-8")
+    stale = [p.name for p in workflows.glob("*.yml") if "collection never" in p.read_text(encoding="utf-8")]
+    assert stale == []

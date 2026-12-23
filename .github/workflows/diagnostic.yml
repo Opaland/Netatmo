@@ -90,8 +90,10 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # #700: a job of its own, on a fresh runner: the optional library of the Meross diagnostic (D107
-  # open) never shares a machine with the Intuis secrets or DATA_PASSPHRASE.
+  # #700: a job of its own, on a fresh runner: here the optional library of the Meross diagnostic never
+  # shares a machine with the Intuis secrets or DATA_PASSPHRASE. That holds for this diagnostic only:
+  # since #701 (D107 a) the nightly collection installs and imports it too, in the job that has every
+  # secret (collect.yml), for the Meross source.
   meross:
     if: ${{ inputs.meross }}
     runs-on: ubuntu-latest
@@ -103,7 +105,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      # #265: locked with hashes, in a step without any secret. The collection never installs it.
+      # #265: locked with hashes, in a step without any secret.
       - run: pip install --require-hashes -r requirements-lock.txt -r requirements-meross.txt
       # The only step that holds the Meross secrets: one login, one logout, counts and codes in the
       # log. No data/, no DATA_PASSPHRASE. MEROSS_API_BASE (optional repository variable): another region.
