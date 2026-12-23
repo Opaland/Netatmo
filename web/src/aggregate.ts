@@ -331,6 +331,12 @@ export const MIN_DJU_SPAN = 50;
  */
 export const ratioChange = (after: number | null, before: number | null): number | null => (after === null || before === null ? null : pctChange(after, before));
 
+/** The records of the days that HAVE an outdoor temperature: what a heating per degree day may
+ * divide (#841; the collector's `heat_on_weather`). A day without one counts no degree day, so its
+ * heating would inflate the ratio. */
+export const onWeather = <T extends { day: string }>(records: T[], weather: { has(day: string): boolean }): T[] =>
+  records.filter((r) => weather.has(r.day));
+
 /**
  * #638: « à climat égal » — the change of heating kWh per degree day between two spans, in %. The
  * one rule of every screen that writes it (Année par année, rapport annuel and anonymised, the
