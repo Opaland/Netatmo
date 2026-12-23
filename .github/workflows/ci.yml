@@ -21,6 +21,8 @@ jobs:
       # S-1.16 #265: the lock used by the collection workflows must install with its hashes;
       # the tests then run against those exact versions (plus the dev tools).
       - run: pip install --require-hashes -r requirements-lock.txt
+      # #759: the modules only the tests need, in a lock of their own: no collection installs them
+      - run: pip install --require-hashes -r requirements-test.txt
       - run: pip install -e ".[dev]"
       - run: ruff check . && ruff format --check .
       - run: pytest -q

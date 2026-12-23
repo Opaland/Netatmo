@@ -157,6 +157,12 @@ tableau est tenu d'accord avec les workflows et `package.json` par `web/src/cont
 | `e2e:clavier` | le parcours au clavier seul (anneau de focus, élément peint), à 100 % et à 200 % ; lancé par `e2e:sweep` | `e2e`, `e2e-webkit` | `e2e-complet.yml` | build, fixtures |
 | `e2e:en-ligne` | le site publié, dans la démo : `build.json` au commit attendu, puis chaque fichier publié que la page charge (précache de `sw.js`, `demo/*`, tarifs, icônes ; jamais `data/`) en 200 dans les 5 min (#648 : une attente avant de vérifier, pas un nouvel essai ; au-delà, chaque fichier non servi est nommé avec son statut), manifeste, `sw.js`, aucune erreur ni fichier en 4xx ; lancé par `deploy.yml` (job `site-en-ligne`, `SITE_URL`, `EXPECTED_COMMIT`) après chaque publication | — | `deploy.yml` | un site publié |
 
+Un test du collecteur n'est jamais ignoré faute de module (#759) : le module s'importe en tête du
+fichier, sans `pytest.importorskip` (`tests/test_dependances_de_test.py` le refuse). S'il ne sert qu'aux
+tests, il s'ajoute à `requirements-test.in` et à l'extra `dev` de `pyproject.toml`, puis le verrou
+`requirements-test.txt` se régénère (commande en tête du `.in`) ; `ci.yml` l'installe avec ses
+empreintes, aucune collecte ne l'installe. Un clone déjà installé relance `pip install -e ".[dev]"`.
+
 « Fixtures » : `python -m collector fixtures -o web/dist/demo-fixtures` (depuis la racine, après le
 build).
 

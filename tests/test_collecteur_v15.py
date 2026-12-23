@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+import yaml
 
 import collector.api as api
 from collector.api import ApiError, IntuisClient
@@ -338,7 +339,6 @@ def test_partial_statistics_day_never_replaces_a_complete_one(tmp_path):
 
 
 def test_collect_workflow_commits_the_token_even_after_a_failure():
-    yaml = pytest.importorskip("yaml")
     steps = yaml.safe_load((ROOT / ".github" / "workflows" / "collect.yml").read_text())["jobs"]["collect"]["steps"]
     runs = {s.get("name"): s for s in steps}
     assert "scripts/commit-data.sh" in runs["Commit des données chiffrées"]["run"]

@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from collector.compare import CompareError, compare_dirs
 from collector.storage import Store
@@ -261,7 +262,6 @@ def _text(name: str) -> str:
 def test_every_workflow_that_reads_the_data_opens_the_chosen_branch():
     """A workflow that decrypts or serves data/ goes through scripts/donnees.sh ouvrir, with
     DATA_BRANCH from the repository variable, before any step that reads it."""
-    yaml = pytest.importorskip("yaml")
     readers = set()
     for wf in WORKFLOWS.glob("*.yml"):
         text = wf.read_text()
@@ -305,7 +305,6 @@ def test_every_writer_commits_from_the_opened_checkout_to_the_chosen_branch():
 
 
 def test_the_move_workflow_is_manual_compares_totals_and_waits_for_every_writer():
-    yaml = pytest.importorskip("yaml")
     wf = yaml.safe_load(_text("branche-donnees.yml"))
     assert list(wf[True]) == ["workflow_dispatch"]  # `on:` reads as True in YAML 1.1
     job = wf["jobs"]["copie"]
