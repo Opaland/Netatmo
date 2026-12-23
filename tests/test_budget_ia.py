@@ -223,9 +223,8 @@ def test_an_abnormal_cost_trips_the_breaker(tmp_path):
     assert "breaker" not in LEDGER.state
     new_run(clock, LEDGER.state)
     big = FauxClaude([reponse("### Bien\n999 kWh.", input_tokens=1000, output_tokens=50_000)])
-    with pytest.raises(IABlocked) as err:  # the first request is made; its rewrite is not
-        ask(store, big)
-    assert err.value.guard == "cout-anormal" and len(big.created) == 1
+    ask(store, big)  # the first request is made and its text kept (#841); its rewrite is not
+    assert len(big.created) == 1 and "cout-anormal" in LEDGER.blocks()
     clock.add(days=1)
     new_run(clock, LEDGER.state)
     with pytest.raises(IABlocked, match="disjoncteur"):
