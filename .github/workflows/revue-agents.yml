@@ -43,8 +43,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # #729: at most IA_MAX_REVUES_MOIS runs a month (D112 proposed: 6), counted with the Actions API and
-  # the job's token (read-only, no secret). The run under way is counted; the API unreadable = refused.
+  # #729: at most IA_MAX_REVUES_MOIS reviews a month (D112 proposed: 6), counted with the Actions API
+  # and the job's token (read-only, no secret). #782: what counts is a start of the agent (step « Agent
+  # de revue », every attempt), not a run refused before it (bad input, no key); this one is counted
+  # ahead. Anything unreadable = refused.
   quota:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -59,10 +61,19 @@ jobs:
           max="${MAX_REVUES:-6}"
           [[ "$max" =~ ^[0-9]+$ ]] || max=6
           since=$(date -u +%Y-%m-01)
-          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/revue-agents.yml/runs?created=%3E%3D$since&per_page=1" --jq .total_count) \
-            || { echo "::error::Nombre de revues du mois illisible : revue refusée (#729)."; exit 1; }
-          [[ "$n" =~ ^[0-9]+$ ]] || { echo "::error::Nombre de revues du mois illisible : revue refusée (#729)."; exit 1; }
-          echo "$n revue(s) lancée(s) ce mois-ci, celle-ci comprise ; plafond : $max (variable IA_MAX_REVUES_MOIS)."
+          unreadable() { echo "::error::Nombre de revues du mois illisible : revue refusée (#729)."; exit 1; }
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/revue-agents.yml/runs?created=%3E%3D$since&per_page=100" --jq '.workflow_runs[].id') || unreadable
+          # the run under way is in its own list: an answer without it is not the list
+          grep -qx "$GITHUB_RUN_ID" <<<"$ids" || unreadable
+          n=1
+          for id in $ids; do
+            [[ "$id" =~ ^[0-9]+$ ]] || unreadable
+            started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=all&per_page=100" \
+              --jq '[.jobs[].steps[]? | select(.name == "Agent de revue" and .conclusion != "skipped")] | length') || unreadable
+            [[ "$started" =~ ^[0-9]+$ ]] || unreadable
+            n=$((n + started))
+          done
+          echo "$n revue(s) de l'agent ce mois-ci, celle-ci comprise ; plafond : $max (variable IA_MAX_REVUES_MOIS)."
           if [ "$n" -gt "$max" ]; then
             echo "::error::Plafond de $max revues par mois atteint : revue refusée (#729). Relever la variable IA_MAX_REVUES_MOIS, ou attendre le mois suivant."
             exit 1

@@ -419,7 +419,7 @@ collecte. Tant que l'IA est bloquée, une issue **« 🛑 IA bloquée : budget o
 a coupé, depuis quand et comment réarmer, sans aucun montant ; elle se ferme seule quand l'IA repart.
 État des données → État des sources montre la dépense estimée du mois face au plafond, les appels du
 jour et l'état du disjoncteur. La revue par agents (`revue-agents.yml`) refuse de partir au-delà de
-6 runs dans le mois (variable `IA_MAX_REVUES_MOIS`), compte lu dans l'API Actions sans secret ; deux
+6 démarrages de l’agent dans le mois (variable `IA_MAX_REVUES_MOIS` ; un lancement refusé avant lui ne compte pas), compte lu dans l'API Actions sans secret ; deux
 collectes, ou deux revues, ne tournent jamais en même temps (`concurrency`).
 
 Une fois par mois, l'application calcule elle-même tous les chiffres du mois écoulé, et Claude
