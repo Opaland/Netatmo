@@ -36,6 +36,9 @@ export function staleDist(dir = web) {
   if (!existsSync(built)) return 'web/dist/ est absent : lancer `npm run build` (dans web/) avant les e2e.';
   const at = statSync(built).mtimeMs;
   for (const src of SOURCES) {
+    // a top-level source deleted after the build leaves no newer file or folder to see (#865 L4):
+    // web/ itself cannot be dated (vite and the tools write beside the sources)
+    if (!existsSync(join(dir, src))) return `web/${src} est absent alors que web/dist/ est construit : le rétablir, ou le retirer de SOURCES (e2e/dist-a-jour.mjs), puis \`npm run build\`.`;
     const n = newest(join(dir, src));
     if (n.at > at) return `web/dist/ est plus ancien que ${n.file.slice(dir.length)} : lancer \`npm run build\` (dans web/) avant les e2e.`;
   }

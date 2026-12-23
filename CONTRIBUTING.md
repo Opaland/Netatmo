@@ -46,7 +46,7 @@ tests) suffit avant un commit. Le détail :
 `npm run e2e` lance `vite preview` sur le port 4179 ; s'il est pris, choisissez-en un autre :
 `E2E_PORT=4200 npm run e2e`. Les e2e refusent de démarrer sur un `dist/` plus ancien que les sources
 (`web/e2e/dist-a-jour.mjs`), ou à une source supprimée depuis le build (la date du dossier compte,
-#841) : lancer `npm run build` d'abord.
+#841 ; une source de premier niveau absente est refusée aussi, #865) : lancer `npm run build` d'abord.
 
 Les **captures de référence** (`web/e2e/screenshots/`) sont celles d'un runner de la CI, rendues en
 DejaVu Sans. Le dossier des captures est écrit une fois, dans `web/e2e/captures.mjs` : sur un poste
