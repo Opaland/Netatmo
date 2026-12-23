@@ -86,7 +86,7 @@ describe('porte (#361)', () => {
       fs.writeFileSync(`${dir}/dist/index.html`, 'x');
       const t = Date.now() / 1000;
       fs.utimesSync(`${dir}/dist/index.html`, t - 100, t - 100);
-      fs.utimesSync(`${dir}/src/a.ts`, t, t);
+      fs.utimesSync(`${dir}/src/a.ts`, t + 5, t + 5); // clearly newer than the folders just created: no tie on the clock
       expect(staleDist(dir)).toMatch(/plus ancien que \/src\/a\.ts : lancer `npm run build`/);
       fs.utimesSync(`${dir}/dist/index.html`, t + 10, t + 10);
       expect(staleDist(dir)).toBeNull();
