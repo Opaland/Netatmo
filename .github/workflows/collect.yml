@@ -239,11 +239,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RENEW_FILE: ${{ runner.temp }}/renew.txt
+          APP_URL: ${{ vars.APP_URL }}
         run: |
           title="🔑 Jeton à renouveler"
-          # #750: the page of the app where the secret is typed (the Pages address of this repository)
+          # #750: the page of the app where the secret is typed (APP_URL when the app is not on Pages, #782)
           owner="${GITHUB_REPOSITORY%%/*}"
-          page="https://${owner,,}.github.io/${GITHUB_REPOSITORY#*/}/#parametres-sources"
+          site="${APP_URL:-https://${owner,,}.github.io/${GITHUB_REPOSITORY#*/}}"
+          page="${site%/}/#parametres-sources"
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ -s "$RENEW_FILE" ]; then
             body="$(cat "$RENEW_FILE")"
