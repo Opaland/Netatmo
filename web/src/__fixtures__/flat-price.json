@@ -1,0 +1,8 @@
+{
+ "_": "#841: the price of a kWh drawn evenly around the clock (D124), the app's flatPrice (web/src/pricing.ts) and the collector's _flat (collector/appliances.py): 16 h at the peak price, 8 h off-peak. Read by tests/test_electromenager.py and web/src/pricing.test.ts (AGENTS.md §5). Fictitious prices.",
+ "cases": [
+  { "name": "heures pleines et creuses", "hc": 0.2, "hp": 0.27, "expected": 0.2466666667 },
+  { "name": "un seul prix", "hc": 0.25, "hp": 0.25, "expected": 0.25 },
+  { "name": "heures creuses gratuites", "hc": 0, "hp": 0.3, "expected": 0.2 }
+ ]
+}

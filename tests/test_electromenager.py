@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -91,6 +92,16 @@ def home(tmp_path, *, fridge_recent=1200.0, fridge_ref=1000.0, t_recent=6.0, t_r
 def flat(day: str) -> tuple[float, float]:
     _fixed, hc, hp = _price_at(CONTRACT, day)
     return (16 * hp + 8 * hc) / 24, hc
+
+
+FLAT = json.loads(
+    (Path(__file__).resolve().parents[1] / "web/src/__fixtures__/flat-price.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("case", FLAT["cases"], ids=lambda c: c["name"])
+def test_the_flat_price_is_the_app_s_rule(case):
+    assert appliances._flat((99.0, case["hc"], case["hp"])) == pytest.approx(case["expected"], abs=1e-9)
 
 
 # ------------------------------------------------------------------ the type, read on the name
