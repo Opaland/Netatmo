@@ -63,6 +63,30 @@ describe('#702 plugsFrom, Shelly and Meross', () => {
   });
 });
 
+describe('v3.1 review: a Meross plug in « Autres usages en détail » counts its measured days only (#702 criterion 3)', () => {
+  const days = Array.from({ length: 21 }, (_, i) => `2025-01-${String(i + 1).padStart(2, '0')}`);
+  const run = (brand: 'shelly' | 'meross', measured: string[], wh = 2600) => {
+    const doc = { plugs: { m0: { name: 'Sèche-linge' } }, daily: { m0: Object.fromEntries(measured.map((d) => [d, wh])) } };
+    const { plugs } = plugsFrom({ [brand]: doc }, { names: {}, roles: {} });
+    return breakdown({ days, linky: new Map(days.map((d) => [d, 10])), heating: new Map(), water: new Map(), plugs, declared: [], talonWatts: 100 }).parts.find((p) => p.name === 'Sèche-linge')!;
+  };
+  it('a day without reading is not estimated: the same kWh as « Électroménager », not the mean times the period', () => {
+    const p = run('meross', ['2025-01-04', '2025-01-11', '2025-01-18']);
+    expect(p.kwh).toBeCloseTo(7.8);
+    expect(p.watts).toBeCloseTo(7800 / (21 * 24));
+    expect(p.measuredDays).toBe(3);
+  });
+  it('a permanent one keeps its running power (what the night base load is compared with)', () => {
+    const p = run('meross', days.slice(0, 10), 1200);
+    expect(p.permanent).toBe(true);
+    expect(p.kwh).toBeCloseTo(12);
+    expect(p.watts).toBeCloseTo(50);
+  });
+  it('a Shelly plug keeps the rule it had (missing days at its mean)', () => {
+    expect(run('shelly', ['2025-01-04', '2025-01-11', '2025-01-18']).kwh).toBeCloseTo(2.6 * 21);
+  });
+});
+
 describe('#702 appliances (« Électroménager »)', () => {
   const { plugs } = plugsFrom({ meross: MEROSS }, { names: {}, roles: {} });
   it('sums the days measured only; a missing day is absent, never 0, and the total is « incomplet »', () => {

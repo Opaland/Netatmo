@@ -206,6 +206,16 @@ try {
   await page.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
   await goto(page, 'usages-electromenager');
   check((await page.locator('#appl-note').count()) === 1, `${NOTE_FIXTURE} : carte « Électroménager commenté » absente`);
+  // v3.1 review: « Autres usages en détail » gives a Meross plug the same kWh as this page, its
+  // days without reading not estimated, and says « incomplet » (#702 criterion 3)
+  const usage = await text('#appl-card');
+  const here = usage.match(/Lave-linge\nmesuré [^\n]*\n([\d,]+)\skWh/)?.[1];
+  await goto(page, 'usages-autres');
+  const others = await text('#bd-parts');
+  const there = others.match(/Lave-linge\n[^\n]*incomplet\n([\d,]+)\skWh/)?.[1];
+  const n = (t) => Math.round(Number(t?.replace(',', '.'))); // the card rounds to the kWh
+  check(!!here && !!there && n(here) === n(there), `${NOTE_FIXTURE} : lave-linge ${here} kWh dans « Électroménager », ${there} kWh (incomplet) dans « Autres usages » (${others.slice(0, 300)})`);
+  await goto(page, 'usages-electromenager');
   // what is painted, not what is in the DOM (A28): each part scrolled into view, the element at the
   // centre of its first line box inside the window is the part itself (or inside it)
   const painted = async (css) => {

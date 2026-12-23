@@ -124,8 +124,16 @@ export function breakdown(opts: {
   for (const p of opts.plugs) {
     const vals = opts.days.filter((d) => p.daily.has(d)).map((d) => p.daily.get(d)!);
     if (!vals.length) continue;
-    const kwh = (vals.reduce((s, v) => s + v, 0) / vals.length) * n; // missing days at the plug's mean
-    parts.push({ name: p.name, kind: 'plug', kwh, watts: (kwh * 1000) / hours, permanent: steady(vals), measuredDays: vals.length, ...(p.brand ? { brand: p.brand } : {}) });
+    const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
+    // A Meross day without reading is never estimated (#702 criterion 3, A22: the same kWh as
+    // « Électroménager »; an idle cycle appliance has such days, collector/meross.py drops 0 Wh).
+    // A Shelly plug measured for part of the period counts its mean on the other days.
+    const meross = p.brand === 'meross';
+    const kwh = meross ? mean * vals.length : mean * n;
+    const permanent = steady(vals);
+    // average power; a permanent Meross keeps its running one, compared with the night base load
+    const watts = meross && permanent ? (mean * 1000) / 24 : (kwh * 1000) / hours;
+    parts.push({ name: p.name, kind: 'plug', kwh, watts, permanent, measuredDays: vals.length, ...(p.brand ? { brand: p.brand } : {}) });
   }
   for (const d of opts.declared) {
     const h = Math.min(24, Math.max(0, d.hours));
