@@ -1,5 +1,5 @@
 """#782 L2: one rule for the address of the app in the public issues — the optional variable APP_URL,
-else the Pages address of the repository. Read as text: these tests run without PyYAML."""
+else the Pages address of the repository."""
 
 from __future__ import annotations
 
