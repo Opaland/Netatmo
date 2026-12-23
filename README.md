@@ -188,6 +188,11 @@ tels quels (toujours chiffrés) dans `data/` (ou `DATA_DIR`), en remplaçant ceu
 commitez-les pour que le site les serve (dans la branche `data` si la variable `DATA_BRANCH` est
 posée, voir ci-dessous).
 
+Chaque enveloppe doit avoir le sel et la dérivation du `keyinfo` de la sauvegarde (l'appli n'en
+connaît pas d'autre), sinon la restauration est refusée. Un document de `data/` absent de la
+sauvegarde est nommé ; s'il n'est plus lisible avec cette clé (un `rekey` depuis), il est déplacé
+dans `data-avant-restauration/` (jamais commité), à vider avant une autre restauration (#841).
+
 **Ce que compte `verify` (#550).** L'énergie par année et par catégorie, comptée comme l'appli :
 chaque jour une fois, dans l'année du jour. Un jour présent dans deux fichiers d'année (l'audit le
 nomme `deux-fichiers`) garde la valeur du fichier de son année, jamais la somme des deux ; un jour
