@@ -37,10 +37,10 @@ jobs:
     if: ${{ !inputs.meross || inputs.history || inputs.probe_history || inputs.inventory || inputs.qualite }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       # S-1.16 #265: locked versions with hashes, and no secret in this step's environment
@@ -82,7 +82,7 @@ jobs:
         run: python -m collector diagnose --qualite --rapport "$RUNNER_TEMP/audit"
       # #532: the encrypted detail of the audit (same envelope as data/), kept 7 days: the owner
       # downloads it, unzips it and opens audit-donnees.enc.json in the app. Never in clear.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ inputs.qualite }}
         with:
           name: audit-donnees
@@ -90,20 +90,22 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # #700: a job of its own, on a fresh runner: the optional library of the Meross diagnostic (D107
-  # open) never shares a machine with the Intuis secrets or DATA_PASSPHRASE.
+  # #700: a job of its own, on a fresh runner: here the optional library of the Meross diagnostic never
+  # shares a machine with the Intuis secrets or DATA_PASSPHRASE. That holds for this diagnostic only:
+  # since #701 (D107 a) the nightly collection installs and imports it too, in the job that has every
+  # secret (collect.yml), for the Meross source.
   meross:
     if: ${{ inputs.meross }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      # #265: locked with hashes, in a step without any secret. The collection never installs it.
+      # #265: locked with hashes, in a step without any secret.
       - run: pip install --require-hashes -r requirements-lock.txt -r requirements-meross.txt
       # The only step that holds the Meross secrets: one login, one logout, counts and codes in the
       # log. No data/, no DATA_PASSPHRASE. MEROSS_API_BASE (optional repository variable): another region.

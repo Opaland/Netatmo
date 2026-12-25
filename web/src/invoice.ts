@@ -66,7 +66,7 @@ export interface InvoiceData {
 }
 
 export interface GapLine {
-  kind: 'kwh' | 'missing' | 'subscription' | 'residual' | 'scope';
+  kind: 'kwh' | 'missing' | 'unpriced' | 'subscription' | 'residual' | 'scope';
   eur: number | null; // part of the gap it explains (null: information only)
   text: string;
 }
@@ -110,6 +110,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
   let linkyDays = 0;
   let energy = 0;
   let priced = 0; // kWh with a known price
+  let unpricedDays = 0; // #841: read, but no price that day (a contract starting mid-invoice)
   let subscription = 0;
   let subDays = 0;
   let heatKwh = 0;
@@ -132,7 +133,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
     if (p) {
       energy += k * (s * p.hc + (1 - s) * p.hp);
       priced += k;
-    }
+    } else unpricedDays++;
   }
   const missingDays = days - linkyDays;
   const missingKwh = linkyDays ? (linkyKwh / linkyDays) * missingDays : 0;
@@ -169,7 +170,9 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
       otherCost: null,
     };
   }
-  const energyAll = energy + missingKwh * avgPrice;
+  // the kWh of the days without a price are billed too: at the average, like the missing days
+  const unpricedKwh = linkyKwh - priced;
+  const energyAll = energy + (unpricedKwh + missingKwh) * avgPrice;
   const sub = inv.subscription ? subscription : 0;
   const appTotal = energyAll + sub;
   const gap = inv.amount - appTotal;
@@ -210,11 +213,18 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
       text: `${missingDays} jour${missingDays > 1 ? 's' : ''} sans relevé${hasLinky ? ' Linky' : ''} dans la période, comptés à la moyenne des autres jours (${kwh(missingKwh)}, ${eur(missingKwh * avgPrice)}).`,
     });
   }
+  if (unpricedDays > 0) {
+    lines.push({
+      kind: 'unpriced',
+      eur: null,
+      text: `${unpricedDays} jour${unpricedDays > 1 ? 's' : ''} sans prix connu (avant le contrat saisi, ou sans tarif) : ${kwh(unpricedKwh)} comptés au prix moyen des autres jours (${eur(unpricedKwh * avgPrice)}).`,
+    });
+  }
   lines.push({
     kind: 'subscription',
     eur: null,
     text: inv.subscription
-      ? `Abonnement compté au prorata des jours : ${eur(subscription)} pour ${days} jours. Un fournisseur le facture souvent par mois entier ou d'avance : quelques euros d'écart en viennent.`
+      ? `Abonnement compté au prorata des jours : ${eur(subscription)} pour ${subDays} jours${subDays < days ? ` sur ${days} (les autres n’ont pas de tarif connu)` : ''}. Un fournisseur le facture souvent par mois entier ou d'avance : quelques euros d'écart en viennent.`
       : 'Abonnement exclu des deux côtés (« Le montant comprend l’abonnement » désactivé).',
   });
   const residual = gap - explained;

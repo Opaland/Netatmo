@@ -56,8 +56,9 @@ def _text(item: dict, key: str, limit: int = MAX_TEXT, required: bool = True) ->
     value = value.strip()
     if len(value) > limit:
         raise Invalid(f"champ « {key} » trop long ({len(value)} > {limit})")
-    # no GitHub mention or cross-repo reference chosen by the model
-    return re.sub(r"@(?=[A-Za-z0-9])", "@​", value)
+    # no GitHub mention or cross-repo reference (owner/repo#n) chosen by the model
+    value = re.sub(r"@(?=[A-Za-z0-9])", "@\u200b", value)
+    return re.sub(r"([\w.-]+/[\w.-]+)(?=#\d)", "\\1\u200b", value)
 
 
 def validate(doc: dict) -> dict:
@@ -86,6 +87,9 @@ def validate(doc: dict) -> dict:
             files = f.get("fichiers")
             if not isinstance(files, list) or not files or not all(isinstance(x, str) and x.strip() for x in files):
                 raise Invalid("« fichiers » doit lister au moins un emplacement")
+            # #841: a line break would leave the code span, and a mention after it would be live
+            if not all(x.strip().isprintable() for x in files):
+                raise Invalid("« fichiers » : un emplacement tient sur une ligne, sans caractère de contrôle")
             out.append(
                 {
                     "titre": " ".join(_text(f, "titre", MAX_TITLE).split()),

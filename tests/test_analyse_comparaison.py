@@ -96,6 +96,20 @@ def test_the_analysis_sends_the_comparison_and_its_rule(tmp_path):
     assert "comparaison_annee_precedente" in kw["system"]
 
 
+def test_days_without_weather_leave_the_heating_per_degree_day(tmp_path):
+    """#841: January 2023 with 9 days without a temperature: same heating per degree day, not +41 %."""
+    store = home(tmp_path, water_before=True)
+    for d, p in zip(JAN, JAN_BEFORE, strict=True):
+        store.put("weather", "outdoor", d, None, [2.0, 8.0, 5.0])
+        store.put("weather", "outdoor", p, None, [2.0, 8.0, 5.0])
+    for p in JAN_BEFORE[:9]:
+        del store.doc("weather")["outdoor"][p]
+    facts = compute_facts(store, "2024-01")
+    assert facts["dju_annee_precedente"] == 22 * 13
+    assert facts["evolution_a_climat_egal_pct"] == 0
+    assert facts["chauffage_kwh_par_dju"] == facts["chauffage_kwh_par_dju_annee_precedente"]
+
+
 # ------------------------------------------------------------------ the share of the radiators in the Linky
 def test_the_share_of_the_heating_counts_the_days_of_the_meter_only(tmp_path):
     """The Linky read on 21 days of 31: 420 kWh, said over its 21 days; the radiators and the water

@@ -19,16 +19,16 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       commit: ${{ steps.version.outputs.commit }}
+    # #841: npm ci and the build run install scripts and code of every development dependency: this job
+    # can neither ask for an OIDC token nor write an attestation (job « attestation » does).
     permissions:
       contents: read
-      id-token: write # S-8.10: OIDC token to sign the provenance attestation (Sigstore)
-      attestations: write # S-8.10: store the attestation in the repository
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
           ref: main # pick up the data commit made earlier in the same run (data on main, #23)
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -69,25 +69,44 @@ jobs:
           echo "### Empreintes publiées" >> "$GITHUB_STEP_SUMMARY"
           echo "SHA256SUMS : \`$manifest\` ($(wc -l < SHA256SUMS) fichiers)" >> "$GITHUB_STEP_SUMMARY"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: web/dist
-      # S-8.10: provenance attestation for the Pages artifact (artifact.tar), the manifest and
-      # every served file, so `gh attestation verify` works on any file downloaded from the site.
+
+  # S-8.10: provenance attestation for the Pages artifact (artifact.tar), the manifest and every served
+  # file, so `gh attestation verify` works on any file downloaded from the site. A job of its own
+  # (#841), the only one that can sign: it installs nothing and runs no code of the repository, it
+  # downloads what « build » uploaded and checks every file against SHA256SUMS before naming it.
+  attestation:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write # OIDC token to sign the attestation (Sigstore)
+      attestations: write # store the attestation in the repository
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/pages
       - name: Sujets de l'attestation
+        working-directory: ${{ runner.temp }}/pages
         run: |
+          mkdir site
+          tar -xf artifact.tar -C site
+          (cd site && sha256sum --check --quiet --strict SHA256SUMS)
           {
-            sed 's#  #  site/#' web/dist/SHA256SUMS
-            (cd web/dist && sha256sum SHA256SUMS build.json | sed 's#  #  site/#')
-            (cd "$RUNNER_TEMP" && sha256sum artifact.tar)
+            sed 's#  #  site/#' site/SHA256SUMS
+            (cd site && sha256sum SHA256SUMS build.json | sed 's#  #  site/#')
+            sha256sum artifact.tar
           } > "$RUNNER_TEMP/subjects.sha256"
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: ${{ runner.temp }}/subjects.sha256
 
   deploy:
-    needs: build
+    needs: [build, attestation] # nothing is published without its attestation, as before #841
     runs-on: ubuntu-latest
     outputs:
       page_url: ${{ steps.deployment.outputs.page_url }}
@@ -99,7 +118,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # #357 (part of #353): the published site, in the demo only: build.json reaches the deployed
   # commit, then (#648) every published file the page loads answers 200 within 5 min (a wait
@@ -120,10 +139,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm

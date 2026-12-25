@@ -17,9 +17,17 @@ const osName = 'node:os';
 const { tmpdir } = (await import(/* @vite-ignore */ osName)) as { tmpdir: () => string };
 
 const { gateSteps, ciSteps } = await load<{ gateSteps: (yaml: string, quick?: boolean) => Step[]; ciSteps: (yaml: string, jobs?: string[]) => Step[] }>('../../scripts/porte.mjs');
-const { staleDist } = await load<{ staleDist: (dir: string) => string | null }>('../e2e/dist-a-jour.mjs');
+const { staleDist, SOURCES } = await load<{ staleDist: (dir: string) => string | null; SOURCES: string[] }>('../e2e/dist-a-jour.mjs');
 const { isCommit } = await load<{ isCommit: (cmd: string) => boolean }>('../../.claude/hooks/crochet.mjs');
 const ci = fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+
+/** Every entry `npm run build` reads (SOURCES), empty, in a fixture of web/. */
+function writeSources(dir: string): void {
+  for (const src of SOURCES) {
+    if (src.includes('.')) fs.writeFileSync(`${dir}/${src}`, 'x');
+    else fs.mkdirSync(`${dir}/${src}`, { recursive: true });
+  }
+}
 
 describe('porte (#361)', () => {
   it('reprend les étapes de ci.yml, sans installation ni doublon, dans leur dossier', () => {
@@ -71,14 +79,14 @@ describe('porte (#361)', () => {
   it('les e2e refusent un dist/ absent ou plus ancien que les sources', () => {
     const dir = fs.mkdtempSync(`${tmpdir()}/porte-`);
     try {
-      fs.mkdirSync(`${dir}/src`, { recursive: true });
+      writeSources(dir);
       fs.writeFileSync(`${dir}/src/a.ts`, 'x');
       expect(staleDist(dir)).toMatch(/absent : lancer `npm run build`/);
       fs.mkdirSync(`${dir}/dist`, { recursive: true });
       fs.writeFileSync(`${dir}/dist/index.html`, 'x');
       const t = Date.now() / 1000;
       fs.utimesSync(`${dir}/dist/index.html`, t - 100, t - 100);
-      fs.utimesSync(`${dir}/src/a.ts`, t, t);
+      fs.utimesSync(`${dir}/src/a.ts`, t + 5, t + 5); // clearly newer than the folders just created: no tie on the clock
       expect(staleDist(dir)).toMatch(/plus ancien que \/src\/a\.ts : lancer `npm run build`/);
       fs.utimesSync(`${dir}/dist/index.html`, t + 10, t + 10);
       expect(staleDist(dir)).toBeNull();
@@ -87,14 +95,33 @@ describe('porte (#361)', () => {
     }
   });
 
+  it('les e2e refusent un dist/ construit avec une source de premier niveau supprimée depuis (#865)', () => {
+    for (const gone of ['composants.html', 'tsconfig.json']) {
+      const dir = fs.mkdtempSync(`${tmpdir()}/porte-`);
+      try {
+        writeSources(dir);
+        fs.mkdirSync(`${dir}/dist`, { recursive: true });
+        fs.writeFileSync(`${dir}/dist/index.html`, 'x');
+        const t = Date.now() / 1000;
+        fs.utimesSync(`${dir}/dist/index.html`, t + 10, t + 10);
+        expect(staleDist(dir), gone).toBeNull();
+        fs.rmSync(`${dir}/${gone}`, { recursive: true, force: true });
+        expect(staleDist(dir), gone).toContain(`web/${gone} est absent`);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  });
+
   it('les e2e refusent un dist/ construit avant qu’un fichier source soit supprimé (#841)', () => {
     const dir = fs.mkdtempSync(`${tmpdir()}/porte-`);
     try {
       fs.mkdirSync(`${dir}/src/views`, { recursive: true });
       fs.mkdirSync(`${dir}/dist`, { recursive: true });
+      writeSources(dir);
       for (const f of ['src/a.ts', 'src/views/b.ts', 'dist/index.html']) fs.writeFileSync(`${dir}/${f}`, 'x');
       const t = Date.now() / 1000;
-      for (const p of ['src/a.ts', 'src/views/b.ts', 'src/views', 'src']) fs.utimesSync(`${dir}/${p}`, t - 100, t - 100);
+      for (const p of [...SOURCES, 'src/a.ts', 'src/views/b.ts', 'src/views']) fs.utimesSync(`${dir}/${p}`, t - 100, t - 100);
       fs.utimesSync(`${dir}/dist/index.html`, t - 50, t - 50);
       expect(staleDist(dir)).toBeNull();
       fs.rmSync(`${dir}/src/views/b.ts`, { recursive: true, force: true }); // deleted after the build

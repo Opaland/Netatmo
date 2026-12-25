@@ -12,10 +12,10 @@ jobs:
   collector:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       # S-1.16 #265: the lock used by the collection workflows must install with its hashes;
@@ -33,10 +33,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -55,10 +55,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -93,7 +93,7 @@ jobs:
       # vue Proche à 360 px et à 200 %, #451)
       # puis explorateur de contrôles. Les fixtures (données fictives) sont générées dans dist/,
       # jamais publiées ; le collecteur tourne depuis le dépôt, versions verrouillées avec hashes.
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install --require-hashes -r ../requirements-lock.txt
@@ -112,7 +112,7 @@ jobs:
       - run: npm run e2e:bilan # #722 : bilan de la saison de chauffe et de l'année rédigé par l'IA dans le Rapport annuel (fixture bilan-redige : carte, étiquette, chiffres, trois pistes classées, hypothèse, « Les chiffres font foi » peints, à climat égal égal au rapport, axe, 360 px 200 %) ; rien sur la démo
       - run: npm run e2e:questions-ia # #727 : questions du mois répondues par l'IA sous l'analyse (fixture questions-repondues : liste, bulle de la question et de la réponse au toucher, étiquette, « Les chiffres font foi » peints dans la carte, noms réels, axe, 360 px 200 %) ; rien sur la démo
       - run: npm run e2e:sweep
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: captures-demo
@@ -131,10 +131,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -147,7 +147,7 @@ jobs:
       - name: Clé du cache apt (#671)
         id: apt-cle
         run: node ../scripts/apt-archives.mjs cle
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: apt-cache
         with:
           path: ~/apt-archives
@@ -163,7 +163,7 @@ jobs:
       - name: Archives apt gardées pour le cache (#671)
         if: steps.apt-cache.outputs.cache-hit != 'true'
         run: node ../scripts/apt-archives.mjs apres
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.apt-cache.outputs.cache-hit != 'true'
         with:
           path: ~/apt-archives
@@ -200,7 +200,7 @@ jobs:
       # dans e2e/sweep.mjs (WEBKIT_SCOPE_RUNS × WEBKIT_SCOPE_DISPLAYS : la démo à 360 px et 200 %,
       # trous-reels à 360 px, et l'explorateur de contrôles sur la démo à 360 px, #599, #600), mêmes
       # invariants et même auto-contrôle. Fixtures fictives dans dist/.
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install --require-hashes -r ../requirements-lock.txt
@@ -215,7 +215,7 @@ jobs:
       - run: npm run e2e:sweep
         env:
           E2E_BROWSER: webkit
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: captures-webkit
@@ -233,10 +233,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -249,7 +249,7 @@ jobs:
       - name: Clé du cache apt (#671)
         id: apt-cle
         run: node ../scripts/apt-archives.mjs cle
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: apt-cache
         with:
           path: ~/apt-archives
@@ -265,7 +265,7 @@ jobs:
       - name: Archives apt gardées pour le cache (#671)
         if: steps.apt-cache.outputs.cache-hit != 'true'
         run: node ../scripts/apt-archives.mjs apres
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.apt-cache.outputs.cache-hit != 'true'
         with:
           path: ~/apt-archives
@@ -301,7 +301,7 @@ jobs:
       - run: npm run e2e:pwa # #604 et #606 corrigés : plus d'échec connu en WebKit
         env:
           E2E_BROWSER: webkit
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: captures-webkit-parcours
