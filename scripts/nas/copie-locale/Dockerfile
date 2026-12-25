@@ -2,7 +2,7 @@
 # docs/nas-copie-locale.md). Une image, deux services (docker-compose.yml) : « synchro » récupère le
 # dépôt chaque nuit et reconstruit l'application, « web » la sert sur le réseau local.
 # Node 22, comme la CI ; git pour cloner le dépôt public (sans jeton). Aucun secret dans l'image.
-FROM node:22.11.0-alpine3.20
+FROM node:24.1.0-alpine3.20
 
 # tzdata: TZ (docker-compose.yml) sets the hour of the nightly synchro in local time
 RUN apk add --no-cache git tzdata
