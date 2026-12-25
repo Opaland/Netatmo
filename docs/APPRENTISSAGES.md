@@ -389,6 +389,7 @@ quand un outil la rend impossible à refaire.
   `ci.yml` : ils étaient ignorés à chaque passage, et la CI restait verte. Un poste où ces modules
   traînaient les exécutait, ce qui laissait croire qu'ils gardaient quelque chose.
 - **Conduite** : un module dont un test a besoin s'importe en tête du fichier (absent = rouge) et se
-  verrouille dans `requirements-test.txt` ; `tests/test_dependances_de_test.py` refuse tout test
-  ignoré faute de module. Le nombre de tests ignorés d'un run se lit (`pytest -rs`), surtout quand il
+  verrouille dans `requirements-test.txt` ; `tests/test_dependances_de_test.py` refuse les formes
+  usuelles d'un test ignoré faute de module (`importorskip`, `skip` sous `except ImportError`, décision
+  par `find_spec`) ; ni `except Exception`, ni `xfail`, ni `collect_ignore`. Le nombre de tests ignorés d'un run se lit (`pytest -rs`), surtout quand il
   diffère du local : se comparer à un environnement neuf, installé comme la CI.
