@@ -1,5 +1,6 @@
 // S-2.14 (EV charging), S-2.15 (heat pump), S-12.5 (prolonged cold), S-12.6 (tenant).
 import { describe, expect, it } from 'vitest';
+import coldVector from './__fixtures__/cold-status.json';
 import type { DaySplit, Fit, Weather } from './analysis';
 import { coldJson, coldPseudonym, coldStatus, parseColdConfig } from './cold';
 import { type Curve, SLOTS } from './curve';
@@ -146,6 +147,12 @@ describe('prolonged cold', () => {
     expect(coldStatus(m, 14, 1, '2025-01-04')).toEqual({ status: 'cold', lastDay: '2025-01-04', streak: 2, lastMean: 11 });
     expect(coldStatus(m, 14, 3, '2025-01-04').status).toBe('ok');
     expect(coldStatus(m, 10, 1, '2025-01-04').status).toBe('ok');
+  });
+
+  it.each(coldVector.cases)('la règle du collecteur (#841) : $name', (c) => {
+    const means = new Map(Object.entries(c.means as Record<string, number | null>).map(([d, v]) => [d, v ?? NaN]));
+    const got = coldStatus(means, c.threshold, c.days, c.archive_last);
+    expect([got.status, got.streak]).toEqual([c.status, c.streak]);
   });
 
   it('breaks the streak on a missing day, and reports old readings as stale', () => {

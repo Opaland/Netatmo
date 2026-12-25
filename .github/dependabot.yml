@@ -18,3 +18,9 @@ updates:
     schedule:
       interval: monthly
     labels: ["dette"]
+  # #841: the image that serves the local copy on the NAS (and runs « npm ci » every night)
+  - package-ecosystem: docker
+    directory: /scripts/nas/copie-locale
+    schedule:
+      interval: monthly
+    labels: ["dette"]

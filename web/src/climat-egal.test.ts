@@ -1,7 +1,7 @@
 // #638: « à climat égal » — the change of heating per degree day between two periods — is one
 // rule (perDjuChange, ratioChange in aggregate.ts, beside pctChange), not six hand-written ratios with five guards
 // (AGENTS.md §5). And the window around a marker is one rule too (markerWindow, works.ts).
-import { type DayRecord, MIN_DJU_SPAN, perDjuChange, ratioChange } from './aggregate';
+import { type DayRecord, MIN_DJU_SPAN, onWeather, perDjuChange, ratioChange } from './aggregate';
 import vector from './__fixtures__/climat-egal.json';
 import { unmeasuredReasons } from './room-offline';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +22,20 @@ function sources(): [string, string][] {
       if (f.endsWith('.ts') && !f.endsWith('.test.ts')) out.push([dir + f, readFileSync(new URL(dir + f, src), 'utf8')]);
   return out;
 }
+
+describe('onWeather, la règle du collecteur (#841)', () => {
+  it.each(vector.heat_on_weather)('$name', (c) => {
+    const records = Object.entries(c.kwh as Record<string, number>).map(([day, kwh]) => ({ day, kwh }));
+    const kept = onWeather(records, new Set(c.weather_days)).filter((r) => r.day >= c.from && r.day <= c.to);
+    expect(kept.reduce((s, r) => s + r.kwh, 0)).toBe(c.expected);
+  });
+
+  it('chaque écran qui divise par des degrés-jours passe par onWeather ou compare jour à jour', () => {
+    const calls = sources().filter(([f, text]) => f !== 'aggregate.ts' && /perDjuChange\(/.test(text));
+    // week.ts refuses a span with a missing day, goal.ts adds the days in pairs that have both
+    expect(calls.filter(([, text]) => !text.includes('onWeather(')).map(([f]) => f).sort()).toEqual(['goal.ts', 'week.ts']);
+  });
+});
 
 describe('à climat égal et écart en % : une seule règle (#638, #677)', () => {
   it('aucun rapport « a / b − 1 » écrit à la main (ratioChange, perDjuChange)', () => {

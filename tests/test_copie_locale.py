@@ -423,3 +423,12 @@ def test_le_script_est_executable_et_en_sh_posix():
     assert SCRIPT.read_text().startswith("#!/bin/sh\n")
     for shell in SHELLS:
         assert subprocess.run([*shell, "-n", str(SCRIPT)], capture_output=True).returncode == 0
+
+
+def test_every_dockerfile_is_followed_by_dependabot():
+    """#841: the image was pinned to a version that nothing would ever move."""
+    root = Path(__file__).resolve().parents[1]
+    config = (root / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    followed = set(re.findall(r"package-ecosystem: docker\n    directory: (\S+)", config))
+    folders = {f"/{p.parent.relative_to(root).as_posix()}" for p in (root / "scripts").rglob("Dockerfile")}
+    assert folders and folders <= followed

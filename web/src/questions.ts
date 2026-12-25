@@ -1,7 +1,7 @@
 // S-5.9: canned questions answered by code, without AI. Pure functions: every number
 // comes from the records, the verdict (analysis.verdict), the room waterfall
 // (analysis.roomDeltas) and the degree days (analysis.djuBetween).
-import { type DayRecord, MONTHS_LONG, minusYears, pctChange, perDjuChange } from './aggregate';
+import { type DayRecord, MONTHS_LONG, minusYears, onWeather, pctChange, perDjuChange } from './aggregate';
 import { type Weather, djuBetween, roomDeltas, verdict } from './analysis';
 import { type Drops, type RoomState, coldReasons, coverage } from './windows';
 import { referenceUnmeasured, unmeasuredPhrase, unmeasuredReasons } from './room-offline';
@@ -139,8 +139,9 @@ function why(month: string, first: string, end: string, input: QuestionInput): A
     const climate = pctChange(dNow.dju, dPrev.dju)!;
     const r = Math.round(climate);
     lines.push(`Météo : ${nf0.format(dNow.dju)} degrés-jours contre ${nf0.format(dPrev.dju)} (${pct(climate)}) : il a fait ${r > 0 ? 'plus froid' : r < 0 ? 'plus doux' : 'aussi froid'}.`);
-    const hNow = sum(records, first, end, 'heating');
-    const hPrev = sum(records, pf, pe, 'heating');
+    const measured = onWeather(records, weather!); // #841
+    const hNow = sum(measured, first, end, 'heating');
+    const hPrev = sum(measured, pf, pe, 'heating');
     const usage = perDjuChange(hNow, dNow.dju, hPrev, dPrev.dju, MONTH_MIN_DJU);
     if (usage !== null) {
       lines.push(`À climat égal, le chauffage par degré-jour a évolué de ${pct(usage)}.`);
