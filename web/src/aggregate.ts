@@ -337,6 +337,19 @@ export const ratioChange = (after: number | null, before: number | null): number
 export const onWeather = <T extends { day: string }>(records: T[], weather: { has(day: string): boolean }): T[] =>
   records.filter((r) => weather.has(r.day));
 
+const kwhOf = (records: { kwh: number }[]) => records.reduce((s, r) => s + r.kwh, 0);
+
+/** Heating kWh per degree day of a span, on the days that have a temperature (onWeather). */
+export const kwhPerDju = (heat: { day: string; kwh: number }[], weather: { has(day: string): boolean }, dju: number): number => kwhOf(onWeather(heat, weather)) / dju;
+
+/**
+ * The heating of `span` as it would have been at `perDju`: perDju × its degree days, plus, as
+ * measured, the heating of its days without a temperature (no cold to set them against, so they
+ * add nothing to the gap: onWeather, on the side that is multiplied).
+ */
+export const heatAtPerDju = (perDju: number, dju: number, span: { day: string; kwh: number }[], weather: { has(day: string): boolean }): number =>
+  perDju * dju + kwhOf(span) - kwhOf(onWeather(span, weather));
+
 /**
  * #638: « à climat égal » — the change of heating kWh per degree day between two spans, in %. The
  * one rule of every screen that writes it (Année par année, rapport annuel and anonymised, the
