@@ -186,6 +186,7 @@ donc sensibles au texte système. Mode simple : `--font-md` passe à 1,25 rem pa
 | **Puces** | filtres multiples (années), `aria-pressed` | — | `.chip` |
 | **Liste** | ligne = titre + sous-titre + valeur à droite + chevron | navigation, réglage (valeur), interrupteur | listes de pièces, de sources, de paramètres |
 | **Tableau** | en-têtes fixes, colonne 1 figée, **ombre de défilement** visible | simple, repliable « Voir les valeurs » | `.table-wrap` |
+| **Tableau en fiches** (#914) | sous 600 px, un tableau affiché hors repli se lit ligne par ligne : le nom, puis chaque valeur sous l'intitulé de sa colonne ; au-delà, le tableau | jamais pour une grille heure par heure | `table(…, { stack: true })`, `.table-stack` |
 | **Graphique** | titre de carte, résumé en une phrase au-dessus, graphique, légende **directe** (étiquettes en bout de série), tableau en repli | barres, courbes, aires, nuage, calendrier, cascade | `.chart` + hauteurs en ligne |
 | **Formulaire** | libellé au-dessus, aide sous le libellé, champ 44 px, erreur sous le champ (texte + icône), bouton principal en bas | texte, nombre avec unité, date (format français), sélection, interrupteur | 4 façons de libeller, `.toggle` / `.check` |
 | **Boutons** | principal (accent plein), **secondaire** (contour), tertiaire (texte), destructif | normal, petit | `.primary`, `.link`, bouton natif gris ; destructif : `.btn.danger` (contour `--state-bad`), toujours après une confirmation (#518) |

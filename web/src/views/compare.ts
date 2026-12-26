@@ -361,6 +361,8 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
         'Évolution',
       ],
       rows,
+      1,
+      { stack: true },
     )}
     ${woodYears(records, first, last)}
     ${caveats.length ? `<p class="hint muted">* À lire avec prudence :</p><ul class="hint muted caveats">${caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}

@@ -103,6 +103,8 @@ export function signatureTable(sigs: SeasonSignatures[], current: number, withDe
       .slice()
       .reverse()
       .map((s) => [esc(seasonName(s.season, s.days, current)), s.days, ...fit(s.outdoor, -1, s.days), ...(withDelta ? fit(s.delta, 1, s.deltaDays) : [])]),
+    1,
+    { stack: true },
   )}<p class="hint muted">Entre crochets, la fourchette où la vraie valeur se trouve 19 fois sur 20. Jours chauffés sous 15 °C dehors ; jours perdus ou estimés exclus. Une saison de moins de ${PROVISIONAL_DAYS} jours est provisoire (droite en pointillé).</p>`;
 }
 
