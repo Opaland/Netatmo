@@ -9,8 +9,23 @@ import { term } from '../lexicon';
 import { alertHtml, radioField } from '../components';
 import { icon } from '../icons';
 
+/**
+ * #889: a price typed changes every cost of the app without a word. The change says so once, in
+ * the form (drawn again around the field) and to screen readers, with a way back to the price
+ * before. `saved` lives for one drawing: the next one (another setting, another screen) drops it.
+ */
+let saved: { key: keyof Prices; before: number | null } | null = null;
+const say = (msg: string) => {
+  const el = document.getElementById('sr-status');
+  if (el) el.textContent = msg;
+};
+export const PRICE_SAVED = 'Enregistré : les coûts sont recalculés.';
+export const PRICE_UNDONE = 'Annulé : le prix d’avant est remis.';
+
 export function pricesForm(labelledBy: string) {
   const p = state.prices;
+  const done = saved;
+  saved = null;
   if (tenant().on) return tenantPricesForm(p.base, p.sub, labelledBy); // S-12.6
   const [n1, n2] = tariffNames();
   const input = (key: keyof Prices, label: string, ph: string) =>
@@ -47,7 +62,9 @@ export function pricesForm(labelledBy: string) {
       ? `<p class="hint muted">Prix TTC par ${term('kwh')}${ds!.meta.has_tariffs ? `, selon les ${term('hc', 'heures pleines et creuses')}` : ''}.</p>
     ${input('base', ds!.meta.has_tariffs ? 'Prix unique / avant HP-HC (€/kWh)' : 'Prix du kWh (€/kWh)', 'ex. 0,2516')}
     ${ds!.meta.has_tariffs ? input('t1', `${n1} (€/kWh)`, 'ex. 0,27') + input('t2', `${n2} (€/kWh)`, 'ex. 0,20') : ''}
-    ${input('sub', 'Abonnement (€/mois)', 'ex. 15,65')}`
+    ${input('sub', 'Abonnement (€/mois)', 'ex. 15,65')}${
+      done ? `<p class="hint" id="price-saved">${esc(PRICE_SAVED)} <button type="button" class="link" id="price-undo" data-price-undo="${done.key}" data-before="${done.before ?? ''}">Annuler</button></p>` : ''
+    }`
       : '';
   // #746: named by the title of its card; a visually hidden legend was a box of 1 px whose text,
   // under the text spacing of WCAG 1.4.12, was cut
@@ -112,6 +129,15 @@ function kvaHint() {
 // ------------------------------------------------------------------ events
 /** Contract periods buttons. Returns true when the click belonged to this form. */
 export function handleClick(btn: HTMLElement): boolean {
+  if (btn.id === 'price-undo') {
+    const key = btn.dataset.priceUndo as keyof Prices;
+    const before = btn.dataset.before ? Number(btn.dataset.before) : null;
+    setState({ prices: { ...state.prices, [key]: before } });
+    say(PRICE_UNDONE);
+    // the button is gone with the message: the focus goes back to the field it was about
+    document.querySelector<HTMLElement>(`[data-price="${key}"]`)?.focus();
+    return true;
+  }
   if (btn.id === 'contract-revert' || btn.id === 'contract-forget-local') {
     setState({ contracts: [], contractLocalEdit: false });
     return true;
@@ -141,7 +167,12 @@ export function handleClick(btn: HTMLElement): boolean {
 export function handleChange(t: HTMLInputElement | HTMLSelectElement): boolean {
   if (t.dataset.price) {
     const v = parseFloat(t.value.replace(',', '.'));
-    setState({ prices: { ...state.prices, [t.dataset.price]: Number.isFinite(v) && v > 0 ? v : null } });
+    const key = t.dataset.price as keyof Prices;
+    const before = state.prices[key] ?? null;
+    const next = Number.isFinite(v) && v > 0 ? v : null;
+    if (next !== before) saved = { key, before };
+    setState({ prices: { ...state.prices, [key]: next } });
+    if (next !== before) say(PRICE_SAVED);
     return true;
   }
   if (t.dataset.pmode) {
