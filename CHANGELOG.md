@@ -7,6 +7,18 @@ virage »). L'audit et la proposition sont dans
 [`docs/etudes/virage-conseiller.md`](docs/etudes/virage-conseiller.md) ; les choix qu'il contient sont des
 propositions, à confirmer. **Vérifié sur la démo seulement** (données fictives), pas sur les vraies données.
 
+### Moteur (collecteur)
+
+#### Nouveautés : enablers
+
+- **La prévision d'Open-Meteo est gardée chaque nuit** (#799), dans l'appel que la collecte faisait déjà
+  (aucun appel de plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit : elle nourrit
+  « Les jours qui viennent » de l'application.
+
+### Application
+
+#### Nouveautés : fonctionnalités
+
 - **Outils → « Où sont les économies ? »** : les gains que l'appli calculait déjà sur trois écrans
   séparés (comparaison des offres sur les 12 derniers mois, puissance souscrite face au pic le plus haut,
   1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les
@@ -20,9 +32,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   sur les suites de jours passées du logement à température connue ; l'erreur de la météo annoncée s'y
   ajoute et l'écran le dit. Choix proposés, à confirmer (#799) : horizon de 7 jours, chauffage seul,
   dans le pli de « Cette semaine » (l'Accueil est à 22 px de sa limite de trois écrans).
-- **Audit design et UX du 26/12/2026** (`docs/design/direction-d-givre-et-braise.md`) : treize constats mesurés sur dix écrans de la démo, et une direction D « Givre et braise » proposée face à la direction A, montrée sur une maquette de l'Accueil (`docs/design/maquettes/accueil-d-givre.html`). Rien ne change dans l'appli ; la direction A (D113) reste en vigueur.
 - **Direction D « Givre et braise », premier lot** (D139, #884, décidée le 26/12/2026) : l'interface passe aux gris bleutés et à une seule encre nuit (surfaces, texte, accent, focus), l'iris quitte l'interface, les titres et les chiffres clés sont en Barlow Semi Condensed 600 auto-hébergée (22 kB, SIL OFL 1.1), un cran plus grands. Les couleurs de données ne changent pas. Les captures de référence seront régénérées par la CI.
 - **Accueil recomposé, deuxième lot de la direction D** (#884) : « Le chauffage, jour après jour » (sept jours mesurés, puis les jours attendus d'après la météo annoncée, hachurés ; la température dehors écrite sous chaque jour, un seul axe) remplace « Consommation et froid », dont les douze mois restent dans Historique. Une ligne « Ce qui vaut le coup » donne le plus grand gain connu, en euros par an, et mène à « Où sont les économies ? ». Accueil mesuré à 2 502 px pour 2 532.
+
+#### Nouveautés : enablers
+
+- **Audit design et UX du 26/12/2026** (`docs/design/direction-d-givre-et-braise.md`) : treize constats mesurés sur dix écrans de la démo, et une direction D « Givre et braise » proposée face à la direction A, montrée sur une maquette de l'Accueil (`docs/design/maquettes/accueil-d-givre.html`). Rien ne change dans l'appli ; la direction A (D113) reste en vigueur.
 
 ## v3.1 — décembre 2026 : prises Meross
 
