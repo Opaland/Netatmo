@@ -59,6 +59,7 @@ Onglets (bas sur mobile, haut ≥ 760 px)
       Historique, les travaux dans ⚙ Mon logement, les heures creuses dans Usages)
       Simulateurs : Quelle offre ? · Voiture électrique · Pompe à chaleur · Consigne − 1 °C
                     · Télétravail
+      Par où commencer : Où sont les économies ? · Mes gestes (#808 : ce que le foyer a changé, et l'effet mesuré)
       Vérifier : Une facture (liste des factures) · Mes plannings (#211) · État des données (aussi via l'en-tête)
       Rapports et exports : Expliquer un mois · Analyse IA du mois (texte, archive des mois, ce qui a été envoyé)
                     · Rapport annuel · Questions types · Exporter · Sauvegarde

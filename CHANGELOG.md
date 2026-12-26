@@ -43,6 +43,18 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Outils → « Mes gestes »** (#808, D145 à D147) : le foyer note ce qu'il change, avec sa date (consigne
+  baissée, chauffe-eau reprogrammé, offre ou puissance changée, radiateur rebranché, autre), librement ou
+  par « C'est fait » depuis une ligne de « Où sont les économies ? ». À partir de sept jours relevés,
+  l'appli compare l'après à l'avant (7 à 28 jours) : pour le chauffage **à climat égal**, les kWh rapportés
+  à ce que la signature du logement attend par la même température ; pour le chauffe-eau, son coût par
+  jour. **Un effet n'est annoncé qu'au-delà du plus grand écart que le logement a montré de lui-même sur
+  l'année d'avant** ; en dessous, l'écran écrit « pas d'effet mesurable pour l'instant », jamais un gain.
+  Avant sept jours : « Résultat le … ». Jours sans relevé, pièces hors ligne : écartés et comptés.
+  Une offre, une puissance ou un radiateur rebranché se notent mais ne se mesurent pas, et l'écran dit
+  pourquoi. Sur l'Accueil, une ligne au plus, à la place de « À gagner par an », tant qu'un résultat est
+  attendu ou pas encore vu. Les gestes restent sur l'appareil, chiffrés, jamais envoyés à l'IA ;
+  modifiables, et retirables avec « Annuler ». La démo en contient deux, fictifs.
 - **Outils → « Où sont les économies ? »** : les gains que l'appli calculait déjà sur trois écrans
   séparés (comparaison des offres sur les 12 derniers mois, puissance souscrite face au pic le plus haut,
   1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les

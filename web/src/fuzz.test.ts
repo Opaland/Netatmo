@@ -32,6 +32,7 @@ import { STOP_REASONS, parseStopped } from './room-offline';
 import { BURNT_SEASONS, MAX_BURNT_STERES, MAX_PURCHASES, SPECIES, parseWood, woodSeasons } from './wood';
 import { HISTORY_PAGES, METER_PAGES, SETTINGS, TOOLS, parseRoute, routeKey } from './router';
 import { LOWER_KINDS, MAX_LOWER_MARKERS, MAX_LOWER_ROOMS, validLower } from './lower';
+import { ACT_KINDS, MAX_ACTS, MAX_ACT_NOTE, parseActs, sortActs } from './mes-gestes';
 import { MAX_GOAL, goalOf, validGoals } from './goal';
 import { ROOM_ID } from './room-id';
 import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES, lockMinutes, lockNotice } from './session';
@@ -194,6 +195,29 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
         assert(isStr(m.label) && m.label.length <= 80, 'précision');
       }
       assert(new Set(p.markers.map((m) => m.day)).size === p.markers.length, 'deux repères le même jour');
+    });
+  });
+
+  it('#808 mes gestes : vrais jours, nature connue, identifiants sûrs et uniques, précision bornée, relus à l’identique', () => {
+    fuzz('parseActs', (r) => {
+      const act = () =>
+        r() < 0.4
+          ? anyValue(r)
+          : { id: pick(r, ['g1', 'g2', 'g3', 'g1', '__proto__', 'constructor', 'G 1', '', anyValue(r)]), day: pick(r, [...STRINGS, '2026-01-12', '2024-02-29']), kind: pick(r, [...Object.keys(ACT_KINDS), anyValue(r)]), note: anyValue(r), seen: anyValue(r) };
+      const raw = r() < 0.3 ? anyValue(r) : Array.from({ length: Math.floor(r() * 6) }, act);
+      const list = parseActs(raw);
+      assert(list.length <= MAX_ACTS, 'trop de gestes');
+      for (const a of list) {
+        assert(realDay(a.day), `jour ${a.day}`);
+        assert(Object.hasOwn(ACT_KINDS, a.kind), `nature ${a.kind}`);
+        assert(isStr(a.id) && /^[a-z0-9]{1,12}$/.test(a.id), `identifiant ${a.id}`);
+        assert(isStr(a.note) && a.note.length <= MAX_ACT_NOTE && a.note === a.note.trim(), 'précision');
+        assert(typeof a.seen === 'boolean', 'vu');
+      }
+      assert(new Set(list.map((a) => a.id)).size === list.length, 'identifiant en double');
+      assert(JSON.stringify(sortActs(list)) === JSON.stringify(list), 'ordre');
+      assert(JSON.stringify(parseActs(JSON.parse(JSON.stringify(list)))) === JSON.stringify(list), 'relu différemment');
+      notPolluted();
     });
   });
 

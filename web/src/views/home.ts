@@ -73,6 +73,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   <div id="cold-zone"></div>
   ${ds!.meta.has_day_notes ? '<div id="day-note-zone"></div>' : ''}
   <div id="gains-zone"></div>
+  <div id="acts-home"></div>
   ${countedCard(records, r)}
   <section class="card" id="thread-card" aria-labelledby="thread-title" aria-busy="true"><div class="card-head"><h2 id="thread-title">Le chauffage, jour après jour</h2></div></section>
   ${ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : ''}`;
@@ -84,6 +85,8 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   // #884 (direction D, the adviser first): the largest gain the app already computes, one line under
   // the week, leading to « Où sont les économies ? »; nothing when no gain is known
   void lazyCard(() => import('./gestes'), (m) => m.fillGains(document.getElementById('gains-zone')), { zone: 'gains-zone', what: 'Ce qui vaut le coup' });
+  // #808: one line at most, when a noted action has a new result or one to come
+  void lazyCard(() => import('./mes-gestes'), (m) => m.fillActsHome(document.getElementById('acts-home')), { zone: 'acts-home', what: 'Mes gestes' });
   // the annual budget (gauge, set in ⚙ Objectifs) and the new regulated tariff (an alert), on demand (S-7.10)
   void lazyCard(() => import('./budget'), (m) => m.fillHome(), { zone: 'budget-zone', what: 'Budget et nouveau tarif' });
   // S-12.5: prolonged cold in a room followed, in « À faire » (D140)

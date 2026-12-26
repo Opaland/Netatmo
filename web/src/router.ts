@@ -23,6 +23,7 @@ export const TABS: [Tab, string][] = [
  */
 export const TOOLS = {
   economies: 'Où sont les économies ?',
+  gestes: 'Mes gestes', // #808 (D145): what the household changed, and what it measured after
   offres: 'Quelle offre coûte le moins ?',
   voiture: 'Une voiture électrique',
   pac: 'Une pompe à chaleur',

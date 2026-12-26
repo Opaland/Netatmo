@@ -915,6 +915,37 @@ button.icon-btn {
 .geste-eur .num {
   font-size: var(--font-xl);
 }
+/* #808: « Mes gestes », the result of an action and its two buttons */
+.act-result {
+  margin: var(--space-2) 0;
+}
+.act-result .num {
+  font-size: var(--font-xl);
+}
+.act-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+.act-actions {
+  margin: var(--space-2) 0 0;
+}
+.act-actions .link {
+  min-height: var(--target-min);
+}
+.act-actions [hidden] {
+  display: none;
+}
+#acts-undo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+#acts-undo .link {
+  min-height: var(--target-min);
+}
 /* #318 / #336: État des données, year by year and source by source */
 .year-verdict {
   padding: var(--space-3) 0;
@@ -2825,7 +2856,8 @@ code.hash {
 .home-tiles .kpi-sub {
   line-height: 1.45;
 }
-#gains-zone .list {
+#gains-zone .list,
+#acts-home .list {
   margin-bottom: var(--space-4);
 }
 /* #884 (direction D): the thread of days. One bar a day on one axis, plain when measured, hatched

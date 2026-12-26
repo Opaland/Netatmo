@@ -313,6 +313,12 @@ function drawTool(view: HTMLElement, t: Tool) {
     void lazyCard(() => import('./views/gestes'), (m) => m.mountGestes(document.getElementById('gestes-zone')), { zone: 'gestes-zone', what: 'Où sont les économies ?' });
     return;
   }
+  if (t === 'gestes') {
+    // #808: the household's dated actions and their measured effect: lazy chunk
+    view.innerHTML = html`<div id="acts-zone" aria-busy="true">${waiting('de vos gestes')}</div>`;
+    void lazyCard(() => import('./views/mes-gestes'), (m) => m.mountActs(document.getElementById('acts-zone')), { zone: 'acts-zone', what: 'Mes gestes' });
+    return;
+  }
   if (t === 'questions') {
     view.innerHTML = html`<section class="card" id="questions-card" aria-busy="true"><h2>Questions types</h2></section>`;
     void lazyCard(() => import('./views/questions'), (m) => m.mountQuestions(document.getElementById('questions-card')), { zone: 'questions-card', what: 'Questions types' });
