@@ -20,6 +20,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   sur les suites de jours passées du logement à température connue ; l'erreur de la météo annoncée s'y
   ajoute et l'écran le dit. Choix proposés, à confirmer (#799) : horizon de 7 jours, chauffage seul,
   dans le pli de « Cette semaine » (l'Accueil est à 22 px de sa limite de trois écrans).
+- **Audit design et UX du 26/12/2026** (`docs/design/audit-2026-12.md`) : treize constats mesurés sur dix écrans de la démo, et une direction D « Givre et braise » proposée face à la direction A, montrée sur une maquette de l'Accueil (`docs/design/maquettes/accueil-d.html`). Rien ne change dans l'appli ; la direction A (D113) reste en vigueur.
 
 ## v3.1 — décembre 2026 : prises Meross
 

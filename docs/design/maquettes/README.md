@@ -93,3 +93,12 @@ donné dans la PR).
    taille compte la police. Les captures de référence de tous les écrans changent alors une fois.
 2. **Les écrans un par un**, l'Accueil d'abord, chacun dans sa PR avec ses captures (clair, sombre,
    390 px et 1 280 px) et ses mesures (`e2e:titres`, balayage à 200 %, contraste).
+
+## Accueil, direction D « Givre et braise » (proposée le 26/12/2026, à confirmer)
+
+Contre-proposition à la direction A, décrite dans [`../audit-2026-12.md`](../audit-2026-12.md) : la
+direction A reste la décision en vigueur (D113). La maquette est [`accueil-d.html`](accueil-d.html)
+(un fichier, aucune requête, Barlow Semi Condensed 600 embarquée, licence SIL OFL 1.1 ; données de la
+démo). Ses captures sont `captures/accueil-d-*.png`. Le même script les rend et mesure le contraste :
+`FONTCONFIG_FILE=$PWD/web/e2e/polices-ci.conf node docs/design/maquettes/rendre-accueil-a.mjs accueil-d "Barlow Semi Condensed"`.
+Sans argument, le script rend la maquette A comme avant.
