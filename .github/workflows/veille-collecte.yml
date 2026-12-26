@@ -1,0 +1,72 @@
+name: Veille de la collecte
+
+# The scheduler of GitHub starts « Collecte quotidienne » hours late and sometimes skips it, and the
+# alert of collect.yml is opened by the run itself: a run that never starts warns nobody
+# (docs/etudes/virage-2026-12.md § 2.4). This workflow looks at the runs of collect.yml three times
+# a day, at other hours, starts the collection when none has started for a day and a morning, and
+# opens one issue after two missed nights. It is scheduled by the same scheduler: it lowers the
+# risk, it does not remove it (an alert from outside GitHub needs the NAS, #143).
+
+on:
+  schedule:
+    - cron: "41 8,14,20 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: veille-collecte
+  cancel-in-progress: true
+
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # No secret here: run states and dates only. `actions: write` starts collect.yml.
+    permissions:
+      actions: write
+      issues: write
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/veille_collecte.py
+          sparse-checkout-cone-mode: false
+      - id: etat
+        name: État des dernières collectes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/collect.yml/runs?per_page=30" > "$RUNNER_TEMP/runs.json"
+          decision=$(python3 scripts/veille_collecte.py "$RUNNER_TEMP/runs.json")
+          echo "decision=$decision" >> "$GITHUB_OUTPUT"
+          echo "::notice::Veille de la collecte : $decision"
+      - name: Relance de la collecte
+        if: steps.etat.outputs.decision == 'relancer' || steps.etat.outputs.decision == 'alerter'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run collect.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+      # One open issue while no collection starts (GitHub e-mails the owner), closed when one has.
+      - name: Alerte
+        if: steps.etat.outputs.decision == 'alerter'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="⏰ La collecte quotidienne ne démarre plus"
+          num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Toujours aucune collecte démarrée le $(date -u +%F) ; relancée de nouveau."
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} aucune collecte n'a démarré depuis plus de deux jours. La veille vient de la relancer.
+
+          Si rien ne part : Actions → « Collecte quotidienne » → « Run workflow ». GitHub désactive les tâches planifiées d'un dépôt resté 60 jours sans activité : Actions → « Collecte quotidienne » → « Enable workflow ».
+          Cette issue se fermera toute seule dès qu'une collecte aura démarré."
+          fi
+      - name: Fermeture de l'alerte
+        if: steps.etat.outputs.decision == 'ok'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="⏰ La collecte quotidienne ne démarre plus"
+          for num in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[].number'); do
+            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Une collecte a démarré : veille rétablie le $(date -u +%F)."
+          done
