@@ -593,6 +593,40 @@ try {
         await page.emulateMedia({ media: 'screen' });
       }
     }
+    // #919: the focus ring of a row of a list is whole: no side cut by the frame that clips the list
+    {
+      await go(page, 'pieces');
+      await ready(page);
+      // by the keyboard: a ring is drawn for a focus that came from it only
+      const rows = page.locator('#view .list a.row');
+      await rows.first().focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      const cut = [];
+      let seen = 0;
+      for (let i = 0, n = await rows.count(); i < n; i++) {
+        const r = await page.evaluate(() => {
+          const row = document.activeElement;
+          if (!row?.matches('.list a.row')) return null;
+          const s = getComputedStyle(row);
+          if (s.outlineStyle === 'none') return { ring: false, text: row.textContent.trim().slice(0, 30) };
+          const grow = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+          const r = row.getBoundingClientRect();
+          for (let p = row.parentElement; p && p.id !== 'view'; p = p.parentElement) {
+            if (getComputedStyle(p).overflow === 'visible') continue;
+            const b = p.getBoundingClientRect();
+            return { ring: true, cut: r.left - grow < b.left - 0.5 || r.right + grow > b.right + 0.5 || r.top - grow < b.top - 0.5 || r.bottom + grow > b.bottom + 0.5, text: row.textContent.trim().slice(0, 30) };
+          }
+          return { ring: true, cut: false };
+        });
+        if (!r) break;
+        seen++;
+        if (!r.ring || r.cut) cut.push(r.text);
+        await page.keyboard.press('Tab');
+      }
+      check(seen > 3, `#919 : ${seen} ligne(s) de liste atteinte(s) au clavier sur Pièces`);
+      check(cut.length === 0, `#919 : l'anneau de focus de ${cut.length} ligne(s) de liste est rogné par le cadre de la liste, ou absent (${cut.slice(0, 2).join(' ; ')})`);
+    }
     // #887: two pages were titled « Chauffe-eau »: the row of Pièces, which shows a cost, leads to
     // the page that has it (the room's), and the page of the hours has its own title and a way back
     await go(page, 'pieces');

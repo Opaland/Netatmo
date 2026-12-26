@@ -55,6 +55,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Au clavier, l'anneau de focus d'une ligne de liste est entier** (#919). Le cadre de la liste en rognait trois côtés sur quatre (liste de Pièces, « Pour aller plus loin ») : l'anneau est dessiné dans la ligne.
 - **Impression** (#942, #903). Les en-têtes et la première colonne d'un tableau ne gardent plus le gris de l'écran sur le papier blanc ; les clés de légende et les pastilles de couleur s'impriment avec leur couleur ; le mois en bandes n'est plus coupé entre deux feuilles.
 - **Finitions du mois en bandes** (#900, #901, #902, #905). Un jour sans relevé a un repère sous sa colonne et il est dit en toutes lettres, au lieu de passer pour un jour à zéro ; « Comment c'est calculé » dit que la ligne en tirets est une moyenne par jour ; la clé de légende d'une ligne en tirets montre deux tirets ; une eau chaude minuscule ne dessine plus un trait mordant sur le chauffage.
 - **Finitions de « À faire » et du nouveau tarif** (#908, #910, #911, #912). Avec plusieurs jetons à renouveler, la ligne ne dit plus que leurs noms (« Analyse IA et Linky ») au lieu de trois phrases sur quatre lignes, et un seul jeton ne finit plus par deux points ; après « Masquer jusqu'au prochain tarif », le focus va au titre de l'écran ; la zone du nouveau tarif est remplie au lieu d'être remplacée ; le code resté de l'ancienne alerte de l'Accueil est retiré.

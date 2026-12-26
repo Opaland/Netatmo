@@ -2700,6 +2700,10 @@ code.hash {
    of both lines; the name keeps the width of the row. In em, the text size of the list: #442, the
    simple view (text at 125 %, 360 px under 18em) puts the amount under the name on a phone, and
    its names keep the width of their words without a hyphen. */
+/* #919: the frame of a list clips what sticks out: the ring of a row is drawn inside the row */
+.list .row:focus-visible {
+  outline-offset: -3px;
+}
 .list {
   container-type: inline-size;
 }
