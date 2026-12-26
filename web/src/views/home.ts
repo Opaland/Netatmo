@@ -38,7 +38,7 @@ import { projectedCost } from '../synthese';
 import { html } from '../trusted';
 import { avgPrice, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, roomColor } from '../ui';
 import { yoyGapNote } from './quality';
-import { offlineEstimate, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
+import { leftName, offlineEstimate, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
 import { offlineText, runStart } from '../room-offline';
 import { type Scope, fmtMoney, homeScope, money, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
@@ -359,13 +359,13 @@ function scopeHtml(left: string[]): string {
   if (!left.length) return '';
   const now = offlineNow();
   const items = left.map((name) => {
-    const o = now.find((x) => x.name === name);
+    const o = now.find((x) => x.name === leftName(name));
     return o
       ? `<b>${esc(name)}</b>, hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4)))}`
       : `${esc(name)}, hors ligne`;
   });
   const text = `hors ${items.length < 2 ? items[0] : `${items.slice(0, -1).join(', ')} et ${items.at(-1)}`}`;
-  return left.some((name) => now.some((x) => x.name === name)) ? `<span class="verdict-warn">${WARN}${text}</span>` : text;
+  return left.some((name) => now.some((x) => x.name === leftName(name))) ? `<span class="verdict-warn">${WARN}${text}</span>` : text;
 }
 
 /**
@@ -374,7 +374,7 @@ function scopeHtml(left: string[]): string {
  */
 function offlineNote(named: string[] = []): string {
   return offlineNow()
-    .filter((o) => !named.includes(o.name))
+    .filter((o) => !named.map(leftName).includes(o.name))
     .map(
       (o) =>
         ` <span class="verdict-warn">${WARN}<b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>, ${esc('non comptée')}.</span>`,

@@ -608,9 +608,9 @@ try {
         // S-12.2 (v1.5): the household view is opt-in; real per-room figures by default, the
         // switch of ⚙ Affichage merges the bedrooms (display only: same total), detail on demand until the lock
         const picker = async () => (await go(page, 'pieces'), page.locator('.rooms-panel').textContent());
-        // #884: the total since 1 January, a tile of the Accueil (the twelve-month total left with its
-        // chart). Not the month tile: it leaves an offline room out, and the grouped bedrooms with it
-        const total = async () => (await go(page, 'accueil'), page.locator('.home-tiles .kpi-value').nth(1).textContent());
+        // #892: every amount of the Accueil's tiles (the month tile fell from 26 € to 22 €: an offline
+        // bedroom took the whole group out of the month)
+        const total = async () => (await go(page, 'accueil'), (await page.locator('.home-tiles .kpi-value').allTextContents()).join(' | '));
         const display = () => go(page, 'parametres-affichage');
         if (!(await picker()).includes('Chambre parentale') || (await picker()).includes('Chambres')) errors.push('vue foyer : active par défaut (doit être désactivée)');
         const before = await total();
