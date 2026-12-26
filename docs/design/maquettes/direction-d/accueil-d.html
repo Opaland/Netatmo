@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil, direction D « L'encre et la chaleur » (maquette)</title>
+<style>
+{{CSS}}
+.page { max-width: 30rem; margin: 0 auto; padding: var(--e-4) var(--e-4) 7rem; display: grid; gap: var(--e-6); }
+.tete { display: flex; align-items: center; gap: var(--e-3); }
+.tete h1 { font: 600 var(--t-s)/1.2 var(--texte); margin-right: auto; }
+.tete .roue { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--trait-fort); border-radius: 50%; }
+.entree { display: grid; gap: var(--e-4); }
+.verdict h2 { font: 600 var(--t-xxl)/1.05 var(--titre); letter-spacing: -0.025em; text-wrap: balance; }
+.verdict p { margin-top: var(--e-3); font-size: var(--t-m); line-height: 1.45; max-width: 26ch; }
+.verdict p .num { font-size: 1.15em; }
+.mois { display: grid; gap: var(--e-2); }
+.mois .pied { font-size: var(--t-xs); color: var(--encre-2); }
+.afaire { display: grid; gap: var(--e-3); }
+.afaire a { display: grid; grid-template-columns: 1fr auto; gap: var(--e-3); align-items: center; padding: var(--e-4); text-decoration: none; }
+.afaire a strong { display: block; font-size: var(--t-m); line-height: 1.3; }
+.afaire a span { display: block; margin-top: var(--e-1); color: var(--encre-2); font-size: var(--t-xs); }
+.afaire a.premier { background: var(--inverse); color: var(--sur-inverse); border-color: var(--inverse); }
+.afaire a.premier span, .afaire a.premier svg.chevron { color: inherit; opacity: 0.8; }
+section { display: grid; gap: var(--e-3); }
+section > .sous { margin-top: calc(var(--e-2) * -1); color: var(--encre-2); font-size: var(--t-xs); }
+.ligne strong { display: block; font-weight: 600; }
+.ligne small { display: block; color: var(--encre-2); font-size: var(--t-xs); }
+.ligne .num { font-size: var(--t-m); }
+.analyse p { max-width: 60ch; }
+.analyse .par { font-size: var(--t-xs); color: var(--encre-2); }
+.onglets { position: fixed; inset: auto 0 0 0; z-index: 4; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--papier); border-top: 1px solid var(--trait-fort); padding-bottom: env(safe-area-inset-bottom); }
+.onglets a { display: grid; justify-items: center; gap: 2px; padding: var(--e-2) 0 var(--e-2); min-height: 3.75rem; font-size: var(--t-xs); text-decoration: none; color: var(--encre-2); border-top: 3px solid transparent; margin-top: -1px; }
+.onglets a[aria-current] { color: var(--encre); font-weight: 600; border-top-color: var(--encre); }
+.note { border: 1px dashed var(--trait-fort); border-radius: var(--rayon); padding: var(--e-4); font-size: var(--t-xs); color: var(--encre-2); }
+@media (min-width: 60rem) {
+  body { display: grid; grid-template-columns: 13rem 1fr; }
+  .onglets { position: sticky; top: 0; align-self: start; height: 100vh; inset: auto; grid-template-columns: 1fr; align-content: start; gap: var(--e-1); border-top: 0; border-right: 1px solid var(--trait-fort); padding: var(--e-5) var(--e-3); order: -1; }
+  .onglets a { grid-auto-flow: column; justify-content: start; justify-items: start; align-items: center; gap: var(--e-3); min-height: 2.75rem; padding: 0 var(--e-3); font-size: var(--t-s); border-top: 0; border-left: 3px solid transparent; margin: 0; }
+  .onglets a[aria-current] { border-left-color: var(--encre); }
+  .page { max-width: 68rem; width: 100%; padding: var(--e-5) var(--e-6) var(--e-7); grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: var(--e-7); align-items: start; }
+  .tete, .note { grid-column: 1 / -1; }
+  .entree { position: sticky; top: var(--e-5); }
+  .suite { display: grid; gap: var(--e-6); }
+  .verdict h2 { font-size: 3.5rem; }
+}
+@media (max-width: 59.99rem) { .suite { display: contents; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="tete">
+    <h1>Maison démo</h1>
+    <a class="pastille" href="#"><i></i>1 radiateur à rebrancher</a>
+    <a class="roue" href="#" aria-label="Paramètres">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>
+    </a>
+  </header>
+
+  <div class="entree">
+    <div class="segments" role="group" aria-label="Période">
+      <button aria-pressed="true">Mois</button><button aria-pressed="false">Saison</button><button aria-pressed="false">12 mois</button><button aria-pressed="false">Année</button>
+    </div>
+
+    <div class="verdict">
+      <h2>Novembre se passe comme d'habitude.</h2>
+      <p><span class="num">26 €</span> dépensés au 8, pour <span class="num">27 €</span> attendus à météo comparable.</p>
+    </div>
+
+    <div class="mois">
+      {{STRIP}}
+      <ul class="legende">
+        <li><i class="c"></i>Chauffage</li><li><i class="e"></i>Eau chaude</li><li><i class="a"></i>Attendu</li><li><i class="p"></i>Jours à venir</li>
+      </ul>
+      <p class="pied">Fin du mois : environ <b class="num">126 €</b>. Chauffage, eau chaude et bois, hors abonnement.</p>
+    </div>
+
+    <div class="afaire" aria-labelledby="afaire-t">
+      <h2 class="t2" id="afaire-t">À faire cette semaine</h2>
+      <a class="touche premier" href="#"><div><strong>Rebrancher le radiateur de la chambre enfant</strong><span>Il ne répond plus depuis le 5 novembre : la pièce n'est pas comptée.</span></div>{{CHEVRON}}</a>
+      <a class="touche" href="#"><div><strong>Comparer les offres d'électricité</strong><span>Le tarif réglementé du 1er août vous coûte 36 € de plus par an.</span></div>{{CHEVRON}}</a>
+    </div>
+  </div>
+
+  <div class="suite">
+    <section aria-labelledby="compte-t">
+      <h2 class="t2" id="compte-t">Ce qui a compté</h2>
+      <p class="sous">En novembre, au 8. La barre montre la part du total.</p>
+      <div class="groupe">
+        <a class="ligne" href="#"><div><strong>Salon</strong><small>15 % de moins qu'en novembre 2025</small><span class="part"><b class="c" style="width:35%"></b></span></div><span class="num">9 €</span>{{CHEVRON}}</a>
+        <a class="ligne" href="#"><div><strong>Chauffe-eau</strong><small>7 % de moins qu'en novembre 2025</small><span class="part"><b class="e" style="width:19%"></b></span></div><span class="num">5 €</span>{{CHEVRON}}</a>
+        <a class="ligne" href="#"><div><strong>Poêle à bois, cuisine</strong><small>Estimé d'après le bois acheté</small><span class="part"><b style="width:8%"></b></span></div><span class="num">≈ 2 €</span>{{CHEVRON}}</a>
+        <a class="ligne" href="#"><div><strong>Toutes les pièces</strong><small>6 pièces suivies</small></div><span></span>{{CHEVRON}}</a>
+      </div>
+    </section>
+
+    <section aria-labelledby="annee-t">
+      <h2 class="t2" id="annee-t">L'année</h2>
+      <div class="faits">
+        <div><div>Depuis le 1er janvier<br><small class="bien">30 % de moins qu'en 2025 à la même date</small></div><span class="num">891 €</span></div>
+        <div><div>Fin d'année estimée<br><small class="bien">26 % de moins que 2025 entière</small></div><span class="num">≈ 1 171 €</span></div>
+      </div>
+      <p><a href="#">Fixer un budget annuel</a></p>
+    </section>
+
+    <section aria-labelledby="cf-h">
+      <h2 class="t2" id="cf-h">Consommation et froid</h2>
+      <p class="sous">Les 12 derniers mois, en kWh. <span class="num">1 201 €</span> au 8 novembre.</p>
+      {{CHART}}
+      <ul class="legende">
+        <li><i class="c"></i>Chauffage, 76 %</li><li><i class="e"></i>Eau chaude, 24 %</li><li><i class="a"></i>Température extérieure</li><li><i class="p"></i>Mois en cours</li>
+      </ul>
+      <p><a href="#">Voir par jour, par semaine ou par pièce</a></p>
+    </section>
+
+    <section class="analyse" aria-labelledby="an-t">
+      <h2 class="t2" id="an-t">Un mois plus sobre que l'an dernier</h2>
+      <p>Le chauffage a consommé un peu moins que l'an dernier à la même période, alors que le mois a été aussi froid : l'effet vient donc des réglages, pas de la météo.</p>
+      <p class="par">Analyse rédigée par l'IA à partir des chiffres ci-dessus. <a href="#">Lire l'analyse complète</a></p>
+    </section>
+  </div>
+
+  <p class="note">Maquette statique de la direction D « L'encre et la chaleur », proposée le 26/12/2026. Données de la démonstration, aucun nom ni valeur réels. Les graphiques sont dessinés à la main : ils montrent l'allure, pas des chiffres calculés. Rien de ceci n'est dans l'application.<br><button class="bouton theme" type="button">Passer en clair ou en sombre</button></p>
+</main>
+
+<nav class="onglets" aria-label="Navigation principale">
+  <a href="#" aria-current="page">{{I:accueil}}Accueil</a>
+  <a href="#">{{I:pieces}}Pièces</a>
+  <a href="#">{{I:historique}}Historique</a>
+  <a href="#">{{I:usages}}Usages</a>
+  <a href="#">{{I:outils}}Outils</a>
+</nav>
+{{THEME_JS}}
+</body>
+</html>
