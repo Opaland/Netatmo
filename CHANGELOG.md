@@ -150,7 +150,9 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   Puis **État des données** (bilan, sources, journal des incidents). Puis **les quatorze
   écrans d'Outils** (simulations, facture, plannings, explication d'un mois, exports) : une liste
   qui ouvre quelque chose garde son contour, une liste de résultats devient des lignes de la page.
-  Restent les sous-écrans d'Historique et d'Usages, Paramètres et le bureau.
+  Puis les sous-écrans
+  d'Historique et d'Usages, Chauffe-eau, Ma journée et Aide. Restent Paramètres, le rapport et le
+  bureau.
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.
