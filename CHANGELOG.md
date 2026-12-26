@@ -56,6 +56,14 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Contrat et prix : un prix saisi le dit** (#889). Changer un prix recalculait tous les coûts sans un mot ; le formulaire affiche maintenant « Enregistré : les coûts sont recalculés. », l'annonce aux lecteurs d'écran et propose « Annuler », qui remet le prix d'avant et rend le focus au champ.
 - **Accueil, période « Année » : un seul total à l'écran** (#886). Le verdict disait 838 € depuis le 1er janvier et ≈ 1 106 € en fin d'année, les tuiles 891 € et ≈ 1 171 € ; les tuiles de l'année prennent le périmètre du verdict (bois compris, pièces hors ligne écartées), dit dans leur libellé, comme celle du mois (#749).
 - **Vue foyer : les montants de l'Accueil ne changent plus** (#892). Une chambre hors ligne écartait tout le groupe « Chambres » du mois (22 € au lieu de 26 € sur la démo) ; le groupe garde maintenant ses autres chambres et le verdict dit « hors Chambres (en partie) ».
+- **WebKit (Safari) : plus d'erreur « ResizeObserver loop » quand un chargement se termine pendant un
+  redimensionnement** (#937). WebKit exécute les suites de chargement en attente au retour d'un
+  observateur de taille, à l'intérieur de sa boucle de livraison : la page s'y redessinait, et la
+  nouvelle barre d'onglets, observée là, était sautée (deux fois en CI ; une fois sur vingt en local,
+  sous charge). Les trois observateurs de l'appli (graphiques, barre d'onglets, plan) passent par un
+  seul (`web/src/resize-watch.ts`), qui n'observe que depuis une image d'animation et n'observe plus
+  rien pendant que la page change. Sans effet visible ; le parcours « cycle de vie » de WebKit ne
+  rougit plus `main` à tort.
 - **Au clavier, un long tableau ne reste plus caché sous la barre d'onglets** (#914, WCAG 2.4.11).
   Sur téléphone, un tableau lu en fiches, plus haut que l'écran, pouvait recevoir le focus alors
   qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.

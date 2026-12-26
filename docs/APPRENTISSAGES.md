@@ -418,3 +418,21 @@ quand un outil la rend impossible à refaire.
   (`display`, `position`, `overflow`), chercher qui le mesure (`grep` de sa classe dans `web/e2e/` et
   `web/src/`). Et la correction d'une CI rouge ne se pousse pas plus vite qu'un autre commit : la porte
   complète d'abord, les parcours choisis à la main ne la remplacent pas.
+
+### A37 · 26/12/2026 — Une erreur intermittente relancée deux fois, sur une hypothèse que personne n'avait mesurée (#937)
+
+- **Ce qui s'est passé** : « ResizeObserver loop completed with undelivered notifications » a rougi le
+  parcours WebKit de `main` deux fois ; chaque fois le job a été relancé, et l'issue portait une piste
+  plausible (« un observateur qui change la mise en page dans son propre appel : le reporter à l'image
+  suivante »). Elle était fausse : aucun rappel ne changeait rien. WebKit exécute les microtâches en
+  attente au retour d'un rappel, dans la boucle de livraison ; un chargement tout juste terminé y
+  redessinait la page, et la nouvelle barre d'onglets, observée là, était sautée. Reporter le travail
+  des rappels n'aurait rien corrigé, et le rejeu en Chromium « sans boucle » ne disait rien : Chromium
+  n'a pas de microtâche en attente à cet endroit.
+- **Conduite** : devant une erreur qui nomme une API du navigateur, **envelopper cette API dans la
+  page** (`addInitScript`) et noter l'ordre des appels avec leur pile, puis rejouer la seule étape
+  suspecte en boucle sous charge (six parcours à la fois : 12 échecs sur 240, la pile du rendu fautif
+  dans chacun). La même enveloppe **tient** ensuite le moment dans le test (A13) : du code lancé au
+  retour d'un rappel, dans les deux moteurs (`e2e/demo.mjs`, « observateurs », vu rouge sans le
+  correctif). Une piste écrite dans une issue reste une hypothèse tant qu'une trace ne la montre pas,
+  et un job relancé au vert n'apprend rien : la seconde occurrence appelle la trace, pas la relance.
