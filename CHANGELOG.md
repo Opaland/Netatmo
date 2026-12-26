@@ -17,6 +17,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Le coût envoyé à l'analyse IA est celui de l'application** (#689, D101). Pour un jour sans détail
+  tarifaire, le collecteur prenait la part d'heures creuses de la pièce sur la seule année civile du
+  mois ; il la prend désormais sur toutes les années chargées, comme l'application, et la colonne des
+  heures creuses sur tous les chauffe-eau du logement. Des cas communs, fictifs, tiennent l'accord des
+  deux côtés (pytest et vitest). Les analyses déjà écrites ne sont pas refaites.
 - **Un serveur Intuis choisi avec `INTUIS_API_BASE` est le seul contacté** (#649 point 1, D93) : s'il ne
   répondait pas à la connexion, les identifiants partaient vers le serveur de secours d'Intuis. Le repli
   ne part plus que depuis le serveur par défaut ; une variable vide vaut le serveur par défaut.
