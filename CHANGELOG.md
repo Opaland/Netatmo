@@ -102,6 +102,7 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 - « Mois par mois, à climat égal » ne divise plus le mois en cours par les degrés-jours des jours pas
   encore relevés (au 1er du mois, le mois corrigé tombait de moitié) (audit du 26/12).
 - « Expliquer un mois » garde la météo d'un février de 29 jours (audit du 26/12).
+- « Cette semaine » compare 7 jours à 7 autour d’un 29 février (#881).
 - « Ce qui a compté » ne compare plus une période entière à un an dernier que la collecte ne couvre
   qu'en partie (audit du 26/12).
 
