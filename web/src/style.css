@@ -3385,3 +3385,38 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
 .todo .ico-info {
   color: var(--state-info);
 }
+
+/* ---------------------------------------------------------------- direction D, the other screens (D139)
+   The same rule as the Accueil, one screen after the other (#896, point 3): the information lies
+   flat, a hairline parts two sections, and an outline is kept for what is touched (a list of rows,
+   a fold, a control). Pièces and the page of a room; the simple view keeps its cards. */
+body:not(.simple-nav) #view[data-page^='piece'] > .card:not(.fold),
+body:not(.simple-nav) #view[data-page^='piece'] > .part > .card:not(.fold) {
+  padding: var(--space-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  margin-bottom: var(--space-5);
+}
+/* the first block of the screen needs no line above it */
+body:not(.simple-nav) #view[data-page^='piece'] > .card:not(.fold):first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+/* the tiles are lines of the page, not one more outlined object (nothing there is touched) */
+body:not(.simple-nav):not(.is-report) #view[data-page^='piece'] > .kpis:not(.home-tiles) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+body:not(.simple-nav):not(.is-report) #view[data-page^='piece'] > .kpis > .kpi {
+  padding: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}

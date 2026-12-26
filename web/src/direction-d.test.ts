@@ -43,6 +43,13 @@ describe('direction D (D139)', () => {
     }
   });
 
+  it('the flat rules of the other screens leave the simple view alone too', () => {
+    const flat = css.slice(css.indexOf('direction D, the other screens'));
+    const own = [...flat.matchAll(/^([^\n{}/]*#view\[data-page[^{\n]*)[,{]$/gm)].map((m) => m[1]);
+    expect(own.length).toBeGreaterThanOrEqual(5);
+    for (const sel of own) expect(sel.startsWith('body:not(.simple-nav)'), sel).toBe(true);
+  });
+
   it('the flat Accueil leaves the simple view alone (same #view[data-page=accueil])', () => {
     const rules = [...css.matchAll(/^[^\n{}]*#view\[data-page='accueil'\][^{]*\{/gm)].map((m) => m[0]).filter((r) => !r.includes(':is([data-page'));
     const flat = css.slice(css.indexOf('direction D, Accueil'));
