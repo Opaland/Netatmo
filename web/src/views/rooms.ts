@@ -106,6 +106,8 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
             : []),
         ];
       }),
+      1,
+      { stack: true },
     )}
     ${hasTemps ? `<p class="hint muted">Températures et jours froids : mêmes jours que les kWh. Jours à moyenne sous ${thrLabel} : jours relevés dont la température moyenne est sous le seuil ; mesurée par la station Netatmo quand la pièce y est liée (« station »), sinon par la sonde du radiateur. Seuil dans ${GEAR}Paramètres → Objectifs et alertes, heures détaillées dans Air et confort.</p>` : ''}
   </section>`;

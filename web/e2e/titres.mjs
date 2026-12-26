@@ -116,6 +116,44 @@ try {
     if (seen[role].size > 1) failures.push(`${label} de tailles différentes : ${[...seen[role]].map(([s, w]) => `${s} px (${w.length}, dont ${w[0]})`).join(' ; ')}`);
     if (!seen[role].size) failures.push(`aucun ${label.replace(/s\b/g, '')} peint sur les ${SCREENS.length} écrans : le test ne mesure rien`);
   }
+  // #914: the tables of figures shown outside a fold read as cards on a phone (no sideways scroll,
+  // every value under the name of its column), and stay tables on a wide screen
+  let stacked = 0;
+  for (const [width, asCards] of [
+    [360, true],
+    [1280, false],
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [route, sel] of [
+      ['pieces', '#pieces-compare .table-stack'],
+      ['historique-annees', '#years-card .table-stack'],
+      ['historique-froid', '#sig-table .table-stack'],
+      ['historique-froid', '#sig-wind .table-stack'],
+    ]) {
+      await goto(page, route);
+      await page.waitForSelector(sel, { timeout: 20000 });
+      await ready(page);
+      const t = await page.evaluate((q) => {
+        const w = document.querySelector(q);
+        const cells = [...w.querySelectorAll('tbody td[data-th]')];
+        return {
+          over: w.scrollWidth - w.clientWidth,
+          row: getComputedStyle(w.querySelector('tbody tr')).display,
+          unnamed: cells.filter((c) => getComputedStyle(c, '::before').content.replace(/^"|"$/g, '').replaceAll('\\"', '"') !== c.dataset.th).length,
+          cells: cells.length,
+          head: w.querySelector('thead').getBoundingClientRect().height,
+        };
+      }, sel);
+      stacked += t.cells;
+      const where = `${route} ${sel} à ${width} px`;
+      if (asCards) {
+        if (t.over > 1) failures.push(`${where} : le tableau défile de côté (${t.over} px, #914)`);
+        if (t.row !== 'block') failures.push(`${where} : les lignes ne sont pas des fiches (display ${t.row}, #914)`);
+        if (t.unnamed) failures.push(`${where} : ${t.unnamed} valeur(s) sans l'intitulé de leur colonne (#914)`);
+      } else if (t.row !== 'table-row' || t.head < 10) failures.push(`${where} : le tableau n'est plus un tableau (display ${t.row}, en-tête de ${t.head} px, #914)`);
+    }
+  }
+  if (!stacked) failures.push('aucune cellule de tableau en fiches mesurée : le test ne mesure rien (#914)');
 } finally {
   await browser.close();
   stop();

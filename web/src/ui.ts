@@ -41,9 +41,23 @@ export const delta = (now: number, before: number, vs = "vs l'an dernier") => co
 // ------------------------------------------------------------------ HTML fragments
 export { seg };
 
-export function table(head: string[], rows: (string | number)[][], numericFrom = 1) {
-  return `<div class="table-wrap" tabindex="0"><table><thead><tr>${head.map((h, i) => `<th${i >= numericFrom ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows
-    .map((r) => `<tr>${r.map((c, i) => `<td${i >= numericFrom ? ' class="num"' : ''}>${typeof c === 'number' ? nf0.format(c) : c}</td>`).join('')}</tr>`)
+/**
+ * A table of figures. `stack` (#914): under 600 px each row reads as a card, every cell under the
+ * name of its column (`data-th`, style.css `.table-stack`), for the tables shown outside a fold
+ * that scrolled sideways by several screens. The roles are written out: a row displayed as a
+ * block loses them in some browsers. Not for hour-by-hour grids (a card of 14 lines per hour).
+ */
+export function table(head: string[], rows: (string | number)[][], numericFrom = 1, opts: { stack?: boolean } = {}) {
+  const s = !!opts.stack;
+  const role = (r: string) => (s ? ` role="${r}"` : '');
+  const num = (i: number) => (i >= numericFrom ? ' class="num"' : '');
+  // one box per value: as a card the cell is a flex line, and « 18,3 [18,1 ; 18,6] °C » stays one item
+  const cell = (c: string | number, wrap: boolean) => {
+    const v = typeof c === 'number' ? nf0.format(c) : c;
+    return wrap ? `<span>${v}</span>` : v;
+  };
+  return `<div class="table-wrap${s ? ' table-stack' : ''}" tabindex="0"><table${role('table')}><thead${role('rowgroup')}><tr${role('row')}>${head.map((h, i) => `<th${num(i)}${role('columnheader')}>${esc(h)}</th>`).join('')}</tr></thead><tbody${role('rowgroup')}>${rows
+    .map((r) => `<tr${role('row')}>${r.map((c, i) => `<td${num(i)}${s && i > 0 ? ` data-th="${esc(head[i] ?? '')}"` : ''}${role('cell')}>${cell(c, s && i > 0)}</td>`).join('')}</tr>`)
     .join('')}</tbody></table></div>`;
 }
 
