@@ -117,6 +117,12 @@ h3,
 a {
   color: var(--accent-text);
 }
+/* #885: two weights are written (400 and 600, design-system.md § 3.3); the browser's « bolder »
+   painted a third one (700) on eight screens out of ten */
+b,
+strong {
+  font-weight: 600;
+}
 /* #404: a note in small type never goes under the smallest size of the design system (13 px):
    the browser default (« smaller », 11.7 px) did. sub / sup (T<sub>ext</sub>) too. */
 small,
@@ -755,6 +761,26 @@ button.icon-btn {
   body:not(.is-report) .kpis .kpi > :not(.t-tile, .kpi-value) {
     grid-column: 1 / -1;
   }
+  /* Direction D (D139): on a phone the tiles are the lines of one object, parted by a rule, not
+     three cards on top of each other (a card is kept for an object: a chart, an alert) */
+  body:not(.is-report) .kpis {
+    gap: 0;
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    overflow: hidden;
+  }
+  body:not(.is-report) .kpis > .kpi,
+  body:not(.is-report) .kpis > .week-zone > .card {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+  }
+  body:not(.is-report) .kpis > * + * {
+    border-top: 1px solid var(--border);
+  }
   /* #353: the report keeps its tiles side by side; with the text at 200 % (and a wider system
      font) « 80 % / 20 % » wraps at its spaces instead of widening the page */
   body.is-report .kpis .kpi-value {
@@ -876,12 +902,19 @@ details.fold > summary,
   min-height: var(--target-min);
 }
 details.fold > summary::-webkit-details-marker,
+.table-details > summary::-webkit-details-marker,
+.lower-setup > summary::-webkit-details-marker,
+.plan-fold > summary::-webkit-details-marker,
 .source-quality > summary::-webkit-details-marker {
   display: none;
 }
 /* #733: the chevron of the sprite (icons.ts `next`, kept in step by icons.test.ts), not a ▸ glyph
    whose drawing changes with the system font; a mask so that it takes the colour of the text. */
 details.fold > summary::before,
+.table-details > summary::before,
+.lower-setup > summary::before,
+.plan-fold > summary::before,
+.rooms-picker > summary::before,
 .source-quality > summary::before {
   content: '';
   flex: none;
@@ -894,6 +927,10 @@ details.fold > summary::before,
     center / contain no-repeat;
 }
 details.fold[open] > summary::before,
+.table-details[open] > summary::before,
+.lower-setup[open] > summary::before,
+.plan-fold[open] > summary::before,
+.rooms-picker[open] > summary::before,
 .source-quality[open] > summary::before {
   transform: rotate(90deg);
 }
@@ -1262,7 +1299,8 @@ details.fold[open] > summary {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--text);
+  /* #885: one look for a link, whatever draws it (an <a>, a button written as a link) */
+  color: var(--accent-text);
   cursor: pointer;
   text-align: left;
   display: inline-flex;
@@ -1288,6 +1326,9 @@ details.fold[open] > summary {
   min-height: var(--target-min);
   display: flex;
   align-items: center;
+  /* #885: a fold shows its chevron (twelve « Voir les valeurs » read as plain text) */
+  gap: var(--space-1);
+  list-style: none;
 }
 /* #432, decision of the owner (v1.7): the folded line of « Hiver contre hiver » gives the change in
    electricity + wood, the fairest figure of the card: in the text colour, not muted */
