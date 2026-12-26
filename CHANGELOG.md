@@ -126,8 +126,9 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   jours à venir en hachures, à la place de la jauge ; les colonnes s'additionnent au montant du
   verdict. Puis **« À faire »** (D140, #906) : une liste de lignes touchables, la plus urgente
   d'abord (froid prolongé, radiateur hors ligne, jeton à renouveler, nouveau tarif), à la place des
-  alertes empilées ; l'alerte complète du nouveau tarif est sur l'écran des offres. Restent les autres
-  écrans.
+  alertes empilées ; l'alerte complète du nouveau tarif est sur l'écran des offres. Puis **Pièces et
+  la page d'une pièce à plat** (#896, point 3) : les sections sont séparées par un filet, plus de cartes ;
+  un contour reste à ce qui se touche. Restent les autres écrans.
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.
