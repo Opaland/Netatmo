@@ -511,6 +511,13 @@ try {
   {
     await go(page, 'accueil');
     await checkHeight(page, 'accueil', 'iphone');
+    // D139, « le mois en bandes »: the columns add up to the amount the verdict says (the stove's
+    // wood counts for what it cost, not at the price of electricity)
+    const strip = await page.evaluate(() => ({
+      total: Number(document.querySelector('.verdict .month-strip')?.getAttribute('data-total')),
+      said: Number((document.querySelector('.verdict-sub b')?.textContent ?? '').replace(/[^\d,]/g, '').replace(',', '.')),
+    }));
+    check(Math.abs(strip.total - strip.said) <= 0.5, `accueil : les colonnes du mois totalisent ${strip.total} pour ${strip.said} dit par le verdict`);
     // #554: the margin found under the 3 screens without removing anything, in the CI's wide font
     // (DejaVu Sans, A6): « Comparer les offres » ends the sentence of the tariff alert's amount
     // (its actions hold on one line), the link to the Historique holds on one line, and the AI

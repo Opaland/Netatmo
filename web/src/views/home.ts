@@ -44,7 +44,7 @@ import { offlineEstimate, offlineLine, offlineNow, offlineRun, stoppedIn } from 
 import { offlineText, runStart } from '../room-offline';
 import { type Scope, fmtMoney, homeScope, money, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
-import { woodSpread } from '../wood';
+import { WOOD_ROOM, woodSpread } from '../wood';
 import { renewAlert } from './renew';
 import type { SourceStatus } from '../settings';
 import { GEAR, icon } from '../icons';
@@ -66,7 +66,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   view.innerHTML = html`
   <h1 class="sr-only" id="page-title" tabindex="-1">Accueil</h1>
   ${periodBar({ screen: 'accueil', value: r.period, options: HOME_PERIODS, scope, after: narrowed ? ` <button type="button" class="link" data-filter-reset>Tout compter</button>` : '' })}
-  ${verdictBlock(r, sc)}
+  ${verdictBlock(r, sc, wood)}
   ${tiles(records, last, wood)}
   <div id="budget-zone"></div>
   <div class="alerts" id="alerts">${renewAlert((ds!.meta as { sources?: Record<string, SourceStatus> }).sources, localDay(), 'accueil')}<div id="grid-zone"></div><div id="cold-alert-zone"></div></div>
@@ -118,7 +118,7 @@ function explainLink(r: HomeRange): string {
  * left out of the comparison (offline over the period or a year earlier, #346) are left out of
  * every figure, and named in the sentence (« hors Chambre enfant, hors ligne »).
  */
-function verdictBlock(r: HomeRange, sc: Scope): string {
+function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number]> | null = null): string {
   const { records, spent, v, left } = sc;
   const end = projection(records, r, v, spent);
   if (!v || !sc.m) {
@@ -143,8 +143,6 @@ function verdictBlock(r: HomeRange, sc: Scope): string {
   const label = `${scopeTitle(r)}${out ? `, ${out}` : ''} : ${w.spent} ${sc.wood ? WOOD_WORDS : m.unit === '€' ? 'dépensés' : 'consommés'}, ${w.expectedAmount} attendus à cette date${
     endTxt ? `, environ ${fmtMoney(end!, m.unit)} prévus à la ${END_LABEL[r.period]}` : ''
   }`;
-  // #749: the gauge starts at a bare « 0 »: « 0 € » read as one more amount of the month
-  const scale = [`attendu au ${dayShort(r.to)} : ${w.expectedAmount}`, ...(endTxt ? [endTxt] : [])];
   const g = gauge({
     label,
     value: m.actual,
@@ -152,10 +150,11 @@ function verdictBlock(r: HomeRange, sc: Scope): string {
     expected: m.expected,
     projected: end,
     color: '--series-measure',
-    scale: ['0', ...scale],
+    // #749: the gauge starts at a bare « 0 »: « 0 € » read as one more amount of the month
+    scale: ['0', `attendu au ${dayShort(r.to)} : ${w.expectedAmount}`, ...(endTxt ? [endTxt] : [])],
   });
   // direction D (D139): on « Mois », the month as one column a day in place of the gauge
-  const body = r.period === 'month' ? monthStrip(r, sc, m.expected, end, label, scale) : g;
+  const body = r.period === 'month' ? monthStrip(r, sc, sc.wood ? wood : null, m.expected, end, label, endTxt) : g;
   return `<section class="verdict verdict-${m.level}" aria-labelledby="verdict-title">
     <span class="verdict-icon" aria-hidden="true">${mark}</span>
     <div>
@@ -178,28 +177,37 @@ function verdictBlock(r: HomeRange, sc: Scope): string {
 
 /**
  * Direction D (D139), « le mois en bandes »: each day of the month so far, heating under hot water,
- * on the scope of the verdict (so the columns add up to its amount; the stove's wood, a day record
- * of that scope when it counts, is heating), the expected average of a day, and the days to come
- * at the pace of the projection. Read by its label, the one the gauge had.
+ * on the scope of the verdict, the expected average of a day, and the days to come at the pace of
+ * the projection. The columns add up to the amount of the verdict: the electricity is priced as
+ * the verdict prices it, and the stove's wood of a day (`wood`: day -> [kWh, €]) counts for what
+ * it cost, never at the price of electricity.
  */
-function monthStrip(r: HomeRange, sc: Scope, expected: number, end: number | null, label: string, scale: string[]): string {
-  const water = sc.records.filter((x) => x.cat === 'water_heater');
+function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]> | null, expected: number, end: number | null, label: string, endTxt: string): string {
+  const unit = sc.spent.unit;
+  // the month's records once: a day is then read in a short array
+  const elec = sc.records.filter((x) => x.room !== WOOD_ROOM && x.day >= r.from && x.day <= r.to);
+  const water = elec.filter((x) => x.cat === 'water_heater');
   const spent: StripDay[] = [];
   for (let d = r.from; d <= r.to; d = addDays(d, 1)) {
-    const all = money(sc.records, d, d).value;
+    const all = money(elec, d, d).value;
     const w = money(water, d, d).value;
-    spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w), water: w });
+    const burnt = wood?.get(d);
+    spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w) + (burnt ? burnt[unit === '€' ? 1 : 0] : 0), water: w });
   }
   const model = stripModel(spent, Number(r.end.slice(8, 10)), expected, end);
   const some = (k: 'heating' | 'water') => spent.some((x) => x[k] > 0);
-  return `<div class="month-strip-block"><div>${stripSvg(model, esc(label))}${stripTicks(model)}</div>
-  ${legend([
-    ...(some('heating') ? [{ label: CATEGORY.heating, color: '--usage-heating' }] : []),
+  const perDay = (v: number) => (unit === '€' ? `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : fmtKwh(v));
+  const top = spent.reduce((a, x) => (x.heating + x.water > a.heating + a.water ? x : a), spent[0]);
+  // the days are said, not only drawn: the average expected, and the dearest day
+  const said = `${label} ; environ ${perDay(model.expectedPerDay ?? 0)} attendus par jour, jour le plus haut : le ${top.day} (${perDay(top.heating + top.water)})`;
+  return `<div class="month-strip-block"><div>${stripSvg(model, esc(said))}${stripTicks(model)}</div>
+  <div aria-hidden="true">${legend([
+    ...(some('heating') ? [{ label: sc.wood ? `${CATEGORY.heating}, bois compris` : CATEGORY.heating, color: '--usage-heating' }] : []),
     ...(some('water') ? [{ label: CATEGORY.water, color: '--usage-water' }] : []),
-    // #311: the screen holds in three: what the gauge wrote on its scale is said by the legend
-    { label: scale[0], color: '--text', kind: 'line' as const },
-    ...(model.restPerDay !== null ? [{ label: scale[1] ?? 'jours à venir', color: '--text-muted', kind: 'hatch' as const }] : []),
-  ])}</div>`;
+    // #311: the screen holds in three: the legend says what the marks are worth, a day for the line
+    { label: `attendu ≈ ${perDay(model.expectedPerDay ?? 0)} par jour`, color: '--text', kind: 'line' as const },
+    ...(model.restPerDay !== null && endTxt ? [{ label: endTxt, color: '--text-muted', kind: 'hatch' as const }] : []),
+  ])}</div></div>`;
 }
 
 // ------------------------------------------------------------------ tiles (#302: each reference named)

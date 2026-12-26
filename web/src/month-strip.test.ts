@@ -33,8 +33,6 @@ describe('le mois en bandes (D139)', () => {
     expect(svg.match(/class="r"/g)?.length).toBe(22);
     expect(svg.match(/class="e"/g)?.length).toBe(1);
     expect(svg).toContain('role="img" aria-label="Novembre : 24 € dépensés"');
-    for (const m of svg.matchAll(/ y="(-?[\d.]+)"/g)) expect(Number(m[1])).toBeGreaterThanOrEqual(0);
-    for (const m of svg.matchAll(/ height="(-?[\d.]+)"/g)) expect(Number(m[1])).toBeGreaterThan(0);
   });
 
   it('a day without hot water has no blue box, a day without heating no orange one', () => {
@@ -48,5 +46,45 @@ describe('le mois en bandes (D139)', () => {
     expect([...html.matchAll(/>(\d+)<\/span>/g)].map((m) => m[1])).toEqual(['1', '8', '15', '22', '28']);
     for (const m of html.matchAll(/left:([\d.]+)%/g)) expect(Number(m[1])).toBeLessThan(100);
     expect(stripTicks(stripModel(days(8, 2, 1), 22, null, null)).match(/<span/g)?.length).toBe(4);
+  });
+
+  const rects = (svg: string, cls: string) =>
+    [...svg.matchAll(new RegExp(`<rect class="${cls}" x="([\\d.]+)" y="([\\d.]+)" width="([\\d.]+)" height="([\\d.]+)"`, 'g'))].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4] }));
+  const BASE = 96;
+
+  it('a day twice as dear is a column twice as high, and the blue sits on the orange', () => {
+    const svg = stripSvg(stripModel([{ day: 1, heating: 2, water: 0 }, { day: 2, heating: 4, water: 2 }], 30, null, null), 'x');
+    const [a, b] = rects(svg, 'h');
+    expect(b.h / a.h).toBeCloseTo(2, 1);
+    expect(a.y + a.h).toBeCloseTo(BASE, 1);
+    const [w] = rects(svg, 'w');
+    expect(w.y + w.h).toBeLessThanOrEqual(b.y); // the bottom of the blue never bites the orange
+    expect(BASE - w.y).toBeCloseTo(b.h * 1.5, 0); // top of the stack = heating + water
+  });
+
+  it('the columns keep their day and stay inside the frame, the 31st included', () => {
+    const svg = stripSvg(stripModel(days(31, 2, 1), 31, null, null), 'x');
+    const h = rects(svg, 'h');
+    expect(h.length).toBe(31);
+    for (let k = 1; k < h.length; k++) expect(h[k].x).toBeGreaterThanOrEqual(h[k - 1].x + h[k - 1].w);
+    expect(h[30].x + h[30].w).toBeLessThanOrEqual(330);
+    // a day without a reading keeps its place: the next one does not slide
+    const gap = rects(stripSvg(stripModel([{ day: 1, heating: 2, water: 0 }, { day: 2, heating: 0, water: 0 }, { day: 3, heating: 2, water: 0 }], 31, null, null), 'x'), 'h');
+    expect(gap[1].x).toBeCloseTo(h[2].x, 1);
+  });
+
+  it('the expected line is drawn at the height of an expected day, across the month', () => {
+    const svg = stripSvg(stripModel(days(8, 4, 0), 30, 16, null), 'x'); // 2 a day expected, 4 spent
+    const [, x2, y1] = svg.match(/class="e" x1="0" x2="([\d.]+)" y1="([\d.]+)"/)!;
+    expect(+x2).toBe(330);
+    const [col] = rects(svg, 'h');
+    expect((BASE - +y1) / col.h).toBeCloseTo(0.5, 1);
+  });
+
+  it('days to come dearer than every day spent set the scale: nothing is clipped', () => {
+    const m = stripModel(days(8, 1, 0), 30, null, 8 + 22 * 5);
+    expect(m.max).toBeCloseTo(5);
+    const svg = stripSvg(m, 'x');
+    expect(rects(svg, 'r')[0].h / rects(svg, 'h')[0].h).toBeCloseTo(5, 0);
   });
 });

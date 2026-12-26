@@ -3135,7 +3135,7 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
 .month-strip {
   display: block;
   width: 100%;
-  height: 5.5rem;
+  height: 5rem;
 }
 .month-strip line {
   vector-effect: non-scaling-stroke;
@@ -3160,9 +3160,6 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
 }
 .month-strip .k {
   fill: var(--border-strong);
-}
-.month-strip .r {
-  stroke: var(--border);
 }
 .month-strip .e {
   stroke: var(--text);

@@ -1,8 +1,8 @@
 // Direction D (D139), « le mois en bandes »: the running month as one column a day. The days
 // spent are stacked (heating in orange under hot water in blue), a dashed line says what a day was
 // expected to cost on average at this date, and the days to come are hatched at the pace the
-// projection of the verdict gives them. Pure: the amounts come from the scope of the verdict
-// (views/verdict-scope.ts), so the columns add up to the amount the sentence above them says.
+// projection of the verdict gives them. Pure: the caller (views/home.ts, monthStrip) gives the
+// amount of each day, so that the columns add up to the amount the sentence above them says.
 
 export interface StripDay {
   /** Day of the month, 1-based. */
@@ -70,10 +70,11 @@ export function stripSvg(m: StripModel, labelHtml: string, id = 'month-strip'): 
   }
   if (m.expectedPerDay !== null && m.spent.length) {
     const ye = y(m.expectedPerDay);
-    parts.push(`<line class="e" x1="0" x2="${f(m.spent.length * step)}" y1="${f(ye)}" y2="${f(ye)}"/>`);
+    // across the whole month: the days to come are read against it too
+    parts.push(`<line class="e" x1="0" x2="${W}" y1="${f(ye)}" y2="${f(ye)}"/>`);
   }
   parts.push(`<line class="b" x1="0" x2="${W}" y1="${H}" y2="${H}"/>`);
-  return `<svg class="month-strip" id="${id}" viewBox="0 0 ${W} ${H + 1}" preserveAspectRatio="none" role="img" aria-label="${labelHtml}"><defs><pattern id="${id}-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="k" width="1.5" height="5"/></pattern></defs>${parts.join('')}</svg>`;
+  return `<svg class="month-strip" id="${id}" viewBox="0 0 ${W} ${H + 1}" preserveAspectRatio="none" role="img" aria-label="${labelHtml}" data-total="${f(m.spent.reduce((a, d) => a + d.heating + d.water, 0))}"><defs><pattern id="${id}-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="k" width="1" height="5"/></pattern></defs>${parts.join('')}</svg>`;
 }
 
 /**
