@@ -3484,3 +3484,24 @@ body:not(.simple-nav) #view:is([data-page='historique'], [data-page='usages'], [
   background: none;
   box-shadow: none;
 }
+/* État des données. The years of an opened source are facts, not rows to touch: flat, in the column */
+body:not(.simple-nav) #view[data-page='etat'] > #etat-bilan > .card:not(.fold) .source-quality > .list {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+body:not(.simple-nav) #view[data-page='etat'] > #etat-bilan > .card:not(.fold) .source-quality > .list .row {
+  padding-inline: 0;
+}
+/* no line right under a box: the alert above the tile, the fold above the journal */
+body:not(.simple-nav) #view[data-page='etat'] > .alert + #etat-bilan > .kpis:first-child,
+body:not(.simple-nav) #view[data-page='etat'] > .alert + #etat-bilan > .kpis:first-child > .kpi,
+body:not(.simple-nav) #view[data-page='etat'] > #etat-bilan > details.card.fold + .card:not(.fold) {
+  border-top: 0;
+}
+/* the wait for the half-hourly sources is its own line, not the subtitle of the source above */
+body:not(.simple-nav) #view[data-page='etat'] > #etat-bilan > .card:not(.fold) > #quality-fine > p:first-child {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
