@@ -83,7 +83,7 @@ async function openFilters(page) {
  */
 const DESTINATIONS = {
   // #311: period, verdict and its gauge, 3 tiles, alerts, what counted, consumption and cold, AI summary
-  accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .gauge', '.home-tiles .kpi', '#grid-card .alert', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#thread-card .thread-bars span.next', '#thread-card .thread-heads .num', '#gains-zone a[href="#outils-economies"] .v', '#insight-card .md', 'a[href="#historique"]', '#week-card #week-ahead .week-figures'],
+  accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .month-strip', '.home-tiles .kpi', '#grid-card .alert', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#thread-card .thread-bars span.next', '#thread-card .thread-heads .num', '#gains-zone a[href="#outils-economies"] .v', '#insight-card .md', 'a[href="#historique"]', '#week-card #week-ahead .week-figures'],
   pieces: ['.periodbar [data-set=pieces]', '#pieces-compare .counted', '.rooms-picker', '#rooms-chart canvas', 'a[href="#confort"]', 'a[href="#chauffe-eau"]'],
   // #386: winter against winter and « en détail » on the tab, the rest in its sub-pages, each card saying what it counts
   // #394: the cut days of the incident log, said under « Consommation en détail » and in its chart's summary
@@ -514,6 +514,13 @@ try {
   {
     await go(page, 'accueil');
     await checkHeight(page, 'accueil', 'iphone');
+    // D139, « le mois en bandes »: the columns add up to the amount the verdict says (the stove's
+    // wood counts for what it cost, not at the price of electricity)
+    const strip = await page.evaluate(() => ({
+      total: Number(document.querySelector('.verdict .month-strip')?.getAttribute('data-total')),
+      said: Number((document.querySelector('.verdict-sub b')?.textContent ?? '').replace(/[^\d,]/g, '').replace(',', '.')),
+    }));
+    check(Math.abs(strip.total - strip.said) <= 0.5, `accueil : les colonnes du mois totalisent ${strip.total} pour ${strip.said} dit par le verdict`);
     // #554: the margin found under the 3 screens without removing anything, in the CI's wide font
     // (DejaVu Sans, A6): « Comparer les offres » ends the sentence of the tariff alert's amount
     // (its actions hold on one line), the link to the Historique holds on one line, and the AI
