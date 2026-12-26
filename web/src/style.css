@@ -3512,37 +3512,79 @@ body:not(.simple-nav) #view[data-page='etat'] > #etat-bilan > .card:not(.fold) >
   padding-top: var(--space-2);
   border-top: 1px solid var(--border);
 }
-/* The screens of Outils. A list of results sits deeper in its section (under the form): in the
-   column too. Rows that open something keep the outline of a list; rows that only say a result
-   are lines of the page */
-body:not(.simple-nav) #view[data-page^='outils-'] > .card:not(.fold) .list,
-body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .card:not(.fold) .list {
+/* The screens of Outils. A list sits deeper in its section (under the form): in the column too.
+   Rows that open something keep the outline of a list; rows that only say a result are lines of
+   the page. Written so that a browser without :has() keeps the outline everywhere */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list {
   margin-inline: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list:not(:has(a.row, button.row)) {
   border: 0;
   border-radius: 0;
   background: none;
 }
-body:not(.simple-nav) #view[data-page^='outils-'] > .card:not(.fold) .list .row,
-body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .card:not(.fold) .list .row {
+/* a result line starts and ends where the text around it does: the empty cells of the row (no
+   swatch, no chevron) keep no gutter */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list:not(:has(a.row, button.row)) .row {
   padding-inline: 0;
+  column-gap: 0;
 }
-body:not(.simple-nav) #view[data-page^='outils-'] > .card:not(.fold) .list:has(a.row, button.row),
-body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .card:not(.fold) .list:has(a.row, button.row) {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--surface-card);
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list:not(:has(a.row, button.row)) .row > :first-child:not(:empty) {
+  margin-right: var(--space-3);
 }
-body:not(.simple-nav) #view[data-page^='outils-'] > .card:not(.fold) .list:has(a.row, button.row) .row,
-body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .card:not(.fold) .list:has(a.row, button.row) .row {
-  padding-inline: var(--space-4);
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list:not(:has(a.row, button.row)) .row > .v {
+  padding-left: var(--space-3);
 }
-/* the estimate of a simulation is a sentence of the page: its round icon carries the state */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list + .alert {
+  margin-top: var(--space-3);
+}
+/* the estimate of a simulation, and the verdict of « Expliquer un mois », are sentences of the
+   page: the round icon carries the state, not a box */
+body:not(.simple-nav) #view[data-page^='outils-'] > .verdict,
 body:not(.simple-nav) #view[data-page^='outils-'] .card:not(.fold) > .verdict,
-body:not(.simple-nav) #view[data-page^='outils-'] .card:not(.fold) > .sim-result > .verdict {
+body:not(.simple-nav) #view[data-page^='outils-'] .card:not(.fold) > :is(.sim-result, #sp-result) > .verdict {
   padding: 0;
   margin-top: var(--space-3);
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
+}
+/* no line right under the title of the page or the « Simulation » note (it read as its underline) */
+body:not(.simple-nav) #view[data-page^='outils-'] > div[id]:first-child > .card:not(.fold):first-child,
+body:not(.simple-nav) #view[data-page^='outils-'] > .sim-note + .card:not(.fold),
+body:not(.simple-nav) #view[data-page^='outils-'] > .sim-note + div[id] > .card:not(.fold):first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+/* « Où sont les économies ? »: the numbered gains are sections too, not cards */
+body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .gestes > .card {
+  padding: var(--space-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  margin-bottom: var(--space-5);
+}
+body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .gestes > .card:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+/* what is typed in or scrolled keeps a surface and a visible edge on the page */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .money-field input {
+  border-color: var(--border-strong);
+  background: var(--surface-card);
+}
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .facts-json {
+  border: 1px solid var(--border);
+}
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) input[type='range'] {
+  margin-inline: 0;
+}
+/* a long result is parted by its sub-titles */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .sim-result > h3:not(:first-child) {
+  margin-top: var(--space-5);
 }

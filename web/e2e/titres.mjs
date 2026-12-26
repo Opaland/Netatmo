@@ -121,13 +121,27 @@ try {
     for (const h of found.tileHeadings) failures.push(`${where} : l'étiquette d'une tuile est un titre (${h})`);
     console.log(`${where} : ${found.page.length} titre(s) de page, ${found.card.length} titre(s) de carte, ${found.tile.length} étiquette(s) de tuile peints`);
   }
+  let subLists = 0;
   for (const screen of SUB_SCREENS) {
     await goto(page, screen);
     await frames(page);
     await ready(page);
     const out = await listsOut(page);
     if (out.length) failures.push(`${screen} : une liste sort de la colonne (${out.join(', ')} px)`);
+    // « what has an outline can be touched »: a list of rows that open something is outlined, a
+    // list of results is not
+    const lists = await page.evaluate(() => ({
+      page: document.getElementById('view').dataset.page,
+      lists: [...document.querySelectorAll('#view .card:not(.fold) .list')]
+        .filter((l) => l.getClientRects().length)
+        .map((l) => ({ touch: !!l.querySelector('a.row, button.row'), border: parseFloat(getComputedStyle(l).borderTopWidth) })),
+    }));
+    if (lists.page !== screen) failures.push(`${screen} : l'écran rendu est « ${lists.page} »`);
+    subLists += lists.lists.length;
+    const wrong = lists.lists.filter((l) => l.touch !== l.border > 0).length;
+    if (wrong) failures.push(`${screen} : ${wrong} liste(s) dont le contour ne dit pas si elle se touche`);
   }
+  if (!subLists) failures.push("écrans d'Outils : aucune liste mesurée, le test ne mesure rien");
   if (!counted.folds || !counted.links) failures.push(`replis (${counted.folds}) ou liens (${counted.links}) non mesurés : le test ne mesure rien`);
   for (const [role, label] of [
     ['page', 'titres de page'],
