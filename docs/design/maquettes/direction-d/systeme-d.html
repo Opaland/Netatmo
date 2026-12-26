@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Système de design, direction D « L'encre et la chaleur » (proposition)</title>
+<style>
+{{CSS}}
+.feuille { max-width: 62rem; margin: 0 auto; padding: var(--e-5) var(--e-4) var(--e-7); display: grid; gap: var(--e-7); }
+.ouverture h1 { font: 600 clamp(2.25rem, 7vw, 4rem)/1.02 var(--titre); letter-spacing: -0.03em; text-wrap: balance; max-width: 16ch; }
+.ouverture p { margin-top: var(--e-4); font-size: var(--t-m); max-width: 56ch; }
+.ouverture .liens { display: flex; flex-wrap: wrap; gap: var(--e-3); margin-top: var(--e-5); }
+.bloc { display: grid; gap: var(--e-4); }
+.bloc > h2 { font: 600 var(--t-xl)/1.15 var(--titre); letter-spacing: -0.02em; }
+.bloc > p { max-width: 62ch; }
+.regles { display: grid; gap: var(--e-5); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.regles h3 { font: 600 var(--t-l)/1.2 var(--titre); letter-spacing: -0.01em; }
+.regles p { margin-top: var(--e-2); }
+.nuancier { display: grid; gap: var(--e-3); grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); padding: 0; margin: 0; list-style: none; }
+.nuancier li { display: grid; gap: var(--e-2); font-size: var(--t-xs); }
+.nuancier i { display: block; height: 3.5rem; border-radius: var(--rayon); border: 1px solid var(--trait); }
+.nuancier b { display: block; font-size: var(--t-s); }
+.specimens { display: grid; gap: var(--e-4); }
+.specimens > div { display: grid; gap: var(--e-1); padding-top: var(--e-3); border-top: 1px solid var(--trait); }
+.specimens small { color: var(--encre-2); font-size: var(--t-xs); }
+.pieces { display: grid; gap: var(--e-6); grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); align-items: start; }
+.piece { display: grid; gap: var(--e-3); }
+.piece > h3 { font: 600 var(--t-m)/1.3 var(--texte); }
+.piece > p { color: var(--encre-2); font-size: var(--t-xs); }
+.cle { display: grid; gap: 2px; }
+.cle .num { font-size: var(--t-xl); line-height: 1.1; }
+.cle.grand .num { font-size: var(--t-xxl); }
+.cle small { font-size: var(--t-xs); }
+details.repli { border-top: 1px solid var(--trait); border-bottom: 1px solid var(--trait); }
+details.repli summary { display: flex; align-items: center; gap: var(--e-2); min-height: 2.75rem; cursor: pointer; list-style: none; font-weight: 600; }
+details.repli summary::-webkit-details-marker { display: none; }
+details.repli summary svg { transition: transform 0.15s; }
+details.repli[open] summary svg { transform: rotate(90deg); }
+details.repli p { padding-bottom: var(--e-3); color: var(--encre-2); }
+.fiche { display: grid; gap: 0; border: 1px solid var(--trait-fort); border-radius: var(--rayon); overflow: hidden; }
+.fiche > div { padding: var(--e-3) var(--e-4); }
+.fiche > div + div { border-top: 1px solid var(--trait); }
+.fiche dl { display: grid; grid-template-columns: 1fr auto; gap: var(--e-1) var(--e-4); margin: var(--e-2) 0 0; font-size: var(--t-xs); }
+.fiche dt { color: var(--encre-2); } .fiche dd { margin: 0; text-align: right; }
+table.avant { border-collapse: collapse; width: 100%; }
+table.avant th, table.avant td { text-align: left; vertical-align: top; padding: var(--e-3) var(--e-4) var(--e-3) 0; border-top: 1px solid var(--trait); }
+table.avant th { font-weight: 600; }
+table.avant thead th { border-top: 0; color: var(--encre-2); font-size: var(--t-xs); font-weight: 400; }
+.verdict-mini { font: 600 var(--t-xl)/1.1 var(--titre); letter-spacing: -0.02em; }
+@media (max-width: 40rem) { table.avant thead { display: none; } table.avant tr { display: grid; padding: var(--e-3) 0; border-top: 1px solid var(--trait); } table.avant th, table.avant td { border: 0; padding: 0 0 var(--e-1); } table.avant td:nth-of-type(1)::before { content: 'Aujourd’hui : '; color: var(--encre-2); } table.avant td:nth-of-type(2)::before { content: 'Proposé : '; color: var(--encre-2); } }
+</style>
+</head>
+<body>
+<main class="feuille">
+  <header class="ouverture">
+    <h1>L'encre et la chaleur</h1>
+    <p>Une direction graphique pour Historique énergie, proposée le 26 décembre 2026. L'interface est écrite à l'encre sur du papier. La couleur n'apparaît que là où elle veut dire quelque chose : l'orange du chauffage, le bleu de l'eau chaude, le vert d'une baisse.</p>
+    <div class="liens">
+      <a class="bouton plein" href="accueil-d.html">Voir l'Accueil dans cette direction</a>
+      <button class="bouton theme" type="button">Passer en clair ou en sombre</button>
+    </div>
+  </header>
+
+  <section class="bloc" aria-labelledby="r-t">
+    <h2 id="r-t">Trois règles</h2>
+    <div class="regles">
+      <div><h3>La couleur est une donnée</h3><p>Boutons, onglets, liens et sélection sont à l'encre. Une tache de couleur à l'écran est toujours une mesure ou un état. L'accent iris disparaît de l'interface ; il ne reste que pour le contour du focus au clavier.</p></div>
+      <div><h3>Ce qui a un contour se touche</h3><p>Un trait fermé et des coins arrondis veulent dire « on peut toucher ». L'information, elle, se pose à plat sur la page, séparée par de l'espace et un filet. Les cartes empilées disparaissent.</p></div>
+      <div><h3>Une phrase avant un chiffre</h3><p>Chaque écran s'ouvre sur une phrase qui répond à la question du foyer, puis donne le chiffre qui la prouve, puis ce qu'il y a à faire. Les réserves et la méthode se déplient à la demande.</p></div>
+    </div>
+  </section>
+
+  <section class="bloc" aria-labelledby="c-t">
+    <h2 id="c-t">Couleurs</h2>
+    <p>Les couleurs de données et d'état sont celles d'aujourd'hui : leurs tests de contraste et d'écart entre pièces restent valables. Seuls les fonds, l'encre et les traits changent.</p>
+    <ul class="nuancier">
+      <li><i style="background:var(--papier)"></i><b>Papier</b>Fond de page</li>
+      <li><i style="background:var(--creux)"></i><b>Creux</b>Piste d'une barre, champ</li>
+      <li><i style="background:var(--encre)"></i><b>Encre</b>Texte, boutons, sélection</li>
+      <li><i style="background:var(--encre-2)"></i><b>Encre douce</b>Texte secondaire</li>
+      <li><i style="background:var(--trait-fort)"></i><b>Trait fort</b>Contour de ce qui se touche</li>
+      <li><i style="background:var(--trait)"></i><b>Trait</b>Filet entre deux lignes</li>
+      <li><i style="background:var(--chauffage)"></i><b>Chauffage</b>Uniquement le chauffage</li>
+      <li><i style="background:var(--eau)"></i><b>Eau chaude</b>Uniquement l'eau chaude</li>
+      <li><i style="background:var(--bien)"></i><b>Baisse</b>Moins de dépense</li>
+      <li><i style="background:var(--attention)"></i><b>Attention</b>À vérifier</li>
+      <li><i style="background:var(--alerte)"></i><b>Hausse</b>Plus de dépense, erreur</li>
+      <li><i style="background:var(--focus)"></i><b>Focus</b>Contour au clavier, rien d'autre</li>
+    </ul>
+  </section>
+
+  <section class="bloc" aria-labelledby="t-t">
+    <h2 id="t-t">Typographie</h2>
+    <p>Deux familles libres, embarquées dans l'application et réduites au français : 30 ko pour Bricolage Grotesque, 26 ko pour Atkinson Hyperlegible Next. Tous les chiffres, même dans une phrase, sont dessinés par Bricolage : un montant a la même voix partout.</p>
+    <div class="specimens">
+      <div><span style="font:600 var(--t-xxl)/1.05 var(--titre);letter-spacing:-0.025em">Novembre se passe comme d'habitude.</span><small>Verdict : Bricolage Grotesque 600, 40 px, une seule fois par écran</small></div>
+      <div><span style="font:600 var(--t-xl)/1.15 var(--titre);letter-spacing:-0.02em">Pièces, 1 171 €, 18,2 °C</span><small>Titre de page et chiffre-clé : Bricolage 600, 28 px</small></div>
+      <div><span class="t2">Ce qui a compté</span><small>Titre de section : Bricolage 600, 22 px</small></div>
+      <div><span style="font-size:var(--t-m)">26 € dépensés au 8, pour 27 € attendus à météo comparable.</span><small>Phrase d'appui : Atkinson 400, 18 px</small></div>
+      <div><span>Le chauffage a consommé un peu moins que l'an dernier à la même période.</span><small>Texte courant : Atkinson 400, 16 px, interligne 24</small></div>
+      <div><span style="font-size:var(--t-xs)" class="discret">15 % de moins qu'en novembre 2025</span><small>Précision : Atkinson 400, 14 px, la plus petite taille de l'application</small></div>
+    </div>
+  </section>
+
+  <section class="bloc" aria-labelledby="p-t">
+    <h2 id="p-t">Composants</h2>
+    <p>Dix pièces dessinent l'Accueil et les listes de l'application. Celles qui manquaient au système actuel sont le chiffre-clé, le repli unique et la fiche qui remplace un tableau sur téléphone.</p>
+    <div class="pieces">
+      <div class="piece"><h3>Verdict</h3><span class="verdict-mini">Le salon chauffe plus que d'habitude.</span><p>Une phrase complète, au présent. Jamais un chiffre seul.</p></div>
+      <div class="piece"><h3>Le mois en bandes</h3>{{STRIP}}<p>Une colonne par jour : ce qui est dépensé, le trait de l'attendu, les jours à venir en hachures.</p></div>
+      <div class="piece"><h3>Chiffre-clé</h3><div class="cle"><span>Depuis le 1er janvier</span><span class="num">891 €</span><small class="bien">30 % de moins qu'en 2025 à la même date</small></div><p>Deux tailles seulement, 28 et 40 px. Le libellé au-dessus, la comparaison dessous, toujours avec sa référence.</p></div>
+      <div class="piece"><h3>Action</h3><a class="touche" href="#" style="display:grid;grid-template-columns:1fr auto;gap:var(--e-3);align-items:center;padding:var(--e-4);text-decoration:none;background:var(--inverse);color:var(--sur-inverse);border-color:var(--inverse)"><span><strong>Rebrancher le radiateur</strong><br><small>La pièce n'est pas comptée depuis le 5.</small></span>{{CHEVRON}}</a><p>Un verbe, puis la raison. Une seule action pleine par écran.</p></div>
+      <div class="piece"><h3>Groupe de lignes</h3><div class="groupe"><a href="#"><div><strong>Salon</strong><span class="part"><b class="c" style="width:35%"></b></span></div><span class="num">9 €</span>{{CHEVRON}}</a><a href="#"><div><strong>Chauffe-eau</strong><span class="part"><b class="e" style="width:19%"></b></span></div><span class="num">5 €</span>{{CHEVRON}}</a></div><p>Un seul contour pour l'ensemble, une grille unique : nom, valeur, chevron.</p></div>
+      <div class="piece"><h3>Période</h3><div class="segments" role="group" aria-label="Période"><button aria-pressed="true">Mois</button><button aria-pressed="false">Saison</button><button aria-pressed="false">Année</button></div><p>Au même endroit sur tous les écrans, la sélection à l'encre pleine.</p></div>
+      <div class="piece"><h3>Boutons</h3><div style="display:flex;flex-wrap:wrap;gap:var(--e-3)"><button class="bouton plein" type="button">Enregistrer</button><button class="bouton" type="button">Annuler</button></div><p>Plein pour l'action principale, au trait pour les autres. 44 px de haut au moins.</p></div>
+      <div class="piece"><h3>État des données</h3><a class="pastille" href="#"><i></i>1 radiateur à rebrancher</a><p>La pastille dit quoi faire, pas « à vérifier ».</p></div>
+      <div class="piece"><h3>Repli</h3><details class="repli"><summary>{{CHEVRON}}Comment c'est calculé</summary><p>Les mêmes jours des années précédentes, corrigés du froid mesuré.</p></details><p>Une seule forme de repli dans toute l'application, avec son chevron.</p></div>
+      <div class="piece"><h3>Fiche, à la place d'un tableau</h3><div class="fiche"><div><strong>Hiver 2025-2026</strong><dl><dt>Jours de chauffe</dt><dd class="num">148</dd><dt>Dépense</dt><dd class="num">1 020 €</dd><dt>Par degré-jour</dt><dd class="num">0,52 €</dd></dl></div><div><strong>Hiver 2024-2025</strong><dl><dt>Jours de chauffe</dt><dd class="num">161</dd><dt>Dépense</dt><dd class="num">1 310 €</dd><dt>Par degré-jour</dt><dd class="num">0,61 €</dd></dl></div></div><p>Sous 600 px, chaque ligne d'un tableau devient une fiche : plus aucune colonne coupée.</p></div>
+    </div>
+  </section>
+
+  <section class="bloc" aria-labelledby="a-t">
+    <h2 id="a-t">Ce qui change</h2>
+    <table class="avant">
+      <thead><tr><th scope="col">Sujet</th><th scope="col">Aujourd'hui</th><th scope="col">Proposé</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Structure</th><td>Des cartes blanches à bordure et ombre, empilées, toutes de même poids</td><td>Une page à plat, des sections séparées par l'espace, un contour réservé à ce qui se touche</td></tr>
+        <tr><th scope="row">Accent</th><td>Iris sur les liens, les onglets et les boutons</td><td>L'encre partout ; l'iris seulement pour le focus au clavier</td></tr>
+        <tr><th scope="row">Police</th><td>Celle du système, un titre de verdict à 22 px</td><td>Bricolage Grotesque pour les titres et les chiffres, Atkinson pour le texte, un verdict à 40 px</td></tr>
+        <tr><th scope="row">Premier écran</th><td>Une phrase de quarante mots sous le verdict, aucun geste proposé</td><td>Une phrase, un chiffre, le mois en bandes, puis « À faire cette semaine »</td></tr>
+        <tr><th scope="row">Chiffres-clés</th><td>Trois tailles, trois gabarits selon l'écran</td><td>Un composant, deux tailles</td></tr>
+        <tr><th scope="row">Replis</th><td>Quatre formes, dont un texte gris sans signe</td><td>Une forme, avec chevron</td></tr>
+        <tr><th scope="row">Tableaux sur téléphone</th><td>Colonnes coupées</td><td>Des fiches</td></tr>
+        <tr><th scope="row">Bureau</th><td>Une colonne de téléphone élargie, le texte plafonné à 60 % de la carte</td><td>Une barre latérale et deux colonnes : la réponse à gauche, le détail à droite</td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+{{THEME_JS}}
+</body>
+</html>

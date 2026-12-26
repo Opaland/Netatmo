@@ -2,7 +2,7 @@
 // tagged « rédigée par l'IA », « Les chiffres font foi », what was sent shown on the day itself. Pure,
 // tested in daynote.test.ts; mounted by views/daynote.ts.
 import type { DayNote } from './data';
-import { pseudonymLegend, usageLine } from './insight';
+import { pseudonymLegend, usageLine, sentFacts } from './insight';
 import { renderMarkdown } from './markdown';
 import { escapeHtml as esc } from './charts';
 import { dayLong as longDate } from './glossary';
@@ -32,7 +32,7 @@ export function dayNoteHtml(note: DayNote, day: string, home = false): string {
     ${
       note.facts
         ? `<details class="table-details"><summary>Voir exactement ce qui a été envoyé à l'IA</summary>
-      <pre class="facts-json">${esc(JSON.stringify(note.facts, null, 2))}</pre>
+      ${sentFacts(note.facts)}
       ${
         legend.length
           ? `<p class="hint muted">Les pièces et les prises sont envoyées sous un pseudonyme. Correspondance, gardée dans vos données chiffrées et jamais envoyée :</p>

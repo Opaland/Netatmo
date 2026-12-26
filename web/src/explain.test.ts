@@ -233,3 +233,26 @@ describe('on the demo: January 2026, the owner’s question', () => {
     );
   });
 });
+
+// Revue du 26/12: February of a leap year has 29 days, its reference (1 to 28 February a year
+// earlier, minusYears) 28: the weather of the reference was held « incomplete » and the whole
+// change went to the rooms, for the one month where a day more of cold is part of the answer.
+describe('février bissextile', () => {
+  const leap = (ym: string): ExplainInput => {
+    const weather: Weather = new Map();
+    const records: DayRecord[] = [];
+    // 8 °C in 2023, 3 °C in 2024: exactly 1 kWh per degree day, so all the change is the weather
+    for (let d = '2023-01-01'; d <= '2024-03-31'; d = addDays(d, 1)) {
+      const t = d < '2024-01-01' ? 8 : 3;
+      weather.set(d, [t - 2, t + 2, t]);
+      records.push(rec(d, 'a', 18 - t));
+    }
+    return { month: ym, last: '2024-03-31', records, rooms: ROOMS, weather, linky: new Map(), temps: new Map(), runs: [], estimate: estimateOffline(records, [], new Map(), weather) };
+  };
+  it.each(['2024-01', '2024-02', '2024-03'])('%s : la météo explique tout l’écart', (ym) => {
+    const e = explainMonth(leap(ym))!;
+    expect(e.weather).not.toBeNull();
+    expect(step(e, 'meteo')).toBeCloseTo(e.now - e.ref, 6);
+    expect(step(e, 'pieces')).toBeCloseTo(0, 6);
+  });
+});

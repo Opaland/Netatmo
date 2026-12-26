@@ -1,4 +1,4 @@
-// "Autres usages en détail" page of the Compteur tab (S-4.12, S-1.17): the meter rest (total −
+// "Autres usages en détail" page of the Usages tab (S-4.12, S-1.17): the meter rest (total −
 // heating − water heater) split into Shelly plugs, appliances declared by hand, the standby
 // (« Veille ») and what stays unexplained, over the tab's period (#301: said on the card).
 // Loaded on demand (no weight on first paint).
@@ -6,7 +6,7 @@
 import type { Hourly } from '../analysis';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { addDays, minusYears } from '../aggregate';
-import { type Breakdown, type Declared, type Part, breakdown, kwhPerYear, parseDeclared, plugsFrom } from '../breakdown';
+import { type Breakdown, type Declared, type Part, type Plug, breakdown, kwhPerYear, parseDeclared, plugsFrom } from '../breakdown';
 import { list, countedNote } from '../components';
 import { openLocal } from '../crypto';
 import { writeSealed } from '../local-store';
@@ -17,6 +17,7 @@ import { readPref } from '../money';
 import { readShellyPrefs } from '../shelly-prefs';
 import { html } from '../trusted';
 import { coverage, coveredText } from '../meter';
+import { INCOMPLETE } from '../periods';
 import { activeRooms, avgPrice, esc, fmtEur, lastDay, nf0, table, tableToggle } from '../ui';
 import { NS } from '../scope';
 
@@ -132,7 +133,7 @@ export function renderBreakdownCard(card: HTMLElement, r: { from: string; to: st
     <div id="bd-parts">${partsList(b)}</div>
     ${tableToggle(partsTable(b))}
     ${notes(b, unusable, plugs.length > 0)}
-    ${meross ? '<p class="hint muted">Les prises Meross forment l’usage « Électroménager » : total et détail par appareil dans <a class="link" href="#compteur-electromenager">Électroménager</a>.</p>' : ''}
+    ${meross ? '<p class="hint muted">Les prises Meross forment l’usage « Électroménager » : total et détail par appareil dans <a class="link" href="#usages-electromenager">Électroménager</a>.</p>' : ''}
     <h3>Postes saisis <small class="muted">gardés sur cet appareil, chiffrés</small></h3>
     ${declaredList()}
     <form id="bd-form" class="inline-form" novalidate>
@@ -142,7 +143,7 @@ export function renderBreakdownCard(card: HTMLElement, r: { from: string; to: st
       <button class="primary small" type="submit">Ajouter</button>
     </form>
     <p class="hint muted" role="status" id="bd-msg">${esc(formMsg)}</p>
-    ${counted(b, plugs.length > 0)}`;
+    ${counted(b, plugs)}`;
   card.querySelector<HTMLFormElement>('#bd-form')!.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = new FormData(e.target as HTMLFormElement);
@@ -168,17 +169,21 @@ function summary(b: Breakdown): string {
 }
 
 /** #301: what the card counts, on the days of the tab's period that the meter covers. */
-function counted(b: Breakdown, hasPlugs: boolean): string {
+function counted(b: Breakdown, plugs: Plug[]): string {
   const cov = coverage(b.days, range.from, range.to);
+  const has = (meross: boolean) => plugs.some((p) => (p.brand === 'meross') === meross);
   return countedNote(
     `le compteur moins les radiateurs et le chauffe-eau, ${cov ? esc(coveredText(cov)) : ''}${
-      hasPlugs ? ' ; une prise mesurée moins longtemps compte à sa moyenne les autres jours' : ''
-    } ; les appareils saisis, à leur rythme.`,
+      has(false) ? ' ; une prise Shelly mesurée moins longtemps compte à sa moyenne les autres jours' : ''
+    }${has(true) ? ' ; une prise Meross compte ses seuls jours mesurés (un jour sans relevé n’est pas estimé)' : ''} ; les appareils saisis, à leur rythme.`,
   );
 }
 
 /** #702: who measured a plug's part (Meross: the « Électroménager » usage, D105 b). */
 const plugLabel = (p: Part) => (p.brand === 'meross' ? 'électroménager, mesuré (prise Meross)' : KIND_LABEL.plug);
+/** A Meross part that misses days of the period is said « incomplet » (#702 criterion 3). */
+const partial = (b: Breakdown, p: Part) =>
+  p.brand === 'meross' && p.measuredDays! < b.days.length ? ` · ${p.measuredDays} jour${p.measuredDays! > 1 ? 's' : ''} sur ${b.days.length}, ${INCOMPLETE}` : '';
 const KIND_LABEL = { plug: 'mesuré (prise Shelly)', declared: 'saisi', talon: 'nuits, hors appareils permanents', unexplained: 'différence' };
 
 /**
@@ -186,10 +191,14 @@ const KIND_LABEL = { plug: 'mesuré (prise Shelly)', declared: 'saisi', talon: '
  * (« 234 W »); here only what the permanent parts above do not already count, so the row says
  * both figures instead of a bare « 0 W ».
  */
-function talonSub(b: Breakdown, p: Part): string {
+export function talonSub(b: Breakdown, p: Part): string {
   if (b.talonWatts === null) return `${KIND_LABEL.talon} · ≈ ${nf0.format(p.watts)} W`;
   const all = `veille ${nf0.format(b.talonWatts)} W la nuit`;
-  if (b.talonInParts < 1) return `${all}, aucun appareil permanent à déduire`;
+  if (b.talonInParts < 1) {
+    // #871: a permanent Meross measured a few days of a long period carries less than 1 W of it
+    const some = b.parts.some((q) => q.permanent && q.kind !== 'talon');
+    return `${all}, ${some ? 'moins de 1 W à déduire pour les appareils permanents ci-dessus' : 'aucun appareil permanent à déduire'}`;
+  }
   if (p.watts < 1) return `${all}, déjà comptée dans les appareils permanents ci-dessus`;
   return `${all}, dont ${nf0.format(b.talonInParts)} W déjà dans les appareils permanents ci-dessus : reste ≈ ${nf0.format(p.watts)} W`;
 }
@@ -254,7 +263,7 @@ function partsList(b: Breakdown): string {
   return list(
     b.parts.map((p) => ({
       title: p.name,
-      sub: p.kind === 'talon' ? talonSub(b, p) : `${p.kind === 'plug' ? plugLabel(p) : KIND_LABEL[p.kind]} · ≈ ${nf0.format(p.watts)} W`,
+      sub: p.kind === 'talon' ? talonSub(b, p) : `${p.kind === 'plug' ? plugLabel(p) : KIND_LABEL[p.kind]} · ≈ ${nf0.format(p.watts)} W${partial(b, p)}`,
       value: kwh(p.kwh),
       color: COLOR[p.kind],
       share: b.rest ? Math.min(100, (p.kwh / b.rest) * 100) : 0,

@@ -26,6 +26,8 @@
 #
 # Public logs: branch names, counts and commit ids only.
 set -euo pipefail
+# shellcheck source=scripts/git-jeton.sh
+. "$(dirname "${BASH_SOURCE[0]}")/git-jeton.sh"  # #837: the token for `pousser` only
 
 die() {
   echo "::error::$*" >&2
@@ -147,7 +149,7 @@ cmd_pousser() {
     echo "Rien à envoyer."
     return
   fi
-  git push -q origin "$commit:refs/heads/$dest" \
+  avec_jeton git push -q origin "$commit:refs/heads/$dest" \
     || die "Envoi refusé : « $dest » a bougé pendant la copie. Relancez le workflow."
   echo "Copie envoyée sur « $dest » (${commit:0:12})."
 }

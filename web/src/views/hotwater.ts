@@ -15,6 +15,7 @@ import { html } from '../trusted';
 import { esc, fmtEur, hcHpAt, lastDay, longDate, nf0, offCol } from '../ui';
 import { offPeakNow } from './offpeak-state';
 import '../simulators.css';
+import { GEAR, icon } from '../icons';
 
 const store = inputStore(lsKey('hotwater'), parseHotWaterInputs);
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
@@ -93,7 +94,7 @@ function draw(view: HTMLElement, d: NonNullable<typeof ds>) {
   if (!zone) return;
   const days = waterDays();
   if (!days.some((x) => x.kwh > 0)) {
-    zone.innerHTML = html('<p class="hint">Aucun chauffe-eau relevé sur les 365 derniers jours : ce simulateur part de son énergie réelle (catégorie « chauffe-eau » d’une pièce, ⚙ Mon logement).</p>');
+    zone.innerHTML = html(`<p class="hint">Aucun chauffe-eau relevé sur les 365 derniers jours : ce simulateur part de son énergie réelle (catégorie « chauffe-eau » d’une pièce, ${GEAR}Mon logement).</p>`);
     return;
   }
   // #428, #441: the shared off-peak hours, those in force each day
@@ -137,7 +138,7 @@ const savedText = (eur: number) => (eur < 0 ? `${fmtEur(-eur)} de plus par an` :
 function result(sim: HwSim, i: HotWaterInputs, days: HotWaterDay[], hc: OffPeak, copOffered: boolean): string {
   const [now, , , thermo] = sim.rows;
   const verdict = thermo.year
-    ? `<div class="verdict verdict-low"><span class="verdict-icon" aria-hidden="true">▼</span><div><p class="verdict-title">Avec un COP de ${nf1.format(i.cop!)} : ${kwh(thermo.year.kwh)} par an au lieu de ${kwh(now.year!.kwh)}${
+    ? `<div class="verdict verdict-low"><span class="verdict-icon" aria-hidden="true">${icon('down', 'inline')}</span><div><p class="verdict-title">Avec un COP de ${nf1.format(i.cop!)} : ${kwh(thermo.year.kwh)} par an au lieu de ${kwh(now.year!.kwh)}${
         thermo.savedEur !== null ? `, ${fmtEur(thermo.savedEur)} de moins` : ''
       }</p><p class="verdict-sub">Un chauffe-eau thermodynamique, sur la même eau chaude que vos ${nf0.format(sim.days)} derniers jours de relevés${sim.zeroDays ? ` avec de l’énergie (${zeroText(sim.zeroDays)} écarté${sim.zeroDays > 1 ? 's' : ''}, voir les hypothèses)` : ''}${copOffered ? ', avec le COP proposé (une hypothèse, à remplacer par celui du modèle)' : ''}.</p></div></div>`
     : '';
@@ -155,7 +156,7 @@ function result(sim: HwSim, i: HotWaterInputs, days: HotWaterDay[], hc: OffPeak,
       sim.share !== null && sim.splitDays < sim.days ? ` (les autres jours : ${nf0.format(sim.share * 100)} % en heures creuses, la part de la période)` : ''
     }${sim.days < 365 ? ` ; chiffres ramenés à 365 jours (× ${nf2.format(365 / sim.days)})` : ''}.`,
     ...(sim.zeroDays ? [zeroAssumption(sim)] : []),
-    now.year?.eur == null ? 'Montants en euros : il manque vos prix (⚙ Paramètres → Contrat et prix) ou la répartition heures pleines / creuses des relevés.' : 'Prix : ceux en vigueur chaque jour (tarif réglementé du jour, ou vos prix saisis), sans abonnement.',
+    now.year?.eur == null ? `Montants en euros : il manque vos prix (${GEAR}Paramètres → Contrat et prix) ou la répartition heures pleines / creuses des relevés.` : 'Prix : ceux en vigueur chaque jour (tarif réglementé du jour, ou vos prix saisis), sans abonnement.',
     ...HW_FIELDS.map(([k, label]) => `${label.charAt(0).toUpperCase()}${label.slice(1)} : ${i[k] === null ? '<em>non saisi</em>' : `${nf2.format(i[k]!)}${UNITS[k][2]}${k === 'cop' && copOffered ? ' (proposé, non saisi)' : ''}`}`),
     `${esc(offPeakSentence(hc))}.`,
     'Non comptés : la chaleur que le thermodynamique prend au local (qui se refroidit, et peut demander du chauffage s’il est chauffé) ; ni bruit, ni entretien, ni aides, ni abonnement.',

@@ -1,0 +1,179 @@
+// #735: the typographic roles (docs/design/design-system.md § 3.3, D135 proposed): one size per
+// role, read from the token of the role, measured on what is PAINTED on the 12 main screens of the
+// demo (the five tabs, a room, the four simple pages, the help and ⚙ Paramètres), at 360 × 800, in
+// the CI's font (DejaVu Sans, A6):
+// - page title: the painted h1 of each screen in --font-xl;
+// - card title: the first heading of every painted card in --font-lg, the same on every screen;
+// - tile label: the label of every tile in --font-sm, and never a heading (it served three roles
+//   as a h3, #735; a h2 under the page title on État des données and a room).
+// « Painted »: the box of the text (a Range's rects, A28) is on screen and
+// document.elementFromPoint at its centre is the element or inside it, after scrolling it into
+// view; innerText and toBeVisible are not asked (they answer for hidden text).
+// Run after `npm run build`: npm run e2e:titres   (port E2E_PORT, default 4214)
+import { chromium } from 'playwright';
+import { frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.mjs';
+
+const PORT = Number(process.env.E2E_PORT ?? 4214);
+const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }';
+/** The 12 main screens; « piece » is the first room of the list. */
+const SCREENS = ['accueil', 'pieces', 'piece', 'historique', 'usages', 'outils', 'confort', 'chauffe-eau', 'etat', 'rapport', 'aide', 'parametres'];
+
+const { base, stop } = await startPreview(PORT);
+const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
+const failures = [];
+const seen = { card: new Map(), tile: new Map(), page: new Map() };
+const counted = { folds: 0, links: 0 };
+try {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => failures.push(`erreur de la page : ${e.message}`));
+  await openDemo(page, base);
+  await page.addStyleTag({ content: FONT });
+  const room = (await roomRoutes(page))[0];
+  if (!room) throw new Error('aucune pièce dans la liste de la démo');
+  for (const screen of SCREENS) {
+    const route = screen === 'piece' ? room : screen;
+    await goto(page, route);
+    await frames(page);
+    await ready(page);
+    // direction D (D139): on a flat screen a list of rows stays inside the column (in a card it
+    // ran to the card's edges, which are the screen's edges once the card is gone)
+    const out = await page.evaluate(() => {
+      const view = document.getElementById('view').getBoundingClientRect();
+      return [...document.querySelectorAll('#view .list')]
+        .filter((l) => l.querySelector('a.row') && l.getClientRects().length)
+        .map((l) => Math.round(Math.max(view.left - l.getBoundingClientRect().left, l.getBoundingClientRect().right - view.right)))
+        .filter((px) => px > 0);
+    });
+    if (out.length) failures.push(`${screen} : une liste de lignes touchables sort de la colonne (${out.join(', ')} px)`);
+    const found = await page.evaluate(() => {
+      const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const token = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) * root;
+      /** The element is painted: its text has a box on screen and is what the screen shows there. */
+      const painted = (el) => {
+        el.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const r = [...range.getClientRects()].find((b) => b.width > 0 && b.height > 0);
+        if (!r || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false;
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && (hit === el || el.contains(hit));
+      };
+      const text = (el) => el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40);
+      const size = (el) => parseFloat(getComputedStyle(el).fontSize);
+      const out = { tokens: { page: token('--font-xl'), card: token('--font-lg'), tile: token('--font-sm') }, page: [], card: [], tile: [], tileHeadings: [] };
+      for (const h of document.querySelectorAll('h1')) if (painted(h)) out.page.push({ text: text(h), size: size(h) });
+      for (const card of document.querySelectorAll('#view .card')) {
+        if (card.parentElement.closest('.card')) continue; // a sub-card: its parent's title counts
+        const title = [...card.querySelectorAll('h1, h2, h3, h4, h5, h6')].find((h) => h.closest('.card') === card);
+        if (title && painted(title)) out.card.push({ text: text(title), size: size(title) });
+      }
+      for (const kpi of document.querySelectorAll('#view .kpi')) {
+        for (const h of kpi.querySelectorAll('h1, h2, h3, h4, h5, h6')) out.tileHeadings.push(`${h.tagName} « ${text(h)} »`);
+        const label = kpi.querySelector('.t-tile') ?? kpi.firstElementChild;
+        if (label && painted(label)) out.tile.push({ text: text(label), size: size(label) });
+      }
+      // #885: what a control looks like, and the weights that are painted
+      const shown = (el) => el.getClientRects().length > 0;
+      const name = (el) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? `.${el.className.trim().split(/\s+/).join('.')}` : ''}`;
+      const walker = document.createTreeWalker(document.querySelector('#view'), NodeFilter.SHOW_TEXT);
+      const heavy = new Set();
+      for (let n; (n = walker.nextNode()); ) {
+        const el = n.parentElement;
+        if (n.textContent.trim() && shown(el) && Number(getComputedStyle(el).fontWeight) > 600) heavy.add(`${name(el)} « ${text(el)} »`);
+      }
+      out.heavy = [...heavy];
+      const marker = (s) => {
+        const cs = getComputedStyle(s);
+        const drawn = (pseudo) => !['none', 'normal'].includes(getComputedStyle(s, pseudo).content);
+        return (cs.display === 'list-item' && cs.listStyleType !== 'none') || drawn('::before') || drawn('::after') || !!s.querySelector('svg, .icon');
+      };
+      out.folds = [...document.querySelectorAll('#view summary')].filter(shown).map((s) => ({ text: text(s), name: `${name(s.parentElement)} > summary`, marker: marker(s) }));
+      const looks = new Map();
+      for (const a of document.querySelectorAll('#view a[href]')) {
+        if (!shown(a) || a.closest('.row, .tabs, nav') || a.matches('.btn, .row, .chip') || a.querySelector('.swatch')) continue;
+        const cs = getComputedStyle(a);
+        const look = `${cs.color}, ${cs.textDecorationLine}, graisse ${cs.fontWeight}`;
+        looks.set(look, [...(looks.get(look) ?? []), text(a)]);
+      }
+      out.links = [...looks];
+      return out;
+    });
+    const where = `${screen === 'piece' ? `pièce (${route})` : screen}`;
+    for (const [role, label] of [
+      ['page', 'titre de page'],
+      ['card', 'titre de carte'],
+      ['tile', 'étiquette de tuile'],
+    ])
+      for (const t of found[role]) {
+        seen[role].set(t.size, [...(seen[role].get(t.size) ?? []), `${where} « ${t.text} »`]);
+        if (Math.abs(t.size - found.tokens[role]) > 0.05) failures.push(`${where} : ${label} « ${t.text} » à ${t.size} px, son rôle dit ${found.tokens[role]} px`);
+      }
+    for (const h of found.heavy) failures.push(`${where} : graisse au-dessus de 600 peinte sur ${h} (#885)`);
+    for (const f of found.folds) if (!f.marker) failures.push(`${where} : repli « ${f.text} » sans marqueur (${f.name}, #885)`);
+    if (found.links.length > 1) failures.push(`${where} : ${found.links.length} apparences de lien (${found.links.map(([look, texts]) => `${look} : « ${texts[0]} »`).join(' ; ')}, #885)`);
+    counted.folds += found.folds.length;
+    counted.links += found.links.reduce((n, [, texts]) => n + texts.length, 0);
+    for (const h of found.tileHeadings) failures.push(`${where} : l'étiquette d'une tuile est un titre (${h})`);
+    console.log(`${where} : ${found.page.length} titre(s) de page, ${found.card.length} titre(s) de carte, ${found.tile.length} étiquette(s) de tuile peints`);
+  }
+  if (!counted.folds || !counted.links) failures.push(`replis (${counted.folds}) ou liens (${counted.links}) non mesurés : le test ne mesure rien`);
+  for (const [role, label] of [
+    ['page', 'titres de page'],
+    ['card', 'titres de carte'],
+    ['tile', 'étiquettes de tuile'],
+  ]) {
+    if (seen[role].size > 1) failures.push(`${label} de tailles différentes : ${[...seen[role]].map(([s, w]) => `${s} px (${w.length}, dont ${w[0]})`).join(' ; ')}`);
+    if (!seen[role].size) failures.push(`aucun ${label.replace(/s\b/g, '')} peint sur les ${SCREENS.length} écrans : le test ne mesure rien`);
+  }
+  // #914: the tables of figures shown outside a fold read as cards on a phone (no sideways scroll,
+  // every value under the name of its column), and stay tables on a wide screen
+  let stacked = 0;
+  for (const [width, asCards] of [
+    [360, true],
+    [1280, false],
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [route, sel] of [
+      ['pieces', '#pieces-compare .table-stack'],
+      ['historique-annees', '#years-card .table-stack'],
+      ['historique-froid', '#sig-table .table-stack'],
+      ['historique-froid', '#sig-wind .table-stack'],
+    ]) {
+      await goto(page, route);
+      await page.waitForSelector(sel, { timeout: 20000 });
+      await ready(page);
+      const t = await page.evaluate((q) => {
+        const w = document.querySelector(q);
+        const cells = [...w.querySelectorAll('tbody td[data-th]')];
+        return {
+          over: Math.round(w.querySelector('table').getBoundingClientRect().right - document.documentElement.clientWidth),
+          focusable: (w.focus({ preventScroll: true }), document.activeElement === w),
+          row: getComputedStyle(w.querySelector('tbody tr')).display,
+          unnamed: cells.filter((c) => getComputedStyle(c, '::before').content.replace(/^"|"$/g, '').replaceAll('\\"', '"') !== c.dataset.th).length,
+          cells: cells.length,
+          head: w.querySelector('thead').getBoundingClientRect().height,
+        };
+      }, sel);
+      stacked += t.cells;
+      const where = `${route} ${sel} à ${width} px`;
+      if (asCards) {
+        if (t.over > 1) failures.push(`${where} : le tableau défile de côté (${t.over} px, #914)`);
+        if (t.row !== 'block') failures.push(`${where} : les lignes ne sont pas des fiches (display ${t.row}, #914)`);
+        if (t.unnamed) failures.push(`${where} : ${t.unnamed} valeur(s) sans l'intitulé de leur colonne (#914)`);
+        // nothing scrolls any more: a block of 1 600 px is not a stop of the Tab key (WebKit put its focus under the tab bar)
+        if (t.focusable) failures.push(`${where} : le tableau en fiches reçoit encore le focus (#914)`);
+      } else if (!t.focusable) failures.push(`${where} : le tableau qui défile ne reçoit plus le focus (clavier, #594)`);
+      else if (t.row !== 'table-row' || t.head < 10) failures.push(`${where} : le tableau n'est plus un tableau (display ${t.row}, en-tête de ${t.head} px, #914)`);
+    }
+  }
+  if (!stacked) failures.push('aucune cellule de tableau en fiches mesurée : le test ne mesure rien (#914)');
+} finally {
+  await browser.close();
+  stop();
+}
+if (failures.length) {
+  console.error(`Rôles typographiques : ${failures.length} défaut(s)\n- ${failures.join('\n- ')}`);
+  process.exit(1);
+}
+console.log(`Rôles typographiques : une taille par rôle sur les ${SCREENS.length} écrans (titres de page, de carte, étiquettes de tuile).`);

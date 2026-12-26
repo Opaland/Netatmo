@@ -8,6 +8,12 @@ data/
                            usage, generated}}}, an unusual day explained by Claude (collector/daynote.py)
   electromenager.enc.json #721: {period, markdown, facts, pseudonyms, model, verified, usage, generated}, the
                            appliances of the month commented by Claude (collector/appliances.py)
+  bilan.enc.json          #722: {"entries": {"saison-YYYY-YYYY" | "annee-YYYY": {period, markdown, facts,
+                           pseudonyms, model, verified, usage, generated}}}, the review of a heating
+                           season or of a year written by Claude (collector/review.py)
+  questions-ia.enc.json   #727: {period, answers: [{id, question, markdown}], facts, pseudonyms, model,
+                           verified, usage, generated}, the answers of the month to fixed questions written
+                           by Claude (collector/questions.py)
   2024.enc.json ...       {"daily":   {room: {"YYYY-MM-DD": Wh}},
                            "tariffs": {room: {"YYYY-MM-DD": [Wh $0, Wh $1, Wh $2]}},
                            "temps":   {room: {"YYYY-MM-DD": [measured °C, setpoint °C]}},
@@ -15,7 +21,10 @@ data/
                            "coverage": {room: {"YYYY-MM": [real, estimated, missing]}}  (days)}
   2024.hourly.enc.json    {"hourly":  {room: {"YYYY-MM-DDTHH": Wh}}}   (loaded on demand by the app)
   weather.enc.json        {"source": "...", "outdoor": {"YYYY-MM-DD": [min, max, mean]},
-                           "indoor": {"YYYY-MM-DD": mean}}
+                           "indoor": {"YYYY-MM-DD": mean},
+                           "forecast": {"YYYY-MM-DD": [min, max, mean]} (#799: the seven days after
+                           the collection, replaced each night, never a measure),
+                           "forecast_made": "YYYY-MM-DD"}
   linky.enc.json          {"daily": {"YYYY-MM-DD": Wh}, "pmax": {"YYYY-MM-DD": kVA},
                            "pmax_at": {"YYYY-MM-DD": "HH:MM"}, "index": {series: {"YYYY-MM-DD": Wh}},
                            "curve_scan": "YYYY-MM-DD" (last day asked for the load curve),
@@ -41,6 +50,13 @@ data/
                           (closing / opening times, mean position, position at 22 h): collector/volets.py
   devices.enc.json        v1.5: health of the devices (modules answering, firmware changes, gateway
                           restarts and Wi-Fi, Tempo colour of the gateway): collector/devices.py
+  roomstate.enc.json      E13: daily counts of the hourly room states (window open, boost, heating,
+                          load shedding, setpoint modes): collector/roomstate.py
+  solar.enc.json          #204, #356: the home's location and its PVGIS production profile, never in
+                          meta: collector/solar.py
+
+Every document above is in the backup downloaded from the app but netatmo-token (#840:
+web/src/backup.ts backupNames, held in step with this list by web/src/backup-names.test.ts).
 """
 
 from __future__ import annotations

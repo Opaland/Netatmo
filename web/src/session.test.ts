@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IdleLock, REMEMBER_DAYS, clearLockNotice, freshKey, idleSince, lockNotice, markIdleLock, storedActivity } from './session';
+import { DEFAULT_LOCK_MINUTES, IdleLock, LOCK_CHOICES, REMEMBER_DAYS, clearLockNotice, freshKey, idleSince, lockMinutes, lockNotice, markIdleLock, storedActivity } from './session';
 
 const DAY = 86_400_000;
 const key = { type: 'secret' } as unknown as CryptoKey;
@@ -69,6 +69,41 @@ describe('inactivity lock (S-8.11)', () => {
     idle.configure(5);
     vi.advanceTimersByTime(5 * 60_000 + 1);
     expect(onLock).toHaveBeenCalledTimes(1);
+  });
+
+  // #841: a delay that is not one of the menu's falls back to the default, it never disables the
+  // lock without a word (only 0 does, and the menu says it) nor overflows setTimeout.
+  const BAD = [null, 'abc', -5, 1e12, Number.NaN, Infinity, 7, '15', undefined, {}] as unknown as number[];
+  it('#841 : un délai hors du menu retombe sur 15 min, jamais sur « jamais »', () => {
+    expect(DEFAULT_LOCK_MINUTES).toBe(15);
+    for (const m of LOCK_CHOICES) expect(lockMinutes(m)).toBe(m);
+    for (const m of BAD) expect(lockMinutes(m), String(m)).toBe(DEFAULT_LOCK_MINUTES);
+  });
+  for (const bad of BAD) {
+    it(`#841 : IdleLock verrouille après 15 min avec le délai ${String(bad)}`, () => {
+      const onLock = vi.fn();
+      const idle = new IdleLock(onLock, () => Date.now(), target());
+      idle.start(bad);
+      vi.advanceTimersByTime(15 * 60_000 - 1);
+      expect(onLock).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2);
+      expect(onLock).toHaveBeenCalledTimes(1);
+      // configure() too, before and after start()
+      const onLock2 = vi.fn();
+      const other = new IdleLock(onLock2, () => Date.now(), target());
+      other.configure(bad);
+      other.start(60);
+      other.configure(bad);
+      vi.advanceTimersByTime(15 * 60_000 + 1);
+      expect(onLock2).toHaveBeenCalledTimes(1);
+    });
+  }
+  it('#841 : idleSince compte 15 min pour un délai relu invalide', () => {
+    const idle = new IdleLock(() => {}, () => Date.now(), target());
+    idle.start(15);
+    idle.stop();
+    vi.advanceTimersByTime(16 * 60_000);
+    for (const bad of BAD) expect(idleSince(bad), String(bad)).toBe(true);
   });
 
   it('remembers the last interaction, so closing the tab does not reset the timer', () => {

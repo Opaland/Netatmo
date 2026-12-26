@@ -107,6 +107,16 @@ try {
     salon.push(['Pièces', await paint('#view a[data-room-link="r-salon"] .swatch')]);
     await go(page, 'piece-r-salon');
     salon.push(['page Salon', await paint('#piece-conso [data-room-swatch]')]);
+    // direction D (D139): a list of rows keeps its outline on the flat page, inside the column
+    const lists = await page.evaluate(() => {
+      const view = document.getElementById('view').getBoundingClientRect();
+      return [...document.querySelectorAll('#view .list')].filter((l) => l.querySelector('a.row')).map((l) => {
+        const b = l.getBoundingClientRect();
+        return { out: Math.round(Math.max(view.left - b.left, b.right - view.right)), border: parseFloat(getComputedStyle(l).borderTopWidth) };
+      });
+    });
+    check(lists.length > 0, `${name} : aucune liste de lignes touchables sur la page du Salon`);
+    check(lists.every((l) => l.out <= 0 && l.border >= 1), `${name} : une liste touchable sort de la colonne ou perd son contour (${JSON.stringify(lists)})`);
     for (const [where, p] of salon) {
       check(p, `${name} : pas de carré de couleur du Salon (${where})`);
       if (p) check(p.painted && p.w >= 8 && p.h >= 8, `${name} : carré du Salon non peint (${where} : ${JSON.stringify(p)})`);
@@ -121,6 +131,13 @@ try {
       els.map((e) => ({ round: getComputedStyle(e).borderRadius, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })),
     );
     check(states.length >= 2 && states.every(isRound), `${name} : les états d'État des données ne sont pas des ronds (${JSON.stringify(states.slice(0, 3))})`);
+    // direction D (D139): on the flat page, the years of an opened source stay inside the column
+    await page.locator('#view .source-quality > summary').first().click();
+    const years = await page.evaluate(() => {
+      const view = document.getElementById('view').getBoundingClientRect();
+      return [...document.querySelectorAll('#view .source-quality[open] > .list')].map((l) => Math.round(Math.max(view.left - l.getBoundingClientRect().left, l.getBoundingClientRect().right - view.right)));
+    });
+    check(years.length > 0 && years.every((px) => px <= 0), `${name} : la liste des années d'une source sort de la colonne (${JSON.stringify(years)} px)`);
 
     // ---------------------------------------------------------------- the list
     progress(`${name} : Pièces`);
@@ -128,8 +145,8 @@ try {
     const eur = await values(page, 'Pièces chauffées, de la plus chère à la moins chère');
     check(eur.length >= 4, `${name} : liste des pièces vide (${eur.join(', ')})`);
     check(eur.every((v, i) => i === 0 || v <= eur[i - 1]), `${name} : pièces non triées par coût (${eur.join(', ')})`);
-    check((await page.locator('#view .row .pill').count()) >= 4, `${name} : pastilles de confort absentes`);
-    check((await page.locator('#view ul[aria-label=Appareils] a[href="#chauffe-eau"]').count()) === 1, `${name} : chauffe-eau absent de la section Appareils`);
+    check((await page.locator('#view .row .tag').count()) >= 4, `${name} : pastilles de confort absentes`);
+    check((await page.locator('#view ul[aria-label=Appareils] a[href^="#piece-"]').count()) === 1, `${name} : chauffe-eau absent de la section Appareils`); // #887: to its own page
     check((await page.locator('#view a[href="#confort"]').count()) >= 1, `${name} : lien Air et confort absent`);
     check((await wide(page)) <= 1, `${name} : défilement horizontal sur Pièces (${await wide(page)} px)`);
     await audit(page, `${name}/pieces`, enhanced);
@@ -148,8 +165,9 @@ try {
       check(rows.length >= 4 && rows.some((r) => r.text === 'Chambre parentale'), `${name} : noms du graphique par pièce incomplets (${rows.map((r) => r.text).join(', ')})`);
       check(rows.every((r, i) => i === 0 || r.top >= rows[i - 1].bottom - 0.5), `${name} : noms du graphique par pièce l'un sur l'autre`);
       check(rows.every((r) => r.right <= r.max + 0.5), `${name} : nom du graphique par pièce coupé`);
+      // #914: as cards the frame of the table has no box (display: contents): its zone bounds the name
       const cut = await page.evaluate(() =>
-        [...document.querySelectorAll('#pieces-compare table tbody td:first-child')].filter((td) => td.scrollWidth > td.clientWidth + 1 || td.getBoundingClientRect().right > td.closest('.table-wrap').getBoundingClientRect().right + 1).length,
+        [...document.querySelectorAll('#pieces-compare table tbody td:first-child')].filter((td) => td.scrollWidth > td.clientWidth + 1 || td.getBoundingClientRect().right > (td.closest('.table-wrap').getBoundingClientRect().width ? td.closest('.table-wrap') : td.closest('#pieces-compare')).getBoundingClientRect().right + 1).length,
       );
       check(cut === 0, `${name} : ${cut} nom(s) de pièce coupé(s) dans la liste sous le graphique`);
       await page.locator('#rooms-chart .hbar-row').first().click();
@@ -176,7 +194,10 @@ try {
     check(/Surface/.test(await page.locator('#piece-radiator').innerText()), `${name} : surface absente du radiateur`);
     check(/CO₂ la nuit/.test(text), `${name} : air (CO₂ des nuits) absent`);
     const axis = await page.locator('#piece-temp-chart').getAttribute('aria-label');
-    check(/jours? sous|aucun jour sous/.test(axis ?? ''), `${name} : résumé du graphique de température sans les jours froids (« ${axis} »)`);
+    check(/jours? sous|Aucun jour sous/.test(axis ?? ''), `${name} : résumé du graphique de température sans les jours froids (« ${axis} »)`);
+    // #782 (reste de #746): the period of the summary says its year, by the rule of the periods
+    // (glossary.ts rangeLabel), never « de 1er nov. à 8 nov. »
+    check(/, (du \S+ \S+( \d{4})? au \S+ \S+ \d{4}|le \S+ \S+ \d{4})\./.test(axis ?? '') && !/\bde 1er\b/.test(axis ?? ''), `${name} : résumé du graphique de température sans l’année ou en « de 1er » (« ${axis} »)`);
     check((await wide(page)) <= 1, `${name} : défilement horizontal sur la page Pièce (${await wide(page)} px)`);
     check((await page.locator('#piece-link').count()) === 0, `${name} : liaison proposée pour le salon, déjà lié à son module`);
     await audit(page, `${name}/piece`, enhanced);

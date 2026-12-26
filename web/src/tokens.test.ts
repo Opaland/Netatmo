@@ -2,6 +2,7 @@
 // dark, AAA (7:1) in high contrast; graphical colours (usages, rooms, years, accent, focus,
 // field outlines) reach 3:1 on the cards (WCAG 1.4.11). Reads the real CSS files.
 import { afterAll, describe, expect, it } from 'vitest';
+import { TAG_TONES } from './tag';
 
 // Read from disk: vitest stubs CSS imports (even ?raw). No @types/node in this project.
 const fsName = 'node:fs';
@@ -43,7 +44,8 @@ function parse(src: string): Rule[] {
       if (kind === 'rule' && current) {
         for (const d of buf.split(';')) {
           const i = d.indexOf(':');
-          if (i > 0 && d.trim().startsWith('--')) current.decls.set(d.slice(0, i).trim(), d.slice(i + 1).trim());
+          // every declaration, color-scheme included (#738: the dark blocks are compared whole)
+          if (i > 0) current.decls.set(d.slice(0, i).trim(), d.slice(i + 1).trim());
         }
         rules.push(current);
         current = null;
@@ -242,7 +244,7 @@ describe('jetons du design system (#310)', () => {
   // #446: the series that are not rooms (a measure, a reference, an estimate) take the two ink
   // tokens, never a room colour. Both stay at least 20 apart from every room, usage and tariff and
   // from each other; the ink of an appliance also from « Veille » and « Non attribué », its
-  // neighbours in Compteur › Autres usages en détail.
+  // neighbours in Usages › Autres usages en détail.
   for (const [name, env] of THEMES) {
     it(`${name} : jetons de série à ΔE ≥ 20 des pièces, des usages, des tarifs et entre eux`, () => {
       const t = tokens(env);
@@ -259,6 +261,20 @@ describe('jetons du design system (#310)', () => {
         if (d < 20) fails.push(`${a} / ${b} : ΔE ${d.toFixed(1)}`);
       }
       expect(fails).toEqual([]);
+    });
+  }
+  // #738: in dark, the measure took the near white of the text (sand d12): « Puissance maximale » in
+  // dazzling bars. It stays ≥ 20 apart (ΔE*ab, the distinction threshold of #399) from the text, and
+  // is no more contrasted on the cards than step 11 of the warm grey (sand d11, the muted text):
+  // both thresholds of presentation, set at judgment. Its distance from the tariffs (#446) is
+  // held by the test of the series tokens above.
+  for (const [name, env] of THEMES.filter(([, e]) => e.theme === 'dark' || (e.dark && e.theme !== 'light'))) {
+    it(`${name} : la série de mesure n'est pas le blanc du texte (cran 11)`, () => {
+      const t = tokens(env);
+      const measure = resolve(t, '--series-measure');
+      expect(deltaE(measure, resolve(t, '--text'))).toBeGreaterThanOrEqual(20);
+      const card = resolve(t, '--surface-card');
+      expect(contrast(measure, card)).toBeLessThanOrEqual(contrast(resolve(t, '--sand-d11'), card) * 1.15);
     });
   }
   // #742: a colour that is only drawn (a line, a bar, a cell) reaches 3:1 on the card (GRAPHIC).
@@ -290,6 +306,30 @@ describe('jetons du design system (#310)', () => {
       expect(fails).toEqual([]);
     });
   }
+  // #738: the dark tokens are written twice, for the system's dark (unless « Clair » is chosen) and for
+  // « Sombre » chosen on the device, and the high-contrast dark ones twice as well: CSS cannot say
+  // « this media query or this attribute » in one selector. Each pair is held equal here, whole
+  // (every token, color-scheme too), rather than by a comment. One source through light-dark() was
+  // set aside: charts.ts reads the tokens as strings (getPropertyValue) for ECharts, which would get
+  // « light-dark(…) » unresolved, and shadows, color-scheme and the four high-contrast cases are not
+  // colours of two themes.
+  const block = (media: string[], selector: string) => {
+    const found = RULES.filter((r) => r.selector === selector && r.media.join(' | ') === media.join(' | '));
+    expect(found, `${media.join(' | ') || '(sans media)'} ${selector}`).toHaveLength(1);
+    return Object.fromEntries(found[0].decls);
+  };
+  const SYSTEM_DARK = ":root:where(:not([data-theme='light']))";
+  const CHOSEN_DARK = ":root[data-theme='dark']";
+  it('sombre : le bloc du système et celui de « Sombre » choisi sont identiques', () => {
+    const system = block(['(prefers-color-scheme: dark)'], SYSTEM_DARK);
+    expect(Object.keys(system).length).toBeGreaterThan(50);
+    expect(block([], CHOSEN_DARK)).toEqual(system);
+  });
+  it('contraste élevé sombre : le bloc du système et celui de « Sombre » choisi sont identiques', () => {
+    const system = block(['(prefers-contrast: more) and (prefers-color-scheme: dark)'], SYSTEM_DARK);
+    expect(Object.keys(system).length).toBeGreaterThan(30);
+    expect(block(['(prefers-contrast: more)'], CHOSEN_DARK)).toEqual(system);
+  });
   it('ΔE*ab : valeurs de référence', () => {
     expect(deltaE('#ffffff', '#000000')).toBeCloseTo(100, 0);
     expect(deltaE('#cbb99f', '#dbb594')).toBeLessThan(10); // ancien or / brun du sombre
@@ -298,5 +338,87 @@ describe('jetons du design system (#310)', () => {
     const t = tokens(THEMES[0][1]);
     const all = [...GRAPHIC.slice(-8), '--usage-heating', '--usage-water', '--year-0'].map((g) => resolve(t, g).toLowerCase());
     expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+// #732: the label component (`.tag`, style.css) in its five tones and its two forms. Its colours are
+// read in style.css (the rules `.tag`, `.tag-<tone>`, `.tag-state`, `.tag-state .dot`), never
+// copied here, then resolved in every theme: the words of each tone on its fill reach 4.5:1 (7:1 in
+// high contrast); in the « pastille d'état » form, the words on the neutral box too, and the dot of
+// each tone 3:1 on it (WCAG 1.4.11).
+const styleCss = readFileSync(new URL('./style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/** Declarations of the top-level rules of a sheet whose selector is exactly `selector`. */
+export function topRule(css: string, selector: string): Map<string, string> {
+  const out = new Map<string, string>();
+  let depth = 0;
+  let head = '';
+  let body = '';
+  for (const ch of css) {
+    if (ch === '{') {
+      depth++;
+      if (depth === 1) body = '';
+      else head = '';
+      continue;
+    }
+    if (ch === '}') {
+      if (depth === 1 && head.trim().replace(/\s+/g, ' ') === selector)
+        for (const d of body.split(';')) {
+          const i = d.indexOf(':');
+          if (i > 0) out.set(d.slice(0, i).trim(), d.slice(i + 1).trim());
+        }
+      depth--;
+      if (depth === 0) head = '';
+      continue;
+    }
+    if (depth === 0) head += ch;
+    else if (depth === 1) body += ch;
+  }
+  return out;
+}
+/** The token a declaration names: `var(--x)` → `--x` (anything else is not a token: it fails). */
+const tokenOf = (v: string | undefined, what: string): string => {
+  const m = v?.match(/^var\((--[\w-]+)\)$/);
+  if (!m) throw new Error(`${what} : « ${v} » n'est pas un jeton`);
+  return m[1];
+};
+/** For a tone, the tokens of its fill and of its words, as style.css sets them. */
+export function toneTokens(css: string, tone: string): { bg: string; fg: string } {
+  const rule = topRule(css, tone === 'neutral' ? '.tag' : `.tag-${tone}`);
+  return { bg: tokenOf(rule.get('--tag-bg'), `${tone} --tag-bg`), fg: tokenOf(rule.get('--tag-fg'), `${tone} --tag-fg`) };
+}
+
+describe('étiquettes : un seul composant, cinq tons (#732)', () => {
+  it('style.css a exactement les cinq tons de tag.ts, et le composant peint ses deux variables', () => {
+    const tones = [...styleCss.matchAll(/(?:^|\})\s*\.tag-([a-z]+)\s*\{[^}]*--tag-fg/g)].map((m) => m[1]);
+    expect(['neutral', ...tones].sort()).toEqual([...TAG_TONES].sort());
+    const base = topRule(styleCss, '.tag');
+    expect(base.get('background')).toBe('var(--tag-bg)');
+    expect(base.get('color')).toBe('var(--tag-fg)');
+    expect(topRule(styleCss, '.tag-state .dot').get('background')).toBe('var(--tag-fg)');
+  });
+  for (const [name, env] of THEMES) {
+    const t = tokens(env);
+    const min = env.contrast ? 7 : 4.5;
+    it(`${name} : chaque ton ≥ ${min}:1, la pastille d'état lisible et son rond ≥ 3:1`, () => {
+      const fails: string[] = [];
+      const state = topRule(styleCss, '.tag-state');
+      const box = resolve(t, tokenOf(state.get('background'), 'tag-state background'));
+      const words = contrast(resolve(t, tokenOf(state.get('color'), 'tag-state color')), box);
+      if (words < min) fails.push(`pastille d'état : texte ${words.toFixed(2)}`);
+      for (const tone of TAG_TONES) {
+        const { bg, fg } = toneTokens(styleCss, tone);
+        const r = contrast(resolve(t, fg), resolve(t, bg));
+        if (r < min) fails.push(`${tone} : ${fg} sur ${bg} ${r.toFixed(2)}`);
+        const dot = contrast(resolve(t, fg), box);
+        if (dot < 3) fails.push(`${tone} : rond ${fg} ${dot.toFixed(2)}`);
+      }
+      expect(fails).toEqual([]);
+    });
+  }
+  it('la lecture des règles voit ce qu’elle lit', () => {
+    const css = '.tag { --tag-bg: var(--a); --tag-fg: var(--b); }\n@media (x) { .tag { --tag-fg: #fff; } }\n.tag-good { --tag-bg: var(--c); --tag-fg: var(--d); }';
+    expect(toneTokens(css, 'neutral')).toEqual({ bg: '--a', fg: '--b' });
+    expect(toneTokens(css, 'good')).toEqual({ bg: '--c', fg: '--d' });
+    expect(() => toneTokens('.tag-bad { --tag-bg: var(--a); --tag-fg: #b8290d; }', 'bad')).toThrow(/pas un jeton/);
   });
 });

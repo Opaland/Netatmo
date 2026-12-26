@@ -1,7 +1,7 @@
 // S-2.3: reconciling the app's cost with an invoice.
 import { describe, expect, it } from 'vitest';
 import { addDays } from './aggregate';
-import type { TrveRow } from './analysis';
+import { type TrveRow, energyCostTrve } from './analysis';
 import { type Invoice, periodDays, reconcile, tolerance, validInvoice } from './invoice';
 
 const row: TrveRow = { from: '2025-02-01', to: null, kva: 9, fixedYear: 365, hc: 0.2, hp: 0.25 };
@@ -82,6 +82,42 @@ describe('reconcile', () => {
     const r = reconcile(inv({ amount: energy, subscription: false }), data);
     expect(r.subscription).toBeNull();
     expect(r.gap).toBeCloseTo(0);
+  });
+
+  it('prices the days without a price at the average, and says the subscription days (#841)', () => {
+    const late = (d: string) => (d >= '2025-03-16' ? row : null); // the contract starts mid-invoice
+    const r = reconcile(inv({ amount: energy + 16, kwh: 620 }), { ...data, priceAt: late });
+    expect(r.appTotal).toBeCloseTo(energy + 16); // 620 kWh, and 16 days of subscription
+    expect(r.gap).toBeCloseTo(0);
+    expect(r.otherCost).toBeCloseTo(186 * 0.23);
+    expect(r.lines.find((l) => l.kind === 'unpriced')!.text).toMatch(/^15 jours sans prix connu .*300 kWh .*69,00 €/);
+    expect(r.lines.find((l) => l.kind === 'subscription')!.text).toMatch(/16,00 € pour 16 jours sur 31/);
+    const whole = reconcile(inv({ amount: energy + sub }), data);
+    expect(whole.lines.some((l) => l.kind === 'unpriced')).toBe(false);
+    expect(whole.lines.find((l) => l.kind === 'subscription')!.text).toContain('pour 31 jours.');
+  });
+
+  it('absorbs no heating nor hot water of the days without a price into « autres usages »', () => {
+    const late = (d: string) => (d >= '2025-03-16' ? row : null);
+    for (const room of ['heat', 'water'] as const) {
+      // the whole meter is one Intuis appliance: nothing else in the home
+      const kwhByDay = days('2025-03-01', 31, 20);
+      const records = [...kwhByDay].map(([day, kwh]) => ({ day, room: 'a', cat: room === 'heat' ? ('heating' as const) : ('water_heater' as const), kwh }));
+      // the cost as views/invoice.ts gives it (costOf under a regulated tariff: energyCostTrve)
+      const cost = energyCostTrve(records, new Map(), late, 0, 2, { perRoom: new Map(), overall: 0.4 }).energy;
+      const none = new Map<string, number>();
+      const r = reconcile(inv({ amount: energy + 16 }), {
+        ...data,
+        linky: kwhByDay,
+        heat: room === 'heat' ? kwhByDay : none,
+        water: room === 'water' ? kwhByDay : none,
+        priceAt: late,
+        heatCost: room === 'heat' ? cost : 0,
+        waterCost: room === 'water' ? cost : 0,
+      });
+      expect(room === 'heat' ? r.heatCost : r.waterCost).toBeCloseTo(620 * 0.23);
+      expect(r.otherCost).toBeCloseTo(0);
+    }
   });
 
   it('fills missing meter days with the average of the others', () => {

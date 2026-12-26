@@ -3,6 +3,7 @@ import {
   NO_PLUG_FIELD,
   NO_PLUG_LABEL,
   PLUG_BRANDS,
+  plugConfigured,
   plugLines,
 } from './plug-sources';
 import { GROUPS } from './settings';
@@ -76,5 +77,16 @@ describe('the plug lines of the state of the sources (#770, #752)', () => {
           SOURCE_NAME[b.key].slice(1),
       );
     }
+  });
+});
+
+describe('#782 : shelly.enc.json demandé seulement quand Shelly est configuré', () => {
+  it('le drapeau du collecteur ou un état de la source, rien d’autre', () => {
+    expect(plugConfigured({}, 'shelly')).toBe(false); // a home without Shelly: no request, no 404
+    expect(plugConfigured({ has_meross: true, sources: { meross: { ok: 'x' } } }, 'shelly')).toBe(false);
+    expect(plugConfigured({ has_shelly: false }, 'shelly')).toBe(false);
+    expect(plugConfigured({ has_shelly: true }, 'shelly')).toBe(true);
+    expect(plugConfigured({ sources: { shelly: { error: 'x', message: 'y' } } }, 'shelly')).toBe(true); // configured, failing
+    expect(plugConfigured({ sources: Object.create({ shelly: { ok: 'x' } }) as Record<string, unknown> }, 'shelly')).toBe(false); // own key only (A9)
   });
 });

@@ -29,6 +29,8 @@ export interface Meta {
   has_meross?: boolean; // #701: meross.enc.json (Meross plugs, finished days, Wh), read on demand (#702)
   has_day_notes?: boolean; // #720: daynotes.enc.json (an unusual day explained by the AI), read on demand
   has_appliance_note?: boolean; // #721: electromenager.enc.json (the appliances of a month commented by the AI)
+  has_bilan?: boolean; // #722: bilan.enc.json (the review of a heating season or a year written by the AI)
+  has_ia_questions?: boolean; // #727: questions-ia.enc.json (the answers of a month to the fixed questions, by the AI)
   weather_source?: string | null;
   contract?: unknown; // S-12.1: shared contract periods, validated in contract.ts
   catch_up?: unknown; // #569: what the catch-up asked and got back, read by data-quality.ts catchUpOf
@@ -328,6 +330,25 @@ export const MIN_DJU_SPAN = 50;
  * unknown or the before is zero: a screen never writes « +∞ % » nor « NaN % ».
  */
 export const ratioChange = (after: number | null, before: number | null): number | null => (after === null || before === null ? null : pctChange(after, before));
+
+/** The records of the days that HAVE an outdoor temperature: what a heating per degree day may
+ * divide (#841; the collector's `heat_on_weather`). A day without one counts no degree day, so its
+ * heating would inflate the ratio. */
+export const onWeather = <T extends { day: string }>(records: T[], weather: { has(day: string): boolean }): T[] =>
+  records.filter((r) => weather.has(r.day));
+
+const kwhOf = (records: { kwh: number }[]) => records.reduce((s, r) => s + r.kwh, 0);
+
+/** Heating kWh per degree day of a span, on the days that have a temperature (onWeather). */
+export const kwhPerDju = (heat: { day: string; kwh: number }[], weather: { has(day: string): boolean }, dju: number): number => kwhOf(onWeather(heat, weather)) / dju;
+
+/**
+ * The heating of `span` as it would have been at `perDju`: perDju × its degree days, plus, as
+ * measured, the heating of its days without a temperature (no cold to set them against, so they
+ * add nothing to the gap: onWeather, on the side that is multiplied).
+ */
+export const heatAtPerDju = (perDju: number, dju: number, span: { day: string; kwh: number }[], weather: { has(day: string): boolean }): number =>
+  perDju * dju + kwhOf(span) - kwhOf(onWeather(span, weather));
 
 /**
  * #638: « à climat égal » — the change of heating kWh per degree day between two spans, in %. The

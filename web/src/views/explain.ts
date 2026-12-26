@@ -15,6 +15,7 @@ import { offlineInfo, stoppedShown } from './offline-rooms';
 import { stoveName, woodDays, woodSettings } from './wood-state';
 import { woodSpread } from '../wood';
 import { cutDays } from './quality';
+import { GEAR, icon } from '../icons';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -63,7 +64,7 @@ export function renderExplain(view: HTMLElement, asked?: string) {
   const head = Math.abs(e.pct) < 3 ? 'Comme l’an dernier' : `${kwhSigned(e.delta)} vs ${monthShort(e.refFrom)}`;
   view.innerHTML = html(`<div class="periodbar">${select}<p class="scope" aria-live="polite">${esc(counted)}</p></div>
   <section class="verdict verdict-${Math.abs(e.pct) < 3 ? 'normal' : up ? 'high' : 'low'}" aria-labelledby="explain-title">
-    <span class="verdict-icon" aria-hidden="true">${Math.abs(e.pct) < 3 ? '=' : up ? '▲' : '▼'}</span>
+    <span class="verdict-icon" aria-hidden="true">${icon(Math.abs(e.pct) < 3 ? 'equal' : up ? 'up' : 'down', 'inline')}</span>
     <div><h2 class="verdict-title" id="explain-title">${esc(cap(monthLong(month)))} : ${esc(head)}</h2>
     <p class="verdict-sub" id="explain-sentence">${esc(explainSentence(e, price))}</p></div>
   </section>
@@ -205,7 +206,7 @@ function woodCard(e: Explanation, { now, ref }: ReturnType<typeof explainWood>, 
       ],
       'Le bois du poêle',
     )}
-    <p class="hint muted">Le bois ne passe pas par le compteur : il n’entre pas dans les parts ci-dessus. Chaleur d’après vos achats et les hypothèses de <a class="link" href="#parametres-logement">⚙ Mon logement</a>, ${woodSpread(true)}.</p>
+    <p class="hint muted">Le bois ne passe pas par le compteur : il n’entre pas dans les parts ci-dessus. Chaleur d’après vos achats et les hypothèses de <a class="link" href="#parametres-logement">${GEAR}Mon logement</a>, ${woodSpread(true)}.</p>
   </section>`;
 }
 
@@ -245,7 +246,7 @@ function howText(e: Explanation): string {
       w && wPct !== null ? `, ${Math.round(w.now)} contre ${Math.round(w.ref)} (${esc(signedPct(wPct))})` : ' ; météo inconnue sur l’une des périodes : pas de correction'
     }.</li>
     <li><strong>${STEP_LABEL.consignes}</strong> : l’écart de température demandée aux radiateurs, pièce par pièce (moyenne du jour, absences et plannings compris), compté environ 7 % du chauffage par degré (règle de l’ADEME).</li>
-    <li><strong>${STEP_LABEL.mode}</strong> : une pièce dont le radiateur est arrêté volontairement (⚙ Mon logement, par exemple chauffée par un poêle) : tout son écart, sans météo ni température demandée.</li>
+    <li><strong>${STEP_LABEL.mode}</strong> : une pièce dont le radiateur est arrêté volontairement (${GEAR}Mon logement, par exemple chauffée par un poêle) : tout son écart, sans météo ni température demandée.</li>
     <li><strong>${STEP_LABEL.pieces}</strong> : ce que chaque pièce a consommé de plus ou de moins une fois la météo et les températures demandées retirées (fenêtres, habitudes, isolation, radiateur).</li>
     <li><strong>${STEP_LABEL.horsligne}</strong> : les pièces sans relevé pendant au moins 48 h. Leur part est estimée chaque jour : compteur Linky − pièces mesurées − autres usages habituels (ajustés au froid sur l’année d’avant), marquée « estimée ».</li>
     <li><strong>${STEP_LABEL.eau}</strong> : le chauffe-eau, mesuré par Intuis.</li>

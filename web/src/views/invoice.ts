@@ -10,6 +10,7 @@ import { costAvailable, costOf, dayPrices, esc, fmtKwh, firstDay, lastDay, longD
 import { html } from '../trusted';
 import { onCard } from '../events';
 import { alertHtml, switchField } from '../components';
+import { GEAR } from '../icons';
 
 const NOTE = 'invoices';
 let invoices: Invoice[] | null = null;
@@ -81,7 +82,7 @@ function result(inv: Invoice): string {
   const share = (v: number | null) => (v === null || inv.amount <= 0 ? '' : ` (${nf0.format((v / inv.amount) * 100)} % de la facture)`);
   const sourceKwh = r.scope === 'heating' ? 'radiateurs et chauffe-eau (pas de compteur Linky)' : 'compteur Linky';
   return `<div class="invoice-result">
-    <p><strong>Facture ${period}</strong> <span class="${r.verdict === 'ok' ? 'badge-ok' : 'badge-warn'}">${r.verdict === 'ok' ? 'écart expliqué' : 'écart en partie inexpliqué'}</span></p>
+    <p><strong>Facture ${period}</strong> <span class="tag ${r.verdict === 'ok' ? 'tag-good' : 'tag-warn'}">${r.verdict === 'ok' ? 'écart expliqué' : 'écart en partie inexpliqué'}</span></p>
     ${outside ? `<p class="hint">La période dépasse les données de l'appli (du ${longDate(firstDay())} au ${longDate(lastDay())}) : les jours hors données sont comptés comme manquants.</p>` : ''}
     <div class="table-wrap" tabindex="0"><table><tbody>
       <tr><th scope="row">Montant de la facture</th><td class="num">${eur2(inv.amount)}${inv.kwh !== null ? ` · ${fmtKwh(inv.kwh)}` : ''}</td></tr>
@@ -107,7 +108,7 @@ function card(): string {
     <div class="card-head"><h2>Recouper avec une facture <small class="muted">écart expliqué</small></h2></div>
     ${
       !costAvailable()
-        ? '<p class="hint">Renseignez votre contrat ou vos prix (⚙ Paramètres → Contrat et prix) pour comparer une facture.</p>'
+        ? `<p class="hint">Renseignez votre contrat ou vos prix (${GEAR}Paramètres → Contrat et prix) pour comparer une facture.</p>`
         : `<p class="hint muted">Recopiez la période de consommation et le montant TTC d'une facture d'électricité : l'appli calcule ce qu'elle aurait facturé avec ${ds!.linky.size ? 'le compteur Linky' : 'les radiateurs et le chauffe-eau'} et le tarif de votre contrat, puis explique l'écart.</p>
     ${current ? result(current) : ''}
     <div class="absence-add invoice-form">

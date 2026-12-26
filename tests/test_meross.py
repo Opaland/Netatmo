@@ -19,6 +19,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+import yaml
 
 from collector import meross, redact
 from collector.audit import SERIES_LABEL, SERIES_UNIT, Audit
@@ -329,6 +330,28 @@ def test_the_call_cap_stops_cleanly_and_still_logs_out(tmp_path, cap):
     assert acc.calls[-1] == "logout"
 
 
+def test_the_calls_of_a_night_with_three_plugs_are_those_the_docs_write(tmp_path):
+    """#704: « 8 pour trois prises » (README, docs/api-notes.md, docs/juridique.md) is the count of the
+    meter for three online plugs that announce their history: login, list, two per plug, logout not
+    counted. A night that asked one more thing, or a doc that wrote 9 (as it did), fails here."""
+    METER.reset({"meross": DEFAULT_CAPS["meross"]})
+    acc = account(offline=False)
+    c = run(Store(tmp_path, "pw"), acc)
+    assert (c.plugs, c.online, c.with_history) == (3, 3, 3)
+    n = METER.calls["meross"]
+    assert acc.calls.count("logout") == 1  # done, and not in the count
+    written = {
+        "README.md": r"une nuit à trois prises en fait (\d+)",
+        "docs/api-notes.md": r"une nuit à trois prises : (\d+)\)|\((\d+) pour trois prises",
+        "docs/juridique.md": r", (\d+) pour trois prises\)",
+    }
+    for path, pattern in written.items():
+        text = (ROOT / path).read_text(encoding="utf-8")
+        found = [next(g for g in m.groups() if g) for m in re.finditer(pattern, text)]
+        assert found, f"{path} : motif introuvable ({pattern})"
+        assert set(found) == {str(n)}, f"{path} dit {found}, le compteur {n}"
+
+
 def test_without_the_library_the_source_says_so(monkeypatch, tmp_path):
     import sys
 
@@ -428,7 +451,6 @@ def test_the_quality_report_counts_the_meross_days(tmp_path):
 
 # ---------------------------------------------------------------- the dependency and the workflows
 def test_the_collection_installs_the_meross_lock_without_secret_and_gives_the_secrets_to_one_step():
-    yaml = pytest.importorskip("yaml")
     wf = yaml.safe_load((ROOT / ".github" / "workflows" / "collect.yml").read_text())
     steps = wf["jobs"]["collect"]["steps"]
     installs = [i for i, s in enumerate(steps) if "pip install" in str(s.get("run", ""))]

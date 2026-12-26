@@ -3,14 +3,14 @@
 // against the design tokens (theme colour = the page surface of the light theme, as the
 // <meta name="theme-color"> of index.html).
 
-/** Light page surface (--surface-page = --sand-2, styles/tokens.primitives.css). */
-export const THEME_COLOR = '#f9f9f8';
+/** Light page surface (--surface-page = --paper-1, styles/tokens.primitives.css). */
+export const THEME_COLOR = '#fafbfb';
 
 /** The pages a long press on the icon opens directly (stable routes of #308). */
 export const SHORTCUTS: { name: string; short_name: string; description: string; hash: string }[] = [
   { name: 'Accueil', short_name: 'Accueil', description: 'La période en cours et ce qui a changé', hash: 'accueil' },
   { name: 'Pièces', short_name: 'Pièces', description: 'Chaque pièce, son coût et son confort', hash: 'pieces' },
-  { name: 'Compteur', short_name: 'Compteur', description: 'Le compteur Linky : tout le logement', hash: 'compteur' },
+  { name: 'Usages', short_name: 'Usages', description: 'Linky, prises et électroménager : tout le logement', hash: 'usages' },
   { name: 'État des données', short_name: 'État', description: 'Dernière collecte, sources, retards', hash: 'etat' },
 ];
 

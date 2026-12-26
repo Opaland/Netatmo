@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import flatVector from './__fixtures__/flat-price.json';
 import { NO_PRICES } from './analysis';
 import { flatPrice, hcHp, manualHcHp, manualPriceAt } from './pricing';
 
@@ -24,6 +25,10 @@ describe('one price rule (#252)', () => {
     const p = hcHp({ trve: false, row: null, prices: hphc, tenant: false, off: 2 })!;
     expect(flatPrice(p)).toBeCloseTo((16 * 0.27 + 8 * 0.2) / 24, 10); // 0.2467, not 0.235
     expect(flatPrice(p)).not.toBeCloseTo(0.235, 3);
+  });
+
+  it.each(flatVector.cases)('flatPrice, la règle du collecteur (#841) : $name', (c) => {
+    expect(flatPrice(c)).toBeCloseTo(c.expected, 9);
   });
 
   it('tenant: one average price for every kWh, whatever the mode or the HP / HC prices', () => {

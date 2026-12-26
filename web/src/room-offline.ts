@@ -222,6 +222,35 @@ export function notComparable(runs: OfflineRun[], from: string, to: string): Set
   return out;
 }
 
+/**
+ * #892: the records without the rooms in `out` (raw ids). A group of the household view is not
+ * dropped for one of its bedrooms: it keeps the others (`parts`), so that grouping the bedrooms
+ * never changes a total. `whole`: the display ids left out entirely; `partial`: the groups that
+ * lost some of their rooms only.
+ */
+export function withoutRooms(records: DayRecord[], out: Set<string>, roomMap?: Map<string, string>): { records: DayRecord[]; partial: Set<string>; whole: Set<string> } {
+  const partial = new Set<string>();
+  const whole = new Set<string>();
+  if (!out.size) return { records, partial, whole };
+  const kept: DayRecord[] = [];
+  for (const r of records) {
+    if (!r.parts) {
+      if (!out.has(r.room)) kept.push(r);
+      continue;
+    }
+    const parts = r.parts.filter((p) => !out.has(p.room));
+    if (parts.length === r.parts.length) kept.push(r);
+    else if (parts.length) kept.push({ ...r, kwh: parts.reduce((n, p) => n + p.kwh, 0), parts });
+  }
+  // named from `out`, not from the records: a room offline for the whole window has none
+  for (const id of out) {
+    const shown = roomMap?.get(id) ?? id;
+    if (shown === id || !kept.some((r) => r.room === shown)) whole.add(shown);
+    else partial.add(shown);
+  }
+  return { records: kept, partial, whole };
+}
+
 // ------------------------------------------------------------------ measured on both sides (#570)
 /**
  * #570: « non mesuré » over [from, to]: the records of one device (or one usage) exist in the

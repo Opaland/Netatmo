@@ -6,16 +6,11 @@
 //   its autofill history; its own autocomplete value comes back once masked again (#233: the
 //   secrets of Paramètres keep « one-time-code », never offered for saving).
 // - hideSecrets() masks every field again: call it before reading or sending (after a submit).
-
-const EYE = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
-const EYE_OFF =
-  '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>';
-const svg = (paths: string, cls: string) =>
-  `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+import { icon } from './icons';
 
 /** The toggle button for the masked input `id` (markup, to place right after the input). */
 export function revealButton(id: string, label = 'Afficher la phrase de passe'): string {
-  return `<button type="button" class="reveal" data-reveal="${id}" aria-controls="${id}" aria-pressed="false" title="${label}">${svg(EYE, 'reveal-show')}${svg(EYE_OFF, 'reveal-hide')}<span class="sr-only">${label}</span></button>`;
+  return `<button type="button" class="reveal" data-reveal="${id}" aria-controls="${id}" aria-pressed="false" title="${label}">${icon('eye', 'reveal-show')}${icon('eye-off', 'reveal-hide')}<span class="sr-only">${label}</span></button>`;
 }
 
 /** Show or mask the field of a toggle button. */

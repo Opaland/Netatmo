@@ -6,6 +6,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import httpx
+import jsonschema
 import pytest
 
 from collector import shelly
@@ -304,7 +305,6 @@ def test_cmd_import_ha_writes_encrypted_doc_and_prints_counts_only(tmp_path, cap
 
 
 def test_imported_document_follows_the_published_schema(tmp_path):
-    jsonschema = pytest.importorskip("jsonschema")
     from pathlib import Path
 
     f = tmp_path / "export.json"

@@ -38,13 +38,15 @@ const toggle = async (page, key) => {
 };
 
 try {
+  // #884: the Accueil has no canvas chart any more; the sheet opens from the Usages, and the
+  // thread of days of the Accueil still follows « Afficher les valeurs » (checked after the reload)
   for (const scheme of ['light', 'dark']) {
     for (const contrast of scheme === 'light' ? ['no-preference', 'more'] : ['no-preference']) {
       const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: BROWSER === 'chromium', colorScheme: scheme, contrast });
       const page = await ctx.newPage();
       const name = `${scheme}${contrast === 'more' ? '-contraste' : ''}`;
-      await openDemo(page, base, null, 'accueil');
-      check((await page.locator('[data-chart-settings]').count()) >= 1, `${name} : pas de bouton « Réglages du graphique » sous le graphique de l'Accueil`);
+      await openDemo(page, base, null, 'usages');
+      check((await page.locator('[data-chart-settings]').count()) >= 1, `${name} : pas de bouton « Réglages du graphique » sous le graphique des Usages`);
       await open(page);
       const dlg = page.locator('#chart-sheet');
       check(await dlg.evaluate((d) => d.matches(':modal')), `${name} : la feuille n'est pas modale`);
@@ -66,7 +68,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true });
     const page = await ctx.newPage();
-    await openDemo(page, base, null, 'accueil');
+    await openDemo(page, base, null, 'usages');
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     await open(page);
     const over = await page.evaluate(() => {
@@ -121,12 +123,12 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true });
     const page = await ctx.newPage();
-    await openDemo(page, base, null, 'accueil');
+    await openDemo(page, base, null, 'usages');
     const tables = () => page.locator('details.table-details[open] table').count();
     check((await tables()) === 0, 'tableaux ouverts par défaut');
     await open(page);
     await toggle(page, 'values');
-    check((await tables()) > 0, '« Afficher les valeurs » : aucun tableau ouvert sur l’Accueil');
+    check((await tables()) > 0, '« Afficher les valeurs » : aucun tableau ouvert sur les Usages');
     await page.keyboard.press('Escape');
     await goto(page, 'piece-r-salon');
     await page.waitForSelector('#room-detail canvas', { timeout: 15000 });

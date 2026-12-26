@@ -3,16 +3,21 @@
 The bundle is {"format": "intuis-history-backup/1", "created": iso, "keyinfo": {...},
 "files": {"<name>.enc.json": <envelope>, ...}}: every document is still encrypted. Before
 writing anything, each file is decrypted in memory with DATA_PASSPHRASE (a wrong phrase or a
-damaged file stops the restore), then the envelopes are written back unchanged.
+damaged file stops the restore) and its salt and derivation are compared to the backup's keyinfo
+(the app derives its key from keyinfo.json alone), then the envelopes are written back unchanged.
+A document of data/ the backup does not have and that keyinfo no longer opens (a `rekey` since)
+is moved to data-avant-restauration/, as `rekey` keeps a copy (#841).
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import re
+import shutil
 from pathlib import Path
 
-from .crypto import DecryptError, decrypt_json, keyinfo_doc, parse_keyinfo
+from .crypto import DecryptError, Kdf, decrypt_json, envelope_kdf, keyinfo_doc, parse_keyinfo
 
 FORMAT = "intuis-history-backup/1"
 # Plain file names only (no path), and never the Netatmo refresh token: it rotates at every
@@ -44,11 +49,42 @@ def read_bundle(path: Path) -> dict:
     return bundle
 
 
+def _opened_by(env: object, salt: bytes, kdf: Kdf) -> bool:
+    """Whether this envelope was written with this salt and derivation (those of a keyinfo.json)."""
+    try:
+        return envelope_kdf(env) == kdf and base64.b64decode(env["salt"]) == salt  # type: ignore[index]
+    except (DecryptError, KeyError, TypeError, ValueError):
+        return False
+
+
+def set_aside_dir(data_dir: Path) -> Path:
+    return data_dir.with_name(f"{data_dir.name}-avant-restauration")
+
+
+def leftovers(path: Path, data_dir: Path) -> tuple[list[str], list[str]]:
+    """The documents of data_dir the backup does not have: (those keyinfo of the backup still opens,
+    those it does not). The Netatmo token is never in a backup and is read by its own salt: left out."""
+    bundle = read_bundle(path)
+    salt, kdf = parse_keyinfo(bundle["keyinfo"])
+    kept: list[str] = []
+    stale: list[str] = []
+    for p in sorted(data_dir.glob("*.enc.json")):
+        if p.name in bundle["files"] or p.name in EXCLUDED:
+            continue
+        try:
+            env = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            env = None
+        (kept if _opened_by(env, salt, kdf) else stale).append(p.name)
+    return kept, stale
+
+
 def restore(path: Path, data_dir: Path, passphrase: str, dry_run: bool = False) -> list[str]:
     """Check every file decrypts, then write keyinfo.json and the envelopes into data_dir.
 
     Returns the names written (or that would be written with dry_run)."""
     bundle = read_bundle(path)
+    salt, kdf = parse_keyinfo(bundle["keyinfo"])
     files: dict[str, dict] = {}
     for name, env in bundle["files"].items():
         if name in EXCLUDED:
@@ -61,11 +97,21 @@ def restore(path: Path, data_dir: Path, passphrase: str, dry_run: bool = False) 
             raise BackupError(f"{name} : phrase de passe incorrecte ou fichier abîmé") from exc
         except (KeyError, TypeError, ValueError) as exc:
             raise BackupError(f"{name} : enveloppe invalide") from exc
+        if not _opened_by(env, salt, kdf):
+            raise BackupError(f"{name} : sel ou dérivation différents du keyinfo de la sauvegarde")
         files[name] = env
     names = ["keyinfo.json", *sorted(files)]
+    _kept, stale = leftovers(path, data_dir)
+    aside = set_aside_dir(data_dir)
+    if stale and aside.exists() and any(aside.iterdir()):
+        raise BackupError(f"Le dossier {aside} existe déjà : déplacez-le avant de restaurer")
     if dry_run:
         return names
     data_dir.mkdir(parents=True, exist_ok=True)
+    if stale:  # moved before anything is written: a stop half-way leaves them in one of the two places
+        aside.mkdir(parents=True, exist_ok=True)
+        for name in stale:
+            shutil.move(data_dir / name, aside / name)
     (data_dir / "keyinfo.json").write_text(json.dumps(keyinfo_doc(*parse_keyinfo(bundle["keyinfo"]))) + "\n")
     for name, env in files.items():
         (data_dir / name).write_text(json.dumps(env) + "\n")

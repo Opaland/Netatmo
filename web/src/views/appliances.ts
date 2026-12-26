@@ -1,4 +1,4 @@
-// #702 (D105 b): the « Électroménager » page of the Compteur tab (#compteur-electromenager), the
+// #702 (D105 b): the « Électroménager » page of the Usages tab (#usages-electromenager), the
 // usage that adds up the Meross plugs (meross.enc.json, #701), with the detail by appliance, over
 // the tab's period. Loaded on demand (import(), AGENTS.md § 8): no weight on the first screen, and
 // meross.enc.json is fetched only here, in « Autres usages en détail » and in ⚙ Sources, and only
@@ -9,7 +9,7 @@
 import { bucketLabel } from '../aggregate';
 import { datasetDoc, ds } from '../app';
 import { type Appliances, appliances, plugsFrom } from '../breakdown';
-import { barChart, cssVar } from '../charts';
+import { barChart, cssVar, replaceHtml } from '../charts';
 import { countedNote, list } from '../components';
 import { applianceNoteHtml } from '../appliance-note';
 import { type Dataset, loadApplianceNote, loadMeross } from '../data';
@@ -18,13 +18,14 @@ import { INCOMPLETE, missingText, shortDate } from '../periods';
 import type { HomeRange } from '../home';
 import { html } from '../trusted';
 import { avgPrice, esc, fmtEur, fmtKwh, table, tableToggle } from '../ui';
+import { GEAR } from '../icons';
 
 const doc = datasetDoc((d: Dataset) => loadMeross(d));
 // #721: the comment of the last month by the AI (electromenager.enc.json), only with the meta's flag
 const noteDoc = datasetDoc((d: Dataset) => loadApplianceNote(d));
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const gran = (r: HomeRange): 'day' | 'month' => (r.period === 'month' ? 'day' : 'month');
-const SETTINGS_LINK = '<a class="link" href="#parametres-sources">⚙ Sources de données</a>';
+const SETTINGS_LINK = `<a class="link" href="#parametres-sources">${GEAR}Sources de données</a>`;
 
 /** The usage over the period, or a reason it cannot be shown. */
 interface Figures {
@@ -54,7 +55,7 @@ function missingLine(f: Figures): string {
   return [...off, ...f.silent.map((n) => `aucun relevé pour ${n}`)].join(', ');
 }
 
-/** #702: the « Électroménager » row of the Compteur's list, filled once the plugs are read. */
+/** #702: the « Électroménager » row of the Usages tab's list, filled once the plugs are read. */
 export function applianceRow(el: HTMLElement, r: HomeRange) {
   const f = figures(r);
   if (f === 'loading') {
@@ -81,7 +82,7 @@ export function renderAppliances(zone: HTMLElement, r: HomeRange) {
           ? 'Prises Meross indisponibles : le fichier n’a pas pu être lu.'
           : 'Prises Meross : disponibles au prochain accès réseau.'
         : 'Aucune prise Meross dans les données : cette page additionne les appareils branchés sur des prises Meross, une fois relevés par la collecte.';
-    zone.innerHTML = html(`<section class="card" id="appl-card" aria-labelledby="appl-title">${head}<p class="hint muted">${esc(why)}</p></section>${noteZone()}`);
+    replaceHtml(zone, `<section class="card" id="appl-card" aria-labelledby="appl-title">${head}<p class="hint muted">${esc(why)}</p></section>${noteZone()}`);
     mountNote();
     return;
   }
@@ -97,7 +98,7 @@ export function renderAppliances(zone: HTMLElement, r: HomeRange) {
       f.incomplete ? ` : total <strong>${INCOMPLETE}</strong>, ${esc(missingLine(f))} (non comptés, ni à zéro ni estimés).` : ', tous les jours de la période relevés.'
     }</p>`
     : '<p class="hint muted" id="appl-total">Aucun jour relevé par les prises Meross sur la période : choisissez une période plus longue.</p>';
-  zone.innerHTML = html(`<section class="card" id="appl-card" aria-labelledby="appl-title">${head}${total}
+  replaceHtml(zone, `<section class="card" id="appl-card" aria-labelledby="appl-title">${head}${total}
     ${cov ? partsList(a) : ''}
     ${cov ? `<div class="chart" id="appl-chart" role="img" aria-label="Électroménager par ${gran(r) === 'day' ? 'jour' : 'mois'}, jours sans relevé laissés vides"></div>` : ''}
     ${cov ? tableToggle(partsTable(a, price)) : ''}

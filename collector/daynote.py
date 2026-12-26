@@ -178,13 +178,13 @@ def day_facts(store: Store, day: str) -> dict | None:
         return None
     weather = store.doc("weather").get("outdoor", {})
     tmin, tmax, tmean = weather[day]
-    kwh, expected = found["kwh"], found["expected"]
-    gap = kwh - expected
+    kwh = found["kwh"]
+    gap = unusual.shown_gap(found)  # #782: against the bounded expected, the one the text says
     facts: dict = {
         "jour": f"{WEEKDAYS[date.fromisoformat(day).weekday()]} {_long_day(day)} {day[:4]}",
         "chauffage": {
             "kwh": _r1(kwh),
-            "attendu_kwh": _r1(max(0.0, expected)),
+            "attendu_kwh": _r1(unusual.shown_expected(found)),
             "ecart_kwh": _r1(gap),
             "sens": "au-dessus de l'attendu" if gap > 0 else "en dessous de l'attendu",
             "ecart_en_fois_l_ecart_habituel": _r1(abs(found["z"])),
@@ -231,8 +231,7 @@ def written_in_month(store: Store, month: str) -> int:
 def generate(store: Store, day: str, client=None) -> bool:
     """Explain `day` when it is unusual: at most one text per day and MAX_DAY_NOTES per month, no
     request otherwise. Raises what `claude.ask` raises. True when a text was stored."""
-    if claude.stored(store, DAY_NOTE, day):
-        log.info("Jour inhabituel déjà expliqué")
+    if not claude.due(store, DAY_NOTE, day, entry=day):  # written, or refused for that day (#821)
         return False
     cap = max_day_notes()
     if written_in_month(store, day[:7]) >= cap:
@@ -242,7 +241,7 @@ def generate(store: Store, day: str, client=None) -> bool:
     if facts is None:
         return False
     names = alias_names(store)
-    answer = claude.ask(DAY_NOTE, store, facts, client)
+    answer = claude.ask(DAY_NOTE, store, facts, client, period=day)
     if answer.refused:
         return False
     claude.store_answer(

@@ -11,6 +11,7 @@ import { lazyCard } from '../lazy';
 import { html } from '../trusted';
 import { esc, lastDay, nf0 } from '../ui';
 import { stoveRooms } from './wood-state';
+import { GEAR } from '../icons';
 
 /** The latest season with a line and enough days to judge (a provisional one is not judged). */
 const judgedSeason = (sigs: SeasonSignatures[], minDays: number) => sigs.filter((s) => s.outdoor && s.days >= minDays).at(-1) ?? null;
@@ -55,7 +56,7 @@ export function fillPerM2(records: DayRecord[], wood: Map<string, [number, numbe
       const stove = stoveRooms().map((id) => d.roomMap?.get(id) ?? id);
       const r = homePerM2(records, h.displaySurfaces(d, works.surfaces), heating, stove, wood, from, last);
       if (!r) {
-        el.innerHTML = html`Chauffage par m² : saisissez les surfaces des pièces dans <a class="link" href="#parametres-logement">⚙ Mon logement</a>.`;
+        el.innerHTML = html`Chauffage par m² : saisissez les surfaces des pièces dans <a class="link" href="#parametres-logement">${GEAR}Mon logement</a>.`;
         return;
       }
       const first = records.reduce((a, x) => (x.day < a ? x.day : a), last);

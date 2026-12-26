@@ -1,5 +1,6 @@
 // AI analysis helpers (pure, no DOM): usefulness votes kept on this device (S-5.8),
 // usage and cost line, pseudonym legend (S-5.7).
+import { escapeHtml } from './charts';
 import type { InsightUsage } from './data';
 import { lsKey } from './scope';
 
@@ -8,11 +9,17 @@ export type Votes = Record<string, Vote>; // analysed month "YYYY-MM" -> vote
 
 const KEY = lsKey('insight-votes');
 
+/**
+ * Whether an analysis can be voted on: one of a month (« 2026-11 »), the key of the votes. #753: the
+ * demo's example (period « exemple ») cannot, and ⚙ Sources then does not invite to vote either.
+ */
+export const votable = (period: string): boolean => /^\d{4}-\d{2}$/.test(period);
+
 export function loadVotes(storage: Pick<Storage, 'getItem'> | null = safeStorage()): Votes {
   try {
     const v = JSON.parse(storage?.getItem(KEY) ?? '{}');
     if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
-    return Object.fromEntries(Object.entries(v).filter(([k, x]) => /^\d{4}-\d{2}$/.test(k) && (x === 'up' || x === 'down'))) as Votes;
+    return Object.fromEntries(Object.entries(v).filter(([k, x]) => votable(k) && (x === 'up' || x === 'down'))) as Votes;
   } catch {
     return {};
   }
@@ -99,7 +106,7 @@ export interface IaBudget {
   days?: Record<string, { calls?: number }>;
   limits?: { day_calls?: number; month_usd?: number };
   breaker?: { since?: string; reason?: string };
-  /** The lines of the issue « 🛑 IA bloquée », the same text here (guard, date, how to rearm, no amount). */
+  /** The lines of the issue « IA bloquée », the same text here (guard, date, how to rearm, no amount). */
   alerts?: string[];
 }
 
@@ -141,3 +148,11 @@ export function iaBudgetLine(s: IaBudgetState): string {
     s.breaker ? 'disjoncteur coupé' : 'disjoncteur armé',
   ].join(' · ');
 }
+
+/**
+ * « Voir exactement ce qui a été envoyé à l'IA »: the facts of a note, in the one block every AI text
+ * uses. It scrolls (style.css .facts-json), so it takes the focus and has a name (v3.1 review: axe
+ * « scrollable-region-focusable » once the <details> is open).
+ */
+export const sentFacts = (facts: unknown): string =>
+  `<pre class="facts-json" tabindex="0" role="group" aria-label="Données envoyées à l'IA">${escapeHtml(JSON.stringify(facts, null, 2))}</pre>`;

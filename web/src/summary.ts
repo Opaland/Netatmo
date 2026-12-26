@@ -82,9 +82,11 @@ export const endSentence = (s: string) => (s.endsWith('.') ? s : `${s}.`);
 /**
  * S-7.2, #746: the sentence of a chart over labels, « Consommation par mois, de déc. 2025 à
  * nov. 2026. Chauffage : total … ». `labels` say the year (the axis ticks may leave it out).
+ * `period`, #782: the bounds already written by the rule of the periods (glossary.ts `rangeLabel`,
+ * « du 1er nov. 2025 au 8 nov. 2026 »), for a chart of days: « de 1er nov. » is no French.
  */
-export function chartSentence(base: string, labels: string[], parts: string[]): string {
-  const span = endSentence(`${base}, de ${labels[0] ?? '—'} à ${labels[labels.length - 1] ?? '—'}`);
+export function chartSentence(base: string, labels: string[], parts: string[], period?: string): string {
+  const span = endSentence(`${base}, ${period ?? `de ${labels[0] ?? '—'} à ${labels[labels.length - 1] ?? '—'}`}`);
   return parts.length ? `${span} ${endSentence(parts.join(' ; '))}` : span;
 }
 

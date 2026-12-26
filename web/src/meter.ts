@@ -1,14 +1,11 @@
-// #301 / #308: the figures of the Compteur tab (views/meter.ts), as pure functions tested in
+// #301 / #308: the figures of the Usages tab (views/meter.ts), as pure functions tested in
 // meter.test.ts. One period for the whole tab (Mois · Saison · 12 mois · Année, the control of
 // Accueil); every card says what it counts: which days of that period the meter (or the load
 // curve, or the radiators) really covers, and that the room filters do not apply to the meter.
 import { type DayRecord, MONTHS_SHORT } from './aggregate';
-import { HOME_PERIODS, type HomePeriod } from './home';
+import type { HomePeriod } from './period-default';
 import { dayShort, fmt1, rangeLabel } from './glossary';
 import { daysBetween } from './periods';
-
-/** A remembered value from another version falls back to the 12 months (maquette compteur.html). */
-export const meterPeriod = (v: unknown): HomePeriod => (HOME_PERIODS.some(([k]) => k === v) ? (v as HomePeriod) : '12m');
 
 /** Card subtitle: the period in a few words (« 12 derniers mois », « novembre 2026, au 8 »). */
 export function periodShort(period: HomePeriod, to: string): string {
@@ -146,7 +143,7 @@ export function peakHours(pmax: Map<string, number>, at: Map<string, string>, fr
 }
 
 /**
- * #219, #751 (moved from ⚙ Sources de données to the Compteur): when the daily peak happens over
+ * #219, #751 (moved from ⚙ Sources de données to the Usages tab): when the daily peak happens over
  * [from, to]: the time of the highest one, and the three most frequent hours. Null without times.
  */
 export function peakTimeText(pmax: Map<string, number>, at: Map<string, string> | undefined, from: string, to: string): string | null {

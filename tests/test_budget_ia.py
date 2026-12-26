@@ -223,9 +223,8 @@ def test_an_abnormal_cost_trips_the_breaker(tmp_path):
     assert "breaker" not in LEDGER.state
     new_run(clock, LEDGER.state)
     big = FauxClaude([reponse("### Bien\n999 kWh.", input_tokens=1000, output_tokens=50_000)])
-    with pytest.raises(IABlocked) as err:  # the first request is made; its rewrite is not
-        ask(store, big)
-    assert err.value.guard == "cout-anormal" and len(big.created) == 1
+    ask(store, big)  # the first request is made and its text kept (#841); its rewrite is not
+    assert len(big.created) == 1 and "cout-anormal" in LEDGER.blocks()
     clock.add(days=1)
     new_run(clock, LEDGER.state)
     with pytest.raises(IABlocked, match="disjoncteur"):
@@ -437,39 +436,76 @@ def _quota_script() -> str:
     return "\n".join(line[pad:] for line in body)
 
 
-def _run_quota(tmp_path, count: str, max_var: str = "", fail: bool = False) -> subprocess.CompletedProcess:
+def _run_quota(tmp_path, runs: dict, max_var: str = "", fail: str = "") -> subprocess.CompletedProcess:
+    """`runs`: run id -> what the jobs query of that run answers (the agent starts it counted). The fake
+    gh fails on the calls whose arguments hold `fail`. The run under way is run 1."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     gh = bin_dir / "gh"
+    cases = "".join(f"  *actions/runs/{i}/jobs*) echo '{k}' ;;\n" for i, k in runs.items())
+    listed = "\\n".join(str(i) for i in runs)
     gh.write_text(
-        '#!/bin/bash\necho "$*" >> "$GH_LOG"\n' + ("exit 1\n" if fail else f"echo '{count}'\n"),
+        '#!/bin/bash\necho "$*" >> "$GH_LOG"\n'
+        + (f'[[ "$*" == *"{fail}"* ]] && exit 1\n' if fail else "")
+        + f'case "$*" in\n  *workflows/revue-agents.yml/runs*) printf "{listed}\\n" ;;\n{cases}esac\n',
         encoding="utf-8",
     )
     gh.chmod(0o755)
     env = {
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "GITHUB_REPOSITORY": "fictif/depot",
+        "GITHUB_RUN_ID": "1",
         "MAX_REVUES": max_var,
         "GH_LOG": str(tmp_path / "gh.log"),
     }
     return subprocess.run(["bash", "-e", "-c", _quota_script()], env=env, capture_output=True, text=True)
 
 
+def _month(started: int) -> dict:
+    """The run under way (no agent start yet) and `started` earlier runs where the agent started."""
+    return {1: 0, **{n: 1 for n in range(2, 2 + started)}}
+
+
 @pytest.mark.parametrize(
-    "count,max_var,ok",
-    [("1", "", True), ("6", "", True), ("7", "", False), ("3", "2", False), ("3", "abc", True), ("12", "20", True)],
+    "started,max_var,ok",
+    [(0, "", True), (5, "", True), (6, "", False), (2, "2", False), (2, "abc", True), (11, "20", True)],
 )
-def test_the_review_agent_refuses_beyond_its_monthly_quota(tmp_path, count, max_var, ok):
-    result = _run_quota(tmp_path, count, max_var)
+def test_the_review_agent_refuses_beyond_its_monthly_quota(tmp_path, started, max_var, ok):
+    result = _run_quota(tmp_path, _month(started), max_var)
     assert (result.returncode == 0) is ok, result.stdout + result.stderr
     asked = (tmp_path / "gh.log").read_text(encoding="utf-8")
     month = datetime.now(UTC).date().replace(day=1).isoformat()  # `date -u` in the step
     assert "actions/workflows/revue-agents.yml/runs?created=%3E%3D" + month in asked
 
 
-@pytest.mark.parametrize("fail,count", [(True, "0"), (False, "null"), (False, "")])
-def test_an_unreadable_count_refuses_the_review(tmp_path, fail, count):
-    assert _run_quota(tmp_path, count, fail=fail).returncode != 0
+def test_runs_stopped_before_the_agent_do_not_count(tmp_path):
+    """#782 L3: three typing mistakes used three of the month's reviews. A run with two attempts that
+    both reached the agent counts two."""
+    stopped = {1: 0, **{n: 0 for n in range(2, 12)}}
+    result = _run_quota(tmp_path, stopped | {12: 2}, "3")
+    assert result.returncode == 0 and "3 revue(s)" in result.stdout, result.stdout + result.stderr
+    assert _run_quota(tmp_path, stopped | {12: 3}, "3").returncode != 0
+
+
+@pytest.mark.parametrize(
+    "runs,fail",
+    [
+        ({1: 0}, "workflows/revue-agents.yml/runs"),  # the list unreadable
+        ({1: 0, 2: 1}, "runs/2/jobs"),  # one run unreadable
+        ({1: 0, 2: ""}, ""),
+        ({1: 0, 2: "null"}, ""),
+        ({2: 1}, ""),  # a list without the run under way
+        ({}, ""),
+    ],
+)
+def test_an_unreadable_count_refuses_the_review(tmp_path, runs, fail):
+    assert _run_quota(tmp_path, runs, fail=fail).returncode != 0
+
+
+def test_the_quota_counts_the_step_that_holds_the_key(tmp_path):
+    """The name the quota looks for is the name of the agent's step: renamed alone, nothing would count."""
+    assert 'select(.name == "Agent de revue"' in _quota_script()
+    assert "uses: anthropics/claude-code-action@" in _step(_lines("revue-agents.yml"), "revue", "Agent de revue")
 
 
 def test_the_review_job_waits_for_the_quota_and_the_quota_has_no_secret():

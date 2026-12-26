@@ -22,7 +22,8 @@ refusal kept out, cost counted, encrypted text (electromenager.enc.json), real n
 The type of an appliance (« lave-linge ») is read from the plug's name with fixed words; only that
 generic word is sent, never the name, while `SEND_KIND` is True. Every threshold below is « proposée, à
 confirmer » by the owner (#721); none changes a stored number, only what is computed for this comment.
-No request without a recognised appliance measured in the month, none twice for the same month. Logs
+No request without a recognised appliance measured in the month, none twice for the same month (nor
+after a refusal of the model, #821). Logs
 carry counts only, never a fact nor the text.
 """
 
@@ -76,13 +77,14 @@ SEND_KIND = True
 APPLIANCE_DOCS = ("meross",)
 
 # The fixed words of the types (also `labels` of the function: a plug named « lave-linge » is not
-# found in them by the name check). Read on the plug's name, lower case without accents.
+# found in them by the name check). Read on the plug's name, lower case without accents, on whole words
+# (#817 B1: « Dishwasher » is not a washing machine, « Hair dryer » not a clothes dryer).
 WASHER = "lave-linge"
 DRYER = "sèche-linge"
 COLD = "réfrigérateur ou congélateur"
 KINDS = (
-    (WASHER, re.compile(r"lave[- ]?linge|machine a laver|washing machine|washer")),
-    (DRYER, re.compile(r"seche[- ]?linge|sechoir|dryer")),
+    (WASHER, re.compile(r"\b(?:lave[- ]?linge|machine a laver|washing machine|washer)\b")),
+    (DRYER, re.compile(r"\b(?:seche[- ]?linge|sechoir|(?<!hair )(?<!hair-)(?<!blow )dryer)\b")),
     (COLD, re.compile(r"frigo|refrigerateur|congelateur|fridge|freezer")),
 )
 CYCLE_KINDS = (WASHER, DRYER)
@@ -189,12 +191,14 @@ def _cold(store: Store, doc: str, key: str, last: str, weather: dict) -> dict | 
         row["tendance"] = "non jugée : trop peu de jours mesurés"
         return row
     mref = sum(ref.values()) / len(ref) / 1000
-    pct = round((m / mref - 1) * 100) if mref > 0 else None
     row["kwh_par_jour_90_jours_precedents"] = round(mref, 2)
-    if pct is not None:
-        row["evolution_pct"] = pct
+    if mref <= 0:  # #817 B2: no percentage of nothing, and the temperature is not what is missing
+        row["tendance"] = "non jugée : aucune consommation de référence"
+        return row
+    pct = round((m / mref - 1) * 100)
+    row["evolution_pct"] = pct
     t_recent, t_ref = _mean_outdoor(weather, a, last), _mean_outdoor(weather, ra, rb)
-    if t_recent is None or t_ref is None or pct is None:
+    if t_recent is None or t_ref is None:
         row["tendance"] = "non jugée : température extérieure inconnue"
         return row
     row["temperature_exterieure_30_derniers_jours"] = t_recent
@@ -273,17 +277,17 @@ def meta_flag(store: Store) -> dict:
 
 
 def generate(store: Store, today: date | None = None, client=None, force: bool = False) -> bool:
-    """Comment the appliances of the last complete month, once per month; no request without a
-    recognised appliance measured. Raises what `claude.ask` raises. True when a text was stored."""
+    """Comment the appliances of the last complete month, once per month (a refusal of the model holds
+    for the month too, #821); no request without a recognised appliance measured. Raises what
+    `claude.ask` raises. True when a text was stored."""
     month = last_month(today or datetime.now(UTC).date())
-    if claude.stored(store, APPLIANCE_NOTE).get("period") == month and not force:
-        log.info("Électroménager déjà commenté pour ce mois")
+    if not claude.due(store, APPLIANCE_NOTE, month, force=force):  # written, or refused (#821)
         return False
     facts = appliance_facts(store, month)
     if facts is None:
         return False
     names = alias_names(store)
-    answer = claude.ask(APPLIANCE_NOTE, store, facts, client)
+    answer = claude.ask(APPLIANCE_NOTE, store, facts, client, period=month)
     if answer.refused:
         return False
     claude.store_answer(

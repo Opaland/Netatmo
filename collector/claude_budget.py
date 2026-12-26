@@ -17,7 +17,9 @@ A cap or the breaker raises `IABlocked` before the request leaves: the collectio
 budget ou rafale » from `alert_lines` (counts and dates, never an amount).
 
 The ledger (`LEDGER.state`, kept in the encrypted meta as `ia_budget`) counts, per day, per month and
-per AI function: requests, tokens and estimated cost. Nothing of it reaches the log but counts.
+per AI function: requests, tokens and estimated cost. Nothing of it reaches the log but counts. It also
+keeps, per AI function, the last period the model refused (`refusals`, #821): `claude.due` does not ask
+it again for that period, so a refusal is paid once, not every night until the end of the month.
 
 The values are proposals (D112, « proposée, à confirmer »): repository variables override them.
 """
@@ -142,6 +144,11 @@ class Ledger:
             "recent": [t for t in prev.get("recent") or [] if isinstance(t, str)],
             "costs": _costs_by_function(prev.get("costs")),
             "window": dict(prev.get("window") or {}),
+            "refusals": {
+                k: v
+                for k, v in (prev["refusals"] if isinstance(prev.get("refusals"), dict) else {}).items()
+                if isinstance(k, str) and isinstance(v, str)
+            },
         }
         for k in ("breaker", "rearmed"):
             if prev.get(k):
@@ -237,6 +244,15 @@ class Ledger:
             self._trip("cout-anormal", now)
         if cost > 0:
             self.state["costs"][name] = [*known, round(cost, 6)][-KEEP_COSTS:]
+
+    def note_refusal(self, name: str, period: str) -> None:
+        """#821: the model refused `name` for `period` (a month, or a day): one entry per function, the
+        last one. A period, never a text nor a value."""
+        self.state["refusals"][name] = period
+
+    def refused(self, name: str) -> str | None:
+        """The last period the model refused for `name`, None when none."""
+        return self.state["refusals"].get(name)
 
     def _prune(self) -> None:
         days = sorted(self.state["days"])

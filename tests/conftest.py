@@ -4,6 +4,17 @@ import pytest
 
 from collector import redact
 from collector.claude_budget import ENV_DAY, ENV_MONTH, ENV_REARM, LEDGER
+from collector.daynote import ENV_MAX as ENV_DAY_NOTES
+
+# #729, #782: the caps of the calls to Claude that a variable of the environment changes; a local value
+# (an export left in the shell) must not change what the tests see.
+IA_ENV = (ENV_DAY, ENV_MONTH, ENV_REARM, ENV_DAY_NOTES)
+
+
+def drop_ia_env(monkeypatch) -> None:
+    """Remove every variable of IA_ENV for the test (restored after it)."""
+    for name in IA_ENV:
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -32,9 +43,8 @@ def _no_real_claude(request, monkeypatch):
 @pytest.fixture(autouse=True)
 def _fresh_ia_budget(monkeypatch):
     """#729: each test starts with an empty ledger of calls to Claude and the default caps (the ledger
-    is shared by the process, like METER)."""
-    for name in (ENV_DAY, ENV_MONTH, ENV_REARM):
-        monkeypatch.delenv(name, raising=False)
+    is shared by the process, like METER), MAX_DAY_NOTES included (#782)."""
+    drop_ia_env(monkeypatch)
     LEDGER.open(None)
     yield
     LEDGER.open(None)

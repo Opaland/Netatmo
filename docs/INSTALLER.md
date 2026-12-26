@@ -126,7 +126,10 @@ Les prises mesurent les appareils un par un (réfrigérateur, lave-linge, sèche
 ⚙ Paramètres → Sources de données montre une seule ligne « Prises connectées — non configuré » ; son
 bouton **Ajouter des prises** mène aux identifiants.
 
-**Prises Meross** (#701, #752) :
+**Prises Meross** (#701, #752) : par une **API non officielle** (bibliothèque communautaire
+`meross_iot`) ; lisez d'abord les conditions de votre compte Meross, que le projet n'a pas lues
+([juridique.md](juridique.md)). Détails, et le diagnostic à lancer d'abord : README, « Prises
+connectées Meross ».
 
 1. Le compte de l'application Meross qui voit les prises : le **compte principal, sans double
    authentification** (une collecte de nuit ne peut pas saisir de code à usage unique ; décision
@@ -137,7 +140,7 @@ bouton **Ajouter des prises** mène aux identifiants.
    Actions** : `MEROSS_EMAIL` et `MEROSS_PASSWORD`.
 3. **Collecter maintenant** (carte 3), ou attendre la nuit. La ligne **Prises Meross** apparaît dans
    « État des sources » (dernier succès, nombre de prises), et l'usage **Électroménager** dans
-   Compteur.
+   l'onglet Usages.
 
 **Prises Shelly** : groupe **Prises connectées Shelly** du même écran (`SHELLY_AUTH_KEY`,
 `SHELLY_SERVER`) ; le détail est dans le README, « Options (facultatives) ».

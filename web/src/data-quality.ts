@@ -5,6 +5,7 @@
 import { type DayRecord, MONTHS_SHORT, addDays, rawRecords } from './aggregate';
 import { dayShort, plural, rangeLabel, withUnit } from './glossary';
 import type { CutKind } from './periods';
+import type { TagTone } from './tag';
 
 export type SourceId = 'heating' | 'water' | 'linky' | 'station' | 'room30' | 'linky30' | 'roomstate';
 
@@ -846,6 +847,8 @@ export function qualityReport(input: QualityInput): QualityReport {
 
 export type Level = 'good' | 'fair' | 'poor';
 export const LEVEL_LABEL: Record<Level, string> = { good: 'bonne', fair: 'correcte', poor: 'à vérifier' };
+/** #732: the tone of the label that says the level (`.tag`, tag.ts). */
+export const LEVEL_TONE: Record<Level, TagTone> = { good: 'good', fair: 'warn', poor: 'bad' };
 
 export interface YearVerdict {
   year: number;
@@ -912,7 +915,7 @@ export function yearVerdicts(r: QualityReport): YearVerdict[] {
 }
 
 /** #750: written once in freshness.ts (first screen), read here by État des données and by the pill. */
-export { monthStatus } from './freshness';
+export { monthNote, monthStatus } from './freshness';
 
 /** Level of a share of covered days: the thresholds of the year verdicts and of the bars. */
 export const coverLevel = (c: number | null): Level => (c === null || c >= 0.98 ? 'good' : c >= 0.9 ? 'fair' : 'poor');

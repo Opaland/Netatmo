@@ -15,6 +15,7 @@ import { DAY_TOLERANCE_KWH, type DaySource, type DaySplit, daySplit } from '../j
 import { lazyCard } from '../lazy';
 import { html } from '../trusted';
 import { UNMEASURED, UNMEASURED_CELL, esc, firstDay, flatPriceAt, fmtKwh, lastDay, longDate } from '../ui';
+import { icon } from '../icons';
 
 // the Meross plugs, only with the collector's flag (no request at all for the other homes)
 const doc = datasetDoc((d: Dataset) => loadMeross(d).catch(() => null));
@@ -34,9 +35,9 @@ export function renderDay(view: HTMLElement, day: string = lastDay()) {
       ? `<a class="btn secondary" href="#journee-${d}" rel="${rel}" data-day-nav="${rel}">${label}</a>`
       : `<span class="btn secondary" aria-disabled="true" data-day-nav="${rel}">${label}</span>`;
   view.innerHTML = html(`<div class="actions day-nav" role="group" aria-label="Jour affiché">
-      ${nav(prev, '← Jour précédent', 'prev', prev >= first)}
+      ${nav(prev, `${icon('back', 'inline')} Jour précédent`, 'prev', prev >= first)}
       <label class="select"><span class="sr-only">Jour affiché</span><input type="date" id="day-pick" value="${esc(day)}" min="${esc(first)}" max="${esc(last)}"></label>
-      ${nav(next, 'Jour suivant →', 'next', next <= last)}
+      ${nav(next, `Jour suivant ${icon('next', 'inline')}`, 'next', next <= last)}
     </div>
     <section class="card" id="day-split-card" aria-labelledby="day-split-title"><div class="card-head"><h2 id="day-split-title">${esc(longDate(day))}</h2></div>
       <div id="day-split">${waiting('du jour')}</div>
@@ -114,7 +115,7 @@ function splitHtml(s: DaySplit, price: number | null, merossFailed: boolean): st
     ${merossFailed ? statusLine(navigator.onLine ? 'Prises Meross indisponibles : le fichier n’a pas pu être lu.' : 'Prises Meross : disponibles au prochain accès réseau.') : ''}
     ${countedNote(
       `le compteur Linky, les radiateurs et le chauffe-eau (relevé Intuis du jour) et les prises Meross et Shelly (un total par jour terminé). Un poste sans relevé ce jour-là est « ${UNMEASURED} », jamais compté 0 : il reste dans le reste du compteur. ${
-        price !== null ? 'Coût : chaque kWh au prix du jour (16 h en heures pleines, 8 h en heures creuses), abonnement non compris.' : 'Coût : aucun prix renseigné (⚙ Contrat et prix).'
+        price !== null ? 'Coût : chaque kWh au prix du jour (16 h en heures pleines, 8 h en heures creuses), abonnement non compris.' : 'Coût : aucun prix renseigné (Paramètres → Contrat et prix).'
       }`,
     )}`;
 }

@@ -53,6 +53,8 @@ export function windBlock(days: Map<string, SigPoint[]>, wind: Map<string, [numb
         .slice()
         .reverse()
         .map((w) => [esc(seasonName(w.season, w.n, current)), w.n, pct(w.r2Before), pct(w.r2After), cell(w.wind, 10), w.rain ? cell(w.rain, 10) : '—']),
+      1,
+      { stack: true },
     )}
     <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint muted">Sur les jours de chauffe de chaque saison (moins de 15 °C dehors, jours perdus ou estimés exclus), on ajuste la consommation de chauffage aux degrés-jours (base 18 °C), puis aux degrés-jours et au vent moyen du jour (Open-Meteo, à 10 m), puis en ajoutant la pluie du jour : régression linéaire sur les mêmes jours (coefficient de détermination R² avant et après). « Explique X % de ce que le froid seul n’expliquait pas » = (R² avec le vent − R² sans) ÷ (1 − R² sans). Entre parenthèses, l’intervalle de confiance à 95 % : quand il contient 0, l’effet n’est pas distinguable du hasard et l’appli écrit « pas d’effet mesurable ».</p>

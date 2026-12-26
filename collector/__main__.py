@@ -38,6 +38,8 @@ from .cold import cold_alerts, cold_config, write_cold_file
 from .config import Settings
 from .daynote import meta_flag as day_note_flag
 from .errors import SourceError
+from .insights import plugs_measured
+from .questions import meta_flag as questions_flag
 from .reglages import HOUSEHOLD_SETTINGS as HOUSEHOLD_SETTINGS  # read by the tests (#641)
 from .reglages import (
     LINKY_CONSENT_DAYS,
@@ -58,6 +60,7 @@ from .reglages import ContractError as ContractError  # read by the tests (#641)
 from .reglages import parse_contract as parse_contract  # read by the tests (#641)
 from .resume import _call_lines, _cold_label, _failure_summary, _job_summary
 from .resume import _format_lines as _format_lines  # read by the tests (#641)
+from .review import meta_flag as review_flag
 from .schema import FormatError
 from .standby import write_standby_file
 from .storage import Store
@@ -337,6 +340,9 @@ def _linky(s: Settings, store: Store, tz: str, sources: Sources) -> None:
     except (LinkyError, httpx.HTTPError, FormatError, CallCapReached) as err:
         sources.error("linky", err)
         _warn(redact.safe_message(err))
+    except Exception as err:  # noqa: BLE001 - #838: never lose the night (the type only, never the message)
+        sources.failed("linky", f"erreur {type(err).__name__}")
+        _warn(f"Linky non relevé (erreur {type(err).__name__})")
     issued, expires = token_dates(s.enedis_token)
     sources.expiry("linky", expires, issued, LINKY_CONSENT_DAYS)
     if sources.state["linky"].get("auth_expired") or "linky" in METER.capped:
@@ -355,6 +361,9 @@ def _linky(s: Settings, store: Store, tz: str, sources: Sources) -> None:
         # Usually no consent for the load curve: the daily totals are unaffected.
         sources.failed("linky-30min", redact.safe_message(err), err=err)
         _warn(f"{redact.safe_message(err)} — la consommation quotidienne Linky n'est pas affectée")
+    except Exception as err:  # noqa: BLE001 - #838: never lose the night (the type only, never the message)
+        sources.failed("linky-30min", f"erreur {type(err).__name__}")
+        _warn(f"Courbe Linky non relevée (erreur {type(err).__name__})")
 
 
 def _linky_index(s: Settings, store: Store, tz: str, first: str) -> None:
@@ -366,6 +375,8 @@ def _linky_index(s: Settings, store: Store, tz: str, first: str) -> None:
         print(f"Linky : {n} index par cadran")
     except (LinkyError, httpx.HTTPError, FormatError, CallCapReached) as err:
         _warn(f"Index Linky par cadran non relevés : {redact.safe_message(err)}")
+    except Exception as err:  # noqa: BLE001 - #838: never lose the night (the type only, never the message)
+        _warn(f"Index Linky par cadran non relevés (erreur {type(err).__name__})")
 
 
 def _solar(store: Store, sources: Sources) -> None:
@@ -398,6 +409,9 @@ def _shelly(s: Settings, store: Store, tz: str, sources: Sources) -> None:
     except (ShellyError, FormatError, CallCapReached) as err:
         sources.error("shelly", err)
         _warn(redact.safe_message(err))
+    except Exception as err:  # noqa: BLE001 - #838: never lose the night (the type only, never the message)
+        sources.failed("shelly", f"erreur {type(err).__name__}")
+        _warn(f"Prises Shelly non lues (erreur {type(err).__name__})")
 
 
 def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
@@ -424,7 +438,9 @@ def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
 
 def _ia(store: Store, key: str, sources: Sources, client=None, day: str | None = None) -> str:
     """#716: the AI step of the night (analysis of the month when due, #720 the explanation of `day`,
-    the home's day before, when it is unusual, #721 the appliances of the month when due; else a free
+    the home's day before, when it is unusual, #721 the appliances of the month when due, #722 the review
+    of the latest season or year when due, #727 the answers to the questions of the month the night after
+    its analysis; else a free
     check of the key). Never fatal. A key
     refused by Anthropic (401, 403, no credit) opens the renewal alert; a transient failure (429, 5xx,
     network) does not. Returns the row of the job summary (no value)."""
@@ -432,22 +448,30 @@ def _ia(store: Store, key: str, sources: Sources, client=None, day: str | None =
     from .insights import nightly
 
     sources.credential("ia", key)  # a new key starts a new lifetime (hash only)
+    done: list[str] = []  # the steps ended before a failure (#821): the key answered, the text is kept
+
+    def after(state: str, unchecked: str) -> str:
+        """The row's text: what the night did, then the failure; « clé non vérifiée » only when no
+        request answered (#821)."""
+        return f"clé valide, {', '.join(done)} ; puis {state}" if done else unchecked
+
     try:
-        note = nightly(store, client=client, day=day)
+        note = nightly(store, client=client, day=day, done=done)
     except IABlocked as err:
         # #729: a budget cap or the breaker held the request; the night goes on (no amount in the log).
         sources.failed("ia", str(err))
         _warn(f"IA : {err}")
-        return f"| IA | {err} |"
+        return f"| IA | {after(str(err), str(err))} |"
     except CallCapReached as err:
         sources.error("ia", err)
         _warn(redact.safe_message(err))
-        return "| IA | clé non vérifiée (plafond d'appels atteint) |"
+        return f"| IA | {after("plafond d'appels atteint", "clé non vérifiée (plafond d'appels atteint)")} |"
     except Exception as err:  # noqa: BLE001 - never lose a night of data because of the optional AI step
         # S-1.16 #263: the type only (an SDK message may quote the request or the answer).
         refused = key_refused(err)
         sources.failed("ia", f"erreur {type(err).__name__}", auth=refused)
-        state = "clé refusée" if refused else f"clé non vérifiée (erreur {type(err).__name__})"
+        kind = f"erreur {type(err).__name__}"
+        state = after("clé refusée", "clé refusée") if refused else after(kind, f"clé non vérifiée ({kind})")
         _warn(f"IA : {state}")
         return f"| IA | {state} |"
     sources.ok("ia", note)
@@ -509,9 +533,9 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         extra["has_roomstate"] = True
     if store.doc("linky").get("daily"):
         extra["has_linky"] = True
-    if store.doc("shelly").get("daily"):
+    if plugs_measured(store, "shelly"):  # #821: the rule `plug_series` reads, one place
         extra["has_shelly"] = True
-    if store.doc("meross").get("daily"):
+    if plugs_measured(store, "meross"):
         extra["has_meross"] = True  # #701: the app reads meross.enc.json only when it has days
     if store.doc("ha").get("daily"):
         extra["has_ha"] = True
@@ -524,6 +548,8 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         rs_rows.append(_ia(store, os.environ["ANTHROPIC_API_KEY"], sources, day=day))
     extra.update(day_note_flag(store))  # #720: the app reads daynotes.enc.json only when it has texts
     extra.update(appliance_note_flag(store))  # #721: electromenager.enc.json, read only when it has a text
+    extra.update(review_flag(store))  # #722: bilan.enc.json, read only when it has a text
+    extra.update(questions_flag(store))  # #727: questions-ia.enc.json, read only when it has an answer
     if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
         extra["ia_budget"] = LEDGER.snapshot()  # #729: encrypted meta only; the log and the issue get counts
     write_alert_file(LEDGER.alert_lines())
@@ -839,11 +865,12 @@ def cmd_export(s: Settings, args: argparse.Namespace) -> None:
 
 
 def cmd_restore_backup(s: Settings, args: argparse.Namespace) -> None:
-    from .backup import BackupError, read_bundle, restore
+    from .backup import BackupError, leftovers, read_bundle, restore, set_aside_dir
 
     s.require("passphrase")
     try:
         created = read_bundle(Path(args.file)).get("created", "?")
+        kept, stale = leftovers(Path(args.file), s.data_dir)  # before the restore moves them
         names = restore(Path(args.file), s.data_dir, s.passphrase, dry_run=args.dry_run)
     except BackupError as err:
         raise SystemExit(f"Restauration refusée : {err}") from err
@@ -851,6 +878,12 @@ def cmd_restore_backup(s: Settings, args: argparse.Namespace) -> None:
     print(f"Sauvegarde du {created} : {len(names)} fichiers vérifiés avec DATA_PASSPHRASE, {verb} dans {s.data_dir}/")
     for name in names:
         print(f"  {name}")
+    if kept:
+        print(f"Absents de la sauvegarde, laissés dans {s.data_dir}/ : {', '.join(kept)}")
+    if stale:
+        aside = set_aside_dir(s.data_dir)
+        moved = "seraient déplacés" if args.dry_run else "déplacés"
+        print(f"Absents de la sauvegarde et illisibles avec sa clé, {moved} dans {aside}/ : {', '.join(stale)}")
     if not args.dry_run:
         print("Contrôle : python -m collector verify (mêmes totaux que dans l'appli).")
 

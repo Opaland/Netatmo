@@ -141,6 +141,31 @@ describe('default state and what older versions saved', () => {
   });
 });
 
+describe('#855 contracts saved on this device, read back period by period', () => {
+  const valid = { from: '2023-01-01', offer: 'edf-trv-hphc', kva: 9 };
+  const unknown = { from: '2025-01-01', offer: 'inconnue', kva: 9 };
+
+  it('an unknown offer (renamed in OFFERS) drops that period only, the valid ones are kept', async () => {
+    const { app } = await boot();
+    expect(app.parseState({ contracts: [valid, unknown] }).contracts).toEqual([valid]);
+    expect(app.parseState({ contracts: [unknown, { from: '2024-13', offer: 'edf-trv-base', kva: 9 }, null, valid, { ...valid, from: '2022-06-01', kva: 10 }] }).contracts).toEqual([valid]);
+  });
+
+  it('a list empty or with no valid period: no local contract, as before (the default, an empty list)', async () => {
+    const { app } = await boot();
+    expect(app.DEFAULT.contracts).toEqual([]);
+    expect(app.parseState({ contracts: [] }).contracts).toEqual([]);
+    expect(app.parseState({ contracts: [unknown, { ...valid, kva: 10 }] }).contracts).toEqual([]);
+    expect(app.parseState({ contracts: 'x' }).contracts).toEqual([]);
+  });
+
+  it('the valid periods kept are sorted, as the shared contract is', async () => {
+    const { app } = await boot();
+    const later = { from: '2025-06-01', offer: 'edf-trv-base', kva: 12 };
+    expect(app.parseState({ contracts: [later, unknown, valid] }).contracts).toEqual([valid, later]);
+  });
+});
+
 describe('state fixed against a newly opened dataset', () => {
   it('years, rooms and choices that no longer exist are reset', async () => {
     const saved = { compareYears: [2019, 2024], roomsYear: 2018, analyseYear: 2019, reportYear: 2019, period: '2019', climate: true, pinnedRoom: 'gone', focusRoom: 'g', tempRoom: 's', rooms: ['s', 'gone', 'v'] };

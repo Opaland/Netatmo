@@ -2,7 +2,7 @@
 // the entry chunk):
 // - S-6.3: offer comparator and maximum power (Linky) of the report year;
 // - S-6.4: anonymised report for a third party (pseudonyms, no names, ids, hourly data or station).
-import { type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, perDjuChange } from '../aggregate';
+import { type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, onWeather, perDjuChange } from '../aggregate';
 import { type AnonReport, anonReportHtml, leaks } from '../anon';
 import { daySplits, djuBetween, offPeakShares, roomDeltas } from '../analysis';
 import { activeRooms, ds } from '../app';
@@ -72,7 +72,6 @@ function anonData(choice: number | 'lease'): AnonReport {
   const peak = [...byDay].reduce<{ day: string; kwh: number } | null>((b, [day, kwh]) => (!b || kwh > b.kwh ? { day, kwh } : b), null);
   const deltas = roomDeltas(isLease ? yr : all, from, to);
   const heatNow = sum(yr, 'heating');
-  const heatPrev = sum(prev, 'heating');
   const first = yr[0]?.day ?? from;
   return {
     year,
@@ -86,7 +85,7 @@ function anonData(choice: number | 'lease'): AnonReport {
     cost: costOf(all, from, to, true),
     dju: w && w.days ? w.dju : null,
     djuPrev: wPrev && wPrev.days ? wPrev.dju : null,
-    climateChange: w && wPrev ? perDjuChange(heatNow, w.dju, heatPrev, wPrev.dju) : null,
+    climateChange: w && wPrev ? perDjuChange(sum(onWeather(yr, d.weather!), 'heating'), w.dju, sum(onWeather(prev, d.weather!), 'heating'), wPrev.dju) : null,
     peak,
     rooms: activeRooms()
       .filter((r) => deltas.has(r.id))

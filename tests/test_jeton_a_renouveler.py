@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+import yaml
 
 from collector.reglages import EXPIRY_WARNING_DAYS, Sources, expiry_alerts, to_renew
 
@@ -46,7 +47,6 @@ def test_an_unreadable_date_is_not_a_crash():
 
 
 def _step(name: str) -> str:
-    yaml = pytest.importorskip("yaml")
     workflow = yaml.safe_load((ROOT / ".github/workflows/collect.yml").read_text(encoding="utf-8"))
     steps = workflow["jobs"]["collect"]["steps"]
     run = next(s for s in steps if s.get("name") == name)["run"]

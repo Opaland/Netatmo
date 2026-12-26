@@ -1,0 +1,69 @@
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; font-display: swap; src: url(data:font/woff2;base64,{{FONT_B}}) format('woff2'); }
+@font-face { font-family: 'Chiffres'; font-weight: 200 800; font-display: swap; unicode-range: U+0030-0039, U+20AC, U+2248; src: url(data:font/woff2;base64,{{FONT_B}}) format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible Next'; font-weight: 200 800; font-display: swap; src: url(data:font/woff2;base64,{{FONT_A}}) format('woff2'); }
+:root {
+  color-scheme: light;
+  --papier: #fafbfb; --creux: #eef1f2; --encre: #15191c; --encre-2: #4d575e;
+  --trait: #c9d0d4; --trait-fort: #76828a; --inverse: #15191c; --sur-inverse: #fafbfb;
+  --chauffage: #ef5f00; --chauffage-texte: #b94600; --eau: #0090ff; --eau-texte: #0b68b8;
+  --bien: #24713a; --attention: #8f5400; --alerte: #c22d10; --focus: #5b5bd6;
+  --titre: 'Bricolage Grotesque', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --texte: 'Chiffres', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --t-xs: 0.875rem; --t-s: 1rem; --t-m: 1.125rem; --t-l: 1.375rem; --t-xl: 1.75rem; --t-xxl: 2.5rem;
+  --e-1: 0.25rem; --e-2: 0.5rem; --e-3: 0.75rem; --e-4: 1rem; --e-5: 1.5rem; --e-6: 2.5rem; --e-7: 4rem;
+  --rayon: 0.75rem; --rayon-plein: 999px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) {
+  color-scheme: dark;
+  --papier: #121517; --creux: #1b2023; --encre: #eceff0; --encre-2: #a9b3b9;
+  --trait: #343c41; --trait-fort: #74808a; --inverse: #eceff0; --sur-inverse: #121517;
+  --chauffage: #ff801f; --chauffage-texte: #ffa057; --eau: #3b9eff; --eau-texte: #70b8ff;
+  --bien: #71d083; --attention: #ffca16; --alerte: #ff977d; --focus: #b1a9ff;
+} }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --papier: #121517; --creux: #1b2023; --encre: #eceff0; --encre-2: #a9b3b9;
+  --trait: #343c41; --trait-fort: #74808a; --inverse: #eceff0; --sur-inverse: #121517;
+  --chauffage: #ff801f; --chauffage-texte: #ffa057; --eau: #3b9eff; --eau-texte: #70b8ff;
+  --bien: #71d083; --attention: #ffca16; --alerte: #ff977d; --focus: #b1a9ff;
+}
+* { box-sizing: border-box; }
+html { font-size: 100%; }
+body { margin: 0; background: var(--papier); color: var(--encre); font: 400 var(--t-s)/1.5 var(--texte); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.num { font-family: var(--titre); font-variant-numeric: tabular-nums lining-nums; font-weight: 600; letter-spacing: -0.01em; }
+.discret { color: var(--encre-2); }
+.bien { color: var(--bien); } .alerte { color: var(--alerte); } .attention { color: var(--attention); }
+.t2 { font: 600 var(--t-l)/1.2 var(--titre); letter-spacing: -0.01em; }
+/* what has an outline can be touched */
+.touche { border: 1px solid var(--trait-fort); border-radius: var(--rayon); background: transparent; color: inherit; font: inherit; }
+.bouton { display: inline-flex; align-items: center; gap: var(--e-2); min-height: 2.75rem; padding: 0 var(--e-4); border-radius: var(--rayon-plein); border: 1px solid var(--trait-fort); background: transparent; color: var(--encre); font: 600 var(--t-s)/1 var(--texte); text-decoration: none; cursor: pointer; }
+.bouton.plein { background: var(--inverse); color: var(--sur-inverse); border-color: var(--inverse); }
+.segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--trait-fort); border-radius: var(--rayon-plein); padding: 3px; }
+.segments button { min-height: 2.5rem; border: 0; border-radius: var(--rayon-plein); background: transparent; color: var(--encre); font: 500 var(--t-s)/1 var(--texte); cursor: pointer; }
+.segments button[aria-pressed='true'] { background: var(--inverse); color: var(--sur-inverse); font-weight: 600; }
+.pastille { display: inline-flex; align-items: center; gap: var(--e-2); min-height: 2.75rem; padding: 0 var(--e-3); border: 1px solid var(--trait-fort); border-radius: var(--rayon-plein); font-size: var(--t-xs); text-decoration: none; }
+.pastille i { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--attention); }
+.groupe { border: 1px solid var(--trait-fort); border-radius: var(--rayon); overflow: hidden; }
+.groupe > a { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--e-3); padding: var(--e-3) var(--e-4); text-decoration: none; min-height: 3.5rem; }
+.groupe > a + a { border-top: 1px solid var(--trait); }
+svg.chevron { width: 1rem; height: 1rem; color: var(--encre-2); flex: none; }
+.part { display: block; height: 6px; margin-top: var(--e-2); background: var(--creux); border-radius: 3px; overflow: hidden; }
+.part b { display: block; height: 100%; background: var(--encre); border-radius: 3px; }
+.part b.c { background: var(--chauffage); } .part b.e { background: var(--eau); }
+.faits { display: grid; gap: 0; }
+.faits > div { display: grid; grid-template-columns: 1fr auto; gap: var(--e-4); align-items: baseline; padding: var(--e-3) 0; border-top: 1px solid var(--trait); }
+.faits > div:last-child { border-bottom: 1px solid var(--trait); }
+.faits .num { font-size: var(--t-l); }
+.legende { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-4); font-size: var(--t-xs); color: var(--encre-2); padding: 0; margin: var(--e-2) 0 0; list-style: none; }
+.legende li { display: inline-flex; align-items: center; gap: var(--e-2); }
+.legende i { width: 0.75rem; height: 0.75rem; border-radius: 2px; }
+.legende .c { background: var(--chauffage); } .legende .e { background: var(--eau); }
+.legende .a { width: 1.25rem; height: 0; border-top: 2px dashed var(--encre); border-radius: 0; }
+.legende .p { background: repeating-linear-gradient(135deg, var(--trait) 0 2px, transparent 2px 5px); border: 1px solid var(--trait); }
+svg text { font-family: var(--texte); fill: var(--encre-2); font-size: 12px; }
+.theme { margin-top: var(--e-3); }
+@media (prefers-reduced-motion: no-preference) { .bande rect.j { transform-origin: bottom; transform-box: fill-box; animation: monte 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 35ms); } @keyframes monte { from { transform: scaleY(0); } } }

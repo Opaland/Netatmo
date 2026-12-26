@@ -3,11 +3,10 @@
 // values are only shown as their own series and in their own columns.
 import { MONTHS_SHORT } from '../aggregate';
 import { ds } from '../app';
-import { barChart } from '../charts';
+import { barChart, replaceHtml } from '../charts';
 import { displayId } from '../household';
 import { rebuildLost, rebuildTotals, suspectDays } from '../reconstitute';
 import { activeRooms, esc, fmtKwh, longDate, roomName, table, measureColor, referenceColor } from '../ui';
-import { html } from '../trusted';
 import { alertHtml } from '../components';
 
 const monthLabel = (m: string) => `${MONTHS_SHORT[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`;
@@ -26,7 +25,7 @@ export function renderReconstitution(zone: HTMLElement) {
     extérieure du jour, au prorata de la part habituelle des pièces (chauffe-eau : sa valeur médiane des jours voisins). Ces valeurs
     <strong>ne sont jamais ajoutées</strong> aux données mesurées : elles restent dans cette carte, en série distincte.</p>`;
   if (!rebuilt.length) {
-    zone.innerHTML = html`${method}${alertHtml('info', 'Aucun jour perdu ne peut être reconstitué : il faut Linky ou la météo ces jours-là.')}${suspectsBlock(suspects)}`;
+    replaceHtml(zone, `${method}${alertHtml('info', 'Aucun jour perdu ne peut être reconstitué : il faut Linky ou la météo ces jours-là.')}${suspectsBlock(suspects)}`);
     return;
   }
   // Monthly chart over the months that have rebuilt days.
@@ -39,7 +38,7 @@ export function renderReconstitution(zone: HTMLElement) {
   }
   for (const r of rebuilt) rebuiltM.set(r.day.slice(0, 7), (rebuiltM.get(r.day.slice(0, 7)) ?? 0) + r.kwh);
   const round = (v: number | undefined) => Math.round((v ?? 0) * 10) / 10;
-  zone.innerHTML = html`${method}
+  replaceHtml(zone, `${method}
     <h3 class="sub">Totaux par année</h3>
     ${table(
       ['Année', 'Mesuré', 'Reconstitué (à part)', 'Mesuré + reconstitué', 'Jours (Linky / signature)'],
@@ -62,7 +61,7 @@ export function renderReconstitution(zone: HTMLElement) {
         ]),
       2,
     )}</details>
-    ${suspectsBlock(suspects)}`;
+    ${suspectsBlock(suspects)}`);
   barChart(document.getElementById('recon-chart')!, {
     labels: months.map(monthLabel),
     series: [

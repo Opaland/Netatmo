@@ -1,11 +1,41 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HISTORY_PAGES, METER_PAGES, SETTINGS, TABS, TOOLS, allowed, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
+import { HISTORY_PAGES, METER_PAGES, SETTINGS, TABS, TOOLS, allowed, movedAddress, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
 import { fmt1 } from './glossary';
 import { dispatch, type Handlers } from './events';
 
 describe('router (#308)', () => {
-  it('five tabs, in the order of the mock-ups', () => {
-    expect(TABS.map(([, l]) => l)).toEqual(['Accueil', 'Pièces', 'Historique', 'Compteur', 'Outils']);
+  it('five tabs, in the order of the mock-ups; #754 (D117): « Compteur » became « Usages »', () => {
+    expect(TABS.map(([, l]) => l)).toEqual(['Accueil', 'Pièces', 'Historique', 'Usages', 'Outils']);
+  });
+
+  it('#754 (D117): the addresses of before the tidy-up still open the right screen', () => {
+    // a bookmark, the remembered last page, the link of an older issue (« 📈 Veille en hausse »)
+    const moved: [string, string][] = [
+      ['#compteur', 'usages'],
+      ['compteur', 'usages'],
+      ...Object.keys(METER_PAGES).map((m): [string, string] => [`#compteur-${m}`, `usages-${m}`]),
+      ['#outils-absences', 'historique-calendrier'],
+      ['#outils-volets', 'historique-volets'],
+    ];
+    for (const [old, now] of moved) {
+      const r = parseRoute(old);
+      expect(r, old).not.toBeNull();
+      expect(routeKey(r!), old).toBe(now);
+    }
+    // only these: an unknown old page stays unknown, a word that starts alike is not one
+    for (const k of ['#compteur-inconnu', '#compteur-__proto__', '#compteurs', '#outils-travaux', '#outils-constructor']) expect(parseRoute(k), k).toBeNull();
+    expect(movedAddress('usages-veille')).toBe('usages-veille');
+    expect(movedAddress('constructor')).toBe('constructor');
+  });
+
+  it('#754 (D117): Outils keeps simulators, checks and reports; the journals are in Historique', () => {
+    expect(Object.keys(TOOLS)).not.toContain('absences');
+    expect(Object.keys(TOOLS)).not.toContain('volets');
+    expect(HISTORY_PAGES.volets).toBe('Volets fermés le soir');
+    expect(HISTORY_PAGES.calendrier).toBe('Calendrier et absences');
+    // one place for the off-peak hours (Usages): the planning tool no longer names them
+    expect(TOOLS.plannings).not.toMatch(/heures creuses/i);
+    expect(METER_PAGES['heures-creuses']).toBe('Heures pleines / creuses');
   });
 
   it('every address reads back to itself (stable names)', () => {
@@ -20,7 +50,7 @@ describe('router (#308)', () => {
       'parametres',
       ...Object.keys(SETTINGS).map((s) => `parametres-${s}`),
       ...Object.keys(TOOLS).map((t) => `outils-${t}`),
-      ...Object.keys(METER_PAGES).map((m) => `compteur-${m}`),
+      ...Object.keys(METER_PAGES).map((m) => `usages-${m}`),
       ...Object.keys(HISTORY_PAGES).map((m) => `historique-${m}`),
     ];
     for (const k of keys) {
@@ -39,14 +69,14 @@ describe('router (#308)', () => {
     for (const k of ['#historique-jours-2026-02-31', '#historique-jours-2026-13-01', '#historique-jours-2026-12-2', '#historique-froid-2026-12-02']) expect(parseRoute(k), k).toBeNull();
   });
 
-  it('#771: « Ma journée » has its own address, a real day only, under the Compteur tab', () => {
+  it('#771: « Ma journée » has its own address, a real day only, under the Usages tab', () => {
     const r = parseRoute('#journee-2026-12-01');
     expect(r).toEqual({ page: 'journee', day: '2026-12-01' });
     expect(routeKey(r!)).toBe('journee-2026-12-01');
     expect(parseRoute('#journee')).toEqual({ page: 'journee' });
     expect(routeKey({ page: 'journee' })).toBe('journee');
-    expect(tabOf(r!)).toBe('compteur');
-    expect(parentOf(r!)).toBe('compteur-journee');
+    expect(tabOf(r!)).toBe('usages');
+    expect(parentOf(r!)).toBe('usages-journee');
     expect(titleOf(r!)).toBe('Ma journée');
     expect(allowed(r!, true)).toEqual({ page: 'outils' });
     for (const k of ['#journee-2026-02-31', '#journee-2026-02-29', '#journee-2026-13-01', '#journee-2026-12-1', '#journee-', '#journee-constructor', '#journee-2026-12-01-x']) expect(parseRoute(k), k).toBeNull();
@@ -59,7 +89,7 @@ describe('router (#308)', () => {
   });
 
   it('unknown addresses are not routes (anchors, #installer, old names)', () => {
-    for (const k of ['#installer', '#quality', '#overview', '#outils-inconnu', '#compteur-inconnu', '#historique-inconnu', '#historique-constructor', '#parametres-x', '#piece-%E0%A4%A', '']) expect(parseRoute(k)).toBeNull();
+    for (const k of ['#installer', '#quality', '#overview', '#outils-inconnu', '#usages-inconnu', '#compteur-inconnu', '#historique-inconnu', '#historique-constructor', '#parametres-x', '#piece-%E0%A4%A', '']) expect(parseRoute(k)).toBeNull();
   });
 
   it('a sub-page lights its tab and goes back to it', () => {
@@ -71,8 +101,8 @@ describe('router (#308)', () => {
     expect(parentOf({ page: 'parametres', section: null })).toBe('accueil');
     expect(parentOf({ page: 'historique' })).toBeNull();
     expect(tabOf({ page: 'parametres', section: null })).toBeNull();
-    expect(tabOf({ page: 'compteur-detail', sub: 'veille' })).toBe('compteur');
-    expect(parentOf({ page: 'compteur-detail', sub: 'veille' })).toBe('compteur');
+    expect(tabOf({ page: 'usages-detail', sub: 'veille' })).toBe('usages');
+    expect(parentOf({ page: 'usages-detail', sub: 'veille' })).toBe('usages');
     // #386: the sub-pages of Historique
     expect(tabOf({ page: 'historique-detail', sub: 'froid' })).toBe('historique');
     expect(parentOf({ page: 'historique-detail', sub: 'froid' })).toBe('historique');
@@ -89,15 +119,16 @@ describe('router (#308)', () => {
     expect(parseRoute('#outils-expliquer')).toEqual({ page: 'outil', tool: 'expliquer' });
     expect(parseRoute('#outils-expliquer-2026-13')).toBeNull();
     expect(titleOf({ page: 'outil', tool: 'expliquer', month: '2026-01' })).toBe('Expliquer un mois');
-    expect(titleOf({ page: 'compteur-detail', sub: 'heures-creuses' })).toBe('Heures pleines / creuses');
+    expect(titleOf({ page: 'usages-detail', sub: 'heures-creuses' })).toBe('Heures pleines / creuses');
   });
 
-  it('tenant mode: no Compteur tab, its address falls back to Outils', () => {
-    expect(visibleTabs(true).map(([t]) => t)).not.toContain('compteur');
+  it('tenant mode: no Usages tab, its address falls back to Outils', () => {
+    expect(visibleTabs(true).map(([t]) => t)).not.toContain('usages');
     expect(visibleTabs(false)).toHaveLength(5);
-    expect(allowed({ page: 'compteur' }, true)).toEqual({ page: 'outils' });
-    expect(allowed({ page: 'compteur' }, false)).toEqual({ page: 'compteur' });
-    expect(allowed({ page: 'compteur-detail', sub: 'veille' }, true)).toEqual({ page: 'outils' });
+    expect(allowed({ page: 'usages' }, true)).toEqual({ page: 'outils' });
+    expect(allowed({ page: 'usages' }, false)).toEqual({ page: 'usages' });
+    expect(allowed({ page: 'usages-detail', sub: 'veille' }, true)).toEqual({ page: 'outils' });
+    expect(allowed(parseRoute('#compteur-veille')!, true)).toEqual({ page: 'outils' });
   });
 
   it('simple view: three tabs, « Ma pièce » is the pinned room or the list', () => {

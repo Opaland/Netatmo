@@ -220,3 +220,25 @@ describe('formatting', () => {
     expect(ui.delta(90, 100)).not.toContain('N-1');
   });
 });
+
+describe('table : en fiches sur téléphone (#914)', () => {
+  it('sans l’option, le tableau ne change pas', () => {
+    const t = ui.table(['Pièce', 'kWh'], [['Salon', 12]]);
+    expect(t).not.toContain('data-th');
+    expect(t).not.toContain('table-stack');
+    expect(t).not.toContain('role=');
+  });
+
+  it('avec l’option, chaque cellule porte l’intitulé de sa colonne, sauf le nom de la ligne', () => {
+    const t = ui.table(['Pièce', 'kWh', 'Part'], [['Salon', 12, '40 %']], 1, { stack: true });
+    expect(t).toContain('class="table-wrap table-stack"');
+    expect(t).toContain('<td role="cell">Salon</td>');
+    expect(t).toContain('<td class="num" data-th="kWh" role="cell"><span>12</span></td>');
+    expect(t).toContain('data-th="Part" role="cell"><span>40 %</span></td>');
+  });
+
+  it('les rôles de tableau sont écrits : une ligne en bloc reste une ligne pour un lecteur d’écran', () => {
+    const t = ui.table(['Pièce', 'kWh'], [['Salon', 12]], 1, { stack: true });
+    for (const role of ['table', 'rowgroup', 'row', 'columnheader', 'cell']) expect(t).toContain(`role="${role}"`);
+  });
+});

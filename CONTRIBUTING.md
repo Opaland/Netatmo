@@ -30,7 +30,9 @@ cd web && npm ci && npm run dev     # puis « Essayer avec des données de démo
 
 **Une seule commande les enchaîne** : `node scripts/porte.mjs` (ou `npm run porte` dans `web/`) lance
 les étapes de `.github/workflows/ci.yml` dans leur ordre (hors WebKit) et s'arrête à la première rouge
-en la nommant ; `--rapide` (lint, types, tests) suffit avant un commit. Le détail :
+en la nommant ; une étape qu'elle ne sait pas lire (un `run: |` sur plusieurs lignes, par exemple) la
+fait échouer avant la première, nommée, plutôt que d'être sautée (#841). `--rapide` (lint, types,
+tests) suffit avant un commit. Le détail :
 
 | Où | Commande | Rôle |
 |---|---|---|
@@ -43,7 +45,8 @@ en la nommant ; `--rapide` (lint, types, tests) suffit avant un commit. Le déta
 
 `npm run e2e` lance `vite preview` sur le port 4179 ; s'il est pris, choisissez-en un autre :
 `E2E_PORT=4200 npm run e2e`. Les e2e refusent de démarrer sur un `dist/` plus ancien que les sources
-(`web/e2e/dist-a-jour.mjs`) : lancer `npm run build` d'abord.
+(`web/e2e/dist-a-jour.mjs`), ou à une source supprimée depuis le build (la date du dossier compte,
+#841 ; une source de premier niveau absente est refusée aussi, #865) : lancer `npm run build` d'abord.
 
 Les **captures de référence** (`web/e2e/screenshots/`) sont celles d'un runner de la CI, rendues en
 DejaVu Sans. Le dossier des captures est écrit une fois, dans `web/e2e/captures.mjs` : sur un poste
@@ -119,11 +122,12 @@ tableau est tenu d'accord avec les workflows et `package.json` par `web/src/cont
 
 | Script | Ce qu'il vérifie | Jobs de `ci.yml` | Autres workflows | Avant |
 |---|---|---|---|---|
-| `e2e` | parcours de la démo (`e2e/demo.mjs`) : les vues, les captures de référence, le hors-ligne par le service worker (Chromium seulement, en-tête du script) | `e2e`, `e2e-webkit-parcours` | `revue-agents.yml` | build |
+| `e2e` | parcours de la démo (`e2e/demo.mjs`) : les vues, la grille de 12 colonnes à 1 280 px et une colonne à 390 px (boîtes peintes, segments de 200 px au plus, #737), les captures de référence, le hors-ligne par le service worker (Chromium seulement, en-tête du script) | `e2e`, `e2e-webkit-parcours` | `revue-agents.yml` | build |
 | `e2e:features` | facture, travaux, export recherche, clé effacée (v1.4), et la garde des limites de hauteur | `e2e`, `e2e-webkit` | — | build |
 | `e2e:hauteurs` | hauteur de chaque écran des revues (360 px, 200 %, DejaVu Sans), limites et marges ; en WebKit, mesure sans juger | `e2e`, `e2e-webkit-parcours` | — | build |
+| `e2e:titres` | rôles typographiques (#735) : graisses peintes (600 au plus), un marqueur à chaque repli, une seule apparence de lien par écran (#885), tableaux hors repli en fiches à 360 px et en tableau à 1 280 px (#914) ; titres de page, de carte et étiquettes de tuile peints à la taille de leur jeton sur les 12 écrans principaux (360 px, DejaVu Sans), étiquette de tuile jamais un titre | `e2e` | — | build |
 | `e2e:composants` | page de démonstration des composants (axe, 200 %, cibles de 44 px), servie par `vite` lui-même | `e2e`, `e2e-webkit-parcours` | — | — |
-| `e2e:compteur` | onglet Compteur (période, « Compté : », 360 px à 200 %, axe en clair, sombre et contraste élevé) | `e2e`, `e2e-webkit-parcours` | — | build |
+| `e2e:usages` | onglet Usages, ex-Compteur (période, « Compté : », 360 px à 200 %, axe en clair, sombre et contraste élevé) ; #754 : son libellé peint dans la barre (360 px, texte 200 %, sombre), les anciennes adresses (`#compteur…`, `#outils-absences`, `#outils-volets`) qui mènent au bon écran, aucun lien de « Ce qui a compté » vers un réglage (`#parametres-…`) | `e2e`, `e2e-webkit-parcours` | — | build |
 | `e2e:proche` | premier lancement et vue Proche | `e2e`, `e2e-webkit-parcours` | — | build |
 | `e2e:piece` | liste Pièces et page Pièce (axe, 200 %, vue foyer) | `e2e`, `e2e-webkit` | — | build |
 | `e2e:expliquer` | « Expliquer un mois », pièce hors ligne (axe, 360 px à 200 %) | `e2e`, `e2e-webkit-parcours` | — | build |
@@ -140,16 +144,24 @@ tableau est tenu d'accord avec les workflows et `package.json` par `web/src/cont
 | `e2e:trous` | la démo sur `trous-reels`, la forme des trous d'un vrai compte : jamais 0, « incomplet », comparaisons sans le trou | `e2e`, `e2e-webkit` | — | build, fixtures |
 | `e2e:electromenager` | la démo publiée (prises Meross fictives écrites par la collecte, #703) : chaque prise peinte avec ses jours mesurés, la semaine perdue dite manquante et jamais comptée 0, la prise sans historique nommée ; `prises-meross` : usage « Électroménager », jours absents jamais 0, « incomplet », nom gardé sur l'appareil ; `shelly-seul` (sans prise Meross) n'en montre rien ; #721, « Électroménager commenté » sur `electromenager-commente` (Meross seules, lave-linge, sèche-linge, réfrigérateur) : la carte, son étiquette « rédigée par l'IA », « Les chiffres font foi », ce qu'est un jour de fonctionnement et les chiffres calculés sous les noms des appareils peints à 360 px, texte 200 %, axe ; rien sans le drapeau (Chromium seulement) | `e2e` | — | build, fixtures |
 | `e2e:prises` | `shelly-seul` (Shelly seules), la démo (Shelly et Meross, #703), `meross-seul` (le cas du foyer : prises Meross seules) et `sans-prise` : chaque foyer voit la ligne de chaque marque qu'il a dans « État des sources » et au premier lancement, jamais celle d'une marque absente ; sans prise, une seule ligne « Prises connectées » qui mène au champ Meross de ⚙ Sources de données (groupe d'identifiants Meross, mot de passe masqué) ; axe, 360 px à 200 % (Chromium seulement) | `e2e` | — | build, fixtures |
-| `e2e:sources` | `sans-prise` ouverte comme des données réelles, à 390 × 844 : sur ⚙ Sources de données, le bouton de l'assistant de premier lancement, « 2. Vos identifiants » et la ligne du groupe Intuis peints dans le premier écran ; aucun diagnostic (État des sources, piles, anticipation, pic Linky), un lien vers État des données ; la démo : l'heure du pic Linky peinte dans le Compteur, le nom donné à une pince Shelly appliqué aux autres usages sans recharger ; axe (Chromium seulement) | `e2e` | — | build, fixtures |
+| `e2e:sources` | `sans-prise` ouverte comme des données réelles, à 390 × 844 : sur ⚙ Sources de données, le bouton de l'assistant de premier lancement, « 2. Vos identifiants » et la ligne du groupe Intuis peints dans le premier écran ; aucun diagnostic (État des sources, piles, anticipation, pic Linky), un lien vers État des données ; la démo : l'heure du pic Linky peinte dans l'onglet Usages, le nom donné à une pince Shelly appliqué aux autres usages sans recharger ; axe (Chromium seulement) | `e2e` | — | build, fixtures |
 | `e2e:aide` | ⚙ « Aide et lexique » à deux gestes de l'Accueil, en vue complète et en vue simple (chaque terme du lexique et sa définition, lien vers `docs/INSTALLER.md`, axe, 360 px à 200 %), un terme touché dont la définition est peinte, un nombre et son unité touchable sur une ligne (Chromium seulement) | `e2e` | — | build |
 | `e2e:renouveler` | `compte-charge` ouverte comme des données réelles (clé IA refusée, accord Linky qui expire sous 30 jours) : pastille orange « à renouveler », alerte sur l'Accueil, du lien au champ à remplir en 3 gestes au plus ; la pastille et État des données disent la même chose (démo, `piece-hors-ligne`, `trous-reels`) | `e2e`, `e2e-webkit` | — | build, fixtures |
 | `e2e:budget-ia` | la démo sur `ia-bloquee` (disjoncteur de l'IA coupé par une rafale fictive) : dépense du mois face au plafond, disjoncteur, marche à suivre pour réarmer, peints dans État des données ; axe, 360 px à 200 % ; la démo sans grand livre n'en montre rien (Chromium seulement) | `e2e` | — | build, fixtures |
 | `e2e:jour-inhabituel` | la démo, « Jours inhabituels » : chaque jour listé mène à son adresse (`#historique-jours-<date>`, celle de l'issue « ⚠️ Jour inhabituel ») ; le jour, la pièce la plus écartée sous son vrai nom (jamais un identifiant) et l'écart sont peints, aussi par le lien ouvert directement ; un jour ordinaire le dit ; #720, « Pourquoi ce jour-là ? » : sur le jour expliqué de la démo, la carte, son étiquette « rédigée par l'IA » et « Les chiffres font foi » sont peints, les pièces sous leur nom ; rien sur un jour sans texte ; sur `jour-explique-hier`, la carte de l'Accueil et son lien vers le jour ; #726, « Cette semaine » sur l'Accueil : repliée d'emblée, ouverte ses kWh, son coût et son écart à climat égal sont peints, le jour inhabituel d'hier listé avec son lien sur `jour-explique-hier` ; axe, 360 px à 200 % (Chromium seulement) | `e2e` | — | build, fixtures |
-| `e2e:veille-en-hausse` | la démo sur `veille-en-hausse` (+80 W fictifs sur les sept dernières nuits de la courbe) : sur ⚙ Compteur, Veille (`#compteur-veille`, le lien de l'issue « 📈 Consommation de veille en hausse »), « Veille en hausse », les nuits, les watts au-dessus des nuits d'avant et les euros par an sont peints ; axe, 360 px à 200 % ; la démo sans dérive n'en montre rien (Chromium seulement) | `e2e` | — | build, fixtures |
+| `e2e:veille-en-hausse` | la démo sur `veille-en-hausse` (+80 W fictifs sur les sept dernières nuits de la courbe) : sur Usages › Veille (`#usages-veille`, le lien de l'issue « 📈 Consommation de veille en hausse »), « Veille en hausse », les nuits, les watts au-dessus des nuits d'avant et les euros par an sont peints ; axe, 360 px à 200 % ; la démo sans dérive n'en montre rien (Chromium seulement) | `e2e` | — | build, fixtures |
 | `e2e:journee` | #771, « Ma journée » sur `prises-meross` : ouverte depuis « Une journée » et par son adresse (`#journee-<date>`) ; la répartition du jour (compteur, chaque radiateur sous son nom et leur sous-total, chauffe-eau, chaque prise, reste) peinte, aucune ligne cachée dans un cadre qui défile, lignes + reste = compteur à l’arrondi près ; une prise sans relevé dit « non mesuré », jamais 0 ; la courbe par demi-heure et ses 48 valeurs ; jour précédent, jour suivant, sélecteur ; liens depuis le jour signalé et le calendrier ; une date impossible n’ouvre rien ; axe, 360 px à 200 % (Chromium seulement) | `e2e` | — | build, fixtures |
+| `e2e:bilan` | #722, le bilan de la saison de chauffe et de l'année rédigé par l'IA, dans le Rapport annuel, sur `bilan-redige` : la saison dans le rapport de sa dernière année, l'année dans le sien ; la carte, son étiquette « rédigée par l'IA », le texte, les chiffres calculés, les trois pistes classées par euros et leur hypothèse, « Les chiffres font foi » peints à 360 px, texte 200 % ; « à climat égal » du bilan égal à celui du rapport ; les pièces sous leur nom ; axe ; rien sur la démo, sans le drapeau (Chromium seulement) | `e2e` | — | build, fixtures |
+| `e2e:questions-ia` | #727, les questions du mois répondues par l'IA, sous l'analyse (Outils → Analyse IA), sur `questions-repondues` : les questions listées, aucune réponse avant un toucher ; au toucher, la question et sa réponse en deux bulles (la question à droite), l'étiquette « rédigée par l'IA », le texte et « Les chiffres font foi » peints dans la carte, à 1 280 px et à 360 px, texte 200 % ; la question touchée marquée et gardant le focus ; les pièces sous leur nom ; axe ; rien sur la démo, sans le drapeau (Chromium seulement) | `e2e` | — | build, fixtures |
 | `e2e:sweep` | le balayage (chaque route, fixtures, affichages, invariants), l'explorateur de contrôles, puis `e2e:clavier` ; portée réduite en WebKit | `e2e`, `e2e-webkit` | `deploy.yml`, `e2e-complet.yml`, `smoke-reel.yml` | build, fixtures |
 | `e2e:clavier` | le parcours au clavier seul (anneau de focus, élément peint), à 100 % et à 200 % ; lancé par `e2e:sweep` | `e2e`, `e2e-webkit` | `e2e-complet.yml` | build, fixtures |
 | `e2e:en-ligne` | le site publié, dans la démo : `build.json` au commit attendu, puis chaque fichier publié que la page charge (précache de `sw.js`, `demo/*`, tarifs, icônes ; jamais `data/`) en 200 dans les 5 min (#648 : une attente avant de vérifier, pas un nouvel essai ; au-delà, chaque fichier non servi est nommé avec son statut), manifeste, `sw.js`, aucune erreur ni fichier en 4xx ; lancé par `deploy.yml` (job `site-en-ligne`, `SITE_URL`, `EXPECTED_COMMIT`) après chaque publication | — | `deploy.yml` | un site publié |
+
+Un test du collecteur n'est jamais ignoré faute de module (#759) : le module s'importe en tête du
+fichier, sans `pytest.importorskip` (`tests/test_dependances_de_test.py` le refuse). S'il ne sert qu'aux
+tests, il s'ajoute à `requirements-test.in` et à l'extra `dev` de `pyproject.toml`, puis le verrou
+`requirements-test.txt` se régénère (commande en tête du `.in`) ; `ci.yml` l'installe avec ses
+empreintes, aucune collecte ne l'installe. Un clone déjà installé relance `pip install -e ".[dev]"`.
 
 « Fixtures » : `python -m collector fixtures -o web/dist/demo-fixtures` (depuis la racine, après le
 build).
@@ -171,11 +183,14 @@ vérifie toujours après `ready(page)`. Tout nouveau chargement en arrière-plan
 Le **budget de taille** (`web/scripts/size-budget.mjs`, 281 kB gzip) compte le chunk d'entrée **et**
 tous les chunks que `index.html` précharge (`modulepreload`) ; il échoue au-delà de 80 % du budget
 (#227). ECharts est dans son propre chunk, chargé au premier graphique (`charts.ts` → `echarts-lib.ts`) :
-n'importez jamais `echarts` ailleurs. Un nouvel écran ou une nouvelle carte se charge à la demande
-(`import()` différé), comme `views/linky.ts` ou `legal.ts`. Les vues de l'Historique, du Compteur et
+n'importez jamais `echarts` ailleurs (`web/src/echarts-import.test.ts` échoue sinon ; un `import type`, effacé à la compilation, reste permis). Un nouvel écran ou une nouvelle carte se charge à la demande
+(`import()` différé), comme `views/linky.ts` ou `legal.ts`. Les vues de l'Historique, d'Usages et
 des outils (`views/analyse.ts`, `views/compare.ts`) passent par `views/lazy-views.ts` : chargées à la
 première page qui les montre, ou plus tôt quand le navigateur est inoccupé après le premier écran ; le
-script de taille échoue si l'une d'elles revient dans le premier écran (#555).
+script de taille échoue si l'une d'elles revient dans le premier écran (#555). Une carte qui redessine
+sa propre zone, graphique compris, l'écrit par `replaceHtml` (`charts.ts`), qui libère d'abord les
+graphiques qu'elle contenait : ECharts garde une instance en mémoire jusqu'à `dispose()`, quoi que
+devienne son élément (#840, nombre d'instances vivantes vérifié par `e2e/features.mjs`).
 
 Les données de démonstration se régénèrent avec `python -m collector demo` (phrase de passe « demo »).
 
@@ -203,6 +218,11 @@ du texte dans les faits, texte chiffré, coût rangé) est vérifié par le harn
 4. **CI verte** obligatoire (collecteur, application, e2e).
 5. **Fusion en squash** par le mainteneur ; l'issue se ferme.
 
+**Plan du `CHANGELOG.md`** (à partir de la v3.1 ; les versions précédentes gardent leur forme). Chaque
+version a deux parties, `### Moteur (collecteur)` puis `### Application`, et dans chacune, sans les
+rubriques vides et dans cet ordre : `#### Nouveautés : fonctionnalités`, `#### Nouveautés : enablers`,
+`#### Bugs corrigés`, `#### Enablers techniques`. Un test le vérifie (`web/src/changelog.test.ts`).
+
 Les textes de l'application et de la documentation sont **en français** ; le code et ses commentaires
 sont en anglais.
 
@@ -221,7 +241,9 @@ Non négociables (détails dans [`docs/PROJET.md`](docs/PROJET.md#7-règles-de-s
   Claude est simulé par `tests/claude_factice.py`, et un test qui construirait un vrai client échoue
   (le seul appel réel : `pytest -m claude`, à la main).
 - **IA** : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et
-  une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type,
+  une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type, et
+  une fois par saison de chauffe et par année, les totaux du bilan (pièces, chauffe-eau, prises, coût, trois pistes d'économie), et
+  une fois par mois, les faits des questions toutes faites (coût, froid, pièce, chauffe-eau, autres usages, premier geste),
   pièces, capteurs et
   prises sous pseudonyme, et l'application montre exactement quoi (`tests/test_promesses.py`).
 - Une faille de sécurité se signale en privé au mainteneur, jamais dans une issue publique : comment,

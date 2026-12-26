@@ -2,7 +2,7 @@
 // the outdoor-only signature. Lazily loaded under the "Signature énergétique" card.
 import type { DayRecord } from '../aggregate';
 import { ds, state } from '../app';
-import { scatterChart } from '../charts';
+import { scatterChart, replaceHtml } from '../charts';
 import { effectiveMapping } from '../comfort';
 import { MIN_DAYS, indoorModule, seasonSignatures, signatureDays } from '../indoorsig';
 import { seasonOf } from '../aggregate';
@@ -28,7 +28,7 @@ export function renderIndoorSignature(card: HTMLElement, records: DayRecord[]) {
   const latest = withDelta[withDelta.length - 1];
   const name = esc(st.modules[indoor].name);
   card.hidden = false;
-  card.innerHTML = html`<div class="card-head"><h2>Chauffage selon l'écart dedans − dehors <small class="muted">${name} − dehors</small></h2><span class="card-period">${esc(seasonLabel(Number(latest?.season.slice(0, 4) ?? seasonOf(lastDay()).slice(0, 4))))}</span></div>
+  replaceHtml(card, `<div class="card-head"><h2>Chauffage selon l'écart dedans − dehors <small class="muted">${name} − dehors</small></h2><span class="card-period">${esc(seasonLabel(Number(latest?.season.slice(0, 4) ?? seasonOf(lastDay()).slice(0, 4))))}</span></div>
     <p class="hint muted">Les mêmes jours, mais selon l'<strong>écart</strong> de température entre ${name} (station Netatmo) et dehors.
     Les kWh de plus pour chaque degré d'écart disent ce que le logement perd (isolation, air renouvelé), quel que soit le réglage des radiateurs ;
     l'écart à partir duquel on chauffe est celui que couvrent la chaleur gratuite (soleil, occupants, appareils) : en dessous, pas de chauffage.
@@ -38,7 +38,7 @@ export function renderIndoorSignature(card: HTMLElement, records: DayRecord[]) {
         ? `<div class="chart tall" id="indoor-sig-chart" role="img" aria-label="Chauffage selon l'écart intérieur − extérieur"></div>`
         : alertHtml('info', `Données insuffisantes : il faut au moins ${MIN_DAYS} jours de chauffage avec la température de ${name} et de l'extérieur dans une saison.`)
     }
-    ${countedHtml(true)}`;
+    ${countedHtml(true)}`);
   // #303: one table for both signatures (same days, same fit), under the outdoor chart
   const tbl = document.getElementById('sig-table');
   if (tbl) tbl.innerHTML = html(signatureTable(sigs, Number(seasonOf(lastDay()).slice(0, 4)), true));

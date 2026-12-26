@@ -68,7 +68,7 @@ const linkedRooms = (page) =>
  */
 async function segmentKeepsPlace(page, where, want) {
   const target = await page.evaluate((w) => {
-    const all = [...document.querySelectorAll(w ?? '#view .seg button[aria-checked="false"]')].filter((b) => b.offsetParent);
+    const all = [...document.querySelectorAll(w ?? '#view .seg button[aria-checked="false"]')].filter((b) => b.offsetParent && !b.closest('details:not([open])')); // #736: a folded segment is not on screen
     const top = (b) => b.getBoundingClientRect().top + window.scrollY;
     const below = all.filter((b) => top(b) > window.innerHeight);
     // a period bar sits at the top of its page: scroll just enough to tuck the header away
@@ -167,7 +167,7 @@ try {
     await page.waitForSelector('#lower-card #lower-setup[open]', { timeout: 15000 });
     await go(page, 'accueil');
     // the values fold of Accueil is drawn after `ready`: counting before it would find nothing
-    await page.waitForSelector('#consumption-card details.table-details', { state: 'attached', timeout: 15000 });
+    await page.waitForSelector('#thread-card details.table-details', { state: 'attached', timeout: 15000 });
     check((await page.locator('#view details.table-details[open]').count()) === 0, `${name} : visiter Air et confort ouvre les tableaux de l'Accueil`);
     // #546: « Comment c'est calculé » has the look of « Voir les valeurs » but is not that
     // preference: opening it must not open the tables of the next screen
@@ -182,7 +182,7 @@ try {
     check(await page.locator('#view .verdict details.table-details').first().evaluate((d) => d.open), `${name} : « Comment c'est calculé » de l'Accueil ne s'ouvre pas`);
     await go(page, 'confort');
     await go(page, 'accueil');
-    await page.waitForSelector('#consumption-card details.table-details', { state: 'attached', timeout: 15000 });
+    await page.waitForSelector('#thread-card details.table-details', { state: 'attached', timeout: 15000 });
     check((await page.locator('#view details.table-details[open] table').count()) === 0, `${name} : ouvrir « Comment c'est calculé » ouvre les tableaux de valeurs`);
     await go(page, 'confort');
     await page.waitForSelector('#probe-card', { timeout: 15000 });
@@ -281,7 +281,7 @@ try {
       await selectKeepsPlace(page, `${name}/historique`, '#view select[data-set="compareMode"]', 'monthly');
       await selectKeepsPlace(page, `${name}/historique`, '#view select[data-set="compareMode"]', 'season');
       await segmentKeepsPlace(page, `${name}/historique (autre segment)`);
-      for (const key of ['accueil', 'compteur']) {
+      for (const key of ['accueil', 'usages']) {
         await go(page, key);
         await segmentKeepsPlace(page, `${name}/${key}`);
       }

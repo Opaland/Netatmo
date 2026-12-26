@@ -9,7 +9,8 @@ MAX_DAY_NOTES, the refusal, and the nightly step. No network: the fake client of
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+import os
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from claude_factice import FauxClaude, refus, reponse
@@ -20,6 +21,7 @@ from collector.budget import DEFAULT_CAPS, METER
 from collector.insights import nightly
 from collector.model import HEATING, WATER_HEATER
 from collector.reglages import Sources
+from collector.review import latest_periods
 from collector.storage import Store
 
 DAY = "2025-12-05"  # a Friday, t = 6 °C, the living room 9 kWh above its line
@@ -121,6 +123,28 @@ def test_the_facts_of_an_unusual_day(tmp_path):
     }
 
 
+def test_the_gap_is_said_against_the_bounded_expected(tmp_path, monkeypatch):
+    """#782 (L1): a fit that expects less than nothing on a mild day: « 4 kWh pour 0 attendu, +4 »,
+    never « +5,5 » (the gap against the raw −1.5)."""
+    store = home(tmp_path)
+    monkeypatch.setattr(daynote.unusual, "unusual_day", lambda _s, _d: {"kwh": 4.0, "expected": -1.5, "z": 3.2})
+    heat = daynote.day_facts(store, DAY)["chauffage"]
+    assert heat["attendu_kwh"] == 0.0
+    assert heat["ecart_kwh"] == 4.0
+    assert heat["sens"] == "au-dessus de l'attendu"
+
+
+def test_a_local_max_day_notes_does_not_reach_the_tests(monkeypatch):
+    """#782: the shared fixture (tests/conftest.py `_fresh_ia_budget`) removes MAX_DAY_NOTES too, so a
+    value left in the shell cannot change the cap the tests of #720 see."""
+    from conftest import drop_ia_env
+
+    monkeypatch.setenv(daynote.ENV_MAX, "0")
+    drop_ia_env(monkeypatch)
+    assert daynote.ENV_MAX not in os.environ
+    assert daynote.max_day_notes() == daynote.MAX_DAY_NOTES
+
+
 def test_no_real_name_nor_id_in_the_facts(tmp_path):
     sent = json.dumps(daynote.day_facts(home(tmp_path), DAY), ensure_ascii=False)
     for real in NAMES:
@@ -206,6 +230,7 @@ def test_the_night_explains_the_day_before(tmp_path):
     store = home(tmp_path)
     store.replace("insights", {"period": "2025-11"})  # the analysis of the month is already written
     store.replace("electromenager", {"period": "2025-11"})  # #721: and the appliances commented
+    store.replace("questions-ia", {"period": "2025-11"})  # #727: and the questions answered
     client = FauxClaude([reponse(text_of(daynote.day_facts(store, DAY)))])
     assert nightly(store, client, today=date(2025, 12, 6), day=DAY) == "clé valide, jour inhabituel expliqué"
     assert len(client.created) == 1 and client.retrieved == []
@@ -219,6 +244,8 @@ def test_the_collection_step_says_it_without_a_value(tmp_path):
     store = home(tmp_path)
     store.replace("insights", {"period": "2025-11"})
     store.replace("electromenager", {"period": "2025-11"})
+    for _fn, key in latest_periods(datetime.now(UTC).date()):  # #722: the reviews due today, written
+        store.put("bilan", "entries", key, None, {"period": key, "markdown": "Écrit."})
     sources = Sources(None)
     client = FauxClaude([reponse(text_of(daynote.day_facts(store, DAY)))])
     row = main._ia(store, KEY, sources, client=client, day=DAY)

@@ -182,7 +182,7 @@ export function mountPlanEditor(card: HTMLElement | null, repo: () => string) {
   const tooBig = secretTooBig(planJson(p)); // #541: refused before sending, with its size
   const missing = LEVEL_ORDER.filter((id) => !p.levels.some((x) => x.id === id));
   card.innerHTML = html(`<section class="card" id="plan-edit-card" aria-labelledby="plan-edit-title">
-    <div class="card-head"><h2 id="plan-edit-title">Plan de la maison</h2><span class="tag scope">foyer</span></div>
+    <div class="card-head"><h2 id="plan-edit-title">Plan de la maison</h2><span class="tag">foyer</span></div>
     <p class="hint muted">Dessinez les pièces en rectangles et placez les appareils : Pièces les montre alors sur le plan, colorées par la consommation, la température ou le confort. Un plan seulement, sans adresse ni rien qui situe la maison.</p>
     <div class="controls plan-controls">
       ${seg('plan-edit-level', l.id, p.levels.map((x) => [x.id, LEVELS[x.id]] as [LevelId, string]), 'Niveau', (v) => ({ 'data-plan-edit-level': v }))}

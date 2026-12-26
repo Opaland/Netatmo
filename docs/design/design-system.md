@@ -6,6 +6,9 @@ d'abord des systèmes existants (§ 1), en retient une base (§ 2), puis défini
 composants (§ 4) et les règles d'accessibilité (§ 5). Les [maquettes](maquettes/index.html) appliquent
 cette direction ; leur feuille [`maquettes/ds.css`](maquettes/ds.css) est le prototype des jetons.*
 
+
+**Sur tous les écrans (#885, 26/12/2026).** Deux graisses peintes seulement (400 et 600, `b` et `strong` compris), un chevron devant chaque repli, une seule apparence de lien, et sur téléphone les tuiles hors Accueil deviennent les lignes d'un seul objet, séparées par un trait. `npm run e2e:titres` mesure les graisses, les replis et les liens peints.
+
 ## 1. Banc d'essai (benchmark)
 
 Contraintes du projet : PWA **Vite + TypeScript sans framework**, HTML produit par gabarits, **CSP
@@ -80,10 +83,19 @@ contrôler au validateur de contraste lors de S-7.18).
 | `--border` | sand 6 `#dad9d6` | sand 6 `#3b3a37` | bordures |
 | `--text` | sand 12 `#21201c` | sand 12 `#eeeeec` | texte principal |
 | `--text-muted` | sand 11 `#63635e` | sand 11 `#b5b3ad` | texte secondaire (≥ 4,5:1 sur cartes) |
-| `--accent` | iris 9 `#5b5bd6` | iris 9 `#5b5bd6` | bouton principal, onglet actif |
-| `--accent-text` | iris 11 `#5753c6` | iris 11 `#b1a9ff` | liens, texte d'accent |
-| `--accent-soft` | iris 3 `#f0f1fe` | iris 3 `#202248` | fond de l'onglet actif, puce sélectionnée |
-| `--focus` | iris 8 + anneau 3 px | iris 8 | contour de focus |
+| `--accent` | encre `#15191c` | encre claire `#eceff0` | bouton principal, onglet et segment actifs (D139 : l'interface est à l'encre) |
+| `--accent-text` | encre `#15191c` | encre claire `#eceff0` | liens (soulignés), texte d'accent |
+| `--accent-soft` | papier 2 `#eef1f2` | papier 4 `#262d31` | fond de l'onglet actif, puce sélectionnée |
+| `--focus` | iris 9 + anneau 3 px | iris 11 | contour de focus : le seul iris de l'interface |
+
+**Direction D « L'encre et la chaleur » (D139, tranchée le 26/12/2026).** L'interface est à l'encre
+sur du papier (`--paper-*`, `--ink-*` : un gris froid qui laisse la chaleur aux données) ; une
+couleur à l'écran est une mesure ou un état. L'iris ne garde que le contour du focus, l'année la
+plus récente et l'état « info ». Titres et chiffres en Bricolage Grotesque (`--font-heading`), texte
+en Atkinson Hyperlegible Next (`--font-body`), embarquées et réduites au français (`web/src/fonts/`,
+54,7 kB, budget 60 kB dans `web/scripts/size-budget.mjs`). L'Accueil est à plat : un contour ne
+reste que sur ce qui se touche. Gardé par `web/src/direction-d.test.ts`. Le paragraphe qui suit
+décrit l'état d'avant, conservé pour l'histoire de la règle « aucune donnée dans l'accent », qui tient toujours.
 
 **Accent iris (bleu-violet)** à la place de l'orange brûlé : l'orange est réservé au chauffage et le
 bleu à l'eau chaude (constat C1 de l'audit) ; l'iris ne se confond avec aucun usage ni état. Il est
@@ -98,11 +110,11 @@ du propriétaire en clôture de v1.7 ; `design-usage.test.ts`, sans exception).
 | `--usage-water` | blue `#0090ff` / `#0d74ce` | **eau chaude**, uniquement |
 | `--usage-other` | sand 9 `#8d8d86` (#742 : ≥ 3:1 sur les cartes ; sand 8 faisait 1,9:1) | autres usages |
 | `--usage-standby` | sand 11 `#63635e` + hachures (#742 : un cran après « Autres usages », à ΔE*ab ≥ 12) | veille |
-| `--series-measure` | sand 12 (trait) | une mesure isolée (puissance, température mesurée) ; aussi : Air et confort › cave, « Température moyenne » ; Compteur › Autres usages en détail, chaque appareil, mesuré par une prise ou saisi (#446) |
+| `--series-measure` | sand 12 (trait) | une mesure isolée (puissance, température mesurée) ; aussi : Air et confort › cave, « Température moyenne » ; Usages › Autres usages en détail, chaque appareil, mesuré par une prise ou saisi (#446) |
 | `--series-reference` | sand 9, pointillé | référence (puissance souscrite, signature, attendu) ; **consigne** (« Température demandée », en tirets : page Pièce, températures d'une pièce ; décision du propriétaire en clôture de v1.7 : la dernière donnée en iris) ; aussi : Air et confort › cave, « Point de rosée » (pointillé) ; Reconstitution, « Reconstitué » (empilé sur « Mesuré ») (#446) |
 | `--year-0` … `--year-3` | iris 12, sand 9, puis sand 11 pour les plus anciennes (sombre : iris 12, sand 9, sand 11 sombres) | **années** : la plus récente en iris plein, la précédente en gris chaud, les plus anciennes dans un gris plus marqué ; toutes ≥ 3:1 sur les cartes (#742, proposé : entre 3:1 sur la carte et 3:1 de l'iris il ne tient qu'un gris, d'où la fin de l'éclaircissement) ; jamais orange ni bleu |
 | `--room-1` … `--room-8` | sarcelle, cramoisi, jaune, prune, herbe, brun, cyan, rouge (Radix), **sans** orange, bleu ni iris ; deux pièces à ΔE*ab ≥ 20 entre elles et des usages, dans chaque thème (#399, `tokens.test.ts`) | pièces, une couleur fixe par pièce (`roomColor`) ; un module de la station prend celle de sa pièce (`moduleColor`), l'extérieur `--series-reference` pointillé |
-| `--tariff-peak` / `--tariff-offpeak` | slate 11 b `#52565e` (gris bleuté, un cinquième du chemin vers slate 12) / indigo 11 (bleu nuit) ; sombre : slate 11 / indigo 11 sombres ; contraste élevé : indigo 12 pour les heures creuses (#435), en sombre indigo 12 b `#cbd7ff` (un cinquième du chemin vers indigo 11) ; à ΔE*ab ≥ 20 des pièces, des usages, des encres de série (#446) et entre eux, heures creuses ≥ 3:1 sur le fond d'un planning (`tokens.test.ts`) | **heures pleines / creuses** : Compteur › Heures pleines / creuses (barre de parts, graphique), hachures « Heures creuses » des plannings (page Pièce, Outils › Mes plannings) ; couleur par sens du tarif (`tariffColor`), jamais une couleur de pièce (`design-usage.test.ts`) |
+| `--tariff-peak` / `--tariff-offpeak` | slate 11 b `#52565e` (gris bleuté, un cinquième du chemin vers slate 12) / indigo 11 (bleu nuit) ; sombre : slate 11 / indigo 11 sombres ; contraste élevé : indigo 12 pour les heures creuses (#435), en sombre indigo 12 b `#cbd7ff` (un cinquième du chemin vers indigo 11) ; à ΔE*ab ≥ 20 des pièces, des usages, des encres de série (#446) et entre eux, heures creuses ≥ 3:1 sur le fond d'un planning (`tokens.test.ts`) | **heures pleines / creuses** : Usages › Heures pleines / creuses (barre de parts, graphique), hachures « Heures creuses » des plannings (page Pièce, Outils › Mes plannings) ; couleur par sens du tarif (`tariffColor`), jamais une couleur de pièce (`design-usage.test.ts`) |
 | `--seq-1` … `--seq-5` | rampe d'encre sand 4, 9, 11, 11 b `#41403c`, 12 (clair), inversée en sombre (sand 4, 9, 10 b `#93918a`, 11, 12 sombres) (#409 : jamais l'iris de l'accent, réservé aux actions et à la sélection) ; #742 : crans 2 à 5 ≥ 3:1 sur les cartes, deux crans voisins à ΔE*ab ≥ 12 ; le cran 1 (« le moins ») reste pâle, et chaque pièce du plan a un contour `--border-strong` (≥ 3:1) et sa valeur écrite | calendrier, cartes de chaleur, CO₂, plan |
 | `--state-good` / `--state-warn` / `--state-bad` / `--state-info` | grass 11 `#2a7e3b` · amber 11 `#ab6400` · tomato 11 `#d13415` · iris 11 | baisse / attention / hausse ou erreur / information |
 
@@ -122,9 +134,27 @@ au lieu de 93,75 %) pour la persona senior (#22).
 | `--font-xs` | 0,8125 rem (13 px) | 1,4 | badges, axes de graphique (minimum) |
 | `--font-sm` | 0,875 rem (14 px) | 1,45 | aides, légendes, libellés de tuiles |
 | `--font-md` | 1 rem (16 px) | 1,5 | texte, boutons, champs |
-| `--font-lg` | 1,125 rem (18 px) | 1,35 | titres de carte |
-| `--font-xl` | 1,375 rem (22 px) | 1,25 | titre de page, verdict |
+| `--font-lg` | 1,25 rem (20 px) | 1,35 | titres de carte |
+| `--font-xl` | 1,5 rem (24 px) | 1,25 | titre de page, verdict |
 | `--font-2xl` | 2 rem (32 px) | 1,1 | chiffre clé des tuiles |
+
+**Rôles typographiques (#735, [D135](../bmad/decisions.md), proposée, à confirmer).** La taille d'un
+texte dit son **rôle**, pas le niveau de son titre : une classe par rôle (`web/src/style.css`), chacune
+lue sur un seul jeton. Un titre sans classe prend le rôle de son niveau (h1, h2, h3) ; un titre dont le
+rôle n'est pas celui de son niveau porte la classe du rôle (le niveau suit l'ordre de la page, #745).
+
+| Rôle | Classe | Jeton | Taille, graisse | Élément |
+|---|---|---|---|---|
+| Titre de page | `.t-page` | `--font-xl` | 24 px, 600 | le h1 de l'écran (un seul, #403) |
+| Titre de carte | `.t-card` | `--font-lg` | 20 px, 600 | le premier titre d'une carte (h2, `card()`) |
+| Sous-titre | `.t-sub` | `--font-md` | 16 px, 600 | une partie d'une carte (h3) |
+| Étiquette de tuile | `.t-tile` | `--font-sm` | 14 px, 400, gris | un paragraphe, **jamais un titre** (`tile()`) |
+
+La phrase du **verdict** (`.verdict-title`, `--font-xl`) est un rôle à part : la phrase clé de l'écran,
+pas un titre de carte. `npm run e2e:titres` mesure les titres **peints** des 12 écrans principaux (les
+cinq onglets, une pièce, Air et confort, Chauffe-eau, État des données, Rapport, Aide, ⚙ Paramètres) :
+chaque rôle à la taille de son jeton, la même partout. Les tailles sont un défaut réversible : la
+direction graphique (D113) changera les jetons, pas les classes.
 
 Graisses : 400 et 600 (plus de 500 ni 650). Chiffres `tabular-nums` partout où ils sont alignés.
 Graphiques : tailles **dérivées de `--font-xs` / `--font-sm`** lues au rendu (`getComputedStyle`),
@@ -139,7 +169,7 @@ donc sensibles au texte système. Mode simple : `--font-md` passe à 1,25 rem pa
 | Élévation | `--shadow-1` (cartes, clair seulement) · `--shadow-3` (menus, feuilles) ; en sombre, une bordure remplace l'ombre |
 | Cibles | `--target-min` 44 px (tous les contrôles tactiles) |
 | Mouvement | `--ease-out` (Open Props `--ease-out-3`), durées 120 / 200 ms ; **nul** sous `prefers-reduced-motion` |
-| Mise en page | `--content-max` 1 100 px ; rupture unique à 760 px (onglets en haut, 2 colonnes pour les pages de cartes indépendantes : Compteur, Air et confort, #408) ; paragraphes limités à 70 ch (~75 caractères, WCAG 1.4.8) |
+| Mise en page | `--content-max` 1 100 px ; rupture unique à 760 px (onglets en haut, 2 colonnes pour les pages de cartes indépendantes : Usages, Air et confort, #408) ; paragraphes limités à 70 ch (~75 caractères, WCAG 1.4.8) |
 
 ## 4. Composants
 
@@ -147,8 +177,8 @@ donc sensibles au texte système. Mode simple : `--font-md` passe à 1,25 rem pa
 |---|---|---|---|
 | **Barre d'onglets** | 5 boutons icône + libellé, `aria-current="page"`, fond `--accent-soft` sur l'actif ; sur téléphone, libellé de l'actif en graisse normale (il tient dans son onglet à 320 px, #434) | bas (mobile), haut (≥ 760 px) | `.tabs` |
 | **En-tête** | titre, **pastille d'état** (point coloré + « Données du 8 nov. »), bouton ⚙ ; en sous-page : flèche retour + titre | page, sous-page | `.top`, menu ⋮ |
-| **Carte** | titre (`--font-lg`), sous-titre gris (période · source), contenu, pied « Comment c'est calculé » | standard, **simulation** (bordure pointillée + étiquette « Simulation »), **à activer** (grise, action) | `.card` (défini 2 ×), sous-cartes |
-| **Tuile chiffrée** | libellé, chiffre (`--font-2xl`), ligne d'écart (▲▼ + texte « que l'an dernier ») | standard, mise en avant, compacte (grille 2 × 2) | `.kpi` |
+| **Carte** | titre (`.t-card`, `--font-lg`), sous-titre gris (période · source), contenu, pied « Comment c'est calculé » | standard, **simulation** (bordure pointillée + étiquette « Simulation »), **à activer** (grise, action) | `.card` (défini 2 ×), sous-cartes |
+| **Tuile chiffrée** | libellé (`.t-tile`, un paragraphe, pas un titre), chiffre (`--font-2xl`), ligne d'écart (▲▼ + texte « que l'an dernier ») | standard, mise en avant, compacte (grille 2 × 2) | `.kpi` |
 | **Verdict** | icône d'état (forme + couleur), phrase, détail ; **seulement** pour le verdict du mois | moins / comme d'habitude / plus | `.verdict` |
 | **Alerte** | icône, titre court, texte, action | info, attention, erreur, succès ; repliable ; groupe d'alertes | `.verdict` détourné, `.stale`, `.notice`, `.error`, `.settings-msg`, `.ok/.ko` |
 | **Sélecteur de période** | puce « 12 derniers mois ▾ » → feuille avec les libellés du § 4.1 de l'architecture + « Choisir des dates » | — | `select` de période, `.seg` Jour/Sem./Mois/An (passent dans la feuille, #20) |
@@ -156,6 +186,7 @@ donc sensibles au texte système. Mode simple : `--font-md` passe à 1,25 rem pa
 | **Puces** | filtres multiples (années), `aria-pressed` | — | `.chip` |
 | **Liste** | ligne = titre + sous-titre + valeur à droite + chevron | navigation, réglage (valeur), interrupteur | listes de pièces, de sources, de paramètres |
 | **Tableau** | en-têtes fixes, colonne 1 figée, **ombre de défilement** visible | simple, repliable « Voir les valeurs » | `.table-wrap` |
+| **Tableau en fiches** (#914) | sous 600 px, un tableau affiché hors repli se lit ligne par ligne : le nom, puis chaque valeur sous l'intitulé de sa colonne ; au-delà, le tableau | jamais pour une grille heure par heure | `table(…, { stack: true })`, `.table-stack` |
 | **Graphique** | titre de carte, résumé en une phrase au-dessus, graphique, légende **directe** (étiquettes en bout de série), tableau en repli | barres, courbes, aires, nuage, calendrier, cascade | `.chart` + hauteurs en ligne |
 | **Formulaire** | libellé au-dessus, aide sous le libellé, champ 44 px, erreur sous le champ (texte + icône), bouton principal en bas | texte, nombre avec unité, date (format français), sélection, interrupteur | 4 façons de libeller, `.toggle` / `.check` |
 | **Boutons** | principal (accent plein), **secondaire** (contour), tertiaire (texte), destructif | normal, petit | `.primary`, `.link`, bouton natif gris ; destructif : `.btn.danger` (contour `--state-bad`), toujours après une confirmation (#518) |

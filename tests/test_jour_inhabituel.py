@@ -66,6 +66,17 @@ def test_same_room_gaps_as_the_app(case):
                 assert g[k] == pytest.approx(e[k], abs=1e-5), (day, g["room"], k)
 
 
+@pytest.mark.parametrize("case", VECTOR["shown_gaps"], ids=lambda c: f"{c['kwh']} pour {c['expected']}")
+def test_same_shown_gap_as_the_app(case):
+    """#782 (L1): the gap is said against the bounded expected, the app's shownGap."""
+    assert unusual.shown_expected(case) == pytest.approx(case["shown_expected"])
+    assert unusual.shown_gap(case) == pytest.approx(case["shown_gap"])
+
+
+def test_the_shown_gaps_hold_an_expected_below_zero():
+    assert any(c["expected"] < 0 for c in VECTOR["shown_gaps"])  # without it, the vector holds nothing
+
+
 def test_the_vector_has_both_directions_and_every_kind_of_day_left_out():
     found = [a for c in VECTOR["cases"] for a in c["unusual"]]
     assert any(a["z"] > 0 for a in found) and any(a["z"] < 0 for a in found)

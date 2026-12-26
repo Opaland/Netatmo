@@ -88,6 +88,7 @@ WARMER = ("r-ch1", date(2025, 12, 20), date(2026, 1, 31), 1.0)
 # (power cuts) and two evenings without Internet (no restart); sources failed some nights.
 CUT_HOURS = ((80, (1, 2)), (26, (13,)), (47, (8,)), (9, (19, 20, 21)))  # (days before today, hours)
 SUN_SEED = 4520
+FORECAST_SEED = 799  # #799: the forecast of the days to come, its own stream
 WIND_SEED = 222  # S-3.12: wind and rain stream of the demo (one where the rain shows no chance effect)
 FAILED_NIGHTS = ((12, ["linky"]), (33, ["netatmo"]))
 
@@ -1123,6 +1124,18 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
     _station_attic(store, today)
     store.set_top("weather", "source", "open-meteo")
     store.set_top("weather", "wind_source", "open-meteo")
+    # #799: the days to come, as the collection of `today` keeps them (weather.py): tomorrow and the six
+    # days after; today itself is in `outdoor` on a real account, the first forecast day here. A cold
+    # week is announced (3 °C under the season), so that the card has something to say. Own stream.
+    rnd_ahead = random.Random(FORECAST_SEED)
+    ahead = {}
+    for k in range(7):
+        day = today + timedelta(days=k)
+        tmean = 11.5 - 8.5 * math.cos((day.timetuple().tm_yday - 20) / 365 * 2 * math.pi) - 3 + rnd_ahead.gauss(0, 1.5)
+        # + 0.0: never « -0.0 »
+        ahead[day.isoformat()] = [round(tmean - 3.5, 1) + 0.0, round(tmean + 4, 1), round(tmean, 1)]
+    store.set_top("weather", "forecast", ahead)
+    store.set_top("weather", "forecast_made", today.isoformat())
     store.set_top(
         "station",
         "modules",
@@ -1313,9 +1326,13 @@ def appliance_note(store: Store, today: date) -> str | None:
         sentences.append(sentence + ".")
     for row in facts.get("froid", []):
         if row.get("derive_au_dela_du_seuil"):
+            # #817 B3: the days really measured and the outdoor margin admitted, numbers of the facts
+            ref, window = row["jours_mesures_90_jours_precedents"], facts["jours_de_reference"]
+            before = f"sur {ref} jours mesurés des {window} d'avant" if ref < window else f"les {window} jours d'avant"
             sentences.append(
                 f"{row['appareil']} consomme {fr(row['kwh_par_jour_30_derniers_jours'])} kWh par jour, "
-                f"{row['evolution_pct']} % de plus que les 90 jours d'avant, sans temps plus chaud dehors : "
+                f"{row['evolution_pct']} % de plus que {before}, avec au plus "
+                f"{fr(facts['ecart_de_temperature_admis'])} °C de plus dehors : "
                 "un joint de porte ou un réglage à vérifier, peut-être."
             )
     saving = next(
@@ -1345,6 +1362,170 @@ def appliance_note(store: Store, today: date) -> str | None:
                 "cache_creation_input_tokens": 0,
                 "cost_usd": 0.0072,
                 "cost_eur": 0.0063,
+                "eur_per_usd": 0.87,
+                "served_by": ["claude-opus-5-5"],
+            },
+        },
+    )
+    return month
+
+
+def review_notes(store: Store, today: date) -> list[str]:
+    """#722: the reviews of the latest finished season and year before `today`, as the night would store
+    them: the facts the collector computes (collector/review.py), a text made of their numbers only (an
+    example, not Claude's). Returns the periods written. The fixture « bilan-redige »."""
+    from .claude import ENTRIES
+    from .insights import alias_names, restore_names
+    from .review import HEADINGS, latest_periods, review_facts
+
+    def fr(v: float) -> str:
+        return f"{abs(v):g}".replace(".", ",")
+
+    names = alias_names(store)
+    written = []
+    for fn, key in latest_periods(today):
+        facts = review_facts(store, key)
+        if not facts:
+            continue
+        cmp = facts.get("comparaison", {})
+        article = "l'" if facts["bilan"].startswith("année") else "la "
+        lines = [
+            f"### {HEADINGS[0]}",
+            f"Pour {article}{facts['bilan']}, le logement a consommé {fr(facts['total_kwh'])} kWh",
+        ]
+        if "cout_energie_estime_eur" in facts:
+            lines[-1] += f", pour environ {fr(facts['cout_energie_estime_eur'])} € d'énergie"
+        lines[-1] += "."
+        if "evolution_a_climat_egal_pct" in cmp:
+            pct = cmp["evolution_a_climat_egal_pct"]
+            lines.append(
+                f"À climat égal, le chauffage a {'baissé' if pct < 0 else 'augmenté'} de {fr(pct)} % "
+                f"par degré-jour ({fr(cmp['chauffage_kwh_par_dju'])} kWh contre "
+                f"{fr(cmp['chauffage_kwh_par_dju_periode_precedente'])})."
+            )
+        first = facts["pieces"][0]
+        lines += [
+            "",
+            f"### {HEADINGS[1]}",
+            f"{first['piece']} reste la pièce la plus consommatrice, {fr(first['kwh'])} kWh.",
+        ]
+        lines += ["", f"### {HEADINGS[2]}"]
+        for t in facts["pistes"]:
+            kwh = f"{fr(t['kwh_economises'])} kWh"
+            gain = f"environ {fr(t['eur_economises'])} € ({kwh})" if "eur_economises" in t else f"environ {kwh}"
+            lines.append(f"- {t['piste']} : {gain}, une estimation.")
+        store.put(
+            fn.document,
+            ENTRIES,
+            key,
+            None,
+            {
+                "period": key,
+                "markdown": restore_names("\n".join(lines), names),
+                "facts": facts,
+                "pseudonyms": names,
+                "generated": f"{today.isoformat()}T04:45:00+00:00",
+                "model": "exemple (démo)",
+                "verified": True,
+                "usage": {
+                    "requests": 1,
+                    "input_tokens": 2600,
+                    "output_tokens": 520,
+                    "cache_read_input_tokens": 0,
+                    "cache_creation_input_tokens": 0,
+                    "cost_usd": 0.0208,
+                    "cost_eur": 0.0181,
+                    "eur_per_usd": 0.87,
+                    "served_by": ["claude-opus-5-5"],
+                },
+            },
+        )
+        written.append(key)
+    return written
+
+
+def question_answers(store: Store, today: date) -> str | None:
+    """#727: the answers to the fixed questions of the month before `today`, as the night would store them:
+    the facts the collector computes (collector/questions.py), each answer made of its numbers only (an
+    example, not Claude's). Returns the month, None without a question answerable. The fixture
+    « questions-repondues »."""
+    from .appliances import last_month
+    from .insights import alias_names, restore_names
+    from .questions import DOCUMENT, question_facts
+
+    month = last_month(today)
+    facts = question_facts(store, month)
+    if not facts:
+        return None
+
+    def fr(v: float) -> str:
+        return f"{abs(v):g}".replace(".", ",")
+
+    def more(v: float) -> str:
+        return "de plus" if v > 0 else "de moins"
+
+    def answer(qid: str, f: dict) -> str:
+        if qid == "cout":
+            return (
+                f"Ce mois a coûté environ {fr(f['cout_energie_estime_eur'])} € d'énergie, contre "
+                f"{fr(f['cout_energie_estime_eur_annee_precedente'])} € un an avant, soit {fr(f['ecart_eur'])} € "
+                f"{more(f['ecart_eur'])}. Le logement a consommé {fr(f['total_kwh'])} kWh, contre "
+                f"{fr(f['total_kwh_annee_precedente'])} kWh."
+            )
+        if qid == "froid":
+            return (
+                f"Le mois a compté {fr(f['dju'])} degrés-jours, contre {fr(f['dju_annee_precedente'])} un an avant. "
+                f"Par degré-jour, le chauffage a pris {fr(f['chauffage_kwh_par_dju'])} kWh contre "
+                f"{fr(f['chauffage_kwh_par_dju_annee_precedente'])} : à climat égal, "
+                f"{fr(f['evolution_a_climat_egal_pct'])} % {more(f['evolution_a_climat_egal_pct'])}."
+            )
+        if qid == "piece":
+            return (
+                f"{f['piece']} a le plus bougé : {fr(f['kwh'])} kWh contre {fr(f['kwh_annee_precedente'])} "
+                f"un an avant, {fr(f['evolution_pct'])} % {more(f['evolution_pct'])}."
+            )
+        if qid == "chauffe-eau":
+            return (
+                f"Le chauffe-eau a pris {fr(f['kwh_par_jour'])} kWh par jour mesuré, contre "
+                f"{fr(f['kwh_par_jour_annee_precedente'])} un an avant : rien d'inhabituel à ce rythme."
+            )
+        if qid == "autres-usages":
+            text = (
+                f"Le compteur a vu {fr(f['logement_total_kwh_linky'])} kWh, dont {fr(f['autres_usages_kwh'])} kWh "
+                f"hors chauffage et chauffe-eau, {fr(f['part_autres_usages_pct'])} % du total."
+            )
+            if "prises" in f:
+                text += f" Les prises mesurées en expliquent {fr(f['prises']['total_kwh_mesures'])} kWh."
+            return text
+        gain = f"environ {fr(f['eur_economises'])} €, " if "eur_economises" in f else ""
+        return f"{f['piste']} : {gain}{fr(f['kwh_economises'])} kWh de moins sur le mois, une estimation."
+
+    names = alias_names(store)
+    store.replace(
+        DOCUMENT,
+        {
+            "period": month,
+            "answers": [
+                {
+                    "id": q["id"],
+                    "question": q["question"],
+                    "markdown": restore_names(answer(q["id"], q["faits"]), names),
+                }
+                for q in facts["questions"]
+            ],
+            "facts": facts,
+            "pseudonyms": names,
+            "generated": f"{today.isoformat()}T04:50:00+00:00",
+            "model": "exemple (démo)",
+            "verified": True,
+            "usage": {
+                "requests": 1,
+                "input_tokens": 1800,
+                "output_tokens": 480,
+                "cache_read_input_tokens": 0,
+                "cache_creation_input_tokens": 0,
+                "cost_usd": 0.0168,
+                "cost_eur": 0.0146,
                 "eur_per_usd": 0.87,
                 "served_by": ["claude-opus-5-5"],
             },

@@ -98,3 +98,45 @@ def test_refuses_foreign_files_and_unsafe_names(tmp_path):
     with pytest.raises(BackupError, match="Format inconnu"):
         restore(path, tmp_path / "out", PASS)
     assert not (tmp_path / "out").exists()
+
+
+def test_an_envelope_of_another_salt_than_keyinfo_is_refused(tmp_path):
+    """#841: the app derives its key from keyinfo.json alone, so such a file would be unreadable."""
+    src = _data(tmp_path)
+    other = encrypt_json({"daily": {}}, PASS, b"t" * 16, 600_000)
+    (src / "linky.enc.json").write_text(json.dumps(other))
+    out = tmp_path / "data"
+    with pytest.raises(BackupError, match="linky.enc.json : sel ou dérivation"):
+        restore(_bundle(src, tmp_path), out, PASS)
+    assert not out.exists()
+
+
+def test_documents_the_backup_lacks_are_named_and_the_unreadable_ones_moved(tmp_path, monkeypatch, capsys):
+    """#841: data/ rekeyed since the backup: what the restored keyinfo cannot open is set aside."""
+    src = _data(tmp_path)
+    path = _bundle(src, tmp_path, ["meta.enc.json", "2026.enc.json"])
+    out = tmp_path / "data"
+    out.mkdir()
+    (out / "linky.enc.json").write_text((src / "linky.enc.json").read_text())  # same salt
+    newer = json.dumps(encrypt_json({"entries": {}}, PASS, b"t" * 16, 600_000))
+    (out / "daynotes.enc.json").write_text(newer)
+    (out / "netatmo-token.enc.json").write_text(newer)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DATA_PASSPHRASE", PASS)
+    main(["restore-backup", str(path), "--dry-run"])
+    said = capsys.readouterr().out
+    assert "linky.enc.json" in said and "seraient déplacés" in said and "daynotes.enc.json" in said
+    assert (out / "daynotes.enc.json").exists()
+    main(["restore-backup", str(path)])
+    said = capsys.readouterr().out
+    aside = tmp_path / "data-avant-restauration"
+    assert (aside / "daynotes.enc.json").read_text() == newer
+    assert not (out / "daynotes.enc.json").exists()
+    assert (out / "linky.enc.json").exists() and (out / "netatmo-token.enc.json").exists()
+    assert "laissés dans data/ : linky.enc.json" in said.replace(str(out), "data")
+
+    # a set-aside folder already there is never written over
+    (out / "daynotes.enc.json").write_text(newer)
+    with pytest.raises(SystemExit, match="existe déjà"):
+        main(["restore-backup", str(path)])
+    assert (out / "daynotes.enc.json").exists()

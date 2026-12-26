@@ -19,6 +19,7 @@ import {
   invalidFields,
 } from '../settings';
 import { cardTable, contractInfo, esc, longDate, table } from '../ui';
+import { breakAtDots } from '../host-break';
 import { agreePlurals, localDateTime, localDay } from '../glossary';
 import { html } from '../trusted';
 import { SOURCE_REPO } from '../source-repo';
@@ -26,13 +27,14 @@ import { lazyAction, lazyCard } from '../lazy';
 import { showBuild } from '../build';
 import { track } from '../ready';
 import { handleAppClick, mountAppCard } from './app-card';
-import { iaBudgetLine, iaBudgetState, loadVotes, usefulRate } from '../insight';
+import { iaBudgetLine, iaBudgetState, loadVotes, usefulRate, votable } from '../insight';
 import { tenant, tenantNote } from '../tenant';
 import { intuisContractLine } from './devices-quality';
 import { alertHtml, formMsg, switchField } from '../components';
 import { checkPlain, migrateText, plainOffer, saveSecretText } from './household-secret';
 import { goToField, renewAlert } from './renew';
 import { NO_PLUG_FIELD, plugLines } from '../plug-sources';
+import { icon } from '../icons';
 
 /** #497: the shared contract is a household secret, sealed in this browser. */
 const CONTRACT_SECRET = 'CONTRACT_JSON';
@@ -72,8 +74,8 @@ export type SettingsSection = 'sources' | 'etat' | 'contrat' | 'foyer' | 'object
 /** « foyer » (written in the repository, every device) or « ce téléphone » (this device only). */
 export function scopeTag(kind: 'foyer' | 'appareil'): string {
   return kind === 'foyer'
-    ? '<span class="tag scope" title="Tout le foyer : enregistré dans le dépôt, valable sur tous les appareils">foyer</span>'
-    : '<span class="tag scope" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span>';
+    ? '<span class="tag" title="Tout le foyer : enregistré dans le dépôt, valable sur tous les appareils">foyer</span>'
+    : '<span class="tag" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span>';
 }
 
 export function renderSettings(view: HTMLElement, section: SettingsSection) {
@@ -96,7 +98,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
       : s?.ok
         ? `<span class="muted">dernier succès le ${when(s.ok)}</span>`
         : `<span class="muted">${on ? 'actif' : 'non configuré'}</span>`;
-    return `<li><span class="${failing ? 'ko-red' : on ? 'pill ok' : 'muted'}" aria-hidden="true">${failing ? '!' : on ? '✓' : '○'}</span> ${label} ${detail}${withExpiry ? expiry(s) : ''}${after}</li>`;
+    return `<li><span class="${failing ? 'ko-red' : on ? 'tag tag-good' : 'muted'}" aria-hidden="true">${icon(failing ? 'bang' : on ? 'check' : 'todo', 'inline')}</span> ${label} ${detail}${withExpiry ? expiry(s) : ''}${after}</li>`;
   };
   // #751: one line per group (its <summary>), the fields folded under it, so that the assistant
   // and the identifiers fit in the first screen; « Aller au champ » opens the group (renew.ts).
@@ -109,7 +111,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
       ${g.fields
         .map(
           (f) => `<label>${esc(f.label)} ${
-            configured ? (configured.has(f.name) ? '<span class="pill ok">✓ enregistré</span>' : '<span class="muted">non enregistré</span>') : ''
+            configured ? (configured.has(f.name) ? `<span class="tag tag-good">${icon('check', 'inline')} enregistré</span>` : '<span class="muted">non enregistré</span>') : ''
           }
           <input name="${f.name}" ${noSaveAttrs(f.secret)} placeholder="${esc(
             f.placeholder ?? (configured?.has(f.name) ? 'laisser vide pour garder la valeur actuelle' : ''),
@@ -215,11 +217,11 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
         ['Intuis (Muller)', 'Consommation des radiateurs et du chauffe-eau', 'Vos identifiants Intuis'],
         ['Netatmo', 'Station météo (si activée)', 'Votre jeton Netatmo'],
         ['Conso API (conso.<wbr>boris.<wbr>sh) → Enedis', 'Linky (si activé)', 'Votre jeton et votre PDL'],
-        ['Meross (iotx-*.<wbr>meross.<wbr>com)', 'Historique par jour des prises Meross (si activé)', 'Votre e-mail et votre mot de passe Meross'],
+        ['Meross (iotx-*.<wbr>meross.<wbr>com)', 'Historique par jour des prises Meross (si activé)', 'Votre e-mail, votre mot de passe Meross (haché) et le système de la machine de collecte ; aucune donnée du projet'],
         ['Shelly Cloud (*.shelly.<wbr>cloud)', 'Compteurs des prises Shelly (si activé)', 'Votre clé cloud Shelly'],
         ['Open-Meteo', 'Météo de la commune', 'Coordonnées arrondies à ~1 km'],
         ['PVGIS (Commission européenne)', 'Production solaire de vos toits (si localisation saisie)', 'Coordonnées arrondies à ~1 km, orientation et pente des toits'],
-        ['Anthropic (Claude)', 'Analyse du mois, « Pourquoi ce jour-là ? » et électroménager commenté (si activée)', 'Totaux du mois et au plus cinq jours inhabituels ; la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) ; une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom) ; pièces et prises sous pseudonyme (fenêtres ouvertes et boost : chambres regroupées)'],
+        ['Anthropic (Claude)', 'Analyse du mois, « Pourquoi ce jour-là ? », électroménager commenté, bilan de saison ou d\'année et questions du mois (si activée)', 'Totaux du mois et au plus cinq jours inhabituels ; la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) ; une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom) ; une fois par saison de chauffe et par année, les totaux du bilan ; une fois par mois, les faits des questions toutes faites ; pièces et prises sous pseudonyme (fenêtres ouvertes et boost : chambres regroupées)'],
         ['CRE, api-couleur-tempo.fr', 'Tarifs et couleurs Tempo publics', 'Rien de personnel'],
       ],
       'Services tiers : pour quoi, ce qui leur est envoyé',
@@ -292,7 +294,7 @@ function contractSection() {
   const n = info.periods.length;
   const state =
     info.source === 'shared'
-      ? `<p><span class="badge">partagé</span> Ce contrat (${n} période${n > 1 ? 's' : ''}) s'applique sur tous les appareils.${
+      ? `<p><span class="tag tag-info">partagé</span> Ce contrat (${n} période${n > 1 ? 's' : ''}) s'applique sur tous les appareils.${
           info.differs ? ' Le contrat saisi sur cet appareil en diffère : il est ignoré (voir « Mon contrat » ci-dessus).' : ''
         }</p>`
       : info.shared
@@ -353,7 +355,7 @@ export function sharedOriginWarning(host: string): string {
   if (!host.endsWith('.github.io')) return '';
   return alertHtml(
     'warn',
-    `<strong>« Rester connecté » sur ${esc(host)} :</strong> cette adresse est partagée par tous les sites GitHub Pages du compte
+    `<strong>« Rester connecté » sur ${breakAtDots(esc(host))} :</strong> cette adresse est partagée par tous les sites GitHub Pages du compte
       ${esc(host.replace(/\.github\.io$/, ''))}. La clé gardée sur cet appareil ne peut pas être copiée, mais un script d'un autre site
       Pages de ce compte, ouvert dans ce navigateur, pourrait s'en servir pour déchiffrer vos données et vos notes.
       Ne publiez aucun autre site Pages sur ce compte, ou désactivez « Rester connecté » (la phrase de passe est alors demandée
@@ -527,9 +529,11 @@ function iaBudgetItems(raw: unknown, now = new Date()) {
 }
 
 function iaRateLine() {
-  if (!ds!.insights) return '';
+  // #753: no invitation to rate an analysis that has no vote (the demo's example, D134); this line is in
+  // « État des sources », État des données (#751)
+  if (!ds!.insights || !votable(ds!.insights.period)) return '';
   const r = usefulRate(loadVotes(), localDay());
   return `<p class="hint muted">Analyse IA jugée utile sur cet appareil : ${
     r.rated ? `<strong>${r.useful} sur ${r.rated}</strong> analyse${r.rated > 1 ? 's' : ''} notée${r.rated > 1 ? 's' : ''} des 3 derniers mois` : 'aucune analyse notée sur les 3 derniers mois'
-  } (elle est gardée si elle est utile au moins 2 mois sur 3 ; notez-la dans Outils → Analyse du mois).</p>`;
+  } (elle est gardée si elle est utile au moins 2 mois sur 3 ; notez-la dans Outils → Analyse IA du mois).</p>`;
 }

@@ -275,8 +275,8 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
     const hours = periodHours(p, run, moved);
     const start = run && run.startHour !== null ? (moved ? shiftBack(run.from, run.startHour, AUTO_AWAY_DELAY_H) : { day: run.from, hour: run.startHour }) : null;
     const span = run
-      ? `<strong>du ${esc(start ? at(start.day, start.hour) : at(run.from, null))} au ${esc(at(run.to, run.endHour))}</strong> <small class="muted">${duration(hours.reduce((a, [, h]) => a + h, 0))}, <span class="badge">confirmée par le mode de consigne</span></small>`
-      : `<strong>${shortDate(p.from)} → ${shortDate(p.to)}</strong> <small class="muted">${s.days} jours, ${p.manual ? 'ajoutée' : p.confirmed ? '<span class="badge">confirmée par le mode de consigne</span>' : 'détectée'}</small>`;
+      ? `<strong>du ${esc(start ? at(start.day, start.hour) : at(run.from, null))} au ${esc(at(run.to, run.endHour))}</strong> <small class="muted">${duration(hours.reduce((a, [, h]) => a + h, 0))}, <span class="tag tag-info">confirmée par le mode de consigne</span></small>`
+      : `<strong>${shortDate(p.from)} → ${shortDate(p.to)}</strong> <small class="muted">${s.days} jours, ${p.manual ? 'ajoutée' : p.confirmed ? '<span class="tag tag-info">confirmée par le mode de consigne</span>' : 'détectée'}</small>`;
     const saving = expect ? absenceSaving(hours, heat, expect) : null;
     const savedEur = saving && heatPrice !== null ? saving.kwh * heatPrice : null;
     if (savedEur !== null) totalSaved += savedEur;
@@ -348,7 +348,6 @@ function historyAbsences(list: ReturnType<typeof absences>): string {
     <p class="card-sub">${esc(countedText(`hivers ${label(cur - 1)} et ${label(cur)} (septembre à août) · mode absent des radiateurs, sinon consommation`))}</p>
     <p>Ces jours restent comptés dans les comparaisons de cette page : <strong>${now} jour${now > 1 ? 's' : ''} d'absence l'hiver ${label(cur)}</strong>, ${before ? `${before} l'hiver ${label(cur - 1)}` : `aucun l'hiver ${label(cur - 1)}`}. Une absence fait baisser la consommation d'un hiver sans que le logement chauffe mieux.</p>
     <ul class="absence-list">${recent.map((p) => `<li>${esc(shortDate(p.from))} → ${esc(shortDate(p.to))} <small class="muted">${daysOf(p).length} jour${daysOf(p).length > 1 ? 's' : ''}${p.confirmed ? ', mode absent' : p.manual ? ', ajoutée' : ', détectée'}</small></li>`).join('')}</ul>
-    <a class="link" href="#outils-absences">Heures, économie estimée et corrections</a>
   </section>`;
 }
 

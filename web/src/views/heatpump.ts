@@ -12,6 +12,7 @@ import { html } from '../trusted';
 import '../simulators.css';
 import { lsKey } from '../scope';
 import { fmt1 as num1 } from '../glossary';
+import { GEAR, icon } from '../icons';
 
 const LS = lsKey('heatpump');
 const FRANCE_RENOV = 'https://france-renov.gouv.fr/';
@@ -102,7 +103,7 @@ export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
     const eur = (k: number) => (price ? fmtEur(k * price.price) : '—');
     const range = (a: number, b: number, f: (x: number) => string) => (Math.round(a) === Math.round(b) ? f(a) : `${f(a)} à ${f(b)}`);
     zone.innerHTML = html`<div class="verdict verdict-low">
-      <span class="verdict-icon" aria-hidden="true">▼</span>
+      <span class="verdict-icon" aria-hidden="true">${icon('down', 'inline')}</span>
       <div><p class="verdict-title">Économie estimée : ${range(sim.savedLow, sim.savedHigh, fmtKwh)}${price ? ` · ${range(sim.savedLow * price.price, sim.savedHigh * price.price, fmtEur)}` : ''} sur la saison</p>
       <p class="verdict-sub">Saison ${season} : ${fmtKwh(sim.heatKwh)} de chauffage selon la signature (${fmtKwh(measured)} mesurés) → ${range(sim.lowKwh, sim.highKwh, fmtKwh)} d'électricité avec la PAC, COP saisonnier ${num1(sim.copLow)} à ${num1(sim.copHigh)}${sim.share < 1 ? `, ${nf0.format(sim.share * 100)} % du chauffage par la PAC` : ''}.</p></div>
     </div>
@@ -114,7 +115,7 @@ export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
         [`PAC prudente (COP ${num1(sim.copLow)})`, fmtKwh(sim.highKwh), eur(sim.highKwh), `−${eur(sim.savedLow)}`],
       ],
     )}
-    <p class="hint muted">Montants aux prix actuels. ${price ? `Prix du kWh de chauffage : ${num1(price.price * 100)} c€ (${esc(price.source)}).` : 'Ajoutez vos prix (⚙ Paramètres → Contrat et prix) pour voir les montants en euros.'} ${sim.days} jours avec météo.</p>`;
+    <p class="hint muted">Montants aux prix actuels. ${price ? `Prix du kWh de chauffage : ${num1(price.price * 100)} c€ (${esc(price.source)}).` : `Ajoutez vos prix (${GEAR}Paramètres → Contrat et prix) pour voir les montants en euros.`} ${sim.days} jours avec météo.</p>`;
   };
   modeEl.addEventListener('change', show);
   lowEl.addEventListener('input', show);

@@ -2,8 +2,8 @@
 // entry: how it is drawn, from the v1.5 cards moved there (architecture-cible.md § 3), and the
 // event handlers that apply while it is shown. main.ts draws the shell (header, tab bar, back
 // arrow) and dispatches the events to the entry of the page shown only.
-import { activeRooms, ds, householdStatus, rawDataset, state } from './app';
-import { alert, list, pendingText, seg as segment, statusLine, switchField, waiting } from './components';
+import { COMFORT_THRESHOLDS, activeRooms, ds, householdStatus, rawDataset, state } from './app';
+import { alert, alertHtml, list, pendingText, seg as segment, statusLine, switchField, waiting } from './components';
 import type { Handlers } from './events';
 import { dayShort, fmt1, localDay } from './glossary';
 import { HISTORY_PAGES, type HistoryPage, type Route, SETTINGS, type SettingsPage, type Tool, routeKey } from './router';
@@ -25,7 +25,7 @@ import * as prices from './views/prices';
 import { qualityCard, qualityHandlers } from './views/quality';
 import { type Freshness, type MonthStatus, freshness, monthStatus } from './freshness';
 import type { SourceStatus } from './settings';
-import { stoppedRooms } from './views/offline-rooms';
+import { offlineNow, stoppedRooms } from './views/offline-rooms';
 import { SOURCE_NAME } from './source-names';
 import { renewAlert } from './views/renew';
 import * as report from './views/report';
@@ -179,7 +179,8 @@ function historyLinks(): string {
         changements: 'pièce par pièce, contre l’an dernier',
         froid: weather ? 'le chauffage selon le froid dehors' : 'avec la météo (prochaine collecte)',
         jours: weather ? 'quand le chauffage dévie de la météo' : 'avec la météo (prochaine collecte)',
-        calendrier: 'chaque jour de l’année, les absences',
+        calendrier: 'chaque jour de l’année, les absences et leurs corrections',
+        volets: 'les soirs notés, et ce qu’ils ont changé',
         flambees: 'les soirs où le poêle a chauffé',
         station: 'température, humidité et CO₂',
       }[p],
@@ -206,6 +207,8 @@ function renderHistoryDetail(view: HTMLElement, route: Route) {
       return stack(view, head, [(el) => drawAnalyse(el, records, 'calendrier')]);
     case 'station':
       return stack(view, head, [(el) => drawAnalyse(el, records, 'station')]);
+    case 'volets':
+      return stack(view, head, [(el) => drawAnalyse(el, records, 'volets')]);
     case 'flambees':
       return stack(view, '', [renderFiresPart]);
   }
@@ -304,13 +307,19 @@ function drawTool(view: HTMLElement, t: Tool) {
     void lazyCard(() => import('./views/plannings'), (m) => m.mountPlannings(document.getElementById('plannings-zone')), { zone: 'plannings-zone', what: 'Mes plannings' });
     return;
   }
+  if (t === 'economies') {
+    // the gains of the other screens ranked by euros: lazy chunk (the comparison, the simulation)
+    view.innerHTML = html`<div id="gestes-zone" aria-busy="true">${waiting('des économies possibles')}</div>`;
+    void lazyCard(() => import('./views/gestes'), (m) => m.mountGestes(document.getElementById('gestes-zone')), { zone: 'gestes-zone', what: 'Où sont les économies ?' });
+    return;
+  }
   if (t === 'questions') {
     view.innerHTML = html`<section class="card" id="questions-card" aria-busy="true"><h2>Questions types</h2></section>`;
     void lazyCard(() => import('./views/questions'), (m) => m.mountQuestions(document.getElementById('questions-card')), { zone: 'questions-card', what: 'Questions types' });
     return;
   }
   if (t === 'expliquer') return renderExplainTool(view);
-  const part = ({ consigne: 'consigne', pac: 'pac', teletravail: 'teletravail', absences: 'absences', volets: 'volets', analyse: 'ia' } as const)[t];
+  const part = ({ consigne: 'consigne', pac: 'pac', teletravail: 'teletravail', analyse: 'ia' } as const)[t];
   analyseView.draw(view, (m) => (m.renderAnalyse(view, records, part), simNote(view, t)), 'Outil');
 }
 
@@ -324,14 +333,26 @@ function renderEtat(view: HTMLElement) {
   const title = last ? `Données du ${dayShort(last, true)} : ${s.text}` : '';
   const head = last
     ? s.stale
-      ? alert('bad', `Données arrêtées au ${dayShort(last, true)} (il y a ${s.days} jours)`, 'La collecte est peut-être en panne : une alerte est ouverte dans les issues GitHub du dépôt ; vous pouvez la relancer depuis ⚙ Paramètres → Sources de données.')
+      ? alert('bad', `Données arrêtées au ${dayShort(last, true)} (il y a ${s.days} jours)`, 'La collecte est peut-être en panne : une alerte est ouverte dans les issues GitHub du dépôt ; vous pouvez la relancer depuis Paramètres → Sources de données.')
       : s.renew.length
         ? renewAlert((ds!.meta as { sources?: Record<string, SourceStatus> }).sources, localDay(), 'etat', false, title)
         : s.level === 'warn'
           ? alert('warn', title, why)
           : alert('good', `Données à jour : jusqu'au ${dayShort(last, true)}`, ds!.source === 'demo' ? 'Démo : données d’exemple.' : 'La collecte passe chaque nuit.')
     : '';
-  stack(view, `${head}<div id="etat-bilan" aria-busy="true">${statusLine(pendingText('Bilan des données', 'calcul'))}</div>`, [
+  // #888: the pill « à vérifier » of the header leads here: what to do comes first, with a link to
+  // the room out of reach (the advice was on the room's page only, behind 16 folds here). In the
+  // alert of the page when it is the « à vérifier » one (#387: the page holds in four screens),
+  // in one of its own under any other.
+  const todoText = offlineNow()
+    .map(
+      (o) =>
+        `<b>${esc(o.name)}</b> est hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== (last ?? '').slice(0, 4)))} : vérifier l’alimentation du radiateur, puis le redémarrer (<a class="link" href="#${routeKey({ page: 'piece', room: o.id })}">que faire ?</a>).`,
+    )
+    .join(' ');
+  const inHead = !!todoText && !!last && !s.stale && !s.renew.length && s.level === 'warn' && !failing;
+  const shown = inHead ? alertHtml('warn', todoText, { id: 'etat-todo' }, title) : `${head}${todoText ? alertHtml('warn', todoText, { id: 'etat-todo' }) : ''}`;
+  stack(view, `${shown}<div id="etat-bilan" aria-busy="true">${statusLine(pendingText('Bilan des données', 'calcul'))}</div>`, [
     (el) => settings.renderSettings(el, 'etat'),
     (el) => (el.innerHTML = html(qualityCard(false))),
   ]);
@@ -431,7 +452,6 @@ function renderParametres(view: HTMLElement) {
 
 const demoBanner = () => (ds!.source === 'demo' ? alert('info', 'Démo', 'Explorez librement : les réglages restent sur cet appareil et rien n’est envoyé à GitHub.') : '');
 
-const THRESHOLDS = [17, 17.5, 18, 18.5, 19, 19.5, 20, 20.5, 21];
 const scopeTag = settings.scopeTag;
 
 function renderSettingsPage(view: HTMLElement, route: Route) {
@@ -467,8 +487,8 @@ function renderSettingsPage(view: HTMLElement, route: Route) {
         (el) => drawAnalyse(el, records, 'travaux'),
         (el) =>
           (el.innerHTML = html(`<section class="card"><div class="card-head"><h2>Appareils saisis à la main</h2>${scopeTag('appareil')}</div>
-          <p class="hint muted">${ds!.linky.size && !tenant().on ? 'Ils se saisissent sous leur décomposition, dans la carte « Autres usages en détail » du Compteur (une seule carte, pour voir aussitôt leur part).' : 'Disponible avec le compteur Linky.'}</p>
-          ${ds!.linky.size && !tenant().on ? list([{ title: 'Autres usages en détail', sub: 'Compteur : prises, appareils saisis, veille', href: '#compteur-autres' }]) : ''}</section>`)),
+          <p class="hint muted">${ds!.linky.size && !tenant().on ? 'Ils se saisissent sous leur décomposition, dans la carte « Autres usages en détail » de l’onglet Usages (une seule carte, pour voir aussitôt leur part).' : 'Disponible avec le compteur Linky.'}</p>
+          ${ds!.linky.size && !tenant().on ? list([{ title: 'Autres usages en détail', sub: 'Usages : prises, appareils saisis, veille', href: '#usages-autres' }]) : ''}</section>`)),
       ]);
     case 'sources':
       return stack(view, head, [(el) => settings.renderSettings(el, 'sources')]);
@@ -476,7 +496,7 @@ function renderSettingsPage(view: HTMLElement, route: Route) {
       view.innerHTML = html`${head}<div id="money-zone"></div>
         <section class="card"><div class="card-head"><h2>Seuil de confort</h2>${scopeTag('appareil')}</div>
           <p class="hint muted">Une heure (ou un jour en moyenne) sous ce seuil compte comme froide, dans Pièces et Air et confort.</p>
-          <label class="select">Seuil <select data-threshold>${THRESHOLDS.map((t) => `<option value="${t}" ${t === state.comfortThreshold ? 'selected' : ''}>${fmt1(t)} °C</option>`).join('')}</select></label>
+          <label class="select">Seuil <select data-threshold>${COMFORT_THRESHOLDS.map((t) => `<option value="${t}" ${t === state.comfortThreshold ? 'selected' : ''}>${fmt1(t)} °C</option>`).join('')}</select></label>
         </section>
         <div id="goals-cold"></div>`;
       void lazyCard(() => import('./views/budget'), (m) => m.fillGoals(), { zone: 'money-zone', what: 'Budget et CO₂' });
@@ -540,8 +560,8 @@ export const PAGES: Record<Route['page'], Page> = {
   historique: { render: renderHistorique, handlers: [h(undefined, overview.handleChange), compareHandlers] },
   'historique-detail': { render: renderHistoryDetail, handlers: [compareHandlers, analyseHandlers, h(undefined, rooms.handleChange)] },
   // #301: the meter tab and its detail pages (views/meter.ts), one period for all of them
-  compteur: { render: renderMeter },
-  'compteur-detail': { render: renderMeter, handlers: [analyseHandlers] },
+  usages: { render: renderMeter },
+  'usages-detail': { render: renderMeter, handlers: [analyseHandlers] },
   journee: { render: renderDayPage },
   outils: { render: renderOutils },
   outil: { render: renderTool, handlers: [compareHandlers, analyseHandlers, h(undefined, (t) => explainView.get()?.handleChange(t) ?? false)], needsData: true },

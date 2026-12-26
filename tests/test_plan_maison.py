@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from collector import __main__ as cli
 from collector.floorplan import MAX_BYTES, PlanError, parse_floor_plan
@@ -66,7 +67,6 @@ def test_extra_keys_are_not_copied():
 
 
 def test_the_collection_reads_the_plan_from_a_secret():
-    yaml = pytest.importorskip("yaml")
     steps = yaml.safe_load((ROOT / ".github" / "workflows" / "collect.yml").read_text())["jobs"]["collect"]["steps"]
     collect = next(s for s in steps if s.get("name") == "Collecte")["env"]
     assert collect["FLOOR_PLAN_JSON"] == "${{ secrets.FLOOR_PLAN_JSON }}"

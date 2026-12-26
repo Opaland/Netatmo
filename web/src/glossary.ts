@@ -41,7 +41,7 @@ export const CATEGORY = {
 } as const;
 /**
  * #406: the name of a category when it is a USAGE (a share, a filter, a series): « Eau chaude »,
- * as on Accueil and Compteur. CATEGORY_LABEL (aggregate.ts) names the APPLIANCE of a room
+ * as on Accueil and Usages. CATEGORY_LABEL (aggregate.ts) names the APPLIANCE of a room
  * (« Chauffe-eau » in the list of rooms).
  */
 export const usageLabel = (c: Category): string => (c === 'heating' ? CATEGORY.heating : c === 'water_heater' ? CATEGORY.water : 'Ignoré');
@@ -105,6 +105,11 @@ export function dayShort(day: string, withYear = false): string {
 }
 /** « novembre 2026 » from « 2026-11 » or a day. */
 export const monthLong = (ym: string) => `${MONTHS_LONG[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+/** « de novembre 2026 », « d’avril 2026 » (elided before a vowel: avril, août, octobre). */
+export const ofMonth = (ym: string) => {
+  const m = monthLong(ym);
+  return /^[aeiouy]/i.test(m) ? `d’${m}` : `de ${m}`;
+};
 /** « nov. 2026 » from « 2026-11 » or a day. */
 export const monthShort = (ym: string) => `${MONTHS_SHORT[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 /** « 19 h », « 0 h ». */

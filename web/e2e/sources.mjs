@@ -5,7 +5,7 @@
 //   mandatory) are painted in the first screen, above the tab bar;
 // - no diagnostic on Sources: no « État des sources » list, no station batteries, no anticipation
 //   and lowering, no Linky peak; a link leads to État des données, which has them (one list);
-// - the demo: the time of the Linky peak is in the Compteur (« Puissance maximale »), painted;
+// - the demo: the time of the Linky peak is in Usages (« Puissance maximale »), painted;
 // - the demo: a name given to a Shelly clamp in ⚙ Sources de données is applied in « Ce qui
 //   compose les autres usages » without reloading, after that card had been computed once.
 // Run after `npm run build`: node e2e/sources.mjs   (port E2E_PORT; the fixtures are made if absent)
@@ -101,14 +101,14 @@ try {
     await ctx.close();
   }
 
-  // 2. The demo: the Linky peak in the Compteur; a clamp's name applied without reloading
+  // 2. The demo: the Linky peak in Usages; a clamp's name applied without reloading
   {
     const ctx = await browser.newContext({ viewport: SCREEN, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`démo : erreur JS ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && errors.push(`démo : console ${m.text()}`));
     await openDemo(page, base);
-    await goto(page, 'compteur');
+    await goto(page, 'usages');
     const peak = await until(page, async () => {
       const r = await page.evaluate(() => {
         const p = [...document.querySelectorAll('#power-card p')].find((x) => /pic quotidien/.test(x.textContent));
@@ -120,22 +120,22 @@ try {
       });
       return r;
     });
-    check(peak === 'ok', `Compteur : l’heure du pic Linky n’est pas peinte dans « Puissance maximale » (${peak})`);
+    check(peak === 'ok', `Usages : l’heure du pic Linky n’est pas peinte dans « Puissance maximale » (${peak})`);
 
     // the card computed once (what kept the old names until a reload)
     const parts = () => page.evaluate(() => document.getElementById('bd-parts')?.innerText ?? '');
-    await goto(page, 'compteur-autres');
-    check((await until(page, async () => ((await parts()) ? 'ok' : 'vide'))) === 'ok', 'Compteur → Autres usages : pas de décomposition');
-    check(!(await parts()).includes(NAME), 'Compteur → Autres usages : le nom de test est déjà là');
+    await goto(page, 'usages-autres');
+    check((await until(page, async () => ((await parts()) ? 'ok' : 'vide'))) === 'ok', 'Usages → Autres usages : pas de décomposition');
+    check(!(await parts()).includes(NAME), 'Usages → Autres usages : le nom de test est déjà là');
     await goto(page, 'parametres-sources');
     // the first Shelly clamp (a channel of the clamp meter; the Meross plugs come after it)
     const input = page.locator('#view input[data-shelly-name]').first();
     await input.waitFor({ timeout: 15000 });
     await input.fill(NAME);
     await input.press('Tab'); // the change event
-    await goto(page, 'compteur-autres');
+    await goto(page, 'usages-autres');
     const named = await until(page, async () => ((await parts()).includes(NAME) ? 'ok' : (await parts()).replace(/\s+/g, ' ').slice(0, 160)));
-    check(named === 'ok', `Compteur → Autres usages : le nom donné à la pince n’est pas appliqué sans recharger (« ${named} »)`);
+    check(named === 'ok', `Usages → Autres usages : le nom donné à la pince n’est pas appliqué sans recharger (« ${named} »)`);
     await ctx.close();
   }
 } catch (err) {
@@ -148,4 +148,4 @@ if (errors.length) {
   console.error(`Sources : ${errors.length} échec(s)\n- ${errors.join('\n- ')}`);
   process.exit(1);
 }
-console.log('Sources (premier écran, diagnostic dans État des données, pic au Compteur, nom de pince sans recharger) : OK');
+console.log('Sources (premier écran, diagnostic dans État des données, pic dans Usages, nom de pince sans recharger) : OK');

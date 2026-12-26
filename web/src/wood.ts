@@ -391,7 +391,7 @@ export function stoveWarmText(w: StoveWarm): { title: string; text: string } {
     text:
       `Sur ${w.days} jours de chauffe au bois des ${STOVE_WARM_WINDOW} derniers jours, la pièce était à ${fr1(w.mean)} °C en moyenne. ` +
       `La ramener à ${STOVE_ROOM_WARM} °C économiserait environ ${pct} % du bois de la saison ${w.season}-${w.season + 1}, soit ≈ ${steres}${eur > 0 ? ` et ${eur} €` : ''}. ` +
-      `Hypothèses : le seuil de ${STOVE_ROOM_WARM} °C, environ ${Math.round(ADEME_PER_DEGREE * 100)} % de bois par degré au-dessus (règle de l'ADEME pour le chauffage), et le bois de la saison d'après vos achats (⚙ Mon logement).`,
+      `Hypothèses : le seuil de ${STOVE_ROOM_WARM} °C, environ ${Math.round(ADEME_PER_DEGREE * 100)} % de bois par degré au-dessus (règle de l'ADEME pour le chauffage), et le bois de la saison d'après vos achats (Paramètres → Mon logement).`,
   };
 }
 

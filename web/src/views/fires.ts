@@ -12,6 +12,7 @@ import { html } from '../trusted';
 import { esc } from '../ui';
 import { stoveFires, stoveRooms } from './wood-state';
 import '../fires.css';
+import { GEAR } from '../icons';
 
 const NOTE = 'stove-answers';
 let answers: Answers = new Map();
@@ -79,7 +80,7 @@ export function renderFires(el: HTMLElement) {
     el.innerHTML = html(`<section class="card" id="fires-card" aria-labelledby="fires-title">
       <div class="card-head"><h2 id="fires-title">Flambées du poêle</h2></div>
       <p class="hint">Aucun soir où la détection peut juger pour l’instant : elle a besoin des relevés à la demi-heure de deux pièces voisines du poêle dont la température monte, radiateur à 0 W, au moins un soir. ${
-        stove ? '' : 'Déclarez aussi la pièce du poêle (⚙ Mon logement › Radiateurs arrêtés volontairement).'
+        stove ? '' : `Déclarez aussi la pièce du poêle (${GEAR}Mon logement › Radiateurs arrêtés volontairement).`
       } Sans détection, le bois du poêle est réparti selon les degrés-jours.</p>
       ${question}
     </section>`);

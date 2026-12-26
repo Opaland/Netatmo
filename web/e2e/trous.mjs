@@ -28,6 +28,11 @@ const pick = async (css, value) => {
   await frames(page);
   await ready(page);
 };
+/** #736: the secondary filters of Historique (year, usage, detail) are folded under « Filtres ». */
+const openFilters = async () => {
+  const s = page.locator('#view details.filters-more:not([open]) > summary');
+  if (await s.count()) await s.click();
+};
 const openValues = () => page.evaluate(() => document.querySelectorAll('#view details').forEach((d) => (d.open = true)));
 
 try {
@@ -87,7 +92,9 @@ try {
 
   // Historique, every month: no 0 for the water heater of 2024, « incomplet » by a month with gaps
   await goto(page, 'historique');
-  await pick('select[data-set="period"]', 'all');
+  await page.locator('[data-set="period"][data-value="all"]').click();
+  await frames(page);
+  await ready(page);
   await openValues();
   const table = await text('#main-table');
   const line = (label) => table.split('\n').find((l) => l.startsWith(label)) ?? '';
@@ -111,6 +118,7 @@ try {
 
   // Historique by room: the kitchen switched off on purpose (June 2025) uses 0, it is no missing measure
   await goto(page, 'historique');
+  await openFilters();
   await pick('select[data-set="period"]', '2025');
   await page.locator('[data-set="split"][data-value="room"]').click();
   await frames(page);

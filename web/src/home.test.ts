@@ -13,7 +13,6 @@ import {
   countedWhat,
   countedRows,
   expectedLabel,
-  homePeriod,
   homeRange,
   type MoneyVerdict,
   leftOut,
@@ -34,11 +33,8 @@ const LAST = '2026-11-08';
 const rec = (day: string, kwh: number, cat: DayRecord['cat'] = 'heating', room = 'r'): DayRecord => ({ day, kwh, cat, room }) as DayRecord;
 
 describe('period of Accueil', () => {
-  it('has the four choices of the maquette, a stale value falls back to the month', () => {
+  it('has the four choices of the maquette (their default: period-bar.test.ts)', () => {
     expect(HOME_PERIODS.map(([, l]) => l)).toEqual(['Mois', 'Saison', '12 mois', 'Année']);
-    expect(homePeriod('season')).toBe('season');
-    expect(homePeriod('2025')).toBe('month');
-    expect(homePeriod(undefined)).toBe('month');
   });
 
   it('month: the days of the month, the 12 months around it in the chart', () => {
@@ -117,6 +113,16 @@ describe('projection and what counted', () => {
     expect(rows[1].change).toBe(-50);
     expect(changeText(-50, 'vs 2025 à date')).toBe('−50 % vs 2025 à date');
     expect(changeText(null, 'vs 2025')).toMatch(/pas de comparaison/);
+  });
+  it('no change against a year earlier the readings of the line do not cover', () => {
+    // collection started on 20/11/2025: 11 days of November 2025 against 30 of 2026 said « +173 % »
+    const val = (_id: string, from: string) => (from.startsWith('2026') ? 30 : 11);
+    expect(countedRows(['a'], val, '2026-11-01', '2026-11-30', () => '2025-11-20')[0].change).toBeNull();
+    expect(countedRows(['a'], val, '2026-11-01', '2026-11-30', () => '2025-11-01')[0].change).toBeCloseTo(172.7, 1);
+    expect(countedRows(['a'], val, '2026-11-01', '2026-11-30')[0].change).toBeCloseTo(172.7, 1);
+    // a radiator added on 20/11/2025 in a home followed since 2022: its line only
+    const rows = countedRows(['a', 'b'], val, '2026-11-01', '2026-11-30', (id) => (id === 'b' ? '2025-11-20' : '2022-11-01'));
+    expect(rows.map((r) => r.change === null)).toEqual([false, true]);
   });
   it('monthly outdoor mean, the axis ticks', () => {
     const w = new Map<string, [number, number, number]>([

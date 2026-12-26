@@ -34,6 +34,7 @@ import { localDay } from '../glossary';
 import { html } from '../trusted';
 import { esc, fmtEur, hcHpAt, lastDay, longDate, nf0, table, tableToggle } from '../ui';
 import '../simulators.css';
+import { GEAR, icon } from '../icons';
 
 const LS = lsKey('solar');
 const IMPORT_NOTE = 'pvgis-import';
@@ -143,11 +144,11 @@ function draw(view: HTMLElement, d: NonNullable<typeof ds>) {
     return;
   }
   if (!lastCurveDay(curve)) {
-    zone.innerHTML = html('<p class="hint">Ce simulateur a besoin de la courbe de charge Linky à la demi-heure (à activer dans votre espace Enedis, puis ⚙ Sources de données).</p>');
+    zone.innerHTML = html(`<p class="hint">Ce simulateur a besoin de la courbe de charge Linky à la demi-heure (à activer dans votre espace Enedis, puis ${GEAR}Sources de données).</p>`);
     return;
   }
   if (!doc) {
-    zone.innerHTML = html('<p class="hint">Il manque un profil de production : indiquez la localisation et les toits dans <a href="#parametres-logement">⚙ Mon logement</a> (la collecte de la nuit le demandera à PVGIS), ou importez un fichier PVGIS ci-dessus.</p>');
+    zone.innerHTML = html(`<p class="hint">Il manque un profil de production : indiquez la localisation et les toits dans <a href="#parametres-logement">${GEAR}Mon logement</a> (la collecte de la nuit le demandera à PVGIS), ou importez un fichier PVGIS ci-dessus.</p>`);
     return;
   }
   const inputs = loadInputs();
@@ -265,7 +266,7 @@ function result(rows: SizeRows[], i: SolarInputs, w: NonNullable<ReturnType<type
   const missing = [...new Set(rows.flatMap((s) => s.rows.flatMap((r) => r.missing)))];
   const needs = [...money, ...(i.costPerKwc === null ? ['coût installé par kWc'] : []), ...missing];
   const verdict = sans.year
-    ? `<div class="verdict"><span class="verdict-icon" aria-hidden="true">☀</span><div><p class="verdict-title">Avec ${nf1.format(mid.kwc)} kWc, la maison utiliserait ${pct(sans.year.selfConsumed, sans.year.production)} de sa production${
+    ? `<div class="verdict"><span class="verdict-icon" aria-hidden="true">${icon('sun', 'inline')}</span><div><p class="verdict-title">Avec ${nf1.format(mid.kwc)} kWc, la maison utiliserait ${pct(sans.year.selfConsumed, sans.year.production)} de sa production${
         pilote.year ? `, ${pct(pilote.year.selfConsumed, pilote.year.production)} avec le pilotage` : ''
       }</p><p class="verdict-sub">${kwh(sans.year.production)} produits par an, dont ${kwh(sans.year.surplus)} partiraient sur le réseau sans pilotage. Le chauffage consomme l’hiver, les panneaux produisent l’été : c’est l’écart que mesure ce simulateur.</p></div></div>`
     : '';

@@ -326,3 +326,95 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : chaque porte lancée à côté d'une autre reçoit son propre `E2E_PORT` et son
   propre fichier de journal, écrits dans le brief de l'agent ; une porte rouge sur un port pris
   ou un journal mêlé se relance isolée avant d'être lue comme un défaut.
+
+### A30 · 09/12/2026 — Une boucle de fusion à liste d'exclusion a fusionné une PR de Dependabot
+
+- **Ce qui s'est passé** : pendant le passage du 07/12, la boucle qui met à jour et fusionne les PR
+  vertes de la routine recevait la liste des PR **à écarter**. Une PR de Dependabot ouverte
+  pendant qu'elle tournait (#820) n'y figurait pas : verte, elle a été fusionnée, alors que la
+  routine laisse ces PR au propriétaire. Le propriétaire l'a gardée ; la CI de `main` est restée
+  verte.
+- **Conduite** : une boucle qui fusionne reçoit la liste des PR **qu'elle a le droit** de
+  fusionner (liste d'inclusion), jamais celle des PR à éviter : ce qui arrive après son lancement
+  doit être exclu par défaut. Une PR de Dependabot, ou de qui que ce soit d'autre que la routine,
+  ne se fusionne pas sans geste du propriétaire.
+
+### A31 · 11/12/2026 — Remettre un essai « rouge » par `git checkout` a effacé le test qu'il éprouvait
+
+- **Ce qui s'est passé** : pour voir rouge le test du pire soir (revue de code du 11/12, PR #833),
+  une ligne du test a été retirée par `sed`, le test lancé, puis le fichier remis par
+  `git checkout tests/test_bilan.py`. Le test réécrit n'était pas encore commité : `git checkout`
+  a remis le fichier à `main` et effacé la réécriture avec la mutation. Vu aussitôt (`git diff`
+  vide), le test a été réécrit ; rien n'a été poussé à moitié.
+- **Conduite** : commiter (sur la branche, `--no-verify` au besoin) **avant** de muter un fichier
+  pour voir un test rouge, puis remettre la mutation par `git checkout HEAD -- <fichier>` ou en
+  inversant l'édition. Pour un fichier Python, A23 vaut toujours (cache à effacer).
+
+### A32 · 15/12/2026 — Une dépendance ajoutée à un script n'a pas été cherchée dans les checkouts partiels
+
+- **Ce qui s'est passé** : la PR #842 (jeton de poussée, revue complète du 12/12) a fait charger
+  `scripts/git-jeton.sh` par `scripts/donnees.sh`. Le relevé horaire (`releve-horaire.yml`) ne
+  tire du dépôt qu'une liste de fichiers (`sparse-checkout`) où `donnees.sh` figurait seul : ses
+  passages des 13 et 14/12 se sont arrêtés à « No such file or directory ». La porte ne lance pas
+  ce workflow ; la revue a lu chaque étape qui pousse, pas chaque étape qui lance le script.
+- **Conduite** : un fichier dont un script dépend désormais se cherche dans tous les workflows qui
+  lancent ce script, checkouts partiels compris. Le test
+  `test_a_sparse_checkout_holds_the_scripts_its_scripts_load` (`tests/test_jeton_git.py`) refuse
+  maintenant un checkout partiel qui liste un script sans les scripts qu'il charge.
+
+### A33 · 15/12/2026 — Un texte qui n'existe qu'à l'adresse publiée échappe à la porte
+
+- **Ce qui s'est passé** : #850 a élargi l'icône des alertes (un SVG au lieu d'un glyphe). Sa porte
+  locale et sa CI étaient vertes. C'est le balayage du site en ligne, après le déploiement de
+  6177754, qui a trouvé le défaut : « github » coupé au milieu, à 360 px et texte à 200 %, dans
+  l'avertissement « Rester connecté ».
+  - Cet avertissement n'apparaît que sur une adresse `*.github.io`. Sur 127.0.0.1, aucune porte ne
+    pouvait le voir.
+  - Pour reproduire, une sonde Chromium avec `--host-resolver-rules` passait en fait par le proxy du
+    conteneur et atteignait le vrai site. Son rouge venait de la version publiée, pas du correctif.
+    C'est en lisant `build.json` et le `innerHTML` servis qu'on l'a vu.
+- **Conduite** :
+  - Un changement de largeur d'un composant partagé (alerte, icône, colonne) se vérifie aussi sur
+    les textes qui dépendent de l'adresse.
+  - Pour les voir avant le déploiement : servir `dist` en HTTPS local sous le nom publié
+    (`--host-resolver-rules`, `--ignore-certificate-errors`), et lancer la sonde **sans** les
+    variables de proxy (`env -u HTTPS_PROXY -u HTTP_PROXY …`).
+  - Ne croire une sonde qu'après avoir vérifié qu'elle sert bien la version construite (un fichier
+    ou une chaîne que seule celle-ci contient).
+
+### A34 · 23/12/2026 — Des tests ignorés sur le runner, verts en local (#759)
+
+- **Ce qui s'est passé** : huit tests relisaient les workflows derrière `pytest.importorskip("yaml")`,
+  un neuvième le schéma publié derrière `jsonschema`. Ni l'un ni l'autre n'était installé par
+  `ci.yml` : ils étaient ignorés à chaque passage, et la CI restait verte. Un poste où ces modules
+  traînaient les exécutait, ce qui laissait croire qu'ils gardaient quelque chose.
+- **Conduite** : un module dont un test a besoin s'importe en tête du fichier (absent = rouge) et se
+  verrouille dans `requirements-test.txt` ; `tests/test_dependances_de_test.py` refuse les formes
+  usuelles d'un test ignoré faute de module (`importorskip`, `skip` sous `except ImportError`, `skipif`
+  ou `if` suivi de `skip` décidé par `find_spec` ou par une variable qu'il, ou ce `except`, a posée) ; ni
+  `except Exception`, ni `xfail`, ni `collect_ignore`, ni une détection passée par une fonction ou par une
+  seconde variable. Le nombre de tests ignorés d'un run se lit (`pytest -rs`), surtout quand il
+  diffère du local : se comparer à un environnement neuf, installé comme la CI.
+
+### A35 · 26/12/2026 — Un correctif change une grandeur sans revoir ceux qui la lisent (après #870)
+
+- **Ce qui s'est passé** : #870 a fait compter à une prise Meross ses seuls jours mesurés. Deux
+  calculs supposaient encore des jours complets : la régularité (un cycle hebdomadaire passait pour
+  « permanent », 438 kWh par an au lieu de 63) et la veille, diminuée de la puissance en marche sur
+  toute la période (426 kWh passaient en « Non attribué »). Les tests de #870 lisaient la ligne de la
+  prise, pas les autres.
+- **Conduite** : quand un correctif change la façon de compter un poste, chercher chaque lecture de ce
+  poste, et tester le total (poste + veille + non attribué) sur une prise mesurée peu de jours et sur
+  une prise à cycles (`breakdown.test.ts`).
+
+### A36 · 26/12/2026 — Un cadre privé de sa boîte, poussé après deux parcours sur trente-huit étapes (PR #931)
+
+- **Ce qui s'est passé** : pour qu'un tableau en fiches ne prenne plus le focus sous 600 px, son cadre
+  `.table-wrap` est passé en `display: contents`. Le commit est parti après `e2e:titres` et
+  `e2e:clavier` seulement. Un troisième parcours, `e2e:piece`, mesurait les noms de pièce par rapport
+  à ce cadre, qui n'avait plus de rectangle : six échecs en CI, sur les deux moteurs. La porte complète,
+  lancée avant de pousser, l'aurait dit en vingt minutes ; la CI l'a dit en trente, et à tout le monde.
+- **Conduite** : la conduite d'A35 vaut pour le CSS : avant de changer la boîte d'un élément partagé
+  (`display`, `position`, `overflow`), chercher qui le mesure (`grep` de sa classe dans `web/e2e/` et
+  `web/src/`). Et la correction d'une CI rouge ne se pousse pas plus vite qu'un autre commit : la porte
+  complète d'abord, les parcours choisis à la main ne la remplacent pas.

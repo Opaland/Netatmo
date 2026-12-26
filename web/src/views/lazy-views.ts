@@ -1,4 +1,4 @@
-// #555: the views shared by Historique, Compteur, the tools and ⚙ Mon logement, out of the first
+// #555: the views shared by Historique, Usages, the tools and ⚙ Mon logement, out of the first
 // screen (CONTRIBUTING.md § 2): one loader each, so that the pages and the meter share the module.
 import { lazyView } from '../lazy';
 import { canPrefetch } from '../offline';

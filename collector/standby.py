@@ -9,7 +9,7 @@ the `talon_logement_w` of the monthly analysis (collector/insights.py).
 #724: the drift. The talon of each of the last `TALON_DERIVE_NUITS` nights is compared to the talon
 of the `TALON_REF_JOURS` days before them; the standby is « en hausse » when every one of those nights
 is at least `TALON_DERIVE_W` above the reference (one noisy night says nothing). The app shows the
-detail on the Compteur (web/src/standby-drift.ts `standbyDrift`); the collector writes one word to
+detail on the Usages tab (web/src/standby-drift.ts `standbyDrift`); the collector writes one word to
 STANDBY_FILE and the workflow (collect.yml, « Alerte veille en hausse ») opens or closes the issue.
 
 TypeScript and Python cannot share a function: both sides are held to the same cases,

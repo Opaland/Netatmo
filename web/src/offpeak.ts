@@ -332,8 +332,8 @@ export const rangesText = (ranges: readonly HcRange[]) => ranges.map((r) => `${m
 /** Where the ranges come from, said on the screen. */
 export const SOURCE_TEXT: Record<HcSource, string> = {
   releves: 'lues dans vos relevés',
-  saisies: 'saisies dans ⚙ Mon contrat',
-  supposees: 'supposées (celles de votre compteur, sur votre facture, peuvent différer : saisissez-les dans ⚙ Mon contrat)',
+  saisies: 'saisies dans Paramètres → Mon contrat',
+  supposees: 'supposées (celles de votre compteur, sur votre facture, peuvent différer : saisissez-les dans Paramètres → Mon contrat)',
 };
 
 /**

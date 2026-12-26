@@ -1,5 +1,5 @@
 // Printable annual report ("Rapport annuel").
-import { type Category, type DayRecord, MONTHS_SHORT, monthlyByYear, pctChange, perDjuChange } from '../aggregate';
+import { type Category, type DayRecord, MONTHS_SHORT, monthlyByYear, onWeather, pctChange, perDjuChange } from '../aggregate';
 import { djuBetween, fitSeason, roomDeltas, signaturePoints } from '../analysis';
 import { djuMethodText } from '../dju';
 import { ds, setState, state } from '../app';
@@ -71,7 +71,7 @@ export function renderReport(view: HTMLElement) {
   const wPrev = ds!.weather && win ? djuBetween(ds!.weather, win.prevFrom, win.prevTo) : null;
   // #638: « à climat égal » by the one rule of Année par année and the anonymised report (null:
   // too mild a span, or no heating the year before: the line is left out, never « +∞ % »)
-  const climate = w && wPrev ? perDjuChange(sum(cmp, 'heating'), w.dju, sum(prev, 'heating'), wPrev.dju) : null;
+  const climate = w && wPrev ? perDjuChange(sum(onWeather(cmp, ds!.weather!), 'heating'), w.dju, sum(onWeather(prev, ds!.weather!), 'heating'), wPrev.dju) : null;
   const deltas = roomDeltas(all, cmpFrom, cmpTo);
   const ranked = roomDeltas(all, from, end);
   const roomsSorted = activeRooms()
@@ -107,16 +107,16 @@ export function renderReport(view: HTMLElement) {
     </div>
     <h2 class="report-title">${esc(ds!.meta.home.name)} — bilan énergie ${year}${end < `${year}-12-31` ? ` <small>(au ${longDate(end)})</small>` : ''}</h2>
     <div class="kpis">
-      <article class="kpi"><h3>Consommation</h3><p class="kpi-value">${fmtKwh(tot)}</p><p class="kpi-sub">${win ? delta(sum(cmp), sum(prev), `vs ${year - 1}${fullYear ? '' : ' à date'}`) : delta(tot, 0)}${unmeasuredHtml}${caveatHtml}</p></article>
+      <article class="kpi"><p class="t-tile">Consommation</p><p class="kpi-value">${fmtKwh(tot)}</p><p class="kpi-sub">${win ? delta(sum(cmp), sum(prev), `vs ${year - 1}${fullYear ? '' : ' à date'}`) : delta(tot, 0)}${unmeasuredHtml}${caveatHtml}</p></article>
       ${
         cost !== null && months > 0
-          ? `<article class="kpi"><h3>Coût estimé (${WITH_SUBSCRIPTION})</h3><p class="kpi-value">${fmtEur(cost)}</p><p class="kpi-sub">${fmtEur(cost / months)} par mois en moyenne${
+          ? `<article class="kpi"><p class="t-tile">Coût estimé (${WITH_SUBSCRIPTION})</p><p class="kpi-value">${fmtEur(cost)}</p><p class="kpi-sub">${fmtEur(cost / months)} par mois en moyenne${
               fullYear ? '' : ` <small class="muted">sur ${nf1(months)} mois (du ${shortDate(covFrom)} au ${shortDate(end)})</small>`
             }</p></article>`
           : ''
       }
-      ${waterNone ? `<article class="kpi"><h3>Chauffage / chauffe-eau</h3><p class="kpi-value">${fmtKwh(sum(yr, 'heating'))}</p><p class="kpi-sub">chauffage seul : chauffe-eau non mesuré en ${year}</p></article>` : `<article class="kpi"><h3>Chauffage / chauffe-eau</h3><p class="kpi-value">${nf0.format((sum(yr, 'heating') / Math.max(tot, 1)) * 100)} % / ${nf0.format((sum(yr, 'water_heater') / Math.max(tot, 1)) * 100)} %</p><p class="kpi-sub">${fmtKwh(sum(yr, 'heating'))} · ${fmtKwh(sum(yr, 'water_heater'))}</p></article>`}
-      ${w && wPrev ? `<article class="kpi"><h3>Rigueur de l'hiver (degrés-jours)</h3><p class="kpi-value">${nf0.format(w.dju)}</p><p class="kpi-sub">${delta(w.dju, wPrev.dju, "de froid vs l'hiver précédent")}</p></article>` : ''}
+      ${waterNone ? `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${fmtKwh(sum(yr, 'heating'))}</p><p class="kpi-sub">chauffage seul : chauffe-eau non mesuré en ${year}</p></article>` : `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${nf0.format((sum(yr, 'heating') / Math.max(tot, 1)) * 100)} % / ${nf0.format((sum(yr, 'water_heater') / Math.max(tot, 1)) * 100)} %</p><p class="kpi-sub">${fmtKwh(sum(yr, 'heating'))} · ${fmtKwh(sum(yr, 'water_heater'))}</p></article>`}
+      ${w && wPrev ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (degrés-jours)</p><p class="kpi-value">${nf0.format(w.dju)}</p><p class="kpi-sub">${delta(w.dju, wPrev.dju, "de froid vs l'hiver précédent")}</p></article>` : ''}
     </div>
     <h3>Faits marquants</h3>
     <ul class="facts">
@@ -127,6 +127,7 @@ export function renderReport(view: HTMLElement) {
       ${fit ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${(-fit.slope).toFixed(2).replace('.', ',')} kWh</strong> de plus par jour pour chaque degré en moins dehors.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
+    ${ds!.meta.has_bilan ? '<div id="report-review-zone"></div>' : ''}
     <h3>Mois par mois</h3>
     <div class="chart" id="report-chart" role="img" aria-label="Consommation mensuelle comparée à l'année précédente"></div>
     <h3>Par pièce</h3>
@@ -177,6 +178,8 @@ export function renderReport(view: HTMLElement) {
   );
   // #570: the rooms not measured on both sides are no step of the waterfall (named above it)
   drawWaterfall(document.getElementById('report-waterfall')!, new Map([...deltas].filter(([id]) => !both?.ids.has(id))), year, windowSuffix(win));
+  // #722: the reviews of the season and of the year written by the AI, only with the meta's flag (lazy module)
+  if (ds!.meta.has_bilan) void lazyCard(() => import('./review'), (m) => m.renderReviews(document.getElementById('report-review-zone'), year), { zone: 'report-review-zone', what: 'Bilan rédigé par l’IA' });
   // S-6.3: offer comparator and maximum power, lazy module (entry chunk budget)
   void lazyCard(() => import('./annual-share'), (m) => m.renderReportExtras(document.getElementById('report-extras'), year), { zone: 'report-extras', what: 'Comparateur d’offres' });
   // #127: kWh/m²/an against the DPE thresholds, hidden without any surface (lazy module)

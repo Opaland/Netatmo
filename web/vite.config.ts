@@ -38,7 +38,7 @@ export default defineConfig({
         // worker yet, i.e. the first visit: it makes that page work offline without a reload. A
         // page already controlled switches worker when the waiting one is activated anyway.
         clientsClaim: true,
-        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Encrypted data: try the network first (fresh nightly data), fall back to cache offline.
         // S-7.12: requests are conditional (cache: 'no-cache' → ETag, 304 when unchanged), the
         // hourly files are fetched in the background on Wi-Fi (src/offline.ts), and the public
@@ -58,5 +58,6 @@ export default defineConfig({
       },
     }),
   ],
-  build: { chunkSizeWarningLimit: 900 },
+  // direction D: a font is never inlined in the style sheet (the CSP has no `font-src data:`)
+  build: { chunkSizeWarningLimit: 900, assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined) },
 });

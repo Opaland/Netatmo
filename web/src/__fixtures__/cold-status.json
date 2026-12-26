@@ -1,0 +1,14 @@
+{
+ "_": "#841: « froid prolongé » (S-12.5) is one rule, the collector's cold_status (collector/cold.py, the alert) and the app's coldStatus (web/src/cold.ts). Read by tests/test_cold.py and web/src/simulators.test.ts (AGENTS.md §5). `means`: day -> mean °C, null standing for a value that is not a finite number (JSON has no NaN): such a day is not a reading. Fictitious data.",
+ "cases": [
+  { "name": "deux jours de suite sous le seuil", "means": { "2025-01-01": 15, "2025-01-02": 13, "2025-01-03": 12, "2025-01-04": 11 }, "threshold": 14, "days": 2, "archive_last": "2025-01-04", "status": "cold", "streak": 3 },
+  { "name": "pas assez de jours", "means": { "2025-01-02": 15, "2025-01-03": 12, "2025-01-04": 11 }, "threshold": 14, "days": 3, "archive_last": "2025-01-04", "status": "ok", "streak": 2 },
+  { "name": "au seuil : pas froid", "means": { "2025-01-04": 14 }, "threshold": 14, "days": 1, "archive_last": "2025-01-04", "status": "ok", "streak": 0 },
+  { "name": "un trou arrête la série", "means": { "2025-01-01": 10, "2025-01-03": 10 }, "threshold": 14, "days": 2, "archive_last": "2025-01-03", "status": "ok", "streak": 1 },
+  { "name": "dernier relevé trop ancien", "means": { "2025-01-01": 10 }, "threshold": 14, "days": 1, "archive_last": "2025-01-04", "status": "stale", "streak": 0 },
+  { "name": "aucun relevé", "means": {}, "threshold": 14, "days": 1, "archive_last": "2025-01-04", "status": "stale", "streak": 0 },
+  { "name": "une moyenne non finie n'est pas un relevé : ni froide, ni la dernière", "means": { "2025-01-02": 12, "2025-01-03": 11, "2025-01-04": null }, "threshold": 14, "days": 2, "archive_last": "2025-01-04", "status": "cold", "streak": 2 },
+  { "name": "une moyenne non finie au milieu est un trou", "means": { "2025-01-02": 12, "2025-01-03": null, "2025-01-04": 11 }, "threshold": 14, "days": 2, "archive_last": "2025-01-04", "status": "ok", "streak": 1 },
+  { "name": "que des valeurs non finies", "means": { "2025-01-04": null }, "threshold": 14, "days": 1, "archive_last": "2025-01-04", "status": "stale", "streak": 0 }
+ ]
+}

@@ -156,7 +156,15 @@ def encrypt_json(obj: object, passphrase: str, salt: bytes, kdf: Kdf | int = ITE
     kdf = as_kdf(kdf)
     key = derive_key(passphrase, salt, kdf)
     iv = os.urandom(12)
-    plaintext = pad(json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    try:
+        text = json.dumps(obj, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    except ValueError as err:
+        if "Out of range float" not in str(err):
+            raise
+        # #838: NaN / Infinity is not JSON: the app's JSON.parse would refuse the whole file (as a
+        # wrong passphrase). Fail loudly here instead, without the value or its place (public log).
+        raise ValueError("chiffrement refusé : une valeur non finie (NaN ou infini) n'est pas du JSON") from None
+    plaintext = pad(text.encode("utf-8"))
     ct = AESGCM(key).encrypt(iv, plaintext, None)
     return {"v": VERSION, **kdf.fields(), "salt": _b64(salt), "iv": _b64(iv), "ct": _b64(ct)}
 

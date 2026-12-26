@@ -327,7 +327,7 @@ describe('manifeste (#357)', () => {
       expect(s.url).toMatch(/^\.\/#/);
       expect(parseRoute(s.url.slice(2))).not.toBeNull();
     }
-    expect(SHORTCUTS.map((s) => s.hash)).toEqual(['accueil', 'pieces', 'compteur', 'etat']);
+    expect(SHORTCUTS.map((s) => s.hash)).toEqual(['accueil', 'pieces', 'usages', 'etat']);
   });
   it('keeps a maskable icon', () => {
     expect(MANIFEST.icons.some((i) => 'purpose' in i && i.purpose === 'maskable')).toBe(true);
@@ -336,8 +336,8 @@ describe('manifeste (#357)', () => {
     const primitives = readFileSync(new URL('./styles/tokens.primitives.css', import.meta.url), 'utf8');
     const tokens = readFileSync(new URL('./styles/tokens.css', import.meta.url), 'utf8');
     const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    expect(tokens).toMatch(/--surface-page:\s*var\(--sand-2\)/);
-    expect(primitives).toContain(`--sand-2: ${THEME_COLOR};`);
+    expect(tokens).toMatch(/--surface-page:\s*var\(--paper-1\)/);
+    expect(primitives).toContain(`--paper-1: ${THEME_COLOR};`);
     expect(index).toContain(`<meta name="theme-color" content="${THEME_COLOR}" media="(prefers-color-scheme: light)" />`);
     expect(MANIFEST.theme_color).toBe(THEME_COLOR);
   });

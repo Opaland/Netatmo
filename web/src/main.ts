@@ -16,10 +16,10 @@ import { framedHtml, isFramed } from './frame';
 import { prefetchForOffline, unavailable, updateNetStatus } from './offline';
 import { PAGES, currentSelection, dataStatus, keptFilterHtml } from './pages';
 import { type Route, allowed, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
-import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockNotice, markIdleLock } from './session';
+import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockMinutes, lockNotice, markIdleLock } from './session';
 import { isIos, keyLoss, lossMessage, readMark, writeMark } from './storage';
 import { type SwipeDir, onSwipe, step } from './swipe';
-import { HOME_PERIODS, type HomePeriod, homePeriod } from './home';
+import { HOME_PERIODS, type HomePeriod, historyPeriod, screenPeriod } from './period-default';
 import { historyPeriods } from './views/overview';
 import { tenant } from './tenant';
 import { downloadBlob, esc, filtered, keepFocusClear, lastDay, roomName, valuesFold } from './ui';
@@ -31,31 +31,20 @@ import { SIMPLE_PAGES } from './views/proche';
 import { followTabBar } from './tabbar';
 import * as settings from './views/settings';
 import { html } from './trusted';
+import { stateTone, tagClass } from './tag';
 import { listenInstall } from './install';
 import { startPwa } from './pwa';
 import { nothingKept, renderOfflineScreen } from './views/offline-screen';
 import { warmViews } from './views/lazy-views';
+import { type IconName, icon, mountIcons } from './icons';
 import './style.css';
-import { alertHtml, onRadioKey } from './components';
+import { alertHtml, filtersToggled, onRadioKey } from './components';
 
 // #357: Chrome may offer the installation while the page is still loading: listen first.
 listenInstall();
 
-// ------------------------------------------------------------------ icons
-const ICONS: Record<string, string> = {
-  accueil: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
-  pieces: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
-  historique: '<path d="M3 17l5-5 4 3 8-8"/><path d="M3 21h18"/>',
-  compteur: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M8 5l-1-2M16 5l1-2"/>',
-  outils: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
-  piece: '<path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-7h6v7"/>',
-  aide: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/>',
-  settings:
-    '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-  back: '<path d="M15 18l-6-6 6-6"/>',
-};
-const icon = (name: string) =>
-  `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] ?? ''}</svg>`;
+// #733: the icons live in icons.ts (one sprite, mounted before the first render).
+mountIcons();
 
 // ------------------------------------------------------------------ routing (#308)
 /** Current route: the address bar first, else the last page shown (remembered), else Accueil. */
@@ -172,16 +161,16 @@ function render() {
   app.innerHTML = html`
   <header class="top" data-swipe="${swipePeriod(route) ? 'period' : 'tab'}">
     <div class="title">
-      <p class="home-name">${esc(meta.home.name)}${ds.source === 'demo' ? ' <span class="badge">démo</span>' : ''}</p>
+      <p class="home-name">${esc(meta.home.name)}${ds.source === 'demo' ? ' <span class="tag tag-info">démo</span>' : ''}</p>
     </div>
-    <div class="top-actions"><a class="status-pill ${s.level}" href="#etat" data-view="etat" title="État des données"><span class="dot" aria-hidden="true"></span><span class="pill-long">${esc(s.label)}</span><span class="pill-short">${esc(s.short)}</span><span class="sr-only"> : ${esc(s.text)}, voir l'état des données</span></a>
+    <div class="top-actions"><a class="${tagClass(stateTone(s.level), true)}" href="#etat" data-view="etat" title="État des données"><span class="dot" aria-hidden="true"></span><span class="tag-long">${esc(s.label)}</span><span class="tag-short">${esc(s.short)}</span><span class="sr-only"> : ${esc(s.text)}, voir l'état des données</span></a>
     <a class="icon-btn" href="#parametres" data-view="parametres" aria-label="Paramètres"${route.page === 'parametres' ? ' aria-current="page"' : ''}>${icon('settings')}</a></div>
   </header>
   <nav class="tabs${tabs.length === 3 ? ' three' : ''}" aria-label="Onglets" data-swipe="tab">
     ${tabs
       .map(
         ([k, l]) =>
-          `<a href="#${k}" data-view="${k}" aria-label="${esc(l)}"${isOn(k) ? ' aria-current="page"' : ''}>${icon(state.simple && k.startsWith('piece') ? 'piece' : state.simple && k === 'aide' ? 'aide' : k)}<span>${esc(l)}</span></a>`,
+          `<a href="#${k}" data-view="${k}" aria-label="${esc(l)}"${isOn(k) ? ' aria-current="page"' : ''}>${icon(state.simple && k.startsWith('piece') ? 'piece' : state.simple && k === 'aide' ? 'aide' : (k as IconName))}<span>${esc(l)}</span></a>`,
       )
       .join('')}
   </nav>
@@ -375,7 +364,7 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
 /** Changes of the shell: room selection, simple view, lock delay, pinned room, threshold. */
 function shellChange(t: Ctl): boolean {
   if (t.dataset.lockAfter !== undefined) {
-    setState({ lockAfter: Number(t.value) });
+    setState({ lockAfter: lockMinutes(Number(t.value)) });
     idle.configure(state.lockAfter);
     return true;
   }
@@ -448,6 +437,7 @@ app.addEventListener('submit', (e) => ds && dispatch([...pageHandlers(), ...card
 app.addEventListener('toggle', (e) => {
   const t = e.target as HTMLElement;
   if (valuesFold(t)) state.showTables = t.open;
+  else filtersToggled(t); // #736: the fold of a filter bar stays as left across redraws
 }, true);
 
 // #594 (WCAG 2.4.11): a focused element is never left under its pinned column nor the tab bar; and the
@@ -482,17 +472,17 @@ app.addEventListener('keydown', (e) => {
 
 // ------------------------------------------------------------------ swipe (S-7.11)
 /**
- * #348: the screens with one period (Accueil, Pièces and a room, Compteur and its detail pages, Historique) change
+ * #348: the screens with one period (Accueil, Pièces and a room, Usages and its detail pages, Historique) change
  * it by a swipe on the header, the others change tab; the tab bar always changes tab. The
  * periods in the order of their control: swipe right for the next, longer one.
  */
 function swipePeriod(route: Route): { list: [string, string][]; current: string; set(v: string): void } | null {
-  if (route.page === 'accueil') return { list: HOME_PERIODS, current: homePeriod(state.home), set: (v) => setState({ home: v as HomePeriod }) };
-  if (route.page === 'compteur' || route.page === 'compteur-detail')
-    return { list: HOME_PERIODS, current: homePeriod(state.meter), set: (v) => setState({ meter: v as HomePeriod }) };
+  if (route.page === 'accueil') return { list: HOME_PERIODS, current: screenPeriod('accueil', state.home), set: (v) => setState({ home: v as HomePeriod }) };
+  if (route.page === 'usages' || route.page === 'usages-detail')
+    return { list: HOME_PERIODS, current: screenPeriod('usages', state.meter), set: (v) => setState({ meter: v as HomePeriod }) };
   if (route.page === 'pieces' || route.page === 'piece')
-    return { list: HOME_PERIODS, current: homePeriod(state.pieces), set: (v) => setState({ pieces: v as HomePeriod }) };
-  if (route.page === 'historique') return { list: historyPeriods(), current: state.period, set: (v) => setState({ period: v }) };
+    return { list: HOME_PERIODS, current: screenPeriod('pieces', state.pieces), set: (v) => setState({ pieces: v as HomePeriod }) };
+  if (route.page === 'historique') return { list: historyPeriods(), current: historyPeriod(state.period, ds!.meta.years), set: (v) => setState({ period: v }) };
   return null;
 }
 
@@ -597,8 +587,7 @@ async function start() {
     renderLock(startError(err), !(err instanceof NoData));
     return;
   }
-  setDataset(opened);
-  showApp();
+  showApp(opened); // #840: an error while installing it says so too
 }
 
 /** Lock screen, adapted to whether real data exists and to a key lost since the last visit. */

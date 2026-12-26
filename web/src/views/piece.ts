@@ -13,9 +13,10 @@ import { type Dataset, loadRoom30, loadRoomState } from '../data';
 import type { DatasetDoc } from '../loader';
 import { BEDROOMS_ID } from '../household';
 import { periodsFromR30, rangesOn, rangesText, toHours } from '../offpeak';
-import { NO_REFERENCE, TEMP, dayLong, dayShort, fmt1, fmtTemp, hourMin, hourRange, plural, signedPct, vsLabel } from '../glossary';
+import { NO_REFERENCE, TEMP, dayLong, dayShort, fmt1, fmtTemp, hourMin, hourRange, plural, rangeLabel, signedPct, vsLabel } from '../glossary';
 import { GOAL_CHOICES, goalOf, goalProgress, goalSentence, validGoals, withGoal } from '../goal';
-import { HOME_PERIODS, type HomeRange, homePeriod, homeRange, scopeTitle } from '../home';
+import { HOME_PERIODS, type HomeRange, homeRange, scopeTitle } from '../home';
+import { screenPeriod } from '../period-default';
 import { daysBetween } from '../periods';
 import { bucketMarks, countIn, missingText } from '../periods';
 import { uncertainDays } from '../checks';
@@ -34,6 +35,7 @@ import {
 } from '../piece';
 import { type Room30, tempDrops, unpack } from '../room30';
 import { html } from '../trusted';
+import { stateTone, tagClass } from '../tag';
 import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, roomColor } from '../ui';
 import { ABSENCE_MODES, type RoomState, type StateCell, bits, modeLabel } from '../windows';
 import { lazyCard } from '../lazy';
@@ -44,6 +46,7 @@ import { roomPerM2Text } from '../isolation';
 import { stoveRooms, woodDays, woodSettings } from './wood-state';
 import { stoveWarm, stoveWarmText, woodSeasons } from '../wood';
 import { currentPlan } from './plan-state';
+import { GEAR } from '../icons';
 
 // ------------------------------------------------------------------ documents (loaded on demand)
 /** Hourly room states (window, load shedding, modes): one document, a year of daily aggregates. */
@@ -62,7 +65,7 @@ onDatasetLoaded(() => {
  * is apart. The half hours are loaded for the last 40 days only: the time at the requested
  * temperature and the falls of temperature are said over the month, and only then.
  */
-export const piecesRange = (last: string): HomeRange => homeRange(homePeriod(state.pieces), last);
+export const piecesRange = (last: string): HomeRange => homeRange(screenPeriod('pieces', state.pieces), last);
 const HALF_HOURS = 40;
 
 /** A document, redrawing the page shown once it arrives; undefined while loading, null when absent. */
@@ -234,9 +237,9 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
     const f = roomFigures(x.room.id, from, to);
     const pill = comfortPill(f.cold ?? 0, f.open, thr);
     const sub = x.run
-      ? `<span class="pill${x.run.stopped ? '' : ' warn'}">${esc(offlineText(x.run))}</span>${x.est ? ` · ≈ ${esc(fmtKwh(x.est))} estimés` : ''}`
+      ? `<span class="${tagClass(x.run.stopped ? 'neutral' : 'warn')}">${esc(offlineText(x.run))}</span>${x.est ? ` · ≈ ${esc(fmtKwh(x.est))} estimés` : ''}`
       : f.temp !== null
-        ? `${fmt1(f.temp)}\u00a0°C · <span class="pill ${pill.level}">${esc(pill.text)}</span>`
+        ? `${fmt1(f.temp)}\u00a0°C · <span class="${tagClass(stateTone(pill.level))}">${esc(pill.text)}</span>`
         : '<span class="muted">pas de température relevée</span>';
     const tag = x.room.id === BEDROOMS_ID ? ' <span class="tag">regroupées</span>' : '';
     return `<li><a class="row" href="#piece-${esc(encodeURIComponent(x.room.id))}" data-room-link="${esc(x.room.id)}"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}${tag}</span><span class="s">${sub}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
@@ -244,10 +247,12 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
   const water = byCost(rows.filter((x) => x.room.category === 'water_heater')).map((x) => {
     const s = offPeakShare(x.room.id, from, to);
     const sub = s === undefined ? 'heures creuses, heures de chauffe' : `${nf0.format(s * 100)} % en heures creuses`;
-    return `<li><a class="row" href="#chauffe-eau"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}</span><span class="s">${esc(sub)}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
+    // #887: the row shows a cost, it leads to the page that has it (the room's, like the rows above);
+    // the hours (off-peak share, contactor) are one touch further, under « Pour aller plus loin »
+    return `<li><a class="row" href="#piece-${esc(encodeURIComponent(x.room.id))}" data-room-link="${esc(x.room.id)}"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}</span><span class="s">${esc(sub)}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
   });
   view.innerHTML = html(`<h1 class="page-title" id="page-title" tabindex="-1">Pièces</h1>
-  ${periodBar(seg('pieces', r.period, HOME_PERIODS, 'Période'), `${scopeTitle(r)} · coût, température et confort sur la période, trié par coût · froid : moyenne du jour sous ${fmtTemp(thr)}`)}
+  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · coût, température et confort sur la période, trié par coût · froid : moyenne du jour sous ${fmtTemp(thr)}` })}
   ${planSwitch()}
   ${heated.length ? `<ul class="list" aria-label="Pièces chauffées, de la plus chère à la moins chère">${heated.join('')}</ul>` : ''}
   ${water.length ? `<p class="section-title">Appareils</p><ul class="list" aria-label="Appareils">${water.join('')}</ul>` : ''}
@@ -265,7 +270,7 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
  */
 function renderPiecesPlan(view: HTMLElement, o: PiecesOpts, r: HomeRange) {
   view.innerHTML = html(`<h1 class="page-title" id="page-title" tabindex="-1">Pièces</h1>
-  ${periodBar(seg('pieces', r.period, HOME_PERIODS, 'Période'), `${scopeTitle(r)} · le plan de la maison, chaque pièce colorée par la valeur choisie`)}
+  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · le plan de la maison, chaque pièce colorée par la valeur choisie` })}
   ${planSwitch()}
   <div class="part" id="pieces-plan"></div>
   <p class="section-title">Comparer avec l’an dernier</p>
@@ -275,7 +280,7 @@ function renderPiecesPlan(view: HTMLElement, o: PiecesOpts, r: HomeRange) {
   const plan = currentPlan();
   if (!plan) {
     zone.innerHTML = html(`<section class="card" id="plan-card"><div class="card-head"><h2>Plan de la maison</h2></div>
-      <p class="hint">Pas encore de plan. Dessinez les pièces et placez les appareils dans <a href="#parametres-logement">⚙ Mon logement</a> : elles s’affichent ici, colorées par la consommation, la température ou le confort.</p></section>`);
+      <p class="hint">Pas encore de plan. Dessinez les pièces et placez les appareils dans <a href="#parametres-logement">${GEAR}Mon logement</a> : elles s’affichent ici, colorées par la consommation, la température ou le confort.</p></section>`);
     return o.compare(document.getElementById('pieces-compare')!);
   }
   void lazyCard(
@@ -347,7 +352,7 @@ export function renderPiece(view: HTMLElement, id: string) {
   // #152: a goal at equal climate, over the heating season (apart from the period below, as « Maintenant »)
   if (heating) parts.push(goalCard(id, mine, last));
   // #388: one period for everything below « Maintenant »
-  parts.push(periodBar(seg('pieces', r.period, HOME_PERIODS, 'Période'), scopeTitle(r)));
+  parts.push(periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: scopeTitle(r) }));
   parts.push(tilesRow(mine, m, r30, ids, r, heating));
   if (heating && [...m.days].some(([d, v]) => d >= from && d <= to && v !== null)) {
     parts.push(`<section class="card" id="piece-temp">
@@ -369,14 +374,14 @@ export function renderPiece(view: HTMLElement, id: string) {
     if (heating) parts.push(radiatorCard(id, ids, rs, r));
   }
   parts.push(`<section class="card"><div class="card-head"><h2>Pour aller plus loin</h2></div><ul class="list">${[
-    room.category === 'water_heater' ? listRow({ title: 'Chauffe-eau', sub: 'heures creuses, heures de chauffe, contacteur', href: '#chauffe-eau' }) : '',
+    room.category === 'water_heater' ? listRow({ title: 'Heures du chauffe-eau', sub: 'part en heures creuses, heures de chauffe, contacteur', href: '#chauffe-eau' }) : '',
     listRow({ title: 'Air et confort', sub: 'toutes les pièces : heures sous le seuil, fenêtres, CO₂, sondes', href: '#confort' }),
     listRow({ title: 'Qu’est-ce qui a changé ?', sub: 'pièce par pièce, dans Historique', href: '#historique' }),
   ].join('')}</ul></section>`);
   view.innerHTML = html(parts.join(''));
 
   const tempEl = document.getElementById('piece-temp-chart');
-  if (tempEl) drawTemp(tempEl, room.name, m, setpoints, days, thr);
+  if (tempEl) drawTemp(tempEl, m, setpoints, days, thr);
   const consoEl = document.getElementById('room-detail');
   if (consoEl) drawConso(consoEl, room.id, mine, r);
   if (document.getElementById('piece-surface')) {
@@ -394,7 +399,7 @@ export function renderPiece(view: HTMLElement, id: string) {
         el.outerHTML = html(
           m2
             ? listRow({ title: 'Surface · kWh par m²', sub: 'sur la période', value: `${fmt1(m2).replace(/,0$/, '')} m² · ${roomPerM2Text(kwh, m2, stove, (v) => nf0.format(v)).replace(' kWh/m²', '\u00a0kWh/m²')}` })
-            : listRow({ title: 'Surface', sub: 'à saisir dans ⚙ Mon logement, pour les kWh par m²', href: '#parametres-logement' }),
+            : listRow({ title: 'Surface', sub: 'à saisir dans Paramètres → Mon logement, pour les kWh par m²', href: '#parametres-logement' }),
         );
       },
       { zone: 'piece-surface', what: 'Surface' },
@@ -525,7 +530,6 @@ function tilesRow(
   const delta = !run && before > 0 ? (eur !== null && eurBefore ? pctChange(eur, eurBefore) : pctChange(kwh, before)) : null;
   const tiles = [
     tile({
-      level: 2,
       label: `${eur === null ? 'Consommation' : 'Coût'}${run ? ', jours mesurés' : ''}`,
       value: eur === null ? fmtKwh(kwh) : fmtEur(eur),
       sub: `${eur === null ? '' : `${esc(fmtKwh(kwh))} · `}${comparison(delta, vsLabel(from, to), { none: run ? `${offlineText(run)} : ${run.stopped ? 'changement de mode de chauffage' : 'non comparé'}` : NO_REFERENCE })}`,
@@ -538,7 +542,6 @@ function tilesRow(
     if (t)
       tiles.push(
         tile({
-          level: 2,
           label: 'Température moyenne',
           value: `${fmt1(t.mean)}\u00a0°C`,
           sub: esc(`${sourceLabel(m.source)}${sp ? ` · demandée ${fmtTemp(sp.mean)}` : ''}`),
@@ -550,7 +553,6 @@ function tilesRow(
     if (at)
       tiles.push(
         tile({
-          level: 2,
           label: 'Temps à la consigne',
           value: `${nf0.format(at.share * 100)}\u00a0%`,
           sub: 'part des heures',
@@ -567,7 +569,7 @@ function tilesRow(
 }
 
 // ------------------------------------------------------------------ temperature chart
-function drawTemp(el: HTMLElement, name: string, m: ReturnType<typeof measured>, sp: Map<string, [number, number | null]> | undefined, days: string[], thr: number) {
+function drawTemp(el: HTMLElement, m: ReturnType<typeof measured>, sp: Map<string, [number, number | null]> | undefined, days: string[], thr: number) {
   const meas = days.map((d) => {
     const v = m.days.get(d);
     return v === null || v === undefined ? null : Math.round(v * 10) / 10;
@@ -576,10 +578,12 @@ function drawTemp(el: HTMLElement, name: string, m: ReturnType<typeof measured>,
   const cold = meas.map((v) => (v !== null && v < thr ? v : null));
   const n = cold.filter((v) => v !== null).length;
   const axis = tempAxis([...meas, ...req]);
-  el.setAttribute('aria-label', `${name}, ${days.length > 1 ? `du ${dayShort(days[0])} au ${dayShort(days[days.length - 1])}` : dayShort(days[0] ?? '')} : ${n ? `${plural(n, 'jour')} sous ${fmt1(thr)}\u00a0°C` : `aucun jour sous ${fmt1(thr)}\u00a0°C`}`);
   const labels = days.map((d) => dayShort(d));
+  // #782: the period with its year, by the rule of the periods (« du 1er nov. au 8 nov. 2026 »)
+  const period = days.length > 1 ? rangeLabel(days[0], days[days.length - 1]) : `le ${dayShort(days[0] ?? '', true)}`;
   lineChart(el, {
     labels,
+    period,
     series: [
       { name: `Mesurée (${sourceLabel(m.source)})`, color: cssVar('--series-measure'), data: meas },
       { name: 'Demandée (consigne)', color: cssVar('--series-reference'), data: req, dashed: true },
@@ -589,6 +593,8 @@ function drawTemp(el: HTMLElement, name: string, m: ReturnType<typeof measured>,
     scale: true,
     endLabels: false,
   });
+  // the cold days after the figures (the name of the chart, kept by `describe`, stays the card's)
+  el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${n ? `${plural(n, 'jour')} sous ${fmt1(thr)}\u00a0°C` : `Aucun jour sous ${fmt1(thr)}\u00a0°C`}.`);
   // points visible, requested temperature dashed, cold days marked, axis around the data (never 0)
   chartOf(el).setOption({
     legend: { show: false },
@@ -655,7 +661,7 @@ function coldCard(
     ${rs ? '' : '<p class="hint muted">L’état des radiateurs (fenêtre, délestage, mode) n’est pas relevé pour ce logement : seules la température demandée et les chutes brusques de température sont lues.</p>'}
     ${howDetails(
       'Comment c’est calculé',
-      `<p class="hint">Un jour est froid quand sa température moyenne (${esc(sourceLabel(m.source))}) est sous le seuil de ${esc(fmt1(thr))}\u00a0°C, réglable dans ⚙ Paramètres → Objectifs et alertes. Pour chacun, l’application regarde l’état des radiateurs relevé chaque heure (fenêtre ouverte, délestage, mode absence ou hors-gel), la température demandée ce jour-là, et les chutes brusques de la température de la demi-heure (au moins 1,5 °C en une heure sans baisse de la consigne).</p>`,
+      `<p class="hint">Un jour est froid quand sa température moyenne (${esc(sourceLabel(m.source))}) est sous le seuil de ${esc(fmt1(thr))}\u00a0°C, réglable dans ${GEAR}Paramètres → Objectifs et alertes. Pour chacun, l’application regarde l’état des radiateurs relevé chaque heure (fenêtre ouverte, délestage, mode absence ou hors-gel), la température demandée ce jour-là, et les chutes brusques de la température de la demi-heure (au moins 1,5 °C en une heure sans baisse de la consigne).</p>`,
     )}
   </section>`;
 }

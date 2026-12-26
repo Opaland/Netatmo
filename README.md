@@ -13,6 +13,10 @@ Ce que l'application mobile ne fait pas, et que celle-ci fait :
   **projection** de fin d'année ;
 - le **coût réel** au tarif EDF en vigueur chaque jour, selon **votre contrat période par période**
   (offre, puissance souscrite), et un **comparateur Base / heures creuses / Tempo** ;
+- une **prévision des sept jours qui viennent** : le chauffage attendu en kWh et en euros, avec sa
+  fourchette, d'après la température annoncée et la signature du logement (Accueil, « Cette semaine ») ;
+- **où sont les économies** : les gains déjà calculés (offre la moins chère, puissance souscrite trop
+  haute, 1 °C de moins) classés par euros par an, dans l'onglet Outils ;
 - la **puissance maximale appelée** (Linky) face à la puissance souscrite ;
 - l'historique complet de la **station météo Netatmo** (tous les modules : température, humidité, CO₂) ;
 - la **signature énergétique** du logement (kWh par jour selon la température extérieure), et selon
@@ -188,6 +192,11 @@ tels quels (toujours chiffrés) dans `data/` (ou `DATA_DIR`), en remplaçant ceu
 commitez-les pour que le site les serve (dans la branche `data` si la variable `DATA_BRANCH` est
 posée, voir ci-dessous).
 
+Chaque enveloppe doit avoir le sel et la dérivation du `keyinfo` de la sauvegarde (l'appli n'en
+connaît pas d'autre), sinon la restauration est refusée. Un document de `data/` absent de la
+sauvegarde est nommé ; s'il n'est plus lisible avec cette clé (un `rekey` depuis), il est déplacé
+dans `data-avant-restauration/` (jamais commité), à vider avant une autre restauration (#841).
+
 **Ce que compte `verify` (#550).** L'énergie par année et par catégorie, comptée comme l'appli :
 chaque jour une fois, dans l'année du jour. Un jour présent dans deux fichiers d'année (l'audit le
 nomme `deux-fichiers`) garde la valeur du fichier de son année, jamais la somme des deux ; un jour
@@ -307,17 +316,39 @@ Netatmo renouvelle le jeton à chaque utilisation : le collecteur garde le nouve
    les données horaires existent) en W, kWh/an et €/an au prix du moment ; la demi-heure la plus
    chargée des 12 derniers mois face à la puissance souscrite ; et la courbe d'un jour au choix.
 
-**Prises connectées Meross** (#701, décisions D106 à D109 du 02/12/2026) : avec les secrets
-`MEROSS_EMAIL` et `MEROSS_PASSWORD` (saisis dans ⚙ Paramètres → Sources de données, groupe
-« Prises connectées Meross », ou à la main ; marche à suivre dans
-[docs/INSTALLER.md](docs/INSTALLER.md#ajouter-des-prises-connectées-facultatif), #752), la collecte de nuit se connecte **une fois** au cloud Meross
-(compte sans double authentification) et garde, chiffrés dans `data/meross.enc.json` avec le nom de
-chaque prise, les kWh de chaque **jour terminé** que le cloud rend (le jour en cours n'est jamais
-écrit, un jour gardé n'est jamais réécrit, une prise hors ligne laisse ses jours absents). Le journal
-public ne dit que des nombres (« 3 prises, 3 en ligne… ») ; un échec Meross ne fait pas échouer la
-collecte. « État des sources » montre la ligne **Prises Meross** (dernier succès ou échec, nombre de
-prises) ; un foyer sans aucune prise n'y voit qu'une ligne « Prises connectées » (#770). L'usage
-**Électroménager** de Compteur additionne les prises (#702). Détails dans
+**Prises connectées Meross** (#701, décisions D106 à D109 du 02/12/2026 ; réfrigérateur,
+lave-linge, sèche-linge…). Meross ne publie **aucune API officielle** : la collecte passe par la
+bibliothèque communautaire `meross_iot` (licence MIT), comme l'intégration Home Assistant « Meross
+Cloud ». Meross peut la casser sans préavis ; la source Meross tombe alors en échec, les autres
+continuent.
+1. **Les conditions de votre compte Meross** : lisez-les vous-même avant de donner vos identifiants
+   (le projet ne les a pas lues, [docs/juridique.md](docs/juridique.md)).
+2. **Le compte** : celui de l'application Meross qui voit les prises, **sans double
+   authentification** (une collecte de nuit ne peut pas saisir de code à usage unique : le compte
+   qui en demande un est refusé, et l'issue « 🔑 Jeton à renouveler » s'ouvre), de préférence avec un
+   mot de passe propre à Meross.
+3. **Les secrets** `MEROSS_EMAIL` et `MEROSS_PASSWORD` (⚙ Paramètres → Sources de données, groupe
+   « Prises connectées Meross », ou à la main ; marche à suivre dans
+   [docs/INSTALLER.md](docs/INSTALLER.md#ajouter-des-prises-connectées-facultatif), #752). Hors
+   d'Europe seulement, une **variable** (onglet *Variables*) `MEROSS_API_BASE` =
+   `https://iotx-us.meross.com` ou `https://iotx-ap.meross.com` ; sans elle, l'hôte européen, et si
+   Meross indique l'une des deux autres régions, la connexion s'y refait une fois.
+4. **Le diagnostic d'abord** (conseillé) : workflow **Diagnostic**, case « Prises Meross » seule. Il
+   se connecte une fois et dit, sans nom, identifiant ni valeur, combien d'appareils le compte voit,
+   lesquels annoncent l'historique par jour, et si la connexion passe sans double authentification
+   (commande `meross-diagnostic` ci-dessous ; il n'écrit rien dans `data/`).
+
+Chaque nuit, la collecte se connecte **une fois** au cloud Meross (déconnexion à la fin, même sur
+erreur) et garde, chiffrés dans `data/meross.enc.json` avec le nom de chaque prise (l'identifiant de
+la prise n'y est jamais en clair : une empreinte salée), l'énergie de chaque **jour terminé** que le
+cloud rend (le jour en cours n'est jamais écrit, un jour gardé n'est jamais réécrit, une prise hors
+ligne laisse ses jours absents, jamais 0). Ni puissance instantanée, ni courbe dans la journée. Au
+plus `MAX_CALLS_MEROSS` appels par collecte (30 par défaut ; une nuit à trois prises en fait 8). Le
+journal public ne dit que des nombres (« 3 prises, 3 en ligne… ») ; un échec Meross ne fait pas
+échouer la collecte. « État des sources » montre la ligne **Prises Meross** (dernier succès ou échec,
+nombre de prises) ; un foyer sans aucune prise n'y voit qu'une ligne « Prises connectées » (#770).
+L'usage **Électroménager** de l'onglet Usages (ex-Compteur) additionne les prises (#702), et l'analyse IA, si elle est
+activée, commente l'électroménager une fois par mois (#721, ci-dessous). Détails dans
 [docs/api-notes.md](docs/api-notes.md#prises-meross-cloud-meross-701).
 
 **Prises connectées Shelly** (consommation des gros appareils : réfrigérateur, congélateur,
@@ -366,6 +397,13 @@ Les autres nuits, la collecte vérifie la clé sans rien générer ni payer (lec
 modèle) : le résumé du run affiche « IA : clé valide » ou « clé refusée ». Une clé refusée (révoquée,
 sans droit ou sans crédit) ouvre l'issue « 🔑 Jeton à renouveler » dès la nuit suivante ; une panne
 passagère d'Anthropic (surcharge, réseau) ne l'ouvre pas.
+Quand une étape échoue après qu'une autre a abouti la même nuit, la ligne « IA » dit d'abord ce qui
+a été fait (« clé valide, analyse du mois rédigée ; puis erreur … ») : le texte écrit est gardé.
+Si Claude refuse de rédiger un texte (refus du modèle), le résumé du run le dit (« analyse du mois :
+refus du modèle ») et la demande payante n'est pas refaite les nuits suivantes pour le même mois (le
+même jour, pour un jour inhabituel) : elle repart avec le mois suivant, ou à la main pour l'analyse
+(`python -m collector insights --force`). Règle proposée, à confirmer (#821, `REFUSAL_HOLDS_PERIOD`
+dans `collector/claude.py`).
 
 **Protections budgétaires (#729)**, en plus de la limite de dépense que vous posez dans la Console
 Anthropic (*Settings* → *Limits*). Chaque appel à Claude est vérifié **avant** de partir ; un plafond
@@ -374,7 +412,7 @@ Valeurs proposées, à confirmer (D112), réglables par variable de dépôt (ong
 
 | Garde | Par défaut | Variable |
 |---|---|---|
-| Appels par collecte | 6 | `MAX_CALLS_IA` |
+| Appels par collecte | 8 | `MAX_CALLS_IA` |
 | Appels par jour (UTC) | 20 | `IA_MAX_APPELS_JOUR` |
 | Dépense estimée par mois | 2 $ | `IA_BUDGET_MOIS_USD` |
 | Disjoncteur | plus de 10 appels en une heure, plus de 4 collectes appelant Claude le même jour, ou un appel qui coûte plus de 5 fois la médiane des appels connus de la même fonction | — |
@@ -385,7 +423,7 @@ collecte. Tant que l'IA est bloquée, une issue **« 🛑 IA bloquée : budget o
 a coupé, depuis quand et comment réarmer, sans aucun montant ; elle se ferme seule quand l'IA repart.
 État des données → État des sources montre la dépense estimée du mois face au plafond, les appels du
 jour et l'état du disjoncteur. La revue par agents (`revue-agents.yml`) refuse de partir au-delà de
-6 runs dans le mois (variable `IA_MAX_REVUES_MOIS`), compte lu dans l'API Actions sans secret ; deux
+6 démarrages de l’agent dans le mois (variable `IA_MAX_REVUES_MOIS` ; un lancement refusé avant lui ne compte pas), compte lu dans l'API Actions sans secret ; deux
 collectes, ou deux revues, ne tournent jamais en même temps (`concurrency`).
 
 Une fois par mois, l'application calcule elle-même tous les chiffres du mois écoulé, et Claude
@@ -395,11 +433,18 @@ si un contrat est partagé, °C, degrés-jours, pourcentages), au plus cinq jour
 et la puissance maximale Linky, des compteurs de confort de la station (CO₂, humidité, heures sous
 19 °C), le total du mois et les jours mesurés de chaque prise connectée, et la couverture des
 données ; et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) : écart du chauffage, degrés-jours, pièces les plus écartées, heures de fenêtre
-ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
+ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par saison de chauffe et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
 « prise 1 ») : leurs vrais noms sont remis dans le texte localement, avant
 l'enregistrement chiffré. Pour l'électroménager, les jours de fonctionnement, les kWh et le coût du
 lave-linge et du sèche-linge et la tendance du réfrigérateur, chaque appareil sous son pseudonyme et son
-type (« lave-linge » plutôt que son nom). Ni nom du logement, ni adresse, ni coordonnées, ni identifiants, ni autre donnée
+type (« lave-linge » plutôt que son nom). Pour le bilan de la saison de chauffe (d'octobre à avril, rédigé à partir du 1er mai)
+et de l'année (à partir du 1er janvier), les totaux et leur évolution à climat égal, chaque pièce sous son
+pseudonyme avec sa consigne moyenne, le chauffe-eau, les prises et le Linky s'ils sont là, le coût et trois
+pistes d'économie chiffrées par l'application ; le bilan s'affiche dans le Rapport annuel. Pour les
+questions toutes faites (« Pourquoi ce mois coûte plus (ou moins) que l'an dernier ? », « Quelle pièce a le plus
+dérivé ? », « Le chauffe-eau est-il normal ? »…), la nuit qui suit l'analyse du mois, les faits de chaque
+question calculés par l'application, en une seule requête ; une question sans assez de faits n'est pas posée.
+Les réponses s'affichent sous l'analyse (Outils → Analyse IA du mois), une bulle par question touchée. Ni nom du logement, ni adresse, ni coordonnées, ni identifiants, ni autre donnée
 journalière, ni heure (`tests/test_promesses.py` le vérifie sur la démonstration). La clé reste un secret GitHub : elle n'est jamais dans le site.
 
 Dans l'onglet Analyse, la carte affiche le modèle, les jetons consommés et le **coût estimé** de
@@ -529,7 +574,7 @@ chambre l'est). Les totaux sont identiques avec ou sans la vue foyer.
 
 ### Soirs « volets fermés »
 
-Onglet Analyse, carte **Volets fermés le soir** : cochez « volets fermés ce soir » (ou notez un autre
+Historique › **Volets fermés le soir** (un journal : il était dans Outils jusqu'à #754) : cochez « volets fermés ce soir » (ou notez un autre
 soir). Les dates restent sur l'appareil ; exportez-les en CSV pour les garder ou les reprendre sur un
 autre appareil (bouton Importer). Dès 7 soirs notés en période de chauffe (environ 4
 semaines en alternant), la carte compare le chauffage de nuit (22 h → 7 h, données horaires) des
@@ -560,7 +605,8 @@ elle est déjà ouverte : fenêtre oubliée, radiateur bloqué… L'issue étant
 jour d'absence du logement (mode absence ou hors-gel au moins 6 h sur tous les radiateurs, D119), ni
 un jour perdu, estimé ou de coupure ; l'issue se ferme seule après 7 jours sans nouveau jour
 inhabituel (D120). La **variable** facultative `APP_URL` donne l'adresse de l'application quand elle
-n'est pas celle de GitHub Pages.
+n'est pas celle de GitHub Pages (pour les liens de toutes les alertes, « jeton à renouveler »
+comprise).
 
 **Pourquoi ce jour-là ? (#720)** Avec la clé `ANTHROPIC_API_KEY`, la même nuit, Claude explique ce
 jour en deux ou trois phrases. Le **code** calcule les faits du jour (écart du chauffage à l'attendu,
@@ -580,7 +626,7 @@ leurs relevés horaires existent : le chiffre de la page Veille) des **5 derniè
 **30 jours** d'avant. Quand chacune de ces nuits la dépasse d'au moins **40 W** (valeurs proposées, à
 confirmer, D111), elle ouvre une *issue* « 📈 Consommation de veille en hausse » : un appareil resté
 allumé, un réfrigérateur qui force… Une seule nuit plus haute ne suffit pas. L'issue, publique, ne donne
-**aucune valeur** : seulement un lien vers l'application (`#compteur-veille`), qui dit depuis quand,
+**aucune valeur** : seulement un lien vers l'application (`#usages-veille` ; l'ancienne adresse `#compteur-veille`, celle des issues ouvertes avant #754, y mène aussi), qui dit depuis quand,
 combien de watts en plus et ce qu'ils coûtent par an au prix du contrat. Elle se ferme seule quand la
 veille revient sous le seuil. Rien n'est jugé sans courbe Linky, quand une nuit manque, ou quand un
 radiateur mesuré se tait (hors de portée, il chauffe encore : ses watts passeraient pour de la veille).
@@ -661,7 +707,7 @@ l'erreur est notée dans l'état des sources et le résumé de la collecte.
 
 Le résumé de chaque collecte donne aussi le **nombre d'appels et leur durée par source**. Chaque
 source a un plafond par collecte : Intuis 300 (3 000 pour la récupération de tout l'historique),
-station Netatmo 400, Linky 200, Open-Meteo 20, Shelly 30, Meross 30, PVGIS 8, IA (Anthropic) 4. Plafond atteint : la collecte s'arrête proprement
+station Netatmo 400, Linky 200, Open-Meteo 20, Shelly 30, Meross 30, PVGIS 8, IA (Anthropic) 8. Plafond atteint : la collecte s'arrête proprement
 pour cette source, garde ce qui a été récupéré et reprend la nuit suivante (une récupération
 d'historique interrompue continue d'elle-même). Pour changer un plafond, ajoutez une **variable**
 (onglet *Variables*, pas *Secrets*) `MAX_CALLS_INTUIS`, `MAX_CALLS_NETATMO`, `MAX_CALLS_LINKY` ou
@@ -685,6 +731,14 @@ Le collecteur classe chaque pièce en **chauffage** ou **chauffe-eau** d'après 
 ```
 
 Les identifiants de pièces s'obtiennent avec `python -m collector discover` (voir plus bas).
+
+### Serveur Intuis
+
+Par défaut, la collecte s'adresse à `https://app.muller-intuitiv.net` et, s'il est injoignable à la
+connexion, au serveur de secours d'Intuis `https://app-prod.intuis-sas.com`. La variable d'environnement
+facultative `INTUIS_API_BASE` (lue aussi dans le `.env` local ; les workflows ne la transmettent pas)
+désigne un autre serveur : il est alors le **seul** contacté, et vos identifiants ne partent jamais
+ailleurs, même s'il ne répond pas.
 
 ## Jours estimés
 
@@ -772,7 +826,8 @@ web/                application PWA (Vite + TypeScript + ECharts)
 docs/               notes sur l'API, étude de l'existant, feuille de route, règles du projet (PROJET.md)
   etudes/           études « faut-il le faire ? » (volets Wiser, plateforme domotique, Home Assistant
                     et Zigbee, module intérieur de la station, audit de tous les appareils et achats, origine dédiée,
-                    découpage des deux plus gros fichiers, plan domotique 2027-2030 à 1 500 €)
+                    découpage des deux plus gros fichiers, plan domotique 2027-2030 à 1 500 €,
+                    virage de l'archive au conseiller)
   design/           inventaire de l'interface (couleurs, typographie, composants), base du design system
   revues-agents/    consignes des revues de code, design et promesses par agents (à chaque version)
   bmad/             cadrage BMAD : brief, revue des 72 personas, PRD, architecture, epics, QA

@@ -27,7 +27,9 @@ from claude_factice import FauxClaude, erreur, refus, reponse, tronquee
 
 import collector
 from collector import claude, redact
+from collector import claude_budget as cb
 from collector.budget import DEFAULT_CAPS, METER, CallCapReached
+from collector.claude_budget import LEDGER
 from collector.insights import ANALYSE, BEDROOMS_ALIAS, compute_facts, generate, nightly
 from collector.model import HEATING
 from collector.storage import Store
@@ -76,6 +78,7 @@ def test_the_analysis_sends_the_same_request_as_before_the_harness(demo_dir, tmp
     # #703: the demo has Meross plugs since; the request was recorded on the demo without them (the
     # Meross plugs in the facts are held by tests/test_analyse_prises.py)
     assert store.meta.pop("has_meross") is True
+    store.replace("meross", {})  # #821: the plugs read are those of a document with days, not of the meta
     assert generate(store, today=TODAY, force=True, client=client)
     (kw,) = client.created
     sent = {k: v for k, v in kw.items() if k != "system"}
@@ -142,6 +145,49 @@ def _scenario_electromenager(path: Path, demo_dir: Path) -> tuple[Store, dict, F
     return store, claude.stored(store, appliances.APPLIANCE_NOTE), client
 
 
+def _scenario_bilan(key: str):
+    """#722: the review of the demo's latest season or year (`latest_periods` of TODAY)."""
+
+    def run(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
+        from collector import review
+
+        facts = review.review_facts(Store(demo_dir, "demo"), key)
+        assert facts and facts["comparaison"]["evolution_a_climat_egal_pct"] is not None and len(facts["pistes"]) == 3
+        track = facts["pistes"][0]
+        client = _client(
+            f"### En bref {MARK}\n{facts['total_kwh']} kWh, à climat égal "
+            f"{facts['comparaison']['evolution_a_climat_egal_pct']} %.\n\n### Trois pistes\n1. {track['piste']} : "
+            f"environ {track['eur_economises']} €, {track['kwh_economises']} kWh."
+        )
+        store = _copy(demo_dir, path)
+        fn = {f.name: f for f, _k in review.latest_periods(TODAY)}
+        name = "bilan-saison" if key.startswith("saison") else "bilan-annee"
+        for _f, k in review.latest_periods(TODAY):  # the other one written already: one review a night
+            if k != key:
+                store.put("bilan", "entries", k, None, {"period": k, "markdown": "Écrit."})
+        assert review.generate(store, today=TODAY, client=client)
+        return store, claude.stored(store, fn[name], key), client
+
+    return run
+
+
+def _scenario_questions(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
+    """#727: the questions of the demo's last month, the night after its analysis."""
+    from collector import questions
+
+    facts = questions.question_facts(Store(demo_dir, "demo"), DEMO_MONTH)
+    assert facts and len(facts["questions"]) >= 5
+    cost, room = facts["questions"][0]["faits"], facts["questions"][2]["faits"]
+    client = _client(
+        f"### cout\n{MARK} : environ {cost['cout_energie_estime_eur']} €, {cost['total_kwh']} kWh.\n"
+        f"### piece\n{room['piece']} : {room['kwh']} kWh."
+    )
+    store = _copy(demo_dir, path)
+    store.replace("insights", {"period": DEMO_MONTH, "generated": "2026-11-08T04:30:00+00:00", "markdown": "Écrit."})
+    assert questions.generate(store, today=TODAY, client=client)
+    return store, claude.stored(store, questions.QUESTIONS_IA), client
+
+
 # One scenario per declared function: how to run it on the demo with the fake client, the text of the
 # answer made of numbers of its own facts (and MARK). Returns the store, what was stored, the client. A
 # new function without its scenario fails `test_every_declared_function_has_its_contract_scenario`.
@@ -149,6 +195,9 @@ SCENARIOS = {
     "analyse": _scenario_analyse,
     "jour-inhabituel": _scenario_jour_inhabituel,
     "electromenager": _scenario_electromenager,
+    "bilan-saison": _scenario_bilan("saison-2025-2026"),
+    "bilan-annee": _scenario_bilan("annee-2025"),
+    "questions": _scenario_questions,
 }
 
 
@@ -271,17 +320,44 @@ def test_a_line_break_or_a_plain_space_does_not_join_two_numbers():
     assert claude._numbers("2026 180 jours, 12 345,5 kWh") == [2026.0, 180.0, 12345.5]
 
 
+def test_a_small_number_with_a_unit_must_be_in_the_facts():
+    """#839: 0 to 31 stay allowed bare (a day, a count of tips), never as a measure: a share, an energy, a
+    cost, a temperature or a power recomputed by the model is caught, however small."""
+    facts = {"chauffage_kwh": 310.0, "chauffage_kwh_annee_precedente": 372.0}
+    assert claude.unknown_numbers("Le chauffage a baissé de 17 % (310 kWh contre 372 kWh).", facts) == [17.0]
+    for text in ("17\u00a0%", "17 pour cent", "25 kWh", "3 €", "4 euros", "19,5 °C", "20°", "4 W", "6 kVA", "12 Wh"):
+        assert claude.unknown_numbers(text, facts) == [float(text.split()[0].rstrip("°").replace(",", "."))], text
+    assert claude.unknown_numbers("2 conseils, le 12 janvier, 3 jours, 2 à 4 fois", facts) == []
+    assert claude.unknown_numbers("base 18 °C des degrés-jours", facts) == []  # weather.DJU_BASE
+    assert claude.unknown_numbers("12 % de plus", {"part_pct": 12}) == []  # in the facts: allowed
+    assert claude.unknown_numbers("17 wagons, 3 watts", facts) == [3.0]  # a word is not a unit; watts is
+
+
 def test_the_per_run_cap_stops_the_call_and_the_rewrite(tmp_path):
     store = january(tmp_path)
     METER.reset({claude.SOURCE: 1})
     client = FauxClaude([reponse("### Bien\n999 kWh.")])
-    with pytest.raises(CallCapReached):  # the rewrite would be the second call
-        generate(store, today=date(2024, 2, 10), client=client)
+    # the rewrite would be the second call: not made, and the paid first text is kept, unverified (#841)
+    assert generate(store, today=date(2024, 2, 10), client=client)
     assert len(client.created) == 1 and claude.SOURCE in METER.capped
+    doc = store.doc("insights")
+    assert "999 kWh" in doc["markdown"] and doc["verified"] is False and doc["usage"]["requests"] == 1
     METER.reset({claude.SOURCE: 0})
-    with pytest.raises(CallCapReached):
-        generate(store, today=date(2024, 2, 10), client=client)
+    with pytest.raises(CallCapReached):  # the FIRST request of a function still raises
+        generate(store, today=date(2024, 2, 10), force=True, client=client)
     assert len(client.created) == 1
+
+
+def test_a_budget_cap_on_the_rewrite_keeps_the_paid_text(tmp_path, monkeypatch):
+    """#841: the day's cap reached by the first request: the rewrite is not made, the text is stored
+    unverified, and the alert still knows the AI was held."""
+    monkeypatch.setenv(cb.ENV_DAY, "1")
+    LEDGER.open(None)
+    store = january(tmp_path)
+    client = FauxClaude([reponse("### Bien\n999 kWh.")])
+    assert generate(store, today=date(2024, 2, 10), client=client)
+    assert len(client.created) == 1 and store.doc("insights")["verified"] is False
+    assert "plafond-jour" in LEDGER.blocks()
 
 
 def test_an_undeclared_function_cannot_call(tmp_path):
@@ -301,7 +377,9 @@ def test_a_refusal_stores_nothing_and_a_cut_answer_is_said(tmp_path, caplog):
     store = january(tmp_path)
     assert not generate(store, today=date(2024, 2, 10), client=FauxClaude([refus()]))
     assert store.doc("insights") == {}
-    assert generate(store, today=date(2024, 2, 10), client=FauxClaude([tronquee()]))
+    # #821: the refusal holds for the month (tests/test_ia_nuits.py); asked by hand, it does not
+    assert not generate(store, today=date(2024, 2, 11), client=FauxClaude([tronquee()]))
+    assert generate(store, today=date(2024, 2, 10), force=True, client=FauxClaude([tronquee()]))
     assert "réponse coupée" in caplog.text and store.doc("insights")["verified"] is True  # as before #728
 
 
@@ -376,9 +454,31 @@ def outside_the_harness(files: dict[str, str]) -> list[str]:
     return found
 
 
+def _dotted(node: ast.expr) -> str:
+    """`a.b.c` of a Name or an Attribute chain, else ""."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        head = _dotted(node.value)
+        return f"{head}.{node.attr}" if head else ""
+    return ""
+
+
+def _harness_aliases(tree: ast.Module) -> set[str]:
+    """#782: every name the harness module goes by in a file (`from . import claude as x`,
+    `from collector import claude as x`, `import collector.claude [as x]`), `claude` always."""
+    out = {"claude"}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and (n.module == "collector" or (n.module is None and n.level)):
+            out |= {a.asname or a.name for a in n.names if a.name == "claude"}
+        elif isinstance(n, ast.Import):
+            out |= {a.asname or a.name for a in n.names if a.name == "collector.claude"}
+    return out
+
+
 def undeclared_calls(files: dict[str, str]) -> list[str]:
-    """Calls to `claude.ask` (or `ask` imported from the harness) whose function is not a declared
-    function of the calling module."""
+    """Calls to `claude.ask` (the harness module under whatever name, or `ask` imported from it under
+    whatever name) whose function is not a declared function of the calling module."""
     _import_all()
     found = []
     for path, text in sorted(files.items()):
@@ -394,11 +494,12 @@ def undeclared_calls(files: dict[str, str]) -> list[str]:
             for a in n.names
             if a.name == "ask"
         }
+        modules = _harness_aliases(tree)
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
             f = node.func
-            is_ask = (isinstance(f, ast.Attribute) and f.attr == "ask" and getattr(f.value, "id", "") == "claude") or (
+            is_ask = (isinstance(f, ast.Attribute) and f.attr == "ask" and _dotted(f.value) in modules) or (
                 isinstance(f, ast.Name) and f.id in names
             )
             if not is_ask:
@@ -456,6 +557,19 @@ def test_the_structural_guard_sees_an_undeclared_function():
         "collector/insights.py:5 : fonction IA non déclarée"
     ]
     assert undeclared_calls({"collector/insights.py": "def ask(x):\n    pass\n\nask(1)\n"}) == []  # another `ask`
+    # #782: the harness module under another name
+    for imp, call in (
+        ("from . import claude as x", "x.ask"),
+        ("from collector import claude as ia", "ia.ask"),
+        ("import collector.claude as cl", "cl.ask"),
+        ("import collector.claude", "collector.claude.ask"),
+    ):
+        aliased = f"{imp}\nROGUE = 1\n\ndef run(s, f):\n    return {call}(ROGUE, s, f)\n"
+        assert undeclared_calls({"collector/insights.py": aliased}) == [
+            "collector/insights.py:5 : fonction IA non déclarée"
+        ], imp
+    other = "from . import storage as x\n\ndef run(s):\n    return x.ask(1)\n"
+    assert undeclared_calls({"collector/insights.py": other}) == []  # the `ask` of another module
     assert undeclared_calls({"collector/insights.py": good}) == []
     assert undeclared_calls({"collector/meross.py": good}) != []  # declared, but by another module
 

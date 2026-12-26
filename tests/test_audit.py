@@ -594,6 +594,17 @@ def test_peak_above_any_home_without_maximum(clean):
     assert "36 kVA" in f["pic-impossible"][0].text
 
 
+def test_the_repeated_hour_of_autumn_is_not_a_peak(clean):
+    """#841: 2025-10-26, a steady 4 kW under a 6 kVA maximum: the key of 02:00 adds two periods."""
+    day = "2025-10-26"
+    clean.put("linky", "pmax", day, None, 6.0)
+    clean.put("2025.linky30", "curve", f"{day}T02:00", None, 4000.0)  # 2 half hours of 2 000 Wh
+    clean.put("2025.hourly", "hourly", A, f"{day}T02", 8000.0)  # 2 hours of 4 000 Wh
+    assert "pic-impossible" not in found(save(clean))
+    clean.put("2025.hourly", "hourly", A, f"{day}T02", 14_000.0)  # 7 kW for two hours: a real peak
+    assert [(x.at, x.value) for x in found(save(clean))["pic-impossible"]] == [(f"{day}T02", 7000)]
+
+
 def test_meter_index_going_back(clean):
     for d, v in (("2024-03-10", 1_000_000), ("2024-03-11", 1_010_000), ("2024-03-12", 1_005_000)):
         clean.put("linky", "index", "total", d, v)

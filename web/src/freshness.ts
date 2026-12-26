@@ -81,6 +81,16 @@ export function monthStatus(input: MonthInput): MonthStatus {
   return res;
 }
 
+/**
+ * #841: the line under « 26 / 28 jours » in État des données. The estimated days count in that
+ * total, so they are said even when days are missing (« dont 6 estimés · 2 jours incomplets »):
+ * before, the incomplete days hid them and 26 days read as measured (revue-code.md § 1).
+ */
+export function monthNote(m: Pick<MonthStatus, 'estimated' | 'missing'>): string {
+  const parts = [m.estimated ? `dont ${m.estimated} estimé${m.estimated > 1 ? 's' : ''}` : '', m.missing ? dayCount(m.missing, 'incomplet') : ''].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'tous complets';
+}
+
 export interface Freshness {
   level: 'ok' | 'warn' | 'bad';
   /** Days since the last day of data. */

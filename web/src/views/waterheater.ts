@@ -4,14 +4,14 @@
 import { MONTHS_SHORT, addDays, minusYears } from '../aggregate';
 import type { Hourly } from '../analysis';
 import { ds, rerender } from '../app';
-import { chartCaption, cssVar, gridHeatmap, lineChart } from '../charts';
+import { chartCaption, cssVar, gridHeatmap, lineChart, replaceHtml } from '../charts';
 import { belowThreshold, hcVerdict, hourByMonth, peakExtraCost, waterHeaterHc } from '../checks';
 import { activeRooms, chartValues, esc, fmtEur, fmtKwh, hcHpAt, lastDay, nf0, nf2, offCol, table, tableToggle } from '../ui';
 import { hour } from '../glossary';
-import { html } from '../trusted';
 import { lsKey } from '../scope';
 import { lazyCard } from '../lazy';
 import { statusLine, waiting } from '../components';
+import { icon } from '../icons';
 
 const LS_THRESHOLD = lsKey('hc-threshold');
 function threshold(): number {
@@ -72,7 +72,7 @@ export function waterHeaterCard(): string {
   return `<section class="card" id="waterheater-card">
     <div class="card-head"><h2>Chauffe-eau : heures creuses ? <small class="muted">12 derniers mois</small></h2></div>
     <div class="verdict verdict-${v.ok ? 'low' : 'high'}" role="status">
-      <span class="verdict-icon" aria-hidden="true">${v.ok ? '✓' : '!'}</span>
+      <span class="verdict-icon" aria-hidden="true">${icon(v.ok ? 'check' : 'bang', 'inline')}</span>
       <div><p class="verdict-title">${esc(v.text)}</p>
       <p class="verdict-sub">${fmtKwh(hc.off)} en heures creuses, ${fmtKwh(hc.peak)} en heures pleines${
         prices && hc.peak > 0
@@ -138,7 +138,7 @@ export function drawWaterHeater(hourly: Hourly | null) {
   if (!zone || !hourly) return;
   const g = hourByMonth(hourly, new Set(rooms), from, to);
   if (!g.months.length) {
-    zone.innerHTML = html('<p class="hint muted">Pas de données horaires pour le chauffe-eau.</p>');
+    replaceHtml(zone, '<p class="hint muted">Pas de données horaires pour le chauffe-eau.</p>');
     return;
   }
   // Hours carrying most of the energy, as a quick reading of the schedule.
@@ -150,8 +150,8 @@ export function drawWaterHeater(hourly: Hourly | null) {
     .filter((_, i, arr) => arr.slice(0, i).reduce((s, x) => s + x[0], 0) < all * 0.8)
     .map(([, h]) => h)
     .sort((a, b) => a - b);
-  zone.innerHTML = html`<p class="hint">80 % de l'énergie passe entre ces heures : <strong>${top.map((h) => `${h} h`).join(', ')}</strong>. Si des heures de journée apparaissent, le chauffe-eau chauffe hors des heures creuses.</p>
-    <div class="chart" id="wh-hour-grid" style="height:${Math.max(200, 26 * g.months.length + 60)}px" role="img" aria-label="Consommation du chauffe-eau par heure et par mois"></div>`;
+  replaceHtml(zone, `<p class="hint">80 % de l'énergie passe entre ces heures : <strong>${top.map((h) => `${h} h`).join(', ')}</strong>. Si des heures de journée apparaissent, le chauffe-eau chauffe hors des heures creuses.</p>
+    <div class="chart" id="wh-hour-grid" style="height:${Math.max(200, 26 * g.months.length + 60)}px" role="img" aria-label="Consommation du chauffe-eau par heure et par mois"></div>`);
   const grid = document.getElementById('wh-hour-grid')!;
   const hours = Array.from({ length: 24 }, (_, h) => hour(h));
   gridHeatmap(grid, {

@@ -10,7 +10,8 @@ invented number (AGENTS.md §5). So the harness, not the function, holds them:
 - the CONTRACT of each call, checked before and after it:
   1. the facts sent carry no real name (home, room, station module, Meross or Shelly plug) and no
      identifier (`forbidden_values`): a call that would send one is refused before leaving;
-  2. every number of the text exists in the facts (`unknown_numbers`), with one rewrite asked;
+  2. every number of the text exists in the facts (`unknown_numbers`), or in the part of them a function
+     narrows each part of its text to (`IAFunction.scope`, #834), with one rewrite asked;
   3. the text is stored in the store (encrypted), the log carries counts only (a whole document, or
      one entry of it per key, #720);
   4. the tokens and the estimated cost are stored with the text (`store_answer`);
@@ -33,16 +34,17 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
 from . import redact
-from .budget import METER
+from .budget import METER, CallCapReached
 from .claude_budget import LEDGER, IABlocked  # noqa: F401 - IABlocked: what `ask` and `check_key` raise
 from .storage import Store
+from .weather import DJU_BASE
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +65,13 @@ PRICES_USD = {
     "claude-fable-5-1": (10.0, 50.0),
 }
 EUR_PER_USD = 0.87  # indicative rate for the cost shown in euros
+
+# #821, proposed, to be confirmed by the owner: a refusal of the model holds for its period (the month
+# analysed, the day explained). The request is not made again the next nights of the same period, only
+# for the next one or when asked by hand (`force`), and the night's summary says the refusal. Pistes
+# écartées: ask again every night (paid every night until the end of the month, the same facts getting
+# the same answer), ask again after N nights (a threshold nothing measured). False: the behaviour before.
+REFUSAL_HOLDS_PERIOD = True
 
 # The pseudonyms the functions send in place of the names ("Pièce A", "Capteur B", #717 "prise 1"):
 # never a name.
@@ -88,6 +97,10 @@ class IAFunction:
     # Fixed words of the function that may look like a name (« Chambres (regroupées) »): left out of the
     # name check, as the pseudonyms are.
     labels: tuple[str, ...] = field(default_factory=tuple)
+    # Contract 2, narrowed by the function (#834): `scope(text, facts)` gives the numbers of `text` absent
+    # from the part of the facts each part of the text may use (`unknown_numbers` on each), for both the
+    # rewrite and `verified`. None: the whole text against all the facts.
+    scope: Callable[[str, dict], list[float]] | None = None
 
 
 REGISTRY: dict[str, IAFunction] = {}
@@ -234,14 +247,30 @@ _THOUSANDS_SPACE = " \u00a0\u202f"
 _NUM = re.compile(rf"(?<![\w.])[-\u2212]?(?:\d{{1,3}}(?:[{_THOUSANDS_SPACE}]\d{{3}})+(?!\d)|\d+)(?:[.,]\d+)?")
 
 
+# #839: a number followed by one of these is a measure (a share, an energy, a cost, a temperature, a
+# power), never a day of the month nor a small count: it must be in the facts, however small.
+_UNIT = re.compile(
+    rf"[{_THOUSANDS_SPACE}]?"
+    r"(?:%|pour ?cents?\b|kWh|Wh|kW|kVA|VA|W|watts?|€|euros?|centimes?|° ?[CF]?|degrés?|ppm)"
+    r"(?![^\W\d_])",  # a unit, not the first letter of a word (« 17 wagons »)
+    re.IGNORECASE,
+)
+
+
+def _read(m: re.Match[str]) -> float:
+    raw = m.group(0).replace("\u2212", "-").replace(",", ".")
+    for space in _THOUSANDS_SPACE:
+        raw = raw.replace(space, "")
+    return float(raw)  # the pattern only matches what float reads once the spaces are out
+
+
 def _numbers(text: str) -> list[float]:
-    out = []
-    for m in _NUM.finditer(text):
-        raw = m.group(0).replace("\u2212", "-").replace(",", ".")
-        for space in _THOUSANDS_SPACE:
-            raw = raw.replace(space, "")
-        out.append(float(raw))  # the pattern only matches what float reads once the spaces are out
-    return out
+    return [_read(m) for m in _NUM.finditer(text)]
+
+
+def _measures(text: str) -> list[tuple[float, bool]]:
+    """Each number of the text, and whether a unit follows it (`_UNIT`)."""
+    return [(_read(m), bool(_UNIT.match(text, m.end()))) for m in _NUM.finditer(text)]
 
 
 def unknown_numbers(markdown: str, facts: dict) -> list[float]:
@@ -265,9 +294,16 @@ def unknown_numbers(markdown: str, facts: dict) -> list[float]:
             walk(_numbers(o))
 
     walk(facts)
-    # Calendar words and small counts ("2 conseils", "18 °C" base) are fine.
-    allowed.update({float(n) for n in range(0, 32)} | {18.0})
-    return [n for n in _numbers(markdown) if round(n, 2) not in allowed and round(abs(n), 2) not in allowed]
+    # Calendar words and small counts (« 2 conseils », « le 12 janvier ») are fine when bare; a small
+    # number with a unit (« 17 % », « 25 kWh », « 3 € ») is a measure, and must be in the facts (#839).
+    # The base of the degree days (« base 18 °C », weather.DJU_BASE) is the one measure always allowed.
+    small = {float(n) for n in range(0, 32)}
+    known = lambda n: round(n, 2) in allowed or round(abs(n), 2) in allowed  # noqa: E731
+    return [
+        n
+        for n, unit in _measures(markdown)
+        if not known(n) and not (round(abs(n), 2) in small and not unit) and not (unit and n == DJU_BASE)
+    ]
 
 
 # ------------------------------------------------------------------ usage and cost (S-5.8)
@@ -331,38 +367,50 @@ class Answer:
     truncated: bool = False  # stop_reason "max_tokens": kept as before #728, said in the log (count only)
 
 
-def ask(fn: IAFunction, store: Store, facts: dict, cl=None) -> Answer:
+def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None = None) -> Answer:
     """Asks `fn` about `facts`, under the contract. Raises ContractError before any request when the
     facts carry a real name or id, CallCapReached at the per-run cap, IABlocked at a budget cap or
     with the breaker open (#729), and what the SDK raises
-    (`key_refused` tells a refused key apart). The log carries counts only."""
+    (`key_refused` tells a refused key apart). A refusal of the model is kept in the ledger for
+    `period` (#821, `due`). The log carries counts only."""
     _declared(fn)
     content = check_facts(fn, store, facts)
     cl = cl or client()
     messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
     usage = new_usage()
     text, truncated = "", False
+    check = fn.scope or unknown_numbers
     for attempt in range(fn.rewrites + 1):
-        with _guarded(fn.name):
-            response = cl.beta.messages.create(
-                model=MODEL,
-                max_tokens=fn.max_tokens,
-                betas=BETAS,
-                fallbacks=FALLBACKS,
-                output_config={"effort": fn.effort},
-                system=fn.system,
-                messages=messages,
-            )
+        try:
+            with _guarded(fn.name):
+                response = cl.beta.messages.create(
+                    model=MODEL,
+                    max_tokens=fn.max_tokens,
+                    betas=BETAS,
+                    fallbacks=FALLBACKS,
+                    output_config={"effort": fn.effort},
+                    system=fn.system,
+                    messages=messages,
+                )
+        except (CallCapReached, IABlocked) as err:
+            if not attempt:
+                raise
+            # #841: a cap or the breaker holds the REWRITE: the first text is paid for and counted,
+            # so it is kept, unverified (dropped, the function stayed due and paid again each night).
+            log.warning("IA « %s » : réécriture non demandée (%s), 1er texte gardé", fn.name, type(err).__name__)
+            break
         _after_call(fn.name, add_usage(usage, response))
         if response.stop_reason == "refusal":
             category = getattr(getattr(response, "stop_details", None), "category", None)
             log.warning("IA « %s » refusée par le modèle (catégorie %s)", fn.name, category)
+            if period is not None:
+                LEDGER.note_refusal(fn.name, period)
             return Answer("", False, finish_usage(usage), refused=True)
         truncated = response.stop_reason == "max_tokens"
         if truncated:
             log.warning("IA « %s » : réponse coupée à %d jetons", fn.name, fn.max_tokens)
         text = "".join(b.text for b in response.content if b.type == "text").strip()
-        bad = unknown_numbers(text, facts)
+        bad = check(text, facts)
         if not bad:
             break
         # Count only: the numbers come from the generated text (public log).
@@ -372,7 +420,7 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None) -> Answer:
                 {"role": "assistant", "content": response.content},
                 {"role": "user", "content": fn.rewrite.format(bad=bad)},
             ]
-    verified = not unknown_numbers(text, facts)  # on the text as received, before names are restored
+    verified = not check(text, facts)  # on the text as received, before names are restored
     return Answer(text, verified, finish_usage(usage), truncated=truncated)
 
 
@@ -397,6 +445,28 @@ def store_answer(store: Store, fn: IAFunction, answer: Answer, entry: str | None
     else:
         store.put(fn.document, ENTRIES, entry, None, doc)
     return doc
+
+
+def due(store: Store, fn: IAFunction, period: str, entry: str | None = None, force: bool = False) -> bool:
+    """Whether `fn` is to be asked for `period` (a month; with `entry`, the key of one text, a day):
+    not when its text is stored, nor (#821, REFUSAL_HOLDS_PERIOD) when the model refused it for that
+    same period. `force` asks all the same. One rule for every AI function (AGENTS.md §5)."""
+    if force:
+        return True
+    text = stored(store, fn, entry)
+    written = bool(text) if entry is not None else text.get("period") == period
+    if written:
+        log.info("IA « %s » déjà rédigée pour cette période", fn.name)
+        return False
+    if REFUSAL_HOLDS_PERIOD and LEDGER.refused(fn.name) == period:
+        log.info("IA « %s » refusée par le modèle pour cette période : pas de nouvel appel", fn.name)
+        return False
+    return True
+
+
+def refusals() -> dict[str, str]:
+    """The periods refused so far, per AI function (a copy): the night compares them to say a refusal."""
+    return dict(LEDGER.state["refusals"])
 
 
 def stored(store: Store, fn: IAFunction, entry: str | None = None) -> dict:

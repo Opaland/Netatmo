@@ -1,4 +1,4 @@
-// #724: the drift of the home's standby, on the Compteur's « Veille » page (#compteur-veille, the
+// #724: the drift of the home's standby, on the « Veille » page of Usages page (#usages-veille, the
 // address the issue « 📈 Consommation de veille en hausse » links to), on the fixture
 // « veille-en-hausse » (collector/fixtures.py: +80 W on the last 7 nights of the demo's curve, checked
 // by the collector's own nightly rule). Checked:
@@ -54,14 +54,14 @@ async function seen() {
 try {
   // 1. The plain demo: no drift, nothing said (checked once the page and its cards are there)
   await openDemo(page, base);
-  await goto(page, 'compteur-veille');
+  await goto(page, 'usages-veille');
   await ready(page);
   check((await page.locator('#standby-card').count()) === 1, 'démo : la carte Veille est absente');
   check((await page.locator('#standby-drift').count()) === 0, 'démo : « Veille en hausse » sans dérive');
 
   // 2. The fixture: the nights, the watts and the euros, painted
   await openDemo(page, base, FIXTURE);
-  await goto(page, 'compteur-veille');
+  await goto(page, 'usages-veille');
   await ready(page);
   const state = await seen();
   check(state.every((s) => s === 'peint'), `Veille en hausse non peinte (${state.join(', ')})`);

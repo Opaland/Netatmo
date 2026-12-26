@@ -26,7 +26,9 @@ import { html } from '../trusted';
 import '../simulators.css';
 import { lsKey } from '../scope';
 import { fmt1 as num1 } from '../glossary';
-import { alert, alertHtml, switchField } from '../components';
+import { alertHtml, switchField } from '../components';
+import { daysSpan, namesList, TODO_RANK } from '../todo';
+import { addTodo } from './todo';
 
 export const COLD_SECRET = 'COLD_ALERT_JSON';
 const LS = lsKey('cold-draft');
@@ -63,27 +65,28 @@ function describe(s: Sensor, c: ColdConfig): string {
 }
 
 // ------------------------------------------------------------------ Confort: in-app alert
-export function mountColdBanner(zone: HTMLElement | null) {
-  if (!zone || !ds || !zone.isConnected) return;
+export function mountColdBanner() {
+  if (!ds) return;
   const c = shared();
   if (!c) return;
   const byId = new Map(sensors().map((s) => [s.id, s]));
   const cold = c.rooms
     .map((id) => byId.get(id))
     .filter((s): s is Sensor => !!s && coldStatus(s.means, c.threshold, c.days, lastDay()).status === 'cold');
-  // #311: among the grouped alerts of Accueil (alert component); nothing when no room is cold
-  zone.innerHTML = html(
-    cold.length
-      ? alert(
-          'bad',
-          'Froid prolongé',
-          '',
-          `<p>${cold
-            .map((s) => `${esc(householdStatus().active && isBedroom(s.name) ? `${BEDROOMS_NAME} (une chambre)` : s.name)} ${describe(s, c)}`)
-            .join(' ; ')}. Une alerte est ouverte dans GitHub par la collecte (sans nom ni température). <a class="link" href="#parametres-objectifs">Réglage</a></p>`,
-        )
-      : '',
-  );
+  if (!cold.length) return;
+  // direction D (D140): one row of « À faire » on the Accueil
+  // one name once (the household view names every bedroom « Les chambres »)
+  const names = [...new Set(cold.map((s) => (householdStatus().active && isBedroom(s.name) ? BEDROOMS_NAME : s.name)))];
+  const streaks = cold.map((s) => coldStatus(s.means, c.threshold, c.days, lastDay()).streak ?? 0);
+  addTodo({
+    key: 'cold',
+    rank: TODO_RANK.cold,
+    state: 'bad',
+    title: `Froid prolongé\u00a0: ${namesList(names)}`,
+    sub: `Sous ${num1(c.threshold)}\u00a0°C depuis ${daysSpan(streaks)}.`,
+    // each room, its days and its last mean are where the alert is set
+    href: '#parametres-objectifs',
+  });
 }
 
 // ------------------------------------------------------------------ Paramètres: configuration
@@ -101,11 +104,11 @@ export function mountColdSettings(card: HTMLElement | null, repo: () => string, 
   const cfg: ColdConfig = { ...c, rooms: chosen };
   card.hidden = false;
   card.innerHTML = html`<h2>Alerte froid prolongé <small class="muted">désactivée par défaut</small></h2>
-    <p class="hint">Pour un proche âgé ou une résidence secondaire : quand une pièce choisie reste sous le seuil sur une journée entière (moyenne de 24 h), la collecte de la nuit ouvre une issue GitHub « 🥶 Alerte froid prolongé » (GitHub vous l'envoie par e-mail), qui se ferme d'elle-même au retour au-dessus du seuil. L'issue est publique : <strong>ni température ni nom de pièce</strong>, seulement un pseudonyme (Pièce A, B…) dont la correspondance n'est visible qu'ici.</p>
+    <p class="hint">Pour un proche âgé ou une résidence secondaire : quand une pièce choisie reste sous le seuil sur une journée entière (moyenne de 24 h), la collecte de la nuit ouvre une issue GitHub « Alerte froid prolongé » (GitHub vous l'envoie par e-mail), qui se ferme d'elle-même au retour au-dessus du seuil. L'issue est publique : <strong>ni température ni nom de pièce</strong>, seulement un pseudonyme (Pièce A, B…) dont la correspondance n'est visible qu'ici.</p>
     ${alertHtml('warn', "<strong>Ce n'est pas un dispositif de sécurité.</strong> Avec une collecte par nuit, l'alerte peut arriver jusqu'à 24 h après la journée froide, davantage si la collecte échoue ou si une sonde ne remonte plus. Pour une personne fragile, gardez un autre moyen de contact.")}
     <p class="hint">${
       active
-        ? `<span class="badge">active</span> Enregistrée par la collecte : ${active.rooms.length} pièce${active.rooms.length > 1 ? 's' : ''}, seuil ${num1(active.threshold)}\u00a0°C pendant ${active.days} jour${active.days > 1 ? 's' : ''}.`
+        ? `<span class="tag tag-info">active</span> Enregistrée par la collecte : ${active.rooms.length} pièce${active.rooms.length > 1 ? 's' : ''}, seuil ${num1(active.threshold)}\u00a0°C pendant ${active.days} jour${active.days > 1 ? 's' : ''}.`
         : '<span class="muted">Aucune alerte enregistrée par la collecte.</span>'
     }</p>
     <div class="sim-form">

@@ -16,6 +16,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import yaml
 
 from collector import meross_diag as md
 from collector import redact
@@ -396,7 +397,6 @@ def test_the_meross_lock_is_hashed_and_agrees_with_the_main_lock():
 
 
 def test_the_workflow_gives_the_meross_secrets_to_one_step_of_a_job_of_its_own():
-    yaml = pytest.importorskip("yaml")
     wf = yaml.safe_load((ROOT / ".github" / "workflows" / "diagnostic.yml").read_text())
     assert "meross" in wf[True]["workflow_dispatch"]["inputs"]
     jobs = wf["jobs"]
@@ -420,3 +420,12 @@ def test_the_workflow_gives_the_meross_secrets_to_one_step_of_a_job_of_its_own()
     installs = [i for i, s in enumerate(steps) if "pip install" in str(s.get("run", ""))]
     secret = [i for i, s in enumerate(steps) if s.get("env")]
     assert installs and secret and max(installs) < min(secret)
+
+
+def test_no_workflow_says_the_collection_does_without_meross_iot():
+    """#841: written before #701, the comments kept saying so while collect.yml installs it in the job
+    that holds every secret."""
+    workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    assert "requirements-meross.txt" in (workflows / "collect.yml").read_text(encoding="utf-8")
+    stale = [p.name for p in workflows.glob("*.yml") if "collection never" in p.read_text(encoding="utf-8")]
+    assert stale == []

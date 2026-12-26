@@ -26,6 +26,7 @@ import { deviceMark, roomLabel, watchPlanText } from '../plan-text';
 import { html } from '../trusted';
 import type { RoomFigures } from './piece';
 import '../plan.css';
+import { GEAR } from '../icons';
 
 export type Metric = keyof RoomFigures;
 const METRICS: Record<Metric, { label: string; fmt: (v: number) => string }> = {
@@ -133,7 +134,7 @@ export function mountPlanReading(el: HTMLElement, o: ReadingOpts) {
         loose === drawn.length
           ? 'Aucune pièce de ce niveau n’est liée à une pièce Intuis'
           : `${plural(loose, 'pièce')} sur ${drawn.length} de ce niveau ${loose > 1 ? 'ne sont liées' : 'n’est liée'} à aucune pièce Intuis`
-      } : le lien se fait dans <a class="link" href="#parametres-logement">⚙ Mon logement</a>, Plan de la maison.</p>`
+      } : le lien se fait dans <a class="link" href="#parametres-logement">${GEAR}Mon logement</a>, Plan de la maison.</p>`
     : '';
   const keys = bounds.length
     ? legend([

@@ -7,7 +7,8 @@ import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
 import { effectiveMapping } from '../comfort';
 import { type YoyWindow, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
-import { homePeriod, homeRange, scopeTitle } from '../home';
+import { homeRange, scopeTitle } from '../home';
+import { screenPeriod } from '../period-default';
 import { countedNote } from '../components';
 import {
   activeRooms,
@@ -29,6 +30,7 @@ import { offlineText } from '../room-offline';
 import { offlineRun } from './offline-rooms';
 import { countedHtml } from './counted';
 import { term } from '../lexicon';
+import { GEAR } from '../icons';
 
 /**
  * #308: « list » (Pièces, under the list by cost of #313: this year against the last one, room
@@ -52,7 +54,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
 
   // #388: on Pièces, the period of the page (Mois · Saison · 12 mois · Année) against the same
   // days a year earlier, no year of its own; temperatures and cold days over the same days.
-  const r = homeRange(homePeriod(state.pieces), last);
+  const r = homeRange(screenPeriod('pieces', state.pieces), last);
   const pwin = rangeWindow(r.from, r.to, first);
   const pNow = totalsBy(records, r.from, r.to, (x) => x.room);
   const pCmp = pwin ? totalsBy(records, pwin.from, pwin.to, (x) => x.room) : pNow;
@@ -104,8 +106,10 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
             : []),
         ];
       }),
+      1,
+      { stack: true },
     )}
-    ${hasTemps ? `<p class="hint muted">Températures et jours froids : mêmes jours que les kWh. Jours à moyenne sous ${thrLabel} : jours relevés dont la température moyenne est sous le seuil ; mesurée par la station Netatmo quand la pièce y est liée (« station »), sinon par la sonde du radiateur. Seuil dans ⚙ Paramètres → Objectifs et alertes, heures détaillées dans Air et confort.</p>` : ''}
+    ${hasTemps ? `<p class="hint muted">Températures et jours froids : mêmes jours que les kWh. Jours à moyenne sous ${thrLabel} : jours relevés dont la température moyenne est sous le seuil ; mesurée par la station Netatmo quand la pièce y est liée (« station »), sinon par la sonde du radiateur. Seuil dans ${GEAR}Paramètres → Objectifs et alertes, heures détaillées dans Air et confort.</p>` : ''}
   </section>`;
   // #346: the rooms offline over either window are left out of « Qu'est-ce qui a changé ? »
   const cFrom = win?.from ?? `${year}-01-01`;

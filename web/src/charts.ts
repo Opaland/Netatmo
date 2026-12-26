@@ -28,6 +28,7 @@ import { type Measure, changeSummary, chartSentence, daysSummary, endSentence, g
 import { html, node } from './trusted';
 import { track } from './ready';
 import { CHART_DEFAULT, type ChartPrefs, keepLastYear, movingAverage, SMOOTH_DAYS, smoothable, zeroAxis } from './chart-prefs';
+import { icon, iconDataUrl, type IconName } from './icons';
 
 // #227: ECharts lives in its own chunk (./echarts-lib), loaded on the first chart drawn — or
 // earlier, when the browser is idle — so the entry chunk stays light for the lock screen.
@@ -96,20 +97,31 @@ const tip =
 const observed = new WeakSet<HTMLElement>();
 
 /** S-7.2: a sentence a screen reader can read instead of the canvas (wording in summary.ts, #295). */
-function describe(el: HTMLElement, labels: string[], series: Series[], unit = 'kWh') {
+function describe(el: HTMLElement, labels: string[], series: Series[], unit = 'kWh', period?: string) {
   const base = el.getAttribute('data-label') ?? el.getAttribute('aria-label') ?? 'Graphique';
   el.setAttribute('data-label', base);
-  el.setAttribute('aria-label', chartSentence(base, labels, summarize(labels, series, unit)));
+  el.setAttribute('aria-label', chartSentence(base, labels, summarize(labels, series, unit), period));
   settingsName(el);
 }
 
 /** S-7.7: high contrast asked by the system (or forced colours): series also differ by pattern. */
 const highContrast = () => matchMedia('(prefers-contrast: more), (forced-colors: active)').matches;
 
+/**
+ * #738: the theme the tokens are drawn in: the one chosen on this device ([data-theme] on <html>,
+ * set by main.ts and read by styles/tokens.css), else the system's. Reading the system alone drew
+ * white patterns on a light page for someone who chose « Clair » on a dark system.
+ */
+export function darkTheme(): boolean {
+  const chosen = document.documentElement.dataset.theme;
+  if (chosen === 'light' || chosen === 'dark') return chosen === 'dark';
+  return matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
 /** Distinct fill patterns (stripes, dots, cross-hatch…), one per series index; the first stays plain. */
-function decal(i: number) {
+export function decal(i: number) {
   if (!highContrast() || i === 0) return undefined;
-  const ink = matchMedia('(prefers-color-scheme: dark)').matches ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.5)';
+  const ink = darkTheme() ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.5)';
   const patterns = [
     { symbol: 'rect', dashArrayX: [1, 0], dashArrayY: [2, 4], rotation: Math.PI / 4 },
     { symbol: 'circle', symbolSize: 0.7, dashArrayX: [[4, 3]], dashArrayY: [4, 3] },
@@ -156,12 +168,26 @@ export const axisPx = () => Math.max(11, Math.round(remPx(cssVar('--font-xs'), r
  * cell incremental, so a slow device (a loaded CI runner) leaving « Journée type » mid-paint threw.
  * A pending slice stops when the painter's redraw id is no longer its own (the check _paintList
  * makes first): clearing it before dispose() ends the slice instead of painting nothing into null.
- * Seen red without it in e2e/compteur.mjs (a clock that makes every slice run out).
+ * Seen red without it in e2e/usages.mjs (a clock that makes every slice run out).
  */
 function disposeChart(chart: ECharts) {
+  if (chart.isDisposed()) return;
   const painter = (chart.getZr() as unknown as { painter?: { _redrawId?: unknown } } | null)?.painter;
   if (painter) painter._redrawId = null;
   chart.dispose();
+  countLive(-1);
+}
+
+/**
+ * #840: the charts alive (created, not yet disposed), noted on <html data-charts-live> for the
+ * e2e. ECharts keeps every instance in a registry of its own until dispose(): a chart whose
+ * element left the page without it stays in memory (its canvas, model and data) until the page
+ * is reloaded. More alive than drawn in the page is a leak (e2e/features.mjs).
+ */
+let live = 0;
+function countLive(delta: number) {
+  live += delta;
+  document.documentElement.dataset.chartsLive = String(live);
 }
 
 function real(el: HTMLElement, l: Lib): ECharts {
@@ -174,6 +200,7 @@ function real(el: HTMLElement, l: Lib): ECharts {
   if (!chart) {
     chart = l.init(el, key);
     themeOf.set(chart, key);
+    countLive(1);
   }
   if (!observed.has(el)) {
     // #439: the chart of the element now (one recreated for another theme replaces the first),
@@ -292,10 +319,6 @@ export function chartOf(el: HTMLElement): ChartHandle {
   };
 }
 
-/** Sliders, the icon of « Réglages du graphique ». */
-const SLIDERS =
-  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
-
 /**
  * #20: the button that opens the « Réglages du graphique » sheet (chart-sheet.ts), written once
  * under every chart of the app; the sheet is common to all of them.
@@ -310,7 +333,7 @@ function settingsButton(el: HTMLElement) {
   b.setAttribute('aria-haspopup', 'dialog');
   // a short visible label, so that it shares the line of « Voir les valeurs » (the Accueil holds
   // in 3 phone screens, #311); the full name for assistive tech (it contains the visible word)
-  b.innerHTML = html(`${SLIDERS}<span>Réglages</span>`);
+  b.innerHTML = html(`${icon('sliders')}<span>Réglages</span>`);
   el.after(b);
   settingsName(el);
 }
@@ -335,13 +358,26 @@ function instance(el: HTMLElement): ChartHandle {
   return chartOf(el);
 }
 
-export function disposeAll(root: HTMLElement) {
+export function disposeAll(root: ParentNode) {
   const l = lib;
   if (!l) return;
   root.querySelectorAll<HTMLElement>('.chart').forEach((el) => {
     const chart = l.getInstanceByDom(el);
     if (chart) disposeChart(chart);
   });
+}
+
+/**
+ * #840: rewrite `zone` (its content, or the element itself with `outer`) after disposing the
+ * charts it held. The one way to rewrite a part of a view that holds a chart: written by hand,
+ * Travaux, Volets fermés and Journée type lost two charts in memory at each gesture (ECharts
+ * keeps an instance until dispose(), whatever becomes of its element). A whole view is rewritten
+ * by the shell, which disposes them all first (main.ts, disposeAll(app)).
+ */
+export function replaceHtml(zone: Element, markup: string, outer = false) {
+  disposeAll(zone);
+  if (outer) zone.outerHTML = html(markup);
+  else zone.innerHTML = html(markup);
 }
 
 function tooltip(price: number | null, showTotal: boolean, unit = 'kWh', series: Series[] = [], notes?: (string | null)[]) {
@@ -646,7 +682,7 @@ export function barChart(
     /** A reference line (subscribed power, alert threshold), dashed, labelled on the line. */
     mark?: { value: number; label: string };
     /** #394: per bucket, an icon above the bar (a power or Internet cut), said in the summary by `text`. */
-    flags?: { icons: (string | null)[]; text: string };
+    flags?: { icons: (IconName | null)[]; text: string };
   },
 ) {
   const surface = cssVar('--surface-card');
@@ -670,11 +706,20 @@ export function barChart(
   describe(el, opts.fullLabels ?? opts.labels, all, unit);
   const flags = opts.flags;
   if (flags) el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${flags.text}.`);
-  // #394: a dotted vertical line through the bucket, its icon on top (a day at 0 kWh has no bar to carry it)
+  // #394: a dotted vertical line through the bucket, its icon on top (a day at 0 kWh has no bar to carry it);
+  // #733: the icon of the sprite, as an image (a canvas cannot `<use>` it), in the colour of the line
+  const muted = cssVar('--text-muted');
+  const px = axisPx() + 2;
   const flagLines = flags
     ? flags.icons.flatMap((f, j) =>
         f
-          ? [{ xAxis: j, lineStyle: { color: cssVar('--text-muted'), type: 'dotted' as const, width: 1 }, label: { show: true, formatter: f, position: 'end' as const, fontSize: axisPx() } }]
+          ? [
+              {
+                xAxis: j,
+                lineStyle: { color: muted, type: 'dotted' as const, width: 1 },
+                label: { show: true, formatter: '{i|}', position: 'end' as const, rich: { i: { width: px, height: px, backgroundColor: { image: iconDataUrl(f, muted) } } } },
+              },
+            ]
           : [],
       )
     : [];
@@ -781,12 +826,14 @@ export function lineChart(
     /** Axis bounds when the question has its own range (« 50 – 100 % »). */
     min?: number;
     max?: number;
+    /** #782: the bounds said by the summary, written by `rangeLabel` (labels of days leave the year out). */
+    period?: string;
   },
 ) {
   const chart = instance(el);
   const unit = opts.unit ?? 'kWh';
   const shown = keepLastYear(opts.series, prefs);
-  describe(el, opts.labels, shown, unit);
+  describe(el, opts.labels, shown, unit, opts.period);
   // #20: day-by-day curves smoothed when asked (the summary above keeps the raw values)
   const smooth = smoothable(prefs, opts.labels.length);
   opts = { ...opts, series: smooth ? shown.map((s) => ({ ...s, name: `${s.name} (moyenne sur ${SMOOTH_DAYS} jours)`, data: movingAverage(s.data) })) : shown };

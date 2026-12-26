@@ -30,16 +30,19 @@ export const fmtMoney = (v: number, unit: '€' | 'kWh') => (unit === '€' ? fm
  * amount count it (homeScope; withWood: from the first day of electricity on), so that the % is
  * the change of the amount written beside it.
  */
+/** The electricity of [from, to], plus the stove's wood when it counts (never before the archive starts). */
+export function spentIn(records: DayRecord[], from: string, to: string, wood: Map<string, [number, number]> | null, first = ''): Money {
+  const m = money(records, from, to);
+  if (!wood) return m;
+  const w = woodIn(wood, from < first ? first : from, to);
+  return { value: m.value + (m.unit === '€' ? w.eur : w.kwh), unit: m.unit, kwh: m.kwh + w.kwh };
+}
+
 export function yoy(all: DayRecord[], from: string, to: string, wood: Map<string, [number, number]> | null = null): number | null {
   if (!all.some((r) => r.day <= minusYears(to))) return null;
   const records = comparableRecords(all, from, to).records; // #346: a room no longer measured is not « en baisse »
   const first = all.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
-  const side = (f: string, t: string): Money => {
-    const m = money(records, f, t);
-    if (!wood) return m;
-    const w = woodIn(wood, f < first ? first : f, t);
-    return { value: m.value + (m.unit === '€' ? w.eur : w.kwh), unit: m.unit, kwh: m.kwh + w.kwh };
-  };
+  const side = (f: string, t: string) => spentIn(records, f, t, wood, first);
   const now = side(from, to);
   const before = side(minusYears(from), minusYears(to));
   return now.unit === before.unit ? pctChange(now.value, before.value) : pctChange(now.kwh, before.kwh);

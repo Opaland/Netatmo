@@ -49,15 +49,17 @@ jobs:
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         if: steps.check.outputs.configured == 'true'
+        with:
+          persist-credentials: false
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
       - name: Données (branche choisie)
         if: steps.check.outputs.configured == 'true'
         env:
           DATA_BRANCH: ${{ vars.DATA_BRANCH }}
         run: scripts/donnees.sh ouvrir "$RUNNER_TEMP/donnees"
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: steps.check.outputs.configured == 'true'
         with:
           python-version: "3.12"
@@ -187,6 +189,8 @@ jobs:
       - name: Commit des données chiffrées
         id: commit
         if: steps.check.outputs.configured == 'true'
+        env:
+          GIT_PUSH_TOKEN: ${{ github.token }} # #837: this step only pushes; the checkout keeps none
         run: |
           cd "$DATA_REPO"
           "$GITHUB_WORKSPACE/scripts/commit-data.sh" "data: collecte du $(date -u +%Y-%m-%d)" data/
@@ -195,6 +199,8 @@ jobs:
       # committed here: otherwise the next run would reuse a consumed token (invalid_grant).
       - name: Sauvegarde du jeton Netatmo renouvelé
         if: always() && steps.check.outputs.configured == 'true' && steps.commit.outcome != 'success'
+        env:
+          GIT_PUSH_TOKEN: ${{ github.token }} # #837: this step only pushes; the checkout keeps none
         run: |
           cd "$DATA_REPO"
           "$GITHUB_WORKSPACE/scripts/commit-data.sh" "data: jeton Netatmo renouvelé ($(date -u +%Y-%m-%d))" data/netatmo-token.enc.json
@@ -233,11 +239,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RENEW_FILE: ${{ runner.temp }}/renew.txt
+          APP_URL: ${{ vars.APP_URL }}
         run: |
           title="🔑 Jeton à renouveler"
-          # #750: the page of the app where the secret is typed (the Pages address of this repository)
+          # #750: the page of the app where the secret is typed (APP_URL when the app is not on Pages, #782)
           owner="${GITHUB_REPOSITORY%%/*}"
-          page="https://${owner,,}.github.io/${GITHUB_REPOSITORY#*/}/#parametres-sources"
+          site="${APP_URL:-https://${owner,,}.github.io/${GITHUB_REPOSITORY#*/}}"
+          page="${site%/}/#parametres-sources"
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ -s "$RENEW_FILE" ]; then
             body="$(cat "$RENEW_FILE")"
@@ -403,7 +411,7 @@ jobs:
             else
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$OWNER la consommation de veille du logement (le niveau bas des nuits, au compteur) monte depuis plusieurs nuits de suite.
 
-          Combien, depuis quand et ce que cela coûte par an : ${site%/}/#compteur-veille
+          Combien, depuis quand et ce que cela coûte par an : ${site%/}/#usages-veille
 
           Un appareil resté allumé, un nouvel appareil, un réfrigérateur ou un congélateur qui force ? Cette issue se fermera toute seule quand la veille reviendra à son niveau habituel."
             fi

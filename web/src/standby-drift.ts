@@ -2,7 +2,7 @@
 // TALON_DERIVE_NUITS nights against the talon of the TALON_REF_JOURS days before them; « en hausse »
 // when every one of those nights is at least TALON_DERIVE_W above (one noisy night says nothing).
 //
-// One rule with the collector (collector/standby.py `drift`, which opens the issue « 📈 Consommation
+// One rule with the collector (collector/standby.py `drift`, which opens the issue « Consommation
 // de veille en hausse »): Python and TypeScript cannot share a function, so both sides are held to the
 // same cases, __fixtures__/standby-drift.json (standby-drift.test.ts, tests/test_veille_en_hausse.py,
 // AGENTS.md §5), thresholds included.

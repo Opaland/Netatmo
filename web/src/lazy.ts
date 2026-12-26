@@ -117,7 +117,7 @@ export function lazyAction<M>(btn: HTMLElement, load: () => Promise<M>, run: (m:
 }
 
 /**
- * #555: the view module of pages that the first screen does not show (Historique, Compteur, the
+ * #555: the view module of pages that the first screen does not show (Historique, Usages, the
  * tools): imported by `lazyCard` the first time one of them is drawn, then drawn at once on every
  * redraw (no « Chargement… » between two choices of a list).
  */

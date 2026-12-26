@@ -1,4 +1,5 @@
-// S-4.13 (#211): Outils → « Mes plannings et les heures creuses » (lazy module). For each heated
+// S-4.13 (#211): Outils → « Mes plannings » (lazy module; #754: the off-peak hours themselves live
+// in Usages › Heures pleines / creuses, linked from here). For each heated
 // room, over the last four weeks of half hours: the share of the heating in off-peak hours, how
 // far and how fast the room really warms after each comfort start of its schedule, the warm-up
 // hours that served (requested temperature reached) or not, and one figured suggestion. Read-only:
@@ -28,6 +29,8 @@ import {
 } from '../plannings';
 import { type Room30, unpack } from '../room30';
 import { html } from '../trusted';
+import { routeKey } from '../router';
+import { tenant } from '../tenant';
 import { esc, fmtEur, fmtKwh, hcHpAt, nf0 } from '../ui';
 import '../plannings.css';
 
@@ -76,7 +79,7 @@ export async function mountPlannings(zone: HTMLElement | null) {
   if (!years.length || !d.meta.last_day) {
     zone.removeAttribute('aria-busy');
     zone.innerHTML = html(
-      card({ title: 'Mes plannings et les heures creuses', body: '<p class="hint">Il faut les relevés à la demi-heure des radiateurs : ils arrivent avec les prochaines collectes (quelques nuits pour tout l’historique).</p>' }),
+      card({ title: 'Mes plannings', body: '<p class="hint">Il faut les relevés à la demi-heure des radiateurs : ils arrivent avec les prochaines collectes (quelques nuits pour tout l’historique).</p>' }),
     );
     return;
   }
@@ -88,7 +91,7 @@ export async function mountPlannings(zone: HTMLElement | null) {
 
 function render(r30: Room30, away: Map<string, number>): string {
   const to = lastDay30(r30);
-  if (!to) return card({ title: 'Mes plannings et les heures creuses', body: '<p class="hint">Pas encore de relevé à la demi-heure.</p>' });
+  if (!to) return card({ title: 'Mes plannings', body: '<p class="hint">Pas encore de relevé à la demi-heure.</p>' });
   const from = addDays(to, -(DAYS - 1));
   const skip = new Set([...away].filter(([day, h]) => h >= 12 && day >= from && day <= to).map(([day]) => day));
   // #428: the off-peak hours read in the half hours, shared with the simulators (offpeak.ts);
@@ -141,6 +144,7 @@ function render(r30: Room30, away: Map<string, number>): string {
           })}</div>`
         : alert('info', 'Pas d’heures creuses sur cette période', 'Tout le chauffage est payé au même prix : seul le gain réel de température est analysé ci-dessous.')
     }${periods.length > 1 ? `<p class="hint muted" id="plannings-hc-periods">Vos heures creuses ont changé : ${esc(periodsText(periods))}.</p>` : ''}
+    ${tenant().on ? '' : `<p class="hint" id="plannings-hc-link"><a class="link" href="#${routeKey({ page: 'usages-detail', sub: 'heures-creuses' })}">Heures pleines / creuses de tout le relevé, radiateurs et chauffe-eau : onglet Usages</a></p>`}
     ${list(
       results.map((r) => {
         const s = r.groups.map((x) => x.shift).filter((x): x is Shift => !!x);

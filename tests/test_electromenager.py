@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -93,6 +94,16 @@ def flat(day: str) -> tuple[float, float]:
     return (16 * hp + 8 * hc) / 24, hc
 
 
+FLAT = json.loads(
+    (Path(__file__).resolve().parents[1] / "web/src/__fixtures__/flat-price.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("case", FLAT["cases"], ids=lambda c: c["name"])
+def test_the_flat_price_is_the_app_s_rule(case):
+    assert appliances._flat((99.0, case["hc"], case["hp"])) == pytest.approx(case["expected"], abs=1e-9)
+
+
 # ------------------------------------------------------------------ the type, read on the name
 @pytest.mark.parametrize(
     "name,kind",
@@ -103,6 +114,15 @@ def flat(day: str) -> tuple[float, float]:
         ("Lave-linge séchant", WASHER),  # the first that matches
         ("SÈCHE-LINGE", DRYER),
         ("Séchoir", DRYER),
+        ("Washer", WASHER),
+        ("Washing machine", WASHER),
+        ("Dryer", DRYER),
+        ("Tumble dryer", DRYER),
+        ("Washer-dryer", WASHER),
+        ("Sèche-linge", DRYER),
+        ("Dishwasher", None),  # #817 B1: word boundaries, a dishwasher is not a washing machine
+        ("Hair dryer", None),  # nor a hair dryer a clothes dryer
+        ("Hair-dryer", None),
         ("Réfrigérateur", COLD),
         ("Frigo du cellier", COLD),
         ("Congélateur coffre", COLD),
@@ -205,6 +225,14 @@ def test_too_few_days_or_no_temperature_is_not_judged(tmp_path):
     assert "derive_au_dela_du_seuil" not in cold and "température" in cold["tendance"] and cold["evolution_pct"] == 20
 
 
+def test_a_reference_of_zero_is_said_as_such_not_as_an_unknown_temperature(tmp_path):
+    """#817 B2: a fridge at 0 Wh the 90 days before (no percentage): the outdoor temperature is known,
+    the trend says there was no consumption of reference."""
+    cold = appliance_facts(home(tmp_path, fridge_ref=0.0), "2026-11")["froid"][0]
+    assert "evolution_pct" not in cold and "derive_au_dela_du_seuil" not in cold
+    assert cold["tendance"] == "non jugée : aucune consommation de référence"
+
+
 # ------------------------------------------------------------------ what leaves, and when
 def test_no_recognised_appliance_no_request(tmp_path):
     store = home(tmp_path)
@@ -269,14 +297,14 @@ def test_an_invented_number_is_rewritten_and_a_refusal_stores_nothing(tmp_path):
     assert claude.stored(store, appliances.APPLIANCE_NOTE) == {} and meta_flag(store) == {}
     facts = appliance_facts(store, "2026-11")
     client = FauxClaude([reponse("prise 1 : 777 € par an."), reponse(text_of(facts))])
-    assert generate(store, today=TODAY, client=client)
+    assert generate(store, today=TODAY, client=client, force=True)  # #821: a refusal holds for the month
     assert len(client.created) == 2 and "[777.0]" in client.created[1]["messages"][-1]["content"]
     assert claude.stored(store, appliances.APPLIANCE_NOTE)["usage"]["requests"] == 2
 
 
 def test_the_night_comments_the_month_with_the_analysis_within_the_cap(tmp_path):
     """The first night of a month, the analysis and the appliances may each ask for a rewrite: 4
-    requests, under MAX_CALLS_IA (6), and an unusual day the same night still has its two."""
+    requests, under MAX_CALLS_IA (8), and an unusual day the same night still has its two."""
     store = home(tmp_path)
     facts = appliance_facts(store, "2026-11")
     client = FauxClaude([reponse("999 kWh."), reponse("Rien."), reponse("888 €."), reponse(text_of(facts))])
@@ -349,3 +377,20 @@ def test_the_demo_text_passes_the_numbers_check(built):
     facts, as Claude's text must."""
     doc = claude.stored(Store(built / "electromenager-commente", PASSPHRASE), appliances.APPLIANCE_NOTE)
     assert doc["markdown"] and claude.unknown_numbers(doc["markdown"], doc["facts"]) == []
+
+
+def test_the_demo_drift_sentence_says_the_margin_and_the_days_measured(tmp_path):
+    """#817 B3: the example text of a drift (collector/demo.py) does not say « sans temps plus chaud »
+    when up to `ecart_de_temperature_admis` °C warmer is admitted, nor « les 90 jours » over 82 days."""
+    from collector.demo import appliance_note
+
+    store = home(tmp_path)
+    daily = store.doc("meross")["daily"]["m2"]
+    for d in [d for d in daily if d < "2026-11-01"][:8]:  # 82 days of reference
+        del daily[d]
+    assert appliance_note(store, TODAY) == "2026-11"
+    doc = claude.stored(store, appliances.APPLIANCE_NOTE)
+    text = doc["markdown"]
+    assert "plus chaud" not in text
+    assert "au plus 2 °C de plus dehors" in text and "sur 82 jours mesurés des 90 d'avant" in text
+    assert claude.unknown_numbers(text, doc["facts"]) == []

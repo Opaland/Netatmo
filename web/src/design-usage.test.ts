@@ -4,7 +4,9 @@
 //    the views — the few exceptions are listed in ALLOWED below, each with its reason;
 // 2. none of the old message and on/off classes comes back (`.notice`, `.stale`, `.error`,
 //    `.ok`, `.ko`, `.toggle`, `.check`, `.settings-msg`): alert() / alertHtml(), switchField(),
-//    radioField() and formMsg() of components.ts replace them.
+//    radioField() and formMsg() of components.ts replace them; #732: nor the old labels
+//    (`.badge`, `.badge-ok`, `.badge-warn`, `.badge-suspect`, `.pill`, `.status-pill`): one `.tag`
+//    in five tones (tag.ts), whose colours no other rule restyles.
 import { describe, expect, it } from 'vitest';
 
 const fsName = 'node:fs';
@@ -48,9 +50,9 @@ const tokenFontSize = (value: string) =>
  * so the list cannot grow stale.
  */
 const ALLOWED: { file: string; literal: string; why: string }[] = [
-  { file: 'style.css', literal: 'font: 100%/1.5 system-ui', why: 'base size of the page: 100 % of the system text size, the root of every --font-* (rem)' },
+  { file: 'style.css', literal: 'font: 100%/1.5 var(--font-body)', why: 'base size of the page: 100 % of the system text size, the root of every --font-* (rem)' },
   { file: 'style.css', literal: 'font: -apple-system-body', why: 'iPhone: the Dynamic Type size of the system' },
-  { file: 'manifest.ts', literal: "'#f9f9f8'", why: 'theme colour of the web app manifest: a literal (= --sand-2, checked by manifest.test.ts)' },
+  { file: 'manifest.ts', literal: "'#fafbfb'", why: 'theme colour of the web app manifest: a literal (= --paper-1, checked by manifest.test.ts)' },
   { file: 'qr.ts', literal: 'fill="#fff"', why: 'a QR code stays black on white to be read, whatever the theme' },
   { file: 'qr.ts', literal: 'fill="#000"', why: 'a QR code stays black on white to be read, whatever the theme' },
   { file: 'charts.ts', literal: "'rgba(255,255,255,0.55)'", why: 'ECharts takes resolved colours: pattern ink of high contrast (dark)' },
@@ -133,19 +135,21 @@ export function offScaleSpacing(files: Record<string, string>): string[] {
   return found;
 }
 
-/** The old classes: none may be set by a view, nor styled by a sheet. */
-export const OLD_CLASSES = ['notice', 'stale', 'error', 'ok', 'ko', 'toggle', 'check', 'settings-msg'];
+/** The old classes: none may be set by a view, nor styled by a sheet. #732: the old labels too. */
+export const OLD_CLASSES = [
+  ...['notice', 'stale', 'error', 'ok', 'ko', 'toggle', 'check', 'settings-msg'],
+  ...['badge', 'badge-ok', 'badge-warn', 'badge-suspect', 'pill', 'status-pill', 'pill-long', 'pill-short'],
+];
 
 /** Old classes set by a view (`class="…"`, className, classList) or styled by a sheet: `file: class`. */
 export function oldClassUses(files: Record<string, string>): string[] {
   const found: string[] = [];
   const old = new Set(OLD_CLASSES);
-  /** `ok` is still the « good » state of a pill (`.pill.ok`, comfort pill of piece.ts). */
-  const bad = (tokens: string[]) => tokens.filter((t) => old.has(t) && !(t === 'ok' && tokens.includes('pill')));
+  const bad = (tokens: string[]) => tokens.filter((t) => old.has(t));
   for (const [file, text] of Object.entries(files)) {
     if (file.endsWith('.css')) {
       const names = OLD_CLASSES.join('|');
-      for (const m of stripCss(text).matchAll(new RegExp(`(\\.pill)?\\.(${names})(?![\\w-])`, 'g'))) if (!(m[1] && m[2] === 'ok')) found.push(`${file}: .${m[2]}`);
+      for (const m of stripCss(text).matchAll(new RegExp(`\\.(${names})(?![\\w-])`, 'g'))) found.push(`${file}: .${m[1]}`);
       continue;
     }
     const code = stripTs(text);
@@ -156,6 +160,34 @@ export function oldClassUses(files: Record<string, string>): string[] {
     }
     for (const m of code.matchAll(/classList\.(?:add|toggle|replace)\(\s*'([^']+)'|className\s*=\s*['`]([^'`]*)['`]/g)) {
       for (const t of bad((m[1] ?? m[2]).split(/\s+/))) found.push(`${file}: ${t} (classList / className)`);
+    }
+  }
+  return found;
+}
+
+/**
+ * #732: the classes of the label component, and its own rules — the only ones that may give a
+ * `.tag` a colour. A `tag-…` class outside the list (a sixth tone) or a rule elsewhere that colours
+ * a label (`.year-verdict.good .tag { color: … }`, the scattered variants of before) fails.
+ */
+const TAG_CLASSES = new Set(['tag', 'tag-info', 'tag-good', 'tag-warn', 'tag-bad', 'tag-state', 'tag-long', 'tag-short']);
+const TAG_OWN_RULES = new Set(['.tag', '.tag-info', '.tag-good', '.tag-warn', '.tag-bad', '.tag-state', '.tag-state .dot']);
+const COLOUR_PROP = /^(?:color|background(?:-color)?|border(?:-[a-z]+)*-color|border(?:-(?:top|right|bottom|left))?|outline(?:-color)?|fill|stroke|box-shadow|--tag-[a-z]+)$/;
+export function tagFaults(files: Record<string, string>): string[] {
+  const found: string[] = [];
+  for (const [file, text] of Object.entries(files)) {
+    if (file.endsWith('.css')) {
+      for (const r of rules(text)) {
+        if (!/\.tag(?![\w-])|\.tag-/.test(r.selector) || TAG_OWN_RULES.has(r.selector)) continue;
+        for (const d of r.decls) if (COLOUR_PROP.test(d.prop)) found.push(`${file}: ${r.selector} { ${d.prop} }`);
+      }
+      for (const m of stripCss(text).matchAll(/\.(tag-[\w-]+)/g)) if (!TAG_CLASSES.has(m[1])) found.push(`${file}: .${m[1]}`);
+      continue;
+    }
+    const code = stripTs(text);
+    for (const m of code.matchAll(/class="([^"]*)"/g)) {
+      const words = [m[1].replace(/\$\{[^}]*\}/g, ' '), ...[...m[1].matchAll(/'([^']*)'/g)].map((q) => q[1])].flatMap((c) => c.split(/\s+/));
+      for (const w of words) if (/^tag-/.test(w) && !TAG_CLASSES.has(w)) found.push(`${file}: class="${w}"`);
     }
   }
   return found;
@@ -266,16 +298,10 @@ function texts(code: string): string[] {
   return out;
 }
 /**
- * #401: a warning says so with the icon of alert() / alertHtml(), not with an emoji; #406: a count
- * is agreed with its noun (plural() of glossary.ts), never « jour(s) ». In the texts of the views:
- * `file: text`. Left aside: the inline mark of the verdict of Accueil (« ⚠ hors Chambre enfant »,
- * hidden from assistive tech, #383) and the icons of the incident log (one per kind).
+ * #406: a count is agreed with its noun (plural() of glossary.ts), never « jour(s) ». In the texts
+ * of the views: `file: text`. (#401, #733: no emoji and no glyph for a warning or any other icon:
+ * icons.test.ts, one rule for every icon of the app.)
  */
-const EMOJI_ALLOWED = [
-  { file: 'views/home.ts', literal: '<span aria-hidden="true">⚠ </span>' },
-  { file: 'incidents.ts', literal: '⚠' },
-  { file: 'incidents.ts', literal: '🔋' },
-];
 /** #427: « Compté : » is written by countedNote / countedInner / countedText (components.ts) only. */
 export function countedLiterals(files: Record<string, string>): string[] {
   return Object.entries(files)
@@ -288,7 +314,6 @@ export function wordingFaults(files: Record<string, string>): string[] {
     if (file.endsWith('.css')) continue;
     for (const t of texts(text)) {
       for (const m of t.matchAll(/[\p{L}]{2,}\((?:s|x|es)\)/gu)) found.push(`${file}: « ${m[0]} »`);
-      if (/[⚠🔋❗]/u.test(t) && !EMOJI_ALLOWED.some((a) => file.endsWith(a.file) && t.includes(a.literal))) found.push(`${file}: émoji d'avertissement « ${t.trim().slice(0, 50)} »`);
     }
   }
   return found;
@@ -342,6 +367,22 @@ describe('design system usage (#317)', () => {
     expect(oldClassUses(files)).toEqual([]);
   });
 
+  it('#732: one label component, `.tag` in five tones, coloured by its own rules only', () => {
+    expect(tagFaults(files)).toEqual([]);
+  });
+
+  it('#732: the label guards see what they guard', () => {
+    for (const old of ['badge', 'badge-ok', 'badge-warn', 'badge-suspect', 'pill', 'status-pill'])
+      expect(oldClassUses({ 'views/x.ts': `const a = \`<span class="${old}">x</span>\`;` }), old).toEqual([`views/x.ts: class="${old}"`]);
+    expect(oldClassUses({ 'views/x.ts': "const a = `<span class=\"pill ${ok ? 'ok' : 'warn'}\">`;" })).toEqual(['views/x.ts: class="pill"', 'views/x.ts: class="ok"']);
+    expect(oldClassUses({ 'x.css': '.badge-warn { color: var(--state-bad); }\n.status-pill .dot {}' })).toEqual(['x.css: .badge-warn', 'x.css: .status-pill']);
+    expect(tagFaults({ 'x.css': '.year-verdict.good .tag { background: var(--state-good-soft); }' })).toEqual(['x.css: .year-verdict.good .tag { background }']);
+    expect(tagFaults({ 'x.css': '.tag-pink { --tag-fg: var(--room-2); }' })).toHaveLength(2);
+    expect(tagFaults({ 'views/x.ts': "const a = `<span class=\"tag ${on ? 'tag-good' : 'tag-ok'}\">`;" })).toEqual(['views/x.ts: class="tag-ok"']);
+    expect(offTokenUses({ 'x.css': '.tag-good { --tag-fg: #2a7e3b; }' })).toHaveLength(1);
+    expect(tagFaults({ 'x.css': '.tag-good { --tag-fg: var(--state-good); }\n.top .tag-state { padding: 0; }', 'views/x.ts': 'const a = `<span class="${tagClass(\'good\')}">`;' })).toEqual([]);
+  });
+
   it('#401, #406: no warning emoji, no « word(s) » in the texts of the app', () => {
     expect(wordingFaults(files)).toEqual([]);
   });
@@ -360,7 +401,6 @@ describe('design system usage (#317)', () => {
 
   it('the wording guard sees what it guards', () => {
     expect(wordingFaults({ 'views/x.ts': 'const a = `${n} jour(s) au-dessus`;' })).toEqual(['views/x.ts: « jour(s) »']);
-    expect(wordingFaults({ 'views/x.ts': "const a = `${h.low ? ' ⚠️' : ''}`;" })).toHaveLength(1);
     expect(wordingFaults({ 'views/x.ts': 'const a = get(s); const b = `${xs.map((s) => esc(s)).join(\', \')}`;' })).toEqual([]);
   });
 
@@ -407,7 +447,7 @@ describe('design system usage (#317)', () => {
     expect(oldClassUses({ 'views/x.ts': "const a = `<p class=\"msg ${ok ? 'ok' : 'ko'}\">`;" })).toHaveLength(2);
     expect(oldClassUses({ 'views/x.ts': 'const a = `<label class="toggle"><input type="checkbox">`;' })).toHaveLength(1);
     expect(oldClassUses({ 'views/x.ts': "el.classList.add('stale');" })).toHaveLength(1);
-    expect(oldClassUses({ 'views/x.ts': 'const a = `<span class="pill ok">`;' })).toEqual([]);
-    expect(oldClassUses({ 'x.css': '.check input { width: 1px; }\n.pill.ok { color: var(--x); }\n.lazy-error {}' })).toEqual(['x.css: .check']);
+    expect(oldClassUses({ 'views/x.ts': 'const a = `<span class="tag tag-good">`;' })).toEqual([]);
+    expect(oldClassUses({ 'x.css': '.check input { width: 1px; }\n.tag-good { color: var(--x); }\n.lazy-error {}' })).toEqual(['x.css: .check']);
   });
 });

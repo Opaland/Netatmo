@@ -53,13 +53,15 @@ jobs:
             echo "::error::Secrets VOLETS_PRIVATE_KEY ou DATA_PASSPHRASE absents : voir docs/etudes/volets-wiser.md"
             exit 1
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
       - name: Données (branche choisie)
         env:
           DATA_BRANCH: ${{ vars.DATA_BRANCH }}
         run: scripts/donnees.sh ouvrir "$RUNNER_TEMP/donnees"
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
@@ -78,6 +80,7 @@ jobs:
       - name: Commit des données chiffrées
         env:
           VOLETS_JOUR: ${{ inputs.jour }}
+          GIT_PUSH_TOKEN: ${{ github.token }} # #837: this step only pushes; the checkout keeps none
         run: |
           cd "$DATA_REPO"
           "$GITHUB_WORKSPACE/scripts/commit-data.sh" "data: volets du $VOLETS_JOUR" data/volets.enc.json

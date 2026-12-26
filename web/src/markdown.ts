@@ -1,12 +1,36 @@
 // Tiny, safe Markdown renderer for the AI analysis: headings, lists, bold, italics,
-// paragraphs. Everything is escaped first; no links, images or raw HTML.
+// paragraphs. Everything is escaped first; no images or raw HTML, and no link written by the text:
+// the only links are the words the app chose (#753, `split`), with an address built by the app.
 
 import { escapeHtml } from './charts';
+import type { Segment } from './insight-links';
 
-const inline = (s: string) =>
-  escapeHtml(s)
+/** Cuts a line of text into plain pieces and links (insight-links.ts `splitLinks`). */
+export type LinkSplit = (text: string) => Segment[];
+
+// #753: a link stands in the line as a mark of two private-use characters around its number while
+// the line is escaped and its bold and italics read, then becomes its `<a>`. Marks already in the
+// text are removed first: a text cannot forge one.
+const MARK = /[\uE000\uE001]/g;
+const LINK = /\uE000(\d+)\uE001/g;
+
+const inline = (s: string, split?: LinkSplit) => {
+  const anchors: string[] = [];
+  const clean = s.replace(MARK, '');
+  const text = split
+    ? split(clean)
+        .map((x) => {
+          if (typeof x === 'string') return x;
+          anchors.push(`<a class="link" href="${escapeHtml(x.href)}">${escapeHtml(x.text)}</a>`);
+          return `\uE000${anchors.length - 1}\uE001`;
+        })
+        .join('')
+    : clean;
+  return escapeHtml(text)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<em>$2</em>');
+    .replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<em>$2</em>')
+    .replace(LINK, (_m, i: string) => anchors[Number(i)]);
+};
 
 /**
  * #745: the levels of the text's headings, from `top` (the level under the heading of the card
@@ -21,7 +45,8 @@ export function headingLevels(depths: number[], top = 3): number[] {
   return depths.map((d) => (prev = Math.min(top + ranked.indexOf(d), prev + 1, 6)));
 }
 
-export function renderMarkdown(md: string, top = 3): string {
+/** `split` (#753): the words of the text to link, in paragraphs and list items (never in headings). */
+export function renderMarkdown(md: string, top = 3, split?: LinkSplit): string {
   const lines = md.split('\n').map((raw) => raw.trimEnd());
   const heading = (line: string) => /^(#{1,4})\s+(.*)$/.exec(line);
   const levels = headingLevels(
@@ -32,8 +57,8 @@ export function renderMarkdown(md: string, top = 3): string {
   let list: string[] = [];
   let para: string[] = [];
   const flush = () => {
-    if (para.length) out.push(`<p>${inline(para.join(' '))}</p>`), (para = []);
-    if (list.length) out.push(`<ul>${list.map((l) => `<li>${inline(l)}</li>`).join('')}</ul>`), (list = []);
+    if (para.length) out.push(`<p>${inline(para.join(' '), split)}</p>`), (para = []);
+    if (list.length) out.push(`<ul>${list.map((l) => `<li>${inline(l, split)}</li>`).join('')}</ul>`), (list = []);
   };
   let n = 0;
   for (const line of lines) {

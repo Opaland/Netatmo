@@ -16,10 +16,18 @@ const fs = (await import(/* @vite-ignore */ fsName)) as {
 const osName = 'node:os';
 const { tmpdir } = (await import(/* @vite-ignore */ osName)) as { tmpdir: () => string };
 
-const { gateSteps } = await load<{ gateSteps: (yaml: string, quick?: boolean) => Step[] }>('../../scripts/porte.mjs');
-const { staleDist } = await load<{ staleDist: (dir: string) => string | null }>('../e2e/dist-a-jour.mjs');
+const { gateSteps, ciSteps } = await load<{ gateSteps: (yaml: string, quick?: boolean) => Step[]; ciSteps: (yaml: string, jobs?: string[]) => Step[] }>('../../scripts/porte.mjs');
+const { staleDist, SOURCES } = await load<{ staleDist: (dir: string) => string | null; SOURCES: string[] }>('../e2e/dist-a-jour.mjs');
 const { isCommit } = await load<{ isCommit: (cmd: string) => boolean }>('../../.claude/hooks/crochet.mjs');
 const ci = fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+
+/** Every entry `npm run build` reads (SOURCES), empty, in a fixture of web/. */
+function writeSources(dir: string): void {
+  for (const src of SOURCES) {
+    if (src.includes('.')) fs.writeFileSync(`${dir}/${src}`, 'x');
+    else fs.mkdirSync(`${dir}/${src}`, { recursive: true });
+  }
+}
 
 describe('porte (#361)', () => {
   it('reprend les étapes de ci.yml, sans installation ni doublon, dans leur dossier', () => {
@@ -38,6 +46,30 @@ describe('porte (#361)', () => {
     expect(cmds.indexOf('npm run build')).toBeLessThan(cmds.indexOf('npm run e2e'));
   });
 
+  it('lit une étape nommée (« - name: » puis « run: »), son dossier compris (#841)', () => {
+    const yaml = 'jobs:\n  web:\n    defaults:\n      run:\n        working-directory: web\n    steps:\n      - uses: actions/checkout@v5\n        with:\n          persist-credentials: false\n      - run: npm test\n      - name: Lint\n        run: npm run lint # comment\n      - name: Fixtures\n        working-directory: .\n        run: python -m collector fixtures\n        env:\n          X: 1\n      - run: npm run build\n';
+    expect(gateSteps(yaml).map((s) => [s.dir, s.cmd])).toEqual([
+      ['web', 'npm test'],
+      ['web', 'npm run lint'],
+      ['.', 'python -m collector fixtures'],
+      ['web', 'npm run build'],
+    ]);
+  });
+
+  it('refuse, en la nommant, une étape dont la forme n’est pas comprise (#841)', () => {
+    const job = (steps: string) => `jobs:\n  web:\n    steps:\n      - run: npm test\n${steps}`;
+    // a multi-line run, a step with neither run nor uses, a run at an unexpected indentation
+    expect(() => gateSteps(job('      - name: Lint\n        run: |\n          npm run lint\n'))).toThrow(/job web.*ligne 6.*run: \|/);
+    expect(() => gateSteps(job('      - name: Rien\n        shell: bash\n'))).toThrow(/job web.*ligne 5.*Rien/);
+    expect(() => gateSteps(job('      - name: Lint\n          run: npm run lint\n'))).toThrow(/job web.*ligne 6/);
+    // 21/12 review: steps written at the indentation of « steps: » (valid YAML) emptied the job
+    const flat = 'jobs:\n  collector:\n    runs-on: x\n    steps:\n    - run: pytest -q\n    - run: ruff check .\n';
+    expect(() => ciSteps(flat)).toThrow(/job collector.*ligne 5.*niveau de « steps: »/);
+    expect(() => ciSteps('jobs:\n  web:\n    steps:\n      - uses: a/b@v1\n')).toThrow(/job web.*aucune étape/);
+    // a job the gate does not read is not judged
+    expect(() => ciSteps('jobs:\n  autre:\n    steps:\n      - name: x\n        run: |\n          y\n')).not.toThrow();
+  });
+
   it('la porte rapide : lint, types et tests, rien qui construit', () => {
     const cmds = gateSteps(ci, true).map((s) => s.cmd);
     expect(cmds).toEqual(expect.arrayContaining(['pytest -q', 'npm test', 'npx tsc --noEmit']));
@@ -47,14 +79,14 @@ describe('porte (#361)', () => {
   it('les e2e refusent un dist/ absent ou plus ancien que les sources', () => {
     const dir = fs.mkdtempSync(`${tmpdir()}/porte-`);
     try {
-      fs.mkdirSync(`${dir}/src`, { recursive: true });
+      writeSources(dir);
       fs.writeFileSync(`${dir}/src/a.ts`, 'x');
       expect(staleDist(dir)).toMatch(/absent : lancer `npm run build`/);
       fs.mkdirSync(`${dir}/dist`, { recursive: true });
       fs.writeFileSync(`${dir}/dist/index.html`, 'x');
       const t = Date.now() / 1000;
       fs.utimesSync(`${dir}/dist/index.html`, t - 100, t - 100);
-      fs.utimesSync(`${dir}/src/a.ts`, t, t);
+      fs.utimesSync(`${dir}/src/a.ts`, t + 5, t + 5); // clearly newer than the folders just created: no tie on the clock
       expect(staleDist(dir)).toMatch(/plus ancien que \/src\/a\.ts : lancer `npm run build`/);
       fs.utimesSync(`${dir}/dist/index.html`, t + 10, t + 10);
       expect(staleDist(dir)).toBeNull();
@@ -63,8 +95,63 @@ describe('porte (#361)', () => {
     }
   });
 
+  it('les e2e refusent un dist/ construit avec une source de premier niveau supprimée depuis (#865)', () => {
+    for (const gone of ['composants.html', 'tsconfig.json']) {
+      const dir = fs.mkdtempSync(`${tmpdir()}/porte-`);
+      try {
+        writeSources(dir);
+        fs.mkdirSync(`${dir}/dist`, { recursive: true });
+        fs.writeFileSync(`${dir}/dist/index.html`, 'x');
+        const t = Date.now() / 1000;
+        fs.utimesSync(`${dir}/dist/index.html`, t + 10, t + 10);
+        expect(staleDist(dir), gone).toBeNull();
+        fs.rmSync(`${dir}/${gone}`, { recursive: true, force: true });
+        expect(staleDist(dir), gone).toContain(`web/${gone} est absent`);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it('les e2e refusent un dist/ construit avant qu’un fichier source soit supprimé (#841)', () => {
+    const dir = fs.mkdtempSync(`${tmpdir()}/porte-`);
+    try {
+      fs.mkdirSync(`${dir}/src/views`, { recursive: true });
+      fs.mkdirSync(`${dir}/dist`, { recursive: true });
+      writeSources(dir);
+      for (const f of ['src/a.ts', 'src/views/b.ts', 'dist/index.html']) fs.writeFileSync(`${dir}/${f}`, 'x');
+      const t = Date.now() / 1000;
+      for (const p of [...SOURCES, 'src/a.ts', 'src/views/b.ts', 'src/views']) fs.utimesSync(`${dir}/${p}`, t - 100, t - 100);
+      fs.utimesSync(`${dir}/dist/index.html`, t - 50, t - 50);
+      expect(staleDist(dir)).toBeNull();
+      fs.rmSync(`${dir}/src/views/b.ts`, { recursive: true, force: true }); // deleted after the build
+      expect(staleDist(dir)).toMatch(/plus ancien que \/src\/views : lancer `npm run build`/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('le crochet reconnaît un git commit, et seulement lui', () => {
     for (const c of ['git commit -m x', 'git add -A && git commit -F f', 'cd web; git commit', 'git -C /x commit --amend']) expect(isCommit(c), c).toBe(true);
-    for (const c of ['git status', 'git commit-tree abc', 'echo commit', 'git log --grep commit', '']) expect(isCommit(c), c).toBe(false);
+    // #841: global options, a path to git, an environment set before it
+    for (const c of [
+      'git -c user.name=x commit -m y',
+      'git -c a=b -C /x -c c=d commit',
+      'git --no-pager commit -m y',
+      'git --git-dir=/x/.git commit',
+      '/usr/bin/git commit -m y',
+      'cd web && /usr/local/bin/git -c x=1 commit',
+      'env X=1 git commit -m y',
+      'GIT_AUTHOR_NAME=x git commit',
+      // 21/12 review: a quoted value, a long option and its value after a space, -p / -P
+      'git -C "my dir" commit',
+      "git -c 'user.name=A B' commit",
+      'git --git-dir .git commit',
+      'git --work-tree /x commit -m y',
+      'git -p commit',
+      'git -P commit',
+    ])
+      expect(isCommit(c), c).toBe(true);
+    for (const c of ['git status', 'git commit-tree abc', 'echo commit', 'git log --grep commit', 'git log --grep=commit', 'git -c x=1 log --grep commit', 'echo "git commit"', '']) expect(isCommit(c), c).toBe(false);
   });
 });

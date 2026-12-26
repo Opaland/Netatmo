@@ -1,11 +1,11 @@
 // Analyse: AI insight, energy signature, anomalies, calendar, hourly profile,
 // peak / off-peak split, Netatmo station and room temperatures.
-import { alertHtml, countedNote, statusLine, waiting } from '../components';
+import { alertHtml, countedNote, listRow, statusLine, waiting } from '../components';
 import { type DayRecord, addDays, bucketLabel, minusYears, seasonOf } from '../aggregate';
-import { anomalies, dayProfile, daysAbove, roomGaps, weekHourGrid } from '../analysis';
+import { anomalies, dayProfile, daysAbove, roomGaps, shownExpected, shownGap, weekHourGrid } from '../analysis';
 import { type CiFit, MIN_DAYS, type SeasonSignatures, seasonSignatures, signatureDays } from '../indoorsig';
 import { datasetDoc, ds, rerender, setState, state } from '../app';
-import { calendarChart, gridHeatmap, lineChart, scatterChart } from '../charts';
+import { calendarChart, gridHeatmap, lineChart, scatterChart, replaceHtml } from '../charts';
 import { loadHourly, loadRoom30, loadRoomState } from '../data';
 import { lazyCard } from '../lazy';
 import { unavailable } from '../offline';
@@ -28,7 +28,8 @@ import { verdictWood } from './wood-state';
 import { woodSpread } from '../wood';
 import { fillPerM2, isolationBlock } from './isolation';
 import { dayNoteFor } from './daynote';
-import { DAY_PAGE_TITLE } from '../router';
+import { DAY_PAGE_TITLE, routeKey } from '../router';
+import { GEAR, icon } from '../icons';
 
 // #247: documents loaded on demand for the dataset shown; a late result of another dataset is dropped.
 // #251: 12 months (water heater), 90 days (profile)
@@ -102,18 +103,21 @@ export function signatureTable(sigs: SeasonSignatures[], current: number, withDe
       .slice()
       .reverse()
       .map((s) => [esc(seasonName(s.season, s.days, current)), s.days, ...fit(s.outdoor, -1, s.days), ...(withDelta ? fit(s.delta, 1, s.deltaDays) : [])]),
+    1,
+    { stack: true },
   )}<p class="hint muted">Entre crochets, la fourchette où la vraie valeur se trouve 19 fois sur 20. Jours chauffés sous 15 °C dehors ; jours perdus ou estimés exclus. Une saison de moins de ${PROVISIONAL_DAYS} jours est provisoire (droite en pointillé).</p>`;
 }
 
 /**
  * #308: the v1.5 « Analyse » cards, spread over the new pages. Each part draws only its cards:
  * the sub-pages of Historique (#386: « signature », the home against the cold; « jours », unusual
- * days; « calendrier », the calendar and the absences; « station »), « compteur » (hourly profile of
- * the radiators and the water heater, on the « Journée type » page, over `range`), « chauffe-eau », a tool of Outils (« consigne », « pac », « teletravail »,
- * « absences », « volets », « ia ») or the works card (« travaux », ⚙ Mon logement), and
+ * days; « calendrier », the calendar and the absences, their journal included since #754; « volets »,
+ * the journal of the shutters, out of Outils since #754 (D117); « station »), « compteur » (hourly profile of
+ * the radiators and the water heater, on the « Journée type » page of Usages, over `range`), « chauffe-eau », a tool of Outils (« consigne », « pac », « teletravail »,
+ * « ia ») or the works card (« travaux », ⚙ Mon logement), and
  * « temps » for the temperatures of one room (its page).
  */
-export type AnalysePart = 'signature' | 'jours' | 'calendrier' | 'station' | 'compteur' | 'chauffe-eau' | 'consigne' | 'pac' | 'teletravail' | 'absences' | 'volets' | 'ia' | 'travaux' | 'temps';
+export type AnalysePart = 'signature' | 'jours' | 'calendrier' | 'station' | 'compteur' | 'chauffe-eau' | 'consigne' | 'pac' | 'teletravail' | 'volets' | 'ia' | 'travaux' | 'temps';
 
 export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: AnalysePart = 'signature', room: string | null = null, range?: [string, string], day?: string) {
   const years = ds!.meta.years;
@@ -126,7 +130,13 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
   const sigWood = part === 'signature' ? verdictWood(state.cat, state.rooms) : null;
   const sigWithWood = !!sigWood && state.sigEnergy !== 'elec';
   const cards: [AnalysePart, () => string][] = [
-    ['ia', () => (ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : '<section class="card"><p class="hint muted">Analyse du mois : à activer dans ⚙ Paramètres → Sources de données (clé Anthropic).</p></section>')],
+    [
+      'ia',
+      () =>
+        (ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : `<section class="card"><p class="hint muted">Analyse du mois : à activer dans ${GEAR}Paramètres → Sources de données (clé Anthropic).</p></section>`) +
+        // #727: the answers of the month to the fixed questions, only with the meta's flag
+        (ds!.meta.has_ia_questions ? '<section class="card insight ia-questions" id="ia-questions-card" aria-labelledby="ia-questions-title" aria-busy="true"><h2 id="ia-questions-title">Vos questions sur le mois</h2></section>' : ''),
+    ],
     [
       'signature',
       () =>
@@ -163,9 +173,9 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
     ${dayLink(String(year) === last.slice(0, 4) ? last : `${year}-12-31`, 'un jour en détail, touchez-le dans le calendrier ou choisissez sa date')}
     ${countedHtml()}
   </section>
-  <div id="hist-absence-zone"></div>`,
+  <div id="hist-absence-zone"></div>
+  <div id="absence-zone"></div>`,
     ],
-    ['absences', () => '<div id="absence-zone"></div>'],
     [
       'compteur',
       () => `<section class="card" aria-labelledby="hourly-title">
@@ -174,8 +184,19 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
   </section>`,
     ],
     ['teletravail', () => '<div id="telework-zone"></div>'],
-    ['chauffe-eau', () => waterHeaterCard() || '<section class="card"><p class="hint muted">Pas de chauffe-eau suivi, ou pas encore de relevé heures pleines / creuses.</p></section>'],
-    ['station', () => stationCard() || '<section class="card"><p class="hint muted">Pas de station Netatmo reliée : à activer dans ⚙ Paramètres → Sources de données.</p></section>'],
+    [
+      'chauffe-eau',
+      () => {
+        // #887: this page says when the water heater heats, not what it cost: the room's page does
+        const sheets = activeRooms()
+          .filter((r) => r.category === 'water_heater')
+          .map((r) => listRow({ title: `${r.name} : coût et consommation`, sub: 'par mois, par an, comparé à l’an dernier', href: `#${routeKey({ page: 'piece', room: r.id })}` }))
+          .join('');
+        const more = sheets ? `<section class="card"><div class="card-head"><h2>Pour aller plus loin</h2></div><ul class="list">${sheets}</ul></section>` : '';
+        return (waterHeaterCard() || '<section class="card"><p class="hint muted">Pas de chauffe-eau suivi, ou pas encore de relevé heures pleines / creuses.</p></section>') + more;
+      },
+    ],
+    ['station', () => stationCard() || `<section class="card"><p class="hint muted">Pas de station Netatmo reliée : à activer dans ${GEAR}Paramètres → Sources de données.</p></section>`],
     [
       'temps',
       () =>
@@ -267,6 +288,8 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
   }
   // S-5.7/S-5.8: AI card loaded on demand (markdown renderer, votes, usage)
   if (ds!.insights && has('insight-card')) void lazyCard(() => import('./insight'), (m) => m.mountInsight(document.getElementById('insight-card')), { zone: 'insight-card', what: 'Analyse IA' });
+  // #727: the answers to the fixed questions, lazy module (questions-ia.enc.json read only with the flag)
+  if (has('ia-questions-card')) void lazyCard(() => import('./ia-questions'), (m) => m.mountIaQuestions(document.getElementById('ia-questions-card')), { zone: 'ia-questions-card', what: 'Questions du mois' });
   drawStation();
   drawHourly(records, range);
   // the water heater's hours need the hourly data: loaded for its page too
@@ -308,7 +331,7 @@ function focusDay(records: DayRecord[], all: ReturnType<typeof anomalies>, exclu
   return (
     alertHtml(
       'warn',
-      `<p><strong>${esc(longDate(day))}</strong> : ${esc(fmtKwh(a.kwh))} de chauffage pour ${esc(fmtKwh(Math.max(0, a.expected)))} attendus à cette température, soit ${esc(gap(a.kwh - a.expected))} ${up ? 'de plus' : 'de moins'}.</p>${who}`,
+      `<p><strong>${esc(longDate(day))}</strong> : ${esc(fmtKwh(a.kwh))} de chauffage pour ${esc(fmtKwh(shownExpected(a)))} attendus à cette température, soit ${esc(gap(shownGap(a)))} ${up ? 'de plus' : 'de moins'}.</p>${who}`,
       { id: 'unusual-focus' },
       'Le jour signalé',
     ) + dayLink(day, 'ce jour radiateur par radiateur, chauffe-eau et prises') + dayNoteFor(day, redraw) // #720: « Pourquoi ce jour-là ? », when the AI wrote it
@@ -337,15 +360,15 @@ function anomaliesCard(records: DayRecord[], day?: string) {
   const since = list[list.length - 1].day;
   return `<section class="card" id="unusual-card"><div class="card-head"><h2>Jours inhabituels</h2><span class="card-period">${esc(`les ${list.length} plus récents, depuis le ${dayShort(since, true)}`)}</span></div>
     ${focus}${alerts}
-    <p class="hint muted">Jours où le chauffage s'écarte nettement de ce qu'annonçait la température dehors (plus de 2 fois l'écart habituel et plus de 3 kWh) : fenêtre ouverte, absence, invités, réglage oublié… « Attendu » : le chauffage d'un jour ordinaire à la même température, lu sur la saison. Les jours perdus chez Intuis ou estimés, et ceux d'une coupure de courant ou d'Internet (journal des incidents), n'y figurent pas ; un jour très en dessous de l'attendu est marqué <strong>à vérifier</strong> (donnée peut-être incomplète, voir « État des données » dans Outils). Touchez un jour pour voir la pièce qui s’est le plus écartée de son habitude : c’est là que mène l’alerte du lendemain (issue « ⚠️ Jour inhabituel »).</p>
+    <p class="hint muted">Jours où le chauffage s'écarte nettement de ce qu'annonçait la température dehors (plus de 2 fois l'écart habituel et plus de 3 kWh) : fenêtre ouverte, absence, invités, réglage oublié… « Attendu » : le chauffage d'un jour ordinaire à la même température, lu sur la saison. Les jours perdus chez Intuis ou estimés, et ceux d'une coupure de courant ou d'Internet (journal des incidents), n'y figurent pas ; un jour très en dessous de l'attendu est marqué <strong>à vérifier</strong> (donnée peut-être incomplète, voir « État des données » dans Outils). Touchez un jour pour voir la pièce qui s’est le plus écartée de son habitude : c’est là que mène l’alerte du lendemain (issue « Jour inhabituel »).</p>
     ${withExplain ? `<p class="hint muted">« Explication possible », une piste et non une certitude${withStates ? ' : heures de fenêtre ouverte de toutes les pièces ce jour-là, ou mode absence relevé (relevé horaire de l’état des pièces). Une fenêtre ouverte coupe le radiateur de la pièce, qui relance ensuite : le jour peut se retrouver au-dessus ou en dessous de l’attendu' : ''}${cut !== null ? `${withStates ? '. Pour un jour en dessous de l’attendu' : ' : pour un jour en dessous de l’attendu'}, une journée plus ensoleillée que la moitié des jours de chauffe (rayonnement du jour au-dessus de ${esc(fmt1(cut))}\u00a0MJ/m², d’après Open-Meteo) : le soleil entré par les fenêtres a pu chauffer à la place des radiateurs` : ''}.</p>` : ''}
     ${table(
       ['Jour', 'Consommé', 'Attendu', 'Écart', ...(withExplain ? ['Explication possible'] : [])],
       list.map((a) => [
         `<a href="#historique-jours-${a.day}"${a.day === day ? ' aria-current="true"' : ''}>${esc(longDate(a.day))}</a>`, // #725: its detail (room, gap)
         fmtKwh(a.kwh),
-        fmtKwh(Math.max(0, a.expected)),
-        `<span class="delta ${a.z > 0 ? 'up' : 'down'}"><span aria-hidden="true">${a.z > 0 ? '▲' : '▼'}</span> ${a.z > 0 ? '+' : '−'}${fmtKwh(Math.abs(a.kwh - a.expected))}</span>${suspect(a) ? ' <span class="badge-suspect" title="Très en dessous de l’attendu : donnée peut-être incomplète chez Intuis">à vérifier</span>' : ''}`,
+        fmtKwh(shownExpected(a)),
+        `<span class="delta ${a.z > 0 ? 'up' : 'down'}">${icon(a.z > 0 ? 'up' : 'down', 'inline')} ${a.z > 0 ? '+' : '−'}${fmtKwh(Math.abs(shownGap(a)))}</span>${suspect(a) ? ' <span class="tag tag-warn" title="Très en dessous de l’attendu : donnée peut-être incomplète chez Intuis">à vérifier</span>' : ''}`,
         ...(withExplain ? [esc(explanation(a.day, a.z < 0, withStates, cut))] : []),
       ]),
     )}${countedHtml(true)}</section>`;
@@ -433,10 +456,10 @@ function drawHourly(records: DayRecord[], range?: [string, string]) {
   if (!zone || !(ds!.meta.hourly_years ?? []).length) return;
   const hourly = hourlyDoc.get(ds, redraw);
   if (!hourly) {
-    if (hourlyDoc.status(ds) === 'failed') zone.innerHTML = html`<p class="hint muted">${unavailable('Données horaires')}</p>`;
+    if (hourlyDoc.status(ds) === 'failed') replaceHtml(zone, `<p class="hint muted">${unavailable('Données horaires')}</p>`);
     return;
   }
-  // #301: the period of the Compteur tab (within the 12 months loaded), else the last 90 days
+  // #301: the period of the Usages tab (within the 12 months loaded), else the last 90 days
   const last = range?.[1] ?? lastDay();
   const yearAgo = addDays(minusYears(lastDay()), 1);
   const from = range ? (range[0] > yearAgo ? range[0] : yearAgo) : addDays(last, -89);
@@ -453,13 +476,13 @@ function drawHourly(records: DayRecord[], range?: [string, string]) {
   const half = r30 ? (set: Set<string>) => r30!.mod.halfHourProfile(r30!.data, set, from, last, ds!.roomMap) : null;
   const halfDays = half ? half(new Set([...heatRooms, ...waterRooms])).days : 0;
   const byHalf = !!half && halfDays >= HALF_HOUR_MIN_DAYS;
-  zone.innerHTML = html`<div class="chart" id="hour-grid" style="height:280px" role="img" aria-label="Consommation moyenne par jour de semaine et par heure"></div>
+  replaceHtml(zone, `<div class="chart" id="hour-grid" style="height:280px" role="img" aria-label="Consommation moyenne par jour de semaine et par heure"></div>
     <div class="chart" id="hour-profile" style="height:240px" role="img" aria-label="Journée type${byHalf ? ' au pas de 30 minutes' : ''}"></div>
     ${countedNote(
       `les radiateurs et le chauffe-eau (pas tout le logement), kWh moyens par heure, du ${esc(longDate(from))} au ${esc(longDate(last))}${
         byHalf ? ` ; courbe au pas de 30 minutes sur ${halfDays} jours mesurés pièce par pièce` : ''
       }.`,
-    )}`;
+    )}`);
   const gridEl = document.getElementById('hour-grid')!;
   gridHeatmap(gridEl, {
     xLabels: hours,

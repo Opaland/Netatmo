@@ -71,14 +71,20 @@ async function go(page, key) {
   await page.waitForSelector(`#view[data-page="${key}"][data-ready]`, { state: 'attached', timeout: 30000 });
 }
 
+/** #736: the secondary filters of Historique (usage, granularity, detail, year) are folded under « Filtres ». */
+async function openFilters(page) {
+  const s = page.locator('#view details.filters-more:not([open]) > summary');
+  if (await s.count()) await s.click();
+}
+
 /**
  * #308: every card of v1.5 at its new place (docs/design/architecture-cible.md § 3): each page is
  * opened and must show the listed elements. « text: » checks a sentence of the page instead.
  */
 const DESTINATIONS = {
   // #311: period, verdict and its gauge, 3 tiles, alerts, what counted, consumption and cold, AI summary
-  accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .gauge', '.home-tiles .kpi', '#grid-card .alert', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#home-chart canvas', '#insight-card .md', 'a[href="#historique"]'],
-  pieces: ['.periodbar [data-set=pieces]', '#pieces-compare .counted', '.rooms-picker', '#rooms-chart canvas', 'a[href="#confort"]', 'a[href="#chauffe-eau"]'],
+  accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .month-strip', '.home-tiles .kpi', '#todo .list .row', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#thread-card .thread-bars span.next', '#thread-card .thread-heads .num', '#gains-zone a[href="#outils-economies"] .v', '#insight-card .md', 'a[href="#historique"]', '#week-card #week-ahead .week-figures'],
+  pieces: ['.periodbar [data-set=pieces]', '#pieces-compare .counted', '.rooms-picker', '#rooms-chart canvas', 'a[href="#confort"]', 'ul[aria-label=Appareils] a[href^="#piece-"]'],
   // #386: winter against winter and « en détail » on the tab, the rest in its sub-pages, each card saying what it counts
   // #394: the cut days of the incident log, said under « Consommation en détail » and in its chart's summary
   historique: ['#cmp-chart canvas', '#cmp-card .card-period', '#cmp-card .counted', '#explore-card #main-chart canvas', '#explore-card #cut-note', '#main-chart[aria-label*="Jours de coupure"]', '#explore-card [data-set=cat]', '#explore-card [data-set=gran]', '#explore-card .counted', '#history-more a[href="#historique-froid"]'],
@@ -86,15 +92,15 @@ const DESTINATIONS = {
   'historique-changements': ['#rooms-waterfall canvas', '#changes-card .card-period', '#changes-card .counted'],
   'historique-froid': ['#sig-chart canvas', '#sig-card .counted', '#sig-wind table', 'text:Le vent explique', '#indoor-sig-chart canvas'],
   'historique-jours': ['#unusual-card .card-period', '#unusual-card .counted'],
-  'historique-calendrier': ['#cal-chart canvas', '#calendar-card .card-period', '#calendar-card .counted'],
+  'historique-calendrier': ['#cal-chart canvas', '#calendar-card .card-period', '#calendar-card .counted', '#absence-card'], // #754: the absences live here
   'historique-station': ['#station-chart canvas', '#station-table table'],
   'historique-flambees': ['#fires-card [data-fire-day]', '#fires-card .fires-grid', '#fires-card [data-fire-answer=yes]', 'text:Confiance'], // #469
   // #301: part of the usages, maximum power (shedding in « Voir les valeurs »), then the detail pages
-  compteur: ['#linky-chart canvas', '#pmax-chart canvas', '#offload-zone table', '#share-card .counted', '#power-card .counted', '#peak-time', 'a[href="#compteur-veille"]', 'a[href="#compteur-heures-creuses"]'],
-  'compteur-journee': ['#curve-typical canvas', '#curve-day-chart canvas', '#hour-grid canvas', '#curve-card .counted'],
-  'compteur-veille': ['#standby-card .counted', 'text:en permanence'],
-  'compteur-autres': ['#bd-parts .row', '#breakdown-card .counted'],
-  'compteur-heures-creuses': ['#offpeak-chart canvas', '#offpeak-card .counted', 'text:Heures pleines / creuses'],
+  usages: ['#linky-chart canvas', '#pmax-chart canvas', '#offload-zone table', '#share-card .counted', '#power-card .counted', '#peak-time', 'a[href="#usages-veille"]', 'a[href="#usages-heures-creuses"]'],
+  'usages-journee': ['#curve-typical canvas', '#curve-day-chart canvas', '#hour-grid canvas', '#curve-card .counted'],
+  'usages-veille': ['#standby-card .counted', 'text:en permanence'],
+  'usages-autres': ['#bd-parts .row', '#breakdown-card .counted'],
+  'usages-heures-creuses': ['#offpeak-chart canvas', '#offpeak-card .counted', 'text:Heures pleines / creuses'],
   confort: ['#pressure-card table', 'text:bruyante', '#cold-chart canvas', '#windows-chart canvas', '#ha-card table', '#cellar-0 canvas', '#probe-0 canvas'],
   'chauffe-eau': ['#wh-month-chart canvas', '#contactor-line:not([hidden])'],
   etat: ['#quality', '.status-list', '#devices-card a[href="#parametres-sources"]', '#quality-years .year-verdict', '#incidents .incident-list li', 'text:h sans Internet', 'text:coupure de courant', '#quality-sources [data-source=heating] .gaps li', '#quality-sources [data-source=station]', '#quality-fine [data-source=linky30]', '#quality-fine [data-source=room30]', 'text:Année par année'],
@@ -106,18 +112,19 @@ const DESTINATIONS = {
   'outils-solaire': ['#solar-card #solar-profile strong', '#solar-result h3', '#solar-result .list .row', '.sim-note', 'text:amiante', 'text:Hypothèses de ce résultat', 'text:pilotage avant la batterie'],
   // #453: the water heater's year, the three options (COP offered as an assumption), legionella under 55 °C not shown by default
   'outils-thermodynamique': ['#hw-card #hw-result .list .row', '.sim-note', 'text:Hypothèses de ce résultat', 'text:Un chauffe-eau thermodynamique', 'text:proposé, non saisi', 'text:de moins par an'], // #499: a saving, not a negative cost
-  outils: ['a[href="#etat"] .swatch', 'a[href="#outils-offres"] .s', 'a[href="#parametres-securite"]', 'text:Sauvegarde chiffrée'],
+  outils: ['a[href="#etat"] .swatch', 'a[href="#outils-economies"] .s', 'a[href="#outils-offres"] .s', 'a[href="#parametres-securite"]', 'text:Sauvegarde chiffrée'],
   'outils-consigne': ['#setpoint-card #sp-result', '.sim-note', 'text:Simulation'],
+  // the gains of the other screens ranked by euros: the demo has an offer cheaper than its contract and a signature
+  'outils-economies': ['ol.gestes #geste-offre .geste-eur', '#geste-consigne a[href="#outils-consigne"]', 'a[href="#usages-veille"] .s', 'text:par an'],
   'outils-teletravail': ['#telework-card'],
   'outils-facture': ['#invoice-card #inv-add'],
-  'outils-absences': ['#absence-card'],
-  'outils-volets': ['#shutters-card', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
+  'historique-volets': ['#shutters-card', '#shutters-card .card-period', '#shutters-card .counted', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
   'outils-analyse': ['#insight-card .insight-usage'],
   'outils-questions': ['#questions-card [data-question]'],
   'outils-exports': ['#export', '[data-export-long=csv]', '[data-export-long=json]', '[data-research]', '#backup'],
   'parametres-contrat': ['[data-pmode]', '#contract-share'],
   // #366: the stove's wood (demo: three purchases, two seasons), on Accueil too (winter against winter: e2e/expliquer.mjs)
-  'parametres-logement': ['#wood-card [aria-label="Bois par saison"] .row', '#wood-card #wood-add', '#works-card [data-works-surface]', 'a[href="#compteur-autres"]', '#location-card #loc-edit', 'text:Commune d'],
+  'parametres-logement': ['#wood-card [aria-label="Bois par saison"] .row', '#wood-card #wood-add', '#works-card [data-works-surface]', 'a[href="#usages-autres"]', '#location-card #loc-edit', 'text:Commune d'],
   'parametres-sources': ['#sources-state a[href="#etat"]', '#gh-login', '#secrets-form, #setup-open', '#plug-names-card [data-shelly-role]'],
   'parametres-objectifs': ['#money-card #budget-input', '#co2-input', '[data-threshold]', '#cold-card [data-cold-room]'],
   'parametres-affichage': ['[data-set=theme]', '[data-toggle=simple]', 'select[data-pin]', '[data-toggle=household]'],
@@ -157,6 +164,26 @@ const recordViolations = () => {
 };
 const checkViolations = async (page, where) => {
   for (const v of await page.evaluate(() => window.__csp ?? [])) errors.push(`${BROWSER} ${where}: violation CSP ${v}`);
+};
+
+/**
+ * #840: the ECharts instances alive (src/charts.ts notes them on <html data-charts-live>) against
+ * those drawn on an element of the page. More alive than drawn: a chart whose element was
+ * rewritten without being disposed, kept in memory until the page is reloaded.
+ */
+const chartsAlive = (page) =>
+  page.evaluate(() => ({
+    live: Number(document.documentElement.dataset.chartsLive ?? 'NaN'),
+    shown: [...document.querySelectorAll('[_echarts_instance_]')].filter((el) => el.isConnected && el.getAttribute('_echarts_instance_')).length,
+  }));
+/** Charts alive with no element in the page; `before`: the same count before the gestures (each card judged alone). */
+async function checkNoLeak(page, where, gestures, before = 0) {
+  const c = await chartsAlive(page);
+  check(c.shown > 0 && c.live - c.shown === before, `#840 ${where} : ${c.live} graphiques ECharts vivants pour ${c.shown} dessinés après ${gestures} gestes (${before} perdus avant)`);
+}
+const leaked = async (page) => {
+  const c = await chartsAlive(page);
+  return c.live - c.shown;
 };
 
 /** Previous full month of the demo, from the date input bounds. */
@@ -407,6 +434,45 @@ try {
     await c.close();
   }
 
+  // ---------------------------------------------------------------- #840: a preference of this device that is not what it should be
+  // A state edited by hand, written by another version or damaged made setDataset throw
+  // (`compareYears: "x"`, `rooms: 5`), out of any `try`: the page stayed on « Chargement » at
+  // every opening, « Rester connecté » or not. Each field read back takes its default when it is
+  // not of its type or in its bounds (app.ts parseState), the lock delay among the four offered.
+  progress('préférences abîmées');
+  {
+    const c = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+    await c.addInitScript(() => {
+      if (sessionStorage.getItem('e2e-seeded')) return;
+      sessionStorage.setItem('e2e-seeded', '1');
+      localStorage.setItem('intuis-history:state', JSON.stringify({ compareYears: 'x', rooms: 5, compareSeasons: null, lockAfter: 'abc', prices: { base: 'x' }, theme: 42, contracts: 'x' }));
+    });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`${BROWSER} préférences abîmées : ${e.message}`));
+    await p.goto(base);
+    await p.click('#demo');
+    const opened = await ready(p, 20000).then(
+      () => true,
+      () => false,
+    );
+    // painted: the header of the app, not the « Chargement » skeleton
+    const painted = await p.evaluate(() => {
+      const h = document.querySelector('header.top');
+      if (!h || document.querySelector('.skeleton')) return false;
+      const r = h.getBoundingClientRect();
+      return !!h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    check(opened && painted, '#840 : une préférence abîmée laisse l’appli sur « Chargement »');
+    if (opened) {
+      await go(p, 'parametres-securite');
+      check((await p.locator('select[data-lock-after]').inputValue()) === '15', '#840 : un délai de verrouillage relu « abc » n’est pas ramené à 15 min');
+    }
+    await c.close();
+  }
+
+  // #840: an error while the dataset is installed leads to the error screen: src/views/lock.test.ts
+  // (an error of a view's hook is already caught one by one, loader.ts runAll: not forceable here).
+
   // ---------------------------------------------------------------- demo on an iPhone
   const ctx = await browser.newContext({ ...iphone, acceptDownloads: true });
   await ctx.addInitScript(recordViolations);
@@ -422,11 +488,12 @@ try {
   check(roomNames.length >= 3, `pièces introuvables (${roomNames.join(', ')})`);
 
   // S-7.9: the five views
-  for (const view of ['accueil', 'pieces', 'historique', 'compteur', 'confort']) {
+  for (const view of ['accueil', 'pieces', 'historique', 'usages', 'confort']) {
     progress(`page ${view}`);
     await go(page, view);
     try {
-      await page.waitForSelector(view === 'confort' ? '#cold-chart canvas' : '#view .chart canvas', { timeout: 20000 });
+      // #884: the chart of the Accueil is the thread of days, plain HTML (no canvas)
+      await page.waitForSelector(view === 'confort' ? '#cold-chart canvas' : view === 'accueil' ? '#thread-card .thread-bars span' : '#view .chart canvas', { timeout: 20000 });
     } catch {
       errors.push(`${BROWSER}/${view}: aucun graphique rendu`);
     }
@@ -438,7 +505,32 @@ try {
   // #387: État des données, a verdict per source and the detail folded, holds in 4 screens
   progress('état des données');
   {
+    // #887: two pages were titled « Chauffe-eau »: the row of Pièces, which shows a cost, leads to
+    // the page that has it (the room's), and the page of the hours has its own title and a way back
+    await go(page, 'pieces');
+    const waterRow = page.locator('#view ul[aria-label=Appareils] a.row').first();
+    const waterHref = (await waterRow.getAttribute('href')) ?? '';
+    check(/^#piece-/.test(waterHref), `#887 : la ligne du chauffe-eau dans Pièces mène à « ${waterHref} », pas à sa fiche`);
+    if (/^#piece-/.test(waterHref)) {
+      await go(page, waterHref.slice(1));
+      const sheet = (await page.locator('#page-title').innerText()).trim();
+      check(/€/.test(await page.locator('#view').innerText()), '#887 : la fiche du chauffe-eau ne montre pas de coût');
+      check((await page.locator('#view a[href="#chauffe-eau"]').count()) === 1, '#887 : la fiche du chauffe-eau ne mène pas à ses heures de chauffe');
+      await go(page, 'chauffe-eau');
+      const hours = (await page.locator('#page-title').innerText()).trim();
+      check(hours !== sheet, `#887 : deux pages portent le titre « ${hours} »`);
+      check((await page.locator(`#view a[href="${waterHref}"]`).count()) === 1, '#887 : la page des heures du chauffe-eau ne renvoie pas à sa fiche (coût, période)');
+    }
     await go(page, 'etat');
+    // #888: the pill « à vérifier » of the header leads here: the top of the page says what to do
+    // and links to the room out of reach (it was said on the room's page only)
+    const todo = page.locator('#etat-todo a[href^="#piece-"]');
+    check((await todo.count()) === 1, `#888 : État des données ne dit pas quoi faire pour la pièce hors ligne (${await todo.count()} lien vers une pièce en tête)`);
+    if (await todo.count()) {
+      const box = await todo.first().boundingBox();
+      check(!!box && box.y < 844, `#888 : le lien vers la pièce hors ligne n'est pas sur le premier écran (y = ${Math.round(box?.y ?? -1)})`);
+      check(/hors ligne/.test(await page.locator('#etat-todo').innerText()), '#888 : la consigne ne dit pas que la pièce est hors ligne');
+    }
     await checkHeight(page, 'etat', 'iphone');
   }
 
@@ -447,6 +539,13 @@ try {
   {
     await go(page, 'accueil');
     await checkHeight(page, 'accueil', 'iphone');
+    // D139, « le mois en bandes »: the columns add up to the amount the verdict says (the stove's
+    // wood counts for what it cost, not at the price of electricity)
+    const strip = await page.evaluate(() => ({
+      total: Number(document.querySelector('.verdict .month-strip')?.getAttribute('data-total')),
+      said: Number((document.querySelector('.verdict-sub b')?.textContent ?? '').replace(/[^\d,]/g, '').replace(',', '.')),
+    }));
+    check(Math.abs(strip.total - strip.said) <= 0.5, `accueil : les colonnes du mois totalisent ${strip.total} pour ${strip.said} dit par le verdict`);
     // #554: the margin found under the 3 screens without removing anything, in the CI's wide font
     // (DejaVu Sans, A6): « Comparer les offres » ends the sentence of the tariff alert's amount
     // (its actions hold on one line), the link to the Historique holds on one line, and the AI
@@ -455,9 +554,9 @@ try {
     const gained = await page.evaluate(() => {
       const oneLine = (el) => !!el && el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) * 1.5;
       return {
-        'tarif : « Comparer les offres » dans la phrase du montant': !!document.querySelector('#grid-card .alert p:not(.alert-actions) a[href="#outils-offres"]'),
-        'tarif : actions sur une ligne': oneLine(document.querySelector('#grid-card .alert-actions')),
-        'lien vers l’Historique sur une ligne': oneLine(document.querySelector('#consumption-card .card-foot a')),
+        // D140: the new tariff is a row of « À faire », to the comparison of the offers
+        'tarif : une ligne de « À faire » vers les offres': !!document.querySelector('#todo .list a.row[href="#outils-offres"]'),
+        'lien vers l’Historique sur une ligne': oneLine(document.querySelector('#thread-card .card-foot a')),
         'analyse du mois : un lien en pied de carte': !!document.querySelector('#insight-card .card-foot a[href="#outils-analyse"]') && !document.querySelector('#insight-card .btn'),
       };
     });
@@ -476,7 +575,7 @@ try {
       await ready(page);
       const scope = await page.locator('.periodbar .scope').innerText();
       check(want.test(scope) && /hors abonnement/.test(scope), `#311 : ligne « ce qui est compté » inattendue pour ${p} (« ${scope} »)`);
-      check((await page.locator('#home-chart canvas').count()) === 1, `#311 : graphique absent pour ${p}`);
+      check((await page.locator('#thread-card .thread-bars span').count()) >= 7, `#884 : fil des jours absent pour ${p}`);
     }
     const cut = await tileAmounts(page);
     check(!cut.length, `#311 : montant de tuile coupé (iPhone 13) → ${cut.join(', ')}`);
@@ -508,7 +607,7 @@ try {
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           const text = n.textContent;
           const kpi = n.parentElement.closest('.kpi');
-          if (kpi && !/^Ce mois-ci/.test(kpi.querySelector('h3')?.textContent ?? '')) continue; // another period
+          if (kpi && !/^Ce mois-ci/.test(kpi.querySelector('.t-tile')?.textContent ?? '')) continue; // another period
           for (const m of text.matchAll(AMOUNT)) {
             const start = m.index + m[0].indexOf(m[1]);
             const end = m.index + m[0].length;
@@ -535,6 +634,18 @@ try {
       await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     }
     check(new Set(seen).size === 1, `#749 : « ce mois » écrit avec ${new Set(seen).size} montants différents sur le premier écran (390 × 844) : ${seen.join(', ') || 'aucun'}`);
+    // #886: on « Année » too, one total since 1 January and one year-end estimate on the screen: the
+    // tiles take the scope of the verdict (it said 838 € above « Depuis le 1er janvier 891 € »)
+    await p.click('.periodbar [data-value=year]');
+    await ready(p);
+    const amount = (t) => (/(\d[\d\s\u00a0\u202f]*)\s?€/.exec(t ?? '')?.[1] ?? '').replace(/[\s\u00a0\u202f]/g, '');
+    const verdict = (await p.locator('.verdict').innerText()).replace(/\s+/g, ' ');
+    const spentYear = amount(/(\d[\d\s\u00a0\u202f]*\s?€) d.électricité/.exec(verdict)?.[1]);
+    const endYear = amount(/fin d.année ≈ (\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
+    const ytdTile = amount(await p.locator('.home-tiles .kpi-value').nth(1).innerText());
+    const endTile = amount(await p.locator('#year-end .kpi-value').innerText());
+    check(!!spentYear && spentYear === ytdTile, `#886 : depuis le 1er janvier, le verdict dit ${spentYear || '?'} € et la tuile ${ytdTile || '?'} €`);
+    check(!!endYear && endYear === endTile, `#886 : fin d'année, le verdict dit ${endYear || '?'} € et la tuile ${endTile || '?'} €`);
     await c.close();
   }
 
@@ -596,7 +707,10 @@ try {
     await c.close();
   }
   {
-    // (3) the summary of the Accueil's chart says the year at both ends, never « nov.. »; (4)
+    // #884: the Accueil has no canvas chart any more (the thread of days is plain HTML): the sample
+    // charts are those of the Historique: « Hiver contre hiver » for the motion (it animates), « Consommation
+    // en détail » for the summary (its ends are months of two years).
+    // (3) the summary of the chart says the year at both ends, never « nov.. »; (4)
     // WCAG 2.3.3: with reduced motion asked, the chart is drawn still (one image from its first
     // frame), and it does move without (else this check could not fail)
     const drawn = async (reducedMotion) => {
@@ -613,24 +727,24 @@ try {
             const out = [];
             let n = 0;
             const tick = () => {
-              const canvas = document.querySelector('#home-chart canvas');
+              const canvas = document.querySelector('#cmp-chart canvas');
               if (canvas?.width) out.push(canvas.toDataURL());
               if (++n < 90) requestAnimationFrame(tick);
               else resolve(out);
             };
-            location.hash = '#accueil';
+            location.hash = '#historique';
             requestAnimationFrame(tick);
           }),
       );
-      const said = await p.locator('#home-chart').getAttribute('aria-label');
+      const said = await p.locator('#main-chart').getAttribute('aria-label');
       await c.close();
       return { images: new Set(seen).size, painted: seen.length, said };
     };
     const moving = await drawn('no-preference');
     const still = await drawn('reduce');
-    check(moving.images > 3, `#746 : le graphique de l’Accueil ne s’anime pas sans « mouvement réduit » (${moving.images} images) : la mesure ne peut pas échouer`);
-    check(still.painted > 10 && still.images === 1, `#746 : « mouvement réduit » demandé, le graphique de l’Accueil s’anime encore (${still.images} images différentes)`);
-    check(!/\.\./.test(still.said ?? '') && /, de \S+ \d{4} à \S+ \d{4}\./.test(still.said ?? ''), `#746 : résumé du graphique de l’Accueil sans l’année ou à deux points : « ${(still.said ?? '').slice(0, 90)} »`);
+    check(moving.images > 3, `#746 : le graphique de l’Historique ne s’anime pas sans « mouvement réduit » (${moving.images} images) : la mesure ne peut pas échouer`);
+    check(still.painted > 10 && still.images === 1, `#746 : « mouvement réduit » demandé, le graphique de l’Historique s’anime encore (${still.images} images différentes)`);
+    check(!/\.\./.test(still.said ?? '') && /, de \S+ \d{4} à \S+ \d{4}\./.test(still.said ?? ''), `#746 : résumé du graphique de l’Historique sans l’année ou à deux points : « ${(still.said ?? '').slice(0, 90)} »`);
   }
 
   // #386: Historique holds in 4 iPhone screens, one question per page, no technical term left
@@ -656,27 +770,46 @@ try {
     // for the whole selection and for the heating alone
     for (const [cat, words] of [['all', 'chauffage et eau chaude'], ['heating', 'chauffage seul']]) {
       await go(page, 'historique');
+      await openFilters(page);
       await page.click(`#explore-card [data-set=cat][data-value=${cat}]`);
       await ready(page);
       const figure = await page.locator('.season-tiles + p').innerText();
       check(figure.toLowerCase().startsWith(`${words} :`), `#466 : « Hiver contre hiver » ne dit pas « ${words} » (« ${figure} »)`);
       await go(page, 'accueil');
       const scope = await page.locator('.periodbar .scope').innerText();
-      const month = await page.locator('.home-tiles .kpi h3').first().innerText();
+      const month = await page.locator('.home-tiles .kpi .t-tile').first().innerText();
       check(scope.includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
     }
     await go(page, 'historique');
+    await openFilters(page);
     await page.click('#explore-card [data-set=cat][data-value=all]');
     await ready(page);
     // #306: « An » only over whole years
     await go(page, 'historique');
-    await page.selectOption('select[data-set=period]', '12m');
+    await page.click('#explore-card [data-set=period][data-value="12m"]');
     await ready(page);
     check((await page.locator('#explore-card [data-set=gran][data-value=year]').count()) === 0, '#306 : granularité « An » proposée sur 12 mois glissants');
-    await page.selectOption('select[data-set=period]', 'all');
+    await page.click('#explore-card [data-set=period][data-value=all]');
     await ready(page);
     check((await page.locator('#explore-card [data-set=gran][data-value=year]').count()) === 1, '#306 : granularité « An » absente sur « Tout »');
-    await page.selectOption('select[data-set=period]', '12m');
+    await page.click('#explore-card [data-set=period][data-value="12m"]');
+    await ready(page);
+    // #834: outside a yearly period, the folded « Année » list shows no year as chosen (what the closed
+    // list paints is its selected option's text), and picking the latest year does choose it
+    await openFilters(page);
+    const list = page.locator('#explore-card select[data-set=period]');
+    const shown = await list.evaluate((s) => {
+      const r = s.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { text: s.selectedOptions[0]?.text ?? '', painted: hit === s || s.contains(hit), latest: [...s.options].map((o) => o.value).find(Boolean) };
+    });
+    check(shown.painted, '#834 : la liste « Année » n’est pas peinte une fois « Filtres » ouvert');
+    check(!/\d{4}/.test(shown.text), `#834 : sur 12 mois, la liste « Année » montre « ${shown.text} » comme choisie`);
+    await list.selectOption(shown.latest);
+    await ready(page);
+    const chosen = await page.locator(`#explore-card [data-set=period][data-value="${shown.latest}"]`).getAttribute('aria-checked');
+    check(chosen === 'true', `#834 : choisir ${shown.latest} dans la liste ne choisit pas l’année (${chosen})`);
+    await page.click('#explore-card [data-set=period][data-value="12m"]');
     await ready(page);
     await audit(page, 'historique');
   }
@@ -795,6 +928,7 @@ try {
   progress('travaux');
   await go(page, 'parametres-logement');
   await page.waitForSelector('#works-card #works-add', { timeout: 15000 });
+  const worksLeak = await leaked(page);
   const y = Number(max.slice(0, 4)) - 1;
   await page.fill('#works-day', `${y}-${max.slice(5, 7)}-01`);
   await page.selectOption('#works-kind', 'isolation');
@@ -820,6 +954,9 @@ try {
     await ready(page);
   }
   await page.waitForFunction(() => /kWh\/m²/.test(document.querySelector('#works-card')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+  // #840: each surface redraws the card and its two charts: the old ones are disposed
+  await page.waitForSelector('#works-chart canvas', { timeout: 15000 }).catch(() => {});
+  await checkNoLeak(page, 'Travaux', n + 1, worksLeak);
   works = await page.locator('#works-card').innerText();
   check(/kWh\/m²/.test(works), 'travaux : kWh/m² absent après saisie des surfaces');
   // #460: the stove's wood counted in the kWh/m² of the home; the Cuisine (stove) never at 0 kWh/m²
@@ -852,6 +989,11 @@ try {
   progress('destinations des cartes');
   for (const [key, wants] of Object.entries(DESTINATIONS)) {
     await go(page, key);
+    // #736 (D115): the Usages tab opens on « Mois », whose 8 days of the demo hold no shedding: its table over 12 months
+    if (key === 'usages') {
+      await page.click('[data-set=meter][data-value="12m"]');
+      await ready(page);
+    }
     for (const want of wants) {
       if (want.startsWith('text:')) {
         if (!(await page.locator('#view').innerText()).includes(want.slice(5))) errors.push(`${BROWSER} #${key} : « ${want.slice(5)} » absent`);
@@ -869,6 +1011,31 @@ try {
   await page.goBack();
   await page.waitForSelector('#view[data-page=pieces]', { state: 'attached', timeout: 10000 }).catch(() => errors.push(`${BROWSER} retour du système : la liste des pièces ne revient pas`));
   await audit(page, 'pieces');
+
+  // #840: « Volets fermés » and « Journée type » redraw their own card at each gesture, charts included
+  progress('graphiques libérés');
+  await go(page, 'historique-volets');
+  const shutterChart = await page.waitForSelector('#shutters-chart canvas', { timeout: 20000 }).then(
+    () => true,
+    () => false,
+  );
+  check(shutterChart, '#840 : la démo ne dessine pas la comparaison des volets (le test de fuite n’éprouverait rien)');
+  if (shutterChart) {
+    const before = await leaked(page);
+    for (let i = 0; i < 4; i++) {
+      await page.locator('[data-shutters=tonight]').click();
+      await page.waitForSelector('#shutters-chart canvas', { timeout: 20000 }).catch(() => errors.push(`${BROWSER} #840 : volets : comparaison absente après une note`));
+    }
+    await checkNoLeak(page, 'Volets fermés', 4, before);
+  }
+  await go(page, 'usages-journee');
+  await page.waitForSelector('#curve-typical canvas', { timeout: 20000 }).catch(() => errors.push(`${BROWSER} #840 : Journée type absente`));
+  const typicalLeak = await leaked(page);
+  for (const g of ['weekend', 'weekday', 'weekend', 'weekday']) {
+    await page.locator(`[data-curve-group="${g}"]`).click();
+    await page.waitForSelector('#curve-typical canvas', { timeout: 20000 }).catch(() => errors.push(`${BROWSER} #840 : Journée type absente après « ${g} »`));
+  }
+  await checkNoLeak(page, 'Journée type', 4, typicalLeak);
 
   // S-6.6: research export
   progress('export recherche');

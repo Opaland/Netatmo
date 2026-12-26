@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { rangeLabel } from './glossary';
 import { changeSummary, chartSentence, daysSummary, gridSummary, rankSummary, slopeSummary } from './summary';
 
 // #305: every type of chart has a sentence with figures for a screen reader.
@@ -43,5 +44,10 @@ describe('phrase d’un graphique (#746)', () => {
     );
     expect(chartSentence('Cumul', ['janv.', 'nov.'], ['2026 : 812 kWh au 8 nov.'])).toBe('Cumul, de janv. à nov. 2026 : 812 kWh au 8 nov.');
     expect(chartSentence('Vide', [], [])).toBe('Vide, de — à —.');
+  });
+  it('#782 : une période de jours se dit par la règle des périodes (« du 1er nov. au 8 nov. 2026 »)', () => {
+    expect(chartSentence('Salon', ['1er nov.', '8 nov.'], ['Mesurée : moyenne 19 °C'], rangeLabel('2026-11-01', '2026-11-08'))).toBe(
+      'Salon, du 1er nov. au 8 nov. 2026. Mesurée : moyenne 19 °C.',
+    );
   });
 });

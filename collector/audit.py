@@ -90,6 +90,7 @@ from .audit_catalogue import Check as Check
 from .audit_catalogue import Threshold as Threshold
 from .crypto import decrypt_bytes, encrypt_json
 from .quality import SUSPECT_WH, Report, above_meter
+from .standby import half_hour_counts
 from .storage import Store, own_year_first
 from .sync import HOURLY_DAYS_SYNC, MONTH_GAP_WH
 
@@ -1124,7 +1125,9 @@ class Audit:
             per_hour = 60 / minutes
             for k, wh in fine.items():
                 day = k[:10]
-                watts = wh * per_hour
+                # #841: the repeated hour of the autumn change is one key holding two periods
+                periods = (half_hour_counts(self.tz.key, day) or {}).get(f"{k[11:13]}:{k[14:16] or '00'}", 1)
+                watts = wh * per_hour / periods
                 limit = pmax[day] * scale if day in pmax else MAX_KVA * 1000
                 # 1 %: the curve is rounded to 0.1 Wh, the maximum to the VA
                 if watts <= limit * 1.01:

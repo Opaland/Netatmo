@@ -32,7 +32,7 @@ from .budget import METER
 from .claude import MODEL, unknown_numbers  # noqa: F401 - the harness's rules, read here by the tests
 from .model import WATER_HEATER, classify_room
 from .storage import Store
-from .weather import degree_days
+from .weather import degree_days, heat_on_weather
 
 log = logging.getLogger(__name__)
 
@@ -74,6 +74,11 @@ une certitude ; ne parle pas des chambres une par une.
 - « prises » : l'électroménager mesuré par des prises connectées. « jours_mesures » sur \
 « jours_du_mois » : un jour sans mesure est inconnu, pas nul ; dis-le quand des jours manquent. \
 « part_des_prises_dans_le_logement_pct » rapporte chaque prise au compteur Linky des mêmes jours.
+- « comparaison_annee_precedente », quand il est fourni, porte seul la comparaison avec l'an dernier : \
+les pièces de « pieces_hors_comparaison » n'ont pas été mesurées sur les deux mois, ne les compare pas.
+- « logement_total_kwh_linky » couvre « jours_mesures_linky » jours quand des jours manquent ; \
+« part_chauffage_et_chauffe_eau_pct » rapporte radiateurs et chauffe-eau au compteur des mêmes jours \
+(« jours_de_la_part_chauffage » quand il en manque).
 
 Format Markdown, 120 à 250 mots :
 ### <titre en une phrase qui donne le verdict>
@@ -131,16 +136,24 @@ def _key_order(key: str) -> tuple:
     return tuple(int(t) if t.isdigit() else t for t in re.split(r"(\d+)", key))
 
 
+def plugs_measured(store: Store, doc: str) -> bool:
+    """Whether the plug document `doc` (shelly, meross) has days: the flag `has_<doc>` the collection
+    puts in the meta (collector/__main__.py), and what `plug_series` reads, one rule (#821)."""
+    return bool(store.doc(doc).get("daily"))
+
+
 def plug_series(store: Store) -> list[tuple[str, str, dict]]:
     """(document, key, plug) of the plugs the analysis reads, with the app's rule (`plugsFrom`): a plug
     marked unusable is left out. Unlike the app, every channel of a clamp meter is left out too (#717):
     its role (main supply, water heater, already counted by Intuis) is chosen in the browser and never
-    reaches the collector, so its energy could be counted twice. Only the documents announced by meta
-    (`has_shelly`, `has_meross`) are read."""
+    reaches the collector, so its energy could be counted twice. Only the documents that have days are
+    read (`plugs_measured`, the rule of the meta's `has_shelly` and `has_meross`), from the document
+    itself: the meta is saved after the AI step, so the night the plugs appear it does not announce
+    them yet (#821)."""
     out: list[tuple[str, str, dict]] = []
     seen: set[str] = set()
     for doc in PLUG_DOCS:
-        if not store.meta.get(f"has_{doc}"):
+        if not plugs_measured(store, doc):
             continue
         plugs = store.doc(doc).get("plugs", {})
         for key in sorted(plugs, key=_key_order):
@@ -304,7 +317,7 @@ def _unusual_days(store: Store, weather: dict, first: str, last: str) -> list[di
         {
             "jour": _long_day(a["day"]),
             "chauffage_kwh": round(a["kwh"], 1),
-            "attendu_kwh": round(max(0.0, a["expected"]), 1),
+            "attendu_kwh": round(unusual.shown_expected(a), 1),
             "temperature_exterieure": round(weather[a["day"]][2], 1),
         }
         for a in sorted(out, key=lambda a: a["day"])
@@ -447,10 +460,43 @@ def _plugs(store: Store, first: str, last: str, pfirst: str, plast: str, linky: 
     return out
 
 
-def compute_facts(store: Store, month: str) -> dict:
-    """All the numbers the model may use, computed here, with pseudonyms only."""
+# ------------------------------------------------------------------ the radiators in the Linky (#839)
+def linky_split(store: Store, first: str, last: str) -> tuple[float, float, int] | None:
+    """(Linky kWh, radiators and water heater kWh, days) over the days of [first, last] where the meter
+    AND every room in service have a reading: a day missing on either side is unknown, never 0 (D105–D109,
+    A22), so it leaves both sums. One rule for the analysis's share of the heating in the home and for
+    « Où sont passés les autres usages ? » (AGENTS.md §5). None without such a day.
+
+    « In service » (proposée, à confirmer, #839): a room counts from its first reading ever on — before
+    it, it was not there, and its 0 is true (a radiator added in the middle of the month); from the day
+    it was declared switched off on purpose (⚙ Mon logement, `devices.stopped_on`, #346: a stove, the
+    radiators taken down) it does not either, whatever it still sends. Any other day without its
+    reading (a day lost at Intuis, the water heater without reading, A22) leaves the day out. Piste
+    écartée: up to its last reading too — a loss that lasts until today would then read as a 0."""
+    from .devices import stopped_on
+
+    rooms = [r["id"] for r in store.meta.get("rooms", []) if r.get("category") != "ignore"]
+    stopped = [s for s in store.meta.get("stopped_rooms") or [] if isinstance(s, dict) and "from" in s]
+    daily = store.daily()
+    start = {rid: min(daily[rid]) for rid in rooms if daily.get(rid)}
+    linky = {d: v for d, v in store.doc("linky").get("daily", {}).items() if first <= d <= last and v}
+    home = devices = 0.0
+    days = 0
+    for d, v in linky.items():
+        due = [rid for rid in rooms if rid in start and start[rid] <= d and not stopped_on(stopped, rid, d)]
+        if any(d not in daily[rid] for rid in due):
+            continue
+        home += v
+        devices += sum(daily[rid][d] for rid in rooms if d in daily.get(rid, {}))
+        days += 1
+    return (home / 1000, devices / 1000, days) if days else None
+
+
+def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset()) -> dict:
+    """All the numbers the model may use, computed here, with pseudonyms only. `exclude`: room ids left
+    out of every sum (#727: the rooms not measured on both sides of the year's comparison)."""
     meta = store.meta
-    rooms = {r["id"]: r for r in meta.get("rooms", []) if r.get("category") != "ignore"}
+    rooms = {r["id"]: r for r in meta.get("rooms", []) if r.get("category") != "ignore" and r["id"] not in exclude}
     room_alias, module_alias = pseudonyms(store)
     first, last = _month_bounds(month)
     pfirst, plast = _minus_year(first), _minus_year(last)
@@ -511,10 +557,13 @@ def compute_facts(store: Store, month: str) -> dict:
         facts["temperature_exterieure_moyenne"] = tmean(first, last)
         facts["temperature_exterieure_moyenne_annee_precedente"] = tmean(pfirst, plast)
         if d_now > 20 and d_prev > 20 and prev_c.get("heating"):
-            a, b = now_c.get("heating", 0) / d_now, prev_c["heating"] / d_prev
-            facts["chauffage_kwh_par_dju"] = round(a, 2)
-            facts["chauffage_kwh_par_dju_annee_precedente"] = round(b, 2)
-            facts["evolution_a_climat_egal_pct"] = round((a / b - 1) * 100)
+            heating = [rid for rid in rooms if rooms[rid]["category"] == "heating"]
+            a = heat_on_weather(daily, heating, weather, first, last) / d_now
+            b = heat_on_weather(daily, heating, weather, pfirst, plast) / d_prev
+            if b:  # #841: no heating on the days with a temperature the year before: nothing to say
+                facts["chauffage_kwh_par_dju"] = round(a, 2)
+                facts["chauffage_kwh_par_dju_annee_precedente"] = round(b, 2)
+                facts["evolution_a_climat_egal_pct"] = round((a / b - 1) * 100)
     # Estimated cost under the shared contract (S-12.1), when there is one
     contract = meta.get("contract")
     if contract:
@@ -576,9 +625,17 @@ def compute_facts(store: Store, month: str) -> dict:
     linky_doc = store.doc("linky")
     linky = {d: v for d, v in linky_doc.get("daily", {}).items() if first <= d <= last}
     if len(linky) > 20 and facts["total_kwh"]:
-        home = sum(linky.values()) / 1000
-        facts["logement_total_kwh_linky"] = r1(home)
-        facts["part_chauffage_et_chauffe_eau_pct"] = round(facts["total_kwh"] / home * 100)
+        facts["logement_total_kwh_linky"] = r1(sum(linky.values()) / 1000)
+        days = int(last[8:10])
+        if len(linky) < days:  # the total of the days read, said as such (as `review_facts`)
+            facts["jours_mesures_linky"], facts["jours_du_mois"] = len(linky), days
+        # #839: the radiators against the meter of the same days only, never the whole month's heating
+        # against the days the meter was read
+        split = linky_split(store, first, last)
+        if split and split[0]:
+            facts["part_chauffage_et_chauffe_eau_pct"] = round(split[1] / split[0] * 100)
+            if split[2] < len(linky):  # a day of meter without a radiator's reading: said too
+                facts["jours_de_la_part_chauffage"] = split[2]
     # #724: the talon of the app's « Veille » page, one rule (collector/standby.py)
     nights = {k[:10] for k in store.doc(f"{month[:4]}.linky30").get("curve", {}) if first <= k[:10] <= last}
     if len(nights) > 20:
@@ -604,6 +661,50 @@ def compute_facts(store: Store, month: str) -> dict:
     return facts
 
 
+# ------------------------------------------------------------------ the year's comparison (#839, #834)
+_COMPARED_PAIRS = ("total_kwh", "chauffage_kwh", "chauffe_eau_kwh", "cout_energie_estime_eur")
+_COMPARED_CLIMATE = (
+    "chauffage_kwh_par_dju",
+    "chauffage_kwh_par_dju_annee_precedente",
+    "evolution_a_climat_egal_pct",
+)
+
+
+def analysis_facts(store: Store, month: str) -> dict:
+    """The facts of the analysis: the month on every room, and its comparison with the same month a year
+    before on the rooms measured on both sides only (`review.left_out_rooms`, the rule of the review and
+    of the questions, AGENTS.md §5). A room read on one side only would count 0 on the other (A22: the
+    water heater without reading for months), so when there is one the compared numbers move into
+    « comparaison_annee_precedente », computed without it, and it is named there
+    (« pieces_hors_comparaison »), its row of « pieces » without a year before."""
+    from .review import left_out_rooms
+
+    facts = compute_facts(store, month)
+    left = left_out_rooms(store, month)
+    if not left:
+        return facts
+    both = compute_facts(store, month, exclude=frozenset(left))
+    room_alias, _modules = pseudonyms(store)
+    named = sorted(room_alias[r] for r in left if r in room_alias)
+    block: dict = {}
+    for key in _COMPARED_PAIRS:
+        prev = f"{key}_annee_precedente"
+        facts.pop(prev, None)
+        if both.get(key) or both.get(prev):
+            block.update({k: both[k] for k in (key, prev) if k in both})
+    for key in _COMPARED_CLIMATE:
+        facts.pop(key, None)
+        if key in both:
+            block[key] = both[key]
+    block["pieces_hors_comparaison"] = named
+    facts["comparaison_annee_precedente"] = block
+    for row in facts["pieces"]:
+        if row["piece"] in named:
+            row.pop("kwh_annee_precedente")
+            row.pop("evolution_kwh")
+    return facts
+
+
 # ------------------------------------------------------------------ the call, through the harness (#728)
 ANALYSE = claude.declare(
     claude.IAFunction(
@@ -621,45 +722,56 @@ ANALYSE = claude.declare(
 )
 
 
-def nightly(store: Store, client=None, today: date | None = None, day: str | None = None) -> str:
+def nightly(
+    store: Store, client=None, today: date | None = None, day: str | None = None, done: list[str] | None = None
+) -> str:
     """#716: the AI step of a collection. The analysis of the last month when it is due, #720 the
-    explanation of `day` (the home's day before) when it is unusual, and #721 the appliances of the last
-    month when due; else a free check of the key, so that a refused key is known the next night, not at
-    the next month. Returns the line of the summary (no value); raises what the SDK raises (see
-    `claude.key_refused`)."""
+    explanation of `day` (the home's day before) when it is unusual, #721 the appliances of the last
+    month when due, #722 the review of the latest season or year when due, and #727 the answers to the
+    questions of the month the night after its analysis; else a free check of the
+    key, so that a refused key is known the next night, not at the next month. Returns the line of the
+    summary (no value); raises what the SDK raises (see `claude.key_refused`). `done` receives each step
+    as it ends (a text written, or refused by the model, #821): when a later step raises, the caller
+    still says what the night did."""
     from .appliances import generate as comment_appliances
     from .daynote import generate as explain_day
+    from .questions import generate as answer_questions
+    from .review import generate as review
 
+    done = [] if done is None else done
     client = client or claude.client()
     before = METER.calls.get(claude.SOURCE, 0)
-    written = generate(store, today=today, client=client)
-    explained = bool(day) and explain_day(store, day, client)
-    commented = comment_appliances(store, today=today, client=client)
+    steps = (
+        ("analyse du mois", "rédigée", lambda: generate(store, today=today, client=client)),
+        ("jour inhabituel", "expliqué", lambda: bool(day) and explain_day(store, day, client)),
+        ("électroménager", "commenté", lambda: comment_appliances(store, today=today, client=client)),
+        ("bilan", "rédigé", lambda: review(store, today=today, client=client)),
+        ("questions du mois", "répondues", lambda: answer_questions(store, today=today, client=client)),
+    )
+    for what, verb, run in steps:
+        refused = claude.refusals()
+        if run():
+            done.append(f"{what} {verb}")
+        elif claude.refusals() != refused:
+            done.append(f"{what} : refus du modèle")  # said, never hidden; not asked again (#821)
     if METER.calls.get(claude.SOURCE, 0) == before:  # no request tonight: nothing said whether the key works
         claude.check_key(client)
-    steps = (
-        ("analyse du mois rédigée", written),
-        ("jour inhabituel expliqué", explained),
-        ("électroménager commenté", commented),
-    )
-    done = [w for w, ok in steps if ok]
     return ", ".join(["clé valide", *done])
 
 
 def generate(store: Store, today: date | None = None, force: bool = False, client=None) -> bool:
-    """Write the analysis of the last complete month, once per month."""
+    """Write the analysis of the last complete month, once per month: a refusal of the model holds for
+    the month too (#821, `claude.due`), `force` asks all the same."""
     today = today or datetime.now(UTC).date()
     last_month = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
-    current = store.doc("insights")
-    if current.get("period") == last_month and not force:
-        log.info("Analyse IA déjà rédigée pour %s", last_month)
+    if not claude.due(store, ANALYSE, last_month, force=force):  # written, or refused (#821)
         return False
-    facts = compute_facts(store, last_month)
+    facts = analysis_facts(store, last_month)
     if not facts["total_kwh"]:
         log.info("Pas de consommation en %s : pas d'analyse", last_month)
         return False
     names = alias_names(store)
-    answer = claude.ask(ANALYSE, store, facts, client)
+    answer = claude.ask(ANALYSE, store, facts, client, period=last_month)
     if answer.refused:
         return False
     claude.store_answer(

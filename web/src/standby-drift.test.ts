@@ -1,5 +1,5 @@
 // #724: one rule for the standby and its drift. The collector (collector/standby.py) opens the issue
-// « 📈 Consommation de veille en hausse »; the app shows the watts and the euros on the Compteur. Both
+// « 📈 Consommation de veille en hausse »; the app shows the watts and the euros on the Usages tab. Both
 // sides are held to the same cases (AGENTS.md §5): tests/test_veille_en_hausse.py reads this same file.
 import { describe, expect, it } from 'vitest';
 import raw from './__fixtures__/standby-drift.json';

@@ -1,9 +1,12 @@
 // #310: shared components of the design system (docs/design/composants.md, demo: composants.html).
-// Each one is an HTML template: it returns a string where every value is escaped, to be placed
+// Each one is an HTML template: it returns a string where every value is escaped (#841: tested
+// field by field with a hostile name, components.test.ts), to be placed
 // in a view template that goes through `html` (trusted.ts, the only HTML sink). Styles in
 // style.css (« components » section), colours and sizes from styles/tokens.css only.
 import { escapeHtml as esc } from './charts';
 import { hour as hourLabel, signedPct } from './glossary';
+import { PERIOD_KEY, type PeriodScreen } from './period-default';
+import { type IconName, icon } from './icons';
 
 type Attrs = Record<string, string | number | boolean | null | undefined>;
 /** ` data-x="1" aria-label="…"` from a map (null / undefined / false left out). */
@@ -35,7 +38,7 @@ export interface CardOpts {
 export function card(o: CardOpts): string {
   const hid = o.id ? `${o.id}-title` : undefined;
   return `<section class="card${o.variant ? ` ${o.variant}` : ''}"${attrs({ id: o.id, 'aria-labelledby': hid })}>
-  <div class="card-head"><h2${attrs({ id: hid })}>${esc(o.title)}</h2>${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ''}</div>
+  <div class="card-head"><h2${attrs({ class: 't-card', id: hid })}>${esc(o.title)}</h2>${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ''}</div>
   ${o.sub ? `<p class="card-sub">${esc(o.sub)}</p>` : ''}${o.body}${o.how ? howDetails('Comment c’est calculé', o.how) : ''}
 </section>`;
 }
@@ -54,8 +57,8 @@ export function comparison(p: number | null, vs: string, opts: { none?: string; 
   if (p === null) return `<span class="delta neutral">${esc(opts.none ?? "pas de comparaison avec l'an dernier")}</span>`;
   const r = Math.round(p);
   const cls = opts.neutral || r === 0 ? 'neutral' : r > 0 ? 'up' : 'down';
-  const arrow = r === 0 ? '=' : r > 0 ? '▲' : '▼';
-  return `<span class="delta ${cls}"><span aria-hidden="true">${arrow}</span> <b>${signedPct(p)}</b> <span class="vs">${esc(vs)}</span></span>`;
+  const arrow = icon(r === 0 ? 'equal' : r > 0 ? 'up' : 'down', 'inline');
+  return `<span class="delta ${cls}">${arrow} <b>${signedPct(p)}</b> <span class="vs">${esc(vs)}</span></span>`;
 }
 export interface TileOpts {
   label: string;
@@ -64,18 +67,15 @@ export interface TileOpts {
   sub?: string;
   cls?: string;
   id?: string;
-  /**
-   * #745: level of the label's heading, 3 by default (a row under a section heading, as the
-   * verdict of Accueil); 2 for a row that sits right under the page title (État des données, a
-   * room), so that no level is skipped. Same look either way (style.css, .kpi :is(h2, h3)).
-   */
-  level?: 2 | 3;
 }
-/** KPI tile: label, key figure, one explicit comparison. */
+/**
+ * KPI tile: label, key figure, one explicit comparison. #735: the label is not a heading (it
+ * served three roles as a h3, and a h2 under a page title): a paragraph in the tile-label role
+ * (.t-tile), the same look on every page; the heading levels go on without it (#745).
+ */
 export function tile(o: TileOpts): string {
-  const h = `h${o.level ?? 3}`;
   return `<article class="kpi${o.cls ? ` ${o.cls}` : ''}"${attrs({ id: o.id })}>
-  <${h}>${esc(o.label)}</${h}>
+  <p class="t-tile">${esc(o.label)}</p>
   <p class="kpi-value">${esc(o.value)}</p>
   ${o.sub ? `<p class="kpi-sub">${o.sub}</p>` : ''}
 </article>`;
@@ -203,8 +203,39 @@ export const countedInner = (text: string) => `<span class="counted-k">${COUNTED
 export const countedNote = (text: string) => `<p class="counted">${countedInner(text)}</p>`;
 /** « Compté : … » as plain text (a scope line, a card subtitle, escaped by its caller). */
 export const countedText = (text: string) => `${COUNTED} ${text}`;
-/** One period selector per screen, with its scope line (« Novembre 2026, du 1er au 8 · … »). */
-export const periodBar = (segHtml: string, scope: string) => `<div class="periodbar">${segHtml}<p class="scope" aria-live="polite">${esc(scope)}</p></div>`;
+/** The secondary filters of a filter bar, folded under one line (#736): what they hold, as HTML. */
+export interface PeriodBarMore {
+  /** The current choices, in words, said on the folded line (« 2025 · Mois · Par usage »). */
+  summary: string;
+  /** The controls (already escaped HTML). */
+  body: string;
+}
+/** #736: the screens whose fold of secondary filters is open, kept across the redraws of a view. */
+const moreOpen = new Set<string>();
+/** Called on every `toggle` of the page: remembers an opened or closed filter fold; false for other folds. */
+export function filtersToggled(el: Element): boolean {
+  if (!(el instanceof HTMLDetailsElement) || !el.classList.contains('filters-more')) return false;
+  const screen = el.closest<HTMLElement>('[data-period-bar]')?.dataset.periodBar;
+  if (!screen) return false;
+  if (el.open) moreOpen.add(screen);
+  else moreOpen.delete(screen);
+  return true;
+}
+/**
+ * #736 (D115, proposée, à confirmer): THE filter bar of a screen, the only period control of the
+ * app (period-bar.test.ts refuses another): the period in segments on one line (its `data-set` is
+ * the state key of the screen, PERIOD_KEY), the secondary filters (usage, granularity…) folded under
+ * one line that says them, then the scope line (« Novembre 2026, du 1er au 8 · … », escaped;
+ * `after`: trusted HTML at its end, a « Tout compter » button). At 390 px: two rows of controls
+ * at most (e2e/demo.mjs measures what is painted). Choices and defaults: period-default.ts.
+ */
+export function periodBar<T extends string>(o: { screen: PeriodScreen; value: T; options: [T, string][]; scope?: string; after?: string; more?: PeriodBarMore }): string {
+  const more = o.more
+    ? `<details class="fold filters-more"${moreOpen.has(o.screen) ? ' open' : ''}><summary>Filtres <span class="filters-now">· ${esc(o.more.summary)}</span></summary><div class="controls">${o.more.body}</div></details>`
+    : '';
+  const scope = o.scope || o.after ? `<p class="scope" aria-live="polite">${esc(o.scope ?? '')}${o.after ?? ''}</p>` : '';
+  return `<div class="periodbar" data-period-bar="${esc(o.screen)}" data-period="${esc(o.value)}">${seg(PERIOD_KEY[o.screen], o.value, o.options, 'Période')}${more}${scope}</div>`;
+}
 /** Toggle chip (multiple choice, aria-pressed). */
 export function chip(label: string, pressed: boolean, a: Attrs = {}, swatch?: string): string {
   return `<button type="button" class="chip" aria-pressed="${pressed}"${attrs(a)}>${swatch ? `<span class="swatch" style="background:${color(swatch)}" aria-hidden="true"></span>` : ''}${esc(label)}</button>`;
@@ -227,11 +258,13 @@ export function radioField(label: string, checked: boolean, a: Attrs = {}): stri
 export const formMsg = (text: string, a: Attrs = {}) => `<p class="form-msg"${attrs({ role: 'alert', ...a })}>${esc(text)}</p>`;
 
 // ------------------------------------------------------------------ messages and states
-const ICON = { info: 'i', warn: '!', bad: '!', good: '✓' } as const;
+const ICON = { info: 'info', warn: 'warning', bad: 'bang', good: 'check' } as const satisfies Record<string, IconName>;
+/** The icon of a state (info, warn, bad, good), decorative: the words next to it say the state. */
+export const stateIcon = (kind: keyof typeof ICON) => `<span class="ico ico-${kind}" aria-hidden="true">${icon(ICON[kind], 'inline')}</span>`;
 /** Alert (info, warn, bad, good): icon, short title, text, optional action (safe HTML). */
 export function alert(kind: keyof typeof ICON, title: string, text = '', action = ''): string {
   const role = kind === 'bad' ? 'alert' : 'note';
-  return `<div class="alert${kind === 'info' ? '' : ` ${kind}`}" role="${role}"><span class="ico" aria-hidden="true">${ICON[kind]}</span><div><p><b>${esc(title)}</b></p>${
+  return `<div class="alert${kind === 'info' ? '' : ` ${kind}`}" role="${role}"><span class="ico" aria-hidden="true">${icon(ICON[kind], 'inline')}</span><div><p><b>${esc(title)}</b></p>${
     text ? `<p>${esc(text)}</p>` : ''
   }${action}</div></div>`;
 }
@@ -243,13 +276,13 @@ export function alert(kind: keyof typeof ICON, title: string, text = '', action 
  */
 export function alertHtml(kind: keyof typeof ICON, body: string, a: Attrs = {}, title = ''): string {
   const content = /^\s*<(p|ul|ol|div|details)\b/.test(body) ? body : `<p>${body}</p>`;
-  return `<div class="alert${kind === 'info' ? '' : ` ${kind}`}"${attrs({ role: kind === 'bad' ? 'alert' : 'note', ...a })}><span class="ico" aria-hidden="true">${ICON[kind]}</span><div>${
+  return `<div class="alert${kind === 'info' ? '' : ` ${kind}`}"${attrs({ role: kind === 'bad' ? 'alert' : 'note', ...a })}><span class="ico" aria-hidden="true">${icon(ICON[kind], 'inline')}</span><div>${
     title ? `<p><b>${esc(title)}</b></p>` : ''
   }${content}</div></div>`;
 }
 /**
  * #579: the one wording of a wait, « Chargement… » or « Chargement de la courbe de charge… ».
- * Written nowhere else (components.test.ts): a wait is said through `waiting()`, or inside a
+ * Written nowhere else (attente.test.ts): a wait is said through `waiting()`, or inside a
  * zone that is already announced (`aria-live`), the only places allowed to call this.
  */
 export const loadingText = (what = '') => `Chargement${what ? ` ${what}` : ''}…`;
@@ -268,10 +301,10 @@ export function statusLine(text: string, cls = 'hint muted', tag: 'p' | 'span' =
 }
 /** #579: `statusLine(loadingText(what))`, the wait of a card or a page. */
 export const waiting = (what = '', cls?: string, tag?: 'p' | 'span') => statusLine(loadingText(what), cls, tag);
-const STATE_ICON = { empty: '○', loading: '…', error: '!', offline: '⌁' } as const;
+const STATE_ICON = { empty: 'todo', loading: 'loading', error: 'bang', offline: 'offline' } as const satisfies Record<string, IconName>;
 /** Empty, loading, error or offline state of a card (same classes as the lazy cards, lazy.ts). */
 export function stateBlock(kind: keyof typeof STATE_ICON, text: string, action = ''): string {
-  return `<div class="state state-${kind}" role="${kind === 'error' ? 'alert' : 'status'}"${kind === 'loading' ? ' aria-busy="true"' : ''}><span class="ico" aria-hidden="true">${STATE_ICON[kind]}</span><p>${esc(text)}</p>${action}</div>`;
+  return `<div class="state state-${kind}" role="${kind === 'error' ? 'alert' : 'status'}"${kind === 'loading' ? ' aria-busy="true"' : ''}><span class="ico" aria-hidden="true">${icon(STATE_ICON[kind], 'inline')}</span><p>${esc(text)}</p>${action}</div>`;
 }
 
 // ------------------------------------------------------------------ room

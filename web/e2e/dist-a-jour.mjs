@@ -14,11 +14,15 @@ const web = fileURLToPath(new URL('..', import.meta.url));
 /** What `npm run build` reads: a change in any of them makes dist/ stale. */
 export const SOURCES = ['src', 'public', 'index.html', 'composants.html', 'vite.config.ts', 'tsconfig.json', 'package.json'];
 
+/**
+ * The most recent change under a path. A folder counts with its own date (#841): deleting or
+ * renaming a source leaves no newer file behind, only a newer folder.
+ */
 function newest(path) {
   if (!existsSync(path)) return { at: 0, file: null };
   const s = statSync(path);
   if (!s.isDirectory()) return { at: s.mtimeMs, file: path };
-  let best = { at: 0, file: null };
+  let best = { at: s.mtimeMs, file: path };
   for (const name of readdirSync(path)) {
     const n = newest(join(path, name));
     if (n.at > best.at) best = n;
@@ -32,6 +36,9 @@ export function staleDist(dir = web) {
   if (!existsSync(built)) return 'web/dist/ est absent : lancer `npm run build` (dans web/) avant les e2e.';
   const at = statSync(built).mtimeMs;
   for (const src of SOURCES) {
+    // a top-level source deleted after the build leaves no newer file or folder to see (#865 L4):
+    // web/ itself cannot be dated (vite and the tools write beside the sources)
+    if (!existsSync(join(dir, src))) return `web/${src} est absent alors que web/dist/ est construit : le rétablir, ou le retirer de SOURCES (e2e/dist-a-jour.mjs), puis \`npm run build\`.`;
     const n = newest(join(dir, src));
     if (n.at > at) return `web/dist/ est plus ancien que ${n.file.slice(dir.length)} : lancer \`npm run build\` (dans web/) avant les e2e.`;
   }

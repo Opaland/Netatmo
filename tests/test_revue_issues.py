@@ -122,3 +122,17 @@ def test_promises_categories_and_the_code_review_ignores_them():
     with pytest.raises(ri.Invalid):
         ri.validate(promises_doc([promise()], finding(categorie="justesse")))
     assert "promesses" not in ri.validate(doc(finding()))
+
+
+@pytest.mark.parametrize("files", [["a.py\n\n@quelquun"], ["a.py\u2028@quelquun"], ["a.py\tb"]])
+def test_a_location_holds_on_one_line(files):
+    """#841: after a blank line the location left its code span, and the mention was live."""
+    with pytest.raises(ri.Invalid, match="sans caractère de contrôle"):
+        ri.validate(doc(finding(fichiers=files)))
+
+
+def test_a_cross_repository_reference_is_neutralised():
+    d = ri.validate(doc(finding(constat="Voir autre/depot#12 et le #7 du dépôt")))
+    body = ri.issue_body(d, d["constats"][0])
+    assert "autre/depot#12" not in body and "autre/depot\u200b#12" in body
+    assert " #7 du dépôt" in body

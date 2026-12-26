@@ -582,7 +582,10 @@ pas par la fonction :
    Meross et Shelly, valeurs enregistrées pour le journal par `redact.register`) ni aucun identifiant :
    sinon `ContractError` **avant** toute requête, avec un compte et jamais la valeur ;
 2. chaque nombre du texte existe dans les faits (`unknown_numbers`), une réécriture est demandée,
-   puis `verified` dit ce qu'il en est ;
+   puis `verified` dit ce qu'il en est (si un plafond ou le disjoncteur retient la réécriture, le
+   premier texte, déjà payé, est gardé non vérifié, #841) ; seuls les nombres nus de 0 à 31 (un jour du mois, « 2
+   conseils ») sont tolérés hors des faits, jamais suivis d'une unité (« 17 % », « 25 kWh », « 3 € »,
+   « 19 °C », « 4 W », « 6 kVA » : #839), sauf la base 18 °C des degrés-jours ;
 3. le texte est rangé dans le magasin (chiffré), le journal ne porte que des comptes ;
 4. les jetons et le coût sont rangés avec le texte (`usage`).
 
@@ -601,6 +604,12 @@ dans un test, chaque règle de `revue-agents.yml` cassée sur une copie de son t
 - **le test réel** est à part : `pytest -m claude` (à la main, payant, quelques centimes : une analyse
   de la démo et la vérification gratuite de la clé), exclu par défaut et jamais en CI ; clé absente →
   ignoré ; Anthropic injoignable ou occupé → ignoré ; clé refusée ou réponse d'une autre forme → échec ;
+- **les nuits qui se suivent** (#821, `tests/test_ia_nuits.py`, chaque cas vu rouge sur le code
+  d'avant) : un refus du modèle est gardé dans le grand livre pour sa période (`claude.due`,
+  `REFUSAL_HOLDS_PERIOD`, proposé, à confirmer) et n'est pas redemandé la nuit suivante, pour les trois
+  fonctions ; la nuit où les prises arrivent, elles sont lues (`plugs_measured` : la même règle que le
+  drapeau `has_meross` de la meta, enregistrée après l'étape IA) ; une erreur après un texte écrit
+  laisse la ligne « IA » dire ce qui a été fait, et non « clé non vérifiée » ;
 - **non-régression** : la requête de l'analyse de la démo est comparée à celle du code d'avant le
   harnais (`tests/fixtures/claude-analyse-demo.json`) ;
 - **agents** : `revue-agents.yml` est relu par le test : la clé donnée à la seule étape de l'action, le

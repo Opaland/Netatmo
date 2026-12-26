@@ -1,4 +1,4 @@
-/* S-4.13 (#211): Outils → Mes plannings et les heures creuses (lazy chunk). */
+/* S-4.13 (#211): Outils → Mes plannings (lazy chunk; #754: the off-peak hours live in Usages). */
 .plan-rises {
   list-style: none;
   margin: var(--space-2) 0 var(--space-3);

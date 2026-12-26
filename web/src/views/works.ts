@@ -4,7 +4,7 @@
 // Surfaces and markers stay on this device, encrypted with the data key (local-store.ts).
 import { type DayRecord, addDays, bucketKey, bucketKeys, bucketLabel, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded, state } from '../app';
-import { barChart, chartOf, cssVar, scatterChart } from '../charts';
+import { barChart, chartOf, cssVar, disposeAll, replaceHtml, scatterChart } from '../charts';
 import { loadNote, saveNote } from '../local-store';
 import { BEDROOMS_ID, displaySurfaces } from '../household';
 import { html } from '../trusted';
@@ -30,6 +30,7 @@ import {
   worksHeat,
   worksMonthly,
 } from '../works';
+import { GEAR } from '../icons';
 
 const NOTE = 'works';
 let works: HomeWorks | null = null;
@@ -64,8 +65,11 @@ function draw(keepGrid = false) {
   const el = document.getElementById('works-zone') ?? document.getElementById('works-card');
   if (!el || !ds) return;
   const grid = keepGrid ? el.querySelector('#works-surfaces > .works-surfaces') : null;
-  if (grid) patchAround(el, card(), grid);
-  else el.outerHTML = html(card());
+  // #840: the two charts of the card are drawn again on new elements: the old ones are disposed
+  if (grid) {
+    disposeAll(el);
+    patchAround(el, card(), grid);
+  } else replaceHtml(el, card(), true);
   drawCharts();
 }
 
@@ -222,7 +226,7 @@ function card(): string {
     </details>
     ${persisted ? '' : '<p class="hint muted">Ces saisies dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
     <details class="table-details"><summary>Comment c'est calculé</summary>
-      <p class="hint">Avant : les 365 jours qui précèdent la date des travaux ; après : les 365 jours qui la suivent (date comprise), dans la limite des données. Chaque côté a sa droite de signature (chauffage du jour selon la température extérieure moyenne, jours sous 15 °C). « Par degré-jour » divise le chauffage par les degrés-jours (base 18 °C) des mêmes jours : c'est la comparaison à climat égal.${c?.wood ? ` Avec le poêle, le bois de vos achats (⚙ Mon logement), ${woodSpread()}, s’ajoute à l’électricité, avant comme après.` : ''} Les filtres de pièces s'appliquent.</p>
+      <p class="hint">Avant : les 365 jours qui précèdent la date des travaux ; après : les 365 jours qui la suivent (date comprise), dans la limite des données. Chaque côté a sa droite de signature (chauffage du jour selon la température extérieure moyenne, jours sous 15 °C). « Par degré-jour » divise le chauffage par les degrés-jours (base 18 °C) des mêmes jours : c'est la comparaison à climat égal.${c?.wood ? ` Avec le poêle, le bois de vos achats (${GEAR}Mon logement), ${woodSpread()}, s’ajoute à l’électricité, avant comme après.` : ''} Les filtres de pièces s'appliquent.</p>
       <p class="hint muted">Surfaces et travaux restent sur cet appareil, chiffrés avec votre phrase de passe : ils ne sont ni envoyés à GitHub, ni à l'IA, et un autre appareil ne les voit pas. L'export recherche n'en garde que la nature et la surface, jamais la précision saisie.</p>
     </details>
   </section>`;

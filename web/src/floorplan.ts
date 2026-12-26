@@ -12,6 +12,8 @@
 // a hand-edited secret) goes through parsePlan, and planJson writes the one canonical form.
 // Pure functions, no DOM.
 
+import { ROOM_ID_CHARS } from './room-id';
+
 /** Side of a cell of the grid, in metres: the editor moves and sizes by whole cells. */
 export const CELL_M = 0.5;
 /** Cells per side of a level: 48 × 0.5 m = 24 m, more than a house. */
@@ -19,6 +21,9 @@ export const GRID = 48;
 export const MAX_ROOMS = 30;
 export const MAX_DEVICES = 60;
 export const MAX_NAME = 30;
+// #541: the plan's refs stop at 40 characters (not ROOM_ID's 64) because the largest plan must stay
+// under the size written in collector/floorplan.py; known Intuis / Netatmo ids are far shorter.
+// The characters are ROOM_ID's (room-id.ts, #855): one rule, only the bound differs.
 const MAX_REF = 40;
 
 export type LevelId = 'cave' | 'rdc' | 'etage';
@@ -73,7 +78,7 @@ export interface FloorPlan {
 export const emptyPlan = (): FloorPlan => ({ levels: DEFAULT_LEVELS.map((id) => ({ id, rooms: [], devices: [] })) });
 
 const ID = /^[a-z0-9-]{1,12}$/;
-const REF = new RegExp(`^[A-Za-z0-9_:.-]{1,${MAX_REF}}$`);
+const REF = new RegExp(`^${ROOM_ID_CHARS}{1,${MAX_REF}}$`);
 const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);

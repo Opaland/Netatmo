@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import raw from './__fixtures__/unusual-days.json';
 import { type Meta, toRecords } from './aggregate';
-import { type Weather, anomalies, roomGaps } from './analysis';
+import { type Weather, anomalies, roomGaps, shownExpected, shownGap } from './analysis';
 import { ACTIVE_ROOM_DAYS, lateRoomDays, notJudged } from './checks';
 import { cutCausesOf } from './incidents';
 import { homeAwayHours } from './away';
@@ -22,7 +22,12 @@ interface Case {
   unusual: { day: string; kwh: number; expected: number; z: number }[];
   room_gaps: Record<string, { room: string; kwh: number; expected: number }[]>; // #720
 }
-const vector = raw as unknown as { cases: Case[]; active_room_days: number; away: { rooms: RoomState['rooms']; hours: Record<string, number> } };
+const vector = raw as unknown as {
+  cases: Case[];
+  shown_gaps: { kwh: number; expected: number; shown_expected: number; shown_gap: number }[]; // #782
+  active_room_days: number;
+  away: { rooms: RoomState['rooms']; hours: Record<string, number> };
+};
 
 const recordsOf = (c: Case) => toRecords({ rooms: c.rooms } as unknown as Meta, { '2025': c.daily });
 const weatherOf = (c: Case): Weather => new Map(Object.entries(c.weather));
@@ -102,6 +107,14 @@ describe('jours inhabituels : la règle de l’appli et celle du collecteur (unu
     const late = lateRoomDays(records, '0000-01-01', last);
     const rest = new Set([...judge(c).out].filter((d) => !late.has(d)));
     expect(anomalies(records, weatherOf(c), rest).some((a) => a.day === last && a.z < 0)).toBe(true);
+  });
+
+  it('#782 (L1) : l’écart dit contre l’attendu borné à 0, le même que le collecteur', () => {
+    expect(vector.shown_gaps.some((c) => c.expected < 0)).toBe(true); // without it, the vector holds nothing
+    for (const c of vector.shown_gaps) {
+      expect(shownExpected(c)).toBeCloseTo(c.shown_expected, 9);
+      expect(shownGap(c)).toBeCloseTo(c.shown_gap, 9);
+    }
   });
 
   it('heures d’absence du logement : mêmes heures', () => {
