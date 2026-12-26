@@ -96,8 +96,8 @@ donné dans la PR).
 
 ## Direction D « L'encre et la chaleur » (proposition du 26/12/2026)
 
-Proposée par l'audit du 26/12 ([`../audit-2026-12.md`](../audit-2026-12.md)), **non retenue à ce
-jour** : la direction en place reste A (D113). Deux pages statiques d'un seul fichier chacune,
+Proposée par l'audit du 26/12 ([`../audit-2026-12.md`](../audit-2026-12.md)), **retenue par le
+propriétaire le 26/12/2026** (D139, #893), l'Accueil d'abord : elle remplace la direction A (D113). Deux pages statiques d'un seul fichier chacune,
 données de la démonstration, graphiques dessinés à la main :
 
 - [`systeme-d.html`](systeme-d.html) : les trois règles, les couleurs, la typographie, dix

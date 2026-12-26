@@ -4,6 +4,12 @@
    open-props.style): sizes on a 4 px grid, radii, easing --ease-out-3. Contrast of every
    text / surface pair is checked by src/tokens.test.ts. */
 :root {
+  /* direction D « L'encre et la chaleur » (D139, 26/12/2026): paper and ink, a cool grey that leaves
+     the warmth to the data (orange of the heating). Light `-n`, dark `-dn`. */
+  --paper-1: #fafbfb; --paper-2: #eef1f2; --paper-3: #e3e7e9; --paper-4: #c9d0d4; --paper-5: #76828a;
+  --ink-1: #15191c; --ink-2: #4d575e; --ink-3: #2b3237;
+  --paper-d1: #121517; --paper-d2: #171b1e; --paper-d3: #1f2529; --paper-d4: #262d31; --paper-d5: #343c41; --paper-d6: #74808a;
+  --ink-d1: #eceff0; --ink-d2: #a9b3b9;
   /* sand (warm grey) */
   --sand-2: #f9f9f8; --sand-3: #f1f0ef; --sand-4: #e9e8e6; --sand-6: #dad9d6;
   --sand-9: #8d8d86; --sand-11: #63635e; --sand-12: #21201c;
@@ -50,6 +56,11 @@
      larger figures (tile value, compact tile on a phone, simple mode, temperature now) */
   --font-root: 1rem; --font-kpi-compact: 1.25rem; --font-kpi: 1.5rem; --font-big-simple: 2.5rem; --font-display: 3rem;
   --target-min: 44px;
+  /* direction D (D139): headings and figures in Bricolage Grotesque, text in Atkinson Hyperlegible
+     Next, both self-hosted and subset to French (src/fonts/, SIL OFL 1.1). « Chiffres » is
+     Bricolage for the digits, € and ≈ only: an amount has the same voice in a sentence and in a tile. */
+  --font-heading: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Chiffres', 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
   --duration-1: 120ms; --duration-2: 200ms;
   --content-max: 1100px;
