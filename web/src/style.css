@@ -3389,9 +3389,10 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
 /* ---------------------------------------------------------------- direction D, the other screens (D139)
    The same rule as the Accueil, one screen after the other (#896, point 3): the information lies
    flat, a hairline parts two sections, and an outline is kept for what is touched (a list of rows,
-   a fold, a control). Pièces and the page of a room; the simple view keeps its cards. */
-body:not(.simple-nav) #view[data-page^='piece'] > .card:not(.fold),
-body:not(.simple-nav) #view[data-page^='piece'] > .part > .card:not(.fold) {
+   a fold, a control). Pièces, the page of a room, Historique, Usages, Air et confort; the simple
+   view keeps its cards. */
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) > .card:not(.fold),
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) > .part > .card:not(.fold) {
   padding: var(--space-5) 0 0;
   border: 0;
   border-top: 1px solid var(--border);
@@ -3401,44 +3402,50 @@ body:not(.simple-nav) #view[data-page^='piece'] > .part > .card:not(.fold) {
   margin-bottom: var(--space-5);
 }
 /* the first block of the screen needs no line above it */
-body:not(.simple-nav) #view[data-page^='piece'] > .card:not(.fold):first-child {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) > .card:not(.fold):first-child,
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) > .part:first-of-type > .card:not(.fold):first-child {
   padding-top: 0;
   border-top: 0;
 }
 /* under the « Liste | Plan » control the line would read as its underline */
-body:not(.simple-nav) #view[data-page^='piece'] > #pieces-plan > .card:not(.fold) {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) > #pieces-plan > .card:not(.fold) {
   padding-top: var(--space-3);
   border-top: 0;
 }
 /* a list of rows is touched: it keeps its outline, and stays inside the column (in a card it ran
    to the edges of the card, which is the edge of the screen here) */
-body:not(.simple-nav) #view[data-page^='piece'] > .card:not(.fold) > .list {
-  margin: var(--space-3) 0 0;
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) > .card:not(.fold) > .list,
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) > .part > .card:not(.fold) > .list,
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) > .list {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
 }
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) > .card:not(.fold) > .list,
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) > .part > .card:not(.fold) > .list {
+  margin: var(--space-3) 0 0;
+}
 /* one line a section: the « Compté » note comes without its own */
-body:not(.simple-nav) #view[data-page^='piece'] .card:not(.fold) > .counted {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) .card:not(.fold) > .counted {
   padding-top: 0;
   border-top: 0;
 }
 /* a table lies on the page too: its sticky header and first column take the page's colour */
-body:not(.simple-nav) #view[data-page^='piece'] .card:not(.fold) .table-wrap {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) .card:not(.fold) .table-wrap {
   background:
     linear-gradient(to left, var(--surface-page) 30%, transparent) right center / 24px 100% no-repeat local,
     radial-gradient(farthest-side at 100% 50%, var(--scroll-shadow), transparent) right center / 10px 100% no-repeat scroll;
 }
-body:not(.simple-nav) #view[data-page^='piece'] .card:not(.fold) :is(th, .table-wrap :is(th, td):first-child) {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) .card:not(.fold) :is(th, .table-wrap :is(th, td):first-child) {
   background: var(--surface-page);
 }
 /* the tiles are lines of the page, not one more outlined object (nothing there is touched) */
-body:not(.simple-nav) #view[data-page^='piece'] > .kpis:not(.home-tiles) {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) :is(#view, .card:not(.fold)) > .kpis:not(.home-tiles) {
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
-body:not(.simple-nav) #view[data-page^='piece'] > .kpis > .kpi {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) :is(#view, .card:not(.fold)) > .kpis > .kpi {
   padding: var(--space-3) 0;
   border: 0;
   border-top: 1px solid var(--border);
@@ -3448,10 +3455,27 @@ body:not(.simple-nav) #view[data-page^='piece'] > .kpis > .kpi {
 }
 /* side by side, the tiles share one line, not three with a gutter between them */
 @media (min-width: 481px) {
-  body:not(.simple-nav) #view[data-page^='piece'] > .kpis:not(.home-tiles) {
+  body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) :is(#view, .card:not(.fold)) > .kpis:not(.home-tiles) {
     border-top: 1px solid var(--border);
   }
-  body:not(.simple-nav) #view[data-page^='piece'] > .kpis > .kpi {
+  body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort']) :is(#view, .card:not(.fold)) > .kpis > .kpi {
     border-top: 0;
   }
+}
+/* Air et confort is laid in two columns from 760 px: both open on a line, whichever card heads
+   the second one */
+@media (min-width: 760px) {
+  body:not(.simple-nav) #view[data-page='confort'] > .card:not(.fold):first-child {
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border);
+  }
+}
+/* a verdict inside a section is a sentence of the page: its round icon carries the state, not a box */
+body:not(.simple-nav) #view:is([data-page='historique'], [data-page='usages'], [data-page='confort']) .card:not(.fold) > .verdict {
+  padding: 0;
+  margin-top: var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }

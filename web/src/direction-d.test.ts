@@ -45,8 +45,8 @@ describe('direction D (D139)', () => {
 
   it('the flat rules of the other screens leave the simple view alone too', () => {
     const flat = css.slice(css.indexOf('direction D, the other screens'));
-    const own = [...flat.matchAll(/^([^\n{}/]*#view\[data-page[^{\n]*)[,{]$/gm)].map((m) => m[1]);
-    expect(own.length).toBeGreaterThanOrEqual(5);
+    const own = [...flat.matchAll(/^([^\n{}/]*#view(?::is\()?\[data-page[^{\n]*)[,{]$/gm)].map((m) => m[1]);
+    expect(own.length).toBeGreaterThanOrEqual(12);
     // a rule inside an @media is indented
     for (const sel of own) expect(sel.trim().startsWith('body:not(.simple-nav)'), sel).toBe(true);
   });
