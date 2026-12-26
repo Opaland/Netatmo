@@ -125,7 +125,8 @@ export function atColdOf(records: DayRecord[], weather: Weather, newer: readonly
 /**
  * Each month at the climate of an average month: heating × (DJU of an average month / DJU of that
  * month), from its days with a temperature (onWeather), plus the rest unchanged. The month of
- * `last`, still running, is compared with the same share of an average month.
+ * `last`, still running, is compared with the same share of an average month, over its degree
+ * days up to `last`.
  */
 export function climateMonthly(records: DayRecord[], weather: Weather, last: string): Map<number, (number | null)[]> {
   const heating = records.filter((r) => r.cat === 'heating');
@@ -141,8 +142,11 @@ export function climateMonthly(records: DayRecord[], weather: Weather, last: str
         const h = heat.get(y)?.[m] ?? null;
         const o = other.get(y)?.[m] ?? null;
         if (h === null && o === null) return null;
-        const dj = byYear.get(y)?.[m] ?? 0;
-        const share = y === Number(last.slice(0, 4)) && m === Number(last.slice(5, 7)) - 1 ? Number(last.slice(8, 10)) / new Date(Date.UTC(y, m + 1, 0)).getUTCDate() : 1;
+        const running = y === Number(last.slice(0, 4)) && m === Number(last.slice(5, 7)) - 1;
+        // the weather is written up to the day of the collection, the readings stop at `last`: the
+        // running month counts its degree days up to `last` only, as its share of an average month does
+        const dj = running ? djuBetween(weather, `${last.slice(0, 8)}01`, last).dju : (byYear.get(y)?.[m] ?? 0);
+        const share = running ? Number(last.slice(8, 10)) / new Date(Date.UTC(y, m + 1, 0)).getUTCDate() : 1;
         const nm = normal[m] * share;
         const hw = measured.get(y)?.[m] ?? 0;
         const hc = h === null ? 0 : dj > 5 && nm > 5 ? (hw * nm) / dj : h;

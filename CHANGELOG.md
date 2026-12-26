@@ -43,6 +43,10 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   défile au clavier.
 - **Corrigé ensuite (revue de code)** : une prise Meross à cycles réguliers n'est plus prise pour un
   appareil permanent ; la veille n'est diminuée que de l'énergie portée par les lignes d'appareils.
+- **Corrigé par l'audit du 26/12** : « Mois par mois, à climat égal » ne divise plus le mois en cours par
+  les degrés-jours des jours pas encore relevés (au 1er du mois, le mois corrigé tombait de moitié) ;
+  « Expliquer un mois » garde la météo d'un février de 29 jours ; « Ce qui a compté » ne compare plus
+  une période entière à un an dernier que la collecte ne couvre qu'en partie.
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

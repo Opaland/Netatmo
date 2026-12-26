@@ -69,6 +69,19 @@ describe('onWeather, la règle du collecteur (#841)', () => {
     expect(holes.get(2024)![0]).toBeCloseTo(full.get(2024)![0]!, 9);
   });
 
+  it('mois par mois : le mois en cours ne compte pas les degrés-jours au-delà du dernier relevé', () => {
+    // the collection writes the weather up to today, the readings stop the day before (or earlier
+    // when the heating API is down): same cold and same heating every day, so the corrected month
+    // is the measured one, whatever the days of weather ahead of the readings
+    const rec: DayRecord[] = [...room('2024-12-01', '2024-12-31'), ...room('2025-12-01', '2025-12-03')];
+    const w: Weather = new Map();
+    for (let d = '2024-12-01'; d <= '2024-12-31'; d = addDays(d, 1)) w.set(d, [0, 10, 5]);
+    for (let d = '2025-12-01'; d <= '2025-12-03'; d = addDays(d, 1)) w.set(d, [0, 10, 5]);
+    expect(climateMonthly(rec, w, '2025-12-03').get(2025)![11]).toBeCloseTo(30, 9);
+    for (let d = '2025-12-04'; d <= '2025-12-06'; d = addDays(d, 1)) w.set(d, [0, 10, 5]);
+    expect(climateMonthly(rec, w, '2025-12-03').get(2025)![11]).toBeCloseTo(30, 9);
+  });
+
   it('chaque écran qui divise par des degrés-jours passe par onWeather ou compare jour à jour', () => {
     const calls = sources().filter(([f, text]) => f !== 'aggregate.ts' && /perDjuChange\(/.test(text));
     // week.ts refuses a span with a missing day, goal.ts adds the days in pairs that have both
