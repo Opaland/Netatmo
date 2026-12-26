@@ -42,10 +42,6 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - `e2e:titres` mesure aussi les graisses, les replis et les liens peints sur les 12 écrans principaux (#885).
 - **Second audit design du 26/12/2026** (`docs/design/direction-d-givre-et-braise.md`) : treize constats mesurés sur dix écrans de la démo et une variante « Givre et braise » de la direction D, avec sa maquette. **Variante non retenue** : la direction appliquée est « L'encre et la chaleur » (D139, #893, #895) ; de celle-ci restent dans l'appli le fil des jours et la ligne des gains.
 
-#### Bugs corrigés
-
-- **Vue foyer : les montants de l'Accueil ne changent plus** (#892). Une chambre hors ligne écartait tout le groupe « Chambres » du mois (22 € au lieu de 26 € sur la démo) ; le groupe garde maintenant ses autres chambres et le verdict dit « hors Chambres (en partie) ».
-
 ## v3.1 — décembre 2026 : prises Meross
 
 Demandée par le propriétaire le 30/11/2026 (jalon « Matériel », par le cloud Meross,
@@ -120,7 +116,10 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   touche. Les couleurs de données et d'état ne changent pas. Puis **le mois en bandes** : sur « Mois », le verdict
   montre une colonne par jour (chauffage sous eau chaude), l'attendu moyen d'un jour en tirets et les
   jours à venir en hachures, à la place de la jauge ; les colonnes s'additionnent au montant du
-  verdict. Restent « À faire cette semaine » et les autres écrans.
+  verdict. Puis **« À faire »** (D140, #906) : une liste de lignes touchables, la plus urgente
+  d'abord (froid prolongé, radiateur hors ligne, jeton à renouveler, nouveau tarif), à la place des
+  alertes empilées ; l'alerte complète du nouveau tarif est sur l'écran des offres. Restent les autres
+  écrans.
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

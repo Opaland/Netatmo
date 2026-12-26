@@ -259,6 +259,8 @@ export const formMsg = (text: string, a: Attrs = {}) => `<p class="form-msg"${at
 
 // ------------------------------------------------------------------ messages and states
 const ICON = { info: 'info', warn: 'warning', bad: 'bang', good: 'check' } as const satisfies Record<string, IconName>;
+/** The icon of a state (info, warn, bad, good), decorative: the words next to it say the state. */
+export const stateIcon = (kind: keyof typeof ICON) => `<span class="ico ico-${kind}" aria-hidden="true">${icon(ICON[kind], 'inline')}</span>`;
 /** Alert (info, warn, bad, good): icon, short title, text, optional action (safe HTML). */
 export function alert(kind: keyof typeof ICON, title: string, text = '', action = ''): string {
   const role = kind === 'bad' ? 'alert' : 'note';
