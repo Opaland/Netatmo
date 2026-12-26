@@ -5,7 +5,8 @@ import { compareOffers, daySplits, offPeakShares } from '../analysis';
 import { ds, state } from '../app';
 import { periodAt } from '../offers';
 import { tenant } from '../tenant';
-import { contracts, fmtEur, offCol } from '../ui';
+import { addDays, minusYears } from '../aggregate';
+import { contracts, fmtEur, lastDay, offCol } from '../ui';
 
 // #256: the comparator card and its chart both need it; the year chips do not change it.
 let lastComparison: { deps: unknown[]; value: ReturnType<typeof computeComparison> } | null = null;
@@ -28,7 +29,11 @@ function computeComparison() {
     r: compareOffers(splits.filter((s) => s.day.startsWith(String(y))), kvaAt, base, hphc, ds!.tempo.rows, ds!.tempo.days),
   }));
   const all = compareOffers(splits, kvaAt, base, hphc, ds!.tempo.rows, ds!.tempo.days);
-  return { perYear, all, scope: linky ? 'logement' : 'chauffage' };
+  // « Où sont les économies ? »: the twelve months that end on the last day, the year a contract runs
+  const last = lastDay();
+  const from = addDays(minusYears(last), 1);
+  const year = compareOffers(splits.filter((s) => s.day >= from && s.day <= last), kvaAt, base, hphc, ds!.tempo.rows, ds!.tempo.days);
+  return { perYear, all, year, scope: linky ? 'logement' : 'chauffage' };
 }
 
 /** #314: one-line summary of the comparator for its row in Outils (last full year, else the latest). */

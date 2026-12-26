@@ -1,5 +1,18 @@
 # Historique des versions
 
+## Après la v3.1 — 26 décembre 2026 : de l'archive au conseiller (premiers pas)
+
+Demandé par le propriétaire le 26/12/2026 (« fais avancer l'appli, regarde si elle doit prendre un
+virage »). L'audit et la proposition sont dans
+[`docs/etudes/virage-conseiller.md`](docs/etudes/virage-conseiller.md) ; les choix qu'il contient sont des
+propositions, à confirmer. **Vérifié sur la démo seulement** (données fictives), pas sur les vraies données.
+
+- **Outils → « Où sont les économies ? »** : les gains que l'appli calculait déjà sur trois écrans
+  séparés (comparaison des offres sur les 12 derniers mois, puissance souscrite face au pic le plus haut,
+  1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les
+  autres usages, dont le coût est mesuré mais pas le gain, sont listés à part. Aucune règle de calcul
+  nouvelle : chaque montant vient de la fonction de son écran, lié depuis sa ligne.
+
 ## v3.1 — décembre 2026 : prises Meross
 
 Demandée par le propriétaire le 30/11/2026 (jalon « Matériel », par le cloud Meross,

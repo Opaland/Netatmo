@@ -20,6 +20,26 @@ function reference(records: DayRecord[]) {
   return referenceSeason(signaturePoints(records, ds!.weather), lastDay());
 }
 
+/** Heating price (€/kWh): current off-peak / peak prices mixed with the heating's own off-peak share. */
+function heatingPrice(): number | null {
+  const prices = currentHcHp();
+  const heating = new Set(activeRooms().filter((r) => r.category === 'heating').map((r) => r.id));
+  const shares = offPeakShares(new Map([...ds!.tariffs].filter(([room]) => heating.has(displayId(ds!, room)))), offCol());
+  return prices ? shares.overall * prices.hc + (1 - shares.overall) * prices.hp : null;
+}
+
+/**
+ * « Où sont les économies ? »: what 1 °C less saves over the reference season, by the simulation of
+ * this card (same season, same signature, same price). Null without a usable signature or a price.
+ */
+export function oneDegreeLess(records: DayRecord[]): { eur: number; kwh: number; pct: number; season: string; complete: boolean } | null {
+  const ref = reference(records);
+  const price = heatingPrice();
+  const sim = ref && simulateSetpoint(ds!.weather!, ref.from, ref.to, ref.fit, -1, ref.season);
+  if (!ref || !sim || price === null) return null;
+  return { eur: sim.savedKwh * price, kwh: sim.savedKwh, pct: sim.pct, season: ref.season, complete: ref.complete };
+}
+
 export function setpointCard(records: DayRecord[]): string {
   const ref = reference(records);
   if (!ref) return '';
@@ -40,11 +60,7 @@ export function drawSetpoint(records: DayRecord[]) {
   const range = document.getElementById('sp-range') as HTMLInputElement | null;
   if (!zone || !range) return;
   const ref = reference(records)!;
-  // Heating price: current off-peak / peak prices mixed with the heating's own off-peak share.
-  const prices = currentHcHp();
-  const heating = new Set(activeRooms().filter((r) => r.category === 'heating').map((r) => r.id));
-  const shares = offPeakShares(new Map([...ds!.tariffs].filter(([room]) => heating.has(displayId(ds!, room)))), offCol());
-  const price = prices ? shares.overall * prices.hc + (1 - shares.overall) * prices.hp : null;
+  const price = heatingPrice();
   const perRoom = roomShares(records, ref.from, ref.to);
   const show = () => {
     document.getElementById('sp-value')!.textContent = `${signed(dT)} °C`;

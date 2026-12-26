@@ -818,6 +818,15 @@ button.icon-btn {
   font-size: var(--font-sm);
   color: var(--text-muted);
 }
+/* « Où sont les économies ? »: the gains ranked by euros a year, one card each */
+.gestes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.geste-eur .num {
+  font-size: var(--font-xl);
+}
 /* #318 / #336: État des données, year by year and source by source */
 .year-verdict {
   padding: var(--space-3) 0;

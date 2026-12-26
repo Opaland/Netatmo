@@ -13,6 +13,8 @@ Ce que l'application mobile ne fait pas, et que celle-ci fait :
   **projection** de fin d'année ;
 - le **coût réel** au tarif EDF en vigueur chaque jour, selon **votre contrat période par période**
   (offre, puissance souscrite), et un **comparateur Base / heures creuses / Tempo** ;
+- **où sont les économies** : les gains déjà calculés (offre la moins chère, puissance souscrite trop
+  haute, 1 °C de moins) classés par euros par an, dans l'onglet Outils ;
 - la **puissance maximale appelée** (Linky) face à la puissance souscrite ;
 - l'historique complet de la **station météo Netatmo** (tous les modules : température, humidité, CO₂) ;
 - la **signature énergétique** du logement (kWh par jour selon la température extérieure), et selon
