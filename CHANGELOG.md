@@ -93,6 +93,7 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 
 #### Enablers techniques
 
+- **CI : un nouveau commit sur une PR annule l'exécution du précédent.** Sans cela chaque poussée gardait ses cinq jobs jusqu'au bout, et les exécutions utiles attendaient derrière des exécutions que personne ne lirait. Une poussée sur `main` garde la sienne.
 - Actions des workflows épinglées par SHA ; attestation du déploiement signée par un job à part (#841).
 - Les tests qui relisent les workflows s'exécutent en CI, et une garde refuse un test ignoré faute de
   module (#759, #871).
