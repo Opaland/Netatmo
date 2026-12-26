@@ -14,7 +14,7 @@ import {
   pctChange,
   total,
 } from '../aggregate';
-import { djuBetween, monthlyDju } from '../analysis';
+import { atColdOf, climateMonthly, djuBetween } from '../analysis';
 import { djuMethodText, yearCold } from '../dju';
 import { woodYear } from '../isolation';
 import { type State, ds, setState, state } from '../app';
@@ -203,34 +203,10 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
   const el = document.getElementById('cmp-chart')!;
   let ser: Series[] = [];
   let labels: string[] = [];
-  const climateMonthly = () => {
-    // heating × (DJU of an average month / DJU of that month) + the rest unchanged
-    const heat = monthlyByYear(records.filter((r) => r.cat === 'heating'));
-    const other = monthlyByYear(records.filter((r) => r.cat !== 'heating'));
-    const { byYear, normal } = monthlyDju(ds!.weather!);
-    const out = new Map<number, (number | null)[]>();
-    for (const y of new Set([...heat.keys(), ...other.keys()])) {
-      out.set(
-        y,
-        new Array(12).fill(0).map((_, m) => {
-          const h = heat.get(y)?.[m] ?? null;
-          const o = other.get(y)?.[m] ?? null;
-          if (h === null && o === null) return null;
-          const dj = byYear.get(y)?.[m] ?? 0;
-          // the month still running is compared with the same share of an average month
-          const share = y === lastYear && m === Number(last.slice(5, 7)) - 1 ? Number(last.slice(8, 10)) / new Date(Date.UTC(y, m + 1, 0)).getUTCDate() : 1;
-          const nm = normal[m] * share;
-          const hc = h === null ? 0 : dj > 5 && nm > 5 ? (h * nm) / dj : h;
-          return hc + (o ?? 0);
-        }),
-      );
-    }
-    return out;
-  };
   // #297: partial months (first data month, current month) and months with estimated or lost days
   const marksOf = (keys: string[]) => bucketMarks(keys, 'month', first, last, uncertain);
   if (mode === 'monthly') {
-    const m = corrected ? climateMonthly() : monthlyByYear(records);
+    const m = corrected ? climateMonthly(records, ds!.weather!, last) : monthlyByYear(records);
     labels = MONTHS_SHORT;
     ser = selected.map((y) => {
       const marks = marksOf(monthKeys(y));
@@ -264,7 +240,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
     let s = bySeason;
     if (corrected) {
       // re-key the corrected calendar months into Sept → Aug seasons
-      const cm = climateMonthly();
+      const cm = climateMonthly(records, ds!.weather!, last);
       s = new Map();
       for (const [y, months] of cm) {
         months.forEach((v, m) => {
@@ -487,7 +463,7 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
   // #580: the note follows a sentence ended by a period (the change, the colder winter): a capital
   const said = notes.join(' · ');
   const note = said ? ` <small class="muted">${esc(`${said[0].toUpperCase()}${said.slice(1)}`)}</small>` : '';
-  const sum = (y: number, heat?: boolean) => total(heat ? records.filter((r) => r.cat === 'heating') : records, ...span(y));
+  const sum = (y: number) => total(records, ...span(y));
   const [ta, tb] = [sum(a), sum(b)];
   if (!ta || !tb) return '';
   const raw = pctChange(ta, tb);
@@ -496,9 +472,8 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
   if (climate && ds!.weather) {
     const da = djuBetween(ds!.weather, ...span(a)).dju;
     const db = djuBetween(ds!.weather, ...span(b)).dju;
-    if (da > 50 && db > 50) {
-      const hb = sum(b, true);
-      tbEq = (hb * da) / db + (tb - hb);
+    tbEq = atColdOf(records, ds!.weather, span(a), span(b));
+    if (tbEq !== null) {
       colder =
         db > da * 1.02
           ? `L'hiver ${seasonLabel(b)} était plus froid.`

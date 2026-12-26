@@ -115,6 +115,8 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
   let subDays = 0;
   let heatKwh = 0;
   let waterKwh = 0;
+  let unpricedHeatKwh = 0; // radiators / water heater of the days without a price (costOf skips them)
+  let unpricedWaterKwh = 0;
   const s = Math.min(1, Math.max(0, d.offShare));
   const hasLinky = d.linky.size > 0;
   for (let day = inv.from; day <= inv.to; day = addDays(day, 1)) {
@@ -126,6 +128,9 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
     if (p) {
       subscription += dayShareOfYear(p.fixedYear, day);
       subDays++;
+    } else {
+      unpricedHeatKwh += d.heat.get(day) ?? 0;
+      unpricedWaterKwh += d.water.get(day) ?? 0;
     }
     if (k === undefined) continue;
     linkyKwh += k;
@@ -139,9 +144,12 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
   const missingKwh = linkyDays ? (linkyKwh / linkyDays) * missingDays : 0;
   const avgPrice = priced > 0 ? energy / priced : null;
   const tol = tolerance(inv.amount);
-  const intuisCost = (v: number | null | undefined, k: number) => (v !== undefined && v !== null ? v : avgPrice !== null ? k * avgPrice : null);
-  const heatCost = intuisCost(d.heatCost, heatKwh);
-  const waterCost = intuisCost(d.waterCost, waterKwh);
+  // The cost given by the app leaves out the days without a price: their kWh count at the average
+  // here too, as in `energy` below (#841), so « autres usages » does not absorb them.
+  const intuisCost = (v: number | null | undefined, k: number, unpriced: number) =>
+    avgPrice === null ? (v ?? null) : v !== undefined && v !== null ? v + unpriced * avgPrice : k * avgPrice;
+  const heatCost = intuisCost(d.heatCost, heatKwh, unpricedHeatKwh);
+  const waterCost = intuisCost(d.waterCost, waterKwh, unpricedWaterKwh);
   const base = {
     days,
     linkyKwh,
