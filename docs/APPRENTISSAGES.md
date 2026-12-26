@@ -393,3 +393,15 @@ quand un outil la rend impossible à refaire.
   usuelles d'un test ignoré faute de module (`importorskip`, `skip` sous `except ImportError`, décision
   par `find_spec`) ; ni `except Exception`, ni `xfail`, ni `collect_ignore`. Le nombre de tests ignorés d'un run se lit (`pytest -rs`), surtout quand il
   diffère du local : se comparer à un environnement neuf, installé comme la CI.
+
+### A35 · 26/12/2026 — Un correctif change une grandeur sans revoir ceux qui la lisent (après #870)
+
+- **Ce qui s'est passé** : #870 a fait compter à une prise Meross ses seuls jours mesurés. Deux
+  calculs supposaient encore des jours complets : la régularité (un cycle hebdomadaire passait pour
+  « permanent », 438 kWh par an au lieu de 63) et la veille, diminuée de la puissance en marche sur
+  toute la période (426 kWh passaient en « Non attribué »). Les tests de #870 lisaient la ligne de la
+  prise, pas les autres.
+- **Conduite** : quand un correctif change la façon de compter un poste, chercher chaque lecture de ce
+  poste, et tester le total (poste + veille + non attribué) sur une prise mesurée peu de jours et sur
+  une prise à cycles (`breakdown.test.ts`).
+

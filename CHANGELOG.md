@@ -19,6 +19,8 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 - **Corrigé par la revue** : « Autres usages en détail » n'estime plus les jours sans relevé d'une prise
   Meross (un jeu fictif y donnait 189 kWh pour 65 mesurés) ; le bloc « ce qui a été envoyé à l'IA » se
   défile au clavier.
+- **Corrigé ensuite (revue de code)** : une prise Meross à cycles réguliers n'est plus prise pour un
+  appareil permanent ; la veille n'est diminuée que de l'énergie portée par les lignes d'appareils.
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

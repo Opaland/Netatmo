@@ -62,6 +62,12 @@ export interface Breakdown {
 }
 
 const PERMANENT_CV = 0.3; // daily kWh this steady (coefficient of variation) = always-on appliance
+// A Meross day at 0 Wh is not kept (collector/meross.py), so steady measured days are not enough: a
+// weekly cycle is steady too. Always on = also measured more than half the days from its first to its
+// last measured day of the period (proposed, to confirm). Discarded: half of the whole period (a plug
+// added recently would never be permanent); no missing day at all (one offline night would drop a
+// fridge). Known limit: a steady appliance used 4 days a week or more is still taken as always on.
+const MEROSS_PERMANENT_SHARE = 0.5;
 
 /**
  * Plugs of the collector's documents, Shelly and (#702) Meross: usable ones, complete days only,
@@ -122,16 +128,17 @@ export function breakdown(opts: {
   const hours = n * 24;
   const parts: Part[] = [];
   for (const p of opts.plugs) {
-    const vals = opts.days.filter((d) => p.daily.has(d)).map((d) => p.daily.get(d)!);
-    if (!vals.length) continue;
+    const at = opts.days.flatMap((d, i) => (p.daily.has(d) ? [i] : []));
+    if (!at.length) continue;
+    const vals = at.map((i) => p.daily.get(opts.days[i])!);
     const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
     // A Meross day without reading is never estimated (#702 criterion 3, A22: the same kWh as
     // « Électroménager »; an idle cycle appliance has such days, collector/meross.py drops 0 Wh).
     // A Shelly plug measured for part of the period counts its mean on the other days.
     const meross = p.brand === 'meross';
     const kwh = meross ? mean * vals.length : mean * n;
-    const permanent = steady(vals);
-    // average power; a permanent Meross keeps its running one, compared with the night base load
+    const permanent = steady(vals) && (!meross || vals.length > MEROSS_PERMANENT_SHARE * (at[at.length - 1] - at[0] + 1));
+    // average power; a permanent Meross shows its running one
     const watts = meross && permanent ? (mean * 1000) / 24 : (kwh * 1000) / hours;
     parts.push({ name: p.name, kind: 'plug', kwh, watts, permanent, measuredDays: vals.length, ...(p.brand ? { brand: p.brand } : {}) });
   }
@@ -145,8 +152,10 @@ export function breakdown(opts: {
     // #348: the « Veille » part is what the night base load leaves once the permanent parts
     // (a fridge, a circuit of the board measured round the clock, a box at 24 h/day) are taken
     // out: they already run at night. The gross figure (Veille page) and the share already in
-    // the parts are kept, so that the card can say why the two differ.
-    const always = parts.filter((p) => p.permanent).reduce((s, p) => s + p.watts, 0);
+    // the parts are kept, so that the card can say why the two differ. Only the energy a line
+    // carries is taken out: a Meross measured part of the period carries its measured days only,
+    // the rest of what it draws stays in « Veille », not in « Non attribué ».
+    const always = parts.filter((p) => p.permanent).reduce((s, p) => s + (p.kwh * 1000) / hours, 0);
     talonInParts = Math.min(opts.talonWatts, always);
     const watts = opts.talonWatts - talonInParts;
     parts.push({ name: 'Veille', kind: 'talon', watts, kwh: (watts * hours) / 1000, permanent: true });
