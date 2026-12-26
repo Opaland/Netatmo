@@ -23,7 +23,7 @@ export const WEEK_KIND: WeekKind = 'glissante';
  */
 export const WEEK_MIN_DJU = 5;
 
-/** The seven days of the card, and the same dates a year before. */
+/** The seven days of the card, and the seven that end on the same date a year before. */
 export interface WeekSpan {
   from: string;
   to: string;
@@ -39,7 +39,10 @@ export function weekSpan(last: string, kind: WeekKind = WEEK_KIND): WeekSpan {
     if (wd !== 0) to = addDays(last, -wd); // the Sunday before: the week of `last` is not over
   }
   const from = addDays(to, -6);
-  return { from, to, beforeFrom: minusYears(from), beforeTo: minusYears(to) };
+  // #881: seven days back from the same date a year before. minusYears(from) would give six or eight
+  // days around a 29 February
+  const beforeTo = minusYears(to);
+  return { from, to, beforeFrom: addDays(beforeTo, -6), beforeTo };
 }
 
 /** « du 2 au 8 nov. », « du 28 oct. au 3 nov. », « du 29 déc. 2025 au 4 janv. ». */
