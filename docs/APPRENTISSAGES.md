@@ -407,3 +407,14 @@ quand un outil la rend impossible à refaire.
   poste, et tester le total (poste + veille + non attribué) sur une prise mesurée peu de jours et sur
   une prise à cycles (`breakdown.test.ts`).
 
+### A36 · 26/12/2026 — Un cadre privé de sa boîte, poussé après deux parcours sur trente-huit étapes (PR #931)
+
+- **Ce qui s'est passé** : pour qu'un tableau en fiches ne prenne plus le focus sous 600 px, son cadre
+  `.table-wrap` est passé en `display: contents`. Le commit est parti après `e2e:titres` et
+  `e2e:clavier` seulement. Un troisième parcours, `e2e:piece`, mesurait les noms de pièce par rapport
+  à ce cadre, qui n'avait plus de rectangle : six échecs en CI, sur les deux moteurs. La porte complète,
+  lancée avant de pousser, l'aurait dit en vingt minutes ; la CI l'a dit en trente, et à tout le monde.
+- **Conduite** : la conduite d'A35 vaut pour le CSS : avant de changer la boîte d'un élément partagé
+  (`display`, `position`, `overflow`), chercher qui le mesure (`grep` de sa classe dans `web/e2e/` et
+  `web/src/`). Et la correction d'une CI rouge ne se pousse pas plus vite qu'un autre commit : la porte
+  complète d'abord, les parcours choisis à la main ne la remplacent pas.
