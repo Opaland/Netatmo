@@ -118,7 +118,9 @@ try {
       if (h && s) {
         const gap = num(h[1]) * (h[2] === 'moins' ? -1 : 1);
         const [spent, expected, pct] = [num(s[1]), num(s[3]), num(s[4])];
-        check(gap === spent - expected, `${name} : « ${title} » mais ${spent} € pour ${expected} € (#383)`);
+        // #879: « Comme d'habitude » inside the ±10 % of the verdict (one threshold with the vue Proche), a written gap outside
+        if (title === "Comme d'habitude") check(Math.abs(pct) <= 10 || spent === expected, `${name} : « Comme d'habitude » à ${pct} % (#879)`);
+        else check(gap === spent - expected && Math.abs(pct) >= 10, `${name} : « ${title} » mais ${spent} € pour ${expected} € (${pct} %, #383, #879)`);
         const lo = Math.floor(((spent - 0.5) / (expected + 0.5) - 1) * 100);
         const hi = Math.ceil(((spent + 0.5) / (expected - 0.5) - 1) * 100);
         check(pct >= lo && pct <= hi, `${name} : ${pct} % pour ${spent} € sur ${expected} € (#383)`);

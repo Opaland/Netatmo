@@ -82,12 +82,18 @@ describe('verdict in euros (#302: one named reference)', () => {
     const m = moneyVerdict(v, 32);
     expect(m.unit).toBe('€');
     expect(m.expected).toBeCloseTo((184 * 32) / 170, 6);
-    expect(verdictHeadline(m)).toBe("3 € de moins que d'habitude");
+    expect(verdictHeadline({ ...m, level: 'low' })).toBe("3 € de moins que d'habitude");
+  });
+  it('one threshold for « comme d’habitude », the verdict’s (#879: both views say the same)', () => {
+    // −7 % is inside the ±10 % of verdict(): the headline no longer turns 3 € into a saving
+    expect(verdictHeadline(moneyVerdict(v, 32))).toBe("Comme d'habitude");
+    expect(verdictHeadline(moneyVerdict({ ...v, level: 'high', pct: 12, actual: 206 }, 40))).toBe("4 € de plus que d'habitude");
   });
   it('stays in kWh without prices, says « comme d’habitude » under one unit', () => {
-    expect(verdictHeadline(moneyVerdict(v, null))).toBe("14 kWh de moins que d'habitude");
-    expect(verdictHeadline(moneyVerdict({ ...v, actual: 184.3 }, null))).toBe("Comme d'habitude");
-    expect(verdictHeadline(moneyVerdict({ ...v, actual: 200 }, 40))).toMatch(/de plus que d'habitude$/);
+    const low = { ...v, level: 'low' as const };
+    expect(verdictHeadline(moneyVerdict(low, null))).toBe("14 kWh de moins que d'habitude");
+    expect(verdictHeadline(moneyVerdict({ ...low, actual: 184.3 }, null))).toBe("Comme d'habitude");
+    expect(verdictHeadline(moneyVerdict({ ...v, level: 'high', actual: 200 }, 40))).toMatch(/de plus que d'habitude$/);
   });
   it('names its reference', () => {
     expect(expectedLabel(true)).toBe('vs attendu à météo comparable');
@@ -174,7 +180,10 @@ describe('verdict words: one scope, figures that add up (#383)', () => {
     const pct = num(/\(([−+]?[\d\s  ]+)\s%\)$/.exec(w.expected)![1]);
     const h = /^([\d\s  ]+)\s(?:€|kWh) de (moins|plus) que d'habitude$/.exec(w.headline);
     if (!h) expect(w.headline).toBe("Comme d'habitude");
-    const gap = h ? num(h[1]) * (h[2] === 'moins' ? -1 : 1) : 0;
+    // #879: no gap is written inside the threshold of verdict() (level « normal »), nor under one unit
+    if (!h) expect(m.level === 'normal' || spent === expected).toBe(true);
+    else expect(m.level).not.toBe('normal');
+    const gap = h ? num(h[1]) * (h[2] === 'moins' ? -1 : 1) : spent - expected;
     // the gap written is the difference of the two amounts written
     expect(gap).toBe(spent - expected);
     // the % written is the one of the two amounts written (within their rounding to the unit)

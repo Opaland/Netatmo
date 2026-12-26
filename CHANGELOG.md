@@ -55,6 +55,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Le même mois ne reçoit plus deux verdicts** (#879, D148). À −5 %, l'Accueil titrait « 1 € de moins
+  que d'habitude » et la vue Proche « vous consommez comme d'habitude ». Un seul seuil, celui du verdict
+  (±10 %) : dans ce seuil le titre dit « Comme d'habitude », la phrase dessous garde les deux montants et
+  le pourcentage, et la vue Proche n'ajoute plus « cela fait environ 1 € de moins ».
 - **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
 - **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
 - **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.
