@@ -247,7 +247,9 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
   const water = byCost(rows.filter((x) => x.room.category === 'water_heater')).map((x) => {
     const s = offPeakShare(x.room.id, from, to);
     const sub = s === undefined ? 'heures creuses, heures de chauffe' : `${nf0.format(s * 100)} % en heures creuses`;
-    return `<li><a class="row" href="#chauffe-eau"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}</span><span class="s">${esc(sub)}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
+    // #887: the row shows a cost, it leads to the page that has it (the room's, like the rows above);
+    // the hours (off-peak share, contactor) are one touch further, under « Pour aller plus loin »
+    return `<li><a class="row" href="#piece-${esc(encodeURIComponent(x.room.id))}" data-room-link="${esc(x.room.id)}"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}</span><span class="s">${esc(sub)}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
   });
   view.innerHTML = html(`<h1 class="page-title" id="page-title" tabindex="-1">Pièces</h1>
   ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · coût, température et confort sur la période, trié par coût · froid : moyenne du jour sous ${fmtTemp(thr)}` })}
@@ -372,7 +374,7 @@ export function renderPiece(view: HTMLElement, id: string) {
     if (heating) parts.push(radiatorCard(id, ids, rs, r));
   }
   parts.push(`<section class="card"><div class="card-head"><h2>Pour aller plus loin</h2></div><ul class="list">${[
-    room.category === 'water_heater' ? listRow({ title: 'Chauffe-eau', sub: 'heures creuses, heures de chauffe, contacteur', href: '#chauffe-eau' }) : '',
+    room.category === 'water_heater' ? listRow({ title: 'Heures du chauffe-eau', sub: 'part en heures creuses, heures de chauffe, contacteur', href: '#chauffe-eau' }) : '',
     listRow({ title: 'Air et confort', sub: 'toutes les pièces : heures sous le seuil, fenêtres, CO₂, sondes', href: '#confort' }),
     listRow({ title: 'Qu’est-ce qui a changé ?', sub: 'pièce par pièce, dans Historique', href: '#historique' }),
   ].join('')}</ul></section>`);
