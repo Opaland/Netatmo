@@ -218,6 +218,11 @@ du texte dans les faits, texte chiffré, coût rangé) est vérifié par le harn
 4. **CI verte** obligatoire (collecteur, application, e2e).
 5. **Fusion en squash** par le mainteneur ; l'issue se ferme.
 
+**Plan du `CHANGELOG.md`** (à partir de la v3.1 ; les versions précédentes gardent leur forme). Chaque
+version a deux parties, `### Moteur (collecteur)` puis `### Application`, et dans chacune, sans les
+rubriques vides et dans cet ordre : `#### Nouveautés : fonctionnalités`, `#### Nouveautés : enablers`,
+`#### Bugs corrigés`, `#### Enablers techniques`. Un test le vérifie (`web/src/changelog.test.ts`).
+
 Les textes de l'application et de la documentation sont **en français** ; le code et ses commentaires
 sont en anglais.
 
