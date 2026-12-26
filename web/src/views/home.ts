@@ -87,7 +87,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   // the annual budget (gauge, set in ⚙ Objectifs) and the new regulated tariff (an alert), on demand (S-7.10)
   void lazyCard(() => import('./budget'), (m) => m.fillHome(), { zone: 'budget-zone', what: 'Budget et nouveau tarif' });
   // S-12.5: prolonged cold in a room followed, in « À faire » (D140)
-  void lazyCard(() => import('./coldalert'), (m) => m.mountColdBanner(), { zone: 'cold-zone', what: 'Alerte froid prolongé' });
+  void lazyCard(() => import('./coldalert'), (m) => m.mountColdTodo(), { zone: 'cold-zone', what: 'Alerte froid prolongé' });
   // #720: « Pourquoi ce jour-là ? », the day after an unusual day the AI explained
   if (ds!.meta.has_day_notes) void lazyCard(() => import('./daynote'), (m) => m.mountHomeNote(document.getElementById('day-note-zone'), last), { zone: 'day-note-zone', what: 'Pourquoi ce jour-là ?' });
   // S-5.7: the AI analysis in two sentences; the whole text, its archive and what was sent in Outils

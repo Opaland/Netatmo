@@ -2924,19 +2924,6 @@ input[type='range'] {
   font-size: var(--font-xs);
   font-variant-numeric: tabular-nums;
 }
-/* the alerts of the screen, grouped; a zone with nothing to say takes no room */
-.alerts {
-  display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-.alerts .alert {
-  margin: 0;
-}
-.alerts > div:empty,
-.alerts:not(:has(.alert, .lazy-failed, .state)) {
-  display: none;
-}
 /* #750: from a token to renew to its page and its field */
 .alert .renew-go {
   display: inline-flex;

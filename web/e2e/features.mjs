@@ -548,6 +548,25 @@ try {
       });
       check(gap >= 8, `#944 : ${gap} px entre le bouton « Comparer cette facture » et son message d'erreur`);
     }
+    // #912, #911: « Masquer jusqu'au prochain tarif » removes its own alert: the focus goes to the
+    // title of the screen (it fell on body), and the zone of the alert stays for a later fill
+    {
+      await go(page, 'outils-offres');
+      await ready(page);
+      const before = await page.evaluate(() => Object.keys(localStorage));
+      await page.click('#grid-seen');
+      await ready(page);
+      const after = await page.evaluate(() => ({ focus: document.activeElement?.id || document.activeElement?.tagName, zone: !!document.getElementById('grid-zone'), alert: !!document.getElementById('grid-seen') }));
+      check(!after.alert, '#912 : l’alerte du nouveau tarif reste après « Masquer »');
+      check(after.focus === 'page-title', `#912 : après « Masquer jusqu'au prochain tarif », le focus est sur « ${after.focus} », pas sur le titre de l'écran`);
+      check(after.zone, '#911 : la zone du nouveau tarif a disparu après son remplissage');
+      // the choice is not kept for the checks that follow
+      await page.evaluate((keys) => Object.keys(localStorage).filter((k) => !keys.includes(k)).forEach((k) => localStorage.removeItem(k)), before);
+      await go(page, 'accueil');
+      await go(page, 'outils-offres');
+      await ready(page);
+      check((await page.locator('#grid-seen').count()) === 1, '#912 : l’alerte du nouveau tarif ne revient pas une fois le choix effacé (le contrôle a laissé une trace)');
+    }
     // #887: two pages were titled « Chauffe-eau »: the row of Pièces, which shows a cost, leads to
     // the page that has it (the room's), and the page of the hours has its own title and a way back
     await go(page, 'pieces');
