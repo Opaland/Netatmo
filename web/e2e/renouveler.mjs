@@ -146,7 +146,8 @@ try {
   });
   check(!!card, 'Accueil : pas d’alerte « jeton à renouveler »');
   if (card) {
-    check(/Analyse IA : refusé par la source/.test(card.text) && /Linky : expire le .+\(date estimée\)/.test(card.text), `Accueil : l’alerte ne nomme pas les deux sources (${card.text})`);
+    // #910: with several sources the row names them; the reason of each is said where it is renewed
+    check(/Analyse IA et Linky\./.test(card.text) && !/refusé|expire/.test(card.text), `Accueil : la ligne ne nomme pas les deux sources, ou garde leur détail (${card.text})`);
     check(card.link, 'Accueil : le lien « Renouveler » est recouvert');
     check(card.h >= 24, `Accueil : lien de ${card.h} px de haut (WCAG 2.5.8 : 24 px)`);
   }
