@@ -97,8 +97,10 @@ export function explainLinks(records: DayRecord[], last: string): string {
  */
 export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'history' | 'years' | 'offers' | 'ev' = 'history') {
   if (part === 'offers') {
-    view.innerHTML = html(comparatorCard() || '<section class="card"><p class="hint muted">Comparateur disponible avec les tarifs réglementés et les jours Tempo (prochaine collecte).</p></section>');
+    view.innerHTML = html('<div id="grid-zone"></div>' + (comparatorCard() || '<section class="card"><p class="hint muted">Comparateur disponible avec les tarifs réglementés et les jours Tempo (prochaine collecte).</p></section>'));
     drawComparator();
+    // D140: the new regulated tariff (what it costs, how it is computed), opened from the Accueil
+    void lazyCard(() => import('./budget'), (m) => m.fillOffers(), { zone: 'grid-zone', what: 'Nouveau tarif' });
     return;
   }
   if (part === 'ev') {
@@ -361,6 +363,8 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
         'Évolution',
       ],
       rows,
+      1,
+      { stack: true },
     )}
     ${woodYears(records, first, last)}
     ${caveats.length ? `<p class="hint muted">* À lire avec prudence :</p><ul class="hint muted caveats">${caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}

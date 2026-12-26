@@ -28,6 +28,15 @@ describe('weekSpan : quelle semaine (#726, D126)', () => {
     expect(weekSpan('2026-11-07', 'calendaire')).toMatchObject({ from: '2026-10-26', to: '2026-11-01' }); // a Saturday: the week before
     expect(weekSpan('2026-11-02', 'calendaire')).toMatchObject({ from: '2026-10-26', to: '2026-11-01' }); // a Monday
   });
+  // #881: minusYears takes 28 and 29 February to one day: the reference lost a day (or gained one)
+  it.each([
+    ['2028-02-29', '2027-02-22', '2027-02-28'], // the week ends on the 29th
+    ['2028-03-03', '2027-02-25', '2027-03-03'], // the 29th inside the week
+    ['2029-03-04', '2028-02-27', '2028-03-04'], // the 29th inside the reference
+    ['2029-02-28', '2028-02-22', '2028-02-28'],
+  ])('autour d’un 29 février (%s) : 7 jours contre 7, finissant à la même date un an avant', (last, beforeFrom, beforeTo) => {
+    expect(weekSpan(last, 'glissante')).toMatchObject({ beforeFrom, beforeTo });
+  });
   it('par défaut : glissante (proposée, à confirmer)', () => {
     expect(weekSpan('2026-11-07')).toEqual(weekSpan('2026-11-07', 'glissante'));
   });

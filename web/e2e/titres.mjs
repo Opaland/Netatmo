@@ -22,6 +22,7 @@ const { base, stop } = await startPreview(PORT);
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 const failures = [];
 const seen = { card: new Map(), tile: new Map(), page: new Map() };
+const counted = { folds: 0, links: 0 };
 try {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block' });
   const page = await ctx.newPage();
@@ -62,6 +63,30 @@ try {
         const label = kpi.querySelector('.t-tile') ?? kpi.firstElementChild;
         if (label && painted(label)) out.tile.push({ text: text(label), size: size(label) });
       }
+      // #885: what a control looks like, and the weights that are painted
+      const shown = (el) => el.getClientRects().length > 0;
+      const name = (el) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? `.${el.className.trim().split(/\s+/).join('.')}` : ''}`;
+      const walker = document.createTreeWalker(document.querySelector('#view'), NodeFilter.SHOW_TEXT);
+      const heavy = new Set();
+      for (let n; (n = walker.nextNode()); ) {
+        const el = n.parentElement;
+        if (n.textContent.trim() && shown(el) && Number(getComputedStyle(el).fontWeight) > 600) heavy.add(`${name(el)} « ${text(el)} »`);
+      }
+      out.heavy = [...heavy];
+      const marker = (s) => {
+        const cs = getComputedStyle(s);
+        const drawn = (pseudo) => !['none', 'normal'].includes(getComputedStyle(s, pseudo).content);
+        return (cs.display === 'list-item' && cs.listStyleType !== 'none') || drawn('::before') || drawn('::after') || !!s.querySelector('svg, .icon');
+      };
+      out.folds = [...document.querySelectorAll('#view summary')].filter(shown).map((s) => ({ text: text(s), name: `${name(s.parentElement)} > summary`, marker: marker(s) }));
+      const looks = new Map();
+      for (const a of document.querySelectorAll('#view a[href]')) {
+        if (!shown(a) || a.closest('.row, .tabs, nav') || a.matches('.btn, .row, .chip') || a.querySelector('.swatch')) continue;
+        const cs = getComputedStyle(a);
+        const look = `${cs.color}, ${cs.textDecorationLine}, graisse ${cs.fontWeight}`;
+        looks.set(look, [...(looks.get(look) ?? []), text(a)]);
+      }
+      out.links = [...looks];
       return out;
     });
     const where = `${screen === 'piece' ? `pièce (${route})` : screen}`;
@@ -74,9 +99,15 @@ try {
         seen[role].set(t.size, [...(seen[role].get(t.size) ?? []), `${where} « ${t.text} »`]);
         if (Math.abs(t.size - found.tokens[role]) > 0.05) failures.push(`${where} : ${label} « ${t.text} » à ${t.size} px, son rôle dit ${found.tokens[role]} px`);
       }
+    for (const h of found.heavy) failures.push(`${where} : graisse au-dessus de 600 peinte sur ${h} (#885)`);
+    for (const f of found.folds) if (!f.marker) failures.push(`${where} : repli « ${f.text} » sans marqueur (${f.name}, #885)`);
+    if (found.links.length > 1) failures.push(`${where} : ${found.links.length} apparences de lien (${found.links.map(([look, texts]) => `${look} : « ${texts[0]} »`).join(' ; ')}, #885)`);
+    counted.folds += found.folds.length;
+    counted.links += found.links.reduce((n, [, texts]) => n + texts.length, 0);
     for (const h of found.tileHeadings) failures.push(`${where} : l'étiquette d'une tuile est un titre (${h})`);
     console.log(`${where} : ${found.page.length} titre(s) de page, ${found.card.length} titre(s) de carte, ${found.tile.length} étiquette(s) de tuile peints`);
   }
+  if (!counted.folds || !counted.links) failures.push(`replis (${counted.folds}) ou liens (${counted.links}) non mesurés : le test ne mesure rien`);
   for (const [role, label] of [
     ['page', 'titres de page'],
     ['card', 'titres de carte'],
@@ -85,6 +116,44 @@ try {
     if (seen[role].size > 1) failures.push(`${label} de tailles différentes : ${[...seen[role]].map(([s, w]) => `${s} px (${w.length}, dont ${w[0]})`).join(' ; ')}`);
     if (!seen[role].size) failures.push(`aucun ${label.replace(/s\b/g, '')} peint sur les ${SCREENS.length} écrans : le test ne mesure rien`);
   }
+  // #914: the tables of figures shown outside a fold read as cards on a phone (no sideways scroll,
+  // every value under the name of its column), and stay tables on a wide screen
+  let stacked = 0;
+  for (const [width, asCards] of [
+    [360, true],
+    [1280, false],
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [route, sel] of [
+      ['pieces', '#pieces-compare .table-stack'],
+      ['historique-annees', '#years-card .table-stack'],
+      ['historique-froid', '#sig-table .table-stack'],
+      ['historique-froid', '#sig-wind .table-stack'],
+    ]) {
+      await goto(page, route);
+      await page.waitForSelector(sel, { timeout: 20000 });
+      await ready(page);
+      const t = await page.evaluate((q) => {
+        const w = document.querySelector(q);
+        const cells = [...w.querySelectorAll('tbody td[data-th]')];
+        return {
+          over: w.scrollWidth - w.clientWidth,
+          row: getComputedStyle(w.querySelector('tbody tr')).display,
+          unnamed: cells.filter((c) => getComputedStyle(c, '::before').content.replace(/^"|"$/g, '').replaceAll('\\"', '"') !== c.dataset.th).length,
+          cells: cells.length,
+          head: w.querySelector('thead').getBoundingClientRect().height,
+        };
+      }, sel);
+      stacked += t.cells;
+      const where = `${route} ${sel} à ${width} px`;
+      if (asCards) {
+        if (t.over > 1) failures.push(`${where} : le tableau défile de côté (${t.over} px, #914)`);
+        if (t.row !== 'block') failures.push(`${where} : les lignes ne sont pas des fiches (display ${t.row}, #914)`);
+        if (t.unnamed) failures.push(`${where} : ${t.unnamed} valeur(s) sans l'intitulé de leur colonne (#914)`);
+      } else if (t.row !== 'table-row' || t.head < 10) failures.push(`${where} : le tableau n'est plus un tableau (display ${t.row}, en-tête de ${t.head} px, #914)`);
+    }
+  }
+  if (!stacked) failures.push('aucune cellule de tableau en fiches mesurée : le test ne mesure rien (#914)');
 } finally {
   await browser.close();
   stop();

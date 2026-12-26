@@ -57,6 +57,16 @@ if (deferredWrong.length) {
   console.error(`size-budget (#555) : une vue chargée à la demande est revenue dans le premier écran.\n  ${deferredWrong.join('\n  ')}\nLa charger par import() (src/views/lazy-views.ts).`);
   process.exit(1);
 }
+// Direction D (D139): the two families the first screen paints with, subset to French. A woff2 is
+// already compressed: its size on disk is what travels. Measured at 54.7 kB when they came in.
+const FONT_BUDGET_KB = 60;
+const fonts = readdirSync(join(dist, 'assets')).filter((f) => f.endsWith('.woff2'));
+const fontKb = fonts.reduce((a, f) => a + readFileSync(join(dist, 'assets', f)).length, 0) / 1000;
+console.log(`\nPolices (${fonts.length} fichiers woff2) : ${fontKb.toFixed(2)} kB, budget ${FONT_BUDGET_KB} kB.`);
+if (fontKb > FONT_BUDGET_KB) {
+  console.error(`Budget des polices dépassé de ${(fontKb - FONT_BUDGET_KB).toFixed(2)} kB : réduire le jeu de caractères ou l'axe de graisse.`);
+  process.exit(1);
+}
 const used = sizes.filter((s) => first.has(s.file)).reduce((a, s) => a + s.gzip, 0) / 1000;
 const pct = (used / BUDGET_KB) * 100;
 console.log(

@@ -42,6 +42,9 @@ export interface Dataset {
   rain?: Map<string, number>;
   /** #452: day -> global radiation MJ/m² (Open-Meteo), for the days with little sun. */
   sun?: Map<string, number>;
+  /** #799: the temperatures announced for the days after the collection (never measures) and the day they were read, as filed: read by forecast.ts (readForecast, readMade) where they are shown, off the first screen. */
+  forecast?: unknown;
+  forecastMade?: unknown;
   indoor: Map<string, number>;
   linky: Map<string, number>; // day -> kWh, whole home
   insights: Insights | null;
@@ -268,6 +271,8 @@ export async function load(source: Source, key: CryptoKey): Promise<Dataset> {
       wind?: Record<string, [number, number | null]>;
       rain?: Record<string, number>;
       sun?: Record<string, number>;
+      forecast?: unknown;
+      forecast_made?: unknown;
     }>(
       source,
       'weather',
@@ -320,6 +325,8 @@ export async function load(source: Source, key: CryptoKey): Promise<Dataset> {
     wind: new Map(Object.entries(weatherDoc?.wind ?? {})),
     rain: new Map(Object.entries(weatherDoc?.rain ?? {})),
     sun: new Map(Object.entries(weatherDoc?.sun ?? {})),
+    forecast: weatherDoc?.forecast,
+    forecastMade: weatherDoc?.forecast_made,
     indoor: new Map(Object.entries(weatherDoc?.indoor ?? {})),
     linky: new Map(Object.entries(linkyDoc?.daily ?? {}).map(([d, wh]) => [d, wh / 1000])),
     insights,

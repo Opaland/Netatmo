@@ -22,6 +22,7 @@ export const TABS: [Tab, string][] = [
  * shutters) moved to Historique, the works stay in ⚙ Mon logement.
  */
 export const TOOLS = {
+  economies: 'Où sont les économies ?',
   offres: 'Quelle offre coûte le moins ?',
   voiture: 'Une voiture électrique',
   pac: 'Une pompe à chaleur',

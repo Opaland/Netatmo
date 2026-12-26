@@ -24,6 +24,8 @@ import {
 } from '../money';
 import { contracts, costAvailable, costOf, esc, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
 import { html } from '../trusted';
+import { TODO_RANK, type TodoItem } from '../todo';
+import { addTodo } from './todo';
 import { onCard } from '../events';
 import { alert, gauge } from '../components';
 import { GEAR } from '../icons';
@@ -55,7 +57,8 @@ function yearBudget() {
 
 /** #311: called by Accueil (views/home.ts) once this module is loaded. */
 export function fillHome() {
-  put('grid-zone', gridCard());
+  const tariff = gridCard('accueil');
+  if (tariff) addTodo(tariff);
   const b = yearBudget();
   // « Fin d'année estimée »: its gap to the budget, or where to set one
   const line = document.getElementById('budget-line');
@@ -88,6 +91,11 @@ function budgetCard(b: NonNullable<ReturnType<typeof yearBudget>>): string {
     <p class="delta ${b.over ? 'up' : 'down'}"><b>${fmtEur(Math.abs(b.gap))} ${b.over ? 'au-dessus du budget' : 'de marge'}</b> <span class="vs">si l'hiver est normal</span></p>
     <p class="card-foot"><a class="link" href="#parametres-objectifs">Changer le budget</a></p>
   </section>`;
+}
+
+/** D140: the new regulated tariff, whole, above the comparison of the offers (Outils → Quelle offre ?). */
+export function fillOffers() {
+  put('grid-zone', gridCard('offres') ?? '');
 }
 
 /** #309: the budget and CO₂ inputs, on ⚙ Objectifs et alertes. */
@@ -146,14 +154,16 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
 }
 
 // ------------------------------------------------------------------ S-2.11 new regulated tariff
-function gridCard(): string {
-  if (priceMode() !== 'trve' || !ds!.offers.size) return '';
+function gridCard(where: 'accueil'): TodoItem | null;
+function gridCard(where: 'offres'): string | null;
+function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
+  if (priceMode() !== 'trve' || !ds!.offers.size) return null;
   const last = lastDay();
   const c = periodAt(contracts(), last);
   const rows = c ? ds!.offers.get(c.offer) : null;
-  if (!c || !rows) return '';
+  if (!c || !rows) return null;
   const g = newGrid(rows, c.kva, last);
-  if (!g || readPref(LS_GRID_SEEN) === g.next.from) return '';
+  if (!g || readPref(LS_GRID_SEEN) === g.next.from) return null;
   const from = addDays(minusYears(last), 1);
   const recs = ds!.records.filter((r) => r.day >= from && r.day <= last);
   const off = offCol();
@@ -165,14 +175,25 @@ function gridCard(): string {
   const priceLine = (r: typeof g.prev) =>
     r.hc === r.hp ? `${num(r.hp, 4)} €/kWh` : `HC ${num(r.hc, 4)} · HP ${num(r.hp, 4)} €/kWh`;
   // #311 (constat C2): a tariff change is information, not an overconsumption: an « info » alert
-  // #554: « Comparer les offres » ends the sentence of the amount (it fits on its last line) instead
-  // of a row of its own: the alert keeps its two actions and is one line shorter on a phone
-  const action = `<p><strong>${signedEur(imp.total)} par an</strong>${imp.pct !== null ? ` (${pct(imp.pct)})` : ''} pour votre consommation. <a class="link" href="#outils-offres">Comparer les offres</a></p>
+  const when = `${future ? 'à partir du' : 'depuis le'} ${longDate(g.next.from)}`;
+  // direction D (D140): on the Accueil, one row of « À faire »; the whole alert (how
+  // it is computed, « Masquer ») is on the screen the row opens
+  if (where === 'accueil')
+    return {
+      key: 'tariff',
+      rank: TODO_RANK.tariff,
+      state: 'info',
+      // a rise is a reason to compare; a fall is only worth knowing
+      title: imp.total > 0 ? 'Comparer les offres' : 'Nouveau tarif réglementé',
+      sub: `Nouveau tarif réglementé ${when}\u00a0: ${signedEur(imp.total)} par an.`,
+      href: '#outils-offres',
+    };
+  const action = `<p><strong>${signedEur(imp.total)} par an</strong>${imp.pct !== null ? ` (${pct(imp.pct)})` : ''} pour votre consommation.</p>
     <details class="table-details"><summary>Comment c'est calculé</summary>
       <p class="hint">Dont ${signedEur(imp.energy)} d'énergie et ${signedEur(imp.subscription)} d'abonnement. Les mêmes ${fmtKwh(kwh)} (chauffage + chauffe-eau, du ${longDate(from)} au ${longDate(last)}, avec leur répartition heures pleines / creuses) sont chiffrés à l'ancienne grille (${priceLine(g.prev)}, abonnement ${fmtEur(g.prev.fixedYear)} par an) puis à la nouvelle (${priceLine(g.next)}, abonnement ${fmtEur(g.next.fixedYear)} par an), pour ${c.kva} kVA. Source : grille publiée par la CRE (open data EDF). Le reste du logement n'est pas compté.</p>
     </details>
     <p class="alert-actions"><button type="button" class="link grid-seen" id="grid-seen">Masquer jusqu'au prochain tarif</button></p>`;
-  return `<div id="grid-card">${alert('info', `Nouveau tarif réglementé ${future ? 'à partir du' : 'depuis le'} ${longDate(g.next.from)}`, '', action)}</div>`;
+  return `<div id="grid-card">${alert('info', `Nouveau tarif réglementé ${when}`, '', action)}</div>`;
 }
 
 // ------------------------------------------------------------------ events (#257: registered, dispatched by main.ts)
