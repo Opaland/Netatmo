@@ -15,6 +15,14 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   (aucun appel de plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit : elle nourrit
   « Les jours qui viennent » de l'application.
 
+#### Bugs corrigés
+
+- **Le coût envoyé à l'analyse IA est celui de l'application** (#689, D101). Pour un jour sans détail
+  tarifaire, le collecteur prenait la part d'heures creuses de la pièce sur la seule année civile du
+  mois ; il la prend désormais sur toutes les années chargées, comme l'application, et la colonne des
+  heures creuses sur tous les chauffe-eau du logement. Des cas communs, fictifs, tiennent l'accord des
+  deux côtés (pytest et vitest). Les analyses déjà écrites ne sont pas refaites.
+
 ### Application
 
 #### Nouveautés : fonctionnalités
