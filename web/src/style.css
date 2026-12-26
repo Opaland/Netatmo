@@ -1472,6 +1472,56 @@ th {
 .num {
   text-align: right;
 }
+/* #914: a table of figures shown outside a fold, read as cards on a phone (ui.ts table, `stack`):
+   every row a block, its name first, each cell under the name of its column (`data-th`). Nothing
+   scrolls sideways (they overflowed by 637 to 1 156 px at 390 px). From 600 px: the table. */
+@media (max-width: 599px) {
+  .table-wrap.table-stack {
+    overflow: visible;
+    max-height: none;
+    background: none;
+  }
+  .table-stack :is(table, tbody, tr) {
+    display: block;
+  }
+  .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table-stack tr {
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--grid);
+  }
+  .table-stack td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+    padding: var(--space-1) 0;
+    border: 0;
+    white-space: normal;
+    text-align: right;
+  }
+  .table-stack td::before {
+    content: attr(data-th);
+    flex: 1 1 50%;
+    color: var(--text-muted);
+    text-align: left;
+  }
+  .table-stack td:first-child {
+    position: static;
+    display: block;
+    box-shadow: none;
+    font-weight: 600;
+    text-align: left;
+  }
+  .table-stack td:first-child::before {
+    content: none;
+  }
+}
 /* #484: a table read as stacked cards (ui.ts cardTable): every column on screen, never scrolled
    to. Below 760 px each name sits above its value; from 760 px (the one break point) beside it. */
 .card-table {

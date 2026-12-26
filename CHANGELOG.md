@@ -35,6 +35,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Accueil recomposé** (#884) : « Le chauffage, jour après jour » (sept jours mesurés, puis les jours attendus d'après la météo annoncée, hachurés ; la température dehors écrite sous chaque jour, un seul axe) remplace « Consommation et froid », dont les douze mois restent dans Historique. Une ligne « À gagner par an » donne le plus grand gain connu et mène à « Où sont les économies ? ». Accueil mesuré à 2 464 px pour 2 532.
 - **Direction D sur tous les écrans** (#885, sur le socle « L'encre et la chaleur » de #895) : chaque repli montre son chevron (« Voir les valeurs » se lisait comme un texte), les liens ont une seule apparence, le gras est partout en graisse 600, et sur téléphone les tuiles hors Accueil sont les lignes d'un seul objet au lieu de trois cartes empilées.
 
+- **Sur téléphone, quatre tableaux se lisent en fiches** (#914). « Par pièce », « Totaux par année », la signature thermique et « Le vent et la pluie » défilaient de 637 à 1 156 px de côté ; chaque ligne est maintenant une fiche, chaque valeur sous l'intitulé de sa colonne. Sur un écran large, rien ne change.
+
 #### Nouveautés : enablers
 
 - `e2e:titres` mesure aussi les graisses, les replis et les liens peints sur les 12 écrans principaux (#885).
