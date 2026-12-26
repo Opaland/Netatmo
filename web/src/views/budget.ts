@@ -183,8 +183,9 @@ function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
       key: 'tariff',
       rank: TODO_RANK.tariff,
       state: 'info',
-      title: 'Comparer les offres',
-      sub: `Tarif du ${longDate(g.next.from)} : ${signedEur(imp.total)} par an.`,
+      // a rise is a reason to compare; a fall is only worth knowing
+      title: imp.total > 0 ? 'Comparer les offres' : 'Nouveau tarif réglementé',
+      sub: `Nouveau tarif réglementé ${when}\u00a0: ${signedEur(imp.total)} par an.`,
       href: '#outils-offres',
     };
   const action = `<p><strong>${signedEur(imp.total)} par an</strong>${imp.pct !== null ? ` (${pct(imp.pct)})` : ''} pour votre consommation.</p>

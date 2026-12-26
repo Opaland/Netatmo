@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { namesList, offlineItem, orderTodo, renewItem, TODO_RANK, type TodoItem } from './todo';
+import { daysSpan, namesList, offlineItem, orderTodo, renewItem, TODO_RANK, type TodoItem } from './todo';
 
 const item = (key: string, rank: number, title = key): TodoItem => ({ key, rank, state: 'info', title, sub: '', href: '#x' });
 
@@ -50,5 +50,17 @@ describe('« À faire » (D140)', () => {
 
   it('names are joined as a sentence', () => {
     expect([namesList([]), namesList(['A']), namesList(['A', 'B']), namesList(['A', 'B', 'C'])]).toEqual(['', 'A', 'A et B', 'A, B et C']);
+  });
+
+  it('rooms cold for different lengths are said as a span, never as the longest for all', () => {
+    expect([daysSpan([1]), daysSpan([3, 3]), daysSpan([9, 2])]).toEqual(['1 jour', '3 jours', '2 à 9 jours']);
+  });
+
+  it('the items carry their rank and state: a room out of reach before a token', () => {
+    const off = offlineItem([{ name: 'A', since: '5 nov.', href: '#a' }, { name: 'B', since: '5 nov.', href: '#b' }], '#pieces')!;
+    const renew = renewItem(['Linky : expire le 12 nov.'], '#s')!;
+    expect([off.state, renew.state, off.title, off.href]).toEqual(['warn', 'warn', '2 radiateurs hors ligne', '#pieces']);
+    expect(orderTodo([renew, off]).map((x) => x.key)).toEqual(['offline', 'renew']);
+    expect(orderTodo([item('b', 1), item('a', 1)]).map((x) => x.key)).toEqual(['a', 'b']);
   });
 });

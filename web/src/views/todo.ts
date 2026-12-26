@@ -1,29 +1,43 @@
-// Direction D (D140), « À faire » on the Accueil: the section and its rows. The
-// items known at once are drawn with the screen; a card loaded on demand (the new tariff, the
-// prolonged cold) adds its own with addTodo() once it knows.
-import { list } from '../components';
+// Direction D (D140), « À faire » on the Accueil: the section and its rows. The items known at
+// once are drawn with the screen; a card loaded on demand (the new tariff, the prolonged cold)
+// adds its own with addTodo() once it knows.
+import { onLock } from '../app';
+import { stateIcon } from '../components';
 import { orderTodo, type TodoItem } from '../todo';
 import { html } from '../trusted';
+import { esc } from '../ui';
 
 let items: TodoItem[] = [];
+// the names of rooms and the state of tokens are not kept behind a lock
+onLock(() => (items = []));
 
-const inner = () =>
-  `<h2 id="todo-title">À faire</h2>${list(
-    orderTodo(items).map((x) => ({ title: x.title, sub: x.sub, color: `--state-${x.state}`, state: true, href: x.href })),
-    'À faire',
-  )}`;
+/** What the state is in a word, for who does not see the icon (WCAG 1.4.1: never the colour alone). */
+const STATE_WORD = { bad: 'Urgent', warn: 'À vérifier', info: 'À savoir' } as const;
 
-/** The section, with the items known when the screen is drawn; hidden while there is nothing to do. */
+const row = (x: TodoItem) =>
+  `<li><a class="row" href="${esc(x.href)}">${stateIcon(x.state)}<span><span class="t"><span class="sr-only">${STATE_WORD[x.state]} : </span>${esc(x.title)}</span><span class="s">${esc(x.sub)}</span></span><span class="v"></span><span class="chev" aria-hidden="true">›</span></a></li>`;
+const rows = () => orderTodo(items).map(row).join('');
+
+/**
+ * The section, with the items known when the screen is drawn; hidden while there is nothing to do.
+ * `#todo-said` says an item that comes later (a status, outside the list that is rewritten).
+ */
 export function todoSection(known: (TodoItem | null)[]): string {
   items = known.filter((x): x is TodoItem => !!x);
-  return `<section class="todo" id="todo" aria-labelledby="todo-title"${items.length ? '' : ' hidden'}>${inner()}</section>`;
+  return `<section class="todo" id="todo" aria-labelledby="todo-title"${items.length ? '' : ' hidden'}><h2 id="todo-title">À faire</h2><p class="sr-only" role="status" id="todo-said"></p><ul class="list" id="todo-list">${rows()}</ul></section>`;
 }
 
 /** One more item, from a card loaded on demand; nothing when the Accueil is no longer shown. */
 export function addTodo(item: TodoItem) {
   const el = document.getElementById('todo');
-  if (!el) return;
+  const ul = document.getElementById('todo-list');
+  if (!el || !ul) return;
   items = [...items, item];
-  el.innerHTML = html(inner());
+  // the row that has the focus is rewritten with the list: the focus goes back to it
+  const focused = document.activeElement instanceof HTMLAnchorElement && ul.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
+  ul.innerHTML = html(rows());
   el.hidden = false;
+  if (focused) [...ul.querySelectorAll('a')].find((a) => a.getAttribute('href') === focused)?.focus();
+  const said = document.getElementById('todo-said');
+  if (said) said.textContent = `Ajouté à « À faire » : ${item.title}`;
 }

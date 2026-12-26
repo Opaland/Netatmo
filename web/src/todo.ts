@@ -59,3 +59,10 @@ export function renewItem(lines: string[], href: string): TodoItem | null {
     href,
   };
 }
+
+/** « 3 jours », or « 2 à 9 jours » when the rooms have not been cold for as long. */
+export function daysSpan(days: number[]): string {
+  const lo = Math.min(...days);
+  const hi = Math.max(...days);
+  return lo === hi ? `${hi} jour${hi > 1 ? 's' : ''}` : `${lo} à ${hi} jours`;
+}

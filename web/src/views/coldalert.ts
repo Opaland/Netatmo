@@ -27,7 +27,7 @@ import '../simulators.css';
 import { lsKey } from '../scope';
 import { fmt1 as num1 } from '../glossary';
 import { alertHtml, switchField } from '../components';
-import { namesList, TODO_RANK } from '../todo';
+import { daysSpan, namesList, TODO_RANK } from '../todo';
 import { addTodo } from './todo';
 
 export const COLD_SECRET = 'COLD_ALERT_JSON';
@@ -74,16 +74,18 @@ export function mountColdBanner() {
     .map((id) => byId.get(id))
     .filter((s): s is Sensor => !!s && coldStatus(s.means, c.threshold, c.days, lastDay()).status === 'cold');
   if (!cold.length) return;
-  // direction D (D140): one row of « À faire » on the Accueil, to the temperatures
-  const names = cold.map((s) => (householdStatus().active && isBedroom(s.name) ? `${BEDROOMS_NAME} (une chambre)` : s.name));
-  const streak = Math.max(...cold.map((s) => coldStatus(s.means, c.threshold, c.days, lastDay()).streak ?? 0));
+  // direction D (D140): one row of « À faire » on the Accueil
+  // one name once (the household view names every bedroom « Les chambres »)
+  const names = [...new Set(cold.map((s) => (householdStatus().active && isBedroom(s.name) ? BEDROOMS_NAME : s.name)))];
+  const streaks = cold.map((s) => coldStatus(s.means, c.threshold, c.days, lastDay()).streak ?? 0);
   addTodo({
     key: 'cold',
     rank: TODO_RANK.cold,
     state: 'bad',
-    title: `Froid prolongé : ${namesList(names)}`,
-    sub: `Sous ${num1(c.threshold)}\u00a0°C depuis ${streak} jour${streak > 1 ? 's' : ''}. Une alerte est ouverte dans GitHub par la collecte (sans nom ni température).`,
-    href: '#confort',
+    title: `Froid prolongé\u00a0: ${namesList(names)}`,
+    sub: `Sous ${num1(c.threshold)}\u00a0°C depuis ${daysSpan(streaks)}.`,
+    // each room, its days and its last mean are where the alert is set
+    href: '#parametres-objectifs',
   });
 }
 

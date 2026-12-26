@@ -70,6 +70,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   ${tiles(records, last, wood)}
   <div id="budget-zone"></div>
   ${todoSection([offlineItem(offlineNow().map((o) => ({ name: o.name, since: dayShort(o.run.from, o.run.from.slice(0, 4) !== last.slice(0, 4)), href: `#${routeKey({ page: 'piece', room: o.id })}` })), '#pieces'), renewItem(renewLines((ds!.meta as { sources?: Record<string, SourceStatus> }).sources, localDay()), '#parametres-sources')])}
+  <div id="cold-zone"></div>
   ${ds!.meta.has_day_notes ? '<div id="day-note-zone"></div>' : ''}
   <div id="gains-zone"></div>
   ${countedCard(records, r)}
@@ -86,7 +87,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   // the annual budget (gauge, set in ⚙ Objectifs) and the new regulated tariff (an alert), on demand (S-7.10)
   void lazyCard(() => import('./budget'), (m) => m.fillHome(), { zone: 'budget-zone', what: 'Budget et nouveau tarif' });
   // S-12.5: prolonged cold in a room followed, in « À faire » (D140)
-  void lazyCard(() => import('./coldalert'), (m) => m.mountColdBanner(), { zone: 'todo', what: 'Alerte froid prolongé' });
+  void lazyCard(() => import('./coldalert'), (m) => m.mountColdBanner(), { zone: 'cold-zone', what: 'Alerte froid prolongé' });
   // #720: « Pourquoi ce jour-là ? », the day after an unusual day the AI explained
   if (ds!.meta.has_day_notes) void lazyCard(() => import('./daynote'), (m) => m.mountHomeNote(document.getElementById('day-note-zone'), last), { zone: 'day-note-zone', what: 'Pourquoi ce jour-là ?' });
   // S-5.7: the AI analysis in two sentences; the whole text, its archive and what was sent in Outils
@@ -349,7 +350,7 @@ function woodRow(records: DayRecord[], r: HomeRange, euros: boolean) {
 // ------------------------------------------------------------------ rooms offline (#346)
 /**
  * #346, #383: the rooms left out of the verdict, said in its sentence, where their absence
- * matters: « ⚠ hors Chambre enfant, hors ligne depuis le 5 nov. (que faire ?) ». One phrase for
+ * matters: « ⚠ hors Chambre enfant, hors ligne depuis le 5 nov. » (D140: what to do is a row of « À faire »). One phrase for
  * the scope and the alert (#311: the screen holds in three iPhone screens).
  */
 /** #733: the mark of a room left out, before its name (its words say it: « hors … »). */
@@ -360,7 +361,7 @@ function scopeHtml(left: string[]): string {
   const items = left.map((name) => {
     const o = now.find((x) => x.name === name);
     return o
-      ? `<b>${esc(name)}</b>, hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4)))} (<a class="link" href="#${routeKey({ page: 'piece', room: o.id })}">que faire ?</a>)`
+      ? `<b>${esc(name)}</b>, hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4)))}`
       : `${esc(name)}, hors ligne`;
   });
   const text = `hors ${items.length < 2 ? items[0] : `${items.slice(0, -1).join(', ')} et ${items.at(-1)}`}`;
@@ -369,14 +370,14 @@ function scopeHtml(left: string[]): string {
 
 /**
  * #346: a room out of reach for 48 h or more that the verdict does not already name (the rooms
- * it leaves out are said in its sentence), with a link to what to do.
+ * it leaves out are said in its sentence). D140: what to do is a row of « À faire ».
  */
 function offlineNote(named: string[] = []): string {
   return offlineNow()
     .filter((o) => !named.includes(o.name))
     .map(
       (o) =>
-        ` <span class="verdict-warn">${WARN}<b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>, ${esc('non comptée')} (<a class="link" href="#${routeKey({ page: 'piece', room: o.id })}">que faire ?</a>).</span>`,
+        ` <span class="verdict-warn">${WARN}<b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>, ${esc('non comptée')}.</span>`,
     )
     .join('');
 }
