@@ -165,8 +165,9 @@ try {
       check(rows.length >= 4 && rows.some((r) => r.text === 'Chambre parentale'), `${name} : noms du graphique par pièce incomplets (${rows.map((r) => r.text).join(', ')})`);
       check(rows.every((r, i) => i === 0 || r.top >= rows[i - 1].bottom - 0.5), `${name} : noms du graphique par pièce l'un sur l'autre`);
       check(rows.every((r) => r.right <= r.max + 0.5), `${name} : nom du graphique par pièce coupé`);
+      // #914: as cards the frame of the table has no box (display: contents): its zone bounds the name
       const cut = await page.evaluate(() =>
-        [...document.querySelectorAll('#pieces-compare table tbody td:first-child')].filter((td) => td.scrollWidth > td.clientWidth + 1 || td.getBoundingClientRect().right > td.closest('.table-wrap').getBoundingClientRect().right + 1).length,
+        [...document.querySelectorAll('#pieces-compare table tbody td:first-child')].filter((td) => td.scrollWidth > td.clientWidth + 1 || td.getBoundingClientRect().right > (td.closest('.table-wrap').getBoundingClientRect().width ? td.closest('.table-wrap') : td.closest('#pieces-compare')).getBoundingClientRect().right + 1).length,
       );
       check(cut === 0, `${name} : ${cut} nom(s) de pièce coupé(s) dans la liste sous le graphique`);
       await page.locator('#rooms-chart .hbar-row').first().click();

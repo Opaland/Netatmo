@@ -1476,10 +1476,13 @@ th {
    every row a block, its name first, each cell under the name of its column (`data-th`). Nothing
    scrolls sideways (they overflowed by 637 to 1 156 px at 390 px). From 600 px: the table. */
 @media (max-width: 599px) {
+  /* no box: nothing scrolls any more, so the frame is not a stop of the Tab key either (a block of
+     1 600 px took the focus, half of it under the tab bar: e2e:clavier, WebKit) */
   .table-wrap.table-stack {
-    overflow: visible;
-    max-height: none;
-    background: none;
+    display: contents;
+  }
+  .table-stack table {
+    margin-top: var(--space-2);
   }
   .table-stack :is(table, tbody, tr) {
     display: block;

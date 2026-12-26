@@ -506,6 +506,15 @@ try {
   progress('état des données');
   {
     await go(page, 'etat');
+    // #888: the pill « à vérifier » of the header leads here: the top of the page says what to do
+    // and links to the room out of reach (it was said on the room's page only)
+    const todo = page.locator('#etat-todo a[href^="#piece-"]');
+    check((await todo.count()) === 1, `#888 : État des données ne dit pas quoi faire pour la pièce hors ligne (${await todo.count()} lien vers une pièce en tête)`);
+    if (await todo.count()) {
+      const box = await todo.first().boundingBox();
+      check(!!box && box.y < 844, `#888 : le lien vers la pièce hors ligne n'est pas sur le premier écran (y = ${Math.round(box?.y ?? -1)})`);
+      check(/hors ligne/.test(await page.locator('#etat-todo').innerText()), '#888 : la consigne ne dit pas que la pièce est hors ligne');
+    }
     await checkHeight(page, 'etat', 'iphone');
   }
 
