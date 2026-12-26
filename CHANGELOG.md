@@ -52,6 +52,11 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 - Facture : les jours sans prix comptent au prix moyen, et « autres usages » n'absorbe plus leur
   chauffage ni leur eau chaude (#841).
 - « À climat égal » : seuls les jours avec température sont divisés par les degrés-jours (#841).
+- « Mois par mois, à climat égal » ne divise plus le mois en cours par les degrés-jours des jours pas
+  encore relevés (au 1er du mois, le mois corrigé tombait de moitié) (audit du 26/12).
+- « Expliquer un mois » garde la météo d'un février de 29 jours (audit du 26/12).
+- « Ce qui a compté » ne compare plus une période entière à un an dernier que la collecte ne couvre
+  qu'en partie (audit du 26/12).
 
 #### Enablers techniques
 
