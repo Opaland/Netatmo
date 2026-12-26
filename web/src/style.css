@@ -3593,8 +3593,12 @@ body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), 
 body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .sim-form {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
 }
-/* the list of hypotheses keeps a bullet's width of indent only: at text 200 % its lines were too
-   short for « thermodynamique », cut in two */
-body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .sim-assumptions {
-  padding-left: 1.1em;
+/* The list of hypotheses. Without the card's padding its lines are 32 px longer, yet at text
+   200 % in a wide font « thermodynamique » is still wider than a line: it breaks between
+   syllables, with its hyphen, as the long words of the titles do (#397) — only in large text */
+@container (max-width: 17.5rem) {
+  body:not(.simple-nav) #view[data-page^='outils-'] .card:not(.fold) .sim-assumptions li {
+    hyphens: auto;
+    hyphenate-limit-chars: 12 5 5;
+  }
 }
