@@ -15,7 +15,7 @@ from typing import Any
 import httpx
 
 from . import schema
-from .config import Settings
+from .config import DEFAULT_API_BASE, Settings
 from .errors import SourceError, error_code
 from .http import Paced
 
@@ -56,7 +56,8 @@ class IntuisClient:
         try:
             resp = self.api.post(f"{self.base}/oauth2/token", data=payload)
         except httpx.TransportError as exc:
-            if self.base != FALLBACK_API_BASE:
+            # D93: a host chosen with INTUIS_API_BASE never sends the credentials anywhere else.
+            if self.base == DEFAULT_API_BASE:
                 log.warning("%s injoignable (%s), essai de %s", self.base, type(exc).__name__, FALLBACK_API_BASE)
                 self.base = FALLBACK_API_BASE
                 return self._token_request(data)

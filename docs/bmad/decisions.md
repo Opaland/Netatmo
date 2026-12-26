@@ -39,7 +39,8 @@ Meross), le 02/12/2026, relayées par écrit dans un
 dans #702) : « je prends tes recommandations » ; D113, D114 et D117 (la refonte graphique), le même jour,
 relayées avec ses mots dans un commentaire de #730, de #731 et de #754 ; D139 (la direction D), le 26/12/2026, dans un commentaire de #893. Avant elles, aucune issue ni aucun commentaire du dépôt
 ne portait de décision de sa main (relevé du 23/11 sur les 681 issues et PR et leurs 440 commentaires :
-tous écrits par une session de Claude Code, par Dependabot ou par la collecte). L'autre décision relayée
+tous écrits par une session de Claude Code, par Dependabot ou par la collecte). D93 est aussi tranchée le
+26/12/2026, mais sans texte écrit : la réponse est relayée par une session (voir sa ligne). L'autre décision relayée
 par écrit est celle de l'origine dédiée, le 09/11/2026 : elle fixe la **destination** de D39, pas D39
 elle-même (voir sa ligne).
 
@@ -84,7 +85,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D76 | Les réglages du foyer `STOPPED_ROOMS_JSON` et `WOOD_JSON`, lus en variables, **visibles dans les journaux publics** | relus en repli, avertissement dans le journal, dit dans SECURITY.md | les migrer en secrets depuis ⚙ Paramètres et supprimer les variables, puis effacer les anciens journaux (geste) ; retirer le repli des workflows (le collecteur garde la dernière liste) | [v2.4](revues/v2.4.md) · PR #574 (persona 28) | en place, à confirmer |
 | D77 | Le **premier commit de la branche de #574** gardait des dates exactes (remplacées ensuite), encore lisible par la référence de la PR | rien | demander l'effacement au support de GitHub (seul à pouvoir le faire) ; l'accepter (des dates seules, sans valeur) | [v2.4](revues/v2.4.md) · § 7.0 | ouverte |
 | D85 | `e2e-webkit-parcours` et `e2e-webkit` sont-ils **exigés** pour fusionner sur `main` ? | réglage non lisible depuis une session ; les jobs tournent sur chaque PR | les exiger (geste dans les réglages de GitHub) : un défaut WebKit bloque la fusion ; les laisser informatifs | [v2.6](revues/v2.6.md) · PR #608 | ouverte |
-| D93 | Le collecteur se replie vers le **second hôte d'Intuis** même quand l'hôte a été choisi exprès | repli toujours, depuis #1 ; identifiants renvoyés au second hôte | garder ; ne se replier que depuis l'hôte par défaut (un serveur d'essai ne renvoie jamais les identifiants au vrai) : #649 n° 1 ; documenter `INTUIS_API_BASE` ; un test du repli | [v2.8](revues/v2.8.md) · § 12 n° 1 (persona 30) | en place, à confirmer |
+| D93 | Le collecteur se replie vers le **second hôte d'Intuis** même quand l'hôte a été choisi exprès | repli toujours, depuis #1 ; identifiants renvoyés au second hôte | garder ; ne se replier que depuis l'hôte par défaut (un serveur d'essai ne renvoie jamais les identifiants au vrai) : #649 n° 1 ; documenter `INTUIS_API_BASE` ; un test du repli | [v2.8](revues/v2.8.md) · § 12 n° 1 (persona 30) | tranchée le 26/12/2026 : « Seulement par défaut », le repli ne part que depuis l'hôte par défaut (#649 n° 1, `collector/api.py`, `tests/test_repli_intuis.py`) ; réponse relayée par la session de coordination, sans commentaire écrit de sa main dans le dépôt |
 | D106 | Le **compte Meross de la collecte** : double authentification (MFA) et jeton | aucun ; une collecte de nuit ne peut pas fournir un code MFA à usage unique | le compte principal sans MFA, mot de passe propre à Meross (le plus simple, affaiblit le compte) ; un compte dédié sans MFA, prises partagées depuis le compte principal (si l'application le permet : à vérifier) ; garder la MFA et renoncer à la voie 1 ; et se reconnecter à chaque collecte (proposé) ou garder le jeton chiffré dans `data/` | [cadrage v3.1](revues/v3.1-cadrage.md) · #700, #701 ; [étude](../etudes/meross-cloud.md) H7, H8 | tranchée le 02/12/2026 : a, le compte Meross principal, sans double authentification, reconnexion à chaque collecte ([commentaire de #701](https://github.com/Opaland/Netatmo/issues/701#issuecomment-7342715024), « je prends tes recommandations ») |
 
 ## 2. Données : collecte, archive, audit
@@ -260,5 +261,5 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 :
 
 **Bilan au relevé** (136 lignes : les 109 numéros, les trois sous-décisions et vingt-quatre décisions posées par une
 issue) : ouvertes 33 ; en place,
-à confirmer 87 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
-D109, D113 et D114, le 02/12/2026 ; D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
+à confirmer 86 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 9 (D105 à
+D109, D113 et D114, le 02/12/2026 ; D93 et D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
