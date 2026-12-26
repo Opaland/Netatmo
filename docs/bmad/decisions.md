@@ -33,11 +33,11 @@ ne sont pas tranchées.
 - **remplacée par Dn** : une décision plus récente porte la même question ;
 - **sans objet** : la question ne se pose plus, avec la preuve.
 
-**Neuf décisions sont tranchées par le propriétaire** dans un texte écrit : D105 à D109 (les prises
+**Dix décisions sont tranchées par le propriétaire** dans un texte écrit : D105 à D109 (les prises
 Meross), le 02/12/2026, relayées par écrit dans un
 [commentaire de #701](https://github.com/Opaland/Netatmo/issues/701#issuecomment-7342715024) (le même
 dans #702) : « je prends tes recommandations » ; D113, D114 et D117 (la refonte graphique), le même jour,
-relayées avec ses mots dans un commentaire de #730, de #731 et de #754 ; D139 (la direction D), le 26/12/2026, dans un commentaire de #893. Avant elles, aucune issue ni aucun commentaire du dépôt
+relayées avec ses mots dans un commentaire de #730, de #731 et de #754 ; D139 (la direction D), le 26/12/2026, dans un commentaire de #893 ; D101 (le coût envoyé à l'analyse IA), le 26/12/2026 : sa réponse « L'appli », donnée dans une session de Claude Code et reportée ici par elle, sans commentaire de sa main dans le dépôt. Avant elles, aucune issue ni aucun commentaire du dépôt
 ne portait de décision de sa main (relevé du 23/11 sur les 681 issues et PR et leurs 440 commentaires :
 tous écrits par une session de Claude Code, par Dependabot ou par la collecte). L'autre décision relayée
 par écrit est celle de l'origine dédiée, le 09/11/2026 : elle fixe la **destination** de D39, pas D39
@@ -135,7 +135,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D89 | L'**ordre de deux trous identiques** (même début, même longueur, deux pièces) | non défini, non figé | par nom de pièce ; par cause ; les fondre en une ligne | [v2.7](revues/v2.7.md) · PR #630 | ouverte |
 | D90 | Combien de **degrés-jours** pour dire « à climat égal » ? | 5 DJU pour un mois ; 50 pour une année ou une saison | garder ; un seuil proportionnel à la durée ; un seul seuil ; une phrase « trop peu de froid pour comparer » là où le calcul se tait | [v2.8](revues/v2.8.md) · PR #646 | en place, à confirmer |
 | D98 | La **borne des heures creuses datées** : une demi-heure à 80 % tout juste dans une colonne est-elle « clairement » de cette colonne, des deux côtés ? | oui, des deux côtés, depuis #688 (avant : 80 % HP tout juste restait indécis, `1 - 0,8` = 0,19999…) | garder (la règle qu'écrivait le commentaire de #441 ; aucun chiffre de la démo ne bouge) ; borne exclue des deux côtés ; revenir à l'avant et corriger le commentaire | [v3.0](revues/v3.0.md) · #684, PR #688 | en place, à confirmer |
-| D101 | Le **coût du mois envoyé à l'analyse IA** : quelle part d'heures creuses pour un jour sans détail tarifaire ? | le collecteur prend la part de la seule année civile du mois, l'appli celle de toutes les années chargées : 96,61 € contre 113,26 € sur un cas fictif ; aucun test ne tient l'accord | aligner le collecteur sur l'appli (un vecteur partagé lu des deux côtés, tenu par un test) ; l'inverse ; garder et le dire dans le texte de l'analyse | [v3.0](revues/v3.0.md) · revue de code, PR #691, n° 1 ; #689 | ouverte |
+| D101 | Le **coût du mois envoyé à l'analyse IA** : quelle part d'heures creuses pour un jour sans détail tarifaire ? | le collecteur prend la part de la seule année civile du mois, l'appli celle de toutes les années chargées : 96,61 € contre 113,26 € sur un cas fictif ; aucun test ne tient l'accord | aligner le collecteur sur l'appli (un vecteur partagé lu des deux côtés, tenu par un test) ; l'inverse ; garder et le dire dans le texte de l'analyse | [v3.0](revues/v3.0.md) · revue de code, PR #691, n° 1 ; #689 | tranchée le 26/12/2026 : « L'appli » (le collecteur s'aligne) ; mise en place par #689 (`cout-heures-creuses.json`, lu des deux côtés) |
 | D102 | Le **seuil « à climat égal » d'un mois**, écrit une seule fois ? | 5 DJU dans l'appli (« Questions types »), 20 DJU dans les faits envoyés à l'IA, avec sa formule et son arrondi | un seuil unique lu des deux côtés et tenu par un test ; sa valeur : 5, 20 ou autre (voir D90) | [v3.0](revues/v3.0.md) · revue de code, PR #691, n° 7 ; #690 n° 7 | ouverte |
 | D103 | Le **prorata de l'abonnement saisi à la main** | 365,25 jours (120,25 € pour 2024 entière) quand l'abonnement réglementé suit la longueur réelle de l'année (120 €) | une seule règle (`dayShareOfYear` partout, ou 365,25 partout) : quelques centimes changent ; garder | [v3.0](revues/v3.0.md) · revue de code, PR #691, n° 8 ; #690 n° 8 | ouverte |
 | D104 | Une **coupure qui traverse le passage à l'heure d'été** | comptée deux fois (`hourRuns` enchaîne des heures locales en ajoutant une heure UTC) | avancer d'une heure dans le fuseau du logement : le nombre d'incidents affichés change ; garder | [v3.0](revues/v3.0.md) · revue de code, PR #691, n° 9 ; #690 n° 9 | ouverte |
@@ -259,6 +259,6 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 :
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
 **Bilan au relevé** (136 lignes : les 109 numéros, les trois sous-décisions et vingt-quatre décisions posées par une
-issue) : ouvertes 33 ; en place,
-à confirmer 87 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
-D109, D113 et D114, le 02/12/2026 ; D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
+issue) : ouvertes 32 ; en place,
+à confirmer 87 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 9 (D105 à
+D109, D113 et D114, le 02/12/2026 ; D101 et D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
