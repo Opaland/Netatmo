@@ -33,25 +33,62 @@ Chromium) : [`docs/bmad/revues/v3.1.md`](docs/bmad/revues/v3.1.md). **Pas encore
 données** : aucun total n'a été comparé à l'application Meross, et les conditions du compte Meross restent
 à vérifier.
 
+### Moteur (collecteur)
+
+#### Nouveautés : fonctionnalités
+
 - **Les prises Meross sont collectées chaque nuit** (#700, #701) : un diagnostic à la main d'abord, puis
   les jours terminés de chaque prise, chiffrés ; un jour gardé n'est jamais réécrit.
+- **Analyse du mois et « Électroménager commenté » par l'IA**, sous pseudonyme (#717, #721).
+
+#### Bugs corrigés
+
+- La restauration compare le sel et la dérivation au `keyinfo` et nomme les documents absents (#841).
+- L'audit ne prend plus l'heure répétée d'octobre pour un « pic impossible » (#841).
+- Une réécriture par l'IA retenue par un plafond garde le premier texte, dit non vérifié (#841).
+
+#### Enablers techniques
+
+- Actions des workflows épinglées par SHA ; attestation du déploiement signée par un job à part (#841).
+- Les tests qui relisent les workflows s'exécutent en CI, et une garde refuse un test ignoré faute de
+  module (#759, #871).
+
+### Application
+
+#### Nouveautés : fonctionnalités
+
 - **Usage « Électroménager »** (#702, D105) : les appareils additionnés, avec le détail ; un jour sans
   relevé n'est ni zéro ni estimé, le total est dit « incomplet ».
-- **Autour** : analyse du mois et « Électroménager commenté » par l'IA, sous pseudonyme (#717, #721) ;
-  prises Meross dans « État des sources » et ⚙ Sources (#770, #752) ; démo avec des prises fictives
-  (#703) ; documentation (#704).
-- **Corrigé par la revue** : « Autres usages en détail » n'estime plus les jours sans relevé d'une prise
-  Meross (un jeu fictif y donnait 189 kWh pour 65 mesurés) ; le bloc « ce qui a été envoyé à l'IA » se
-  défile au clavier.
-- **Corrigé ensuite (revue de code)** : une prise Meross à cycles réguliers n'est plus prise pour un
-  appareil permanent ; la veille n'est diminuée que de l'énergie portée par les lignes d'appareils.
-- **Corrigé par l'audit du 26/12** : « Mois par mois, à climat égal » ne divise plus le mois en cours par
-  les degrés-jours des jours pas encore relevés (au 1er du mois, le mois corrigé tombait de moitié) ;
-  « Expliquer un mois » garde la météo d'un février de 29 jours ; « Ce qui a compté » ne compare plus
-  une période entière à un an dernier que la collecte ne couvre qu'en partie.
-- **Audit design et UX du 26/12** (`docs/design/audit-2026-12.md`) et proposition de direction D
-  « L'encre et la chaleur » en maquettes statiques (`docs/design/maquettes/`). Rien ne change dans
-  l'appli ; cinq défauts ouverts en issues (#886 à #890).
+
+#### Nouveautés : enablers
+
+- Prises Meross dans « État des sources » et ⚙ Sources (#770, #752).
+- Démo avec des prises Meross fictives (#703).
+
+#### Bugs corrigés
+
+- « Autres usages en détail » n'estime plus les jours sans relevé d'une prise Meross (un jeu fictif y
+  donnait 189 kWh pour 65 mesurés).
+- Le bloc « ce qui a été envoyé à l'IA » se défile au clavier.
+- Une prise Meross mesurée un jour sur deux ou moins n'est plus prise pour un appareil permanent (un
+  cycle d'exactement un jour sur deux passe encore) ; la veille n'est diminuée que de l'énergie portée
+  par les lignes d'appareils.
+- Facture : les jours sans prix comptent au prix moyen, et « autres usages » n'absorbe plus leur
+  chauffage ni leur eau chaude (#841).
+- « À climat égal » : seuls les jours avec température sont divisés par les degrés-jours (#841).
+- « Mois par mois, à climat égal » ne divise plus le mois en cours par les degrés-jours des jours pas
+  encore relevés (au 1er du mois, le mois corrigé tombait de moitié) (audit du 26/12).
+- « Expliquer un mois » garde la météo d'un février de 29 jours (audit du 26/12).
+- « Ce qui a compté » ne compare plus une période entière à un an dernier que la collecte ne couvre
+  qu'en partie (audit du 26/12).
+
+#### Enablers techniques
+
+- Documentation des prises Meross (#704).
+- Audit design et UX du 26/12 (`docs/design/audit-2026-12.md`) et proposition de direction D « L'encre
+  et la chaleur » en maquettes statiques (`docs/design/maquettes/`) : rien ne change dans l'appli ;
+  cinq défauts ouverts en issues (#886 à #890).
+
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.
