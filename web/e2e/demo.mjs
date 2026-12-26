@@ -1450,10 +1450,20 @@ try {
       await page.goto(base);
       await page.fill('#pass', 'une phrase quelconque');
       await page.click('#unlock button.primary');
-      await page.waitForFunction(() => document.querySelector('#lock-msg')?.textContent === 'Déchiffrement…');
+      // #890: a wait is not an error: it is not painted in the colour of one (the same element says
+      // « Phrase de passe incorrecte. » a moment later, in that colour)
+      const waitColour = await page.waitForFunction(() => {
+        const m = document.querySelector('#lock-msg');
+        return m?.textContent === 'Déchiffrement…' ? getComputedStyle(m).color : null;
+      });
+      const colours = { wait: await waitColour.jsonValue() };
       check(await page.isDisabled('#demo'), 'déverrouillage : le bouton de démo reste cliquable pendant le déchiffrement');
       await page.waitForSelector('#pass:not([disabled])', { timeout: 15000 });
       check(!(await page.locator('header.top').count()), 'déverrouillage : un jeu de données s’est ouvert');
+      colours.error = await page.evaluate(() => getComputedStyle(document.querySelector('#lock-msg')).color);
+      const failure = ((await page.textContent('#lock-msg')) ?? '').trim();
+      check(!!failure && failure !== 'Déchiffrement…', `déverrouillage : l'échec n'est pas dit (« ${failure} »)`);
+      check(colours.wait !== colours.error, `déverrouillage : « Déchiffrement… » est peint dans la couleur d'une erreur (${colours.wait}, #890)`);
     } catch (err) {
       errors.push(`déverrouillage : ${err}`);
     }

@@ -732,6 +732,14 @@ Le collecteur classe chaque pièce en **chauffage** ou **chauffe-eau** d'après 
 
 Les identifiants de pièces s'obtiennent avec `python -m collector discover` (voir plus bas).
 
+### Serveur Intuis
+
+Par défaut, la collecte s'adresse à `https://app.muller-intuitiv.net` et, s'il est injoignable à la
+connexion, au serveur de secours d'Intuis `https://app-prod.intuis-sas.com`. La variable d'environnement
+facultative `INTUIS_API_BASE` (lue aussi dans le `.env` local ; les workflows ne la transmettent pas)
+désigne un autre serveur : il est alors le **seul** contacté, et vos identifiants ne partent jamais
+ailleurs, même s'il ne répond pas.
+
 ## Jours estimés
 
 Le serveur Intuis perd parfois le détail journalier (constaté sur février et mars 2024, également visible dans l'application officielle). La collecte distingue trois cas, pièce par pièce et jour par jour :
