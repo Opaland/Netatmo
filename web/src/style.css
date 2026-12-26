@@ -1318,7 +1318,9 @@ details.fold[open] > summary {
   background: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 4px);
   border: 1px solid currentColor;
 }
+/* #902: two dashes at least, as on the chart (12 px showed one, read as a plain line) */
 .legend i.line {
+  width: 24px;
   height: 0;
   border-top: 2px dashed currentColor;
   border-radius: 0;
@@ -3360,6 +3362,9 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
 }
 .month-strip .w {
   fill: var(--usage-water);
+}
+.month-strip .m {
+  fill: var(--text-muted);
 }
 .month-strip .k {
   fill: var(--border-strong);

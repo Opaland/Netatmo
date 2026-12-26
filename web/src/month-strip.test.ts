@@ -87,4 +87,19 @@ describe('le mois en bandes (D139)', () => {
     const svg = stripSvg(m, 'x');
     expect(rects(svg, 'r')[0].h / rects(svg, 'h')[0].h).toBeCloseTo(5, 0);
   });
+
+  it('#905: a tiny amount of hot water draws nothing rather than a pixel bitten out of the heating', () => {
+    const svg = stripSvg(stripModel([{ day: 1, heating: 10, water: 0.01 }, { day: 2, heating: 10, water: 3 }], 30, null, null), 'x');
+    expect(svg.match(/class="w"/g)).toHaveLength(1);
+    for (const h of [...svg.matchAll(/class="w"[^>]* height="([\d.]+)"/g)].map((m) => Number(m[1]))) expect(h).toBeGreaterThan(1);
+  });
+
+  it('#901: a day without a reading is marked under its column, a day at zero is not', () => {
+    const svg = stripSvg(stripModel([{ day: 1, heating: 4, water: 1 }, { day: 2, heating: 0, water: 0, missing: true }, { day: 3, heating: 0, water: 0 }], 30, null, null), 'x');
+    const marks = [...svg.matchAll(/class="m" x="([\d.]+)"/g)].map((m) => Number(m[1]));
+    expect(marks).toHaveLength(1);
+    // under the second day (330 / 30 = 11 units a day)
+    expect(marks[0]).toBeGreaterThanOrEqual(11);
+    expect(marks[0]).toBeLessThan(22);
+  });
 });
