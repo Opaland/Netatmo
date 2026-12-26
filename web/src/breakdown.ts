@@ -64,9 +64,9 @@ export interface Breakdown {
 const PERMANENT_CV = 0.3; // daily kWh this steady (coefficient of variation) = always-on appliance
 // A Meross day at 0 Wh is not kept (collector/meross.py), so steady measured days are not enough: a
 // weekly cycle is steady too. Always on = also measured more than half the days from its first to its
-// last measured day of the period (proposed, to confirm). Discarded: half of the whole period (a plug
+// last measured day of the period (threshold kept by the owner, 26/12, #871). Discarded: half of the whole period (a plug
 // added recently would never be permanent); no missing day at all (one offline night would drop a
-// fridge). Known limit: a steady appliance used 4 days a week or more is still taken as always on.
+// fridge). Known limit: a steady appliance used every other day or more often is still taken as always on.
 const MEROSS_PERMANENT_SHARE = 0.5;
 
 /**
