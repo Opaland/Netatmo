@@ -147,7 +147,7 @@ describe('scripts e2e de CONTRIBUTING (#652)', () => {
 
     const moreCi = yaml.replace('      - run: npm run e2e:sweep\n', '      - run: npm run e2e:nouveau\n      - run: npm run e2e:sweep\n');
     expect(moreCi).not.toBe(yaml);
-    expect(e2eDisagreements(md, moreCi, pkg, workflows)).toContain('e2e:nouveau : lancé par ci.yml (job e2e), absent de web/package.json');
+    expect(e2eDisagreements(md, moreCi, pkg, workflows)).toContain('e2e:nouveau : lancé par ci.yml (job e2e-balayage), absent de web/package.json');
     const morePkg = { scripts: { ...pkg.scripts, 'e2e:nouveau': 'node e2e/nouveau.mjs' } };
     expect(e2eDisagreements(md, moreCi, morePkg, workflows)).toEqual(['e2e:nouveau : aucune ligne dans le tableau des scripts e2e de CONTRIBUTING.md']);
 
@@ -186,7 +186,7 @@ describe('scripts e2e de CONTRIBUTING (#652)', () => {
   });
 
   it('suit un script lancé par un autre (e2e:clavier par e2e:sweep)', () => {
-    expect(ciJobsOf(yaml, pkg.scripts).get('e2e:clavier')).toEqual(['e2e', 'e2e-webkit']);
+    expect(ciJobsOf(yaml, pkg.scripts).get('e2e:clavier')).toEqual(['e2e-balayage', 'e2e-webkit']);
     expect(ciJobsOf(yaml, pkg.scripts).get('e2e:en-ligne')).toEqual([]);
   });
 });

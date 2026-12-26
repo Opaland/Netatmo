@@ -16,7 +16,7 @@ const fs = (await import(/* @vite-ignore */ fsName)) as {
 const osName = 'node:os';
 const { tmpdir } = (await import(/* @vite-ignore */ osName)) as { tmpdir: () => string };
 
-const { gateSteps, ciSteps } = await load<{ gateSteps: (yaml: string, quick?: boolean) => Step[]; ciSteps: (yaml: string, jobs?: string[]) => Step[] }>('../../scripts/porte.mjs');
+const { gateSteps, ciSteps, JOBS } = await load<{ JOBS: string[]; gateSteps: (yaml: string, quick?: boolean) => Step[]; ciSteps: (yaml: string, jobs?: string[]) => Step[] }>('../../scripts/porte.mjs');
 const { staleDist, SOURCES } = await load<{ staleDist: (dir: string) => string | null; SOURCES: string[] }>('../e2e/dist-a-jour.mjs');
 const { isCommit } = await load<{ isCommit: (cmd: string) => boolean }>('../../.claude/hooks/crochet.mjs');
 const ci = fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
@@ -44,6 +44,17 @@ describe('porte (#361)', () => {
     expect(steps.find((s) => s.cmd.startsWith('python -m collector fixtures'))?.dir).toBe('.');
     // build before the e2e
     expect(cmds.indexOf('npm run build')).toBeLessThan(cmds.indexOf('npm run e2e'));
+  });
+
+  // D95 (26/12): a job added to ci.yml and forgotten by JOBS would leave the gate green without it.
+  it('joue tous les jobs de ci.yml hors WebKit, le balayage et le clavier dans le leur (D95)', () => {
+    const jobs = [...ci.slice(ci.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1]);
+    expect(jobs).toHaveLength(6);
+    expect(JOBS).toEqual(jobs.filter((j) => !j.startsWith('e2e-webkit')));
+    const cmds = gateSteps(ci).map((s) => s.cmd);
+    for (const s of ciSteps(ci, JOBS)) if (!/^(pip install|npm ci|npx playwright install)/.test(s.cmd)) expect(cmds, s.job).toContain(s.cmd);
+    expect(ciSteps(ci, ['e2e-balayage']).map((s) => s.cmd)).toContain('npm run e2e:sweep');
+    expect(ciSteps(ci, ['e2e']).map((s) => s.cmd)).not.toContain('npm run e2e:sweep');
   });
 
   it('lit une étape nommée (« - name: » puis « run: »), son dossier compris (#841)', () => {
