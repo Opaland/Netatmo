@@ -80,10 +80,19 @@ contrôler au validateur de contraste lors de S-7.18).
 | `--border` | sand 6 `#dad9d6` | sand 6 `#3b3a37` | bordures |
 | `--text` | sand 12 `#21201c` | sand 12 `#eeeeec` | texte principal |
 | `--text-muted` | sand 11 `#63635e` | sand 11 `#b5b3ad` | texte secondaire (≥ 4,5:1 sur cartes) |
-| `--accent` | iris 9 `#5b5bd6` | iris 9 `#5b5bd6` | bouton principal, onglet actif |
-| `--accent-text` | iris 11 `#5753c6` | iris 11 `#b1a9ff` | liens, texte d'accent |
-| `--accent-soft` | iris 3 `#f0f1fe` | iris 3 `#202248` | fond de l'onglet actif, puce sélectionnée |
-| `--focus` | iris 8 + anneau 3 px | iris 8 | contour de focus |
+| `--accent` | encre `#15191c` | encre claire `#eceff0` | bouton principal, onglet et segment actifs (D139 : l'interface est à l'encre) |
+| `--accent-text` | encre `#15191c` | encre claire `#eceff0` | liens (soulignés), texte d'accent |
+| `--accent-soft` | papier 2 `#eef1f2` | papier 4 `#262d31` | fond de l'onglet actif, puce sélectionnée |
+| `--focus` | iris 9 + anneau 3 px | iris 11 | contour de focus : le seul iris de l'interface |
+
+**Direction D « L'encre et la chaleur » (D139, tranchée le 26/12/2026).** L'interface est à l'encre
+sur du papier (`--paper-*`, `--ink-*` : un gris froid qui laisse la chaleur aux données) ; une
+couleur à l'écran est une mesure ou un état. L'iris ne garde que le contour du focus, l'année la
+plus récente et l'état « info ». Titres et chiffres en Bricolage Grotesque (`--font-heading`), texte
+en Atkinson Hyperlegible Next (`--font-body`), embarquées et réduites au français (`web/src/fonts/`,
+54,7 kB, budget 60 kB dans `web/scripts/size-budget.mjs`). L'Accueil est à plat : un contour ne
+reste que sur ce qui se touche. Gardé par `web/src/direction-d.test.ts`. Le paragraphe qui suit
+décrit l'état d'avant, conservé pour l'histoire de la règle « aucune donnée dans l'accent », qui tient toujours.
 
 **Accent iris (bleu-violet)** à la place de l'orange brûlé : l'orange est réservé au chauffage et le
 bleu à l'eau chaude (constat C1 de l'audit) ; l'iris ne se confond avec aucun usage ni état. Il est

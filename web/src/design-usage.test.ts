@@ -50,9 +50,9 @@ const tokenFontSize = (value: string) =>
  * so the list cannot grow stale.
  */
 const ALLOWED: { file: string; literal: string; why: string }[] = [
-  { file: 'style.css', literal: 'font: 100%/1.5 system-ui', why: 'base size of the page: 100 % of the system text size, the root of every --font-* (rem)' },
+  { file: 'style.css', literal: 'font: 100%/1.5 var(--font-body)', why: 'base size of the page: 100 % of the system text size, the root of every --font-* (rem)' },
   { file: 'style.css', literal: 'font: -apple-system-body', why: 'iPhone: the Dynamic Type size of the system' },
-  { file: 'manifest.ts', literal: "'#f9f9f8'", why: 'theme colour of the web app manifest: a literal (= --sand-2, checked by manifest.test.ts)' },
+  { file: 'manifest.ts', literal: "'#fafbfb'", why: 'theme colour of the web app manifest: a literal (= --paper-1, checked by manifest.test.ts)' },
   { file: 'qr.ts', literal: 'fill="#fff"', why: 'a QR code stays black on white to be read, whatever the theme' },
   { file: 'qr.ts', literal: 'fill="#000"', why: 'a QR code stays black on white to be read, whatever the theme' },
   { file: 'charts.ts', literal: "'rgba(255,255,255,0.55)'", why: 'ECharts takes resolved colours: pattern ink of high contrast (dark)' },
