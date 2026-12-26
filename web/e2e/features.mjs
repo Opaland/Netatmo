@@ -627,6 +627,23 @@ try {
       check(seen > 3, `#919 : ${seen} ligne(s) de liste atteinte(s) au clavier sur Pièces`);
       check(cut.length === 0, `#919 : l'anneau de focus de ${cut.length} ligne(s) de liste est rogné par le cadre de la liste, ou absent (${cut.slice(0, 2).join(' ; ')})`);
     }
+    // #926, #932: one marker says « this opens » (the chevron of the sprite, never the native
+    // triangle beside it), and a group of choices keeps no native groove
+    {
+      const marks = async (key, sel) => {
+        await go(page, key);
+        await ready(page);
+        return page.evaluate((sel) => [...document.querySelectorAll(sel)].map((s) => ({ native: getComputedStyle(s).listStyleType !== 'none', chevron: getComputedStyle(s, '::before').maskImage !== 'none' })), sel);
+      };
+      for (const [key, sel, what] of [['confort', '#view details.method > summary', '« Méthode » (#926)'], ['etat', '#view .incident-month > summary', 'un mois du journal des incidents (#932)']]) {
+        const m = await marks(key, sel);
+        check(m.length > 0 && m.every((x) => !x.native && x.chevron), `${what} : ${m.length} repli(s), dont ${m.filter((x) => x.native || !x.chevron).length} avec le triangle natif ou sans le chevron`);
+      }
+      await go(page, 'confort');
+      await ready(page);
+      const groove = await page.evaluate(() => [...document.querySelectorAll('#view fieldset.lower-rooms')].map((f) => getComputedStyle(f).borderTopStyle));
+      check(groove.length > 0 && groove.every((g) => g !== 'groove'), `#926 : le groupe « Pièces chauffées du niveau inférieur » garde le bord natif (${groove.join(', ') || 'groupe absent'})`);
+    }
     // #887: two pages were titled « Chauffe-eau »: the row of Pièces, which shows a cost, leads to
     // the page that has it (the room's), and the page of the hours has its own title and a way back
     await go(page, 'pieces');

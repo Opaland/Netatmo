@@ -948,6 +948,8 @@ details.fold > summary::-webkit-details-marker,
 .table-details > summary::-webkit-details-marker,
 .lower-setup > summary::-webkit-details-marker,
 .plan-fold > summary::-webkit-details-marker,
+.incident-month > summary::-webkit-details-marker,
+details.method > summary::-webkit-details-marker,
 .source-quality > summary::-webkit-details-marker {
   display: none;
 }
@@ -958,6 +960,8 @@ details.fold > summary::before,
 .lower-setup > summary::before,
 .plan-fold > summary::before,
 .rooms-picker > summary::before,
+.incident-month > summary::before,
+details.method > summary::before,
 .source-quality > summary::before {
   content: '';
   flex: none;
@@ -974,6 +978,8 @@ details.fold[open] > summary::before,
 .lower-setup[open] > summary::before,
 .plan-fold[open] > summary::before,
 .rooms-picker[open] > summary::before,
+.incident-month[open] > summary::before,
+details.method[open] > summary::before,
 .source-quality[open] > summary::before {
   transform: rotate(90deg);
 }
@@ -1070,9 +1076,20 @@ details.fold[open] > summary {
   border-top: 1px solid var(--border);
   padding: var(--space-2) 0;
 }
-.incident-month summary {
+/* #932, #926: the chevron of every fold (above), not the native triangle beside it */
+.incident-month > summary,
+details.method > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  list-style: none;
   cursor: pointer;
   overflow-wrap: anywhere;
+}
+/* the name of the month stays whole beside its sentence */
+.incident-month > summary > b {
+  flex: none;
 }
 .frise {
   margin: var(--space-3) 0 var(--space-2);
@@ -2361,8 +2378,16 @@ fieldset.secrets input,
   font-size: var(--font-md);
 }
 /* #940: a group of choices, not a box: no native groove (2 px at 1.1:1) */
-.days-pick legend {
+.days-pick legend,
+.lower-rooms legend {
   padding: 0;
+}
+/* #926: the same for the rooms of the lower level */
+.lower-rooms {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: var(--space-2) 0;
 }
 .days-pick {
   border: 0;
