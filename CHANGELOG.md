@@ -50,6 +50,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Finitions des formulaires d'Outils** (#938, #939, #940, #943, #944, #945). Le curseur de la consigne prend la couleur du système ; le groupe des jours de télétravail perd le bord natif du navigateur ; une question type sur plusieurs lignes n'a plus l'arrondi d'une pilule, et son contour est à 3:1 ; les champs d'un simulateur ont tous 44 px de haut ; le libellé « Puissance » des offres et le message d'erreur d'une facture ne touchent plus leur voisin.
 - **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
 - **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
 - **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.

@@ -505,6 +505,49 @@ try {
   // #387: État des données, a verdict per source and the detail folded, holds in 4 screens
   progress('état des données');
   {
+    // #938, #939, #940, #943, #944, #945: native leftovers and fields stuck to their neighbours
+    {
+      const m = async (key, f) => {
+        await go(page, key);
+        await ready(page);
+        return page.evaluate(f);
+      };
+      const accent = await m('outils-consigne', () => getComputedStyle(document.querySelector('#sp-range')).accentColor);
+      check(accent !== 'auto', `#938 : le curseur de la consigne garde la couleur native (accent-color ${accent})`);
+      const fs = await m('outils-teletravail', () => getComputedStyle(document.querySelector('fieldset.days-pick')).borderTopStyle);
+      check(fs !== 'groove', `#940 : le groupe des jours de télétravail garde le bord natif (${fs})`);
+      for (const key of ['outils-thermodynamique', 'outils-solaire', 'outils-voiture']) {
+        const hs = await m(key, () => [...document.querySelectorAll('.sim-form')].flatMap((f) => [...f.querySelectorAll('input:not([type=checkbox], [type=radio]), select')].map((e) => Math.round(e.getBoundingClientRect().height))));
+        check(hs.length > 1 && new Set(hs).size === 1, `#945 : ${key}, des champs de hauteurs différentes sur le même formulaire (${[...new Set(hs)].join(', ')} px)`);
+      }
+      const chips = await m('outils-questions', () => {
+        const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+        const page = getComputedStyle(document.body).backgroundColor;
+        return [...document.querySelectorAll('.question-list button')].map((e) => { const s = getComputedStyle(e); return { edge: ratio(s.borderTopColor, page), radius: parseFloat(s.borderTopLeftRadius), h: e.getBoundingClientRect().height }; });
+      });
+      check(chips.length > 0 && chips.every((c) => c.edge >= 3), `#939 : le contour d'une question type est à ${Math.min(...chips.map((c) => c.edge)).toFixed(2)}:1 de la page (3:1 attendu)`);
+      check(chips.every((c) => c.radius <= 16), `#939 : une question type garde l'arrondi de pilule (${Math.max(...chips.map((c) => c.radius))} px), son texte sur plusieurs lignes touche la courbe`);
+      const power = await m('outils-offres', () => {
+        const sel = document.querySelector('select[data-set=simKva]');
+        const r = document.createRange();
+        r.selectNodeContents(sel.parentElement.firstChild);
+        const t = r.getBoundingClientRect();
+        const b = sel.getBoundingClientRect();
+        return Math.round(b.top >= t.bottom - 1 ? b.top - t.bottom : b.left - t.right);
+      });
+      check(power >= 4, `#943 : ${power} px entre le libellé « Puissance » et son sélecteur`);
+      await go(page, 'outils-facture');
+      await ready(page);
+      await page.click('#inv-add');
+      await page.waitForFunction(() => document.querySelector('#inv-msg')?.textContent.trim());
+      const gap = await page.evaluate(() => {
+        const b = document.querySelector('#inv-add').getBoundingClientRect();
+        // each line of the message: under the button (or beside it), never against it
+        return Math.min(...[...document.querySelector('#inv-msg').getClientRects()].map((m) => Math.round(m.top >= b.bottom - 1 ? m.top - b.bottom : m.left - b.right)));
+      });
+      check(gap >= 8, `#944 : ${gap} px entre le bouton « Comparer cette facture » et son message d'erreur`);
+    }
     // #887: two pages were titled « Chauffe-eau »: the row of Pièces, which shows a cost, leads to
     // the page that has it (the room's), and the page of the hours has its own title and a way back
     await go(page, 'pieces');
