@@ -44,6 +44,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.
 - **Contrat et prix : un prix saisi le dit** (#889). Changer un prix recalculait tous les coûts sans un mot ; le formulaire affiche maintenant « Enregistré : les coûts sont recalculés. », l'annonce aux lecteurs d'écran et propose « Annuler », qui remet le prix d'avant et rend le focus au champ.
 - **Accueil, période « Année » : un seul total à l'écran** (#886). Le verdict disait 838 € depuis le 1er janvier et ≈ 1 106 € en fin d'année, les tuiles 891 € et ≈ 1 171 € ; les tuiles de l'année prennent le périmètre du verdict (bois compris, pièces hors ligne écartées), dit dans leur libellé, comme celle du mois (#749).
 - **Vue foyer : les montants de l'Accueil ne changent plus** (#892). Une chambre hors ligne écartait tout le groupe « Chambres » du mois (22 € au lieu de 26 € sur la démo) ; le groupe garde maintenant ses autres chambres et le verdict dit « hors Chambres (en partie) ».
