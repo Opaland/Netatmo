@@ -49,6 +49,9 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   les degrés-jours des jours pas encore relevés (au 1er du mois, le mois corrigé tombait de moitié) ;
   « Expliquer un mois » garde la météo d'un février de 29 jours ; « Ce qui a compté » ne compare plus
   une période entière à un an dernier que la collecte ne couvre qu'en partie.
+- **Audit design et UX du 26/12** (`docs/design/audit-2026-12.md`) et proposition de direction D
+  « L'encre et la chaleur » en maquettes statiques (`docs/design/maquettes/`). Rien ne change dans
+  l'appli ; cinq défauts ouverts en issues (#886 à #890).
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

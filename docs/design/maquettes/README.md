@@ -94,10 +94,31 @@ donné dans la PR).
 2. **Les écrans un par un**, l'Accueil d'abord, chacun dans sa PR avec ses captures (clair, sombre,
    390 px et 1 280 px) et ses mesures (`e2e:titres`, balayage à 200 %, contraste).
 
-## Accueil, direction D « Givre et braise » (proposée le 26/12/2026, à confirmer)
+## Direction D « L'encre et la chaleur » (proposition du 26/12/2026)
 
-Contre-proposition à la direction A, décrite dans [`../direction-d-givre-et-braise.md`](../direction-d-givre-et-braise.md) : la
-direction A reste la décision en vigueur (D113). La maquette est [`accueil-d-givre.html`](accueil-d-givre.html)
+Proposée par l'audit du 26/12 ([`../audit-2026-12.md`](../audit-2026-12.md)), **non retenue à ce
+jour** : la direction en place reste A (D113). Deux pages statiques d'un seul fichier chacune,
+données de la démonstration, graphiques dessinés à la main :
+
+- [`systeme-d.html`](systeme-d.html) : les trois règles, les couleurs, la typographie, dix
+  composants, ce qui change ;
+- [`accueil-d.html`](accueil-d.html) : l'Accueil, téléphone et bureau, clair et sombre (bouton en
+  bas de page) ; captures en clair dans `captures/accueil-d-390.png` et `accueil-d-1280.png`.
+
+Les sources sont dans `direction-d/` (gabarits, `base.css`, les deux polices réduites au français,
+sous licence SIL OFL 1.1). Les pages se reconstruisent et se contrôlent par :
+
+```bash
+FONTCONFIG_FILE=$PWD/web/e2e/polices-ci.conf node docs/design/maquettes/rendre-direction-d.mjs
+```
+
+Le script échoue sur une requête hors du fichier, une police non chargée ou un défilement
+horizontal, à 390 et 1 280 px, en clair et en sombre.
+
+## Accueil, direction D, variante « Givre et braise » (retenue le 26/12/2026, D139)
+
+La variante appliquée à l'appli, décrite dans [`../direction-d-givre-et-braise.md`](../direction-d-givre-et-braise.md) (l'autre maquette de la direction D,
+« L'encre et la chaleur », est décrite juste au-dessus). La maquette est [`accueil-d-givre.html`](accueil-d-givre.html)
 (un fichier, aucune requête, Barlow Semi Condensed 600 embarquée, licence SIL OFL 1.1 ; données de la
 démo). Ses captures sont `captures/accueil-d-givre-*.png`. Le même script les rend et mesure le contraste :
 `FONTCONFIG_FILE=$PWD/web/e2e/polices-ci.conf node docs/design/maquettes/rendre-accueil-a.mjs accueil-d-givre "Barlow Semi Condensed"`.
