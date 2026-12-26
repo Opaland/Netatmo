@@ -4,14 +4,12 @@
    open-props.style): sizes on a 4 px grid, radii, easing --ease-out-3. Contrast of every
    text / surface pair is checked by src/tokens.test.ts. */
 :root {
-  /* direction D « Givre et braise » (#884): the interface is cold (givre: blue greys, nuit: one ink
-     for text and actions); data colours keep their own scales below */
-  --givre-1: #f1f4f7; --givre-2: #e2e8ed; --givre-3: #cfd8e0; --givre-9: #6f7c8b;
-  --nuit-9: #24375a; --nuit-10: #1d3a6b; --nuit-11: #4a5a70; --nuit-12: #14233b; --nuit-13: #0b1730;
-  --nuit-soft: #dfe6ee;
-  --givre-d1: #0d1520; --givre-d2: #162131; --givre-d3: #1f2c40; --givre-d4: #243247; --givre-d6: #33435a;
-  --givre-d9: #6f809a; --givre-d7: #5a6e8a; --givre-d8: #8598b0; --givre-d10: #b3c0cf; --givre-d11: #a9b6c6; --givre-d12: #e9eef4; --givre-d13: #dbe6f7;
-  --nuit-d11: #b9cdf0; --nuit-dsoft: #22324a;
+  /* direction D « L'encre et la chaleur » (D139, 26/12/2026): paper and ink, a cool grey that leaves
+     the warmth to the data (orange of the heating). Light `-n`, dark `-dn`. */
+  --paper-1: #fafbfb; --paper-2: #eef1f2; --paper-3: #e3e7e9; --paper-4: #c9d0d4; --paper-5: #76828a;
+  --ink-1: #15191c; --ink-2: #4d575e; --ink-3: #2b3237;
+  --paper-d1: #121517; --paper-d2: #171b1e; --paper-d3: #1f2529; --paper-d4: #262d31; --paper-d5: #343c41; --paper-d6: #74808a;
+  --ink-d1: #eceff0; --ink-d2: #a9b3b9;
   /* sand (warm grey) */
   --sand-2: #f9f9f8; --sand-3: #f1f0ef; --sand-4: #e9e8e6; --sand-6: #dad9d6;
   --sand-9: #8d8d86; --sand-11: #63635e; --sand-12: #21201c;
@@ -48,19 +46,21 @@
   --brown-d11: #dbb594;
   --cyan-d9: #00a2c7; --red-d9: #e5484d;
 
-  /* direction D (#884): one face for figures and headings, self-hosted (src/fonts, SIL OFL 1.1) */
-  --face-display: 'Barlow Semi Condensed', system-ui, -apple-system, sans-serif;
-
   /* Open Props scales */
   /* #734: --radius-xs for the small marks (swatches, keys, bars of a few px), proposed: the four
      radii of the scale started at 6 px, too round for a 3 px key */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
   --radius-xs: 2px; --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px; --radius-full: 999px;
-  --font-xs: 0.8125rem; --font-sm: 0.875rem; --font-md: 1rem; --font-lg: 1.25rem; --font-xl: 1.5rem; --font-2xl: 2rem;
+  --font-xs: 0.8125rem; --font-sm: 0.875rem; --font-md: 1rem; --font-lg: 1.125rem; --font-xl: 1.375rem; --font-2xl: 2rem;
   /* #317: the body size that the simple view does not enlarge (it overrides --font-md), and the
      larger figures (tile value, compact tile on a phone, simple mode, temperature now) */
-  --font-root: 1rem; --font-kpi-compact: 1.375rem; --font-kpi: 1.75rem; --font-big-simple: 2.5rem; --font-display: 3rem;
+  --font-root: 1rem; --font-kpi-compact: 1.25rem; --font-kpi: 1.5rem; --font-big-simple: 2.5rem; --font-display: 3rem;
   --target-min: 44px;
+  /* direction D (D139): headings and figures in Bricolage Grotesque, text in Atkinson Hyperlegible
+     Next, both self-hosted and subset to French (src/fonts/, SIL OFL 1.1). « Chiffres » is
+     Bricolage for the digits, € and ≈ only: an amount has the same voice in a sentence and in a tile. */
+  --font-heading: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Chiffres', 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
   --duration-1: 120ms; --duration-2: 200ms;
   --content-max: 1100px;

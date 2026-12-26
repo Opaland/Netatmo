@@ -32,14 +32,13 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   sur les suites de jours passées du logement à température connue ; l'erreur de la météo annoncée s'y
   ajoute et l'écran le dit. Choix proposés, à confirmer (#799) : horizon de 7 jours, chauffage seul,
   dans le pli de « Cette semaine » (l'Accueil est à 22 px de sa limite de trois écrans).
-- **Direction D « Givre et braise », premier lot** (D139, #884, décidée le 26/12/2026) : l'interface passe aux gris bleutés et à une seule encre nuit (surfaces, texte, accent, focus), l'iris quitte l'interface, les titres et les chiffres clés sont en Barlow Semi Condensed 600 auto-hébergée (22 kB, SIL OFL 1.1), un cran plus grands. Les couleurs de données ne changent pas. Les captures de référence seront régénérées par la CI.
-- **Accueil recomposé, deuxième lot de la direction D** (#884) : « Le chauffage, jour après jour » (sept jours mesurés, puis les jours attendus d'après la météo annoncée, hachurés ; la température dehors écrite sous chaque jour, un seul axe) remplace « Consommation et froid », dont les douze mois restent dans Historique. Une ligne « À gagner par an » donne le plus grand gain connu et mène à « Où sont les économies ? ». Accueil mesuré à 2 473 px pour 2 532 (police de la CI).
-- **Direction D sur tous les écrans, troisième lot** (#884, #885) : chaque repli montre son chevron (« Voir les valeurs » se lisait comme un texte), les liens ont une seule apparence, le gras est partout en graisse 600, les cartes de chaleur et le plan passent aux gris bleutés, et sur téléphone les tuiles sont les lignes d'un seul objet au lieu de trois cartes empilées (Accueil à 2 444 px pour 2 532).
+- **Accueil recomposé** (#884) : « Le chauffage, jour après jour » (sept jours mesurés, puis les jours attendus d'après la météo annoncée, hachurés ; la température dehors écrite sous chaque jour, un seul axe) remplace « Consommation et froid », dont les douze mois restent dans Historique. Une ligne « À gagner par an » donne le plus grand gain connu et mène à « Où sont les économies ? ». Accueil mesuré à 2 464 px pour 2 532.
+- **Direction D sur tous les écrans** (#885, sur le socle « L'encre et la chaleur » de #895) : chaque repli montre son chevron (« Voir les valeurs » se lisait comme un texte), les liens ont une seule apparence, le gras est partout en graisse 600, et sur téléphone les tuiles hors Accueil sont les lignes d'un seul objet au lieu de trois cartes empilées.
 
 #### Nouveautés : enablers
 
 - `e2e:titres` mesure aussi les graisses, les replis et les liens peints sur les 12 écrans principaux (#885).
-- **Audit design et UX du 26/12/2026** (`docs/design/direction-d-givre-et-braise.md`) : treize constats mesurés sur dix écrans de la démo, et une direction D « Givre et braise » proposée face à la direction A, montrée sur une maquette de l'Accueil (`docs/design/maquettes/accueil-d-givre.html`). Rien ne change dans l'appli ; la direction A (D113) reste en vigueur.
+- **Second audit design du 26/12/2026** (`docs/design/direction-d-givre-et-braise.md`) : treize constats mesurés sur dix écrans de la démo et une variante « Givre et braise » de la direction D, avec sa maquette. **Variante non retenue** : la direction appliquée est « L'encre et la chaleur » (D139, #893, #895) ; de celle-ci restent dans l'appli le fil des jours et la ligne des gains.
 
 ## v3.1 — décembre 2026 : prises Meross
 
@@ -106,6 +105,13 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   et la chaleur » en maquettes statiques (`docs/design/maquettes/`) : rien ne change dans l'appli ;
   cinq défauts ouverts en issues (#886 à #890).
 
+
+- **Direction D « L'encre et la chaleur »** (D139, tranchée le 26/12, #893), premier lot : l'interface
+  passe à l'encre sur du papier dans toute l'appli (l'iris ne garde que le contour du focus), titres et
+  chiffres en Bricolage Grotesque, texte en Atkinson Hyperlegible Next, embarquées (54,7 kB, hors
+  ligne compris) ; l'Accueil est à plat, le verdict en grand, un contour seulement sur ce qui se
+  touche. Les couleurs de données et d'état ne changent pas. Restent le mois en bandes, « À faire
+  cette semaine » et les autres écrans.
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

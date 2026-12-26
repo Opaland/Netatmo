@@ -2,6 +2,51 @@
    docs/design/composants.md (templates in components.ts). No colour, size or radius outside tokens. */
 @import './styles/tokens.css';
 
+/* direction D (D139): the two families, variable (400 to 700), `swap`: the text shows at once in the
+   system font. The « signes » files hold the signs outside the Latin range (≈ ≤ ≥ ∞ in both
+   designs, ₂ and → in Bricolage only); a sign neither has, as the narrow space of « 1 201 € », falls
+   back on the system font. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/bricolage-fr.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/bricolage-signes.woff2') format('woff2');
+  unicode-range: U+2081-2082, U+2190, U+2192, U+221E, U+2248, U+2264-2265;
+}
+@font-face {
+  font-family: 'Chiffres';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/bricolage-fr.woff2') format('woff2');
+  unicode-range: U+0030-0039, U+20AC;
+}
+@font-face {
+  font-family: 'Chiffres';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/bricolage-signes.woff2') format('woff2');
+  unicode-range: U+2248;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/atkinson-fr.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/atkinson-signes.woff2') format('woff2');
+  unicode-range: U+0394, U+221E, U+2264-2265;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -11,7 +56,7 @@ body {
   background: var(--surface-page);
   color: var(--text);
   /* #310: base 100 % of the system text size (16 px by default), rem follow the system setting. */
-  font: 100%/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 100%/1.5 var(--font-body);
   -webkit-text-size-adjust: 100%;
 }
 body {
@@ -21,7 +66,7 @@ body {
 @supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
   html {
     font: -apple-system-body;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: var(--font-body);
     line-height: 1.5;
   }
 }
@@ -73,24 +118,17 @@ h3,
   line-height: 1.3;
   font-weight: 600;
 }
-/* Direction D (#884): headings and key figures speak in the display face; running text stays in
-   the system font. One weight (600), latin subset, swapped in when loaded. */
-@font-face {
-  font-family: 'Barlow Semi Condensed';
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-  src: url('./fonts/barlow-semi-condensed-600.woff2') format('woff2');
-}
 h1,
 h2,
 .t-page,
 .t-card,
-.verdict-title,
 .kpi-value,
-.geste-eur .num {
-  font-family: var(--face-display);
-  letter-spacing: 0.01em;
+.verdict-title,
+.geste-eur .num,
+.thread-heads .num,
+.home-name {
+  font-family: var(--font-heading);
+  letter-spacing: -0.01em;
 }
 h1,
 .t-page {
@@ -275,8 +313,8 @@ button.icon-btn {
   cursor: pointer;
 }
 .icon-btn[aria-current='page'] {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Tab bar: icon + label, 44 px targets at least, equal widths (flex: 1 1 0). The bar is a size
@@ -358,7 +396,9 @@ button.icon-btn {
   color: var(--accent-text);
 }
 .tabs a[aria-current='page'] .icon {
-  background: var(--accent-soft);
+  /* direction D (D139): the pill in full ink, a sign that does not rest on a hue */
+  background: var(--accent);
+  color: var(--accent-ink);
   border-radius: var(--radius-full);
   padding: 0 var(--space-3);
   box-sizing: content-box;
@@ -392,6 +432,7 @@ button.icon-btn {
   .tabs a[aria-current='page'] .icon {
     padding: 0;
     background: none;
+    color: inherit;
   }
   .tabs .icon {
     width: 18px;
@@ -577,14 +618,15 @@ button.icon-btn {
   cursor: pointer;
   overflow-wrap: anywhere;
 }
+/* direction D (D139): the checked segment is in full ink, in both themes (it was a white tile,
+   nearly the colour of its track in dark) */
 .seg button[aria-checked='true'] {
-  background: var(--surface-card);
-  box-shadow: var(--shadow-1);
-  outline: 1px solid var(--border);
+  background: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
-/* #739: the 1 px line above outweighed :focus-visible (more specific); focused, the checked
-   segment gets the ring of every control back (2.4.7, 1.4.11; e2e/clavier.mjs measures it). */
+/* #739: focused, the checked segment keeps the ring of every control (a rule on the checked state
+   once outweighed :focus-visible) (2.4.7, 1.4.11; e2e/clavier.mjs measures it). */
 .seg button[aria-checked='true']:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -762,8 +804,9 @@ button.icon-btn {
     grid-column: 1 / -1;
   }
   /* Direction D (D139): on a phone the tiles are the lines of one object, parted by a rule, not
-     three cards on top of each other (a card is kept for an object: a chart, an alert) */
-  body:not(.is-report) .kpis {
+     three cards on top of each other (a card is kept for an object: a chart, an alert). The tiles
+     of the Accueil lie flat already (its own block, at the end of this sheet) */
+  body:not(.is-report) .kpis:not(.home-tiles) {
     gap: 0;
     background: var(--surface-card);
     border: 1px solid var(--border);
@@ -771,14 +814,14 @@ button.icon-btn {
     box-shadow: var(--shadow-1);
     overflow: hidden;
   }
-  body:not(.is-report) .kpis > .kpi,
-  body:not(.is-report) .kpis > .week-zone > .card {
+  body:not(.is-report) .kpis:not(.home-tiles) > .kpi,
+  body:not(.is-report) .kpis:not(.home-tiles) > .week-zone > .card {
     border: 0;
     border-radius: 0;
     box-shadow: none;
     background: none;
   }
-  body:not(.is-report) .kpis > * + * {
+  body:not(.is-report) .kpis:not(.home-tiles) > * + * {
     border-top: 1px solid var(--border);
   }
   /* #353: the report keeps its tiles side by side; with the text at 200 % (and a wider system
@@ -1295,6 +1338,11 @@ details.fold[open] > summary {
   font-size: var(--font-sm);
   margin: var(--space-1) 0 var(--space-2);
 }
+/* direction D (D139): a `button.link` has no native underline, and no colour of its own any more */
+button.link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .link {
   border: 0;
   background: none;
@@ -1618,6 +1666,9 @@ th {
   background: none;
   color: var(--accent-text);
   padding: 0 var(--space-2);
+  /* direction D (D139): in ink like the text, a button without fill nor outline is underlined */
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .btn.block {
   width: 100%;
@@ -1808,6 +1859,13 @@ fieldset.prices {
   margin-bottom: 0;
 }
 @media print {
+  /* direction D (D139): a browser prints no background: the checked segment, white on ink on
+     screen, is ink on paper and underlined */
+  .seg button[aria-checked='true'] {
+    background: none;
+    color: var(--print-ink);
+    text-decoration: underline;
+  }
   .top,
   .tabs,
   .subhead,
@@ -2727,7 +2785,6 @@ code.hash {
 .thread-heads .num {
   display: block;
   text-align: left;
-  font-family: var(--face-display);
   font-size: var(--font-kpi);
   line-height: 1.2;
 }
@@ -3150,4 +3207,55 @@ code.hash {
 }
 .verdict-warn > .icon {
   color: var(--state-warn);
+}
+
+/* ---------------------------------------------------------------- direction D, Accueil (D139)
+   « Ce qui a un contour se touche » : the information lies flat on the page, parted by space and a
+   hairline; an outline is kept for what is touched (the list of « Ce qui a compté », a fold, an
+   alert with its actions). « Une phrase avant un chiffre » : the verdict is the one large line of
+   the screen. The other screens keep their cards until their own turn, and so does the simple view
+   (`body.simple-nav`), which renders in the same #view[data-page='accueil']. */
+body:not(.simple-nav) #view[data-page='accueil'] > :is(.verdict, .card:not(.fold)),
+body:not(.simple-nav) #view[data-page='accueil'] > :is(#budget-zone, #day-note-zone) > .card:not(.fold) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  margin-bottom: var(--space-7);
+}
+/* no margin above: the verdict and the tiles start on the same line at 1 280 px (e2e: the grid) */
+body:not(.simple-nav) #view[data-page='accueil'] > .verdict {
+  margin-bottom: var(--space-4);
+}
+body:not(.simple-nav) #view[data-page='accueil'] > .verdict > .verdict-icon {
+  display: none;
+}
+body:not(.simple-nav) #view[data-page='accueil'] .verdict-title {
+  /* 40 px, and never wider than a phone at text 200 % (11 % of the width) */
+  font-size: min(var(--font-big-simple), 11vw);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+body:not(.simple-nav) #view[data-page='accueil'] .verdict-sub {
+  margin-top: var(--space-3);
+  font-size: var(--font-md);
+  color: var(--text);
+}
+body:not(.simple-nav) #view[data-page='accueil'] .home-tiles {
+  margin-bottom: var(--space-7);
+}
+body:not(.simple-nav) #view[data-page='accueil'] .home-tiles > .kpi {
+  padding: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
+  margin: var(--space-3) 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
 }

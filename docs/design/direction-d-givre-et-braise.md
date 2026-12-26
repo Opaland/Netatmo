@@ -1,6 +1,6 @@
 # Audit design et UX du 26/12/2026, et proposition d'une direction D « Givre et braise »
 
-*Statut au 26/12/2026 : **la direction D est retenue** (D139, `docs/bmad/decisions.md`, #884). Le premier lot est dans l'appli : jetons de surface et d'encre, police de chiffres, titres d'un cran plus grands. Le texte ci-dessous est l'audit tel qu'il a été proposé.*
+*Statut au 26/12/2026 : **variante non retenue.** La direction D appliquée à l'appli est « L'encre et la chaleur » (D139, #893, PR #895, [`audit-2026-12.md`](audit-2026-12.md)) : le propriétaire a dit « Passer à D » dans une session et « Applique la direction D, l'Accueil d'abord » dans une autre, et c'est la seconde qui est arrivée la première dans `main`. La palette « givre » et Barlow Semi Condensed ont été retirées avant la fusion ; restent de ce document le fil des jours, la ligne des gains, les trois défauts de #885 et la liste de #896. Le texte ci-dessous est l'audit tel qu'il a été proposé.*
 
 *Deux audits design ont été faits le même jour par deux sessions, sans se lire. L'autre est [`audit-2026-12.md`](audit-2026-12.md) (#891) ; sa direction D, « L'encre et la chaleur », arrive à la même idée (une interface à l'encre, la couleur réservée aux données, des lignes à la place des cartes, le conseil sur l'Accueil) avec d'autres polices (Bricolage Grotesque et Atkinson Hyperlegible Next, 55,6 ko à deux) et des gris neutres. Ce qui est dans l'appli est la variante de ce document : Barlow Semi Condensed seule (22 kB), gris bleutés. Les apports propres à l'autre audit (verdict à 40 px, barre latérale au bureau, fiches à la place des tableaux sous 600 px, huit tâches de parcours) restent à faire.*
 
@@ -117,8 +117,9 @@ faible, mais il n'est pas vérifié. Le contraste élevé et les couleurs forcé
 | Graphiques | deux axes possibles | un axe ; la seconde mesure en chiffres ou dans un second graphique |
 | Garde | `e2e:titres` mesure les titres | étendre la mesure : part du texte en 14 px par écran, graisses peintes |
 
-**État au 26/12/2026.** Appliqué à tous les écrans : jetons, police, Accueil recomposé, replis, liens,
-graisses, rampe séquentielle, tuiles en lignes sur téléphone. Reste, écran par écran (contenu et mise en
+**État au 26/12/2026.** Appliqué : le fil des jours et la ligne des gains sur l'Accueil, les replis, les liens
+et les graisses sur tous les écrans, les tuiles en lignes sur téléphone ; la palette et la police sont celles de
+« L'encre et la chaleur ». Reste, écran par écran (contenu et mise en
 page) : #896.
 
 ## 5. Coût et ordre proposé

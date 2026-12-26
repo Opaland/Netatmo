@@ -7,7 +7,7 @@ composants (§ 4) et les règles d'accessibilité (§ 5). Les [maquettes](maquet
 cette direction ; leur feuille [`maquettes/ds.css`](maquettes/ds.css) est le prototype des jetons.*
 
 
-**Direction D « Givre et braise » (D139, 26/12/2026).** Elle remplace la direction A et, pour l'interface, les choix des § 2 et § 3.1 à 3.3 ci-dessous : neutres « givre » (`--givre-*`) et encre « nuit » (`--nuit-*`) à la place de sand et d'iris pour les surfaces, le texte, l'accent, le focus et l'état « information » ; Barlow Semi Condensed 600 (`--face-display`, `web/src/fonts/`, SIL OFL 1.1) pour les titres et les chiffres clés ; titres de carte à 20 px, titre de page et verdict à 24 px, chiffre de tuile à 28 px. Les couleurs de données (usages, pièces, années, tarifs, rampe, états) ne changent pas. Détail et raisons : [audit du 26/12/2026](direction-d-givre-et-braise.md). Troisième lot (#885), sur tous les écrans : deux graisses peintes seulement (400 et 600, `b` et `strong` compris), un chevron devant chaque repli, une seule apparence de lien, la rampe séquentielle des cartes de chaleur et du plan en gris bleutés (`--seq-1` à `--seq-5`), et sur téléphone les tuiles deviennent les lignes d'un seul objet, séparées par un trait. `npm run e2e:titres` mesure aussi les graisses, les replis et les liens peints.
+**Sur tous les écrans (#885, 26/12/2026).** Deux graisses peintes seulement (400 et 600, `b` et `strong` compris), un chevron devant chaque repli, une seule apparence de lien, et sur téléphone les tuiles hors Accueil deviennent les lignes d'un seul objet, séparées par un trait. `npm run e2e:titres` mesure les graisses, les replis et les liens peints.
 
 ## 1. Banc d'essai (benchmark)
 
@@ -83,10 +83,19 @@ contrôler au validateur de contraste lors de S-7.18).
 | `--border` | sand 6 `#dad9d6` | sand 6 `#3b3a37` | bordures |
 | `--text` | sand 12 `#21201c` | sand 12 `#eeeeec` | texte principal |
 | `--text-muted` | sand 11 `#63635e` | sand 11 `#b5b3ad` | texte secondaire (≥ 4,5:1 sur cartes) |
-| `--accent` | iris 9 `#5b5bd6` | iris 9 `#5b5bd6` | bouton principal, onglet actif |
-| `--accent-text` | iris 11 `#5753c6` | iris 11 `#b1a9ff` | liens, texte d'accent |
-| `--accent-soft` | iris 3 `#f0f1fe` | iris 3 `#202248` | fond de l'onglet actif, puce sélectionnée |
-| `--focus` | iris 8 + anneau 3 px | iris 8 | contour de focus |
+| `--accent` | encre `#15191c` | encre claire `#eceff0` | bouton principal, onglet et segment actifs (D139 : l'interface est à l'encre) |
+| `--accent-text` | encre `#15191c` | encre claire `#eceff0` | liens (soulignés), texte d'accent |
+| `--accent-soft` | papier 2 `#eef1f2` | papier 4 `#262d31` | fond de l'onglet actif, puce sélectionnée |
+| `--focus` | iris 9 + anneau 3 px | iris 11 | contour de focus : le seul iris de l'interface |
+
+**Direction D « L'encre et la chaleur » (D139, tranchée le 26/12/2026).** L'interface est à l'encre
+sur du papier (`--paper-*`, `--ink-*` : un gris froid qui laisse la chaleur aux données) ; une
+couleur à l'écran est une mesure ou un état. L'iris ne garde que le contour du focus, l'année la
+plus récente et l'état « info ». Titres et chiffres en Bricolage Grotesque (`--font-heading`), texte
+en Atkinson Hyperlegible Next (`--font-body`), embarquées et réduites au français (`web/src/fonts/`,
+54,7 kB, budget 60 kB dans `web/scripts/size-budget.mjs`). L'Accueil est à plat : un contour ne
+reste que sur ce qui se touche. Gardé par `web/src/direction-d.test.ts`. Le paragraphe qui suit
+décrit l'état d'avant, conservé pour l'histoire de la règle « aucune donnée dans l'accent », qui tient toujours.
 
 **Accent iris (bleu-violet)** à la place de l'orange brûlé : l'orange est réservé au chauffage et le
 bleu à l'eau chaude (constat C1 de l'audit) ; l'iris ne se confond avec aucun usage ni état. Il est
