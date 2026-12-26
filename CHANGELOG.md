@@ -38,6 +38,17 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   sur les suites de jours passées du logement à température connue ; l'erreur de la météo annoncée s'y
   ajoute et l'écran le dit. Choix proposés, à confirmer (#799) : horizon de 7 jours, chauffage seul,
   dans le pli de « Cette semaine » (l'Accueil est à 22 px de sa limite de trois écrans).
+- **⚙ Contrat et prix → « Heures creuses » : des plages différentes l'été et l'hiver** (#797, D142).
+  La seconde phase de la réforme des heures creuses place d'autres plages l'été (du 1er avril au
+  31 octobre, dont l'après-midi) que l'hiver (du 1er novembre au 31 mars). Chaque plage saisie peut
+  porter une saison (« Toute l'année », « Été seulement », « Hiver seulement ») ; les plages saisies
+  avec une saison passent avant celles lues dans les relevés, que les radiateurs éteints ne montrent
+  pas l'été, et les relevés restent affichés à côté « pour contrôle ». Chaque jour est compté avec les
+  plages de sa saison : simulateur solaire, eau chaude, recharge d'une voiture, plannings et bande du
+  planning d'une pièce. Sans saison saisie, rien ne change. Choix faits par délégation du propriétaire
+  le 26/12/2026 (dates fixes, saisie à la main), à confirmer. **Vérifié sur la démo et des plages
+  fictives seulement** : les coûts des radiateurs et du chauffe-eau viennent toujours des colonnes
+  heures pleines / heures creuses relevées, que ce changement ne touche pas.
 - **Accueil recomposé** (#884) : « Le chauffage, jour après jour » (sept jours mesurés, puis les jours attendus d'après la météo annoncée, hachurés ; la température dehors écrite sous chaque jour, un seul axe) remplace « Consommation et froid », dont les douze mois restent dans Historique. Une ligne « À gagner par an » donne le plus grand gain connu et mène à « Où sont les économies ? ». Accueil mesuré à 2 464 px pour 2 532.
 - **Direction D sur tous les écrans** (#885, sur le socle « L'encre et la chaleur » de #895) : chaque repli montre son chevron (« Voir les valeurs » se lisait comme un texte), les liens ont une seule apparence, le gras est partout en graisse 600, et sur téléphone les tuiles hors Accueil sont les lignes d'un seul objet au lieu de trois cartes empilées.
 
