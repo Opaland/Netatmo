@@ -2762,6 +2762,10 @@ code.hash {
   margin: var(--space-2) 0;
   color: var(--state-bad);
 }
+/* #890: the same line while it waits (« Déchiffrement… »): not the colour of an error */
+.form-msg[data-wait] {
+  color: var(--text-muted);
+}
 /* Alerts: info, warn, bad, good. */
 .alert {
   display: grid;
