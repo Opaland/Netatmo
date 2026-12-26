@@ -151,8 +151,8 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   écrans d'Outils** (simulations, facture, plannings, explication d'un mois, exports) : une liste
   qui ouvre quelque chose garde son contour, une liste de résultats devient des lignes de la page.
   Puis les sous-écrans
-  d'Historique et d'Usages, Chauffe-eau, Ma journée et Aide. Restent Paramètres, le rapport et le
-  bureau.
+  d'Historique et d'Usages, Chauffe-eau, Ma journée et Aide, puis les neuf écrans de Paramètres et
+  le rapport annuel : tous les écrans du téléphone sont à plat. Reste le bureau.
 - **Clavier : l'anneau de focus d'une ligne de liste se voit en entier.** La liste rognait ce qui
   dépasse de ses coins arrondis, anneau compris : il est maintenant tracé dans la ligne (#919).
 
