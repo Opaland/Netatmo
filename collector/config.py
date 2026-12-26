@@ -58,7 +58,7 @@ class Settings:
             password=os.environ.get("INTUIS_PASSWORD", "").strip(),
             client_id=os.environ.get("INTUIS_CLIENT_ID", "").strip(),
             client_secret=os.environ.get("INTUIS_CLIENT_SECRET", "").strip(),
-            api_base=os.environ.get("INTUIS_API_BASE", DEFAULT_API_BASE).rstrip("/"),
+            api_base=(os.environ.get("INTUIS_API_BASE", "").strip() or DEFAULT_API_BASE).rstrip("/"),
             user_prefix=os.environ.get("INTUIS_USER_PREFIX", "muller"),
             app_identifier=os.environ.get("INTUIS_APP_IDENTIFIER", "app_muller"),
             passphrase=os.environ.get("DATA_PASSPHRASE", "").strip(),

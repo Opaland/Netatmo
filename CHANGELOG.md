@@ -15,6 +15,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   (aucun appel de plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit : elle nourrit
   « Les jours qui viennent » de l'application.
 
+#### Bugs corrigés
+
+- **Un serveur Intuis choisi avec `INTUIS_API_BASE` est le seul contacté** (#649 point 1, D93) : s'il ne
+  répondait pas à la connexion, les identifiants partaient vers le serveur de secours d'Intuis. Le repli
+  ne part plus que depuis le serveur par défaut ; une variable vide vaut le serveur par défaut.
+
 ### Application
 
 #### Nouveautés : fonctionnalités
