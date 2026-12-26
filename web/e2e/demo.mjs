@@ -512,9 +512,10 @@ try {
         const canvas = page.locator('.chart canvas').first();
         const { width, height } = (await canvas.boundingBox()) ?? { width: 0, height: 0 };
         await canvas.hover({ position: { x: width * 0.6, y: height * 0.6 } });
-        // the tooltip goes through the Trusted Types policy; only the Accueil chart is sure to show one there
-        const tip = await page.waitForSelector('.tt', { state: 'attached', timeout: view === 'accueil' ? 5000 : 1000 }).catch(() => null);
-        if (view === 'accueil' && !tip) errors.push(`${name}/${view}: infobulle ECharts absente`);
+        // the tooltip goes through the Trusted Types policy; the chart of the Historique is the one
+        // sure to show one there (#884: the Accueil has no canvas chart any more)
+        const tip = await page.waitForSelector('.tt', { state: 'attached', timeout: view === 'historique' ? 5000 : 1000 }).catch(() => null);
+        if (view === 'historique' && !tip) errors.push(`${name}/${view}: infobulle ECharts absente`);
         await page.mouse.move(0, 0);
         await page.evaluate(() => window.scrollTo(0, 0));
       }
