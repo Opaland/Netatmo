@@ -34,6 +34,7 @@ import {
   writtenGap,
 } from '../home';
 import { lazyCard } from '../lazy';
+import { type StripDay, stripModel, stripSvg, stripTicks } from '../month-strip';
 import { routeKey } from '../router';
 import { projectedCost } from '../synthese';
 import { html } from '../trusted';
@@ -139,24 +140,28 @@ function verdictBlock(r: HomeRange, sc: Scope): string {
   const endTxt = end !== null && END_LABEL[r.period] ? `${END_LABEL[r.period]} ≈ ${fmtMoney(end, m.unit)}` : '';
   const w = verdictWords(m, left, periodPhrase(r), ref, sc.wood);
   const out = leftOut(left);
+  const label = `${scopeTitle(r)}${out ? `, ${out}` : ''} : ${w.spent} ${sc.wood ? WOOD_WORDS : m.unit === '€' ? 'dépensés' : 'consommés'}, ${w.expectedAmount} attendus à cette date${
+    endTxt ? `, environ ${fmtMoney(end!, m.unit)} prévus à la ${END_LABEL[r.period]}` : ''
+  }`;
+  // #749: the gauge starts at a bare « 0 »: « 0 € » read as one more amount of the month
+  const scale = [`attendu au ${dayShort(r.to)} : ${w.expectedAmount}`, ...(endTxt ? [endTxt] : [])];
   const g = gauge({
-    label: `${scopeTitle(r)}${out ? `, ${out}` : ''} : ${w.spent} ${sc.wood ? WOOD_WORDS : m.unit === '€' ? 'dépensés' : 'consommés'}, ${w.expectedAmount} attendus à cette date${
-      endTxt ? `, environ ${fmtMoney(end!, m.unit)} prévus à la ${END_LABEL[r.period]}` : ''
-    }`,
+    label,
     value: m.actual,
     max: max * 1.04,
     expected: m.expected,
     projected: end,
     color: '--series-measure',
-    // #749: the gauge starts at a bare « 0 »: « 0 € » read as one more amount of the month
-    scale: ['0', `attendu au ${dayShort(r.to)} : ${w.expectedAmount}`, ...(endTxt ? [endTxt] : [])],
+    scale: ['0', ...scale],
   });
+  // direction D (D139): on « Mois », the month as one column a day in place of the gauge
+  const body = r.period === 'month' ? monthStrip(r, sc, m.expected, end, label, scale) : g;
   return `<section class="verdict verdict-${m.level}" aria-labelledby="verdict-title">
     <span class="verdict-icon" aria-hidden="true">${mark}</span>
     <div>
       <h2 class="verdict-title" id="verdict-title">${esc(w.headline)}</h2>
       <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${offlineNote(left)}${explainLink(r)}</p>
-      ${g}
+      ${body}
       ${howDetails(
         'Comment c’est calculé',
         `<p class="hint">Attendu = consommation des mêmes dates des années passées (jusqu'à quatre)${
@@ -169,6 +174,32 @@ function verdictBlock(r: HomeRange, sc: Scope): string {
       )}
     </div>
   </section>`;
+}
+
+/**
+ * Direction D (D139), « le mois en bandes »: each day of the month so far, heating under hot water,
+ * on the scope of the verdict (so the columns add up to its amount; the stove's wood, a day record
+ * of that scope when it counts, is heating), the expected average of a day, and the days to come
+ * at the pace of the projection. Read by its label, the one the gauge had.
+ */
+function monthStrip(r: HomeRange, sc: Scope, expected: number, end: number | null, label: string, scale: string[]): string {
+  const water = sc.records.filter((x) => x.cat === 'water_heater');
+  const spent: StripDay[] = [];
+  for (let d = r.from; d <= r.to; d = addDays(d, 1)) {
+    const all = money(sc.records, d, d).value;
+    const w = money(water, d, d).value;
+    spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w), water: w });
+  }
+  const model = stripModel(spent, Number(r.end.slice(8, 10)), expected, end);
+  const some = (k: 'heating' | 'water') => spent.some((x) => x[k] > 0);
+  return `<div class="month-strip-block"><div>${stripSvg(model, esc(label))}${stripTicks(model)}</div>
+  ${legend([
+    ...(some('heating') ? [{ label: CATEGORY.heating, color: '--usage-heating' }] : []),
+    ...(some('water') ? [{ label: CATEGORY.water, color: '--usage-water' }] : []),
+    // #311: the screen holds in three: what the gauge wrote on its scale is said by the legend
+    { label: scale[0], color: '--text', kind: 'line' as const },
+    ...(model.restPerDay !== null ? [{ label: scale[1] ?? 'jours à venir', color: '--text-muted', kind: 'hatch' as const }] : []),
+  ])}</div>`;
 }
 
 // ------------------------------------------------------------------ tiles (#302: each reference named)

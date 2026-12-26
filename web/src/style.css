@@ -3088,7 +3088,7 @@ body:not(.simple-nav) #view[data-page='accueil'] > :is(#budget-zone, #day-note-z
   border-radius: 0;
   background: none;
   box-shadow: none;
-  margin-bottom: var(--space-7);
+  margin-bottom: var(--space-6);
 }
 /* no margin above: the verdict and the tiles start on the same line at 1 280 px (e2e: the grid) */
 body:not(.simple-nav) #view[data-page='accueil'] > .verdict {
@@ -3110,7 +3110,7 @@ body:not(.simple-nav) #view[data-page='accueil'] .verdict-sub {
   color: var(--text);
 }
 body:not(.simple-nav) #view[data-page='accueil'] .home-tiles {
-  margin-bottom: var(--space-7);
+  margin-bottom: var(--space-6);
 }
 body:not(.simple-nav) #view[data-page='accueil'] .home-tiles > .kpi {
   padding: var(--space-3) 0;
@@ -3124,4 +3124,54 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
   margin: var(--space-3) 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
+}
+
+/* direction D (D139), « le mois en bandes » (month-strip.ts): one column a day under the verdict */
+.month-strip-block {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-2);
+}
+.month-strip {
+  display: block;
+  width: 100%;
+  height: 5.5rem;
+}
+.month-strip line {
+  vector-effect: non-scaling-stroke;
+}
+.month-strip-ticks {
+  position: relative;
+  height: 1.25rem;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.month-strip-ticks span {
+  position: absolute;
+  top: var(--space-1);
+  transform: translateX(-50%);
+}
+.month-strip .h {
+  fill: var(--usage-heating);
+}
+.month-strip .w {
+  fill: var(--usage-water);
+}
+.month-strip .k {
+  fill: var(--border-strong);
+}
+.month-strip .r {
+  stroke: var(--border);
+}
+.month-strip .e {
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.month-strip .b {
+  stroke: var(--border-strong);
+}
+.month-strip-block .legend {
+  margin: 0;
 }
