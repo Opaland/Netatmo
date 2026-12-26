@@ -62,6 +62,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Hors ligne, le bandeau ne clignote plus à chaque changement d'écran** (#664). Il était redessiné vide et caché, puis rempli après la lecture du cache : il revient maintenant avec ce qu'il disait, et sa zone d'annonce n'est réécrite que si son texte change.
+- **Volets : le point manquant après « 4 soirs notés »** (#957).
 - **Un seul marqueur pour « ça s'ouvre »** (#926, #932, en partie). Les mois du journal des incidents et « Méthode » (fenêtres ouvertes) prennent le chevron des autres replis au lieu du triangle natif ; le groupe « Pièces chauffées du niveau inférieur » perd le bord natif ; le bouton « Afficher le détail des chambres » n'est plus collé au tableau qui le précède.
 - **Au clavier, l'anneau de focus d'une ligne de liste est entier** (#919). Le cadre de la liste en rognait trois côtés sur quatre (liste de Pièces, « Pour aller plus loin ») : l'anneau est dessiné dans la ligne.
 - **Impression** (#942, #903). Les en-têtes et la première colonne d'un tableau ne gardent plus le gris de l'écran sur le papier blanc ; les clés de légende et les pastilles de couleur s'impriment avec leur couleur ; le mois en bandes n'est plus coupé entre deux feuilles.

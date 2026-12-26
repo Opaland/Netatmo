@@ -13,7 +13,7 @@ import { clearMemo } from './memo';
 import { onceReady, track, viewRendered } from './ready';
 import { type Anchor, anchorNow, holdScroll, keepIfRedrawn, releaseScroll } from './hold-scroll';
 import { framedHtml, isFramed } from './frame';
-import { prefetchForOffline, unavailable, updateNetStatus } from './offline';
+import { netStatusHtml, prefetchForOffline, unavailable, updateNetStatus } from './offline';
 import { PAGES, currentSelection, dataStatus, keptFilterHtml } from './pages';
 import { type Route, allowed, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
 import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockMinutes, lockNotice, markIdleLock } from './session';
@@ -176,7 +176,7 @@ function render() {
   </nav>
   <main>
   ${s.stale ? alertHtml('bad', `Données arrêtées au ${esc(s.date)} (il y a ${s.days} jours) : la collecte est peut-être en panne. <a href="#etat">Voir pourquoi</a>`) : ''}
-  <p class="offline" id="net-status" role="status" hidden></p>
+  ${netStatusHtml()}
   ${
     sub
       ? `<div class="subhead"><a class="back" href="#${parent}" data-back aria-label="Retour">${icon('back')}</a><h1 id="page-title" tabindex="-1">${esc(title)}</h1></div>`
