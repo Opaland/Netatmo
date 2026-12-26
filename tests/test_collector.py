@@ -590,7 +590,10 @@ def test_insights_facts_cost_unusual_days_linky_and_quality(tmp_path):
         {"contract": [{"from": "2020-01-01", "offer": "edf-trv-hphc", "kva": 9}]},
     )
     facts = compute_facts(store, "2025-01")
-    assert facts["cout_energie_estime_eur"] > 0 and facts["cout_energie_estime_eur_annee_precedente"] > 0
+    # #689, D101: 75 % off-peak (the water heater's detail) for the room without detail, the year before
+    # too. 2025: 1 117 kWh × (0,75 × 0,2068 + 0,25 × 0,27) + 31 × (3 × 0,2068 + 1 × 0,27) = 276,25 €;
+    # 2024: 930 kWh × (0,75 × 0,1828 + 0,25 × 0,246) = 184,70 € (9 kVA, the bundled CRE file)
+    assert facts["cout_energie_estime_eur"] == 276 and facts["cout_energie_estime_eur_annee_precedente"] == 185
     assert facts["prix_kwh_heures_creuses_eur"] < facts["prix_kwh_heures_pleines_eur"]
     assert facts["abonnement_eur_par_mois"] > 0
     assert [u["jour"] for u in facts["jours_inhabituels"]] == ["15 janvier"]
