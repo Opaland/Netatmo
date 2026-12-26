@@ -11,6 +11,12 @@ else in calls of their own (`open_meteo_wind`). weather.enc.json:
   "wind_source": "open-meteo"
 A refusal of these variables (HTTP 400) never costs the temperatures: they are asked again alone.
 
+#799: the temperatures announced for the seven days after today come from the same forecast call
+(`forecast_days` 8 instead of 1: no call more, nothing more sent), whoever gives the past ones:
+  "forecast": {"YYYY-MM-DD": [min, max, mean]}, "forecast_made": "YYYY-MM-DD"
+The whole map is replaced each night: a forecast is never kept as a measure, and never enters
+`outdoor` (degree days, signature).
+
 #452: the daily global radiation (`shortwave_radiation_sum`, MJ/m²) comes with them, to tell the
 days with little sun (a south-facing door hides its losses on sunny days): "sun": {"YYYY-MM-DD": MJ/m²}.
 """
@@ -115,6 +121,23 @@ def _store_wind(store: Store, body: dict, today: str) -> int:
     return n
 
 
+FORECAST_DAYS = 7  # #799: the days after today kept from the forecast
+
+
+def _store_forecast(store: Store, body: dict, today: str) -> int:
+    """#799: the days after `today` of a forecast body, replacing the forecast of the night before.
+    Nothing announced (an archive-only answer, a refusal): the old forecast is dropped rather than
+    shown as the days to come."""
+    ahead = dict([r for r in _rows(body) if r[0] > today][:FORECAST_DAYS])
+    if ahead:
+        store.set_top("weather", "forecast", ahead)
+        store.set_top("weather", "forecast_made", today)
+    else:
+        store.drop_top("weather", "forecast")
+        store.drop_top("weather", "forecast_made")
+    return len(ahead)
+
+
 def _rows(body: dict) -> list[tuple[str, list[float]]]:
     d = body.get("daily", {})
     out = []
@@ -153,14 +176,15 @@ def open_meteo(store: Store, lat: float, lon: float, tz: str, first_day: str, ht
         body = _get_with_wind(http, ARCHIVE, {**params, **span})
         rows += _rows(body)
         winds += _store_wind(store, body, today.isoformat())
-    body = _get_with_wind(http, FORECAST, {**params, "past_days": 10, "forecast_days": 1})
+    body = _get_with_wind(http, FORECAST, {**params, "past_days": 10, "forecast_days": 1 + FORECAST_DAYS})
     rows += [r for r in _rows(body) if r[0] <= today.isoformat()]
     winds += _store_wind(store, body, today.isoformat())
+    ahead = _store_forecast(store, body, today.isoformat())
     for day, vals in rows:
         store.put("weather", "outdoor", day, None, vals)
     if rows:
         store.set_top("weather", "source", "open-meteo")
-    log.info("Météo Open-Meteo : %d jours, vent : %d jours", len(rows), winds)
+    log.info("Météo Open-Meteo : %d jours, vent : %d jours, prévision : %d jours", len(rows), winds, ahead)
     return len(rows)
 
 
@@ -185,9 +209,12 @@ def open_meteo_wind(
         span = {"start_date": missing_from.isoformat(), "end_date": today.isoformat()}
         body = _get(http, ARCHIVE, {**params, **span}, spec)
         n += _store_wind(store, body, today.isoformat())
-    body = _get(http, FORECAST, {**params, "past_days": 10, "forecast_days": 1}, spec)
+    # #799: the temperatures of the days to come ride with the wind (the station gives the past ones)
+    ahead_params = {**params, "daily": f"{DAILY},{WIND}", "past_days": 10, "forecast_days": 1 + FORECAST_DAYS}
+    body = _get(http, FORECAST, ahead_params, schema.OPEN_METEO_DAILY)
     n += _store_wind(store, body, today.isoformat())
-    log.info("Vent Open-Meteo : %d jours", n)
+    ahead = _store_forecast(store, body, today.isoformat())
+    log.info("Vent Open-Meteo : %d jours, prévision : %d jours", n, ahead)
     return n
 
 

@@ -21,7 +21,10 @@ data/
                            "coverage": {room: {"YYYY-MM": [real, estimated, missing]}}  (days)}
   2024.hourly.enc.json    {"hourly":  {room: {"YYYY-MM-DDTHH": Wh}}}   (loaded on demand by the app)
   weather.enc.json        {"source": "...", "outdoor": {"YYYY-MM-DD": [min, max, mean]},
-                           "indoor": {"YYYY-MM-DD": mean}}
+                           "indoor": {"YYYY-MM-DD": mean},
+                           "forecast": {"YYYY-MM-DD": [min, max, mean]} (#799: the seven days after
+                           the collection, replaced each night, never a measure),
+                           "forecast_made": "YYYY-MM-DD"}
   linky.enc.json          {"daily": {"YYYY-MM-DD": Wh}, "pmax": {"YYYY-MM-DD": kVA},
                            "pmax_at": {"YYYY-MM-DD": "HH:MM"}, "index": {series: {"YYYY-MM-DD": Wh}},
                            "curve_scan": "YYYY-MM-DD" (last day asked for the load curve),

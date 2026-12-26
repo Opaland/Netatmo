@@ -21,7 +21,7 @@ function reference(records: DayRecord[]) {
 }
 
 /** Heating price (€/kWh): current off-peak / peak prices mixed with the heating's own off-peak share. */
-function heatingPrice(): number | null {
+export function heatingPrice(): number | null {
   const prices = currentHcHp();
   const heating = new Set(activeRooms().filter((r) => r.category === 'heating').map((r) => r.id));
   const shares = offPeakShares(new Map([...ds!.tariffs].filter(([room]) => heating.has(displayId(ds!, room)))), offCol());

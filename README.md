@@ -13,6 +13,8 @@ Ce que l'application mobile ne fait pas, et que celle-ci fait :
   **projection** de fin d'année ;
 - le **coût réel** au tarif EDF en vigueur chaque jour, selon **votre contrat période par période**
   (offre, puissance souscrite), et un **comparateur Base / heures creuses / Tempo** ;
+- une **prévision des sept jours qui viennent** : le chauffage attendu en kWh et en euros, avec sa
+  fourchette, d'après la température annoncée et la signature du logement (Accueil, « Cette semaine ») ;
 - **où sont les économies** : les gains déjà calculés (offre la moins chère, puissance souscrite trop
   haute, 1 °C de moins) classés par euros par an, dans l'onglet Outils ;
 - la **puissance maximale appelée** (Linky) face à la puissance souscrite ;
@@ -816,7 +818,8 @@ web/                application PWA (Vite + TypeScript + ECharts)
 docs/               notes sur l'API, étude de l'existant, feuille de route, règles du projet (PROJET.md)
   etudes/           études « faut-il le faire ? » (volets Wiser, plateforme domotique, Home Assistant
                     et Zigbee, module intérieur de la station, audit de tous les appareils et achats, origine dédiée,
-                    découpage des deux plus gros fichiers, plan domotique 2027-2030 à 1 500 €)
+                    découpage des deux plus gros fichiers, plan domotique 2027-2030 à 1 500 €,
+                    virage de l'archive au conseiller)
   design/           inventaire de l'interface (couleurs, typographie, composants), base du design system
   revues-agents/    consignes des revues de code, design et promesses par agents (à chaque version)
   bmad/             cadrage BMAD : brief, revue des 72 personas, PRD, architecture, epics, QA

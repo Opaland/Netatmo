@@ -88,6 +88,7 @@ WARMER = ("r-ch1", date(2025, 12, 20), date(2026, 1, 31), 1.0)
 # (power cuts) and two evenings without Internet (no restart); sources failed some nights.
 CUT_HOURS = ((80, (1, 2)), (26, (13,)), (47, (8,)), (9, (19, 20, 21)))  # (days before today, hours)
 SUN_SEED = 4520
+FORECAST_SEED = 799  # #799: the forecast of the days to come, its own stream
 WIND_SEED = 222  # S-3.12: wind and rain stream of the demo (one where the rain shows no chance effect)
 FAILED_NIGHTS = ((12, ["linky"]), (33, ["netatmo"]))
 
@@ -1123,6 +1124,18 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
     _station_attic(store, today)
     store.set_top("weather", "source", "open-meteo")
     store.set_top("weather", "wind_source", "open-meteo")
+    # #799: the days to come, as the collection of `today` keeps them (weather.py): tomorrow and the six
+    # days after; today itself is in `outdoor` on a real account, the first forecast day here. A cold
+    # week is announced (3 °C under the season), so that the card has something to say. Own stream.
+    rnd_ahead = random.Random(FORECAST_SEED)
+    ahead = {}
+    for k in range(7):
+        day = today + timedelta(days=k)
+        tmean = 11.5 - 8.5 * math.cos((day.timetuple().tm_yday - 20) / 365 * 2 * math.pi) - 3 + rnd_ahead.gauss(0, 1.5)
+        # + 0.0: never « -0.0 »
+        ahead[day.isoformat()] = [round(tmean - 3.5, 1) + 0.0, round(tmean + 4, 1), round(tmean, 1)]
+    store.set_top("weather", "forecast", ahead)
+    store.set_top("weather", "forecast_made", today.isoformat())
     store.set_top(
         "station",
         "modules",

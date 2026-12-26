@@ -12,6 +12,14 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les
   autres usages, dont le coût est mesuré mais pas le gain, sont listés à part. Aucune règle de calcul
   nouvelle : chaque montant vient de la fonction de son écran, lié depuis sa ligne.
+- **Accueil → « Cette semaine » → « Les jours qui viennent »** (#799) : le chauffage attendu des sept
+  jours suivants, en kWh et en euros au prix actuel, avec sa fourchette à 95 %, d'après la signature du
+  logement et la température annoncée ; comparé aux sept jours écoulés quand ils sont tous relevés.
+  La collecte garde la prévision d'Open-Meteo **dans l'appel qu'elle faisait déjà** (aucun appel de
+  plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit. La fourchette est mesurée
+  sur les suites de jours passées du logement à température connue ; l'erreur de la météo annoncée s'y
+  ajoute et l'écran le dit. Choix proposés, à confirmer (#799) : horizon de 7 jours, chauffage seul,
+  dans le pli de « Cette semaine » (l'Accueil est à 22 px de sa limite de trois écrans).
 
 ## v3.1 — décembre 2026 : prises Meross
 

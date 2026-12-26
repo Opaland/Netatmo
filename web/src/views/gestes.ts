@@ -103,7 +103,7 @@ export function gestesLine(): string {
 
 const gesteHtml = (g: Geste, i: number) => `<li class="card geste" id="geste-${g.id}">
     <h2>${i + 1}. ${esc(g.title)}</h2>
-    <p class="geste-eur"><b class="num">≈ ${esc(fmtEur(g.eur))}</b> par an</p>
+    <p class="geste-eur"><b class="num">≈\u00a0${esc(fmtEur(g.eur))}</b> par an</p>
     <p>${esc(g.detail)}</p>
     <p class="hint muted">${esc(g.caution)}</p>
     <p><a class="link" href="${esc(g.href)}">${esc(g.link)}</a></p>
