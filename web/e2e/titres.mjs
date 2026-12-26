@@ -36,6 +36,16 @@ try {
     await goto(page, route);
     await frames(page);
     await ready(page);
+    // direction D (D139): on a flat screen a list of rows stays inside the column (in a card it
+    // ran to the card's edges, which are the screen's edges once the card is gone)
+    const out = await page.evaluate(() => {
+      const view = document.getElementById('view').getBoundingClientRect();
+      return [...document.querySelectorAll('#view .list')]
+        .filter((l) => l.querySelector('a.row') && l.getClientRects().length)
+        .map((l) => Math.round(Math.max(view.left - l.getBoundingClientRect().left, l.getBoundingClientRect().right - view.right)))
+        .filter((px) => px > 0);
+    });
+    if (out.length) failures.push(`${screen} : une liste de lignes touchables sort de la colonne (${out.join(', ')} px)`);
     const found = await page.evaluate(() => {
       const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const token = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) * root;
@@ -137,7 +147,8 @@ try {
         const w = document.querySelector(q);
         const cells = [...w.querySelectorAll('tbody td[data-th]')];
         return {
-          over: w.scrollWidth - w.clientWidth,
+          over: Math.round(w.querySelector('table').getBoundingClientRect().right - document.documentElement.clientWidth),
+          focusable: (w.focus({ preventScroll: true }), document.activeElement === w),
           row: getComputedStyle(w.querySelector('tbody tr')).display,
           unnamed: cells.filter((c) => getComputedStyle(c, '::before').content.replace(/^"|"$/g, '').replaceAll('\\"', '"') !== c.dataset.th).length,
           cells: cells.length,
@@ -150,7 +161,10 @@ try {
         if (t.over > 1) failures.push(`${where} : le tableau défile de côté (${t.over} px, #914)`);
         if (t.row !== 'block') failures.push(`${where} : les lignes ne sont pas des fiches (display ${t.row}, #914)`);
         if (t.unnamed) failures.push(`${where} : ${t.unnamed} valeur(s) sans l'intitulé de leur colonne (#914)`);
-      } else if (t.row !== 'table-row' || t.head < 10) failures.push(`${where} : le tableau n'est plus un tableau (display ${t.row}, en-tête de ${t.head} px, #914)`);
+        // nothing scrolls any more: a block of 1 600 px is not a stop of the Tab key (WebKit put its focus under the tab bar)
+        if (t.focusable) failures.push(`${where} : le tableau en fiches reçoit encore le focus (#914)`);
+      } else if (!t.focusable) failures.push(`${where} : le tableau qui défile ne reçoit plus le focus (clavier, #594)`);
+      else if (t.row !== 'table-row' || t.head < 10) failures.push(`${where} : le tableau n'est plus un tableau (display ${t.row}, en-tête de ${t.head} px, #914)`);
     }
   }
   if (!stacked) failures.push('aucune cellule de tableau en fiches mesurée : le test ne mesure rien (#914)');
