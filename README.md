@@ -505,6 +505,15 @@ chiffrées sur l'appareil et disent combien de soirs la détection a vus juste. 
 réparti sur ces soirs plutôt que sur les degrés-jours (les jours où la détection ne peut pas juger gardent les degrés-jours).
 Rien de tout cela n'entre dans le journal public.
 
+**Vitesse de refroidissement des pièces.** *Historique → Le logement face au froid* classe les pièces
+de celle qui perd sa chaleur le plus vite à celle qui la perd le moins vite : les degrés perdus par
+heure, radiateur arrêté, ramenés à 10 °C d'écart avec dehors (`web/src/cooling.ts`). L'appli lit les
+relevés à la demi-heure des douze derniers mois, les nuits où le radiateur ne consomme rien au moins
+quatre heures ; elle écarte les fenêtres ouvertes, les soirs de poêle et les nuits trop douces, prend
+la médiane des nuits et dit « pas assez de nuits » sous dix nuits. C'est un classement des pièces
+entre elles, pas un diagnostic : la chaleur des pièces voisines, une pièce non chauffée à côté et le
+soleil de l'après-midi le déplacent, et « Comment c'est calculé » l'écrit. Seuils réglés sur la démo.
+
 **Radiateur arrêté ou retiré.** Une pièce chauffée autrement dont les radiateurs sont coupés ou
 démontés se déclare dans ⚙ Paramètres → Mon logement → *Radiateurs arrêtés volontairement*, avec une
 date et un motif (poêle, radiateurs retirés, autre chauffage, pièce inoccupée, autre). À partir de cette

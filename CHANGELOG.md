@@ -37,6 +37,20 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Historique → Le logement face au froid → « Vitesse de refroidissement des pièces »** (#804) : ce
+  que chaque pièce perd par heure quand son radiateur s'arrête, ramené à 10 °C d'écart avec dehors
+  (« la chambre perd 0,46 °C par heure, 2,7 fois plus vite que le salon »), les pièces classées de
+  celle qui perd le plus vite à celle qui perd le moins vite, chacune liée à sa fiche ; la constante
+  de temps dans un pli. Mesuré sur les relevés à la demi-heure des douze derniers mois : les nuits
+  (21 h → 7 h) où le radiateur ne consomme rien au moins quatre heures, la première heure écartée ;
+  fenêtres ouvertes, poêle, nuits trop douces et trous écartés, changement d'heure compté en heures
+  réelles ; médiane des nuits, fourchette de la moitié des nuits, « pas assez de nuits » sous dix
+  nuits plutôt qu'un chiffre fragile. « Comment c'est calculé » écrit ce que le chiffre ne sait pas :
+  chaleur des pièces voisines, pièce non chauffée à côté, soleil, sonde du radiateur, température de
+  dehors du jour et non de l'heure. La carte et ses relevés se chargent à la demande. Choix faits par
+  délégation, à confirmer (D154 à D156). **Vérifié sur la démo seulement**, dont les pièces
+  refroidissent désormais à des vitesses fictives connues (`COOLING_TAU`, `collector/demo.py`) ; les
+  seuils restent à confronter aux vraies données.
 - **Outils → « Où sont les économies ? »** : les gains que l'appli calculait déjà sur trois écrans
   séparés (comparaison des offres sur les 12 derniers mois, puissance souscrite face au pic le plus haut,
   1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les
