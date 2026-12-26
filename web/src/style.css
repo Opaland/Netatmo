@@ -3356,3 +3356,32 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
 .month-strip-block .legend {
   margin: 0;
 }
+
+/* direction D (D140), « À faire »: what calls for an action, as rows to touch */
+.todo {
+  margin-bottom: var(--space-5);
+}
+.todo > h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-lg);
+}
+.todo > .list {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+.todo[hidden] {
+  display: none;
+}
+.todo .row > .ico {
+  align-self: start;
+  margin-top: 0.15em;
+}
+.todo .ico-bad {
+  color: var(--state-bad);
+}
+.todo .ico-warn {
+  color: var(--state-warn);
+}
+.todo .ico-info {
+  color: var(--state-info);
+}

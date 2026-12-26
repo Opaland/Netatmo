@@ -120,7 +120,10 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   touche. Les couleurs de données et d'état ne changent pas. Puis **le mois en bandes** : sur « Mois », le verdict
   montre une colonne par jour (chauffage sous eau chaude), l'attendu moyen d'un jour en tirets et les
   jours à venir en hachures, à la place de la jauge ; les colonnes s'additionnent au montant du
-  verdict. Restent « À faire cette semaine » et les autres écrans.
+  verdict. Puis **« À faire »** (D140, #906) : une liste de lignes touchables, la plus urgente
+  d'abord (froid prolongé, radiateur hors ligne, jeton à renouveler, nouveau tarif), à la place des
+  alertes empilées ; l'alerte complète du nouveau tarif est sur l'écran des offres. Restent les autres
+  écrans.
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

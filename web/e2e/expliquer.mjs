@@ -102,7 +102,7 @@ try {
     // the room out of reach is said in the verdict that leaves it out, with what to do (#346,
     // #311), in the very phrase that says the scope of its figures (#383)
     const warn = (await page.locator('.verdict .verdict-warn').allInnerTexts()).join(' ');
-    check(/^hors Chambre enfant, hors ligne depuis le 5 nov\. \(que faire \?\)$/.test(warn.trim()), `${name} : « hors ligne » absent du verdict (« ${warn} »)`);
+    check(/^hors Chambre enfant, hors ligne depuis le 5 nov\.$/.test(warn.trim()), `${name} : « hors ligne » absent du verdict (« ${warn} »)`);
     // #733: its mark is the warning icon of the sprite, before the words
     check((await page.locator('.verdict .verdict-warn > svg.icon:first-child use[href="#i-warning"]').count()) === 1, `${name} : la pièce hors ligne du verdict sans son icône d'alerte`);
     check(!/Cuisine/.test(warn), `${name} : la Cuisine, arrêtée volontairement, signalée hors ligne (« ${warn} »)`);
@@ -113,7 +113,7 @@ try {
       const said = (await page.locator('.verdict .verdict-sub').first().innerText()).replace(/\s+/g, ' ');
       // #433: the demo's stove: the verdict counts the heating electricity + wood, and says so
       const h = title === "Comme d'habitude" ? ['', '0', 'plus'] : /^([\d\s  ]+)\s€ de (moins|plus) que d'habitude$/.exec(title);
-      const s = /^([\d\s  ]+)\s€ d’électricité \+ bois \(([\d\s  ]+)\skWh\)\s+hors Chambre enfant, hors ligne depuis le 5 nov\. \(que faire \?\), en novembre \(au 8\), pour ([\d\s  ]+)\s€ attendus .*?\(([−+]?[\d\s  ]+)\s%\)/.exec(said);
+      const s = /^([\d\s  ]+)\s€ d’électricité \+ bois \(([\d\s  ]+)\skWh\)\s+hors Chambre enfant, hors ligne depuis le 5 nov\., en novembre \(au 8\), pour ([\d\s  ]+)\s€ attendus .*?\(([−+]?[\d\s  ]+)\s%\)/.exec(said);
       check(h && s, `${name} : verdict illisible (« ${title} » / « ${said.slice(0, 200)} »)`);
       if (h && s) {
         const gap = num(h[1]) * (h[2] === 'moins' ? -1 : 1);
@@ -124,7 +124,7 @@ try {
         check(pct >= lo && pct <= hi, `${name} : ${pct} % pour ${spent} € sur ${expected} € (#383)`);
       }
     }
-    check((await page.locator('.verdict .verdict-warn a[href="#piece-r-ch2"]').count()) === 1, `${name} : « que faire ? » ne mène pas à la Chambre enfant`);
+    check((await page.locator('#todo a.row[href="#piece-r-ch2"]').count()) === 1, `${name} : « À faire » ne mène pas à la Chambre enfant`);
     const link = page.locator('.verdict a.verdict-link[href^="#outils-expliquer-"]');
     check((await link.count()) === 1, `${name} : lien « Pourquoi ? » absent sous le verdict`);
     const sub = await page.locator('.verdict').innerText();
