@@ -1,11 +1,12 @@
 // #638: « à climat égal » — the change of heating per degree day between two periods — is one
 // rule (perDjuChange, ratioChange in aggregate.ts, beside pctChange), not six hand-written ratios with five guards
 // (AGENTS.md §5). And the window around a marker is one rule too (markerWindow, works.ts).
-import { type DayRecord, MIN_DJU_SPAN, perDjuChange, ratioChange } from './aggregate';
+import { type DayRecord, MIN_DJU_SPAN, addDays, onWeather, perDjuChange, ratioChange } from './aggregate';
 import vector from './__fixtures__/climat-egal.json';
 import { unmeasuredReasons } from './room-offline';
 import { describe, expect, it } from 'vitest';
 import { markerWindow } from './works';
+import { type Weather, atColdOf, climateMonthly, verdict } from './analysis';
 
 const fsName = 'node:fs';
 const { readFileSync, readdirSync } = (await import(/* @vite-ignore */ fsName)) as {
@@ -23,6 +24,71 @@ function sources(): [string, string][] {
   return out;
 }
 
+describe('onWeather, la règle du collecteur (#841)', () => {
+  it.each(vector.heat_on_weather)('$name', (c) => {
+    const records = Object.entries(c.kwh as Record<string, number>).map(([day, kwh]) => ({ day, kwh }));
+    const kept = onWeather(records, new Set(c.weather_days)).filter((r) => r.day >= c.from && r.day <= c.to);
+    expect(kept.reduce((s, r) => s + r.kwh, 0)).toBe(c.expected);
+  });
+
+  // Revue du 25/12: same weather and same heating every day, some days without a temperature
+  const room = (from: string, to: string): DayRecord[] => {
+    const out: DayRecord[] = [];
+    for (let d = from; d <= to; d = addDays(d, 1)) out.push({ day: d, room: 'a', cat: 'heating', kwh: 10 });
+    return out;
+  };
+  const records = [...room('2024-01-01', '2024-01-31'), ...room('2025-01-01', '2025-01-31')];
+  const weather = (without: string[] = []): Weather => {
+    const w: Weather = new Map();
+    for (const r of records) if (!without.includes(r.day)) w.set(r.day, [0, 10, 5]);
+    return w;
+  };
+  const nine = (year: string) => Array.from({ length: 9 }, (_, i) => `${year}-01-${String(i + 10)}`);
+
+  it.each([
+    ['avant', nine('2024')],
+    ['pendant', nine('2025')],
+  ])('verdict : 9 jours sans température %s ne changent rien', (_n, without) => {
+    const v = verdict(records, '2025-01-01', '2025-01-31', weather(without), '2024-01-01')!;
+    expect(v.climate).toBe(true);
+    expect(v.pct).toBeCloseTo(0, 9);
+    expect(v.expected).toBeCloseTo(310, 9);
+  });
+
+  it.each([
+    ['avant', nine('2024')],
+    ['pendant', nine('2025')],
+  ])('hiver contre hiver : 9 jours sans température %s ne changent rien', (_n, without) => {
+    const got = atColdOf(records, weather(without), ['2025-01-01', '2025-01-31'], ['2024-01-01', '2024-01-31']);
+    expect(got).toBeCloseTo(310, 9);
+  });
+
+  it('mois par mois : des jours sans température ne gonflent pas le mois corrigé', () => {
+    const full = climateMonthly(records, weather(), '2025-01-31');
+    const holes = climateMonthly(records, weather(nine('2024')), '2025-01-31');
+    expect(holes.get(2024)![0]).toBeCloseTo(full.get(2024)![0]!, 9);
+  });
+
+  it('mois par mois : le mois en cours ne compte pas les degrés-jours au-delà du dernier relevé', () => {
+    // the collection writes the weather up to today, the readings stop the day before (or earlier
+    // when the heating API is down): same cold and same heating every day, so the corrected month
+    // is the measured one, whatever the days of weather ahead of the readings
+    const rec: DayRecord[] = [...room('2024-12-01', '2024-12-31'), ...room('2025-12-01', '2025-12-03')];
+    const w: Weather = new Map();
+    for (let d = '2024-12-01'; d <= '2024-12-31'; d = addDays(d, 1)) w.set(d, [0, 10, 5]);
+    for (let d = '2025-12-01'; d <= '2025-12-03'; d = addDays(d, 1)) w.set(d, [0, 10, 5]);
+    expect(climateMonthly(rec, w, '2025-12-03').get(2025)![11]).toBeCloseTo(30, 9);
+    for (let d = '2025-12-04'; d <= '2025-12-06'; d = addDays(d, 1)) w.set(d, [0, 10, 5]);
+    expect(climateMonthly(rec, w, '2025-12-03').get(2025)![11]).toBeCloseTo(30, 9);
+  });
+
+  it('chaque écran qui divise par des degrés-jours passe par onWeather ou compare jour à jour', () => {
+    const calls = sources().filter(([f, text]) => f !== 'aggregate.ts' && /perDjuChange\(/.test(text));
+    // week.ts refuses a span with a missing day, goal.ts adds the days in pairs that have both
+    expect(calls.filter(([, text]) => !text.includes('onWeather(')).map(([f]) => f).sort()).toEqual(['goal.ts', 'week.ts']);
+  });
+});
+
 describe('à climat égal et écart en % : une seule règle (#638, #677)', () => {
   it('aucun rapport « a / b − 1 » écrit à la main (ratioChange, perDjuChange)', () => {
     // `(x / y - 1) * 100`, whatever x and y are (a ratio of ratios included)
@@ -31,6 +97,30 @@ describe('à climat égal et écart en % : une seule règle (#638, #677)', () =>
       .filter(([, text]) => handWritten.test(text))
       .map(([f]) => f);
     expect(found).toEqual([]);
+  });
+
+  // Revue du 25/12: a heating per degree day written by hand escaped the two guards above. Every
+  // division by a degree-day total is listed here, each one keeping the days with a temperature
+  // only (aggregate.ts, dju.ts yearCold, works.ts `side` skips the others). A guard of names: a
+  // total called otherwise escapes it.
+  const byDju = /[^\s()]+\)* \/ (?:\w+[.!]+)*(?:dju|\w*Dju|deg|\w*Deg|dj|da|db)\b(?!\.length)/g;
+  it.skipIf(sources().some(([, text]) => text.includes('stryMutAct_')))('aucune division par des degrés-jours écrite à la main ailleurs', () => {
+    const found = sources().flatMap(([f, text]) =>
+      text
+        .split('\n')
+        .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+        .flatMap((l) => (l.replace(/\s\/\/ .*$/, '').match(byDju) ?? []).map((m) => `${f}: ${m}`)),
+    );
+    expect(found.sort()).toEqual([
+      'aggregate.ts: before / beforeDju',
+      'aggregate.ts: now / nowDju',
+      'aggregate.ts: weather)) / dju', // kwhPerDju
+      'analysis.ts: nm) / dj', // climateMonthly: hw, the days with a temperature
+      'dju.ts: heat / s.dju',
+      'lower.ts: kwh / deg', // lowerDays keeps the days with a temperature only
+      'lower.ts: nKwh / nDeg',
+      'works.ts: 1000) / deg',
+    ].sort());
   });
 
   // #677: the other way to write a change in %, `((a - b) / b) * 100`, is pctChange's own rule:

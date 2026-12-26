@@ -46,7 +46,7 @@ describe('cache des archives apt de WebKit (#671)', () => {
       const at = order.map((s) => body.indexOf(s));
       expect(at.every((i) => i >= 0), `${name} : ${order.filter((_, k) => at[k] < 0)}`).toBe(true);
       expect([...at].sort((a, b) => a - b), name).toEqual(at);
-      const caches = [...body.matchAll(/^ {6}- uses: actions\/cache\/\w+@\S+\n((?: {8,}.*\n)*)/gm)].map((m) => m[1]);
+      const caches = [...body.matchAll(/^ {6}- uses: actions\/cache\/\w+@.*\n((?: {8,}.*\n)*)/gm)].map((m) => m[1]);
       const folders = caches.map((c) => /^ {10}path: (\S+)\s*$/m.exec(c)?.[1]);
       expect(folders, name).toEqual(['~/apt-archives', '~/apt-archives']);
       expect(DIR.endsWith('/apt-archives'), DIR).toBe(true);

@@ -865,11 +865,12 @@ def cmd_export(s: Settings, args: argparse.Namespace) -> None:
 
 
 def cmd_restore_backup(s: Settings, args: argparse.Namespace) -> None:
-    from .backup import BackupError, read_bundle, restore
+    from .backup import BackupError, leftovers, read_bundle, restore, set_aside_dir
 
     s.require("passphrase")
     try:
         created = read_bundle(Path(args.file)).get("created", "?")
+        kept, stale = leftovers(Path(args.file), s.data_dir)  # before the restore moves them
         names = restore(Path(args.file), s.data_dir, s.passphrase, dry_run=args.dry_run)
     except BackupError as err:
         raise SystemExit(f"Restauration refusée : {err}") from err
@@ -877,6 +878,12 @@ def cmd_restore_backup(s: Settings, args: argparse.Namespace) -> None:
     print(f"Sauvegarde du {created} : {len(names)} fichiers vérifiés avec DATA_PASSPHRASE, {verb} dans {s.data_dir}/")
     for name in names:
         print(f"  {name}")
+    if kept:
+        print(f"Absents de la sauvegarde, laissés dans {s.data_dir}/ : {', '.join(kept)}")
+    if stale:
+        aside = set_aside_dir(s.data_dir)
+        moved = "seraient déplacés" if args.dry_run else "déplacés"
+        print(f"Absents de la sauvegarde et illisibles avec sa clé, {moved} dans {aside}/ : {', '.join(stale)}")
     if not args.dry_run:
         print("Contrôle : python -m collector verify (mêmes totaux que dans l'appli).")
 

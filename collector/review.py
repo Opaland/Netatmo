@@ -39,7 +39,7 @@ from .insights import (
     restore_names,
 )
 from .storage import Store
-from .weather import degree_days
+from .weather import degree_days, heat_on_weather
 
 log = logging.getLogger(__name__)
 
@@ -280,11 +280,14 @@ def review_facts(store: Store, key: str) -> dict | None:
             return sum(degree_days(w[0], w[1]) for d, w in weather.items() if a <= d <= b and w)
 
         d_now, d_prev = dju(first, last), dju(pfirst, plast)
-        change = per_dju_change(h_now, d_now, h_prev, d_prev)
+        heating = [r for r in both if rooms[r]["category"] == "heating"]
+        w_now = heat_on_weather(daily, heating, weather, first, last)
+        w_prev = heat_on_weather(daily, heating, weather, pfirst, plast)
+        change = per_dju_change(w_now, d_now, w_prev, d_prev)
         if change is not None:
             cmp["dju"], cmp["dju_periode_precedente"] = round(d_now), round(d_prev)
-            cmp["chauffage_kwh_par_dju"] = round(h_now / d_now, 2)
-            cmp["chauffage_kwh_par_dju_periode_precedente"] = round(h_prev / d_prev, 2)
+            cmp["chauffage_kwh_par_dju"] = round(w_now / d_now, 2)
+            cmp["chauffage_kwh_par_dju_periode_precedente"] = round(w_prev / d_prev, 2)
             cmp["evolution_a_climat_egal_pct"] = round(change)
         if left_out:
             cmp["pieces_hors_comparaison"] = sorted(room_alias[r] for r in left_out if r in room_alias)

@@ -2,7 +2,7 @@
 // what was sent (pseudonyms only, S-5.7), model / tokens / cost folded under « Détails » and a useful
 // vote (S-5.8). #753: the rooms and schedules the text cites are links built by the app.
 import { activeRooms, ds } from '../app';
-import { type Vote, loadVotes, pseudonymLegend, saveVote, usageLine, votable } from '../insight';
+import { type Vote, loadVotes, pseudonymLegend, saveVote, usageLine, sentFacts, votable } from '../insight';
 import { insightTargets, linkSplitter } from '../insight-links';
 import { type LinkSplit, renderMarkdown } from '../markdown';
 import { esc, longDate } from '../ui';
@@ -55,7 +55,7 @@ export function mountInsight(el: HTMLElement | null, summary = false) {
     ${
       ins.facts
         ? `<details class="table-details"><summary>Voir exactement ce qui a été envoyé à l'IA</summary>
-      <pre class="facts-json">${esc(JSON.stringify(ins.facts, null, 2))}</pre>
+      ${sentFacts(ins.facts)}
       ${
         legend.length
           ? `<p class="hint muted">Les pièces, capteurs et prises sont envoyés sous un pseudonyme. Correspondance, gardée dans vos données chiffrées et jamais envoyée :</p>

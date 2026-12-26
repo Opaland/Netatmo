@@ -1,5 +1,5 @@
 // Printable annual report ("Rapport annuel").
-import { type Category, type DayRecord, MONTHS_SHORT, monthlyByYear, pctChange, perDjuChange } from '../aggregate';
+import { type Category, type DayRecord, MONTHS_SHORT, monthlyByYear, onWeather, pctChange, perDjuChange } from '../aggregate';
 import { djuBetween, fitSeason, roomDeltas, signaturePoints } from '../analysis';
 import { djuMethodText } from '../dju';
 import { ds, setState, state } from '../app';
@@ -71,7 +71,7 @@ export function renderReport(view: HTMLElement) {
   const wPrev = ds!.weather && win ? djuBetween(ds!.weather, win.prevFrom, win.prevTo) : null;
   // #638: « à climat égal » by the one rule of Année par année and the anonymised report (null:
   // too mild a span, or no heating the year before: the line is left out, never « +∞ % »)
-  const climate = w && wPrev ? perDjuChange(sum(cmp, 'heating'), w.dju, sum(prev, 'heating'), wPrev.dju) : null;
+  const climate = w && wPrev ? perDjuChange(sum(onWeather(cmp, ds!.weather!), 'heating'), w.dju, sum(onWeather(prev, ds!.weather!), 'heating'), wPrev.dju) : null;
   const deltas = roomDeltas(all, cmpFrom, cmpTo);
   const ranked = roomDeltas(all, from, end);
   const roomsSorted = activeRooms()

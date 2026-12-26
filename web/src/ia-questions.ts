@@ -7,7 +7,7 @@
 // string through esc. Pure, tested in ia-questions.test.ts; mounted on demand by views/ia-questions.ts.
 import type { IaQuestions } from './data';
 import { AI_TAG } from './daynote';
-import { pseudonymLegend, usageLine } from './insight';
+import { pseudonymLegend, usageLine, sentFacts } from './insight';
 import { renderMarkdown } from './markdown';
 import { escapeHtml as esc } from './charts';
 
@@ -41,7 +41,7 @@ export function iaQuestionsHtml(doc: IaQuestions, open: string | null): string {
       doc.facts
         ? `<details class="table-details"><summary>Voir exactement ce qui a été envoyé à l'IA</summary>
       <p class="hint muted">Les énergies y sont en kWh, les températures en °C (moyenne mesurée et consigne).</p>
-      <pre class="facts-json">${esc(JSON.stringify(doc.facts, null, 2))}</pre>
+      ${sentFacts(doc.facts)}
       ${
         legend.length
           ? `<p class="hint muted">Les pièces et les prises sont envoyées sous un pseudonyme. Correspondance, gardée dans vos données chiffrées et jamais envoyée :</p>

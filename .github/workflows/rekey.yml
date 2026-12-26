@@ -45,7 +45,7 @@ jobs:
       group: volets
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
@@ -53,7 +53,7 @@ jobs:
         env:
           DATA_BRANCH: ${{ vars.DATA_BRANCH }}
         run: scripts/donnees.sh ouvrir "$RUNNER_TEMP/donnees"
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       # S-1.16 #265: locked versions with hashes, and no secret in this step's environment
@@ -68,7 +68,7 @@ jobs:
           set -- --sauvegarde "$RUNNER_TEMP/avant-rekey"
           if [ "$DERIVATION" = "argon2id" ]; then set -- "$@" --kdf argon2id; fi
           python -m collector rekey "$@"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: avant-rekey
           path: ${{ runner.temp }}/avant-rekey

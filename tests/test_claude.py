@@ -27,7 +27,9 @@ from claude_factice import FauxClaude, erreur, refus, reponse, tronquee
 
 import collector
 from collector import claude, redact
+from collector import claude_budget as cb
 from collector.budget import DEFAULT_CAPS, METER, CallCapReached
+from collector.claude_budget import LEDGER
 from collector.insights import ANALYSE, BEDROOMS_ALIAS, compute_facts, generate, nightly
 from collector.model import HEATING
 from collector.storage import Store
@@ -335,13 +337,27 @@ def test_the_per_run_cap_stops_the_call_and_the_rewrite(tmp_path):
     store = january(tmp_path)
     METER.reset({claude.SOURCE: 1})
     client = FauxClaude([reponse("### Bien\n999 kWh.")])
-    with pytest.raises(CallCapReached):  # the rewrite would be the second call
-        generate(store, today=date(2024, 2, 10), client=client)
+    # the rewrite would be the second call: not made, and the paid first text is kept, unverified (#841)
+    assert generate(store, today=date(2024, 2, 10), client=client)
     assert len(client.created) == 1 and claude.SOURCE in METER.capped
+    doc = store.doc("insights")
+    assert "999 kWh" in doc["markdown"] and doc["verified"] is False and doc["usage"]["requests"] == 1
     METER.reset({claude.SOURCE: 0})
-    with pytest.raises(CallCapReached):
-        generate(store, today=date(2024, 2, 10), client=client)
+    with pytest.raises(CallCapReached):  # the FIRST request of a function still raises
+        generate(store, today=date(2024, 2, 10), force=True, client=client)
     assert len(client.created) == 1
+
+
+def test_a_budget_cap_on_the_rewrite_keeps_the_paid_text(tmp_path, monkeypatch):
+    """#841: the day's cap reached by the first request: the rewrite is not made, the text is stored
+    unverified, and the alert still knows the AI was held."""
+    monkeypatch.setenv(cb.ENV_DAY, "1")
+    LEDGER.open(None)
+    store = january(tmp_path)
+    client = FauxClaude([reponse("### Bien\n999 kWh.")])
+    assert generate(store, today=date(2024, 2, 10), client=client)
+    assert len(client.created) == 1 and store.doc("insights")["verified"] is False
+    assert "plafond-jour" in LEDGER.blocks()
 
 
 def test_an_undeclared_function_cannot_call(tmp_path):

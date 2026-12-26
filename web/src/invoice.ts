@@ -66,7 +66,7 @@ export interface InvoiceData {
 }
 
 export interface GapLine {
-  kind: 'kwh' | 'missing' | 'subscription' | 'residual' | 'scope';
+  kind: 'kwh' | 'missing' | 'unpriced' | 'subscription' | 'residual' | 'scope';
   eur: number | null; // part of the gap it explains (null: information only)
   text: string;
 }
@@ -110,10 +110,13 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
   let linkyDays = 0;
   let energy = 0;
   let priced = 0; // kWh with a known price
+  let unpricedDays = 0; // #841: read, but no price that day (a contract starting mid-invoice)
   let subscription = 0;
   let subDays = 0;
   let heatKwh = 0;
   let waterKwh = 0;
+  let unpricedHeatKwh = 0; // radiators / water heater of the days without a price (costOf skips them)
+  let unpricedWaterKwh = 0;
   const s = Math.min(1, Math.max(0, d.offShare));
   const hasLinky = d.linky.size > 0;
   for (let day = inv.from; day <= inv.to; day = addDays(day, 1)) {
@@ -125,6 +128,9 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
     if (p) {
       subscription += dayShareOfYear(p.fixedYear, day);
       subDays++;
+    } else {
+      unpricedHeatKwh += d.heat.get(day) ?? 0;
+      unpricedWaterKwh += d.water.get(day) ?? 0;
     }
     if (k === undefined) continue;
     linkyKwh += k;
@@ -132,15 +138,18 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
     if (p) {
       energy += k * (s * p.hc + (1 - s) * p.hp);
       priced += k;
-    }
+    } else unpricedDays++;
   }
   const missingDays = days - linkyDays;
   const missingKwh = linkyDays ? (linkyKwh / linkyDays) * missingDays : 0;
   const avgPrice = priced > 0 ? energy / priced : null;
   const tol = tolerance(inv.amount);
-  const intuisCost = (v: number | null | undefined, k: number) => (v !== undefined && v !== null ? v : avgPrice !== null ? k * avgPrice : null);
-  const heatCost = intuisCost(d.heatCost, heatKwh);
-  const waterCost = intuisCost(d.waterCost, waterKwh);
+  // The cost given by the app leaves out the days without a price: their kWh count at the average
+  // here too, as in `energy` below (#841), so « autres usages » does not absorb them.
+  const intuisCost = (v: number | null | undefined, k: number, unpriced: number) =>
+    avgPrice === null ? (v ?? null) : v !== undefined && v !== null ? v + unpriced * avgPrice : k * avgPrice;
+  const heatCost = intuisCost(d.heatCost, heatKwh, unpricedHeatKwh);
+  const waterCost = intuisCost(d.waterCost, waterKwh, unpricedWaterKwh);
   const base = {
     days,
     linkyKwh,
@@ -169,7 +178,9 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
       otherCost: null,
     };
   }
-  const energyAll = energy + missingKwh * avgPrice;
+  // the kWh of the days without a price are billed too: at the average, like the missing days
+  const unpricedKwh = linkyKwh - priced;
+  const energyAll = energy + (unpricedKwh + missingKwh) * avgPrice;
   const sub = inv.subscription ? subscription : 0;
   const appTotal = energyAll + sub;
   const gap = inv.amount - appTotal;
@@ -210,11 +221,18 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
       text: `${missingDays} jour${missingDays > 1 ? 's' : ''} sans relevé${hasLinky ? ' Linky' : ''} dans la période, comptés à la moyenne des autres jours (${kwh(missingKwh)}, ${eur(missingKwh * avgPrice)}).`,
     });
   }
+  if (unpricedDays > 0) {
+    lines.push({
+      kind: 'unpriced',
+      eur: null,
+      text: `${unpricedDays} jour${unpricedDays > 1 ? 's' : ''} sans prix connu (avant le contrat saisi, ou sans tarif) : ${kwh(unpricedKwh)} comptés au prix moyen des autres jours (${eur(unpricedKwh * avgPrice)}).`,
+    });
+  }
   lines.push({
     kind: 'subscription',
     eur: null,
     text: inv.subscription
-      ? `Abonnement compté au prorata des jours : ${eur(subscription)} pour ${days} jours. Un fournisseur le facture souvent par mois entier ou d'avance : quelques euros d'écart en viennent.`
+      ? `Abonnement compté au prorata des jours : ${eur(subscription)} pour ${subDays} jours${subDays < days ? ` sur ${days} (les autres n’ont pas de tarif connu)` : ''}. Un fournisseur le facture souvent par mois entier ou d'avance : quelques euros d'écart en viennent.`
       : 'Abonnement exclu des deux côtés (« Le montant comprend l’abonnement » désactivé).',
   });
   const residual = gap - explained;

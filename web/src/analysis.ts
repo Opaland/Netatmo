@@ -1,6 +1,6 @@
 // Pure analysis helpers: cost, degree days, energy signature, projection, verdict, profiles.
 
-import { type DayRecord, addDays, dayOfYear, dayShareOfYear, minusYears, pctChange, rawRecords, seasonOf } from './aggregate';
+import { type DayRecord, MIN_DJU_SPAN, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, kwhPerDju, minusYears, monthlyByYear, onWeather, pctChange, rawRecords, seasonOf } from './aggregate';
 
 // ------------------------------------------------------------------ cost
 export interface Prices {
@@ -104,6 +104,57 @@ export function monthlyDju(weather: Weather): { byYear: Map<number, number[]>; n
     return full.length ? full.reduce((s, y) => s + byYear.get(y)![m], 0) / full.length : 0;
   });
   return { byYear, normal };
+}
+
+/**
+ * « Hiver contre hiver » at equal climate: the total of the older span as it would have been with
+ * the cold of the newer one (heating by degree day, the rest as measured). Null when either span
+ * is too mild (MIN_DJU_SPAN).
+ */
+export function atColdOf(records: DayRecord[], weather: Weather, newer: readonly [string, string], older: readonly [string, string]): number | null {
+  const within = ([f, t]: readonly [string, string], cat?: string) => records.filter((r) => r.day >= f && r.day <= t && (!cat || r.cat === cat));
+  const da = djuBetween(weather, ...newer).dju;
+  const db = djuBetween(weather, ...older).dju;
+  if (!(da > MIN_DJU_SPAN && db > MIN_DJU_SPAN)) return null;
+  const sum = (r: DayRecord[]) => r.reduce((s, x) => s + x.kwh, 0);
+  const heatOlder = within(older, 'heating');
+  const perDju = kwhPerDju(heatOlder, weather, db);
+  return heatAtPerDju(perDju, da, within(newer, 'heating'), weather) + sum(within(older)) - sum(heatOlder);
+}
+
+/**
+ * Each month at the climate of an average month: heating × (DJU of an average month / DJU of that
+ * month), from its days with a temperature (onWeather), plus the rest unchanged. The month of
+ * `last`, still running, is compared with the same share of an average month, over its degree
+ * days up to `last`.
+ */
+export function climateMonthly(records: DayRecord[], weather: Weather, last: string): Map<number, (number | null)[]> {
+  const heating = records.filter((r) => r.cat === 'heating');
+  const heat = monthlyByYear(heating);
+  const measured = monthlyByYear(onWeather(heating, weather));
+  const other = monthlyByYear(records.filter((r) => r.cat !== 'heating'));
+  const { byYear, normal } = monthlyDju(weather);
+  const out = new Map<number, (number | null)[]>();
+  for (const y of new Set([...heat.keys(), ...other.keys()])) {
+    out.set(
+      y,
+      new Array(12).fill(0).map((_, m) => {
+        const h = heat.get(y)?.[m] ?? null;
+        const o = other.get(y)?.[m] ?? null;
+        if (h === null && o === null) return null;
+        const running = y === Number(last.slice(0, 4)) && m === Number(last.slice(5, 7)) - 1;
+        // the weather is written up to the day of the collection, the readings stop at `last`: the
+        // running month counts its degree days up to `last` only, as its share of an average month does
+        const dj = running ? djuBetween(weather, `${last.slice(0, 8)}01`, last).dju : (byYear.get(y)?.[m] ?? 0);
+        const share = running ? Number(last.slice(8, 10)) / new Date(Date.UTC(y, m + 1, 0)).getUTCDate() : 1;
+        const nm = normal[m] * share;
+        const hw = measured.get(y)?.[m] ?? 0;
+        const hc = h === null ? 0 : dj > 5 && nm > 5 ? (hw * nm) / dj : h;
+        return hc + (o ?? 0);
+      }),
+    );
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ signature
@@ -226,11 +277,13 @@ export function verdict(
   const sum = (f: string, t: string, cat?: string) =>
     records.reduce((s, r) => s + (r.day >= f && r.day <= t && (!cat || r.cat === cat) ? r.kwh : 0), 0);
   const actual = sum(from, to);
-  const refs: { total: number; heat: number; dju: number }[] = [];
+  const heating = records.filter((r) => r.cat === 'heating');
+  const heatIn = (f: string, t: string) => heating.filter((r) => r.day >= f && r.day <= t);
+  const refs: { total: number; f: string; t: string; dju: number }[] = [];
   for (const { f, t } of referenceWindows(from, to, firstDay)) {
     const total = sum(f, t);
     if (total <= 0) continue;
-    refs.push({ total, heat: sum(f, t, 'heating'), dju: weather ? djuBetween(weather, f, t).dju : 0 });
+    refs.push({ total, f, t, dju: weather ? djuBetween(weather, f, t).dju : 0 });
   }
   if (!refs.length || actual <= 0) return null;
   let expected = refs.reduce((s, r) => s + r.total, 0) / refs.length;
@@ -239,9 +292,10 @@ export function verdict(
     const now = djuBetween(weather, from, to).dju;
     const withDju = refs.filter((r) => r.dju > 5);
     if (now > 0 && withDju.length) {
-      const perDju = withDju.reduce((s, r) => s + r.heat / r.dju, 0) / withDju.length;
-      const other = withDju.reduce((s, r) => s + (r.total - r.heat), 0) / withDju.length;
-      expected = perDju * now + other;
+      // #841: kWh per DJU over the days with a temperature, on both sides (heatAtPerDju)
+      const perDju = withDju.reduce((s, r) => s + kwhPerDju(heatIn(r.f, r.t), weather, r.dju), 0) / withDju.length;
+      const other = withDju.reduce((s, r) => s + (r.total - sum(r.f, r.t, 'heating')), 0) / withDju.length;
+      expected = heatAtPerDju(perDju, now, heatIn(from, to), weather) + other;
       climate = true;
     }
   }

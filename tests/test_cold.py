@@ -1,5 +1,8 @@
 """S-12.5: prolonged cold alert, from the repository secret COLD_ALERT_JSON (#497)."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from collector.cold import (
@@ -12,6 +15,17 @@ from collector.cold import (
     write_cold_file,
 )
 from collector.storage import Store
+
+STATUS = json.loads(
+    (Path(__file__).resolve().parents[1] / "web/src/__fixtures__/cold-status.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("case", STATUS["cases"], ids=lambda c: c["name"])
+def test_cold_status_is_the_app_s_rule(case):
+    means = {d: float("nan") if v is None else v for d, v in case["means"].items()}
+    got = cold_status(means, case["threshold"], case["days"], case["archive_last"])
+    assert got == (case["status"], case["streak"])
 
 
 def test_config_is_validated_without_quoting_values():

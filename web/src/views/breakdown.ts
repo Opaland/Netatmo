@@ -6,7 +6,7 @@
 import type { Hourly } from '../analysis';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { addDays, minusYears } from '../aggregate';
-import { type Breakdown, type Declared, type Part, breakdown, kwhPerYear, parseDeclared, plugsFrom } from '../breakdown';
+import { type Breakdown, type Declared, type Part, type Plug, breakdown, kwhPerYear, parseDeclared, plugsFrom } from '../breakdown';
 import { list, countedNote } from '../components';
 import { openLocal } from '../crypto';
 import { writeSealed } from '../local-store';
@@ -17,6 +17,7 @@ import { readPref } from '../money';
 import { readShellyPrefs } from '../shelly-prefs';
 import { html } from '../trusted';
 import { coverage, coveredText } from '../meter';
+import { INCOMPLETE } from '../periods';
 import { activeRooms, avgPrice, esc, fmtEur, lastDay, nf0, table, tableToggle } from '../ui';
 import { NS } from '../scope';
 
@@ -142,7 +143,7 @@ export function renderBreakdownCard(card: HTMLElement, r: { from: string; to: st
       <button class="primary small" type="submit">Ajouter</button>
     </form>
     <p class="hint muted" role="status" id="bd-msg">${esc(formMsg)}</p>
-    ${counted(b, plugs.length > 0)}`;
+    ${counted(b, plugs)}`;
   card.querySelector<HTMLFormElement>('#bd-form')!.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = new FormData(e.target as HTMLFormElement);
@@ -168,17 +169,21 @@ function summary(b: Breakdown): string {
 }
 
 /** #301: what the card counts, on the days of the tab's period that the meter covers. */
-function counted(b: Breakdown, hasPlugs: boolean): string {
+function counted(b: Breakdown, plugs: Plug[]): string {
   const cov = coverage(b.days, range.from, range.to);
+  const has = (meross: boolean) => plugs.some((p) => (p.brand === 'meross') === meross);
   return countedNote(
     `le compteur moins les radiateurs et le chauffe-eau, ${cov ? esc(coveredText(cov)) : ''}${
-      hasPlugs ? ' ; une prise mesurée moins longtemps compte à sa moyenne les autres jours' : ''
-    } ; les appareils saisis, à leur rythme.`,
+      has(false) ? ' ; une prise Shelly mesurée moins longtemps compte à sa moyenne les autres jours' : ''
+    }${has(true) ? ' ; une prise Meross compte ses seuls jours mesurés (un jour sans relevé n’est pas estimé)' : ''} ; les appareils saisis, à leur rythme.`,
   );
 }
 
 /** #702: who measured a plug's part (Meross: the « Électroménager » usage, D105 b). */
 const plugLabel = (p: Part) => (p.brand === 'meross' ? 'électroménager, mesuré (prise Meross)' : KIND_LABEL.plug);
+/** A Meross part that misses days of the period is said « incomplet » (#702 criterion 3). */
+const partial = (b: Breakdown, p: Part) =>
+  p.brand === 'meross' && p.measuredDays! < b.days.length ? ` · ${p.measuredDays} jour${p.measuredDays! > 1 ? 's' : ''} sur ${b.days.length}, ${INCOMPLETE}` : '';
 const KIND_LABEL = { plug: 'mesuré (prise Shelly)', declared: 'saisi', talon: 'nuits, hors appareils permanents', unexplained: 'différence' };
 
 /**
@@ -254,7 +259,7 @@ function partsList(b: Breakdown): string {
   return list(
     b.parts.map((p) => ({
       title: p.name,
-      sub: p.kind === 'talon' ? talonSub(b, p) : `${p.kind === 'plug' ? plugLabel(p) : KIND_LABEL[p.kind]} · ≈ ${nf0.format(p.watts)} W`,
+      sub: p.kind === 'talon' ? talonSub(b, p) : `${p.kind === 'plug' ? plugLabel(p) : KIND_LABEL[p.kind]} · ≈ ${nf0.format(p.watts)} W${partial(b, p)}`,
       value: kwh(p.kwh),
       color: COLOR[p.kind],
       share: b.rest ? Math.min(100, (p.kwh / b.rest) * 100) : 0,

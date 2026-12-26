@@ -1,5 +1,34 @@
 # Historique des versions
 
+## v3.1 — décembre 2026 : prises Meross
+
+Demandée par le propriétaire le 30/11/2026 (jalon « Matériel », par le cloud Meross,
+[cadrage](docs/bmad/revues/v3.1-cadrage.md), D105 à D109 tranchées le 02/12). Revue de fin de version par
+les **72 personas** et revue design des écrans touchés (mobile et bureau, clair et sombre, texte à 200 %,
+Chromium) : [`docs/bmad/revues/v3.1.md`](docs/bmad/revues/v3.1.md). **Pas encore vérifié sur les vraies
+données** : aucun total n'a été comparé à l'application Meross, et les conditions du compte Meross restent
+à vérifier.
+
+- **Les prises Meross sont collectées chaque nuit** (#700, #701) : un diagnostic à la main d'abord, puis
+  les jours terminés de chaque prise, chiffrés ; un jour gardé n'est jamais réécrit.
+- **Usage « Électroménager »** (#702, D105) : les appareils additionnés, avec le détail ; un jour sans
+  relevé n'est ni zéro ni estimé, le total est dit « incomplet ».
+- **Autour** : analyse du mois et « Électroménager commenté » par l'IA, sous pseudonyme (#717, #721) ;
+  prises Meross dans « État des sources » et ⚙ Sources (#770, #752) ; démo avec des prises fictives
+  (#703) ; documentation (#704).
+- **Corrigé par la revue** : « Autres usages en détail » n'estime plus les jours sans relevé d'une prise
+  Meross (un jeu fictif y donnait 189 kWh pour 65 mesurés) ; le bloc « ce qui a été envoyé à l'IA » se
+  défile au clavier.
+- **Corrigé ensuite (revue de code)** : une prise Meross à cycles réguliers n'est plus prise pour un
+  appareil permanent ; la veille n'est diminuée que de l'énergie portée par les lignes d'appareils.
+- **Corrigé par l'audit du 26/12** : « Mois par mois, à climat égal » ne divise plus le mois en cours par
+  les degrés-jours des jours pas encore relevés (au 1er du mois, le mois corrigé tombait de moitié) ;
+  « Expliquer un mois » garde la météo d'un février de 29 jours ; « Ce qui a compté » ne compare plus
+  une période entière à un an dernier que la collecte ne couvre qu'en partie.
+
+`main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
+hors de ce cadrage : la revue v3.1 ne les juge pas.
+
 ## v3.0 — novembre 2026 : consolidation
 
 Lancée par le propriétaire le 13/11/2026 (« 2.4 2.5 2.6 2.7 2.8 2.9 3.0 »), la dernière version demandée,
