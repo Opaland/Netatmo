@@ -22,6 +22,7 @@ import {
   referenceUnmeasured,
   unmeasuredPhrase,
   unmeasuredReasons,
+  withoutRooms,
 } from '../room-offline';
 import { lsKey } from '../scope';
 import { fmtKwh } from '../ui';
@@ -93,14 +94,23 @@ export function offlineLine(room: string, from: string, to: string): string {
   return `${offlineText(run)}${est !== null ? ` · ≈ ${fmtKwh(est)} estimés d’après le compteur` : ' · plus mesurée'}`;
 }
 
+/** #892: after the name of a group of the household view that is left out for some of its rooms only. */
+export const PARTLY = ' (en partie)';
+/** The name of a room left out, without that mark (to find its offline run). */
+export const leftName = (name: string) => (name.endsWith(PARTLY) ? name.slice(0, -PARTLY.length) : name);
+
 /** The records of [from, to] and its year-ago window without the rooms offline in either (#346). */
 export function comparableRecords(records: DayRecord[], from: string, to: string, years = 1): { records: DayRecord[]; left: string[] } {
   const out = new Set<string>();
-  const runs = offlineInfo().runs;
+  // #892: the raw runs, so that a bedroom offline leaves the group « Chambres » of the household
+  // view its other bedrooms (the group was dropped whole: 22 € for 26 € on the demo)
+  const runs = offlineInfo().raw.runs;
   for (let k = 1; k <= years; k++) for (const r of notComparable(runs, minusYears(from, k - 1), minusYears(to, k - 1))) out.add(r);
   if (!out.size) return { records, left: [] };
   const names = new Map(activeRooms().map((r) => [r.id, r.name]));
-  return { records: records.filter((r) => !out.has(r.room)), left: [...out].filter((id) => names.has(id)).map((id) => names.get(id)!) };
+  const w = withoutRooms(records, out, ds!.roomMap);
+  const named = (ids: Set<string>, suffix = '') => [...ids].filter((id) => names.has(id)).map((id) => names.get(id)! + suffix);
+  return { records: w.records, left: [...named(w.whole), ...named(w.partial, PARTLY)] };
 }
 
 /** Rooms shown out of reach right now (ongoing run, not switched off on purpose): the alerts. */
