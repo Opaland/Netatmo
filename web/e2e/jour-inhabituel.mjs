@@ -197,6 +197,8 @@ try {
     const text = await card.innerText();
     check(/^du \d/m.test(text) && /kWh/.test(text) && /au prix du contrat, hors abonnement/.test(text), `${where} : kWh ou coût absents (${text})`);
     check(/vs les mêmes jours de \d{4}, à climat égal|pas de comparaison/.test(text), `${where} : écart à climat égal absent (${text})`);
+    // #799: the days to come, in the same fold: kWh expected and their range, or the reason there is none
+    check(/Les jours qui viennent\s+du \d[\s\S]*kWh de chauffage attendus[\s\S]*fourchette à 95/.test(text) || /Jours à venir : /.test(text), `${where} : jours à venir absents (${text})`);
     const listed = await other.evaluate(() => [...document.querySelectorAll('#week-card .week-unusual a')].map((a) => a.getAttribute('href')));
     if (fixture) {
       const yesterday = await other.evaluate(() => document.querySelector('#day-note a[href^="#historique-jours-"]')?.getAttribute('href') ?? '');

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -1292,17 +1292,95 @@ def test_wind_alone_when_the_station_gives_the_temperatures(tmp_path):
     asked = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        asked.append(request.url.params["daily"])
-        return httpx.Response(200, json={"daily": {"time": ["2024-01-01"], "wind_speed_10m_mean": [9.0]}})
+        asked.append((request.url.host, request.url.params["daily"]))
+        daily = {"time": ["2024-01-01"], "wind_speed_10m_mean": [9.0]}
+        if "temperature" in request.url.params["daily"]:
+            daily |= {"temperature_2m_min": [1.0], "temperature_2m_max": [7.0], "temperature_2m_mean": [4.0]}
+        return httpx.Response(200, json={"daily": daily})
 
     store = Store(tmp_path, "pw")
     store.set_top("weather", "source", "netatmo")
     open_meteo_wind(
         store, 48.85, 2.35, "Europe/Paris", "2024-01-01", http=httpx.Client(transport=httpx.MockTransport(handler))
     )
-    assert asked and all("temperature" not in a for a in asked)
+    # the archive is asked the wind alone; the forecast call also carries the temperatures of the
+    # days to come (#799), and a past temperature it returns never replaces the station's
+    assert [host for host, _ in asked] == ["archive-api.open-meteo.com", "api.open-meteo.com"]
+    assert "temperature" not in asked[0][1] and "temperature_2m_mean" in asked[1][1]
     assert store.doc("weather")["wind"] == {"2024-01-01": [9.0, None]}
     assert store.doc("weather")["source"] == "netatmo"  # the temperatures stay the station's
+    assert "outdoor" not in store.doc("weather")
+
+
+# ---------------------------------------------------------------- #799 the forecast of the days to come
+def _forecast_handler(days_ahead: int, seen: list | None = None):
+    """An Open-Meteo double: the archive gives yesterday, the forecast today and `days_ahead` days after."""
+    today = datetime.now(ZoneInfo("Europe/Paris")).date()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(dict(request.url.params))
+        ahead = days_ahead if request.url.host == "api.open-meteo.com" else 0
+        days = [today + timedelta(days=k) for k in range(-1, ahead + 1)]
+        daily = {
+            "time": [d.isoformat() for d in days],
+            "temperature_2m_min": [float(k) for k in range(len(days))],
+            "temperature_2m_max": [float(k + 6) for k in range(len(days))],
+            "temperature_2m_mean": [float(k + 3) for k in range(len(days))],
+            "wind_speed_10m_mean": [10.0] * len(days),
+        }
+        return httpx.Response(200, json={"daily": daily})
+
+    return today, handler
+
+
+def test_open_meteo_keeps_the_seven_days_to_come_apart_from_the_measures(tmp_path):
+    from collector.weather import FORECAST_DAYS, open_meteo
+
+    seen: list = []
+    today, handler = _forecast_handler(9, seen)
+    store = Store(tmp_path, "pw")
+    first = (today - timedelta(days=1)).isoformat()
+    open_meteo(store, 48.85, 2.35, "Europe/Paris", first, http=httpx.Client(transport=httpx.MockTransport(handler)))
+    w = store.doc("weather")
+    days = [(today + timedelta(days=k)).isoformat() for k in range(1, FORECAST_DAYS + 1)]
+    assert list(w["forecast"]) == days  # tomorrow first, seven days, never today nor the ninth
+    assert w["forecast"][days[0]] == [2.0, 8.0, 5.0]
+    assert w["forecast_made"] == today.isoformat()
+    # a forecast is never a measure: no day after today in the temperatures, the wind or the rain
+    assert max(w["outdoor"]) == today.isoformat() and max(w["wind"]) == today.isoformat()
+    # no call more: the forecast rides on the one that fills the last days
+    assert len(seen) == 1 and seen[0]["forecast_days"] == str(1 + FORECAST_DAYS)
+
+
+def test_the_forecast_of_the_night_before_is_replaced_or_dropped(tmp_path):
+    from collector.weather import open_meteo
+
+    today, handler = _forecast_handler(3)
+    store = Store(tmp_path, "pw")
+    store.set_top("weather", "forecast", {"2020-01-01": [0.0, 1.0, 0.5]})
+    store.set_top("weather", "forecast_made", "2019-12-31")
+    first = (today - timedelta(days=1)).isoformat()
+    open_meteo(store, 48.85, 2.35, "Europe/Paris", first, http=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert len(store.doc("weather")["forecast"]) == 3 and "2020-01-01" not in store.doc("weather")["forecast"]
+    # nothing announced: the old forecast goes, rather than pass for the days to come
+    _, none = _forecast_handler(0)
+    open_meteo(store, 48.85, 2.35, "Europe/Paris", first, http=httpx.Client(transport=httpx.MockTransport(none)))
+    assert "forecast" not in store.doc("weather") and "forecast_made" not in store.doc("weather")
+
+
+def test_the_forecast_comes_with_the_wind_when_the_station_gives_the_temperatures(tmp_path):
+    from collector.weather import open_meteo_wind
+
+    today, handler = _forecast_handler(7)
+    store = Store(tmp_path, "pw")
+    store.set_top("weather", "source", "netatmo")
+    first = (today - timedelta(days=1)).isoformat()
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    open_meteo_wind(store, 48.85, 2.35, "Europe/Paris", first, http=http)
+    w = store.doc("weather")
+    assert len(w["forecast"]) == 7 and min(w["forecast"]) == (today + timedelta(days=1)).isoformat()
+    assert "outdoor" not in w and w["source"] == "netatmo"
 
 
 # ---------------------------------------------------------------- #280 incident log
