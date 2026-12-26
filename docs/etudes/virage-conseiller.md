@@ -1,5 +1,11 @@
 # Étude : l'appli doit-elle prendre un virage ?
 
+*Une seconde étude de la même demande, faite le même jour par d'autres relecteurs, est dans
+[`virage-2026-12.md`](virage-2026-12.md) (#879). Les deux arrivent séparément à la même réponse : garder
+le socle, passer de l'explication au conseil. Celle-ci ajoute la mesure du stockage et la veille des
+tarifs ; l'autre, la largeur du produit et l'absence de preuve sur les vraies données. Elles n'ont pas
+été réconciliées ligne à ligne.*
+
 *Statut : faite le 26/12/2026, à la demande du propriétaire (« fais avancer l'appli, regarde si elle
 doit prendre un virage, si elle doit tout changer, s'il manque des choses évidentes »). Trois audits
 menés en parallèle par des agents, chacun sans lire les conclusions des autres : un regard neuf sur la
