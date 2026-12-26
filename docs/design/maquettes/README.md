@@ -114,3 +114,12 @@ FONTCONFIG_FILE=$PWD/web/e2e/polices-ci.conf node docs/design/maquettes/rendre-d
 
 Le script échoue sur une requête hors du fichier, une police non chargée ou un défilement
 horizontal, à 390 et 1 280 px, en clair et en sombre.
+
+## Accueil, direction D, variante « Givre et braise » (non retenue)
+
+Une variante proposée le même jour et non retenue, décrite dans [`../direction-d-givre-et-braise.md`](../direction-d-givre-et-braise.md) (l'autre maquette de la direction D,
+« L'encre et la chaleur », est décrite juste au-dessus). La maquette est [`accueil-d-givre.html`](accueil-d-givre.html)
+(un fichier, aucune requête, Barlow Semi Condensed 600 embarquée, licence SIL OFL 1.1 ; données de la
+démo). Ses captures sont `captures/accueil-d-givre-*.png`. Le même script les rend et mesure le contraste :
+`FONTCONFIG_FILE=$PWD/web/e2e/polices-ci.conf node docs/design/maquettes/rendre-accueil-a.mjs accueil-d-givre "Barlow Semi Condensed"`.
+Sans argument, le script rend la maquette A comme avant.

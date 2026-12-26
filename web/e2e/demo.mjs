@@ -504,15 +504,18 @@ try {
         await go(page, 'historique');
       }
       const charts = await page.locator('.chart canvas').count();
-      if (!charts && !['outils', 'parametres'].includes(view)) errors.push(`${name}/${view}: aucun graphique rendu`);
+      // #884: the chart of the Accueil is the thread of days, plain HTML (no canvas)
+      const thread = view === 'accueil' ? await page.locator('#thread-card .thread-bars span').count() : 0;
+      if (!charts && !thread && !['outils', 'parametres'].includes(view)) errors.push(`${name}/${view}: aucun graphique rendu`);
       // Tooltip (ECharts) shown then hidden: goes through the Trusted Types policy.
       if (charts && !opts.isMobile) {
         const canvas = page.locator('.chart canvas').first();
         const { width, height } = (await canvas.boundingBox()) ?? { width: 0, height: 0 };
         await canvas.hover({ position: { x: width * 0.6, y: height * 0.6 } });
-        // the tooltip goes through the Trusted Types policy; only the Accueil chart is sure to show one there
-        const tip = await page.waitForSelector('.tt', { state: 'attached', timeout: view === 'accueil' ? 5000 : 1000 }).catch(() => null);
-        if (view === 'accueil' && !tip) errors.push(`${name}/${view}: infobulle ECharts absente`);
+        // the tooltip goes through the Trusted Types policy; the chart of the Historique is the one
+        // sure to show one there (#884: the Accueil has no canvas chart any more)
+        const tip = await page.waitForSelector('.tt', { state: 'attached', timeout: view === 'historique' ? 5000 : 1000 }).catch(() => null);
+        if (view === 'historique' && !tip) errors.push(`${name}/${view}: infobulle ECharts absente`);
         await page.mouse.move(0, 0);
         await page.evaluate(() => window.scrollTo(0, 0));
       }
@@ -605,7 +608,9 @@ try {
         // S-12.2 (v1.5): the household view is opt-in; real per-room figures by default, the
         // switch of ⚙ Affichage merges the bedrooms (display only: same total), detail on demand until the lock
         const picker = async () => (await go(page, 'pieces'), page.locator('.rooms-panel').textContent());
-        const total = async () => (await go(page, 'accueil'), page.locator('.period-total strong').first().textContent());
+        // #884: the total since 1 January, a tile of the Accueil (the twelve-month total left with its
+        // chart). Not the month tile: it leaves an offline room out, and the grouped bedrooms with it
+        const total = async () => (await go(page, 'accueil'), page.locator('.home-tiles .kpi-value').nth(1).textContent());
         const display = () => go(page, 'parametres-affichage');
         if (!(await picker()).includes('Chambre parentale') || (await picker()).includes('Chambres')) errors.push('vue foyer : active par défaut (doit être désactivée)');
         const before = await total();

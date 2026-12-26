@@ -410,6 +410,14 @@ les températures quand Open-Meteo les fournit, sinon dans deux appels à part (
 manquants une fois, puis les 10 derniers jours). Un refus HTTP 400 des variables de vent redemande
 les températures seules.
 
+**Prévision des jours à venir (#799).** L'appel `forecast` qui comble les derniers jours demande
+`forecast_days: 8` au lieu de 1 : les températures annoncées pour les sept jours après celui de la
+collecte sont rangées dans `weather.enc.json` (`"forecast": {"YYYY-MM-DD": [min, max, moyenne]}`,
+`"forecast_made": "YYYY-MM-DD"`), remplacées en entier chaque nuit et jamais mêlées à `outdoor`
+(degrés-jours, signature). Aucun appel de plus, mêmes coordonnées arrondies ; quand la station
+Netatmo donne les températures passées, la prévision voyage avec l'appel du vent, et une température
+passée qu'il renvoie n'est jamais écrite.
+
 `YYYY.station_h.enc.json` (un par année, chargé à la demande ; années listées dans
 `meta.station_hourly_years`) :
 

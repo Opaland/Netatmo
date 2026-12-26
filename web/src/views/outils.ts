@@ -8,6 +8,7 @@ import { type Tool, TOOLS, routeKey } from '../router';
 import { tenant } from '../tenant';
 import { html } from '../trusted';
 import { dayShort, ofMonth } from '../glossary';
+import { lazyCard } from '../lazy';
 import { loadNote } from '../local-store';
 import { offersLine } from './offer-comparison';
 import type { Freshness } from '../freshness';
@@ -30,6 +31,8 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
   const ins = d.insights;
   view.innerHTML = html`<h1 class="page-title" id="page-title" tabindex="-1">Outils</h1>
   ${t ? alert('info', 'Mode locataire', 'L’onglet Usages est masqué : la part du logement, la puissance et la courbe de charge supposent le compteur Linky et le contrat du titulaire.') : ''}
+  <p class="section-title">Par où commencer</p>
+  ${list([row('economies', 'les gains déjà calculés par l’appli, classés par euros par an')], 'Par où commencer')}
   <p class="section-title">Simulateurs <span class="tag">et si&nbsp;?</span></p>
   ${list(
     [
@@ -66,6 +69,17 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
     'Rapports et exports',
   )}`;
   void fillLocal(view);
+  // the largest gain in the row's subtitle, once computed (on demand: Outils keeps its first screen)
+  const eco = view.querySelector<HTMLElement>(`a[href="${href('economies')}"] .s`);
+  if (eco)
+    void lazyCard(
+      () => import('./gestes'),
+      (m) => {
+        const line = m.gestesLine();
+        if (line && eco.isConnected) eco.textContent = line;
+      },
+      { zone: null, what: 'Où sont les économies ?' },
+    );
 }
 
 /** Invoices are encrypted on this device: their figure comes once decrypted. */
