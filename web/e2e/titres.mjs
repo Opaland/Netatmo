@@ -17,6 +17,18 @@ const PORT = Number(process.env.E2E_PORT ?? 4214);
 const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }';
 /** The 12 main screens; « piece » is the first room of the list. */
 const SCREENS = ['accueil', 'pieces', 'piece', 'historique', 'usages', 'outils', 'confort', 'chauffe-eau', 'etat', 'rapport', 'aide', 'parametres'];
+// direction D (D139): the screens under Outils are flat too; their lists are measured as well
+const SUB_SCREENS = ['outils-economies', 'outils-offres', 'outils-consigne', 'outils-voiture', 'outils-pac', 'outils-teletravail', 'outils-solaire', 'outils-thermodynamique', 'outils-facture', 'outils-plannings', 'outils-expliquer', 'outils-analyse', 'outils-questions', 'outils-exports'];
+/** On a flat screen a list stays inside the column: in a card it ran to the card's edges, which
+ *  are the screen's edges once the card is gone. How far each visible list sticks out, in px. */
+const listsOut = (page) =>
+  page.evaluate(() => {
+    const view = document.getElementById('view').getBoundingClientRect();
+    return [...document.querySelectorAll('#view .list')]
+      .filter((l) => l.getClientRects().length)
+      .map((l) => Math.round(Math.max(view.left - l.getBoundingClientRect().left, l.getBoundingClientRect().right - view.right)))
+      .filter((px) => px > 0);
+  });
 
 const { base, stop } = await startPreview(PORT);
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
@@ -36,16 +48,8 @@ try {
     await goto(page, route);
     await frames(page);
     await ready(page);
-    // direction D (D139): on a flat screen a list of rows stays inside the column (in a card it
-    // ran to the card's edges, which are the screen's edges once the card is gone)
-    const out = await page.evaluate(() => {
-      const view = document.getElementById('view').getBoundingClientRect();
-      return [...document.querySelectorAll('#view .list')]
-        .filter((l) => l.querySelector('a.row') && l.getClientRects().length)
-        .map((l) => Math.round(Math.max(view.left - l.getBoundingClientRect().left, l.getBoundingClientRect().right - view.right)))
-        .filter((px) => px > 0);
-    });
-    if (out.length) failures.push(`${screen} : une liste de lignes touchables sort de la colonne (${out.join(', ')} px)`);
+    const out = await listsOut(page);
+    if (out.length) failures.push(`${screen} : une liste sort de la colonne (${out.join(', ')} px)`);
     const found = await page.evaluate(() => {
       const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const token = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) * root;
@@ -116,6 +120,13 @@ try {
     counted.links += found.links.reduce((n, [, texts]) => n + texts.length, 0);
     for (const h of found.tileHeadings) failures.push(`${where} : l'étiquette d'une tuile est un titre (${h})`);
     console.log(`${where} : ${found.page.length} titre(s) de page, ${found.card.length} titre(s) de carte, ${found.tile.length} étiquette(s) de tuile peints`);
+  }
+  for (const screen of SUB_SCREENS) {
+    await goto(page, screen);
+    await frames(page);
+    await ready(page);
+    const out = await listsOut(page);
+    if (out.length) failures.push(`${screen} : une liste sort de la colonne (${out.join(', ')} px)`);
   }
   if (!counted.folds || !counted.links) failures.push(`replis (${counted.folds}) ou liens (${counted.links}) non mesurés : le test ne mesure rien`);
   for (const [role, label] of [
