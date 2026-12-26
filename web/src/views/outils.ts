@@ -49,6 +49,8 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
   <p class="section-title">Vérifier</p>
   ${list(
     [
+      // #802: the whole bill needs the meter and the contract of the holder
+      ...(t ? [] : [row('mensualites', 'la facture entière prévue, la régularisation attendue, le budget')]),
       row('facture', 'recouper le coût avec une facture'),
       row('plannings', 'la pièce monte-t-elle vraiment, et chauffe-t-elle en heures creuses ?'),
       { title: 'État des données', sub: etatSub, href: '#etat', color: status.level === 'ok' ? '--state-good' : status.level === 'warn' ? '--state-warn' : '--state-bad', value: status.level === 'ok' ? '' : status.stale ? 'en retard' : 'à vérifier', state: true },

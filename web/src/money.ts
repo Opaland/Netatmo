@@ -4,12 +4,19 @@
 import { addDays } from './aggregate';
 import type { TrveRow } from './analysis';
 import { withUnit } from './glossary';
+import { type BillPlan, type BudgetScope, validBudgetScope, validPlan } from './bill';
 import { lsKey } from './scope';
 
 // ------------------------------------------------------------------ preferences (per device)
 export const LS_BUDGET = lsKey('budget');
 export const LS_CO2 = lsKey('co2-factor');
 export const LS_GRID_SEEN = lsKey('grid-seen');
+/** #802: the monthly payments of the supplier's plan (JSON, validPlan). */
+export const LS_PLAN = lsKey('bill-plan');
+/** #801: what the annual budget counts (« home »: the whole bill; absent: heating and hot water). */
+export const LS_BUDGET_SCOPE = lsKey('budget-scope');
+/** #801: « 1 » while the alert « budget dépassé en projection » is on (its hysteresis: bill.ts, budgetAlert). */
+export const LS_BUDGET_ALERT = lsKey('budget-alert');
 
 function readNumber(key: string, ok: (v: number) => boolean): number | null {
   try {
@@ -37,8 +44,21 @@ export function readPref(key: string): string | null {
   }
 }
 
-/** Annual budget (€, heating + hot water, energy only), null when not set. */
+/** Annual budget (€; its scope: budgetScopePref), null when not set. */
 export const budgetPref = () => readNumber(LS_BUDGET, (v) => v > 0 && v < 1e6);
+
+/** #802: the plan saved on this device, or null (anything unexpected reads as « none »). */
+export function planPref(): BillPlan | null {
+  const raw = readPref(LS_PLAN);
+  if (!raw) return null;
+  try {
+    return validPlan(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+/** #801: the scope of the budget saved on this device. */
+export const budgetScopePref = (): BudgetScope => validBudgetScope(readPref(LS_BUDGET_SCOPE));
 
 // ------------------------------------------------------------------ S-2.12 budget
 export interface BudgetStatus {

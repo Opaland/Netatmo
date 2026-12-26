@@ -230,23 +230,39 @@ export const expectedLabel = (climate: boolean) => (climate ? 'vs attendu à mé
 
 // ------------------------------------------------------------------ projection to the end of the period
 /**
- * kWh still to come from the day after `to` to `end`, as in the previous years (up to four,
- * each entirely measured), times `ratio` (this period vs expected, kept between ½ and 2).
- * Null when no previous year covers those days.
+ * What the days from the day after `to` to `end` came to in each of the previous years (up to four,
+ * the latest first; a year whose days start before `firstDay` ends the list). `sumOf(from, to)` gives
+ * the amount of a reference window, or null to leave that year out (not measured enough). One rule
+ * for every « rest of the period »: the heating of the Accueil (restOfPeriod) and the whole bill of
+ * the home (bill.ts). Empty once the period is over, or without a reference year.
  */
-export function restOfPeriod(records: DayRecord[], to: string, end: string, firstDay: string, ratio = 1): number | null {
-  if (to >= end) return 0;
+export function referenceRests(sumOf: (from: string, to: string) => number | null, to: string, end: string, firstDay: string): number[] {
+  if (to >= end) return [];
   const from = addDays(to, 1);
   const refs: number[] = [];
   for (let k = 1; k <= 4; k++) {
     const f = minusYears(from, k);
     const t = minusYears(end, k);
     if (f < firstDay) break;
-    refs.push(records.reduce((s, r) => s + (r.day >= f && r.day <= t ? r.kwh : 0), 0));
+    const v = sumOf(f, t);
+    if (v !== null) refs.push(v);
   }
+  return refs;
+}
+
+/** The pace of this period against the expected one, kept between ½ and 2 (1 when unknown). */
+export const paceRatio = (ratio: number): number => Math.min(2, Math.max(0.5, Number.isFinite(ratio) && ratio > 0 ? ratio : 1));
+
+/**
+ * kWh still to come from the day after `to` to `end`, as in the previous years (up to four,
+ * each entirely measured), times `ratio` (this period vs expected, kept between ½ and 2).
+ * Null when no previous year covers those days.
+ */
+export function restOfPeriod(records: DayRecord[], to: string, end: string, firstDay: string, ratio = 1): number | null {
+  if (to >= end) return 0;
+  const refs = referenceRests((f, t) => records.reduce((s, r) => s + (r.day >= f && r.day <= t ? r.kwh : 0), 0), to, end, firstDay);
   if (!refs.length) return null;
-  const r = Math.min(2, Math.max(0.5, Number.isFinite(ratio) && ratio > 0 ? ratio : 1));
-  return (refs.reduce((a, b) => a + b, 0) / refs.length) * r;
+  return (refs.reduce((a, b) => a + b, 0) / refs.length) * paceRatio(ratio);
 }
 
 // ------------------------------------------------------------------ what counted

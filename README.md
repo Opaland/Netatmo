@@ -17,6 +17,9 @@ Ce que l'application mobile ne fait pas, et que celle-ci fait :
   fourchette, d'après la température annoncée et la signature du logement (Accueil, « Cette semaine ») ;
 - **où sont les économies** : les gains déjà calculés (offre la moins chère, puissance souscrite trop
   haute, 1 °C de moins) classés par euros par an, dans l'onglet Outils ;
+- la **facture entière du logement** (compteur Linky, abonnement compris) projetée sur la période de
+  facturation, la **régularisation attendue** d'après votre mensualité et un **budget annuel** qui
+  prévient, sur l'Accueil, quand l'année part au-dessus (Outils → Facture du logement et mensualités) ;
 - la **puissance maximale appelée** (Linky) face à la puissance souscrite ;
 - l'historique complet de la **station météo Netatmo** (tous les modules : température, humidité, CO₂) ;
 - la **signature énergétique** du logement (kWh par jour selon la température extérieure), et selon

@@ -30,6 +30,29 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les
   autres usages, dont le coût est mesuré mais pas le gain, sont listés à part. Aucune règle de calcul
   nouvelle : chaque montant vient de la fonction de son écran, lié depuis sa ligne.
+- **La facture entière du logement, les mensualités et l'alerte de budget** (#802, #801 ; D150 à D153,
+  décidées par délégation du propriétaire le 26/12/2026). L'Accueil jugeait le chauffage et l'eau chaude,
+  hors abonnement ; la facture du logement n'apparaissait que dans Outils et le Rapport.
+  - **Accueil** : la troisième tuile devient « Facture du logement, <période>, abonnement compris » :
+    la facture prévue, le mois en cours et la régularisation attendue ; elle mène à la nouvelle page
+    **Outils → « Facture du logement et mensualités »** (à ce jour, reste attendu, fourchette, détail
+    du calcul, budget). Sans compteur Linky ou sans année passée au compteur, la tuile reste « Fin
+    d'année estimée ». La carte « Budget » quitte l'Accueil pour cette page.
+  - **Mensualités** (⚙ Objectifs et alertes, gardées sur l'appareil) : montant, mois de la facture de
+    régularisation, 10, 11 ou 12 mensualités ; l'appli dit « ≈ N € à payer en mars » ou « remboursés »,
+    la fourchette, et la mensualité qui tomberait juste.
+  - **Budget** : il peut porter sur toute la facture, abonnement compris ; quand la projection le
+    dépasse de plus de 5 %, une ligne « Budget … dépassé en projection » entre dans « À faire » et y
+    reste jusqu'au retour sous le budget (pas de ligne qui clignote d'un jour à l'autre).
+  - **Aucune règle de calcul nouvelle** : la facture d'une période est le calcul de « Une facture »
+    (compteur Linky au prix de chaque jour du contrat, abonnement au prorata, jour sans relevé à la
+    moyenne des autres, jamais 0) ; les jours à venir sont la règle de « fin de période » de l'Accueil
+    (les mêmes jours des années passées, au rythme de la période). Sans compteur, sans prix, sous 7
+    jours relevés ou sans année de référence, l'appli le dit et n'estime rien.
+  - Limites : vu sur la démo seulement (mensualité et budget fictifs) ; la part en heures creuses du
+    logement est supposée égale à celle du chauffage et du chauffe-eau ; la fourchette ne couvre ni un
+    hiver hors norme ni un changement de prix non annoncé ; pas d'issue ni de notification (le budget
+    n'est connu que de l'appareil).
 - **Accueil → « Cette semaine » → « Les jours qui viennent »** (#799) : le chauffage attendu des sept
   jours suivants, en kWh et en euros au prix actuel, avec sa fourchette à 95 %, d'après la signature du
   logement et la température annoncée ; comparé aux sept jours écoulés quand ils sont tous relevés.
