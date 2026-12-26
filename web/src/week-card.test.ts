@@ -1,12 +1,13 @@
 // #782 (L1): the card « Cette semaine » says the gap of an unusual day against the expected it shows,
 // bounded to 0 (shownGap, analysis.ts), never against a fit that expects less than nothing.
 import { describe, expect, it, vi } from 'vitest';
-import type { WeekForecast } from './forecast';
+import type { ThreadDay, WeekForecast } from './forecast';
 import type { WeekSummary } from './week';
 
 // app.ts reads #app when it loads; the card's text needs no page (as lazy.test.ts)
 vi.stubGlobal('document', { getElementById: () => null, querySelector: () => null, addEventListener: () => undefined, documentElement: { dataset: {} } });
-const { aheadHtml, weekHtml } = await import('./views/week');
+const { aheadHtml, threadHtml, weekHtml } = await import('./views/week');
+const { gainsHtml } = await import('./views/gestes');
 
 const week = (expected: number): WeekSummary => ({
   from: '2026-11-02',
@@ -78,5 +79,55 @@ describe('Cette semaine : les jours qui viennent (#799)', () => {
     const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, climate: 4, noClimate: null, unusual: [] } as WeekSummary;
     expect(weekHtml(w, '<p id="week-ahead">x</p>')).toMatch(/<p id="week-ahead">x<\/p>\s*<\/details>/);
     expect(weekHtml(w)).not.toMatch(/week-ahead/);
+  });
+});
+
+describe('Le fil des jours de l’Accueil (#884)', () => {
+  const days: ThreadDay[] = [
+    { day: '2026-11-07', kwh: 10, mean: 8.4, ahead: false },
+    { day: '2026-11-08', kwh: null, mean: null, ahead: false },
+    { day: '2026-11-09', kwh: 20, mean: 4.6, ahead: true },
+    { day: '2026-11-10', kwh: 5, mean: -0.6, ahead: true },
+  ];
+  const f = { ...ahead(null), from: '2026-11-09', to: '2026-11-10', kwh: 25 };
+  const bars = (h: string) => [...h.matchAll(/<span class="([^"]*)" style="height:(\d+)%" title="([^"]*)">/g)].map((m) => [m[1].trim(), Number(m[2]), m[3].replace(/\s/g, ' ')]);
+
+  it('une barre par jour à l’échelle du plus grand, hachurée si attendue, grise si non relevée', () => {
+    const b = bars(threadHtml(days, f, 0.2));
+    expect(b.map((x) => [x[0], x[1]])).toEqual([['', 50], ['none', 0], ['next', 100], ['next', 25]]);
+    expect(b[0][2]).toMatch(/7 novembre 2026 : 10 kWh, 8,4 °C dehors$/);
+    expect(b[1][2]).toMatch(/8 novembre 2026 : chauffage non relevé$/);
+    expect(b[2][2]).toMatch(/9 novembre 2026 : ≈ 20 kWh, 4,6 °C dehors annoncés$/);
+  });
+
+  it('dit le mesuré sans compter le jour non relevé, l’attendu et son coût, et la température sous chaque jour', () => {
+    const t = text(threadHtml(days, f, 0.2));
+    expect(t).toMatch(/10 kWh mesurés du 7 au 8 nov\., 1 jour sur 2/);
+    expect(t).toMatch(/≈ 25 kWh attendus du 9 au 10 nov\., ≈ 5 €/);
+    expect(threadHtml(days, f, 0.2)).toMatch(/<span>8<\/span><span>–<\/span><span>5<\/span><span>-1<\/span>/);
+    // −0,4 °C rounds to 0, never « -0 »
+    expect(threadHtml([{ day: '2026-11-08', kwh: 3, mean: -0.4, ahead: false }], 'sans-prevision', null)).toMatch(/<span>0<\/span>/);
+    expect(text(threadHtml(days, f, null))).not.toMatch(/€/);
+    expect(threadHtml(days, f, 0.2).replace(/\s/g, ' ')).toMatch(/aria-label="Chauffage par jour : 10 kWh mesurés du 7 au 8 nov\., ≈ 25 kWh attendus du 9 au 10 nov\."/);
+  });
+
+  it('sans prévision : les jours mesurés seuls, la raison dite, ni trait ni « attendu »', () => {
+    const h = threadHtml(days.slice(0, 2), 'sans-prevision', 0.2);
+    expect(bars(h)).toHaveLength(2);
+    expect(h).not.toMatch(/has-next|attendu/);
+    expect(text(h)).toMatch(/Jours à venir : /);
+  });
+});
+
+describe('La ligne « Ce qui vaut le coup » de l’Accueil (#884)', () => {
+  const g = (id: 'offre' | 'consigne', eur: number, title: string) => ({ id, eur, title, detail: '', caution: '', href: '#x', link: '' });
+  it('le plus grand gain, en euros par an, et combien de pistes ; rien sans gain', () => {
+    const one = text(gainsHtml([g('consigne', 108.4, 'Demander 1 °C de moins aux radiateurs')]));
+    expect(one).toMatch(/Ce qui vaut le coup\s*Demander 1 °C de moins aux radiateurs\s*≈ 108 € par an/);
+    expect(one).not.toMatch(/piste/);
+    const two = gainsHtml([g('consigne', 108.4, 'Demander 1 °C de moins aux radiateurs'), g('offre', 92, 'Passer à l’offre Tempo')]);
+    expect(text(two)).toMatch(/Demander 1 °C de moins aux radiateurs, la première de 2 pistes/);
+    expect(two).toMatch(/href="#outils-economies"/);
+    expect(gainsHtml([])).toBe('');
   });
 });

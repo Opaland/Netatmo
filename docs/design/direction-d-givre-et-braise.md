@@ -2,11 +2,13 @@
 
 *Statut au 26/12/2026 : **la direction D est retenue** (D139, `docs/bmad/decisions.md`, #884). Le premier lot est dans l'appli : jetons de surface et d'encre, police de chiffres, titres d'un cran plus grands. Le texte ci-dessous est l'audit tel qu'il a été proposé.*
 
+*Deux audits design ont été faits le même jour par deux sessions, sans se lire. L'autre est [`audit-2026-12.md`](audit-2026-12.md) (#891) ; sa direction D, « L'encre et la chaleur », arrive à la même idée (une interface à l'encre, la couleur réservée aux données, des lignes à la place des cartes, le conseil sur l'Accueil) avec d'autres polices (Bricolage Grotesque et Atkinson Hyperlegible Next, 55,6 ko à deux) et des gris neutres. Ce qui est dans l'appli est la variante de ce document : Barlow Semi Condensed seule (22 kB), gris bleutés. Les apports propres à l'autre audit (verdict à 40 px, barre latérale au bureau, fiches à la place des tableaux sous 600 px, huit tâches de parcours) restent à faire.*
+
 *Demandé par le propriétaire le 26/12/2026 : « fais aussi un audit design et UI/UX, tu peux proposer
 un meilleur design system et une DA meilleure ». Ce document **ne tranche rien** (AGENTS.md §1) : la
 direction A « Foyer chaleureux » reste la décision en vigueur (D113, 02/12/2026). Il mesure
 l'existant, propose une direction D et la montre sur une maquette de l'Accueil,
-[`maquettes/accueil-d.html`](maquettes/accueil-d.html). Rien ne change dans l'appli.*
+[`maquettes/accueil-d-givre.html`](maquettes/accueil-d-givre.html). Rien ne change dans l'appli.*
 
 ## 1. Méthode
 
@@ -78,15 +80,15 @@ semaine » et « Les jours qui viennent », #799) en une seule image.
 
 ### La maquette
 
-[`maquettes/accueil-d.html`](maquettes/accueil-d.html), un fichier sans aucune requête (police
+[`maquettes/accueil-d-givre.html`](maquettes/accueil-d-givre.html), un fichier sans aucune requête (police
 embarquée), données de la démo. Captures :
-[390 clair](maquettes/captures/accueil-d-390-clair.png),
-[390 sombre](maquettes/captures/accueil-d-390-sombre.png),
-[1 280 clair](maquettes/captures/accueil-d-1280-clair.png),
-[1 280 sombre](maquettes/captures/accueil-d-1280-sombre.png).
+[390 clair](maquettes/captures/accueil-d-givre-390-clair.png),
+[390 sombre](maquettes/captures/accueil-d-givre-390-sombre.png),
+[1 280 clair](maquettes/captures/accueil-d-givre-1280-clair.png),
+[1 280 sombre](maquettes/captures/accueil-d-givre-1280-sombre.png).
 
 Rendu et mesure (depuis la racine) :
-`FONTCONFIG_FILE=$PWD/web/e2e/polices-ci.conf node docs/design/maquettes/rendre-accueil-a.mjs accueil-d "Barlow Semi Condensed"`.
+`FONTCONFIG_FILE=$PWD/web/e2e/polices-ci.conf node docs/design/maquettes/rendre-accueil-a.mjs accueil-d-givre "Barlow Semi Condensed"`.
 Mesure du 26/12/2026 : 90 textes par capture, aucun non mesuré ; contraste le plus bas 5,11:1 en
 clair (les lignes vertes de « L'année ») et 7,87:1 en sombre ; police chargée ; aucun débordement ;
 aucune requête.

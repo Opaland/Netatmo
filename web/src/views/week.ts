@@ -5,10 +5,10 @@ import { type DayRecord, pctChange } from '../aggregate';
 import { shownExpected, shownGap } from '../analysis';
 import { ds } from '../app';
 import { comparison } from '../components';
-import { type NoForecast, NO_FORECAST_TEXT, type WeekForecast, readForecast, readMade, weekForecast } from '../forecast';
+import { type NoForecast, NO_FORECAST_TEXT, type ThreadDay, type WeekForecast, readForecast, readMade, threadDays, weekForecast } from '../forecast';
 import { fmt1 } from '../glossary';
 import { html } from '../trusted';
-import { costAvailable, costOf, esc, fmtEur, fmtKwh, lastDay, longDate, nf0 } from '../ui';
+import { costAvailable, costOf, esc, fmtEur, fmtKwh, lastDay, longDate, nf0, table, tableToggle } from '../ui';
 import { NO_CLIMATE_TEXT, type WeekSummary, spanText, weekSummary } from '../week';
 import { judgedOut } from './quality';
 import { heatingPrice } from './setpoint';
@@ -85,4 +85,55 @@ export function weekHtml(w: WeekSummary, ahead = ''): string {
 export function fillWeek(zone: HTMLElement | null, records: DayRecord[]) {
   if (!zone?.isConnected) return;
   zone.innerHTML = html(weekHtml(summaryOf(records), aheadHtml(forecastOf(records), costAvailable() ? heatingPrice() : null, readMade(ds!.forecastMade))));
+}
+
+const WEEKDAY = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+const weekday = (day: string) => WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()];
+const degrees = (t: number | null) => (t === null ? '–' : nf0.format(Math.round(t) + 0)); // + 0: never « -0 »
+
+/**
+ * #884: « Le chauffage, jour après jour », the thread of the Accueil. One bar a day on one axis
+ * (kWh of heating): plain when measured, hatched when expected, never the colour alone; the outdoor
+ * mean is written under each day, not drawn on a second axis. `price`: €/kWh of the heating today.
+ */
+export function threadHtml(days: ThreadDay[], f: WeekForecast | NoForecast, price: number | null): string {
+  const past = days.filter((d) => !d.ahead);
+  const next = days.filter((d) => d.ahead);
+  const measured = past.filter((d) => d.kwh !== null);
+  const sum = measured.reduce((s, d) => s + (d.kwh ?? 0), 0);
+  const max = Math.max(1, ...days.map((d) => d.kwh ?? 0));
+  const pastSpan = past.length ? spanText(past[0].day, past[past.length - 1].day) : '';
+  const partial = measured.length < past.length ? `, ${measured.length} jour${measured.length > 1 ? 's' : ''} sur ${past.length}` : '';
+  const ahead = typeof f === 'string' ? null : f;
+  const said = (d: ThreadDay) => `${longDate(d.day)} : ${d.kwh === null ? 'chauffage non relevé' : `${d.ahead ? '≈\u00a0' : ''}${fmtKwh(d.kwh)}`}${d.mean === null ? '' : `, ${fmt1(d.mean)} °C dehors${d.ahead ? ' annoncés' : ''}`}`;
+  const bar = (d: ThreadDay) =>
+    `<span class="${d.ahead ? 'next' : ''}${d.kwh === null ? ' none' : ''}" style="height:${Math.round(((d.kwh ?? 0) / max) * 100)}%" title="${esc(said(d))}"></span>`;
+  const rows = days.map((d) => [esc(longDate(d.day)), d.kwh === null ? '—' : esc(fmtKwh(d.kwh)), d.mean === null ? '—' : esc(`${fmt1(d.mean)} °C`), d.ahead ? 'attendu' : 'mesuré']);
+  const label = `Chauffage par jour : ${fmtKwh(sum)} mesurés ${pastSpan}${ahead ? `, ≈\u00a0${fmtKwh(ahead.kwh)} attendus ${spanText(ahead.from, ahead.to)}` : ''}`; // spanText ends on « nov. »: no second full stop (#746)
+  return `<div class="card-head"><h2 id="thread-title">Le chauffage, jour après jour</h2></div>
+    <div class="thread-heads">
+      <p><b class="num">${esc(fmtKwh(sum))}</b> <span class="muted">mesurés ${esc(pastSpan)}${esc(partial)}</span></p>
+      ${
+        ahead
+          ? `<p><b class="num">≈\u00a0${esc(fmtKwh(ahead.kwh))}</b> <span class="muted">attendus ${esc(spanText(ahead.from, ahead.to))}${price !== null ? `, ${esc(`≈\u00a0${fmtEur(ahead.kwh * price)}`)}` : ''}</span></p>`
+          : ''
+      }
+    </div>
+    <div class="thread${next.length ? ' has-next' : ''}" style="--thread-days:${days.length};--thread-past:${past.length}">
+      <div class="thread-bars" role="img" aria-label="${esc(label)}">${days.map(bar).join('')}</div>
+      <div class="thread-axis" aria-hidden="true">${days.map((d) => `<span>${weekday(d.day)}</span>`).join('')}</div>
+      <div class="thread-axis muted" aria-hidden="true">${days.map((d) => `<span>${esc(degrees(d.mean))}</span>`).join('')}</div>
+    </div>
+    <p class="thread-key muted" aria-hidden="true"><span>mesuré</span><span>°C dehors, en moyenne</span>${next.length ? '<span>attendu</span>' : '<span></span>'}</p>
+    ${typeof f === 'string' && NO_FORECAST_TEXT[f] ? `<p class="hint muted">${esc(NO_FORECAST_TEXT[f])}</p>` : ''}
+    ${tableToggle(table(['Jour', 'Chauffage', 'Dehors', ''], rows))}
+    <p class="card-foot"><a class="link" href="#historique">Les mois et les années : Historique</a></p>`;
+}
+
+/** Fills the thread card of the Accueil. */
+export function fillThread(card: HTMLElement | null, records: DayRecord[]) {
+  if (!card?.isConnected) return;
+  const f = forecastOf(records);
+  card.removeAttribute('aria-busy');
+  card.innerHTML = html(threadHtml(threadDays(records, ds!.weather ?? null, lastDay(), typeof f === 'string' ? [] : f.days), f, costAvailable() ? heatingPrice() : null));
 }

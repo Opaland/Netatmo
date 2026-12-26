@@ -504,7 +504,9 @@ try {
         await go(page, 'historique');
       }
       const charts = await page.locator('.chart canvas').count();
-      if (!charts && !['outils', 'parametres'].includes(view)) errors.push(`${name}/${view}: aucun graphique rendu`);
+      // #884: the chart of the Accueil is the thread of days, plain HTML (no canvas)
+      const thread = view === 'accueil' ? await page.locator('#thread-card .thread-bars span').count() : 0;
+      if (!charts && !thread && !['outils', 'parametres'].includes(view)) errors.push(`${name}/${view}: aucun graphique rendu`);
       // Tooltip (ECharts) shown then hidden: goes through the Trusted Types policy.
       if (charts && !opts.isMobile) {
         const canvas = page.locator('.chart canvas').first();
@@ -605,7 +607,9 @@ try {
         // S-12.2 (v1.5): the household view is opt-in; real per-room figures by default, the
         // switch of ⚙ Affichage merges the bedrooms (display only: same total), detail on demand until the lock
         const picker = async () => (await go(page, 'pieces'), page.locator('.rooms-panel').textContent());
-        const total = async () => (await go(page, 'accueil'), page.locator('.period-total strong').first().textContent());
+        // #884: the total since 1 January, a tile of the Accueil (the twelve-month total left with its
+        // chart). Not the month tile: it leaves an offline room out, and the grouped bedrooms with it
+        const total = async () => (await go(page, 'accueil'), page.locator('.home-tiles .kpi-value').nth(1).textContent());
         const display = () => go(page, 'parametres-affichage');
         if (!(await picker()).includes('Chambre parentale') || (await picker()).includes('Chambres')) errors.push('vue foyer : active par défaut (doit être désactivée)');
         const before = await total();

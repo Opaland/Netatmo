@@ -101,6 +101,21 @@ export function gestesLine(): string {
   return `${first.title}, ≈ ${fmtEur(first.eur)} par an${rest.length ? ` · ${rest.length} autre${rest.length > 1 ? 's' : ''} piste${rest.length > 1 ? 's' : ''}` : ''}`;
 }
 
+/**
+ * #884: the line of the Accueil, « Ce qui vaut le coup »: the largest gain, in euros a year, and
+ * how many there are; '' when the app knows none (the zone then stays empty).
+ */
+export function gainsHtml(all: Geste[]): string {
+  const [first, ...rest] = all;
+  if (!first) return '';
+  return list([{ title: 'Ce qui vaut le coup', sub: rest.length ? `${first.title}, la première de ${rest.length + 1} pistes` : first.title, value: `≈\u00a0${fmtEur(first.eur)} par an`, href: '#outils-economies' }], 'Économies possibles');
+}
+
+/** Fills the zone of the Accueil. */
+export function fillGains(zone: HTMLElement | null) {
+  if (zone?.isConnected) zone.innerHTML = html(gainsHtml(gestes()));
+}
+
 const gesteHtml = (g: Geste, i: number) => `<li class="card geste" id="geste-${g.id}">
     <h2>${i + 1}. ${esc(g.title)}</h2>
     <p class="geste-eur"><b class="num">≈\u00a0${esc(fmtEur(g.eur))}</b> par an</p>

@@ -7,7 +7,7 @@ composants (§ 4) et les règles d'accessibilité (§ 5). Les [maquettes](maquet
 cette direction ; leur feuille [`maquettes/ds.css`](maquettes/ds.css) est le prototype des jetons.*
 
 
-**Direction D « Givre et braise » (D139, 26/12/2026).** Elle remplace la direction A et, pour l'interface, les choix des § 2 et § 3.1 à 3.3 ci-dessous : neutres « givre » (`--givre-*`) et encre « nuit » (`--nuit-*`) à la place de sand et d'iris pour les surfaces, le texte, l'accent, le focus et l'état « information » ; Barlow Semi Condensed 600 (`--face-display`, `web/src/fonts/`, SIL OFL 1.1) pour les titres et les chiffres clés ; titres de carte à 20 px, titre de page et verdict à 24 px, chiffre de tuile à 28 px. Les couleurs de données (usages, pièces, années, tarifs, rampe, états) ne changent pas. Détail et raisons : [audit du 26/12/2026](audit-2026-12.md).
+**Direction D « Givre et braise » (D139, 26/12/2026).** Elle remplace la direction A et, pour l'interface, les choix des § 2 et § 3.1 à 3.3 ci-dessous : neutres « givre » (`--givre-*`) et encre « nuit » (`--nuit-*`) à la place de sand et d'iris pour les surfaces, le texte, l'accent, le focus et l'état « information » ; Barlow Semi Condensed 600 (`--face-display`, `web/src/fonts/`, SIL OFL 1.1) pour les titres et les chiffres clés ; titres de carte à 20 px, titre de page et verdict à 24 px, chiffre de tuile à 28 px. Les couleurs de données (usages, pièces, années, tarifs, rampe, états) ne changent pas. Détail et raisons : [audit du 26/12/2026](direction-d-givre-et-braise.md).
 
 ## 1. Banc d'essai (benchmark)
 

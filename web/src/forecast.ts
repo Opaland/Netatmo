@@ -159,6 +159,29 @@ function pastDays(records: DayRecord[], weather: Weather, exclude: Set<string>, 
   return { kwh, mean: mean / n };
 }
 
+export interface ThreadDay {
+  day: string;
+  /** Heating of the day: measured, or expected when `ahead`; null: no heating record that day. */
+  kwh: number | null;
+  /** Outdoor mean of the day, measured or announced; null when not known. */
+  mean: number | null;
+  ahead: boolean;
+}
+
+/**
+ * #884: the thread of days of the Accueil. The `n` days ending on `last` as they were measured
+ * (heating only), then the days expected (`ahead`, the days of weekForecast, none without one).
+ */
+export function threadDays(records: DayRecord[], weather: Weather | null, last: string, ahead: WeekForecast['days'], n = FORECAST_DAYS): ThreadDay[] {
+  const from = addDays(last, 1 - n);
+  const perDay = new Map<string, number>();
+  for (const r of records) if (r.cat === 'heating' && r.day >= from && r.day <= last) perDay.set(r.day, (perDay.get(r.day) ?? 0) + r.kwh);
+  const out: ThreadDay[] = [];
+  for (let d = from; d <= last; d = addDays(d, 1)) out.push({ day: d, kwh: perDay.get(d) ?? null, mean: weather?.get(d)?.[2] ?? null, ahead: false });
+  for (const a of ahead) out.push({ day: a.day, kwh: a.kwh, mean: a.mean, ahead: true });
+  return out;
+}
+
 /** The words of a missing forecast (nothing more without weather: the card says it already). */
 export const NO_FORECAST_TEXT: Record<NoForecast, string> = {
   'sans-meteo': '',

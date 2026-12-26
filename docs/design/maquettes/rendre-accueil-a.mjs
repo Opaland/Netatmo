@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(new URL('../../../web/package.json', import.meta.url));
 const { chromium } = require('playwright');
 
-// The mock-up and its heading font: accueil-a by default; « accueil-d "Barlow Semi Condensed" » for
-// the direction D proposal (docs/design/audit-2026-12.md).
+// The mock-up and its heading font: accueil-a by default; « accueil-d-givre "Barlow Semi Condensed" » for
+// the direction D proposal (docs/design/direction-d-givre-et-braise.md).
 const [MOCKUP = 'accueil-a', FONT = 'Atkinson Hyperlegible Next'] = process.argv.slice(2);
 const page = new URL(`${MOCKUP}.html`, import.meta.url);
 const out = (name) => fileURLToPath(new URL(`captures/${name}`, import.meta.url));

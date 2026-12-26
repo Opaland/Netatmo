@@ -537,7 +537,7 @@ button.icon-btn {
     min-width: 0;
   }
   #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='usages'])
-    > :is(.verdict, .home-tiles, #counted-card, #consumption-card, #part-1, #part-2, #share-card, #power-card) {
+    > :is(.verdict, .home-tiles, #counted-card, #thread-card, #part-1, #part-2, #share-card, #power-card) {
     grid-column: span 6;
   }
   #view > :is(.seg, .rooms-picker) {
@@ -2669,8 +2669,80 @@ code.hash {
 .home-tiles .kpi-sub {
   line-height: 1.45;
 }
-.chart.home-chart {
-  height: 230px;
+#gains-zone .list {
+  margin-bottom: var(--space-4);
+}
+/* #884 (direction D): the thread of days. One bar a day on one axis, plain when measured, hatched
+   when expected; the line between the two is « today ». */
+.thread-heads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+}
+.thread-heads p {
+  margin: 0;
+  font-size: var(--font-sm);
+}
+.thread-heads .num {
+  display: block;
+  text-align: left;
+  font-family: var(--face-display);
+  font-size: var(--font-kpi);
+  line-height: 1.2;
+}
+.thread {
+  position: relative;
+  margin-top: var(--space-3);
+  container-type: inline-size;
+}
+/* large text (200 %): fourteen labels no longer fit under the bars; the table says them */
+@container (max-width: 15rem) {
+  .thread-axis,
+  .thread-key {
+    display: none;
+  }
+}
+.thread-bars,
+.thread-axis {
+  display: grid;
+  grid-template-columns: repeat(var(--thread-days), minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.thread-bars {
+  align-items: end;
+  height: 96px;
+}
+.thread-bars span {
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background: var(--usage-heating);
+  min-height: 1px;
+}
+.thread-bars span.next {
+  background: repeating-linear-gradient(135deg, var(--usage-heating) 0 2px, var(--usage-heating-soft) 2px 5px);
+}
+.thread-bars span.none {
+  background: var(--border-strong);
+}
+.thread.has-next::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% * var(--thread-past) / var(--thread-days) - 1px);
+  width: 2px;
+  background: var(--text);
+}
+.thread-key {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-xs);
+}
+.thread-axis {
+  margin-top: var(--space-1);
+  text-align: center;
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
 }
 /* the alerts of the screen, grouped; a zone with nothing to say takes no room */
 .alerts {

@@ -14,6 +14,7 @@ import {
   readForecast,
   readMade,
   runError,
+  threadDays,
   weekForecast,
 } from './forecast';
 
@@ -228,5 +229,30 @@ describe('weekForecast : la somme et sa fourchette', () => {
     expect(typeof weekForecast(records, weather, ahead('2026-11-09', Array(FORECAST_MIN_DAYS).fill(5)), new Set(), '2026-11-08')).toBe('object');
     expect(weekForecast([], weather, ahead('2026-11-09', [5, 5, 5]), new Set(), '2026-11-08')).toBe('sans-signature');
     expect(NO_FORECAST_TEXT['sans-prevision']).toContain('prochaine collecte');
+  });
+});
+
+describe('threadDays : le fil des jours, mesuré puis attendu (#884)', () => {
+  const weather: Weather = new Map();
+  const records: DayRecord[] = [];
+  season('2026-11-02', 7, records, weather); // T = 2..8, heating 36..24
+  records.push({ day: '2026-11-05', room: 'bureau', cat: 'heating', kwh: 1 }, { day: '2026-11-01', room: 'salon', cat: 'heating', kwh: 99 });
+  const expected = [{ day: '2026-11-09', mean: 4, kwh: 32 }, { day: '2026-11-10', mean: 5, kwh: 30 }];
+
+  it('sept jours mesurés finissant au dernier jour, chauffage seul et sommé par jour, puis les jours attendus', () => {
+    const t = threadDays(records, weather, '2026-11-08', expected);
+    expect(t.map((d) => d.day)).toEqual(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09', '2026-11-10']);
+    expect(t.slice(0, 7).map((d) => d.kwh)).toEqual([36, 34, 32, 31, 28, 26, 24]); // the 5th: 30 + 1 (two rooms), never the water heater
+    expect(t.slice(0, 7).map((d) => d.mean)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    expect(t.map((d) => d.ahead)).toEqual([false, false, false, false, false, false, false, true, true]);
+    expect(t.slice(7)).toEqual([{ day: '2026-11-09', kwh: 32, mean: 4, ahead: true }, { day: '2026-11-10', kwh: 30, mean: 5, ahead: true }]);
+  });
+
+  it('un jour sans relevé de chauffage ou sans température dit null, pas zéro', () => {
+    const t = threadDays(records.filter((r) => r.day !== '2026-11-04'), new Map([...weather].filter(([d]) => d !== '2026-11-06')), '2026-11-08', []);
+    expect(t).toHaveLength(7);
+    expect(t[2]).toEqual({ day: '2026-11-04', kwh: null, mean: 4, ahead: false });
+    expect(t[4]).toEqual({ day: '2026-11-06', kwh: 28, mean: null, ahead: false });
+    expect(threadDays(records, null, '2026-11-08', [], 3).map((d) => [d.day, d.mean])).toEqual([['2026-11-06', null], ['2026-11-07', null], ['2026-11-08', null]]);
   });
 });
