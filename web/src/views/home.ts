@@ -40,7 +40,7 @@ import { avgPrice, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay
 import { yoyGapNote } from './quality';
 import { leftName, offlineEstimate, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
 import { offlineText, runStart } from '../room-offline';
-import { type Scope, fmtMoney, homeScope, money, yoy } from './verdict-scope';
+import { type Scope, fmtMoney, homeScope, money, spentIn, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
 import { WOOD_ROOM, woodSpread } from '../wood';
 import { renewAlert } from './renew';
@@ -226,18 +226,32 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
   // second total (it said 24 € of electricity under « 26 € d’électricité + bois »)
   const ms = homeScope(records, monthFrom, last, wood);
   const mo = ms.spent;
-  const yr = money(records, yearFrom, last);
-  const mv = ms.v;
+  // #886: the same for the year: the tiles take the scope of the verdict of « Année » (it said
+  // 838 € above « Depuis le 1er janvier 891 € », and ≈ 1 106 € above ≈ 1 171 €)
+  const ys = homeScope(records, yearFrom, last, wood);
+  const yr = ys.spent;
+  const yOut = leftOut([...ys.left, ...ys.unmeasured.names]);
   const mOut = leftOut([...ms.left, ...ms.unmeasured.names]); // #570: the rooms out of the verdict, named
+  // what a tile counts beyond the electricity of every room, in words; the year's says « même
+  // périmètre » when it is the month's, written just above (#311: the screen holds in three)
+  const scopeWords = (s: Scope, out: string) => `${s.wood ? `, ${WOOD_INCLUDED}` : ''}${out ? `, ${out.replace(/, hors ligne$/, '')}` : ''}`;
+  const mScope = scopeWords(ms, mOut);
+  const yScope = scopeWords(ys, yOut);
+  const mv = ms.v;
   const versus = (from: string, to: string, w: Map<string, [number, number]> | null = null) => {
     const p = yoy(records, from, to, w);
     return p === null ? `<span class="delta neutral">${NO_REFERENCE}</span>` : comparison(p, vsLabel(from, to)) + yoyGapNote(records, from, to);
   };
   // the year-end projection: real cost so far + the kWh still to come (#291)
-  const p = projectYear(records, last);
-  const price = yr.unit === '€' ? (yr.kwh > 0 ? yr.value / yr.kwh : avgPrice(records)) : null;
-  const end = p ? (yr.unit === '€' ? projectedCost(yr.value, p.ytd, p.projected, price) : p.projected) : null;
-  const prev = money(records, `${year - 1}-01-01`, `${year - 1}-12-31`);
+  const p = projectYear(ys.records, last);
+  const end = projection(ys.records, homeRange('year', last), ys.v, yr);
+  // the year before over the same scope: the same rooms, the wood counted when it counts now
+  const prev = spentIn(
+    ys.records.filter((r) => r.room !== WOOD_ROOM), // the wood is added by spentIn, at its own price
+    `${year - 1}-01-01`, `${year - 1}-12-31`,
+    ys.wood ? wood : null,
+    firstDay(),
+  );
   const prevFull = firstDay() <= `${year - 1}-01-01` && prev.value > 0;
   const endSub =
     end === null
@@ -249,11 +263,15 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
     ${tile({
       // #383: the scope in the label (beside the amount, no extra line: #311)
       // #466: and what it counts (« chauffage et eau chaude »), the words of the scope line
-      label: `${PERIOD.month}, au ${ord(last)}, ${countedWhat(state.cat)}${ms.wood ? `, ${WOOD_INCLUDED}` : ''}${mOut ? `, ${mOut.replace(/, hors ligne$/, '')}` : ''}`,
+      label: `${PERIOD.month}, au ${ord(last)}, ${countedWhat(state.cat)}${mScope}`,
       value: fmtMoney(mo.value, mo.unit),
       sub: `${versus(monthFrom, last, ms.wood ? wood : null)}${mv ? `<br>${comparison(mv.pct, expectedLabel(mv.climate))}` : ''}`,
     })}
-    ${tile({ label: PERIOD.ytd, value: fmtMoney(yr.value, yr.unit), sub: versus(yearFrom, last) })}
+    ${tile({
+      label: `${PERIOD.ytd}${yScope && yScope === mScope ? ', même périmètre' : yScope}`,
+      value: fmtMoney(yr.value, yr.unit),
+      sub: versus(yearFrom, last, ys.wood ? wood : null),
+    })}
     ${
       end === null
         ? ''
