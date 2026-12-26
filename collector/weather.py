@@ -46,6 +46,13 @@ def degree_days(tmin: float, tmax: float, base: float = DJU_BASE) -> float:
     return max(0.0, base - (tmin + tmax) / 2)
 
 
+def heat_on_weather(daily: dict[str, dict[str, float]], rooms, weather: dict, a: str, b: str) -> float:
+    """kWh of `rooms` over the days of [a, b] that HAVE an outdoor temperature: a heating per degree
+    day divides these, never the whole span by the degree days of part of it (#841; the app's
+    `onWeather`, web/src/aggregate.ts)."""
+    return sum(wh for rid in rooms for d, wh in daily.get(rid, {}).items() if a <= d <= b and weather.get(d)) / 1000
+
+
 class WeatherError(SourceError):
     """S-1.16 #261: never httpx's raise_for_status(), whose message holds the URL, hence the
     home's coordinates (latitude / longitude in the query string)."""

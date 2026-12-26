@@ -32,7 +32,7 @@ from .budget import METER
 from .claude import MODEL, unknown_numbers  # noqa: F401 - the harness's rules, read here by the tests
 from .model import WATER_HEATER, classify_room
 from .storage import Store
-from .weather import degree_days
+from .weather import degree_days, heat_on_weather
 
 log = logging.getLogger(__name__)
 
@@ -557,10 +557,13 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
         facts["temperature_exterieure_moyenne"] = tmean(first, last)
         facts["temperature_exterieure_moyenne_annee_precedente"] = tmean(pfirst, plast)
         if d_now > 20 and d_prev > 20 and prev_c.get("heating"):
-            a, b = now_c.get("heating", 0) / d_now, prev_c["heating"] / d_prev
-            facts["chauffage_kwh_par_dju"] = round(a, 2)
-            facts["chauffage_kwh_par_dju_annee_precedente"] = round(b, 2)
-            facts["evolution_a_climat_egal_pct"] = round((a / b - 1) * 100)
+            heating = [rid for rid in rooms if rooms[rid]["category"] == "heating"]
+            a = heat_on_weather(daily, heating, weather, first, last) / d_now
+            b = heat_on_weather(daily, heating, weather, pfirst, plast) / d_prev
+            if b:  # #841: no heating on the days with a temperature the year before: nothing to say
+                facts["chauffage_kwh_par_dju"] = round(a, 2)
+                facts["chauffage_kwh_par_dju_annee_precedente"] = round(b, 2)
+                facts["evolution_a_climat_egal_pct"] = round((a / b - 1) * 100)
     # Estimated cost under the shared contract (S-12.1), when there is one
     contract = meta.get("contract")
     if contract:

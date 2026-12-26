@@ -16,6 +16,7 @@ by the app (Paramètres → Alerte froid prolongé), on the owner's devices only
 from __future__ import annotations
 
 import json
+import math
 import os
 from datetime import date, timedelta
 from pathlib import Path
@@ -84,7 +85,9 @@ def daily_means(store: Store, room: str) -> dict[str, float]:
 
 
 def cold_status(means: dict[str, float], threshold: float, days: int, archive_last: str) -> tuple[str, int]:
-    """("cold" | "ok" | "stale", consecutive days below the threshold ending on the last reading)."""
+    """("cold" | "ok" | "stale", consecutive days below the threshold ending on the last reading).
+    A mean that is not a finite number is no reading (web/src/cold.ts coldStatus, #841)."""
+    means = {d: v for d, v in means.items() if math.isfinite(v)}
     if not means:
         return "stale", 0
     ordered = sorted(means)

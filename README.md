@@ -188,6 +188,11 @@ tels quels (toujours chiffrés) dans `data/` (ou `DATA_DIR`), en remplaçant ceu
 commitez-les pour que le site les serve (dans la branche `data` si la variable `DATA_BRANCH` est
 posée, voir ci-dessous).
 
+Chaque enveloppe doit avoir le sel et la dérivation du `keyinfo` de la sauvegarde (l'appli n'en
+connaît pas d'autre), sinon la restauration est refusée. Un document de `data/` absent de la
+sauvegarde est nommé ; s'il n'est plus lisible avec cette clé (un `rekey` depuis), il est déplacé
+dans `data-avant-restauration/` (jamais commité), à vider avant une autre restauration (#841).
+
 **Ce que compte `verify` (#550).** L'énergie par année et par catégorie, comptée comme l'appli :
 chaque jour une fois, dans l'année du jour. Un jour présent dans deux fichiers d'année (l'audit le
 nomme `deux-fichiers`) garde la valeur du fichier de son année, jamais la somme des deux ; un jour
@@ -414,7 +419,7 @@ collecte. Tant que l'IA est bloquée, une issue **« 🛑 IA bloquée : budget o
 a coupé, depuis quand et comment réarmer, sans aucun montant ; elle se ferme seule quand l'IA repart.
 État des données → État des sources montre la dépense estimée du mois face au plafond, les appels du
 jour et l'état du disjoncteur. La revue par agents (`revue-agents.yml`) refuse de partir au-delà de
-6 runs dans le mois (variable `IA_MAX_REVUES_MOIS`), compte lu dans l'API Actions sans secret ; deux
+6 démarrages de l’agent dans le mois (variable `IA_MAX_REVUES_MOIS` ; un lancement refusé avant lui ne compte pas), compte lu dans l'API Actions sans secret ; deux
 collectes, ou deux revues, ne tournent jamais en même temps (`concurrency`).
 
 Une fois par mois, l'application calcule elle-même tous les chiffres du mois écoulé, et Claude
@@ -596,7 +601,8 @@ elle est déjà ouverte : fenêtre oubliée, radiateur bloqué… L'issue étant
 jour d'absence du logement (mode absence ou hors-gel au moins 6 h sur tous les radiateurs, D119), ni
 un jour perdu, estimé ou de coupure ; l'issue se ferme seule après 7 jours sans nouveau jour
 inhabituel (D120). La **variable** facultative `APP_URL` donne l'adresse de l'application quand elle
-n'est pas celle de GitHub Pages.
+n'est pas celle de GitHub Pages (pour les liens de toutes les alertes, « jeton à renouveler »
+comprise).
 
 **Pourquoi ce jour-là ? (#720)** Avec la clé `ANTHROPIC_API_KEY`, la même nuit, Claude explique ce
 jour en deux ou trois phrases. Le **code** calcule les faits du jour (écart du chauffage à l'attendu,

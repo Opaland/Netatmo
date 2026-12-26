@@ -36,6 +36,7 @@ from collector.review import (
     unmeasured_reasons,
 )
 from collector.storage import Store
+from collector.weather import heat_on_weather
 
 ROOT = Path(__file__).resolve().parent.parent
 VECTOR = json.loads((ROOT / "web/src/__fixtures__/climat-egal.json").read_text(encoding="utf-8"))
@@ -163,6 +164,27 @@ def test_climate_equal_with_the_rooms_measured_on_both_sides(tmp_path):
     # 19 kWh for 12 degree days against 19 for 13: +8 % per degree day, the app's own perDjuChange
     assert cmp["evolution_a_climat_egal_pct"] == round(per_dju_change(19 * n, 12 * n, 19 * n, 13 * n)) == 8
     assert cmp["evolution_pct"] == 20  # 24 kWh a day against 20, the water heaters included
+
+
+@pytest.mark.parametrize("case", VECTOR["heat_on_weather"], ids=lambda c: c["name"])
+def test_heat_on_weather_is_the_app_s_rule(case):
+    daily = {"1": {d: kwh * 1000.0 for d, kwh in case["kwh"].items()}}
+    weather = {d: [2.0, 8.0, 5.0] for d in case["weather_days"]}
+    assert heat_on_weather(daily, ["1"], weather, case["from"], case["to"]) == case["expected"]
+
+
+def test_days_without_weather_leave_the_heating_per_degree_day(tmp_path):
+    """#841: 9 days of the year before without a temperature. Same heating per degree day as with them:
+    before, the whole season's heating was divided by the degree days of part of it."""
+    whole = review_facts(home(tmp_path / "a"), SEASON)["comparaison"]
+    store = home(tmp_path / "b")
+    for d in PREV[:9]:
+        del store.doc("weather")["outdoor"][d]
+    cut = review_facts(store, SEASON)["comparaison"]
+    assert cut["dju_periode_precedente"] == whole["dju_periode_precedente"] - 9 * 13
+    assert cut["evolution_a_climat_egal_pct"] == whole["evolution_a_climat_egal_pct"] == 8
+    assert cut["chauffage_kwh_par_dju_periode_precedente"] == whole["chauffage_kwh_par_dju_periode_precedente"]
+    assert cut["chauffage_kwh_periode_precedente"] == whole["chauffage_kwh_periode_precedente"]  # the total stays
 
 
 def test_the_rooms_under_pseudonyms_and_no_name_sent(tmp_path):

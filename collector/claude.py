@@ -41,7 +41,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import redact
-from .budget import METER
+from .budget import METER, CallCapReached
 from .claude_budget import LEDGER, IABlocked  # noqa: F401 - IABlocked: what `ask` and `check_key` raise
 from .storage import Store
 from .weather import DJU_BASE
@@ -381,16 +381,24 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
     text, truncated = "", False
     check = fn.scope or unknown_numbers
     for attempt in range(fn.rewrites + 1):
-        with _guarded(fn.name):
-            response = cl.beta.messages.create(
-                model=MODEL,
-                max_tokens=fn.max_tokens,
-                betas=BETAS,
-                fallbacks=FALLBACKS,
-                output_config={"effort": fn.effort},
-                system=fn.system,
-                messages=messages,
-            )
+        try:
+            with _guarded(fn.name):
+                response = cl.beta.messages.create(
+                    model=MODEL,
+                    max_tokens=fn.max_tokens,
+                    betas=BETAS,
+                    fallbacks=FALLBACKS,
+                    output_config={"effort": fn.effort},
+                    system=fn.system,
+                    messages=messages,
+                )
+        except (CallCapReached, IABlocked) as err:
+            if not attempt:
+                raise
+            # #841: a cap or the breaker holds the REWRITE: the first text is paid for and counted,
+            # so it is kept, unverified (dropped, the function stayed due and paid again each night).
+            log.warning("IA « %s » : réécriture non demandée (%s), 1er texte gardé", fn.name, type(err).__name__)
+            break
         _after_call(fn.name, add_usage(usage, response))
         if response.stop_reason == "refusal":
             category = getattr(getattr(response, "stop_details", None), "category", None)

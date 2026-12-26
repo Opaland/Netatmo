@@ -71,6 +71,13 @@ describe('S-5.9 questions answered by code', () => {
     expect(a.lines[4]).toBe('Plus fortes variations : Chambre (+93 kWh).');
   });
 
+  it('why: a day without outdoor temperature leaves the heating per degree day (#841)', () => {
+    const w = weather('2024-01-01', '2025-01-31', () => 6);
+    for (let d = 1; d <= 6; d++) w.delete(`2024-01-0${d}`); // still 80 % of the month
+    const a = answer('why', '2025-01', base(records, { weather: w }));
+    expect(a.lines.join(' ')).toContain('À climat égal, le chauffage par degré-jour a évolué de +20 %.');
+  });
+
   it('why: without weather nor prices, says what it cannot separate', () => {
     const a = answer('why', '2025-01', base(records));
     expect(a.lines[0]).toContain('Sans prix renseigné, je compare en kWh');
