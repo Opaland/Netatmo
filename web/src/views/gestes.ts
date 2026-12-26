@@ -108,7 +108,7 @@ export function gestesLine(): string {
 export function gainsHtml(all: Geste[]): string {
   const [first, ...rest] = all;
   if (!first) return '';
-  return list([{ title: 'Ce qui vaut le coup', sub: rest.length ? `${first.title}, la première de ${rest.length + 1} pistes` : first.title, value: `≈\u00a0${fmtEur(first.eur)} par an`, href: '#outils-economies' }], 'Économies possibles');
+  return list([{ title: 'Ce qui vaut le coup', sub: rest.length ? `${first.title} · ${rest.length + 1} pistes` : first.title, value: `≈\u00a0${fmtEur(first.eur)} par an`, href: '#outils-economies' }], 'Économies possibles');
 }
 
 /** Fills the zone of the Accueil. */

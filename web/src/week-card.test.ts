@@ -126,7 +126,7 @@ describe('La ligne « Ce qui vaut le coup » de l’Accueil (#884)', () => {
     expect(one).toMatch(/Ce qui vaut le coup\s*Demander 1 °C de moins aux radiateurs\s*≈ 108 € par an/);
     expect(one).not.toMatch(/piste/);
     const two = gainsHtml([g('consigne', 108.4, 'Demander 1 °C de moins aux radiateurs'), g('offre', 92, 'Passer à l’offre Tempo')]);
-    expect(text(two)).toMatch(/Demander 1 °C de moins aux radiateurs, la première de 2 pistes/);
+    expect(text(two)).toMatch(/Demander 1 °C de moins aux radiateurs · 2 pistes/);
     expect(two).toMatch(/href="#outils-economies"/);
     expect(gainsHtml([])).toBe('');
   });
