@@ -4,7 +4,7 @@
 // <meta name="theme-color"> of index.html).
 
 /** Light page surface (--surface-page = --sand-2, styles/tokens.primitives.css). */
-export const THEME_COLOR = '#f9f9f8';
+export const THEME_COLOR = '#f1f4f7';
 
 /** The pages a long press on the icon opens directly (stable routes of #308). */
 export const SHORTCUTS: { name: string; short_name: string; description: string; hash: string }[] = [

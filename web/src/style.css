@@ -73,6 +73,25 @@ h3,
   line-height: 1.3;
   font-weight: 600;
 }
+/* Direction D (#884): headings and key figures speak in the display face; running text stays in
+   the system font. One weight (600), latin subset, swapped in when loaded. */
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url('./fonts/barlow-semi-condensed-600.woff2') format('woff2');
+}
+h1,
+h2,
+.t-page,
+.t-card,
+.verdict-title,
+.kpi-value,
+.geste-eur .num {
+  font-family: var(--face-display);
+  letter-spacing: 0.01em;
+}
 h1,
 .t-page {
   font-size: var(--font-xl);

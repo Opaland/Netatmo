@@ -21,6 +21,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   ajoute et l'écran le dit. Choix proposés, à confirmer (#799) : horizon de 7 jours, chauffage seul,
   dans le pli de « Cette semaine » (l'Accueil est à 22 px de sa limite de trois écrans).
 - **Audit design et UX du 26/12/2026** (`docs/design/audit-2026-12.md`) : treize constats mesurés sur dix écrans de la démo, et une direction D « Givre et braise » proposée face à la direction A, montrée sur une maquette de l'Accueil (`docs/design/maquettes/accueil-d.html`). Rien ne change dans l'appli ; la direction A (D113) reste en vigueur.
+- **Direction D « Givre et braise », premier lot** (D139, #884, décidée le 26/12/2026) : l'interface passe aux gris bleutés et à une seule encre nuit (surfaces, texte, accent, focus), l'iris quitte l'interface, les titres et les chiffres clés sont en Barlow Semi Condensed 600 auto-hébergée (22 kB, SIL OFL 1.1), un cran plus grands. Les couleurs de données ne changent pas. Les captures de référence seront régénérées par la CI.
 
 ## v3.1 — décembre 2026 : prises Meross
 

@@ -7,23 +7,23 @@
 :root {
   color-scheme: light;
   /* surfaces and lines */
-  --surface-page: var(--sand-2);
+  --surface-page: var(--givre-1);
   --surface-card: #ffffff;
-  --surface-sunken: var(--sand-3);
+  --surface-sunken: var(--givre-2);
   --surface-raised: #ffffff;
-  --border: var(--sand-6);
-  --border-strong: var(--sand-9); /* field and control outlines: 3:1 */
-  --grid: var(--sand-4);
+  --border: var(--givre-3);
+  --border-strong: var(--givre-9); /* field and control outlines: 3:1 */
+  --grid: var(--givre-2);
   /* text */
-  --text: var(--sand-12);
-  --text-muted: var(--sand-11);
-  /* accent: iris (never orange or blue, kept for the usages) */
-  --accent: var(--iris-9);
-  --accent-hover: var(--iris-10);
-  --accent-text: var(--iris-11);
-  --accent-soft: var(--iris-3);
+  --text: var(--nuit-12);
+  --text-muted: var(--nuit-11);
+  /* accent: the night ink of direction D (#884), never orange or blue, kept for the usages */
+  --accent: var(--nuit-12);
+  --accent-hover: var(--nuit-9);
+  --accent-text: var(--nuit-10);
+  --accent-soft: var(--nuit-soft);
   --accent-ink: #ffffff;
-  --focus: var(--iris-9);
+  --focus: var(--nuit-12);
   /* usages: one meaning, one colour */
   --usage-heating: var(--orange-10); /* step 10: 3:1 on white (step 9 is 2.97) */
   --usage-heating-text: var(--orange-11);
@@ -73,8 +73,8 @@
   --state-warn-soft: var(--amber-3);
   --state-bad: #b8290d; /* tomato 11 darkened: 4.5:1 on its soft fill */
   --state-bad-soft: var(--tomato-3);
-  --state-info: var(--iris-11);
-  --state-info-soft: var(--iris-3);
+  --state-info: var(--nuit-10);
+  --state-info-soft: var(--nuit-soft);
   /* elevation */
   --shadow-1: 0 1px 2px rgb(33 32 28 / 0.06), 0 1px 3px rgb(33 32 28 / 0.06);
   --shadow-3: 0 8px 24px rgb(33 32 28 / 0.14);
@@ -90,21 +90,21 @@
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme='light'])) {
     color-scheme: dark;
-    --surface-page: var(--sand-d1);
-    --surface-card: var(--sand-d2);
-    --surface-sunken: var(--sand-d3);
-    --surface-raised: var(--sand-d3);
-    --border: var(--sand-d6);
-    --border-strong: var(--sand-d9);
-    --grid: var(--sand-d4);
-    --text: var(--sand-d12);
-    --text-muted: var(--sand-d11);
-    --accent: var(--iris-d9);
-    --accent-hover: #4b4bc0;
-    --accent-text: var(--iris-d11);
-    --accent-soft: var(--iris-d3);
-    --accent-ink: #ffffff;
-    --focus: var(--iris-d11);
+    --surface-page: var(--givre-d1);
+    --surface-card: var(--givre-d2);
+    --surface-sunken: var(--givre-d3);
+    --surface-raised: var(--givre-d3);
+    --border: var(--givre-d6);
+    --border-strong: var(--givre-d9);
+    --grid: var(--givre-d4);
+    --text: var(--givre-d12);
+    --text-muted: var(--givre-d11);
+    --accent: var(--givre-d12);
+    --accent-hover: #ffffff;
+    --accent-text: var(--nuit-d11);
+    --accent-soft: var(--nuit-dsoft);
+    --accent-ink: var(--givre-d1);
+    --focus: var(--nuit-d11);
     --usage-heating: var(--orange-d9);
     --usage-heating-text: var(--orange-d11);
     --usage-heating-soft: var(--orange-d3);
@@ -143,8 +143,8 @@
     --state-warn-soft: var(--amber-d3);
     --state-bad: var(--tomato-d11);
     --state-bad-soft: var(--tomato-d3);
-    --state-info: var(--iris-d11);
-    --state-info-soft: var(--iris-d3);
+    --state-info: var(--nuit-d11);
+    --state-info-soft: var(--nuit-dsoft);
     --shadow-1: none;
     --shadow-3: 0 8px 24px rgb(0 0 0 / 0.5);
     --hatch-ink: rgb(0 0 0 / 0.6);
@@ -154,21 +154,21 @@
    the two blocks (and the two high-contrast dark ones) equal */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --surface-page: var(--sand-d1);
-  --surface-card: var(--sand-d2);
-  --surface-sunken: var(--sand-d3);
-  --surface-raised: var(--sand-d3);
-  --border: var(--sand-d6);
-  --border-strong: var(--sand-d9);
-  --grid: var(--sand-d4);
-  --text: var(--sand-d12);
-  --text-muted: var(--sand-d11);
-  --accent: var(--iris-d9);
-  --accent-hover: #4b4bc0;
-  --accent-text: var(--iris-d11);
-  --accent-soft: var(--iris-d3);
-  --accent-ink: #ffffff;
-  --focus: var(--iris-d11);
+  --surface-page: var(--givre-d1);
+  --surface-card: var(--givre-d2);
+  --surface-sunken: var(--givre-d3);
+  --surface-raised: var(--givre-d3);
+  --border: var(--givre-d6);
+  --border-strong: var(--givre-d9);
+  --grid: var(--givre-d4);
+  --text: var(--givre-d12);
+  --text-muted: var(--givre-d11);
+  --accent: var(--givre-d12);
+  --accent-hover: #ffffff;
+  --accent-text: var(--nuit-d11);
+  --accent-soft: var(--nuit-dsoft);
+  --accent-ink: var(--givre-d1);
+  --focus: var(--nuit-d11);
   --usage-heating: var(--orange-d9);
   --usage-heating-text: var(--orange-d11);
   --usage-heating-soft: var(--orange-d3);
@@ -204,8 +204,8 @@
   --state-warn-soft: var(--amber-d3);
   --state-bad: var(--tomato-d11);
   --state-bad-soft: var(--tomato-d3);
-  --state-info: var(--iris-d11);
-  --state-info-soft: var(--iris-d3);
+  --state-info: var(--nuit-d11);
+  --state-info-soft: var(--nuit-dsoft);
   --shadow-1: none;
   --shadow-3: 0 8px 24px rgb(0 0 0 / 0.5);
   --hatch-ink: rgb(0 0 0 / 0.6);
@@ -216,18 +216,18 @@
   :root {
     --surface-page: #ffffff;
     --surface-card: #ffffff;
-    --surface-sunken: #f1f0ef;
+    --surface-sunken: var(--givre-1);
     --surface-raised: #ffffff;
     --border: #5c5b57;
     --border-strong: #3a3936;
     --grid: #b5b3ad;
     --text: #000000;
     --text-muted: #3a3936;
-    --accent: var(--iris-12);
-    --accent-hover: #1b1c4a;
-    --accent-text: var(--iris-12);
-    --accent-soft: var(--iris-3);
-    --focus: var(--iris-12);
+    --accent: var(--nuit-13);
+    --accent-hover: #000000;
+    --accent-text: var(--nuit-13);
+    --accent-soft: var(--nuit-soft);
+    --focus: var(--nuit-13);
     --usage-heating: #c2410c;
     --usage-heating-text: var(--orange-12);
     --usage-water: var(--blue-11);
@@ -249,26 +249,26 @@
     --state-good: var(--grass-12);
     --state-warn: var(--amber-12);
     --state-bad: var(--tomato-12);
-    --state-info: var(--iris-12);
+    --state-info: var(--nuit-13);
   }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   :root:where(:not([data-theme='light'])) {
     --surface-page: #000000;
     --surface-card: #000000;
-    --surface-sunken: #111110;
-    --surface-raised: #111110;
+    --surface-sunken: var(--givre-d1);
+    --surface-raised: var(--givre-d1);
     --border: #a3a29a;
     --border-strong: #d2d1c9;
     --grid: #4d4d48;
     --text: #ffffff;
     --text-muted: #d2d1c9;
-    --accent: var(--iris-d12);
+    --accent: var(--givre-d13);
     --accent-hover: #ffffff;
-    --accent-text: var(--iris-d12);
-    --accent-soft: var(--iris-d3);
+    --accent-text: var(--givre-d13);
+    --accent-soft: var(--nuit-dsoft);
     --accent-ink: #000000;
-    --focus: var(--iris-d12);
+    --focus: var(--givre-d13);
     --usage-heating: #f6894f;
     --usage-heating-text: var(--orange-d12);
     --usage-water: #7ab3f2;
@@ -293,26 +293,26 @@
     --state-good: var(--grass-d12);
     --state-warn: var(--amber-d12);
     --state-bad: var(--tomato-d12);
-    --state-info: var(--iris-d12);
+    --state-info: var(--givre-d13);
   }
 }
 @media (prefers-contrast: more) {
   :root[data-theme='dark'] {
     --surface-page: #000000;
     --surface-card: #000000;
-    --surface-sunken: #111110;
-    --surface-raised: #111110;
+    --surface-sunken: var(--givre-d1);
+    --surface-raised: var(--givre-d1);
     --border: #a3a29a;
     --border-strong: #d2d1c9;
     --grid: #4d4d48;
     --text: #ffffff;
     --text-muted: #d2d1c9;
-    --accent: var(--iris-d12);
+    --accent: var(--givre-d13);
     --accent-hover: #ffffff;
-    --accent-text: var(--iris-d12);
-    --accent-soft: var(--iris-d3);
+    --accent-text: var(--givre-d13);
+    --accent-soft: var(--nuit-dsoft);
     --accent-ink: #000000;
-    --focus: var(--iris-d12);
+    --focus: var(--givre-d13);
     --usage-heating: #f6894f;
     --usage-heating-text: var(--orange-d12);
     --usage-water: #7ab3f2;
@@ -337,6 +337,6 @@
     --state-good: var(--grass-d12);
     --state-warn: var(--amber-d12);
     --state-bad: var(--tomato-d12);
-    --state-info: var(--iris-d12);
+    --state-info: var(--givre-d13);
   }
 }

@@ -6,6 +6,9 @@ d'abord des systèmes existants (§ 1), en retient une base (§ 2), puis défini
 composants (§ 4) et les règles d'accessibilité (§ 5). Les [maquettes](maquettes/index.html) appliquent
 cette direction ; leur feuille [`maquettes/ds.css`](maquettes/ds.css) est le prototype des jetons.*
 
+
+**Direction D « Givre et braise » (D139, 26/12/2026).** Elle remplace la direction A et, pour l'interface, les choix des § 2 et § 3.1 à 3.3 ci-dessous : neutres « givre » (`--givre-*`) et encre « nuit » (`--nuit-*`) à la place de sand et d'iris pour les surfaces, le texte, l'accent, le focus et l'état « information » ; Barlow Semi Condensed 600 (`--face-display`, `web/src/fonts/`, SIL OFL 1.1) pour les titres et les chiffres clés ; titres de carte à 20 px, titre de page et verdict à 24 px, chiffre de tuile à 28 px. Les couleurs de données (usages, pièces, années, tarifs, rampe, états) ne changent pas. Détail et raisons : [audit du 26/12/2026](audit-2026-12.md).
+
 ## 1. Banc d'essai (benchmark)
 
 Contraintes du projet : PWA **Vite + TypeScript sans framework**, HTML produit par gabarits, **CSP
@@ -122,8 +125,8 @@ au lieu de 93,75 %) pour la persona senior (#22).
 | `--font-xs` | 0,8125 rem (13 px) | 1,4 | badges, axes de graphique (minimum) |
 | `--font-sm` | 0,875 rem (14 px) | 1,45 | aides, légendes, libellés de tuiles |
 | `--font-md` | 1 rem (16 px) | 1,5 | texte, boutons, champs |
-| `--font-lg` | 1,125 rem (18 px) | 1,35 | titres de carte |
-| `--font-xl` | 1,375 rem (22 px) | 1,25 | titre de page, verdict |
+| `--font-lg` | 1,25 rem (20 px) | 1,35 | titres de carte |
+| `--font-xl` | 1,5 rem (24 px) | 1,25 | titre de page, verdict |
 | `--font-2xl` | 2 rem (32 px) | 1,1 | chiffre clé des tuiles |
 
 **Rôles typographiques (#735, [D135](../bmad/decisions.md), proposée, à confirmer).** La taille d'un
@@ -133,8 +136,8 @@ rôle n'est pas celui de son niveau porte la classe du rôle (le niveau suit l'o
 
 | Rôle | Classe | Jeton | Taille, graisse | Élément |
 |---|---|---|---|---|
-| Titre de page | `.t-page` | `--font-xl` | 22 px, 600 | le h1 de l'écran (un seul, #403) |
-| Titre de carte | `.t-card` | `--font-lg` | 18 px, 600 | le premier titre d'une carte (h2, `card()`) |
+| Titre de page | `.t-page` | `--font-xl` | 24 px, 600 | le h1 de l'écran (un seul, #403) |
+| Titre de carte | `.t-card` | `--font-lg` | 20 px, 600 | le premier titre d'une carte (h2, `card()`) |
 | Sous-titre | `.t-sub` | `--font-md` | 16 px, 600 | une partie d'une carte (h3) |
 | Étiquette de tuile | `.t-tile` | `--font-sm` | 14 px, 400, gris | un paragraphe, **jamais un titre** (`tile()`) |
 
