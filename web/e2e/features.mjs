@@ -609,6 +609,18 @@ try {
       await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     }
     check(new Set(seen).size === 1, `#749 : « ce mois » écrit avec ${new Set(seen).size} montants différents sur le premier écran (390 × 844) : ${seen.join(', ') || 'aucun'}`);
+    // #886: on « Année » too, one total since 1 January and one year-end estimate on the screen: the
+    // tiles take the scope of the verdict (it said 838 € above « Depuis le 1er janvier 891 € »)
+    await p.click('.periodbar [data-value=year]');
+    await ready(p);
+    const amount = (t) => (/(\d[\d\s\u00a0\u202f]*)\s?€/.exec(t ?? '')?.[1] ?? '').replace(/[\s\u00a0\u202f]/g, '');
+    const verdict = (await p.locator('.verdict').innerText()).replace(/\s+/g, ' ');
+    const spentYear = amount(/(\d[\d\s\u00a0\u202f]*\s?€) d.électricité/.exec(verdict)?.[1]);
+    const endYear = amount(/fin d.année ≈ (\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
+    const ytdTile = amount(await p.locator('.home-tiles .kpi-value').nth(1).innerText());
+    const endTile = amount(await p.locator('#year-end .kpi-value').innerText());
+    check(!!spentYear && spentYear === ytdTile, `#886 : depuis le 1er janvier, le verdict dit ${spentYear || '?'} € et la tuile ${ytdTile || '?'} €`);
+    check(!!endYear && endYear === endTile, `#886 : fin d'année, le verdict dit ${endYear || '?'} € et la tuile ${endTile || '?'} €`);
     await c.close();
   }
 
