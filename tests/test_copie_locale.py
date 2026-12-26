@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "scripts" / "nas" / "copie-locale"
@@ -432,3 +433,11 @@ def test_every_dockerfile_is_followed_by_dependabot():
     followed = set(re.findall(r"package-ecosystem: docker\n    directory: (\S+)", config))
     folders = {f"/{p.parent.relative_to(root).as_posix()}" for p in (root / "scripts").rglob("Dockerfile")}
     assert folders and folders <= followed
+
+
+def test_dependabot_never_proposes_a_major_of_node_for_docker():
+    """#871 L5: the image keeps the CI's Node (test above): a major bump alone is always red."""
+    updates = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))["updates"]
+    docker = [u for u in updates if u["package-ecosystem"] == "docker"]
+    major = {"dependency-name": "node", "update-types": ["version-update:semver-major"]}
+    assert docker and all(major in u.get("ignore", []) for u in docker)

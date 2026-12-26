@@ -191,10 +191,14 @@ const KIND_LABEL = { plug: 'mesuré (prise Shelly)', declared: 'saisi', talon: '
  * (« 234 W »); here only what the permanent parts above do not already count, so the row says
  * both figures instead of a bare « 0 W ».
  */
-function talonSub(b: Breakdown, p: Part): string {
+export function talonSub(b: Breakdown, p: Part): string {
   if (b.talonWatts === null) return `${KIND_LABEL.talon} · ≈ ${nf0.format(p.watts)} W`;
   const all = `veille ${nf0.format(b.talonWatts)} W la nuit`;
-  if (b.talonInParts < 1) return `${all}, aucun appareil permanent à déduire`;
+  if (b.talonInParts < 1) {
+    // #871: a permanent Meross measured a few days of a long period carries less than 1 W of it
+    const some = b.parts.some((q) => q.permanent && q.kind !== 'talon');
+    return `${all}, ${some ? 'moins de 1 W à déduire pour les appareils permanents ci-dessus' : 'aucun appareil permanent à déduire'}`;
+  }
   if (p.watts < 1) return `${all}, déjà comptée dans les appareils permanents ci-dessus`;
   return `${all}, dont ${nf0.format(b.talonInParts)} W déjà dans les appareils permanents ci-dessus : reste ≈ ${nf0.format(p.watts)} W`;
 }
