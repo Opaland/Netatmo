@@ -8,7 +8,7 @@ documentée publiquement** : elle sert à l'application mobile et peut changer.
 | Élément | Valeur |
 |---|---|
 | URL principale | `https://app.muller-intuitiv.net` |
-| URL de secours | `https://app-prod.intuis-sas.com` (utilisée automatiquement si la première est injoignable) |
+| URL de secours | `https://app-prod.intuis-sas.com` (utilisée automatiquement si la première est injoignable à la connexion, sauf si `INTUIS_API_BASE` désigne un autre serveur) |
 | Jeton | `POST /oauth2/token` (formulaire), `grant_type=password`, `user_prefix=muller`, `scope=read_muller write_muller` |
 | Identifiants d'application | `client_id` / `client_secret` de l'application mobile, à fournir en secret (jamais dans le dépôt) |
 | Durée du jeton | 1 h à 3 h selon les sources, rafraîchi automatiquement |

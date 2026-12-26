@@ -15,6 +15,17 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   (aucun appel de plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit : elle nourrit
   « Les jours qui viennent » de l'application.
 
+#### Bugs corrigés
+
+- **Le coût envoyé à l'analyse IA est celui de l'application** (#689, D101). Pour un jour sans détail
+  tarifaire, le collecteur prenait la part d'heures creuses de la pièce sur la seule année civile du
+  mois ; il la prend désormais sur toutes les années chargées, comme l'application, et la colonne des
+  heures creuses sur tous les chauffe-eau du logement. Des cas communs, fictifs, tiennent l'accord des
+  deux côtés (pytest et vitest). Les analyses déjà écrites ne sont pas refaites.
+- **Un serveur Intuis choisi avec `INTUIS_API_BASE` est le seul contacté** (#649 point 1, D93) : s'il ne
+  répondait pas à la connexion, les identifiants partaient vers le serveur de secours d'Intuis. Le repli
+  ne part plus que depuis le serveur par défaut ; une variable vide vaut le serveur par défaut.
+
 ### Application
 
 #### Nouveautés : fonctionnalités
@@ -44,8 +55,15 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
+- **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
+- **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.
+- **Contrat et prix : un prix saisi le dit** (#889). Changer un prix recalculait tous les coûts sans un mot ; le formulaire affiche maintenant « Enregistré : les coûts sont recalculés. », l'annonce aux lecteurs d'écran et propose « Annuler », qui remet le prix d'avant et rend le focus au champ.
 - **Accueil, période « Année » : un seul total à l'écran** (#886). Le verdict disait 838 € depuis le 1er janvier et ≈ 1 106 € en fin d'année, les tuiles 891 € et ≈ 1 171 € ; les tuiles de l'année prennent le périmètre du verdict (bois compris, pièces hors ligne écartées), dit dans leur libellé, comme celle du mois (#749).
 - **Vue foyer : les montants de l'Accueil ne changent plus** (#892). Une chambre hors ligne écartait tout le groupe « Chambres » du mois (22 € au lieu de 26 € sur la démo) ; le groupe garde maintenant ses autres chambres et le verdict dit « hors Chambres (en partie) ».
+- **Au clavier, un long tableau ne reste plus caché sous la barre d'onglets** (#914, WCAG 2.4.11).
+  Sur téléphone, un tableau lu en fiches, plus haut que l'écran, pouvait recevoir le focus alors
+  qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.
 
 #### Enablers techniques
 
@@ -130,8 +148,12 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   jours à venir en hachures, à la place de la jauge ; les colonnes s'additionnent au montant du
   verdict. Puis **« À faire »** (D140, #906) : une liste de lignes touchables, la plus urgente
   d'abord (froid prolongé, radiateur hors ligne, jeton à renouveler, nouveau tarif), à la place des
-  alertes empilées ; l'alerte complète du nouveau tarif est sur l'écran des offres. Restent les autres
-  écrans.
+  alertes empilées ; l'alerte complète du nouveau tarif est sur l'écran des offres. Puis **Pièces et
+  la page d'une pièce à plat** (#896, point 3) : les sections sont séparées par un filet, plus de cartes ;
+  un contour reste à ce qui se touche. Puis **Historique, Usages et Air et confort**, de la même
+  façon : les tuiles des deux hivers et les verdicts d'Air et confort perdent aussi leur boîte.
+  Puis **État des données** (bilan, sources, journal des incidents). Restent Outils et ses
+  sous-écrans, Paramètres et le bureau.
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

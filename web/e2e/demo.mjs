@@ -359,12 +359,24 @@ async function keyboard(page, name) {
     );
   }
   const order = await page.locator('[data-price]').evaluateAll((els) => els.map((e) => e.getAttribute('data-price')));
+  const priceBefore = await page.inputValue('[data-price=base]');
   await page.fill('[data-price=base]', '0.2516');
   await page.keyboard.press('Tab');
   await ready(page);
   const next = await page.evaluate(() => document.activeElement?.getAttribute('data-price') ?? document.activeElement?.tagName);
   check(next === order[1], `${name}/clavier : après un prix et Tab, le focus est sur « ${next} » au lieu de « ${order[1]} »`);
   check(/0[.,]2516/.test(await page.inputValue('[data-price=base]')), `${name}/clavier : le prix saisi n'est pas gardé`);
+  // #889: a price typed says so (seen and announced), with a way back
+  check(/Enregistré/.test((await page.locator('#price-saved').textContent().catch(() => '')) ?? ''), `${name} : aucun retour visible après la saisie d'un prix (#889)`);
+  check(/Enregistré/.test((await page.textContent('#sr-status')) ?? ''), `${name} : la saisie d'un prix n'est pas annoncée (#889)`);
+  if (await page.locator('#price-undo').count()) {
+    await page.click('#price-undo');
+    await ready(page);
+    const back = await page.inputValue('[data-price=base]');
+    check(back === priceBefore, `${name} : « Annuler » rend « ${back} » au lieu du prix d'avant, « ${priceBefore} » (#889)`);
+    check(await page.evaluate(() => document.activeElement?.getAttribute('data-price') === 'base'), `${name} : le focus est perdu après « Annuler » (#889)`);
+    check(/annulé/i.test((await page.textContent('#sr-status')) ?? ''), `${name} : l'annulation n'est pas annoncée (#889)`);
+  } else check(false, `${name} : pas de « Annuler » après la saisie d'un prix (#889)`);
   // back to the official tariffs and no manual price, for the following checks
   await page.fill('[data-price=base]', '');
   await page.keyboard.press('Tab');
@@ -1438,10 +1450,20 @@ try {
       await page.goto(base);
       await page.fill('#pass', 'une phrase quelconque');
       await page.click('#unlock button.primary');
-      await page.waitForFunction(() => document.querySelector('#lock-msg')?.textContent === 'Déchiffrement…');
+      // #890: a wait is not an error: it is not painted in the colour of one (the same element says
+      // « Phrase de passe incorrecte. » a moment later, in that colour)
+      const waitColour = await page.waitForFunction(() => {
+        const m = document.querySelector('#lock-msg');
+        return m?.textContent === 'Déchiffrement…' ? getComputedStyle(m).color : null;
+      });
+      const colours = { wait: await waitColour.jsonValue() };
       check(await page.isDisabled('#demo'), 'déverrouillage : le bouton de démo reste cliquable pendant le déchiffrement');
       await page.waitForSelector('#pass:not([disabled])', { timeout: 15000 });
       check(!(await page.locator('header.top').count()), 'déverrouillage : un jeu de données s’est ouvert');
+      colours.error = await page.evaluate(() => getComputedStyle(document.querySelector('#lock-msg')).color);
+      const failure = ((await page.textContent('#lock-msg')) ?? '').trim();
+      check(!!failure && failure !== 'Déchiffrement…', `déverrouillage : l'échec n'est pas dit (« ${failure} »)`);
+      check(colours.wait !== colours.error, `déverrouillage : « Déchiffrement… » est peint dans la couleur d'une erreur (${colours.wait}, #890)`);
     } catch (err) {
       errors.push(`déverrouillage : ${err}`);
     }
