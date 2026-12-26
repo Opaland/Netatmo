@@ -236,7 +236,7 @@ export function titleOf(r: Route, roomName: (id: string) => string = (id) => id)
     case 'confort':
       return 'Air et confort';
     case 'chauffe-eau':
-      return 'Chauffe-eau';
+      return 'Heures du chauffe-eau'; // #887: not the name of the room, whose page is another one
     case 'etat':
       return 'État des données';
     case 'rapport':
