@@ -45,7 +45,8 @@ de 760 px elle passe sous l'en-tête et les cartes suivent la grille de 12 colon
 ### Ce qui change par rapport à l'appli actuelle
 
 Références actuelles : `web/e2e/screenshots/mobile-clair-accueil.png`,
-`web/e2e/screenshots/mobile-sombre-accueil.png` et `web/e2e/screenshots/bureau-accueil.png`.
+`web/e2e/screenshots/mobile-sombre-accueil.png` et `web/e2e/screenshots/bureau-accueil.png`
+(non versionnées depuis D149 : artefact `captures-demo` de la CI, ou `npm run e2e`).
 
 | | Aujourd'hui | Maquette A |
 |---|---|---|

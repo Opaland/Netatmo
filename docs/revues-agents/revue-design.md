@@ -13,7 +13,7 @@ dyslexiques (mode simple), daltoniennes (motifs) ou malvoyantes (contraste élev
 ## Matériau
 
 1. Les **captures** de la démo produites par `cd web && npm run build && npm run e2e`
-   (`web/e2e/screenshots/`, ou l'artefact `captures-demo` de la CI) : mobile clair, mobile sombre,
+   (`web/e2e/screenshots/` après `npm run e2e`, ou l'artefact `captures-demo` de la CI ; non versionnées, D149) : mobile clair, mobile sombre,
    bureau, 360 px, contraste élevé clair et sombre, couleurs forcées, mode simple à 200 %, hors ligne.
    La liste est dans [`docs/design/inventaire.md` § 1](../design/inventaire.md#1-captures-de-référence).
 2. L'**inventaire** des jetons et composants : [`docs/design/inventaire.md`](../design/inventaire.md).

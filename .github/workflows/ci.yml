@@ -114,7 +114,7 @@ jobs:
         with:
           name: captures-demo
           path: web/e2e/screenshots
-          retention-days: 7
+          retention-days: 30
 
   # D95 (26/12) : le balayage et le clavier dans leur propre job, en parallèle de « e2e ». La porte
   # locale le joue aussi (scripts/porte.mjs, JOBS).
@@ -254,7 +254,7 @@ jobs:
         with:
           name: captures-webkit
           path: web/e2e/screenshots
-          retention-days: 7
+          retention-days: 30
 
   # #596 : les parcours qui savent tourner dans WebKit, dans un second job en parallèle du premier :
   # à la suite, le job e2e-webkit durait 16 min 28 s, plus que le job e2e (12 min 02 s, CI de 68d20e8).
@@ -340,4 +340,4 @@ jobs:
         with:
           name: captures-webkit-parcours
           path: web/e2e/screenshots
-          retention-days: 7
+          retention-days: 30
