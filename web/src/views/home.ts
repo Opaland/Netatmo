@@ -240,6 +240,7 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
     valueOf,
     r.from,
     r.to,
+    firstDay(),
   );
   // a room out of reach is said, never dropped; one switched off on purpose is said under the verdict
   const silent = rooms.filter((x) => offlineRun(x.id, r.from, r.to) && !offlineRun(x.id, r.from, r.to)!.stopped && !rows.some((y) => y.id === x.id));

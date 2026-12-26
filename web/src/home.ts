@@ -261,14 +261,19 @@ export interface Counted {
 
 /**
  * Lines of « Ce qui a compté », largest first: their value over [from, to] (euros or kWh),
- * their share and their change vs the same days a year earlier.
+ * their share and their change vs the same days a year earlier (null when the collection, started
+ * on `first`, does not cover them all).
  */
-export function countedRows(ids: string[], valueOf: (id: string, from: string, to: string) => number, from: string, to: string): Counted[] {
+export function countedRows(ids: string[], valueOf: (id: string, from: string, to: string) => number, from: string, to: string, first?: string): Counted[] {
+  // a year earlier the collection had not started on `from`: no change, rather than the whole
+  // period against a part of it (the tiles say « an dernier incomplet », the verdict wants a
+  // reference covered, #240)
+  const covered = first === undefined || first <= minusYears(from);
   const rows = ids.map((id) => ({ id, value: valueOf(id, from, to), before: valueOf(id, minusYears(from), minusYears(to)) })).filter((r) => r.value > 0);
   const sum = rows.reduce((s, r) => s + r.value, 0);
   return rows
     .sort((a, b) => b.value - a.value)
-    .map((r) => ({ id: r.id, value: r.value, share: sum ? (r.value / sum) * 100 : 0, change: pctChange(r.value, r.before) }));
+    .map((r) => ({ id: r.id, value: r.value, share: sum ? (r.value / sum) * 100 : 0, change: covered ? pctChange(r.value, r.before) : null }));
 }
 
 /** « −19 % vs 2025 à date » (text, for a list row). */

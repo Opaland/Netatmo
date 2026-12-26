@@ -205,7 +205,11 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   const wNow = i.weather ? djuBetween(i.weather, from, to) : null;
   const wRef = i.weather ? djuBetween(i.weather, refFrom, refTo) : null;
   const days = dayCount(from, to) - cuts.length;
-  const weather = wNow && wRef && wNow.days === days && wRef.days === days && wRef.dju > 5 ? { now: wNow.dju, ref: wRef.dju } : null;
+  // the reference of a leap February has 28 days (minusYears): each period is complete on its own
+  // days, the days of cut left out of both
+  let refDays = 0;
+  for (let d = refFrom; d <= refTo; d = addDays(d, 1)) if (!skip.has(d)) refDays++;
+  const weather = wNow && wRef && wNow.days === days && wRef.days === refDays && wRef.dju > 5 ? { now: wNow.dju, ref: wRef.dju } : null;
   const wf = weather ? weather.now / weather.ref : 1;
   // rooms: measured + estimated (offline days)
   const rooms: RoomPart[] = [];
