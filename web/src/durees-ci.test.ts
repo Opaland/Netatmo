@@ -157,7 +157,7 @@ describe('ci.yml bounded', () => {
   });
   it('every e2e job has a timeout-minutes of its own', () => {
     const jobs = [...CI.matchAll(/^ {2}(e2e[\w-]*):\s*\n((?: {4}.*\n|\s*\n)*)/gm)];
-    expect(jobs.map((j) => j[1])).toEqual(['e2e', 'e2e-webkit', 'e2e-webkit-parcours']);
+    expect(jobs.map((j) => j[1])).toEqual(['e2e', 'e2e-balayage', 'e2e-webkit', 'e2e-webkit-parcours']);
     for (const [, name, body] of jobs) expect(body, name).toMatch(/^ {4}timeout-minutes: \d+\s*$/m);
   });
 });

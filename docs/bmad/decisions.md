@@ -42,6 +42,8 @@ ne portait de décision de sa main (relevé du 23/11 sur les 681 issues et PR et
 tous écrits par une session de Claude Code, par Dependabot ou par la collecte). L'autre décision relayée
 par écrit est celle de l'origine dédiée, le 09/11/2026 : elle fixe la **destination** de D39, pas D39
 elle-même (voir sa ligne).
+**D95** est tranchée aussi, le 26/12/2026 (un sixième job pour le balayage et le clavier) : réponse donnée
+en session et consignée ici, sans commentaire du propriétaire à lier dans le dépôt.
 
 **Comment répondre.** Une ligne par numéro suffit : « D2 : garder », « D29 : sous-pages », « D64 : 0,5 ».
 Les décisions sont **regroupées par sujet** pour se trancher ensemble ; le § 8 donne l'ordre des numéros.
@@ -219,7 +221,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D91 | Le **premier écran a pris 0,24 kB** en v2.8 (128,65 kB, 46 %) | rien de retiré | l'accepter comme référence ; charger `reloadApp` à la demande ; écrire « le total de la version » dans les cadrages (fait depuis le cadrage v2.9) | [v2.8](revues/v2.8.md) · PR #646 | en place, à confirmer |
 | D92 | L'outil de mutation du collecteur compte-t-il un **code de sortie négatif** (signal) comme « tué » ? | « tué (signal) », dans le score | garder ; le compter « erreur » (un signal peut venir de la machine) ; le relancer une fois. Débloque #634 n° 3 | [v2.8](revues/v2.8.md) · PR #643 (persona 70) | en place, à confirmer |
 | D94 | La **forme du découpage** d'`audit.py` et de `charts.ts` | le catalogue sorti (#661), rien d'autre | 1) `audit.py`, étape 2 : oui (proposé) / non ; 2) la classe `Audit` : ne pas la découper (proposé) / par familles / mixins ; 3) `charts.ts` : déplacements purs (proposé) / formes à la demande / rien ([étude](../etudes/decoupage-audit-charts.md)) | [v2.9](revues/v2.9.md) · PR #661 | en place, à confirmer |
-| D95 | **Rééquilibrer les jobs e2e** de la CI, et leurs bornes | rien déplacé ; installations bornées à 10 min | garder ; le balayage et le clavier dans un sixième job (≈ 7 min de moins sur `e2e`, non exigé tant que le propriétaire ne l'ajoute pas) ; borne à 20 min. **Effet du cache de #672 mesuré** (revue v3.0 § 6.1) : 16 installations de WebKit relues du cache, 20 à 44 s (avant : jusqu'à 8 min 31 s, trois coupées par la borne) ; aucun run de `ci.yml` rouge depuis ; reste la durée du job `e2e` (11 min 31 s à 14 min 58 s) | [v2.9](revues/v2.9.md) · PR #663 (#673 n° 2 et 3) | en place, à confirmer |
+| D95 | **Rééquilibrer les jobs e2e** de la CI, et leurs bornes | rien déplacé ; installations bornées à 10 min | garder ; le balayage et le clavier dans un sixième job (≈ 7 min de moins sur `e2e`, non exigé tant que le propriétaire ne l'ajoute pas) ; borne à 20 min. **Effet du cache de #672 mesuré** (revue v3.0 § 6.1) : 16 installations de WebKit relues du cache, 20 à 44 s (avant : jusqu'à 8 min 31 s, trois coupées par la borne) ; aucun run de `ci.yml` rouge depuis ; reste la durée du job `e2e` (11 min 31 s à 14 min 58 s) | [v2.9](revues/v2.9.md) · PR #663 (#673 n° 2 et 3) | tranchée le 26/12/2026 : sixième job (`e2e-balayage`) |
 | D96 | Sur **macOS**, les captures ne vont jamais dans les références | toujours `screenshots-poste/` (#659) | garder (le cas sûr) ; revenir à l'avant | [v2.9](revues/v2.9.md) · PR #659 | en place, à confirmer |
 
 ## 7. Rangement des jalons
@@ -260,5 +262,5 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 :
 
 **Bilan au relevé** (136 lignes : les 109 numéros, les trois sous-décisions et vingt-quatre décisions posées par une
 issue) : ouvertes 33 ; en place,
-à confirmer 87 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 8 (D105 à
-D109, D113 et D114, le 02/12/2026 ; D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
+à confirmer 86 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 9 (D105 à
+D109, D113 et D114, le 02/12/2026 ; D95 et D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.

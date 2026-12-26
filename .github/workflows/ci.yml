@@ -89,10 +89,8 @@ jobs:
       - run: npm run e2e:http # v2.0 #524 : ouverte en HTTP hors localhost, l'écran de déverrouillage le dit
       - run: npm run e2e:plan # v2.1 #202 : plan de la maison (lecture, tableau, vue foyer, 200 %, axe)
       - run: npm run e2e:plan-edition # v2.1 #202 : éditeur du plan (glisser au doigt, champs, brouillon scellé, 200 %, axe)
-      # #353 : balayage systématique (chaque route × fixtures de démo × 360 px, 1280 px, 200 %, sombre ;
-      # vue Proche à 360 px et à 200 %, #451)
-      # puis explorateur de contrôles. Les fixtures (données fictives) sont générées dans dist/,
-      # jamais publiées ; le collecteur tourne depuis le dépôt, versions verrouillées avec hashes.
+      # Les fixtures (données fictives) sont générées dans dist/, jamais publiées ; le collecteur
+      # tourne depuis le dépôt, versions verrouillées avec hashes.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -111,13 +109,49 @@ jobs:
       - run: npm run e2e:journee # #771 : « Ma journée » (prises-meross : répartition du jour peinte, lignes + reste = compteur, « non mesuré » jamais 0, courbe et ses valeurs, jour précédent / suivant, axe, 360 px 200 %)
       - run: npm run e2e:bilan # #722 : bilan de la saison de chauffe et de l'année rédigé par l'IA dans le Rapport annuel (fixture bilan-redige : carte, étiquette, chiffres, trois pistes classées, hypothèse, « Les chiffres font foi » peints, à climat égal égal au rapport, axe, 360 px 200 %) ; rien sur la démo
       - run: npm run e2e:questions-ia # #727 : questions du mois répondues par l'IA sous l'analyse (fixture questions-repondues : liste, bulle de la question et de la réponse au toucher, étiquette, « Les chiffres font foi » peints dans la carte, noms réels, axe, 360 px 200 %) ; rien sur la démo
-      - run: npm run e2e:sweep
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: captures-demo
           path: web/e2e/screenshots
           retention-days: 7
+
+  # D95 (26/12) : le balayage et le clavier dans leur propre job, en parallèle de « e2e ». La porte
+  # locale le joue aussi (scripts/porte.mjs, JOBS).
+  e2e-balayage:
+    runs-on: ubuntu-latest
+    # #653 : 40 min, la même borne que les autres jobs e2e. Relevé : node scripts/durees-ci.mjs.
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # #653 : borne à 10 min, plus de deux fois la plus longue installation normale relevée (24 sur
+      # 8 runs : 16 s à 1 min 34 s, une fois 3 min 45 s) ; une fois 29 min 36 s (WebKit, PR #645). Sans
+      # borne, une installation pendue tenait le job 6 h. Échoue en le disant, aucun nouvel essai.
+      - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
+      - run: npm run build
+      # #353 : balayage systématique (chaque route × fixtures de démo × 360 px, 1280 px, 200 %, sombre ;
+      # vue Proche à 360 px et à 200 %, #451)
+      # puis explorateur de contrôles. Les fixtures (données fictives) sont générées dans dist/,
+      # jamais publiées ; le collecteur tourne depuis le dépôt, versions verrouillées avec hashes.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r ../requirements-lock.txt
+      - run: python -m collector fixtures -o web/dist/demo-fixtures
+        working-directory: .
+      - run: npm run e2e:sweep
 
   # S-7.9: Safari iOS. WebKit (moteur de Safari) en iPhone 13 : les cinq vues de la démo,
   # la clé effacée par iOS, les écrans v1.4, les trous d'un vrai compte (#596) et le balayage en
