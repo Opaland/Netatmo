@@ -124,6 +124,8 @@ h2,
 .t-card,
 .kpi-value,
 .verdict-title,
+.geste-eur .num,
+.thread-heads .num,
 .home-name {
   font-family: var(--font-heading);
   letter-spacing: -0.01em;
@@ -152,6 +154,12 @@ h3,
 }
 a {
   color: var(--accent-text);
+}
+/* #885: two weights are written (400 and 600, design-system.md § 3.3); the browser's « bolder »
+   painted a third one (700) on eight screens out of ten */
+b,
+strong {
+  font-weight: 600;
 }
 /* #404: a note in small type never goes under the smallest size of the design system (13 px):
    the browser default (« smaller », 11.7 px) did. sub / sup (T<sub>ext</sub>) too. */
@@ -576,7 +584,7 @@ button.icon-btn {
     min-width: 0;
   }
   #view:is([data-page='accueil'], [data-page='historique'], [data-page='pieces'], [data-page='usages'])
-    > :is(.verdict, .home-tiles, #counted-card, #consumption-card, #part-1, #part-2, #share-card, #power-card) {
+    > :is(.verdict, .home-tiles, #counted-card, #thread-card, #part-1, #part-2, #share-card, #power-card) {
     grid-column: span 6;
   }
   #view > :is(.seg, .rooms-picker) {
@@ -795,6 +803,27 @@ button.icon-btn {
   body:not(.is-report) .kpis .kpi > :not(.t-tile, .kpi-value) {
     grid-column: 1 / -1;
   }
+  /* Direction D (D139): on a phone the tiles are the lines of one object, parted by a rule, not
+     three cards on top of each other (a card is kept for an object: a chart, an alert). The tiles
+     of the Accueil lie flat already (its own block, at the end of this sheet) */
+  body:not(.is-report) .kpis:not(.home-tiles) {
+    gap: 0;
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-1);
+    overflow: hidden;
+  }
+  body:not(.is-report) .kpis:not(.home-tiles) > .kpi,
+  body:not(.is-report) .kpis:not(.home-tiles) > .week-zone > .card {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+  }
+  body:not(.is-report) .kpis:not(.home-tiles) > * + * {
+    border-top: 1px solid var(--border);
+  }
   /* #353: the report keeps its tiles side by side; with the text at 200 % (and a wider system
      font) « 80 % / 20 % » wraps at its spaces instead of widening the page */
   body.is-report .kpis .kpi-value {
@@ -877,6 +906,15 @@ button.icon-btn {
   font-size: var(--font-sm);
   color: var(--text-muted);
 }
+/* « Où sont les économies ? »: the gains ranked by euros a year, one card each */
+.gestes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.geste-eur .num {
+  font-size: var(--font-xl);
+}
 /* #318 / #336: État des données, year by year and source by source */
 .year-verdict {
   padding: var(--space-3) 0;
@@ -907,12 +945,19 @@ details.fold > summary,
   min-height: var(--target-min);
 }
 details.fold > summary::-webkit-details-marker,
+.table-details > summary::-webkit-details-marker,
+.lower-setup > summary::-webkit-details-marker,
+.plan-fold > summary::-webkit-details-marker,
 .source-quality > summary::-webkit-details-marker {
   display: none;
 }
 /* #733: the chevron of the sprite (icons.ts `next`, kept in step by icons.test.ts), not a ▸ glyph
    whose drawing changes with the system font; a mask so that it takes the colour of the text. */
 details.fold > summary::before,
+.table-details > summary::before,
+.lower-setup > summary::before,
+.plan-fold > summary::before,
+.rooms-picker > summary::before,
 .source-quality > summary::before {
   content: '';
   flex: none;
@@ -925,6 +970,10 @@ details.fold > summary::before,
     center / contain no-repeat;
 }
 details.fold[open] > summary::before,
+.table-details[open] > summary::before,
+.lower-setup[open] > summary::before,
+.plan-fold[open] > summary::before,
+.rooms-picker[open] > summary::before,
 .source-quality[open] > summary::before {
   transform: rotate(90deg);
 }
@@ -964,6 +1013,16 @@ details.fold[open] > summary {
 }
 .week-unusual {
   padding-left: var(--space-4);
+}
+/* #799: the days to come, under the week gone by, in the same fold */
+.week-ahead {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.week-ahead h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-md);
 }
 .source-quality {
   border-top: 1px solid var(--border);
@@ -1288,7 +1347,8 @@ button.link {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--text);
+  /* #885: one look for a link, whatever draws it (an <a>, a button written as a link) */
+  color: var(--accent-text);
   cursor: pointer;
   text-align: left;
   display: inline-flex;
@@ -1314,6 +1374,9 @@ button.link {
   min-height: var(--target-min);
   display: flex;
   align-items: center;
+  /* #885: a fold shows its chevron (twelve « Voir les valeurs » read as plain text) */
+  gap: var(--space-1);
+  list-style: none;
 }
 /* #432, decision of the owner (v1.7): the folded line of « Hiver contre hiver » gives the change in
    electricity + wood, the fairest figure of the card: in the text colour, not muted */
@@ -2705,8 +2768,79 @@ code.hash {
 .home-tiles .kpi-sub {
   line-height: 1.45;
 }
-.chart.home-chart {
-  height: 230px;
+#gains-zone .list {
+  margin-bottom: var(--space-4);
+}
+/* #884 (direction D): the thread of days. One bar a day on one axis, plain when measured, hatched
+   when expected; the line between the two is « today ». */
+.thread-heads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+}
+.thread-heads p {
+  margin: 0;
+  font-size: var(--font-sm);
+}
+.thread-heads .num {
+  display: block;
+  text-align: left;
+  font-size: var(--font-kpi);
+  line-height: 1.2;
+}
+.thread {
+  position: relative;
+  margin-top: var(--space-3);
+  container-type: inline-size;
+}
+/* large text (200 %): fourteen labels no longer fit under the bars; the table says them */
+@container (max-width: 15rem) {
+  .thread-axis,
+  .thread-key {
+    display: none;
+  }
+}
+.thread-bars,
+.thread-axis {
+  display: grid;
+  grid-template-columns: repeat(var(--thread-days), minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.thread-bars {
+  align-items: end;
+  height: 96px;
+}
+.thread-bars span {
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background: var(--usage-heating);
+  min-height: 1px;
+}
+.thread-bars span.next {
+  background: repeating-linear-gradient(135deg, var(--usage-heating) 0 2px, var(--usage-heating-soft) 2px 5px);
+}
+.thread-bars span.none {
+  background: var(--border-strong);
+}
+.thread.has-next::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% * var(--thread-past) / var(--thread-days) - 1px);
+  width: 2px;
+  background: var(--text);
+}
+.thread-key {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-xs);
+}
+.thread-axis {
+  margin-top: var(--space-1);
+  text-align: center;
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
 }
 /* the alerts of the screen, grouped; a zone with nothing to say takes no room */
 .alerts {

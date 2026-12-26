@@ -83,7 +83,7 @@ async function openFilters(page) {
  */
 const DESTINATIONS = {
   // #311: period, verdict and its gauge, 3 tiles, alerts, what counted, consumption and cold, AI summary
-  accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .gauge', '.home-tiles .kpi', '#grid-card .alert', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#home-chart canvas', '#insight-card .md', 'a[href="#historique"]'],
+  accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .gauge', '.home-tiles .kpi', '#grid-card .alert', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#thread-card .thread-bars span.next', '#thread-card .thread-heads .num', '#gains-zone a[href="#outils-economies"] .v', '#insight-card .md', 'a[href="#historique"]', '#week-card #week-ahead .week-figures'],
   pieces: ['.periodbar [data-set=pieces]', '#pieces-compare .counted', '.rooms-picker', '#rooms-chart canvas', 'a[href="#confort"]', 'a[href="#chauffe-eau"]'],
   // #386: winter against winter and « en détail » on the tab, the rest in its sub-pages, each card saying what it counts
   // #394: the cut days of the incident log, said under « Consommation en détail » and in its chart's summary
@@ -112,8 +112,10 @@ const DESTINATIONS = {
   'outils-solaire': ['#solar-card #solar-profile strong', '#solar-result h3', '#solar-result .list .row', '.sim-note', 'text:amiante', 'text:Hypothèses de ce résultat', 'text:pilotage avant la batterie'],
   // #453: the water heater's year, the three options (COP offered as an assumption), legionella under 55 °C not shown by default
   'outils-thermodynamique': ['#hw-card #hw-result .list .row', '.sim-note', 'text:Hypothèses de ce résultat', 'text:Un chauffe-eau thermodynamique', 'text:proposé, non saisi', 'text:de moins par an'], // #499: a saving, not a negative cost
-  outils: ['a[href="#etat"] .swatch', 'a[href="#outils-offres"] .s', 'a[href="#parametres-securite"]', 'text:Sauvegarde chiffrée'],
+  outils: ['a[href="#etat"] .swatch', 'a[href="#outils-economies"] .s', 'a[href="#outils-offres"] .s', 'a[href="#parametres-securite"]', 'text:Sauvegarde chiffrée'],
   'outils-consigne': ['#setpoint-card #sp-result', '.sim-note', 'text:Simulation'],
+  // the gains of the other screens ranked by euros: the demo has an offer cheaper than its contract and a signature
+  'outils-economies': ['ol.gestes #geste-offre .geste-eur', '#geste-consigne a[href="#outils-consigne"]', 'a[href="#usages-veille"] .s', 'text:par an'],
   'outils-teletravail': ['#telework-card'],
   'outils-facture': ['#invoice-card #inv-add'],
   'historique-volets': ['#shutters-card', '#shutters-card .card-period', '#shutters-card .counted', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
@@ -490,7 +492,8 @@ try {
     progress(`page ${view}`);
     await go(page, view);
     try {
-      await page.waitForSelector(view === 'confort' ? '#cold-chart canvas' : '#view .chart canvas', { timeout: 20000 });
+      // #884: the chart of the Accueil is the thread of days, plain HTML (no canvas)
+      await page.waitForSelector(view === 'confort' ? '#cold-chart canvas' : view === 'accueil' ? '#thread-card .thread-bars span' : '#view .chart canvas', { timeout: 20000 });
     } catch {
       errors.push(`${BROWSER}/${view}: aucun graphique rendu`);
     }
@@ -521,7 +524,7 @@ try {
       return {
         'tarif : « Comparer les offres » dans la phrase du montant': !!document.querySelector('#grid-card .alert p:not(.alert-actions) a[href="#outils-offres"]'),
         'tarif : actions sur une ligne': oneLine(document.querySelector('#grid-card .alert-actions')),
-        'lien vers l’Historique sur une ligne': oneLine(document.querySelector('#consumption-card .card-foot a')),
+        'lien vers l’Historique sur une ligne': oneLine(document.querySelector('#thread-card .card-foot a')),
         'analyse du mois : un lien en pied de carte': !!document.querySelector('#insight-card .card-foot a[href="#outils-analyse"]') && !document.querySelector('#insight-card .btn'),
       };
     });
@@ -540,7 +543,7 @@ try {
       await ready(page);
       const scope = await page.locator('.periodbar .scope').innerText();
       check(want.test(scope) && /hors abonnement/.test(scope), `#311 : ligne « ce qui est compté » inattendue pour ${p} (« ${scope} »)`);
-      check((await page.locator('#home-chart canvas').count()) === 1, `#311 : graphique absent pour ${p}`);
+      check((await page.locator('#thread-card .thread-bars span').count()) >= 7, `#884 : fil des jours absent pour ${p}`);
     }
     const cut = await tileAmounts(page);
     check(!cut.length, `#311 : montant de tuile coupé (iPhone 13) → ${cut.join(', ')}`);
@@ -660,7 +663,10 @@ try {
     await c.close();
   }
   {
-    // (3) the summary of the Accueil's chart says the year at both ends, never « nov.. »; (4)
+    // #884: the Accueil has no canvas chart any more (the thread of days is plain HTML): the sample
+    // charts are those of the Historique: « Hiver contre hiver » for the motion (it animates), « Consommation
+    // en détail » for the summary (its ends are months of two years).
+    // (3) the summary of the chart says the year at both ends, never « nov.. »; (4)
     // WCAG 2.3.3: with reduced motion asked, the chart is drawn still (one image from its first
     // frame), and it does move without (else this check could not fail)
     const drawn = async (reducedMotion) => {
@@ -677,24 +683,24 @@ try {
             const out = [];
             let n = 0;
             const tick = () => {
-              const canvas = document.querySelector('#home-chart canvas');
+              const canvas = document.querySelector('#cmp-chart canvas');
               if (canvas?.width) out.push(canvas.toDataURL());
               if (++n < 90) requestAnimationFrame(tick);
               else resolve(out);
             };
-            location.hash = '#accueil';
+            location.hash = '#historique';
             requestAnimationFrame(tick);
           }),
       );
-      const said = await p.locator('#home-chart').getAttribute('aria-label');
+      const said = await p.locator('#main-chart').getAttribute('aria-label');
       await c.close();
       return { images: new Set(seen).size, painted: seen.length, said };
     };
     const moving = await drawn('no-preference');
     const still = await drawn('reduce');
-    check(moving.images > 3, `#746 : le graphique de l’Accueil ne s’anime pas sans « mouvement réduit » (${moving.images} images) : la mesure ne peut pas échouer`);
-    check(still.painted > 10 && still.images === 1, `#746 : « mouvement réduit » demandé, le graphique de l’Accueil s’anime encore (${still.images} images différentes)`);
-    check(!/\.\./.test(still.said ?? '') && /, de \S+ \d{4} à \S+ \d{4}\./.test(still.said ?? ''), `#746 : résumé du graphique de l’Accueil sans l’année ou à deux points : « ${(still.said ?? '').slice(0, 90)} »`);
+    check(moving.images > 3, `#746 : le graphique de l’Historique ne s’anime pas sans « mouvement réduit » (${moving.images} images) : la mesure ne peut pas échouer`);
+    check(still.painted > 10 && still.images === 1, `#746 : « mouvement réduit » demandé, le graphique de l’Historique s’anime encore (${still.images} images différentes)`);
+    check(!/\.\./.test(still.said ?? '') && /, de \S+ \d{4} à \S+ \d{4}\./.test(still.said ?? ''), `#746 : résumé du graphique de l’Historique sans l’année ou à deux points : « ${(still.said ?? '').slice(0, 90)} »`);
   }
 
   // #386: Historique holds in 4 iPhone screens, one question per page, no technical term left

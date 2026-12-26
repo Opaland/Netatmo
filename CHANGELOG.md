@@ -1,5 +1,45 @@
 # Historique des versions
 
+## Après la v3.1 — 26 décembre 2026 : de l'archive au conseiller (premiers pas)
+
+Demandé par le propriétaire le 26/12/2026 (« fais avancer l'appli, regarde si elle doit prendre un
+virage »). L'audit et la proposition sont dans
+[`docs/etudes/virage-conseiller.md`](docs/etudes/virage-conseiller.md) ; les choix qu'il contient sont des
+propositions, à confirmer. **Vérifié sur la démo seulement** (données fictives), pas sur les vraies données.
+
+### Moteur (collecteur)
+
+#### Nouveautés : enablers
+
+- **La prévision d'Open-Meteo est gardée chaque nuit** (#799), dans l'appel que la collecte faisait déjà
+  (aucun appel de plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit : elle nourrit
+  « Les jours qui viennent » de l'application.
+
+### Application
+
+#### Nouveautés : fonctionnalités
+
+- **Outils → « Où sont les économies ? »** : les gains que l'appli calculait déjà sur trois écrans
+  séparés (comparaison des offres sur les 12 derniers mois, puissance souscrite face au pic le plus haut,
+  1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les
+  autres usages, dont le coût est mesuré mais pas le gain, sont listés à part. Aucune règle de calcul
+  nouvelle : chaque montant vient de la fonction de son écran, lié depuis sa ligne.
+- **Accueil → « Cette semaine » → « Les jours qui viennent »** (#799) : le chauffage attendu des sept
+  jours suivants, en kWh et en euros au prix actuel, avec sa fourchette à 95 %, d'après la signature du
+  logement et la température annoncée ; comparé aux sept jours écoulés quand ils sont tous relevés.
+  La collecte garde la prévision d'Open-Meteo **dans l'appel qu'elle faisait déjà** (aucun appel de
+  plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit. La fourchette est mesurée
+  sur les suites de jours passées du logement à température connue ; l'erreur de la météo annoncée s'y
+  ajoute et l'écran le dit. Choix proposés, à confirmer (#799) : horizon de 7 jours, chauffage seul,
+  dans le pli de « Cette semaine » (l'Accueil est à 22 px de sa limite de trois écrans).
+- **Accueil recomposé** (#884) : « Le chauffage, jour après jour » (sept jours mesurés, puis les jours attendus d'après la météo annoncée, hachurés ; la température dehors écrite sous chaque jour, un seul axe) remplace « Consommation et froid », dont les douze mois restent dans Historique. Une ligne « À gagner par an » donne le plus grand gain connu et mène à « Où sont les économies ? ». Accueil mesuré à 2 464 px pour 2 532.
+- **Direction D sur tous les écrans** (#885, sur le socle « L'encre et la chaleur » de #895) : chaque repli montre son chevron (« Voir les valeurs » se lisait comme un texte), les liens ont une seule apparence, le gras est partout en graisse 600, et sur téléphone les tuiles hors Accueil sont les lignes d'un seul objet au lieu de trois cartes empilées.
+
+#### Nouveautés : enablers
+
+- `e2e:titres` mesure aussi les graisses, les replis et les liens peints sur les 12 écrans principaux (#885).
+- **Second audit design du 26/12/2026** (`docs/design/direction-d-givre-et-braise.md`) : treize constats mesurés sur dix écrans de la démo et une variante « Givre et braise » de la direction D, avec sa maquette. **Variante non retenue** : la direction appliquée est « L'encre et la chaleur » (D139, #893, #895) ; de celle-ci restent dans l'appli le fil des jours et la ligne des gains.
+
 ## v3.1 — décembre 2026 : prises Meross
 
 Demandée par le propriétaire le 30/11/2026 (jalon « Matériel », par le cloud Meross,
