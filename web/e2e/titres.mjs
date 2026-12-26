@@ -21,7 +21,7 @@ const SCREENS = ['accueil', 'pieces', 'piece', 'historique', 'usages', 'outils',
 // are measured as well
 const SUB_SCREENS = ['outils-economies', 'outils-offres', 'outils-consigne', 'outils-voiture', 'outils-pac', 'outils-teletravail', 'outils-solaire', 'outils-thermodynamique', 'outils-facture', 'outils-plannings', 'outils-expliquer', 'outils-analyse', 'outils-questions', 'outils-exports',
   'historique-annees', 'historique-changements', 'historique-froid', 'historique-jours', 'historique-calendrier', 'historique-volets', 'historique-flambees', 'historique-station',
-  'usages-journee', 'usages-veille', 'usages-autres', 'usages-electromenager', 'usages-heures-creuses', 'journee'];
+  'usages-journee', 'usages-veille', 'usages-autres', 'usages-electromenager', 'usages-heures-creuses', 'journee', 'journee-2026-11-07', 'chauffe-eau', 'aide'];
 /** On a flat screen a list stays inside the column: in a card it ran to the card's edges, which
  *  are the screen's edges once the card is gone. How far each visible list sticks out, in px. */
 const listsOut = (page) =>
@@ -125,6 +125,7 @@ try {
     console.log(`${where} : ${found.page.length} titre(s) de page, ${found.card.length} titre(s) de carte, ${found.tile.length} étiquette(s) de tuile peints`);
   }
   let subLists = 0;
+  let subCards = 0;
   for (const screen of SUB_SCREENS) {
     await goto(page, screen);
     await frames(page);
@@ -140,11 +141,21 @@ try {
         .map((l) => ({ touch: !!l.querySelector('a.row, button.row'), border: parseFloat(getComputedStyle(l).borderTopWidth) })),
     }));
     if (lists.page !== screen) failures.push(`${screen} : l'écran rendu est « ${lists.page} »`);
+    // a section of a flat screen has no box: no side border, no background of its own
+    const boxed = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('#view .card:not(.fold)')].filter((c) => {
+          const s = getComputedStyle(c);
+          return c.getClientRects().length && (parseFloat(s.borderLeftWidth) > 0 || s.backgroundColor !== 'rgba(0, 0, 0, 0)');
+        }).length,
+    );
+    if (boxed) failures.push(`${screen} : ${boxed} section(s) restée(s) en boîte`);
+    subCards += await page.evaluate(() => document.querySelectorAll('#view .card:not(.fold)').length);
     subLists += lists.lists.length;
     const wrong = lists.lists.filter((l) => l.touch !== l.border > 0).length;
     if (wrong) failures.push(`${screen} : ${wrong} liste(s) dont le contour ne dit pas si elle se touche`);
   }
-  if (!subLists) failures.push("écrans d'Outils : aucune liste mesurée, le test ne mesure rien");
+  if (!subLists || !subCards) failures.push(`sous-écrans : listes (${subLists}) ou sections (${subCards}) non mesurées, le test ne mesure rien`);
   if (!counted.folds || !counted.links) failures.push(`replis (${counted.folds}) ou liens (${counted.links}) non mesurés : le test ne mesure rien`);
   for (const [role, label] of [
     ['page', 'titres de page'],

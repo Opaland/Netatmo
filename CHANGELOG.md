@@ -153,6 +153,8 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   Puis les sous-écrans
   d'Historique et d'Usages, Chauffe-eau, Ma journée et Aide. Restent Paramètres, le rapport et le
   bureau.
+- **Clavier : l'anneau de focus d'une ligne de liste se voit en entier.** La liste rognait ce qui
+  dépasse de ses coins arrondis, anneau compris : il est maintenant tracé dans la ligne (#919).
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.
