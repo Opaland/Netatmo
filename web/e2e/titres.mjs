@@ -36,6 +36,16 @@ try {
     await goto(page, route);
     await frames(page);
     await ready(page);
+    // direction D (D139): on a flat screen a list of rows stays inside the column (in a card it
+    // ran to the card's edges, which are the screen's edges once the card is gone)
+    const out = await page.evaluate(() => {
+      const view = document.getElementById('view').getBoundingClientRect();
+      return [...document.querySelectorAll('#view .list')]
+        .filter((l) => l.querySelector('a.row') && l.getClientRects().length)
+        .map((l) => Math.round(Math.max(view.left - l.getBoundingClientRect().left, l.getBoundingClientRect().right - view.right)))
+        .filter((px) => px > 0);
+    });
+    if (out.length) failures.push(`${screen} : une liste de lignes touchables sort de la colonne (${out.join(', ')} px)`);
     const found = await page.evaluate(() => {
       const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const token = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) * root;
