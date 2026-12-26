@@ -61,6 +61,10 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 #### Enablers techniques
 
 - Documentation des prises Meross (#704).
+- Audit design et UX du 26/12 (`docs/design/audit-2026-12.md`) et proposition de direction D « L'encre
+  et la chaleur » en maquettes statiques (`docs/design/maquettes/`) : rien ne change dans l'appli ;
+  cinq défauts ouverts en issues (#886 à #890).
+
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.
