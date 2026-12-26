@@ -30,6 +30,7 @@ import {
   unmeasuredPhrase,
   unmeasuredReasons,
   unmeasuredRooms,
+  withoutRooms,
 } from './room-offline';
 
 const rec = (day: string, room: string, kwh = 1): DayRecord => ({ day, room, kwh, cat: room === 'ce' ? 'water_heater' : 'heating' });
@@ -521,5 +522,51 @@ describe('#621: what a mutant of the estimate or of the runs would change', () =
     expect(out).toEqual([['b', '2025-01-01']]);
     expect([...referenceUnmeasured([...rs].reverse(), '2025-11-01', '2025-11-30')]).toEqual(out);
     expect([...referenceUnmeasured([rec('2021-11-15', WOOD_ROOM), ...rs], '2025-11-01', '2025-11-30')]).toEqual(out);
+  });
+});
+
+describe('withoutRooms : écarter des pièces sans changer le total du regroupement (#892)', () => {
+  const rec = (day: string, room: string, kwh: number) => ({ day, room, cat: 'heating' as const, kwh });
+  const a = rec('2026-11-01', 'parent', 3);
+  const b = rec('2026-11-01', 'enfant', 1);
+  const salon = rec('2026-11-01', 'salon', 5);
+  const group = { day: '2026-11-01', room: 'chambres', cat: 'heating' as const, kwh: 4, parts: [a, b] };
+
+  const map = new Map([
+    ['parent', 'chambres'],
+    ['enfant', 'chambres'],
+  ]);
+
+  it('une pièce sans aucun relevé sur la période est nommée quand même', () => {
+    expect(withoutRooms([salon], new Set(['enfant'])).whole).toEqual(new Set(['enfant']));
+    const onlyParent = { ...group, kwh: 3, parts: [a] };
+    const out = withoutRooms([onlyParent, salon], new Set(['enfant']), map);
+    expect(out.records).toEqual([onlyParent, salon]);
+    expect(out.partial).toEqual(new Set(['chambres']));
+  });
+
+  it('vue par pièce : les enregistrements de la pièce écartée partent', () => {
+    expect(withoutRooms([a, b, salon], new Set(['enfant']))).toEqual({ records: [a, salon], partial: new Set(), whole: new Set(['enfant']) });
+  });
+
+  it('vue foyer : le groupe garde ses autres chambres, et le même total que par pièce', () => {
+    const out = withoutRooms([group, salon], new Set(['enfant']), map);
+    expect(out.records).toEqual([{ ...group, kwh: 3, parts: [a] }, salon]);
+    expect(out.partial).toEqual(new Set(['chambres']));
+    expect(out.whole).toEqual(new Set());
+    const total = (rs: { kwh: number }[]) => rs.reduce((n, r) => n + r.kwh, 0);
+    expect(total(out.records)).toBe(total(withoutRooms([a, b, salon], new Set(['enfant'])).records));
+  });
+
+  it('vue foyer : toutes les chambres écartées, le groupe part en entier', () => {
+    const out = withoutRooms([group, salon], new Set(['enfant', 'parent']), map);
+    expect(out.records).toEqual([salon]);
+    expect(out.whole).toEqual(new Set(['chambres']));
+    expect(out.partial).toEqual(new Set());
+  });
+
+  it('rien à écarter : les mêmes enregistrements', () => {
+    const all = [group, salon];
+    expect(withoutRooms(all, new Set()).records).toBe(all);
   });
 });
