@@ -205,7 +205,7 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
     ...(some('heating') ? [{ label: sc.wood ? `${CATEGORY.heating}, bois compris` : CATEGORY.heating, color: '--usage-heating' }] : []),
     ...(some('water') ? [{ label: CATEGORY.water, color: '--usage-water' }] : []),
     // #311: the screen holds in three: the legend says what the marks are worth, a day for the line
-    { label: `attendu ≈ ${perDay(model.expectedPerDay ?? 0)} par jour`, color: '--text', kind: 'line' as const },
+    { label: `attendu ≈ ${perDay(model.expectedPerDay ?? 0)}/jour`, color: '--text', kind: 'line' as const },
     ...(model.restPerDay !== null && endTxt ? [{ label: endTxt, color: '--text-muted', kind: 'hatch' as const }] : []),
   ])}</div></div>`;
 }
