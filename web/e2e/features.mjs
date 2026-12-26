@@ -506,6 +506,15 @@ try {
   progress('état des données');
   {
     await go(page, 'etat');
+    // #888: the pill « à vérifier » of the header leads here: the top of the page says what to do
+    // and links to the room out of reach (it was said on the room's page only)
+    const todo = page.locator('#etat-todo a[href^="#piece-"]');
+    check((await todo.count()) === 1, `#888 : État des données ne dit pas quoi faire pour la pièce hors ligne (${await todo.count()} lien vers une pièce en tête)`);
+    if (await todo.count()) {
+      const box = await todo.first().boundingBox();
+      check(!!box && box.y < 844, `#888 : le lien vers la pièce hors ligne n'est pas sur le premier écran (y = ${Math.round(box?.y ?? -1)})`);
+      check(/hors ligne/.test(await page.locator('#etat-todo').innerText()), '#888 : la consigne ne dit pas que la pièce est hors ligne');
+    }
     await checkHeight(page, 'etat', 'iphone');
   }
 
@@ -609,6 +618,18 @@ try {
       await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     }
     check(new Set(seen).size === 1, `#749 : « ce mois » écrit avec ${new Set(seen).size} montants différents sur le premier écran (390 × 844) : ${seen.join(', ') || 'aucun'}`);
+    // #886: on « Année » too, one total since 1 January and one year-end estimate on the screen: the
+    // tiles take the scope of the verdict (it said 838 € above « Depuis le 1er janvier 891 € »)
+    await p.click('.periodbar [data-value=year]');
+    await ready(p);
+    const amount = (t) => (/(\d[\d\s\u00a0\u202f]*)\s?€/.exec(t ?? '')?.[1] ?? '').replace(/[\s\u00a0\u202f]/g, '');
+    const verdict = (await p.locator('.verdict').innerText()).replace(/\s+/g, ' ');
+    const spentYear = amount(/(\d[\d\s\u00a0\u202f]*\s?€) d.électricité/.exec(verdict)?.[1]);
+    const endYear = amount(/fin d.année ≈ (\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
+    const ytdTile = amount(await p.locator('.home-tiles .kpi-value').nth(1).innerText());
+    const endTile = amount(await p.locator('#year-end .kpi-value').innerText());
+    check(!!spentYear && spentYear === ytdTile, `#886 : depuis le 1er janvier, le verdict dit ${spentYear || '?'} € et la tuile ${ytdTile || '?'} €`);
+    check(!!endYear && endYear === endTile, `#886 : fin d'année, le verdict dit ${endYear || '?'} € et la tuile ${endTile || '?'} €`);
     await c.close();
   }
 

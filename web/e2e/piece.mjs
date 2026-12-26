@@ -107,6 +107,16 @@ try {
     salon.push(['Pièces', await paint('#view a[data-room-link="r-salon"] .swatch')]);
     await go(page, 'piece-r-salon');
     salon.push(['page Salon', await paint('#piece-conso [data-room-swatch]')]);
+    // direction D (D139): a list of rows keeps its outline on the flat page, inside the column
+    const lists = await page.evaluate(() => {
+      const view = document.getElementById('view').getBoundingClientRect();
+      return [...document.querySelectorAll('#view .list')].filter((l) => l.querySelector('a.row')).map((l) => {
+        const b = l.getBoundingClientRect();
+        return { out: Math.round(Math.max(view.left - b.left, b.right - view.right)), border: parseFloat(getComputedStyle(l).borderTopWidth) };
+      });
+    });
+    check(lists.length > 0, `${name} : aucune liste de lignes touchables sur la page du Salon`);
+    check(lists.every((l) => l.out <= 0 && l.border >= 1), `${name} : une liste touchable sort de la colonne ou perd son contour (${JSON.stringify(lists)})`);
     for (const [where, p] of salon) {
       check(p, `${name} : pas de carré de couleur du Salon (${where})`);
       if (p) check(p.painted && p.w >= 8 && p.h >= 8, `${name} : carré du Salon non peint (${where} : ${JSON.stringify(p)})`);
@@ -121,6 +131,13 @@ try {
       els.map((e) => ({ round: getComputedStyle(e).borderRadius, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })),
     );
     check(states.length >= 2 && states.every(isRound), `${name} : les états d'État des données ne sont pas des ronds (${JSON.stringify(states.slice(0, 3))})`);
+    // direction D (D139): on the flat page, the years of an opened source stay inside the column
+    await page.locator('#view .source-quality > summary').first().click();
+    const years = await page.evaluate(() => {
+      const view = document.getElementById('view').getBoundingClientRect();
+      return [...document.querySelectorAll('#view .source-quality[open] > .list')].map((l) => Math.round(Math.max(view.left - l.getBoundingClientRect().left, l.getBoundingClientRect().right - view.right)));
+    });
+    check(years.length > 0 && years.every((px) => px <= 0), `${name} : la liste des années d'une source sort de la colonne (${JSON.stringify(years)} px)`);
 
     // ---------------------------------------------------------------- the list
     progress(`${name} : Pièces`);
@@ -148,8 +165,9 @@ try {
       check(rows.length >= 4 && rows.some((r) => r.text === 'Chambre parentale'), `${name} : noms du graphique par pièce incomplets (${rows.map((r) => r.text).join(', ')})`);
       check(rows.every((r, i) => i === 0 || r.top >= rows[i - 1].bottom - 0.5), `${name} : noms du graphique par pièce l'un sur l'autre`);
       check(rows.every((r) => r.right <= r.max + 0.5), `${name} : nom du graphique par pièce coupé`);
+      // #914: as cards the frame of the table has no box (display: contents): its zone bounds the name
       const cut = await page.evaluate(() =>
-        [...document.querySelectorAll('#pieces-compare table tbody td:first-child')].filter((td) => td.scrollWidth > td.clientWidth + 1 || td.getBoundingClientRect().right > td.closest('.table-wrap').getBoundingClientRect().right + 1).length,
+        [...document.querySelectorAll('#pieces-compare table tbody td:first-child')].filter((td) => td.scrollWidth > td.clientWidth + 1 || td.getBoundingClientRect().right > (td.closest('.table-wrap').getBoundingClientRect().width ? td.closest('.table-wrap') : td.closest('#pieces-compare')).getBoundingClientRect().right + 1).length,
       );
       check(cut === 0, `${name} : ${cut} nom(s) de pièce coupé(s) dans la liste sous le graphique`);
       await page.locator('#rooms-chart .hbar-row').first().click();
