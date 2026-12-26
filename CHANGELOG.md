@@ -62,6 +62,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un seul marqueur pour « ça s'ouvre »** (#926, #932, en partie). Les mois du journal des incidents et « Méthode » (fenêtres ouvertes) prennent le chevron des autres replis au lieu du triangle natif ; le groupe « Pièces chauffées du niveau inférieur » perd le bord natif ; le bouton « Afficher le détail des chambres » n'est plus collé au tableau qui le précède.
+- **Au clavier, l'anneau de focus d'une ligne de liste est entier** (#919). Le cadre de la liste en rognait trois côtés sur quatre (liste de Pièces, « Pour aller plus loin ») : l'anneau est dessiné dans la ligne.
+- **Impression** (#942, #903). Les en-têtes et la première colonne d'un tableau ne gardent plus le gris de l'écran sur le papier blanc ; les clés de légende et les pastilles de couleur s'impriment avec leur couleur ; le mois en bandes n'est plus coupé entre deux feuilles.
+- **Finitions du mois en bandes** (#900, #901, #902, #905). Un jour sans relevé a un repère sous sa colonne et il est dit en toutes lettres, au lieu de passer pour un jour à zéro ; « Comment c'est calculé » dit que la ligne en tirets est une moyenne par jour ; la clé de légende d'une ligne en tirets montre deux tirets ; une eau chaude minuscule ne dessine plus un trait mordant sur le chauffage.
+- **Finitions de « À faire » et du nouveau tarif** (#908, #910, #911, #912). Avec plusieurs jetons à renouveler, la ligne ne dit plus que leurs noms (« Analyse IA et Linky ») au lieu de trois phrases sur quatre lignes, et un seul jeton ne finit plus par deux points ; après « Masquer jusqu'au prochain tarif », le focus va au titre de l'écran ; la zone du nouveau tarif est remplie au lieu d'être remplacée ; le code resté de l'ancienne alerte de l'Accueil est retiré.
 - **Finitions des formulaires d'Outils** (#938, #939, #940, #943, #944, #945). Le curseur de la consigne prend la couleur du système ; le groupe des jours de télétravail perd le bord natif du navigateur ; une question type sur plusieurs lignes n'a plus l'arrondi d'une pilule, et son contour est à 3:1 ; les champs d'un simulateur ont tous 44 px de haut ; le libellé « Puissance » des offres et le message d'erreur d'une facture ne touchent plus leur voisin.
 - **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
 - **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
@@ -98,6 +103,7 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 
 #### Enablers techniques
 
+- **CI : un nouveau commit sur une PR annule l'exécution du précédent.** Sans cela chaque poussée gardait ses cinq jobs jusqu'au bout, et les exécutions utiles attendaient derrière des exécutions que personne ne lirait. Une poussée sur `main` garde la sienne.
 - Actions des workflows épinglées par SHA ; attestation du déploiement signée par un job à part (#841).
 - Les tests qui relisent les workflows s'exécutent en CI, et une garde refuse un test ignoré faute de
   module (#759, #871).

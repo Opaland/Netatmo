@@ -95,7 +95,9 @@ function budgetCard(b: NonNullable<ReturnType<typeof yearBudget>>): string {
 
 /** D140: the new regulated tariff, whole, above the comparison of the offers (Outils → Quelle offre ?). */
 export function fillOffers() {
-  put('grid-zone', gridCard('offres') ?? '');
+  // #911: the zone is filled, not replaced: it is the one named for a failed load (compare.ts)
+  const zone = document.getElementById('grid-zone');
+  if (zone) zone.innerHTML = html(gridCard('offres') ?? '');
 }
 
 /** #309: the budget and CO₂ inputs, on ⚙ Objectifs et alertes. */
@@ -226,6 +228,8 @@ onCard({
       const g = c ? newGrid(ds!.offers.get(c.offer) ?? [], c.kva, lastDay()) : null;
       if (g) writePref(LS_GRID_SEEN, g.next.from);
       rerender();
+      // #912: the button is gone with its alert: the focus goes to the title of the screen
+      document.getElementById('page-title')?.focus();
       return true;
     }
     return false;

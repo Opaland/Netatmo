@@ -548,6 +548,102 @@ try {
       });
       check(gap >= 8, `#944 : ${gap} px entre le bouton « Comparer cette facture » et son message d'erreur`);
     }
+    // #912, #911: « Masquer jusqu'au prochain tarif » removes its own alert: the focus goes to the
+    // title of the screen (it fell on body), and the zone of the alert stays for a later fill
+    {
+      await go(page, 'outils-offres');
+      await ready(page);
+      const before = await page.evaluate(() => Object.keys(localStorage));
+      await page.click('#grid-seen');
+      await ready(page);
+      const after = await page.evaluate(() => ({ focus: document.activeElement?.id || document.activeElement?.tagName, zone: !!document.getElementById('grid-zone'), alert: !!document.getElementById('grid-seen') }));
+      check(!after.alert, '#912 : l’alerte du nouveau tarif reste après « Masquer »');
+      check(after.focus === 'page-title', `#912 : après « Masquer jusqu'au prochain tarif », le focus est sur « ${after.focus} », pas sur le titre de l'écran`);
+      check(after.zone, '#911 : la zone du nouveau tarif a disparu après son remplissage');
+      // the choice is not kept for the checks that follow
+      await page.evaluate((keys) => Object.keys(localStorage).filter((k) => !keys.includes(k)).forEach((k) => localStorage.removeItem(k)), before);
+      await go(page, 'accueil');
+      await go(page, 'outils-offres');
+      await ready(page);
+      check((await page.locator('#grid-seen').count()) === 1, '#912 : l’alerte du nouveau tarif ne revient pas une fois le choix effacé (le contrôle a laissé une trace)');
+    }
+    // #942, #903: on paper. A sticky header or first column keeps no screen grey on the white
+    // sheet, and the keys of a legend, which are backgrounds, are printed with their colour
+    {
+      // the tab bar is not printed: each screen is reached first, then seen as paper
+      const paper = async (key) => {
+        await page.emulateMedia({ media: 'screen' });
+        await go(page, key);
+        await ready(page);
+        await page.emulateMedia({ media: 'print' });
+      };
+      try {
+        await paper('pieces');
+        const cells = await page.evaluate(() => {
+          const paper = getComputedStyle(document.body).backgroundColor;
+          return [...document.querySelectorAll('#view .table-wrap :is(th, td:first-child)')].filter((c) => !['rgba(0, 0, 0, 0)', paper].includes(getComputedStyle(c).backgroundColor)).length;
+        });
+        check(cells === 0, `#942 : à l'impression, ${cells} cellule(s) de tableau gardent un fond d'écran sur le papier`);
+        await paper('accueil');
+        const keys = await page.evaluate(() => [...document.querySelectorAll('#view .legend i')].map((i) => getComputedStyle(i).printColorAdjust));
+        check(keys.length > 0 && keys.every((k) => k === 'exact'), `#903 : à l'impression, les clés de légende ne gardent pas leur couleur (print-color-adjust : ${[...new Set(keys)].join(', ') || 'aucune clé'})`);
+        const strip = await page.evaluate(() => getComputedStyle(document.querySelector('.month-strip-block')).breakInside);
+        check(strip === 'avoid', `#903 : le mois en bandes peut être coupé entre deux feuilles (break-inside : ${strip})`);
+      } finally {
+        await page.emulateMedia({ media: 'screen' });
+      }
+    }
+    // #919: the focus ring of a row of a list is whole: no side cut by the frame that clips the list
+    {
+      await go(page, 'pieces');
+      await ready(page);
+      // by the keyboard: a ring is drawn for a focus that came from it only
+      const rows = page.locator('#view .list a.row');
+      await rows.first().focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      const cut = [];
+      let seen = 0;
+      for (let i = 0, n = await rows.count(); i < n; i++) {
+        const r = await page.evaluate(() => {
+          const row = document.activeElement;
+          if (!row?.matches('.list a.row')) return null;
+          const s = getComputedStyle(row);
+          if (s.outlineStyle === 'none') return { ring: false, text: row.textContent.trim().slice(0, 30) };
+          const grow = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+          const r = row.getBoundingClientRect();
+          for (let p = row.parentElement; p && p.id !== 'view'; p = p.parentElement) {
+            if (getComputedStyle(p).overflow === 'visible') continue;
+            const b = p.getBoundingClientRect();
+            return { ring: true, cut: r.left - grow < b.left - 0.5 || r.right + grow > b.right + 0.5 || r.top - grow < b.top - 0.5 || r.bottom + grow > b.bottom + 0.5, text: row.textContent.trim().slice(0, 30) };
+          }
+          return { ring: true, cut: false };
+        });
+        if (!r) break;
+        seen++;
+        if (!r.ring || r.cut) cut.push(r.text);
+        await page.keyboard.press('Tab');
+      }
+      check(seen > 3, `#919 : ${seen} ligne(s) de liste atteinte(s) au clavier sur Pièces`);
+      check(cut.length === 0, `#919 : l'anneau de focus de ${cut.length} ligne(s) de liste est rogné par le cadre de la liste, ou absent (${cut.slice(0, 2).join(' ; ')})`);
+    }
+    // #926, #932: one marker says « this opens » (the chevron of the sprite, never the native
+    // triangle beside it), and a group of choices keeps no native groove
+    {
+      const marks = async (key, sel) => {
+        await go(page, key);
+        await ready(page);
+        return page.evaluate((sel) => [...document.querySelectorAll(sel)].map((s) => ({ native: getComputedStyle(s).listStyleType !== 'none', chevron: getComputedStyle(s, '::before').maskImage !== 'none' })), sel);
+      };
+      for (const [key, sel, what] of [['confort', '#view details.method > summary', '« Méthode » (#926)'], ['etat', '#view .incident-month > summary', 'un mois du journal des incidents (#932)']]) {
+        const m = await marks(key, sel);
+        check(m.length > 0 && m.every((x) => !x.native && x.chevron), `${what} : ${m.length} repli(s), dont ${m.filter((x) => x.native || !x.chevron).length} avec le triangle natif ou sans le chevron`);
+      }
+      await go(page, 'confort');
+      await ready(page);
+      const groove = await page.evaluate(() => [...document.querySelectorAll('#view fieldset.lower-rooms')].map((f) => getComputedStyle(f).borderTopStyle));
+      check(groove.length > 0 && groove.every((g) => g !== 'groove'), `#926 : le groupe « Pièces chauffées du niveau inférieur » garde le bord natif (${groove.join(', ') || 'groupe absent'})`);
+    }
     // #887: two pages were titled « Chauffe-eau »: the row of Pièces, which shows a cost, leads to
     // the page that has it (the room's), and the page of the hours has its own title and a way back
     await go(page, 'pieces');
