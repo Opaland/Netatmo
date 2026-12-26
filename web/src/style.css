@@ -1948,8 +1948,21 @@ fieldset.prices {
     border: 0;
     break-inside: avoid;
   }
-  .chart {
+  .chart,
+  .month-strip-block {
     break-inside: avoid;
+  }
+  /* #942: a sticky header or first column takes the colour of its screen surface: on paper, the sheet's */
+  th,
+  .table-wrap,
+  .table-wrap :is(th, td):first-child {
+    background: var(--print-paper) !important;
+  }
+  /* #903: a key of legend is a background, which a browser does not print unless told to */
+  .legend i,
+  .swatch {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
 .sub-title {

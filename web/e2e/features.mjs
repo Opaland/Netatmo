@@ -567,6 +567,32 @@ try {
       await ready(page);
       check((await page.locator('#grid-seen').count()) === 1, '#912 : l’alerte du nouveau tarif ne revient pas une fois le choix effacé (le contrôle a laissé une trace)');
     }
+    // #942, #903: on paper. A sticky header or first column keeps no screen grey on the white
+    // sheet, and the keys of a legend, which are backgrounds, are printed with their colour
+    {
+      // the tab bar is not printed: each screen is reached first, then seen as paper
+      const paper = async (key) => {
+        await page.emulateMedia({ media: 'screen' });
+        await go(page, key);
+        await ready(page);
+        await page.emulateMedia({ media: 'print' });
+      };
+      try {
+        await paper('pieces');
+        const cells = await page.evaluate(() => {
+          const paper = getComputedStyle(document.body).backgroundColor;
+          return [...document.querySelectorAll('#view .table-wrap :is(th, td:first-child)')].filter((c) => !['rgba(0, 0, 0, 0)', paper].includes(getComputedStyle(c).backgroundColor)).length;
+        });
+        check(cells === 0, `#942 : à l'impression, ${cells} cellule(s) de tableau gardent un fond d'écran sur le papier`);
+        await paper('accueil');
+        const keys = await page.evaluate(() => [...document.querySelectorAll('#view .legend i')].map((i) => getComputedStyle(i).printColorAdjust));
+        check(keys.length > 0 && keys.every((k) => k === 'exact'), `#903 : à l'impression, les clés de légende ne gardent pas leur couleur (print-color-adjust : ${[...new Set(keys)].join(', ') || 'aucune clé'})`);
+        const strip = await page.evaluate(() => getComputedStyle(document.querySelector('.month-strip-block')).breakInside);
+        check(strip === 'avoid', `#903 : le mois en bandes peut être coupé entre deux feuilles (break-inside : ${strip})`);
+      } finally {
+        await page.emulateMedia({ media: 'screen' });
+      }
+    }
     // #887: two pages were titled « Chauffe-eau »: the row of Pièces, which shows a cost, leads to
     // the page that has it (the room's), and the page of the hours has its own title and a way back
     await go(page, 'pieces');
