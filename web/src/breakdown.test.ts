@@ -76,7 +76,7 @@ describe('v3.1 review: a Meross plug in « Autres usages en détail » counts it
     expect(p.watts).toBeCloseTo(7800 / (21 * 24));
     expect(p.measuredDays).toBe(3);
   });
-  it('a permanent one keeps its running power (what the night base load is compared with)', () => {
+  it('a permanent one keeps its running power', () => {
     const p = run('meross', days.slice(0, 10), 1200);
     expect(p.permanent).toBe(true);
     expect(p.kwh).toBeCloseTo(12);
@@ -84,6 +84,47 @@ describe('v3.1 review: a Meross plug in « Autres usages en détail » counts it
   });
   it('a Shelly plug keeps the rule it had (missing days at its mean)', () => {
     expect(run('shelly', ['2025-01-04', '2025-01-11', '2025-01-18']).kwh).toBeCloseTo(2.6 * 21);
+  });
+});
+
+describe('code review after #870: a Meross plug and the night base load', () => {
+  const year = Array.from({ length: 364 }, (_, i) => new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10));
+  const HOURS = 364 * 24;
+  const run = (measured: string[], brand: 'shelly' | 'meross' = 'meross') => {
+    const doc = { plugs: { m0: { name: 'Appareil 1' } }, daily: { m0: Object.fromEntries(measured.map((d) => [d, 1200])) } };
+    const { plugs } = plugsFrom({ [brand]: doc }, { names: {}, roles: {} });
+    const b = breakdown({ days: year, linky: new Map(year.map((d) => [d, 10])), heating: new Map(), water: new Map(), plugs, declared: [], talonWatts: 100 });
+    const by = (name: string) => b.parts.find((p) => p.name === name)!;
+    return { b, plug: by('Appareil 1'), veille: by('Veille'), left: by('Non attribué') };
+  };
+  it('a regular weekly cycle (absent days dropped, #702) is not an always-on appliance', () => {
+    const { plug, veille } = run(year.filter((_d, i) => i % 7 === 0));
+    expect(plug.permanent).toBe(false);
+    expect(plug.kwh).toBeCloseTo(62.4);
+    expect(kwhPerYear(plug.watts)).toBeCloseTo((62.4 * 8760) / HOURS); // about 63, not 438
+    expect(veille.watts).toBeCloseTo(100); // nothing taken from the night base load
+  });
+  it('an always-on one measured 10 days of 364 takes from the night base load only the energy of its line', () => {
+    const { b, plug, veille, left } = run(year.slice(100, 110));
+    expect(plug.permanent).toBe(true);
+    expect(plug.watts).toBeCloseTo(50); // its running power is still the one shown
+    expect(b.talonInParts).toBeCloseTo(12000 / HOURS);
+    expect(plug.kwh + veille.kwh).toBeCloseTo((100 * HOURS) / 1000);
+    expect(left.kwh).toBeCloseTo(3640 - (100 * HOURS) / 1000); // the 426 kWh do not move to « Non attribué »
+  });
+  it('an always-on one that lost a week stays permanent', () => {
+    expect(run(year.filter((_d, i) => i < 10 || i >= 17)).plug.permanent).toBe(true);
+  });
+  it('measured exactly half the days of its span is not « more than half »', () => {
+    expect(run(year.slice(0, 11).filter((_d, i) => i % 2 === 0)).plug.permanent).toBe(true); // 6 of 11
+    expect(run([0, 1, 2, 3, 4, 9].map((i) => year[i])).plug.permanent).toBe(true); // 6 of 10
+    expect(run([0, 1, 2, 3, 4, 11].map((i) => year[i])).plug.permanent).toBe(false); // 6 of 12
+  });
+  it('a Shelly plug keeps the rule it had', () => {
+    const { plug, veille } = run(year.filter((_d, i) => i % 7 === 0), 'shelly');
+    expect(plug.permanent).toBe(true);
+    expect(plug.kwh).toBeCloseTo(1.2 * 364);
+    expect(veille.watts).toBeCloseTo(50);
   });
 });
 
