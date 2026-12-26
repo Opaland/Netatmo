@@ -71,7 +71,9 @@ export function table(head: string[], rows: (string | number)[][], numericFrom =
  *   is room.
  * - The page: WebKit does not scroll to a field that is partly on screen, and leaves it under the
  *   fixed tab bar (Objectifs, the solar tool…); the page is moved by what the bar covers, read
- *   from the `scroll-padding` of the page (style.css), the one place that says it.
+ *   from the `scroll-padding` of the page (style.css), the one place that says it. An element
+ *   taller than the screen (a stacked table, #914) whose visible part is mostly under the bar is
+ *   brought up to its top.
  */
 export function keepFocusClear(e: FocusEvent) {
   const el = e.target;
@@ -90,6 +92,8 @@ function inPage(el: HTMLElement, ring: number) {
   const r = el.getBoundingClientRect();
   if (r.bottom > bottom && r.height <= bottom - top) window.scrollBy(0, r.bottom - bottom);
   else if (r.top < top) window.scrollBy(0, r.top - top);
+  // taller than the room, its top low on screen: the middle of what shows is under the bar
+  else if (r.height > bottom - top && (r.top + Math.min(r.bottom, window.innerHeight)) / 2 > bottom) window.scrollBy(0, r.top - top);
 }
 
 function besidePinned(el: HTMLElement, ring: number) {
