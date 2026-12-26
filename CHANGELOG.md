@@ -130,7 +130,9 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   d'abord (froid prolongé, radiateur hors ligne, jeton à renouveler, nouveau tarif), à la place des
   alertes empilées ; l'alerte complète du nouveau tarif est sur l'écran des offres. Puis **Pièces et
   la page d'une pièce à plat** (#896, point 3) : les sections sont séparées par un filet, plus de cartes ;
-  un contour reste à ce qui se touche. Restent les autres écrans.
+  un contour reste à ce qui se touche. Puis **Historique, Usages et Air et confort**, de la même
+  façon : les tuiles des deux hivers et les verdicts d'Air et confort perdent aussi leur boîte.
+  Restent les autres écrans.
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.
