@@ -259,28 +259,27 @@ def _price_at(contract: list[dict], day: str) -> tuple[float, float, float] | No
 
 def _energy_cost(store: Store, rooms: dict, contract: list[dict], first: str, last: str) -> float | None:
     """Energy cost (€, subscription excluded) of the rooms over [first, last], as the app
-    computes it: tariff detail when known, else the room's usual off-peak share."""
+    computes it (web/src/analysis.ts offPeakColumn, offPeakShares, energyCostTrve): tariff detail
+    when known, else the room's off-peak share over every year (D101). The off-peak column comes
+    from every water heater of the home, priced here or not. Both sides are tested against
+    web/src/__fixtures__/cout-heures-creuses.json."""
     # #550: the year files read as the app reads them (a day in two files once, its own year's value)
-    years = [str(y) for y in range(int(first[:4]), int(last[:4]) + 1)]
     merged = store.section("tariffs")
-    tariffs = [{rid: {d: v for d, v in days.items() if d[:4] == y} for rid, days in merged.items()} for y in years]
-    water = {rid for rid, r in rooms.items() if r["category"] == "water_heater"}
+    water = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") == WATER_HEATER}
     c1 = c2 = 0.0
-    for t in tariffs:
-        for rid in water:
-            for v in t.get(rid, {}).values():
-                c1, c2 = c1 + v[1], c2 + v[2]
+    for rid in water:
+        for v in merged.get(rid, {}).values():
+            c1, c2 = c1 + v[1], c2 + v[2]
     off = 1 if c1 > c2 else 2
     on = 3 - off
     shares: dict[str, float] = {}
     all_off = all_tot = 0.0
-    for t in tariffs:
-        for rid, days in t.items():
-            o = sum(v[off] for v in days.values())
-            tot = sum(v[0] + v[1] + v[2] for v in days.values())
-            if tot:
-                shares[rid] = o / tot
-            all_off, all_tot = all_off + o, all_tot + tot
+    for rid, days in merged.items():
+        o = sum(v[off] for v in days.values())
+        tot = sum(v[0] + v[1] + v[2] for v in days.values())
+        if tot:
+            shares[rid] = o / tot
+        all_off, all_tot = all_off + o, all_tot + tot
     overall = all_off / all_tot if all_tot else 0.3
     cost, priced = 0.0, False
     for rid, days in store.daily().items():
