@@ -49,16 +49,20 @@ tests) suffit avant un commit. Le détail :
 #841 ; une source de premier niveau absente est refusée aussi, #865) : lancer `npm run build` d'abord.
 
 Les **captures de référence** (`web/e2e/screenshots/`) sont celles d'un runner de la CI, rendues en
-DejaVu Sans. Le dossier des captures est écrit une fois, dans `web/e2e/captures.mjs` : sur un poste
-où `fc-match sans-serif` ou `fc-match system-ui` ne donne pas DejaVu Sans (ou sans `fc-match`), les
-e2e écrivent leurs captures dans `web/e2e/screenshots-poste/` (jamais commité) et le disent (#583,
-`docs/APPRENTISSAGES.md` A15, A19). Pour régénérer les références sur un poste Linux :
+DejaVu Sans. **Elles ne sont plus versionnées** (D149, 27/12/2026 : elles faisaient les deux tiers de
+la croissance du dépôt, et aucun contrôle ne les comparait) : chaque run de la CI les publie comme
+artefacts (`captures-demo`, `captures-webkit`, `captures-webkit-parcours`, gardés 30 jours), et une PR
+qui change un écran le montre par les captures de son run. `tests/test_captures_hors_git.py` refuse
+une capture commitée. Le dossier des captures est écrit une fois, dans `web/e2e/captures.mjs` : sur un
+poste où `fc-match sans-serif` ou `fc-match system-ui` ne donne pas DejaVu Sans (ou sans `fc-match`), les
+e2e écrivent leurs captures dans `web/e2e/screenshots-poste/` (ignoré par git lui aussi) et le disent (#583,
+`docs/APPRENTISSAGES.md` A15, A19). Pour produire les références sur un poste Linux :
 `FONTCONFIG_FILE="$PWD/e2e/polices-ci.conf"` (dans `web/`, chemin absolu), qui inclut la
 configuration du système et écarte Inter ; y écarter aussi la police que préfère le poste. Ce fichier
 ne fait que **préférer** DejaVu Sans : si elle n'est pas installée (`fc-list` ne la connaît pas),
 l'installer d'abord (paquet `fonts-dejavu-core`). Sans `fc-match` (Windows), et toujours sur macOS
 (Chromium y dessine avec CoreText, non avec fontconfig), les captures vont dans
-`screenshots-poste/` et les références se régénèrent par la CI (artefact `captures-demo`) ou sous
+`screenshots-poste/` et les références se lisent dans la CI (artefact `captures-demo`) ou se produisent sous
 Linux ; le message du script dit lequel de ces cas est le vôtre (#655). `E2E_OUT` choisit un autre
 dossier.
 
