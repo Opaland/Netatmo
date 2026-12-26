@@ -5,7 +5,7 @@
 // appliance-note.test.ts; mounted by views/appliances.ts.
 import type { ApplianceNote } from './data';
 import { AI_TAG } from './daynote';
-import { pseudonymLegend, usageLine } from './insight';
+import { pseudonymLegend, usageLine, sentFacts } from './insight';
 import { renderMarkdown } from './markdown';
 import { escapeHtml as esc } from './charts';
 
@@ -110,7 +110,7 @@ export function applianceNoteHtml(note: ApplianceNote): string {
     ${
       note.facts
         ? `<details class="table-details"><summary>Voir exactement ce qui a été envoyé à l'IA</summary>
-      <pre class="facts-json">${esc(JSON.stringify(note.facts, null, 2))}</pre>
+      ${sentFacts(note.facts)}
       ${
         legend.length
           ? `<p class="hint muted">Les appareils sont envoyés sous un pseudonyme et leur type. Correspondance, gardée dans vos données chiffrées et jamais envoyée :</p>

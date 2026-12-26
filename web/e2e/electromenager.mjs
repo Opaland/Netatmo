@@ -206,6 +206,16 @@ try {
   await page.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
   await goto(page, 'usages-electromenager');
   check((await page.locator('#appl-note').count()) === 1, `${NOTE_FIXTURE} : carte « Électroménager commenté » absente`);
+  // v3.1 review: « Autres usages en détail » gives a Meross plug the same kWh as this page, its
+  // days without reading not estimated, and says « incomplet » (#702 criterion 3)
+  const usage = await text('#appl-card');
+  const here = usage.match(/Lave-linge\nmesuré [^\n]*\n([\d,]+)\skWh/)?.[1];
+  await goto(page, 'usages-autres');
+  const others = await text('#bd-parts');
+  const there = others.match(/Lave-linge\n[^\n]*incomplet\n([\d,]+)\skWh/)?.[1];
+  const n = (t) => Math.round(Number(t?.replace(',', '.'))); // the card rounds to the kWh
+  check(!!here && !!there && n(here) === n(there), `${NOTE_FIXTURE} : lave-linge ${here} kWh dans « Électroménager », ${there} kWh (incomplet) dans « Autres usages » (${others.slice(0, 300)})`);
+  await goto(page, 'usages-electromenager');
   // what is painted, not what is in the DOM (A28): each part scrolled into view, the element at the
   // centre of its first line box inside the window is the part itself (or inside it)
   const painted = async (css) => {
@@ -239,6 +249,11 @@ try {
   check(/^Réfrigérateur : [\d,]+ kWh par jour sur les 30 derniers jours, .*\(\+\d+ %\) : (dérive au-delà de \+\d+ %, avec au plus [\d,]+ °C de plus dehors|hausse avec plus de [\d,]+ °C de plus dehors)/m.test(figures), `${NOTE_FIXTURE} : ligne du réfrigérateur (${figures})`);
   check(!/prise \d/.test(await text('#appl-note .md')), `${NOTE_FIXTURE} : un pseudonyme reste dans le texte, au lieu du nom`);
   check(askedNote.length === 1, `${NOTE_FIXTURE} : electromenager.enc.json demandé ${askedNote.length} fois (attendu 1)`);
+  // v3.1 review: the « sent to the AI » block open. It scrolls (max-height, style.css .facts-json):
+  // axe refuses a scroll area the keyboard cannot reach, which a closed <details> hid from it.
+  await page.locator('#appl-note details > summary').click();
+  const sent = await page.locator('#appl-note pre').evaluate((p) => ({ scrolls: p.scrollHeight > p.clientHeight, painted: p.getClientRects().length > 0 }));
+  check(sent.painted && sent.scrolls, `${NOTE_FIXTURE} : le bloc envoyé à l'IA n'est pas un cadre qui défile (${JSON.stringify(sent)})`);
   for (const v of await seriousAxe(page)) errors.push(`${NOTE_FIXTURE} : axe ${v.id} → ${v.targets.join(' | ')}`);
   const out = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(out <= 0, `${NOTE_FIXTURE} à 360 px, texte 200 % : la page défile en largeur de ${out} px`);

@@ -1,5 +1,6 @@
 // AI analysis helpers (pure, no DOM): usefulness votes kept on this device (S-5.8),
 // usage and cost line, pseudonym legend (S-5.7).
+import { escapeHtml } from './charts';
 import type { InsightUsage } from './data';
 import { lsKey } from './scope';
 
@@ -147,3 +148,11 @@ export function iaBudgetLine(s: IaBudgetState): string {
     s.breaker ? 'disjoncteur coupé' : 'disjoncteur armé',
   ].join(' · ');
 }
+
+/**
+ * « Voir exactement ce qui a été envoyé à l'IA »: the facts of a note, in the one block every AI text
+ * uses. It scrolls (style.css .facts-json), so it takes the focus and has a name (v3.1 review: axe
+ * « scrollable-region-focusable » once the <details> is open).
+ */
+export const sentFacts = (facts: unknown): string =>
+  `<pre class="facts-json" tabindex="0" role="group" aria-label="Données envoyées à l'IA">${escapeHtml(JSON.stringify(facts, null, 2))}</pre>`;
