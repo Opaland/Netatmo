@@ -1,6 +1,6 @@
 // Analyse: AI insight, energy signature, anomalies, calendar, hourly profile,
 // peak / off-peak split, Netatmo station and room temperatures.
-import { alertHtml, countedNote, statusLine, waiting } from '../components';
+import { alertHtml, countedNote, listRow, statusLine, waiting } from '../components';
 import { type DayRecord, addDays, bucketLabel, minusYears, seasonOf } from '../aggregate';
 import { anomalies, dayProfile, daysAbove, roomGaps, shownExpected, shownGap, weekHourGrid } from '../analysis';
 import { type CiFit, MIN_DAYS, type SeasonSignatures, seasonSignatures, signatureDays } from '../indoorsig';
@@ -28,7 +28,7 @@ import { verdictWood } from './wood-state';
 import { woodSpread } from '../wood';
 import { fillPerM2, isolationBlock } from './isolation';
 import { dayNoteFor } from './daynote';
-import { DAY_PAGE_TITLE } from '../router';
+import { DAY_PAGE_TITLE, routeKey } from '../router';
 import { GEAR, icon } from '../icons';
 
 // #247: documents loaded on demand for the dataset shown; a late result of another dataset is dropped.
@@ -184,7 +184,18 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
   </section>`,
     ],
     ['teletravail', () => '<div id="telework-zone"></div>'],
-    ['chauffe-eau', () => waterHeaterCard() || '<section class="card"><p class="hint muted">Pas de chauffe-eau suivi, ou pas encore de relevé heures pleines / creuses.</p></section>'],
+    [
+      'chauffe-eau',
+      () => {
+        // #887: this page says when the water heater heats, not what it cost: the room's page does
+        const sheets = activeRooms()
+          .filter((r) => r.category === 'water_heater')
+          .map((r) => listRow({ title: `${r.name} : coût et consommation`, sub: 'par mois, par an, comparé à l’an dernier', href: `#${routeKey({ page: 'piece', room: r.id })}` }))
+          .join('');
+        const more = sheets ? `<section class="card"><div class="card-head"><h2>Pour aller plus loin</h2></div><ul class="list">${sheets}</ul></section>` : '';
+        return (waterHeaterCard() || '<section class="card"><p class="hint muted">Pas de chauffe-eau suivi, ou pas encore de relevé heures pleines / creuses.</p></section>') + more;
+      },
+    ],
     ['station', () => stationCard() || `<section class="card"><p class="hint muted">Pas de station Netatmo reliée : à activer dans ${GEAR}Paramètres → Sources de données.</p></section>`],
     [
       'temps',

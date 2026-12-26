@@ -84,7 +84,7 @@ async function openFilters(page) {
 const DESTINATIONS = {
   // #311: period, verdict and its gauge, 3 tiles, alerts, what counted, consumption and cold, AI summary
   accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .month-strip', '.home-tiles .kpi', '#todo .list .row', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#thread-card .thread-bars span.next', '#thread-card .thread-heads .num', '#gains-zone a[href="#outils-economies"] .v', '#insight-card .md', 'a[href="#historique"]', '#week-card #week-ahead .week-figures'],
-  pieces: ['.periodbar [data-set=pieces]', '#pieces-compare .counted', '.rooms-picker', '#rooms-chart canvas', 'a[href="#confort"]', 'a[href="#chauffe-eau"]'],
+  pieces: ['.periodbar [data-set=pieces]', '#pieces-compare .counted', '.rooms-picker', '#rooms-chart canvas', 'a[href="#confort"]', 'ul[aria-label=Appareils] a[href^="#piece-"]'],
   // #386: winter against winter and « en détail » on the tab, the rest in its sub-pages, each card saying what it counts
   // #394: the cut days of the incident log, said under « Consommation en détail » and in its chart's summary
   historique: ['#cmp-chart canvas', '#cmp-card .card-period', '#cmp-card .counted', '#explore-card #main-chart canvas', '#explore-card #cut-note', '#main-chart[aria-label*="Jours de coupure"]', '#explore-card [data-set=cat]', '#explore-card [data-set=gran]', '#explore-card .counted', '#history-more a[href="#historique-froid"]'],
@@ -505,6 +505,22 @@ try {
   // #387: État des données, a verdict per source and the detail folded, holds in 4 screens
   progress('état des données');
   {
+    // #887: two pages were titled « Chauffe-eau »: the row of Pièces, which shows a cost, leads to
+    // the page that has it (the room's), and the page of the hours has its own title and a way back
+    await go(page, 'pieces');
+    const waterRow = page.locator('#view ul[aria-label=Appareils] a.row').first();
+    const waterHref = (await waterRow.getAttribute('href')) ?? '';
+    check(/^#piece-/.test(waterHref), `#887 : la ligne du chauffe-eau dans Pièces mène à « ${waterHref} », pas à sa fiche`);
+    if (/^#piece-/.test(waterHref)) {
+      await go(page, waterHref.slice(1));
+      const sheet = (await page.locator('#page-title').innerText()).trim();
+      check(/€/.test(await page.locator('#view').innerText()), '#887 : la fiche du chauffe-eau ne montre pas de coût');
+      check((await page.locator('#view a[href="#chauffe-eau"]').count()) === 1, '#887 : la fiche du chauffe-eau ne mène pas à ses heures de chauffe');
+      await go(page, 'chauffe-eau');
+      const hours = (await page.locator('#page-title').innerText()).trim();
+      check(hours !== sheet, `#887 : deux pages portent le titre « ${hours} »`);
+      check((await page.locator(`#view a[href="${waterHref}"]`).count()) === 1, '#887 : la page des heures du chauffe-eau ne renvoie pas à sa fiche (coût, période)');
+    }
     await go(page, 'etat');
     // #888: the pill « à vérifier » of the header leads here: the top of the page says what to do
     // and links to the room out of reach (it was said on the room's page only)
