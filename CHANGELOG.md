@@ -33,7 +33,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   ajoute et l'écran le dit. Choix proposés, à confirmer (#799) : horizon de 7 jours, chauffage seul,
   dans le pli de « Cette semaine » (l'Accueil est à 22 px de sa limite de trois écrans).
 - **Direction D « Givre et braise », premier lot** (D139, #884, décidée le 26/12/2026) : l'interface passe aux gris bleutés et à une seule encre nuit (surfaces, texte, accent, focus), l'iris quitte l'interface, les titres et les chiffres clés sont en Barlow Semi Condensed 600 auto-hébergée (22 kB, SIL OFL 1.1), un cran plus grands. Les couleurs de données ne changent pas. Les captures de référence seront régénérées par la CI.
-- **Accueil recomposé, deuxième lot de la direction D** (#884) : « Le chauffage, jour après jour » (sept jours mesurés, puis les jours attendus d'après la météo annoncée, hachurés ; la température dehors écrite sous chaque jour, un seul axe) remplace « Consommation et froid », dont les douze mois restent dans Historique. Une ligne « Ce qui vaut le coup » donne le plus grand gain connu, en euros par an, et mène à « Où sont les économies ? ». Accueil mesuré à 2 502 px pour 2 532.
+- **Accueil recomposé, deuxième lot de la direction D** (#884) : « Le chauffage, jour après jour » (sept jours mesurés, puis les jours attendus d'après la météo annoncée, hachurés ; la température dehors écrite sous chaque jour, un seul axe) remplace « Consommation et froid », dont les douze mois restent dans Historique. Une ligne « À gagner par an » donne le plus grand gain connu et mène à « Où sont les économies ? ». Accueil mesuré à 2 473 px pour 2 532 (police de la CI).
 
 #### Nouveautés : enablers
 

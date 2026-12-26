@@ -119,11 +119,11 @@ describe('Le fil des jours de l’Accueil (#884)', () => {
   });
 });
 
-describe('La ligne « Ce qui vaut le coup » de l’Accueil (#884)', () => {
+describe('La ligne « À gagner par an » de l’Accueil (#884)', () => {
   const g = (id: 'offre' | 'consigne', eur: number, title: string) => ({ id, eur, title, detail: '', caution: '', href: '#x', link: '' });
   it('le plus grand gain, en euros par an, et combien de pistes ; rien sans gain', () => {
     const one = text(gainsHtml([g('consigne', 108.4, 'Demander 1 °C de moins aux radiateurs')]));
-    expect(one).toMatch(/Ce qui vaut le coup\s*Demander 1 °C de moins aux radiateurs\s*≈ 108 € par an/);
+    expect(one).toMatch(/À gagner par an\s*Demander 1 °C de moins aux radiateurs\s*≈ 108 €›$/);
     expect(one).not.toMatch(/piste/);
     const two = gainsHtml([g('consigne', 108.4, 'Demander 1 °C de moins aux radiateurs'), g('offre', 92, 'Passer à l’offre Tempo')]);
     expect(text(two)).toMatch(/Demander 1 °C de moins aux radiateurs · 2 pistes/);

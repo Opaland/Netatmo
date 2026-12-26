@@ -102,13 +102,13 @@ export function gestesLine(): string {
 }
 
 /**
- * #884: the line of the Accueil, « Ce qui vaut le coup »: the largest gain, in euros a year, and
+ * #884: the line of the Accueil, « À gagner par an »: the largest gain, in euros a year, and
  * how many there are; '' when the app knows none (the zone then stays empty).
  */
 export function gainsHtml(all: Geste[]): string {
   const [first, ...rest] = all;
   if (!first) return '';
-  return list([{ title: 'Ce qui vaut le coup', sub: rest.length ? `${first.title} · ${rest.length + 1} pistes` : first.title, value: `≈\u00a0${fmtEur(first.eur)} par an`, href: '#outils-economies' }], 'Économies possibles');
+  return list([{ title: 'À gagner par an', sub: rest.length ? `${first.title} · ${rest.length + 1} pistes` : first.title, value: `≈\u00a0${fmtEur(first.eur)}`, href: '#outils-economies' }], 'Économies possibles');
 }
 
 /** Fills the zone of the Accueil. */
