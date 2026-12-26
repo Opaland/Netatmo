@@ -307,6 +307,12 @@ function drawTool(view: HTMLElement, t: Tool) {
     void lazyCard(() => import('./views/plannings'), (m) => m.mountPlannings(document.getElementById('plannings-zone')), { zone: 'plannings-zone', what: 'Mes plannings' });
     return;
   }
+  if (t === 'economies') {
+    // the gains of the other screens ranked by euros: lazy chunk (the comparison, the simulation)
+    view.innerHTML = html`<div id="gestes-zone" aria-busy="true">${waiting('des économies possibles')}</div>`;
+    void lazyCard(() => import('./views/gestes'), (m) => m.mountGestes(document.getElementById('gestes-zone')), { zone: 'gestes-zone', what: 'Où sont les économies ?' });
+    return;
+  }
   if (t === 'questions') {
     view.innerHTML = html`<section class="card" id="questions-card" aria-busy="true"><h2>Questions types</h2></section>`;
     void lazyCard(() => import('./views/questions'), (m) => m.mountQuestions(document.getElementById('questions-card')), { zone: 'questions-card', what: 'Questions types' });

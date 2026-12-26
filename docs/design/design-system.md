@@ -6,6 +6,9 @@ d'abord des systèmes existants (§ 1), en retient une base (§ 2), puis défini
 composants (§ 4) et les règles d'accessibilité (§ 5). Les [maquettes](maquettes/index.html) appliquent
 cette direction ; leur feuille [`maquettes/ds.css`](maquettes/ds.css) est le prototype des jetons.*
 
+
+**Sur tous les écrans (#885, 26/12/2026).** Deux graisses peintes seulement (400 et 600, `b` et `strong` compris), un chevron devant chaque repli, une seule apparence de lien, et sur téléphone les tuiles hors Accueil deviennent les lignes d'un seul objet, séparées par un trait. `npm run e2e:titres` mesure les graisses, les replis et les liens peints.
+
 ## 1. Banc d'essai (benchmark)
 
 Contraintes du projet : PWA **Vite + TypeScript sans framework**, HTML produit par gabarits, **CSP
@@ -131,8 +134,8 @@ au lieu de 93,75 %) pour la persona senior (#22).
 | `--font-xs` | 0,8125 rem (13 px) | 1,4 | badges, axes de graphique (minimum) |
 | `--font-sm` | 0,875 rem (14 px) | 1,45 | aides, légendes, libellés de tuiles |
 | `--font-md` | 1 rem (16 px) | 1,5 | texte, boutons, champs |
-| `--font-lg` | 1,125 rem (18 px) | 1,35 | titres de carte |
-| `--font-xl` | 1,375 rem (22 px) | 1,25 | titre de page, verdict |
+| `--font-lg` | 1,25 rem (20 px) | 1,35 | titres de carte |
+| `--font-xl` | 1,5 rem (24 px) | 1,25 | titre de page, verdict |
 | `--font-2xl` | 2 rem (32 px) | 1,1 | chiffre clé des tuiles |
 
 **Rôles typographiques (#735, [D135](../bmad/decisions.md), proposée, à confirmer).** La taille d'un
@@ -142,8 +145,8 @@ rôle n'est pas celui de son niveau porte la classe du rôle (le niveau suit l'o
 
 | Rôle | Classe | Jeton | Taille, graisse | Élément |
 |---|---|---|---|---|
-| Titre de page | `.t-page` | `--font-xl` | 22 px, 600 | le h1 de l'écran (un seul, #403) |
-| Titre de carte | `.t-card` | `--font-lg` | 18 px, 600 | le premier titre d'une carte (h2, `card()`) |
+| Titre de page | `.t-page` | `--font-xl` | 24 px, 600 | le h1 de l'écran (un seul, #403) |
+| Titre de carte | `.t-card` | `--font-lg` | 20 px, 600 | le premier titre d'une carte (h2, `card()`) |
 | Sous-titre | `.t-sub` | `--font-md` | 16 px, 600 | une partie d'une carte (h3) |
 | Étiquette de tuile | `.t-tile` | `--font-sm` | 14 px, 400, gris | un paragraphe, **jamais un titre** (`tile()`) |
 

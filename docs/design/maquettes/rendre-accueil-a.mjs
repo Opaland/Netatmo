@@ -16,7 +16,10 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(new URL('../../../web/package.json', import.meta.url));
 const { chromium } = require('playwright');
 
-const page = new URL('accueil-a.html', import.meta.url);
+// The mock-up and its heading font: accueil-a by default; « accueil-d-givre "Barlow Semi Condensed" » for
+// the direction D proposal (docs/design/direction-d-givre-et-braise.md).
+const [MOCKUP = 'accueil-a', FONT = 'Atkinson Hyperlegible Next'] = process.argv.slice(2);
+const page = new URL(`${MOCKUP}.html`, import.meta.url);
 const out = (name) => fileURLToPath(new URL(`captures/${name}`, import.meta.url));
 const MIN = 4.5;
 
@@ -35,7 +38,7 @@ for (const width of [390, 1280]) {
     });
     await tab.goto(page.href);
     await tab.evaluate(() => document.fonts.ready);
-    const report = await tab.evaluate((min) => {
+    const report = await tab.evaluate(([min, font]) => {
       const rgba = (s) => {
         const m = s.match(/rgba?\(([^)]+)\)/);
         if (!m) return null;
@@ -103,12 +106,12 @@ for (const width of [390, 1280]) {
         lowest: rows.slice(0, 3),
         below: rows.filter((r) => r.ratio < min),
         unmeasured,
-        font: document.fonts.check('600 16px "Atkinson Hyperlegible Next"') && [...document.fonts].some((f) => f.family.includes('Atkinson') && f.status === 'loaded'),
+        font: document.fonts.check(`600 16px "${font}"`) && [...document.fonts].some((f) => f.family.includes(font) && f.status === 'loaded'),
         h1,
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
-    }, MIN);
-    const name = `accueil-a-${width}-${scheme === 'light' ? 'clair' : 'sombre'}.png`;
+    }, [MIN, FONT]);
+    const name = `${MOCKUP}-${width}-${scheme === 'light' ? 'clair' : 'sombre'}.png`;
     // A full-page capture keeps the viewport: the sticky tab bar would be painted mid-page. The
     // viewport takes the height of the page instead, so the bar sits at its end, as on a phone.
     const height = await tab.evaluate(() => document.documentElement.scrollHeight);
