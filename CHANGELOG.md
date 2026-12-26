@@ -133,7 +133,8 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   la page d'une pièce à plat** (#896, point 3) : les sections sont séparées par un filet, plus de cartes ;
   un contour reste à ce qui se touche. Puis **Historique, Usages et Air et confort**, de la même
   façon : les tuiles des deux hivers et les verdicts d'Air et confort perdent aussi leur boîte.
-  Restent les autres écrans.
+  Puis **État des données** (bilan, sources, journal des incidents). Restent Outils et ses
+  sous-écrans, Paramètres et le bureau.
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

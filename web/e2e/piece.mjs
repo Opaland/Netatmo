@@ -131,6 +131,13 @@ try {
       els.map((e) => ({ round: getComputedStyle(e).borderRadius, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })),
     );
     check(states.length >= 2 && states.every(isRound), `${name} : les états d'État des données ne sont pas des ronds (${JSON.stringify(states.slice(0, 3))})`);
+    // direction D (D139): on the flat page, the years of an opened source stay inside the column
+    await page.locator('#view .source-quality > summary').first().click();
+    const years = await page.evaluate(() => {
+      const view = document.getElementById('view').getBoundingClientRect();
+      return [...document.querySelectorAll('#view .source-quality[open] > .list')].map((l) => Math.round(Math.max(view.left - l.getBoundingClientRect().left, l.getBoundingClientRect().right - view.right)));
+    });
+    check(years.length > 0 && years.every((px) => px <= 0), `${name} : la liste des années d'une source sort de la colonne (${JSON.stringify(years)} px)`);
 
     // ---------------------------------------------------------------- the list
     progress(`${name} : Pièces`);
