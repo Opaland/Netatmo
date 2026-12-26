@@ -3,7 +3,7 @@
 // event handlers that apply while it is shown. main.ts draws the shell (header, tab bar, back
 // arrow) and dispatches the events to the entry of the page shown only.
 import { COMFORT_THRESHOLDS, activeRooms, ds, householdStatus, rawDataset, state } from './app';
-import { alert, list, pendingText, seg as segment, statusLine, switchField, waiting } from './components';
+import { alert, alertHtml, list, pendingText, seg as segment, statusLine, switchField, waiting } from './components';
 import type { Handlers } from './events';
 import { dayShort, fmt1, localDay } from './glossary';
 import { HISTORY_PAGES, type HistoryPage, type Route, SETTINGS, type SettingsPage, type Tool, routeKey } from './router';
@@ -25,7 +25,7 @@ import * as prices from './views/prices';
 import { qualityCard, qualityHandlers } from './views/quality';
 import { type Freshness, type MonthStatus, freshness, monthStatus } from './freshness';
 import type { SourceStatus } from './settings';
-import { stoppedRooms } from './views/offline-rooms';
+import { offlineNow, stoppedRooms } from './views/offline-rooms';
 import { SOURCE_NAME } from './source-names';
 import { renewAlert } from './views/renew';
 import * as report from './views/report';
@@ -340,7 +340,19 @@ function renderEtat(view: HTMLElement) {
           ? alert('warn', title, why)
           : alert('good', `Données à jour : jusqu'au ${dayShort(last, true)}`, ds!.source === 'demo' ? 'Démo : données d’exemple.' : 'La collecte passe chaque nuit.')
     : '';
-  stack(view, `${head}<div id="etat-bilan" aria-busy="true">${statusLine(pendingText('Bilan des données', 'calcul'))}</div>`, [
+  // #888: the pill « à vérifier » of the header leads here: what to do comes first, with a link to
+  // the room out of reach (the advice was on the room's page only, behind 16 folds here). In the
+  // alert of the page when it is the « à vérifier » one (#387: the page holds in four screens),
+  // in one of its own under any other.
+  const todoText = offlineNow()
+    .map(
+      (o) =>
+        `<b>${esc(o.name)}</b> est hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== (last ?? '').slice(0, 4)))} : vérifier l’alimentation du radiateur, puis le redémarrer (<a class="link" href="#${routeKey({ page: 'piece', room: o.id })}">que faire ?</a>).`,
+    )
+    .join(' ');
+  const inHead = !!todoText && !!last && !s.stale && !s.renew.length && s.level === 'warn' && !failing;
+  const shown = inHead ? alertHtml('warn', todoText, { id: 'etat-todo' }, title) : `${head}${todoText ? alertHtml('warn', todoText, { id: 'etat-todo' }) : ''}`;
+  stack(view, `${shown}<div id="etat-bilan" aria-busy="true">${statusLine(pendingText('Bilan des données', 'calcul'))}</div>`, [
     (el) => settings.renderSettings(el, 'etat'),
     (el) => (el.innerHTML = html(qualityCard(false))),
   ]);

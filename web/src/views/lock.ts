@@ -86,7 +86,10 @@ async function open(source: Source, pass: string, remember: boolean) {
   opening = true;
   for (const el of app.querySelectorAll<HTMLButtonElement | HTMLInputElement>('.lock-card button, .lock-card input')) el.disabled = true;
   app.querySelector('.lock-card')?.setAttribute('aria-busy', 'true');
-  document.getElementById('lock-msg')!.textContent = 'Déchiffrement…';
+  // #890: a wait, not an error: said in the muted colour (the lock is drawn again on a failure)
+  const msg = document.getElementById('lock-msg')!;
+  msg.dataset.wait = '';
+  msg.textContent = 'Déchiffrement…';
   let opened: Dataset;
   try {
     const key = await unlock(source, pass);
