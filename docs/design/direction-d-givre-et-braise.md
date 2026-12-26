@@ -76,6 +76,8 @@ semaine » et « Les jours qui viennent », #799) en une seule image.
 1. La phrase du verdict dit une chose ; une réserve qui demande une action devient une alerte à part.
 2. Un chiffre n'est écrit qu'une fois par écran.
 3. Un pourcentage est une phrase (« 30 % de moins qu'en 2025 à la même date »), pas « −30 % vs ».
+   *Non retenu le 26/12/2026 (par délégation) : la forme « vs » avec sa référence écrite est une règle
+   de revue déjà posée (#310), fabriquée en un seul endroit (`glossary.vsLabel`).*
 4. Pas de point médian entre des métadonnées : une phrase, ou deux lignes.
 
 ### La maquette
@@ -114,6 +116,10 @@ faible, mais il n'est pas vérifié. Le contraste élevé et les couleurs forcé
 | Composants | carte partout | **ligne** (titre, raison, chiffre à droite), **carte-objet**, **alerte**, **fil des jours**, bouton plein encre |
 | Graphiques | deux axes possibles | un axe ; la seconde mesure en chiffres ou dans un second graphique |
 | Garde | `e2e:titres` mesure les titres | étendre la mesure : part du texte en 14 px par écran, graisses peintes |
+
+**État au 26/12/2026.** Appliqué à tous les écrans : jetons, police, Accueil recomposé, replis, liens,
+graisses, rampe séquentielle, tuiles en lignes sur téléphone. Reste, écran par écran (contenu et mise en
+page) : #896.
 
 ## 5. Coût et ordre proposé
 
