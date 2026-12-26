@@ -21,7 +21,7 @@ détail (et la PR qui l'a posée).
 **Les décisions posées par une issue.** L'audit design, UX et accessibilité du 02/12/2026 n'a pas de
 revue : ses décisions, D110 à D117, sont posées dans des issues. Celles que le propriétaire a tranchées
 ont ici une ligne, dont la colonne « Posée par » commence par le lien vers l'issue : D113 (#730), D114
-(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), D127 (#751), D128 (#725), D132 (#738), D133 (#727), D115 (#736), D134 (#753), D135 (#735), D136 (#737), D137 (#733), D138 (#754), D139 (#893), D140 (#906), D141 (#887), mises en place par leur PR et à confirmer. Les autres (D110, D112, D116) restent dans leurs issues tant qu'elles
+(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), D127 (#751), D128 (#725), D132 (#738), D133 (#727), D115 (#736), D134 (#753), D135 (#735), D136 (#737), D137 (#733), D138 (#754), D139 (#893), D140 (#906), D141 (#887), D149 (#879), mises en place par leur PR et à confirmer. Les autres (D110, D112, D116) restent dans leurs issues tant qu'elles
 ne sont pas tranchées.
 
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
@@ -195,6 +195,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D139 | La **direction graphique**, revue après l'audit du 26/12/2026 | direction A retenue le 02/12 (D113), non appliquée : police du système, accent iris | garder A ; D « L'encre et la chaleur » (l'interface à l'encre, l'iris pour le seul focus ; Bricolage Grotesque pour les titres et les chiffres, Atkinson Hyperlegible Next pour le texte, 54,7 kB embarqués ; l'information à plat, un contour pour ce qui se touche ; couleurs de données et d'état inchangées) ; A avec des pièces de D | [#893](https://github.com/Opaland/Netatmo/issues/893) · audit design et UX du 26/12/2026 ([`docs/design/audit-2026-12.md`](../design/audit-2026-12.md)) | tranchée le 26/12/2026 : D « L'encre et la chaleur », l'Accueil d'abord ([commentaire de #893](https://github.com/Opaland/Netatmo/issues/893#issuecomment-8092846696), « Applique la direction D, l'Accueil d'abord ») ; le socle et l'Accueil à plat d'abord, puis le mois en bandes, « À faire cette semaine » et les autres écrans, chacun dans sa PR |
 | D140 | Où dire **ce qui appelle une action** sur l'Accueil ? | dispersé : la pièce hors ligne dans la phrase du verdict, le jeton à renouveler et le froid prolongé en alertes, le nouveau tarif en bloc d'information de près de 200 px | garder les alertes empilées ; une section « À faire », liste de lignes touchables, la plus urgente d'abord (froid prolongé, radiateur hors ligne, jeton, nouveau tarif), l'alerte complète du tarif sur l'écran des offres | [#906](https://github.com/Opaland/Netatmo/issues/906) | en place, à confirmer |
 | D141 | **Deux pages s'appelaient « Chauffe-eau »** : une seule fiche, ou deux titres et un lien ? | `#chauffe-eau` (part en heures creuses, heures de chauffe, contacteur ; ni coût ni période) et la fiche de la pièce (coût, période) sous le même titre ; la ligne de Pièces, qui affiche un coût, menait à la première | une seule fiche (refonte de deux écrans et de leurs contrôles) ; deux titres et un lien dans chaque sens : « Heures du chauffe-eau » pour la première, la ligne de Pièces vers la fiche comme les autres lignes, « Pour aller plus loin » de l'une vers l'autre | [#887](https://github.com/Opaland/Netatmo/issues/887) · audit design et UX du 26/12/2026 | en place, à confirmer (choix fait par délégation du propriétaire, le 26/12/2026 : deux titres et un lien, petit et réversible) |
+| D149 | Les **captures de référence** restent-elles dans git ? | 202 fichiers, 52 Mo dans l'arbre ; 170 des 246 Mo des 50 derniers commits (étude du 26/12, § 3) ; aucun contrôle ne les compare ; la CI les publie déjà en artefact | les garder (diff visuel dans la PR) ; n'en garder que trois pour la documentation ; ne plus les versionner : artefacts de la CI gardés 30 jours, dossier ignoré par git, un test refuse une capture commitée | [#879](https://github.com/Opaland/Netatmo/issues/879) · étude [`virage-conseiller.md`](../etudes/virage-conseiller.md) § 3, pas 2 | en place, à confirmer (choix fait par délégation du propriétaire, le 27/12/2026 : ne plus les versionner ; réversible, l'historique les garde) |
 
 ## 5. Installation, copie locale, pont et IA
 
@@ -257,10 +258,10 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 :
 | 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120, D124, D111, D128 |
 | 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123, D126, D127, D132, D115, D135, D136, D137, D138, D139, D140, D141 |
 | 5. Installation, pont, IA | D38, D40, D41, D51, D121, D133, D134 |
-| 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96 |
+| 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96, D149 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (137 lignes : les 109 numéros, les trois sous-décisions et vingt-cinq décisions posées par une
+**Bilan au relevé** (138 lignes : les 109 numéros, les trois sous-décisions et vingt-six décisions posées par une
 issue) : ouvertes 32 ; en place,
-à confirmer 87 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 10 (D105 à
+à confirmer 88 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 10 (D105 à
 D109, D113 et D114, le 02/12/2026 ; D93, D101 et D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.

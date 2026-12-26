@@ -117,7 +117,7 @@ jobs:
         with:
           name: captures-demo
           path: web/e2e/screenshots
-          retention-days: 7
+          retention-days: 30
 
   # S-7.9: Safari iOS. WebKit (moteur de Safari) en iPhone 13 : les cinq vues de la démo,
   # la clé effacée par iOS, les écrans v1.4, les trous d'un vrai compte (#596) et le balayage en
@@ -220,7 +220,7 @@ jobs:
         with:
           name: captures-webkit
           path: web/e2e/screenshots
-          retention-days: 7
+          retention-days: 30
 
   # #596 : les parcours qui savent tourner dans WebKit, dans un second job en parallèle du premier :
   # à la suite, le job e2e-webkit durait 16 min 28 s, plus que le job e2e (12 min 02 s, CI de 68d20e8).
@@ -306,4 +306,4 @@ jobs:
         with:
           name: captures-webkit-parcours
           path: web/e2e/screenshots
-          retention-days: 7
+          retention-days: 30
