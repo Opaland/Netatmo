@@ -45,7 +45,9 @@ import { offlineText, runStart } from '../room-offline';
 import { type Scope, fmtMoney, homeScope, money, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
 import { WOOD_ROOM, woodSpread } from '../wood';
-import { renewAlert } from './renew';
+import { renewLines } from './renew';
+import { todoSection } from './todo';
+import { offlineItem, renewItem } from '../todo';
 import type { SourceStatus } from '../settings';
 import { GEAR, icon } from '../icons';
 
@@ -69,7 +71,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   ${verdictBlock(r, sc, wood)}
   ${tiles(records, last, wood)}
   <div id="budget-zone"></div>
-  <div class="alerts" id="alerts">${renewAlert((ds!.meta as { sources?: Record<string, SourceStatus> }).sources, localDay(), 'accueil')}<div id="grid-zone"></div><div id="cold-alert-zone"></div></div>
+  ${todoSection([offlineItem(offlineNow().map((o) => ({ name: o.name, since: dayShort(o.run.from, o.run.from.slice(0, 4) !== last.slice(0, 4)), href: `#${routeKey({ page: 'piece', room: o.id })}` })), '#pieces'), renewItem(renewLines((ds!.meta as { sources?: Record<string, SourceStatus> }).sources, localDay()), '#parametres-sources')])}
   ${ds!.meta.has_day_notes ? '<div id="day-note-zone"></div>' : ''}
   ${countedCard(records, r)}
   ${chartCard(records, r)}
@@ -79,8 +81,8 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   void lazyCard(() => import('./week'), (m) => m.fillWeek(document.getElementById('week-zone'), records), { zone: 'week-zone', what: 'Cette semaine' });
   // the annual budget (gauge, set in ⚙ Objectifs) and the new regulated tariff (an alert), on demand (S-7.10)
   void lazyCard(() => import('./budget'), (m) => m.fillHome(), { zone: 'budget-zone', what: 'Budget et nouveau tarif' });
-  // S-12.5: prolonged cold in a room followed, among the alerts
-  void lazyCard(() => import('./coldalert'), (m) => m.mountColdBanner(document.getElementById('cold-alert-zone')), { zone: 'cold-alert-zone', what: 'Alerte froid prolongé' });
+  // S-12.5: prolonged cold in a room followed, in « À faire » (D140)
+  void lazyCard(() => import('./coldalert'), (m) => m.mountColdBanner(), { zone: 'todo', what: 'Alerte froid prolongé' });
   // #720: « Pourquoi ce jour-là ? », the day after an unusual day the AI explained
   if (ds!.meta.has_day_notes) void lazyCard(() => import('./daynote'), (m) => m.mountHomeNote(document.getElementById('day-note-zone'), last), { zone: 'day-note-zone', what: 'Pourquoi ce jour-là ?' });
   // S-5.7: the AI analysis in two sentences; the whole text, its archive and what was sent in Outils

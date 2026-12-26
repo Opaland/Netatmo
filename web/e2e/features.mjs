@@ -83,7 +83,7 @@ async function openFilters(page) {
  */
 const DESTINATIONS = {
   // #311: period, verdict and its gauge, 3 tiles, alerts, what counted, consumption and cold, AI summary
-  accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .month-strip', '.home-tiles .kpi', '#grid-card .alert', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#home-chart canvas', '#insight-card .md', 'a[href="#historique"]'],
+  accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .month-strip', '.home-tiles .kpi', '#todo .list .row', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#home-chart canvas', '#insight-card .md', 'a[href="#historique"]'],
   pieces: ['.periodbar [data-set=pieces]', '#pieces-compare .counted', '.rooms-picker', '#rooms-chart canvas', 'a[href="#confort"]', 'a[href="#chauffe-eau"]'],
   // #386: winter against winter and « en détail » on the tab, the rest in its sub-pages, each card saying what it counts
   // #394: the cut days of the incident log, said under « Consommation en détail » and in its chart's summary
@@ -526,8 +526,8 @@ try {
     const gained = await page.evaluate(() => {
       const oneLine = (el) => !!el && el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) * 1.5;
       return {
-        'tarif : « Comparer les offres » dans la phrase du montant': !!document.querySelector('#grid-card .alert p:not(.alert-actions) a[href="#outils-offres"]'),
-        'tarif : actions sur une ligne': oneLine(document.querySelector('#grid-card .alert-actions')),
+        // D140: the new tariff is a row of « À faire », to the comparison of the offers
+        'tarif : une ligne de « À faire » vers les offres': !!document.querySelector('#todo .list a.row[href="#outils-offres"]'),
         'lien vers l’Historique sur une ligne': oneLine(document.querySelector('#consumption-card .card-foot a')),
         'analyse du mois : un lien en pied de carte': !!document.querySelector('#insight-card .card-foot a[href="#outils-analyse"]') && !document.querySelector('#insight-card .btn'),
       };

@@ -135,9 +135,10 @@ try {
 
   // the Accueil alert: both sources, its link painted
   const card = await page.evaluate(() => {
-    const el = document.getElementById('renew-accueil');
-    if (!el) return null;
-    const a = el.querySelector('a[href="#parametres-sources"]');
+    // D140: the tokens to renew are a row of « À faire »
+    const a = document.querySelector('#todo a.row[href="#parametres-sources"]');
+    if (!a) return null;
+    const el = a;
     a.scrollIntoView({ block: 'center' });
     const r = a.getBoundingClientRect();
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -151,7 +152,7 @@ try {
   }
 
   // from the alert to the field to fill
-  const fromHome = await walk(page, 'accueil', ['#renew-accueil a[href="#parametres-sources"]', '[data-renew-field="ENEDIS_TOKEN"]'], 'depuis l’Accueil');
+  const fromHome = await walk(page, 'accueil', ['#todo a.row[href="#parametres-sources"]', '[data-renew-field="ENEDIS_TOKEN"]'], 'depuis l’Accueil');
   const fromPill = await walk(page, 'accueil', ['.top .tag-state', '#renew-etat a[href="#parametres-sources"]', '[data-renew-field="ENEDIS_TOKEN"]'], 'depuis la pastille');
   const sources = await page.locator('#renew-sources').innerText();
   check(/Connectez-vous d’abord à GitHub/.test(sources), `Sources : l’alerte ne dit pas de se connecter d’abord (${sources})`);

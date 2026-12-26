@@ -1,0 +1,61 @@
+// Direction D (D140), « À faire »: what calls for an action on the Accueil, as one
+// short list of rows to touch, in place of stacked alerts. Pure: the views give the items.
+
+export type TodoState = 'bad' | 'warn' | 'info';
+
+export interface TodoItem {
+  /** One item per key: a source that speaks again replaces its item. */
+  key: string;
+  /** Order of the list: the lowest first (what is urgent before what is useful). */
+  rank: number;
+  state: TodoState;
+  /** What to do, or what is wrong, in a few words: the row is touched to act. */
+  title: string;
+  /** Why, in one sentence. */
+  sub: string;
+  /** Where it is done. */
+  href: string;
+}
+
+/** Ranks of the sources: a home that is cold, then data that stop, then money. */
+export const TODO_RANK = { cold: 1, offline: 2, renew: 3, tariff: 4 } as const;
+
+/** The items in the order of the list, one per key (the last given wins). */
+export function orderTodo(items: TodoItem[]): TodoItem[] {
+  const byKey = new Map<string, TodoItem>();
+  for (const x of items) byKey.set(x.key, x);
+  return [...byKey.values()].sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key));
+}
+
+/** « A », « A et B », « A, B et C ». */
+export const namesList = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} et ${names.at(-1)}`);
+
+/**
+ * The rooms out of reach as one item: one room goes to its page, several to the list of rooms
+ * (the list stays short: #311, the Accueil holds in three screens).
+ */
+export function offlineItem(rooms: { name: string; since: string; href: string }[], allHref: string): TodoItem | null {
+  if (!rooms.length) return null;
+  const one = rooms.length === 1;
+  return {
+    key: 'offline',
+    rank: TODO_RANK.offline,
+    state: 'warn',
+    title: one ? 'Radiateur hors ligne' : `${rooms.length} radiateurs hors ligne`,
+    sub: one ? `${rooms[0].name}, depuis le ${rooms[0].since}` : namesList(rooms.map((r) => r.name)),
+    href: one ? rooms[0].href : allHref,
+  };
+}
+
+/** The tokens to renew as one item; `lines` are their sentences (« Linky : expire le 12 nov. »). */
+export function renewItem(lines: string[], href: string): TodoItem | null {
+  if (!lines.length) return null;
+  return {
+    key: 'renew',
+    rank: TODO_RANK.renew,
+    state: 'warn',
+    title: lines.length > 1 ? `Renouveler ${lines.length} jetons` : 'Renouveler un jeton',
+    sub: `${lines.join(' ; ')}.`,
+    href,
+  };
+}

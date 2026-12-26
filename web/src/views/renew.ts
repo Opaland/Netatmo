@@ -41,6 +41,9 @@ export function renewLine(name: string, s: Source, today: string): string {
  * page) offers « Aller au champ » for each source with a field; `heading` replaces the title
  * (État des données: the pill's words). Empty when nothing is to renew.
  */
+/** D140: the sentence of each token to renew, for « À faire » on the Accueil. */
+export const renewLines = (sources: Record<string, Source> | undefined, today: string): string[] => toRenew(sources, today).map((n) => renewLine(n, sources![n], today));
+
 export function renewAlert(sources: Record<string, Source> | undefined, today: string, where: 'accueil' | 'etat' | 'sources', loggedIn = false, heading = ''): string {
   const names = toRenew(sources, today);
   if (!names.length) return '';

@@ -26,7 +26,9 @@ import { html } from '../trusted';
 import '../simulators.css';
 import { lsKey } from '../scope';
 import { fmt1 as num1 } from '../glossary';
-import { alert, alertHtml, switchField } from '../components';
+import { alertHtml, switchField } from '../components';
+import { namesList, TODO_RANK } from '../todo';
+import { addTodo } from './todo';
 
 export const COLD_SECRET = 'COLD_ALERT_JSON';
 const LS = lsKey('cold-draft');
@@ -63,27 +65,26 @@ function describe(s: Sensor, c: ColdConfig): string {
 }
 
 // ------------------------------------------------------------------ Confort: in-app alert
-export function mountColdBanner(zone: HTMLElement | null) {
-  if (!zone || !ds || !zone.isConnected) return;
+export function mountColdBanner() {
+  if (!ds) return;
   const c = shared();
   if (!c) return;
   const byId = new Map(sensors().map((s) => [s.id, s]));
   const cold = c.rooms
     .map((id) => byId.get(id))
     .filter((s): s is Sensor => !!s && coldStatus(s.means, c.threshold, c.days, lastDay()).status === 'cold');
-  // #311: among the grouped alerts of Accueil (alert component); nothing when no room is cold
-  zone.innerHTML = html(
-    cold.length
-      ? alert(
-          'bad',
-          'Froid prolongé',
-          '',
-          `<p>${cold
-            .map((s) => `${esc(householdStatus().active && isBedroom(s.name) ? `${BEDROOMS_NAME} (une chambre)` : s.name)} ${describe(s, c)}`)
-            .join(' ; ')}. Une alerte est ouverte dans GitHub par la collecte (sans nom ni température). <a class="link" href="#parametres-objectifs">Réglage</a></p>`,
-        )
-      : '',
-  );
+  if (!cold.length) return;
+  // direction D (D140): one row of « À faire » on the Accueil, to the temperatures
+  const names = cold.map((s) => (householdStatus().active && isBedroom(s.name) ? `${BEDROOMS_NAME} (une chambre)` : s.name));
+  const streak = Math.max(...cold.map((s) => coldStatus(s.means, c.threshold, c.days, lastDay()).streak ?? 0));
+  addTodo({
+    key: 'cold',
+    rank: TODO_RANK.cold,
+    state: 'bad',
+    title: `Froid prolongé : ${namesList(names)}`,
+    sub: `Sous ${num1(c.threshold)}\u00a0°C depuis ${streak} jour${streak > 1 ? 's' : ''}. Une alerte est ouverte dans GitHub par la collecte (sans nom ni température).`,
+    href: '#confort',
+  });
 }
 
 // ------------------------------------------------------------------ Paramètres: configuration
