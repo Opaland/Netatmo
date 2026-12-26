@@ -105,6 +105,8 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 - « Cette semaine » compare 7 jours à 7 autour d’un 29 février (#881).
 - « Ce qui a compté » ne compare plus une période entière à un an dernier que la collecte ne couvre
   qu'en partie (audit du 26/12).
+- « Autres usages en détail » ne dit plus « aucun appareil permanent à déduire » sous une ligne
+  permanente mesurée quelques jours (#871).
 
 #### Enablers techniques
 

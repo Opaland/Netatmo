@@ -24,3 +24,7 @@ updates:
     schedule:
       interval: monthly
     labels: ["dette"]
+    # #871: the image keeps the CI's Node (tests/test_copie_locale.py): a major moves both, by hand
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
