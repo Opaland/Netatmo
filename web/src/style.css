@@ -3588,3 +3588,8 @@ body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), 
 body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .sim-result > h3:not(:first-child) {
   margin-top: var(--space-5);
 }
+/* without the card's padding the form is 32 px wider: at text 200 % it found room for two columns
+   too narrow for a label (« thermodynamique » was cut). The column follows the text size */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .sim-form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+}
