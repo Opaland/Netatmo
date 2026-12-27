@@ -960,10 +960,12 @@ try {
         // #981: a date typed one digit at a time is the date saved; the period that changes place
         // keeps the focus and says its new number
         const dates = () => p.evaluate(() => [...document.querySelectorAll('[data-contract][data-field=from]')].map((f) => f.value));
-        const typeDate = async (i, digits) => {
+        const typeDate = async (i, digits, flip = null) => {
           await p.focus(`[data-contract="${i}"][data-field="from"]`);
           await p.click(`[data-contract="${i}"][data-field="from"]`, { position: { x: 14, y: 22 } });
-          for (const d of digits) {
+          for (const [k, d] of [...digits].entries()) {
+            // #990: the system turns dark (at sunset) in the middle of the typing
+            if (k === 3 && flip) await p.emulateMedia({ colorScheme: flip });
             await p.keyboard.press(d);
             await p.waitForTimeout(60);
           }
@@ -976,6 +978,9 @@ try {
         if (BROWSER === 'webkit') progress('#981 : date tapée non mesurée (champ sans saisie au clavier)');
         else {
           const before = await dates();
+          await typeDate(1, '11162023', 'dark');
+          check((await dates())[1] === '2023-11-16', `#990 : le thème du système change pendant la frappe, 16/11/2023 devient ${(await dates())[1]}`);
+          await p.emulateMedia({ colorScheme: 'light' });
           await typeDate(1, '11152023'); // the browser of the test types month first
           check((await dates())[1] === '2023-11-15', `#981 : 15/11/2023 tapé chiffre à chiffre devient ${(await dates())[1]}`);
           await typeDate(0, '01012024');

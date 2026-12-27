@@ -490,7 +490,13 @@ app.addEventListener('focusout', (e) => {
 
 // Redraw charts with the right colours (and patterns) when the OS theme or contrast flips.
 for (const q of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(forced-colors: active)']) {
-  window.matchMedia(q).addEventListener('change', () => ds && render());
+  window.matchMedia(q).addEventListener('change', () => {
+    if (!ds) return;
+    // #990: a date being typed is not taken away under the fingers: the page waits until it is left
+    const now = document.activeElement as HTMLElement | null;
+    if (now?.dataset.settle !== undefined) redrawOnBlur(now);
+    else render();
+  });
 }
 // #984: on paper a chart is drawn at the width of the sheet; it takes its own back after. #966: paper
 // is light: the colours of the page are the light ones for that time, and a chart drawn for the dark
