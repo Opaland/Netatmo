@@ -65,10 +65,10 @@ export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
     <dl class="bill-lines">${[
         ['Chauffage électrique de la saison', fmtKwh(measured), 'mesuré'],
         ...(top[1] > 0 ? [[`Jour le plus gourmand, ${esc(dayShort(top[0], true))}`, fmtKwh(top[1]), 'mesuré']] : []),
-        ...(stove ? [[esc(stoveName()), `≈ ${fmtKwh(stove.kwh)} de chaleur`, 'estimé, d’après les achats de bois']] : []),
+        ...(stove ? [[esc(stoveName()), `≈ ${fmtKwh(stove.kwh)}`, 'chaleur estimée d’après les achats de bois']] : []),
         ['Pertes couvertes par les radiateurs', `≈ ${nf0.format(Math.round(w / 5) * 5)} W/°C`, 'estimé, signature de la saison'],
         ['Température extérieure où le chauffage s’arrête', `≈ ${num1(ref.fit.balance ?? 0)} °C`, 'estimé, signature de la saison'],
-        [`Puissance moyenne à ${cold} °C dehors`, `≈ ${num1(need)} kW`, 'hypothèse : la droite prolongée jusque-là'],
+        [`Puissance moyenne à −${-cold} °C dehors`, `≈ ${num1(need)} kW`, 'hypothèse : la droite prolongée jusque-là'],
     ]
       .map(([what, value, from]) => `<div><dt>${what}<small class="muted">${from}</small></dt><dd class="num">${value}</dd></div>`)
       .join('')}</dl>
