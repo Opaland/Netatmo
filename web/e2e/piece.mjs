@@ -254,7 +254,9 @@ try {
       check((await page.locator('#piece-link').count()) === 0, `${name} : liaison encore proposée une fois le module lié`);
       check(/Mesurée \(station\)/.test(await page.locator('#piece-temp').innerText()), `${name} : la mesure du module lié ne prime pas`);
       check(/Module « Grenier »/.test(await page.locator('#piece-air').innerText()), `${name} : air de la pièce sans le module lié`);
-      await go(page, 'confort');
+      // #498 (D29): the link is changed on its own sub-page of Air et confort
+      check((await page.locator('#piece-air a[href="#confort-sondes"]').count()) === 1, `${name} : « changer le module lié » ne mène pas à « Radiateur et station »`);
+      await go(page, 'confort-sondes');
       check((await page.locator('select[data-map-room="r-ch1"]').inputValue()) === 'm4', `${name} : liaison absente d'Air et confort`);
       check((await page.locator('select[data-map-room="r-salon"]').inputValue()) === 'm0', `${name} : la liaison a défait celle du salon`);
 

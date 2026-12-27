@@ -45,9 +45,11 @@ import { stoveName, verdictWood, woodOver } from './wood-state';
 import { WOOD_ROOM, woodSpread } from '../wood';
 import { renewLines } from './renew';
 import { todoSection } from './todo';
-import { offlineItem, renewItem } from '../todo';
+import { namesList, offlineItem, renewItem } from '../todo';
 import type { SourceStatus } from '../settings';
 import { GEAR, icon } from '../icons';
+import { billTile } from '../bill';
+import { BILL_HREF, billNow } from './bill-state';
 
 const ord = (day: string) => (Number(day.slice(8, 10)) === 1 ? '1er' : String(Number(day.slice(8, 10))));
 const END_LABEL = { month: 'fin du mois', season: 'fin de saison', year: "fin d'année", '12m': '' } as const;
@@ -73,6 +75,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   <div id="cold-zone"></div>
   ${ds!.meta.has_day_notes ? '<div id="day-note-zone"></div>' : ''}
   <div id="gains-zone"></div>
+  <div id="acts-home"></div>
   ${countedCard(records, r)}
   <section class="card" id="thread-card" aria-labelledby="thread-title" aria-busy="true"><div class="card-head"><h2 id="thread-title">Le chauffage, jour après jour</h2></div></section>
   ${ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : ''}`;
@@ -84,10 +87,12 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   // #884 (direction D, the adviser first): the largest gain the app already computes, one line under
   // the week, leading to « Où sont les économies ? »; nothing when no gain is known
   void lazyCard(() => import('./gestes'), (m) => m.fillGains(document.getElementById('gains-zone')), { zone: 'gains-zone', what: 'Ce qui vaut le coup' });
+  // #808: one line at most, when a noted action has a new result or one to come
+  void lazyCard(() => import('./mes-gestes'), (m) => m.fillActsHome(document.getElementById('acts-home')), { zone: 'acts-home', what: 'Mes gestes' });
   // the annual budget (gauge, set in ⚙ Objectifs) and the new regulated tariff (an alert), on demand (S-7.10)
   void lazyCard(() => import('./budget'), (m) => m.fillHome(), { zone: 'budget-zone', what: 'Budget et nouveau tarif' });
   // S-12.5: prolonged cold in a room followed, in « À faire » (D140)
-  void lazyCard(() => import('./coldalert'), (m) => m.mountColdBanner(), { zone: 'cold-zone', what: 'Alerte froid prolongé' });
+  void lazyCard(() => import('./coldalert'), (m) => m.mountColdTodo(), { zone: 'cold-zone', what: 'Alerte froid prolongé' });
   // #720: « Pourquoi ce jour-là ? », the day after an unusual day the AI explained
   if (ds!.meta.has_day_notes) void lazyCard(() => import('./daynote'), (m) => m.mountHomeNote(document.getElementById('day-note-zone'), last), { zone: 'day-note-zone', what: 'Pourquoi ce jour-là ?' });
   // S-5.7: the AI analysis in two sentences; the whole text, its archive and what was sent in Outils
@@ -176,6 +181,9 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
           sc.wood ? `Avec le poêle, le bois de vos achats (${GEAR}Mon logement), ${woodSpread()}, s’ajoute à l’électricité, cette année comme les années passées. ` : ''
         }${
           endTxt ? `La projection ajoute le reste de la période comme les années passées, au rythme constaté ; elle suppose un hiver normal. ` : ''
+        }${
+          // #900: the dashed line is an average, a colder day above it is not an excess
+          r.period === 'month' ? 'La ligne en tirets est l’attendu à cette date réparti également sur les jours écoulés : un jour plus froid que les autres la dépasse sans être un excès. ' : ''
         }${m.unit === '€' ? 'Prix du contrat en vigueur chaque jour, hors abonnement.' : ''}</p>`,
       )}
     </div>
@@ -194,19 +202,23 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
   // the month's records once: a day is then read in a short array
   const elec = sc.records.filter((x) => x.room !== WOOD_ROOM && x.day >= r.from && x.day <= r.to);
   const water = elec.filter((x) => x.cat === 'water_heater');
+  const read = new Set(elec.map((x) => x.day));
   const spent: StripDay[] = [];
   for (let d = r.from; d <= r.to; d = addDays(d, 1)) {
     const all = money(elec, d, d).value;
     const w = money(water, d, d).value;
     const burnt = wood?.get(d);
-    spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w) + (burnt ? burnt[unit === '€' ? 1 : 0] : 0), water: w });
+    spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w) + (burnt ? burnt[unit === '€' ? 1 : 0] : 0), water: w, missing: !read.has(d) });
   }
   const model = stripModel(spent, Number(r.end.slice(8, 10)), expected, end);
   const some = (k: 'heating' | 'water') => spent.some((x) => x[k] > 0);
   const perDay = (v: number) => (unit === '€' ? `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : fmtKwh(v));
   const top = spent.reduce((a, x) => (x.heating + x.water > a.heating + a.water ? x : a), spent[0]);
   // the days are said, not only drawn: the average expected, and the dearest day
-  const said = `${label} ; environ ${perDay(model.expectedPerDay ?? 0)} attendus par jour, jour le plus haut : le ${top.day} (${perDay(top.heating + top.water)})`;
+  // #901: a day without a reading is said, and marked under its column
+  const gone = spent.filter((x) => x.missing).map((x) => x.day);
+  const goneTxt = gone.length > 3 ? `${gone.length} jours sans relevé` : gone.length ? `sans relevé le ${namesList(gone.map(String))}` : '';
+  const said = `${label} ; environ ${perDay(model.expectedPerDay ?? 0)} attendus par jour, jour le plus haut : le ${top.day} (${perDay(top.heating + top.water)})${goneTxt ? ` ; ${goneTxt}` : ''}`;
   return `<div class="month-strip-block"><div>${stripSvg(model, esc(said))}${stripTicks(model)}</div>
   <div aria-hidden="true">${legend([
     ...(some('heating') ? [{ label: sc.wood ? `${CATEGORY.heating}, bois compris` : CATEGORY.heating, color: '--usage-heating' }] : []),
@@ -214,7 +226,7 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
     // #311: the screen holds in three: the legend says what the marks are worth, a day for the line
     { label: `attendu ≈ ${perDay(model.expectedPerDay ?? 0)}/jour`, color: '--text', kind: 'line' as const },
     ...(model.restPerDay !== null && endTxt ? [{ label: endTxt, color: '--text-muted', kind: 'hatch' as const }] : []),
-  ])}</div></div>`;
+  ])}</div>${goneTxt ? `<p class="hint muted" id="month-strip-gone">${esc(goneTxt.charAt(0).toUpperCase() + goneTxt.slice(1))} (repère sous la colonne) : l’électricité de ${gone.length > 1 ? 'ces jours' : 'ce jour'} n’est pas à zéro, elle n’est pas comptée.</p>` : ''}</div>`;
 }
 
 // ------------------------------------------------------------------ tiles (#302: each reference named)
@@ -262,6 +274,11 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
       : prevFull
         ? comparison(prev.unit === yr.unit ? pctChange(end, prev.value) : pctChange(p!.projected, prev.kwh), `vs ${year - 1} entière`)
         : '';
+  // #802 (D150): the third tile is the whole bill of the home (the Linky meter, subscription included)
+  // over the period billed, with the regularisation the monthly payments lead to; it opens its page.
+  // Without the meter or a year before, the tile stays the year-end estimate of heating and hot water.
+  const now = billNow();
+  const bill = typeof now.projection === 'string' ? null : billTile(now.projection, now.month, now.plan);
   return `<section class="kpis home-tiles">
     ${tile({
       // #383: the scope in the label (beside the amount, no extra line: #311)
@@ -276,9 +293,11 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
       sub: versus(yearFrom, last, ys.wood ? wood : null),
     })}
     ${
-      end === null
-        ? ''
-        : tile({ label: PERIOD.projection, value: `≈ ${fmtMoney(end, yr.unit)}`, sub: `${endSub}<span class="budget-line" id="budget-line"></span>`, id: 'year-end' })
+      bill
+        ? tile({ label: bill.label, value: bill.value, sub: `${bill.month ? `${esc(bill.month)}<br>` : ''}<a class="link" href="${BILL_HREF}">${esc(bill.line)}</a>`, id: 'home-bill' })
+        : end === null
+          ? ''
+          : tile({ label: PERIOD.projection, value: `≈ ${fmtMoney(end, yr.unit)}`, sub: `${endSub}<span class="budget-line" id="budget-line"></span>`, id: 'year-end' })
     }
     <div class="week-zone" id="week-zone"></div>
   </section>`;

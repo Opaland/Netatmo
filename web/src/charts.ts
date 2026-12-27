@@ -27,6 +27,7 @@ import { dayLong, signedPct, withUnit } from './glossary';
 import { type Measure, changeSummary, chartSentence, daysSummary, endSentence, gridSummary, rankSummary, slopeSummary, summarize } from './summary';
 import { html, node } from './trusted';
 import { track } from './ready';
+import { unwatchSize, watchSize } from './resize-watch';
 import { CHART_DEFAULT, type ChartPrefs, keepLastYear, movingAverage, SMOOTH_DAYS, smoothable, zeroAxis } from './chart-prefs';
 import { icon, iconDataUrl, type IconName } from './icons';
 
@@ -93,8 +94,6 @@ const tip =
   <P>(f: (p: P) => string) =>
   (p: P) =>
     node(f(p));
-
-const observed = new WeakSet<HTMLElement>();
 
 /** S-7.2: a sentence a screen reader can read instead of the canvas (wording in summary.ts, #295). */
 function describe(el: HTMLElement, labels: string[], series: Series[], unit = 'kWh', period?: string) {
@@ -174,6 +173,7 @@ function disposeChart(chart: ECharts) {
   if (chart.isDisposed()) return;
   const painter = (chart.getZr() as unknown as { painter?: { _redrawId?: unknown } } | null)?.painter;
   if (painter) painter._redrawId = null;
+  unwatchSize(chart.getDom());
   chart.dispose();
   countLive(-1);
 }
@@ -201,14 +201,12 @@ function real(el: HTMLElement, l: Lib): ECharts {
     chart = l.init(el, key);
     themeOf.set(chart, key);
     countLive(1);
-  }
-  if (!observed.has(el)) {
-    // #439: the chart of the element now (one recreated for another theme replaces the first),
-    // never a disposed one, nothing once the element has left the page
-    new ResizeObserver(() => {
+    // #439: the chart of the element now, never a disposed one, nothing once the element has
+    // left the page. #937: watched as long as it has a chart (disposeChart stops watching),
+    // through the one observer of the app
+    watchSize(el, () => {
       if (el.isConnected) l.getInstanceByDom(el)?.resize();
-    }).observe(el);
-    observed.add(el);
+    });
   }
   return chart;
 }

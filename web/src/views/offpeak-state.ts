@@ -4,7 +4,7 @@
 // year of the solar simulator and a margin, one period per placement found.
 import { addDays } from '../aggregate';
 import { datasetDoc, ds, onLock } from '../app';
-import { loadRoom30 } from '../data';
+import { type Dataset, loadRoom30 } from '../data';
 import { loadNote, saveNote } from '../local-store';
 import { type HcPeriod, type OffPeak, type TypedRange, parseHcRanges, periodsFromR30, resolveOffPeak } from '../offpeak';
 import type { Room30 } from '../room30';
@@ -45,9 +45,17 @@ export function offPeakNow(then?: () => void): OffPeak | null {
   return resolveOffPeak(read ?? null, memory ?? typed ?? []);
 }
 
-/** The ranges typed on this device, each « à compter du » a day or not (empty: none). */
-export function typedRanges(): TypedRange[] {
-  return memory ?? typedDoc.get(ds) ?? [];
+/**
+ * The ranges typed on this device, each « à compter du » a day or not (empty: none, or not read
+ * yet: `then` is called once they are).
+ */
+export function typedRanges(then?: () => void): TypedRange[] {
+  return memory ?? typedDoc.get(ds, then ? () => then() : undefined) ?? [];
+}
+
+/** #797: the typed ranges once read, for a view that loads its own half hours (the schedules). */
+export async function typedRangesOf(d: Dataset): Promise<TypedRange[]> {
+  return memory ?? (await loadNote(NOTE, d.source, d.key, parseHcRanges, [] as TypedRange[]));
 }
 
 /** Keep the typed ranges (empty: forget them); false when they could not be kept encrypted. */

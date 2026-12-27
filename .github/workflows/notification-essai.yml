@@ -1,0 +1,49 @@
+# #800 : une notification d'essai, envoyée par le même chemin que les alertes de la collecte (abonnements
+# scellés en secrets, chacun avec sa clé VAPID, chiffrement RFC 8291), à la demande de l'appli
+# (⚙ Objectifs et alertes → « Envoyer une notification d'essai ») ou depuis Actions. Un navigateur
+# ne peut pas l'envoyer lui-même : les services de push refusent les requêtes d'une page web
+# (pas d'en-têtes CORS), et un secret n'est lisible que d'un workflow.
+# Journal : des comptes et des numéros d'emplacement, jamais une adresse, une clé ni un texte.
+name: Notification d'essai
+
+on:
+  workflow_dispatch:
+    inputs:
+      emplacement:
+        description: "Numéro de l'appareil (1 à 6) ; vide : tous les appareils abonnés"
+        type: number
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notification-essai
+  cancel-in-progress: false
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      # Locked versions with hashes, and no secret in this step's environment (S-1.16 #265).
+      - run: pip install --require-hashes -r requirements-lock.txt
+      - name: Envoi
+        env:
+          PUSH_SUBSCRIPTION_1: ${{ secrets.PUSH_SUBSCRIPTION_1 }}
+          PUSH_SUBSCRIPTION_2: ${{ secrets.PUSH_SUBSCRIPTION_2 }}
+          PUSH_SUBSCRIPTION_3: ${{ secrets.PUSH_SUBSCRIPTION_3 }}
+          PUSH_SUBSCRIPTION_4: ${{ secrets.PUSH_SUBSCRIPTION_4 }}
+          PUSH_SUBSCRIPTION_5: ${{ secrets.PUSH_SUBSCRIPTION_5 }}
+          PUSH_SUBSCRIPTION_6: ${{ secrets.PUSH_SUBSCRIPTION_6 }}
+          APP_URL: ${{ vars.APP_URL }}
+          EMPLACEMENT: ${{ inputs.emplacement }}
+        run: python -m collector notifier --essai --emplacement "$EMPLACEMENT"
