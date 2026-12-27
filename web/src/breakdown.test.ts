@@ -82,8 +82,11 @@ describe('v3.1 review: a Meross plug in « Autres usages en détail » counts it
     expect(p.kwh).toBeCloseTo(12);
     expect(p.watts).toBeCloseTo(50);
   });
-  it('a Shelly plug keeps the rule it had (missing days at its mean)', () => {
-    expect(run('shelly', ['2025-01-04', '2025-01-11', '2025-01-18']).kwh).toBeCloseTo(2.6 * 21);
+  it('V1: a Shelly plug counts its measured days only too, and keeps the pace of those days', () => {
+    const p = run('shelly', ['2025-01-04', '2025-01-11', '2025-01-18']);
+    expect(p.kwh).toBeCloseTo(7.8);
+    expect(p.watts).toBeCloseTo(2600 / 24);
+    expect(p.measuredDays).toBe(3);
   });
 });
 
@@ -120,11 +123,13 @@ describe('code review after #870: a Meross plug and the night base load', () => 
     expect(run([0, 1, 2, 3, 4, 9].map((i) => year[i])).plug.permanent).toBe(true); // 6 of 10
     expect(run([0, 1, 2, 3, 4, 11].map((i) => year[i])).plug.permanent).toBe(false); // 6 of 12
   });
-  it('a Shelly plug keeps the rule it had', () => {
-    const { plug, veille } = run(year.filter((_d, i) => i % 7 === 0), 'shelly');
-    expect(plug.permanent).toBe(true);
-    expect(plug.kwh).toBeCloseTo(1.2 * 364);
-    expect(veille.watts).toBeCloseTo(50);
+  it('V1: a Shelly plug takes from the night base load only the energy of its measured days', () => {
+    const { plug, veille, b } = run(year.filter((_d, i) => i % 7 === 0), 'shelly');
+    expect(plug.permanent).toBe(true); // the half-of-the-span rule stays a Meross one
+    expect(plug.kwh).toBeCloseTo(62.4);
+    expect(plug.watts).toBeCloseTo(50); // its pace on the days measured
+    expect(veille.watts).toBeCloseTo(100 - 62400 / HOURS);
+    expect(b.talonInParts).toBeCloseTo(62400 / HOURS);
   });
 });
 
@@ -186,7 +191,7 @@ describe('breakdown', () => {
     expect(by.Frigo.kwh).toBeCloseTo(9.6);
     expect(by['Lave-linge'].permanent).toBe(false);
     expect(by['Lave-linge'].measuredDays).toBe(5);
-    expect(by['Lave-linge'].kwh).toBeCloseTo(((0.01 * 3 + 1 * 2) / 5) * 10);
+    expect(by['Lave-linge'].kwh).toBeCloseTo(0.01 * 3 + 1 * 2); // V1: the 5 days measured, never estimated
     expect(by.Four.kwh).toBeCloseTo(10);
     // talon 200 W minus fridge 40 W and box 10 W
     expect(by['Veille'].watts).toBeCloseTo(150);

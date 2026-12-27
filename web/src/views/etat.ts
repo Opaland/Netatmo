@@ -62,7 +62,7 @@ function input(): QualityInput {
       waterSetup: setupDates(doc)
         .filter((s) => s.type === 'NMW')
         .map((s) => s.day),
-      cuts: cutCausesOf(doc), // #394: power and Internet cuts explain a gap
+      cuts: cutCausesOf(doc, d.meta.home.timezone), // #394: power and Internet cuts explain a gap
       failures: doc?.failures, // nights a collection failed: « collecte en échec »
     },
     suspects,

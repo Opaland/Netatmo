@@ -158,6 +158,7 @@ function render() {
   }
   // #745: the notices, the sub-page title (back arrow, h1) and the view are one <main>: jumping to
   // the main content lands on the title, and nothing of the page lies outside a landmark (1.3.1, 2.4.1)
+  const banner = document.getElementById('net-status'); // #664 (D97): kept from one view to the next
   app.innerHTML = html`
   <header class="top" data-swipe="${swipePeriod(route) ? 'period' : 'tab'}">
     <div class="title">
@@ -186,6 +187,8 @@ function render() {
   ${keptFilterBanner()}
   <div id="view" data-page="${esc(key)}"></div>
   </main>`;
+  // the same node, with its text: no blink, and nothing for a screen reader to announce again
+  if (banner) document.getElementById('net-status')?.replaceWith(banner);
   finishRender(route, key, changed, focus, keepTab, keepY);
 }
 

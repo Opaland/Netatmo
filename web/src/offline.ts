@@ -71,8 +71,13 @@ export async function updateNetStatus(ds: Dataset | null) {
   }
   const files = hourlyFiles(ds);
   const hourly = files.length > 0 && (await Promise.all(files.map(cached))).every(Boolean);
-  el.innerHTML = html`<strong>Hors ligne.</strong> Disponible sur cet appareil : toutes les vues, données au ${ds.meta.last_day ? dayLabel(ds.meta.last_day) : '—'}${
+  const text = `<strong>Hors ligne.</strong> Disponible sur cet appareil : toutes les vues, données au ${ds.meta.last_day ? dayLabel(ds.meta.last_day) : '—'}${
     files.length ? (hourly ? ', profil horaire compris.' : ' ; profil horaire disponible au prochain accès réseau.') : '.'
   }`;
+  // written only when it changes: a live region rewritten with the same words may be read again
+  if (el.dataset.text !== text) {
+    el.innerHTML = html(text);
+    el.dataset.text = text;
+  }
   el.hidden = false;
 }
