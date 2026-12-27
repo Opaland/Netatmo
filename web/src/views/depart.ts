@@ -52,7 +52,7 @@ export function mountDepart(zone: HTMLElement | null) {
       ${off.length ? `<li><strong>À régler sur place</strong>, hors ligne : ${esc(off.map((o) => o.name).join(', '))}. L’ordre donné à distance n’y arrivera pas.</li>` : ''}
       ${stopped.length ? `<li id="dep-frost"><strong>Radiateur arrêté</strong> : ${esc(stopped.join(', '))}. Rien n’y protège du gel en votre absence : le remettre en hors-gel ou, s’il risque de geler, couper l’eau et purger.</li>` : ''}
       <li>Par temps de gel, garder au moins le hors-gel dans toutes les pièces où passe l’eau.</li>
-      ${tank ? '<li>Couper le chauffe-eau au tableau électrique, sauf s’il est dans un local qui peut geler. Au retour, le laisser chauffer un cycle complet (au moins 55 °C) avant la première douche.</li>' : ''}
+      ${tank ? '<li id="dep-tank">Couper le chauffe-eau au tableau électrique, sauf s’il est dans un local qui peut geler. Au retour, le laisser chauffer un cycle complet (au moins 55 °C) avant la première douche.</li>' : ''}
     </ol>
     <p class="hint muted">Ces dates restent sur cet écran : elles ne sont ni enregistrées ni envoyées.</p>
     <details class="table-details"><summary>Comment c'est calculé</summary>
@@ -65,16 +65,20 @@ export function mountDepart(zone: HTMLElement | null) {
   const to = zone.querySelector<HTMLInputElement>('#dep-to')!;
   const left = zone.querySelector<HTMLSelectElement>('#dep-left')!;
   const result = zone.querySelector<HTMLElement>('#dep-result')!;
+  const tankStep = zone.querySelector<HTMLElement>('#dep-tank');
+  // under half a kWh there is nothing to gain: the amount reads « ≈ 0 kWh », and cutting is not advised
+  const few = (kwh: number) => kwh < 0.5;
   const heatPrice = heatingPrice() ?? avgPrice();
   const waterPrice = currentHcHp()?.hc ?? avgPrice();
   const show = () => {
     const nights = nightsAway(from.value, to.value);
+    const cut = tank && nights !== null ? tankSaved(nights) : null;
+    if (tankStep) tankStep.hidden = cut === null || few(cut);
     if (nights === null || from.value < today) {
       result.innerHTML = html(alertHtml('info', from.value < today ? 'Choisissez un départ à venir.' : `Choisissez un retour après le départ, dans les ${MAX_AWAY} jours.`));
       return;
     }
     const heat = ref ? heatSaved(pastWeather(d.weather!, from.value, nights), ref.fit, usual ?? DEFAULT_USUAL, Number(left.value), nights) : null;
-    const cut = tank ? tankSaved(nights) : null;
     const eur = (kwh: number, price: number | null) => (price === null ? null : kwh * price);
     const sum = (h: number) => ({ kwh: h + (cut ?? 0), eur: heatPrice === null || (cut !== null && waterPrice === null) ? null : h * heatPrice + (cut ?? 0) * (waterPrice ?? 0) });
     const low = sum(heat?.low ?? 0);
@@ -84,9 +88,8 @@ export function mountDepart(zone: HTMLElement | null) {
     // the amount alone on the right: « ≈ 4 kWh, moins de 1 € » did not fit a phone with the text at 200 %
     const saving = (what: string, kwh: number, price: number | null, note: string) => {
       const e = eur(kwh, price);
-      const few = kwh < 0.5;
-      const value = few ? '≈ 0' : e === null ? `≈ ${fmtKwh(Math.round(kwh))}` : e < 1 ? '< 1 €' : `≈ ${fmtEur(e)}`;
-      return line(what, value, `${few || e === null ? '' : `≈ ${fmtKwh(Math.round(kwh))} ; `}${note}`);
+      const value = few(kwh) ? '≈ 0 kWh' : e === null ? `≈ ${fmtKwh(Math.round(kwh))}` : e < 1 ? '< 1 €' : `≈ ${fmtEur(e)}`;
+      return line(what, value, `${few(kwh) || e === null ? '' : `≈ ${fmtKwh(Math.round(kwh))} ; `}${note}`);
     };
     result.innerHTML = html(`<p class="bill-lead">${
       worth

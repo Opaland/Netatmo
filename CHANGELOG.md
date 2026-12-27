@@ -285,6 +285,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **« Je pars », une nuit : plus de conseil de couper le chauffe-eau quand il n'y a rien à gagner** (revue
+  v3.2, m-2), et un montant nul a son unité (« ≈ 0 kWh »).
 - **La ligne « Veille » ne dit plus « par an » pour quelques nuits** (revue v3.2, m-1) : « ≈ 667 € sur une
   année à ce niveau », comme la page Veille.
 - **Une appli qui ne reçoit plus rien ne rassure plus.** Dans la vue Proche, collecte arrêtée depuis des
