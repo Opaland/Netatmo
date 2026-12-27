@@ -11,6 +11,13 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **Jours perdus : l'application et le collecteur écartent la même chose, et un test le tient** (#1027, #1024).
+  La règle est écrite deux fois ; un commentaire disait « jumelle ». Quinze mille archives tirées au hasard,
+  comparées des deux côtés, ont montré quatre écarts, tous autour d'une pièce **arrêtée exprès** : ajoutée
+  depuis un an, elle comptait 0 l'année d'avant ; muette quelques jours avant son arrêt, elle comptait 0 ces
+  jours-là ; côté collecteur, une année sans aucun relevé écartait tous les jours au lieu de la pièce ; et la
+  première année d'une archive écartait des jours alors que rien n'était comparé. Corrigés ; les cas sont dans
+  `web/src/__fixtures__/jours-perdus.json`, lus par les deux suites de tests.
 - **La porte locale joue plusieurs étapes à la fois** (`scripts/porte.mjs`) : les tests ensemble, puis les
   parcours e2e, chacun sur son port. La première étape rouge arrête les autres et reste nommée.
   `PORTE_PARALLELE=1` revient à une étape après l'autre. Une étape `run:` sous condition dans la CI est

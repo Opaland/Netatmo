@@ -120,16 +120,20 @@ def not_compared(store: Store, first: str, last: str) -> tuple[set[str], frozens
     now = days_between(first, last)
     sides = (now, days_between(pfirst, plast))
     seen = {r: ds for r, ds in daily.items() if r not in left and any(d in ds for side in sides for d in side)}
-    if not seen:  # no room to compare: no day is « missing » (the first year of an archive)
+    # no room to compare, or none read before the end of the earlier period (the first year of an archive):
+    # no comparison, so no day is « missing »
+    if not any(min(ds) <= plast for r, ds in daily.items() if r not in left) or not seen:
         return left, frozenset()
     gone: set[str] = set()
     lost: dict[str, set[str]] = {}
     for side in sides:
         nobody = {d for d in side if not any(d in ds for ds in seen.values())}
-        gone |= nobody
+        if len(nobody) == len(side):  # nothing at all on this side: each room's own absence, not a day of outage
+            nobody = set()
         for r, ds in seen.items():
-            mine = {d for d in side if d not in ds and d not in nobody and not ("" < stops.get(r, "") <= d)}
-            if len(mine) > LOST_SHARE * len(side):
+            # nothing is lost from the day a room was switched off on purpose
+            mine = {d for d in side if d not in ds and not ("" < stops.get(r, "") <= d)}
+            if len(mine - nobody) > LOST_SHARE * len(side):
                 left.add(r)
             lost.setdefault(r, set()).update(mine)
     for r, days in lost.items():

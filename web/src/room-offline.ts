@@ -274,7 +274,15 @@ export function pairedRecords(records: DayRecord[], from: string, to: string, kn
 
 /** The days of [from, to] on which one of the rooms read in it at least has no reading (a room gone for good loses none). */
 export function lostDaysIn(records: DayRecord[], lost: LostDays, from: string, to: string): Set<string> {
-  const rooms = new Set(rawRecords(records.filter((r) => r.day >= from && r.day <= to)).map((r) => r.room));
+  return lostDaysOf(roomsRead(records, [from, to]), lost, from, to);
+}
+
+/** The raw rooms read in one of the periods at least. */
+function roomsRead(records: DayRecord[], ...periods: [string, string][]): Set<string> {
+  return new Set(rawRecords(records.filter((r) => periods.some(([f, t]) => r.day >= f && r.day <= t))).map((r) => r.room));
+}
+
+function lostDaysOf(rooms: Set<string>, lost: LostDays, from: string, to: string): Set<string> {
   const days = new Set<string>();
   for (const [room, gone] of lost) if (rooms.has(room)) for (const d of gone) if (d >= from && d <= to) days.add(d);
   return days;
@@ -302,7 +310,7 @@ export function longLosses(records: DayRecord[], lost: LostDays, from: string, t
     for (const [room, days] of lost) if ([...days].filter((d) => d >= f && d <= t && !nobody.has(d)).length > LOST_SHARE * span) out.add(room);
   }
   if (!out.size) return out;
-  const seen = new Set(rawRecords(records.filter((r) => (r.day >= from && r.day <= to) || (r.day >= minusYears(from, years) && r.day <= minusYears(to, years)))).map((r) => r.room));
+  const seen = roomsRead(records, [from, to], [minusYears(from, years), minusYears(to, years)]);
   return new Set([...out].filter((room) => seen.has(room)));
 }
 
@@ -326,10 +334,14 @@ export interface ReadOnBoth {
  */
 export function readOnBoth(records: DayRecord[], known: LostDays, from: string, to: string, years = 1): ReadOnBoth {
   const [pf, pt] = [minusYears(from, years), minusYears(to, years)];
+  // no earlier year at all: nothing is compared, so nothing leaves
+  if (!records.some((r) => r.room !== WOOD_ROOM && r.day <= pt)) known = new Map();
   const lost = lostFromStart(records, known, pf, pt);
   const silent = longLosses(records, lost, from, to, years);
   const kept = withoutRooms(records, silent).records;
-  const [goneNow, goneBefore] = [lostDaysIn(kept, lost, from, to), lostDaysIn(kept, lost, pf, pt)];
+  // the rooms read on either side: one switched off on purpose, silent some days before its stop, did not use 0
+  const rooms = roomsRead(kept, [from, to], [pf, pt]);
+  const [goneNow, goneBefore] = [lostDaysOf(rooms, lost, from, to), lostDaysOf(rooms, lost, pf, pt)];
   const cut = new Set<string>(goneBefore); // a February 29th lost a year earlier has no pair: it goes alone
   let days = 0;
   for (let d = from; d <= to; d = addDays(d, 1)) {
@@ -344,7 +356,7 @@ export function readOnBoth(records: DayRecord[], known: LostDays, from: string, 
 }
 
 /**
- * The days lost, with those of [from, to] before the first reading of each room read in it: an archive
+ * The days lost, with those of [from, to] before the first reading of each room: an archive
  * started on 20 November has no first half of November, it did not use 0 kWh (lostRoomDays starts at
  * the first reading, for the screens that say which days are missing).
  */
@@ -352,10 +364,12 @@ function lostFromStart(records: DayRecord[], lost: LostDays, from: string, to: s
   const first = new Map<string, string>();
   for (const r of rawRecords(records)) if (r.room !== WOOD_ROOM && !(first.get(r.room)! <= r.day)) first.set(r.room, r.day);
   let out: Map<string, Set<string>> | null = null;
+  if (![...first.values()].some((d) => d <= to)) return lost; // no earlier year at all: nothing is compared
   for (const [room, start] of first) {
-    if (start <= from || start > to) continue;
+    if (start <= from) continue;
     out ??= new Map(lost);
     const days = new Set(lost.get(room));
+    // up to its first reading, even after `to`: a room added since, then switched off on purpose, is kept by unmeasuredReasons
     for (let d = from; d < start; d = addDays(d, 1)) days.add(d);
     out.set(room, days);
   }
