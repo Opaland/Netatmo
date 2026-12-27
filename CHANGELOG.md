@@ -173,6 +173,9 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   le rapport annuel : tous les écrans du téléphone sont à plat. Reste le bureau.
 - **Clavier : l'anneau de focus d'une ligne de liste se voit en entier.** La liste rognait ce qui
   dépasse de ses coins arrondis, anneau compris : il est maintenant tracé dans la ligne (#919).
+- **Contrat et prix : chaque période a un titre et ses champs une étiquette** (« Depuis le »,
+  « Puissance », « Offre »), la croix est à côté du nom de la période qu'elle retire (#964) ; sur un
+  téléphone, le contrat partagé se lit en fiches au lieu de défiler de côté (#965).
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

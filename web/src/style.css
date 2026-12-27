@@ -1962,10 +1962,26 @@ fieldset.prices {
 
 .contract-row {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-1);
-  padding: var(--space-1) 0;
+  /* two fields side by side, one above the other in large text */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--space-2);
+  max-width: 42rem;
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--grid);
+}
+.contract-head,
+.contract-row .contract-offer {
+  grid-column: 1 / -1;
+}
+.contract-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--target-min);
+}
+.contract-title {
+  margin: 0;
+  font-weight: 600;
 }
 .contract-row input {
   padding: var(--space-1) var(--space-2);
@@ -1999,7 +2015,6 @@ fieldset.prices label:not(.radio) {
   color: var(--text-muted);
 }
 .contract-row .contract-del {
-  justify-self: end;
   color: var(--state-bad);
 }
 

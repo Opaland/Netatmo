@@ -707,6 +707,39 @@ try {
     await c.close();
   }
   {
+    // #964: each period of the contract is a named group and each of its fields has a visible
+    // label; #965: the table of the shared contract does not scroll sideways on a phone
+    for (const big of [false, true]) {
+      const at = big ? ', texte 200 %' : '';
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+      const p = await c.newPage();
+      await p.goto(base);
+      await p.click('#demo');
+      await ready(p, 60000);
+      await go(p, 'parametres-contrat');
+      if (big) await p.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const seen = await p.evaluate(() => {
+        const rows = [...document.querySelectorAll('#prices-card .contract-row')];
+        const fields = rows.flatMap((r) => [...r.querySelectorAll('input, select')]);
+        const named = (r) => r.getAttribute('role') === 'group' && document.getElementById(r.getAttribute('aria-labelledby') ?? '')?.getClientRects().length;
+        const labelled = (f) => [...(f.labels ?? [])].some((l) => l.getClientRects().length && l.firstChild?.textContent.trim());
+        const wrap = document.querySelector('#contract-share table')?.closest('.table-wrap');
+        return {
+          rows: rows.length,
+          fields: fields.length,
+          unnamed: rows.filter((r) => !named(r)).length,
+          bare: fields.filter((f) => !labelled(f)).length,
+          table: !!wrap,
+          scrolls: wrap ? Math.max(0, wrap.scrollWidth - wrap.clientWidth, document.querySelector('#contract-share table').getBoundingClientRect().right - document.getElementById('view').getBoundingClientRect().right) : 0,
+        };
+      });
+      check(seen.rows > 1 && seen.fields === seen.rows * 3 && seen.table, `#964 : périodes du contrat ou tableau partagé non mesurés (${JSON.stringify(seen)})`);
+      check(!seen.unnamed && !seen.bare, `#964${at} : ${seen.unnamed} période(s) sans titre, ${seen.bare} champ(s) sans étiquette visible`);
+      check(seen.scrolls <= 1, `#965${at} : le tableau du contrat partagé défile de ${Math.round(seen.scrolls)} px`);
+      await c.close();
+    }
+  }
+  {
     // #884: the Accueil has no canvas chart any more (the thread of days is plain HTML): the sample
     // charts are those of the Historique: « Hiver contre hiver » for the motion (it animates), « Consommation
     // en détail » for the summary (its ends are months of two years).
