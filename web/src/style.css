@@ -980,7 +980,6 @@ details.fold > summary::-webkit-details-marker,
 .lower-setup > summary::-webkit-details-marker,
 .plan-fold > summary::-webkit-details-marker,
 .incident-month > summary::-webkit-details-marker,
-details.method > summary::-webkit-details-marker,
 .source-quality > summary::-webkit-details-marker {
   display: none;
 }
@@ -992,7 +991,6 @@ details.fold > summary::before,
 .plan-fold > summary::before,
 .rooms-picker > summary::before,
 .incident-month > summary::before,
-details.method > summary::before,
 .source-quality > summary::before {
   content: '';
   flex: none;
@@ -1010,7 +1008,6 @@ details.fold[open] > summary::before,
 .plan-fold[open] > summary::before,
 .rooms-picker[open] > summary::before,
 .incident-month[open] > summary::before,
-details.method[open] > summary::before,
 .source-quality[open] > summary::before {
   transform: rotate(90deg);
 }
@@ -1108,8 +1105,7 @@ details.fold[open] > summary {
   padding: var(--space-2) 0;
 }
 /* #932, #926: the chevron of every fold (above), not the native triangle beside it */
-.incident-month > summary,
-details.method > summary {
+.incident-month > summary {
   /* a block, not a flex row: the sentence runs on after the name of the month and wraps as text
      (a flex row squeezed the name and cut it, sweep « mot-coupe ») */
   display: block;
@@ -1117,8 +1113,7 @@ details.method > summary {
   list-style: none;
   cursor: pointer;
 }
-.incident-month > summary::before,
-details.method > summary::before {
+.incident-month > summary::before {
   vertical-align: -0.125em;
   margin-right: var(--space-2);
 }
