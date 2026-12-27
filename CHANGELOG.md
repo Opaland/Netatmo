@@ -218,7 +218,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **La part du prix est celle du prix** (#999, D172) : les mêmes kWh aux prix des mêmes jours un an plus tôt. Plus de
   « prix du kWh en baisse » quand seules les heures de chauffe ont changé.
 - **Le bilan rédigé et l'analyse IA du mois comptent les mêmes jours que le Rapport** (D172) : avec 40 jours
-  perdus un an plus tôt, le bilan annonçait « +6 % » de chauffage à climat égal, et le Rapport « −10 % ».
+  perdus un an plus tôt, le bilan annonçait « +6 % » de chauffage à climat égal, et le Rapport « −10 % ». Les
+  questions IA, l'objectif d'une pièce, « hiver contre hiver » et les mois « à climat égal » suivent la même règle.
 - **Un radiateur arrêté volontairement est nommé comme cause**, au lieu de « surtout des usages » (#1006).
 - **Un jour perdu n'est plus une économie** (#998, #1000, #1001, D172). Quand des relevés manquent, l'attendu
   du verdict ne compte plus que les jours relevés, pièce par pièce, et l'écran dit combien. Deux semaines
