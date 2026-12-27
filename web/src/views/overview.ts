@@ -1,5 +1,5 @@
 // Overview (v1.5 « Synthèse »), split up (#308, #311): « Consommation en détail » of Historique,
-// invoice and data quality (the Linky cards are the Usages tab, views/meter.ts). Accueil itself is views/home.ts.
+// data quality (the Linky cards are the Usages tab, views/meter.ts). Accueil itself is views/home.ts.
 import {
   type Category,
   type DayRecord,
@@ -22,7 +22,6 @@ import { chartMarks, cutDays, cutDaysIn, uncertainDays } from './quality';
 import { INCOMPLETE, bucketMarks, bucketRange, cutText } from '../periods';
 import { stoppedRooms } from './offline-rooms';
 import { html } from '../trusted';
-import { lazyCard } from '../lazy';
 import { ENERGY_ONLY, EUROS_NOTE } from '../synthese';
 
 /** The years of the data, the latest first. */
@@ -76,20 +75,11 @@ function exploreBar(period: string, gran: string, yearOk: boolean): string {
 
 /**
  * #308 / #311: the v1.5 « Synthèse » cards, spread over the new pages: « explore » (Historique:
- * « Consommation en détail », any period, usage, granularity, by usage or by room, the values)
- * and « invoice » (Outils → Une facture). Accueil (verdict, tiles, budget, alerts…) is
- * views/home.ts; the quality card, État des données (pages.ts). #386: the 12-month tile left
+ * « Consommation en détail », any period, usage, granularity, by usage or by room, the values).
+ * Accueil (verdict, tiles, budget, alerts…) is views/home.ts; the quality card, État des données (pages.ts). #386: the 12-month tile left
  * Historique (a third period on the screen; Accueil has « 12 mois »).
  */
-export type OverviewPart = 'explore' | 'invoice';
-
-export function renderOverview(view: HTMLElement, records: DayRecord[], part: OverviewPart = 'explore') {
-  if (part === 'invoice') {
-    view.innerHTML = html('<div id="invoice-zone"></div>');
-    // S-2.3: reconcile with an invoice (lazy module)
-    void lazyCard(() => import('./invoice'), (m) => m.fillInvoice(), { zone: 'invoice-zone', what: 'Facture' });
-    return;
-  }
+export function renderOverview(view: HTMLElement, records: DayRecord[]) {
   const [from, to] = periodRange();
   const split = state.split;
   // #306: « An » only over whole years; over a sliding window the months are shown instead

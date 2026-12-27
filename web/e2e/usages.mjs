@@ -288,6 +288,7 @@ try {
       ['compteur-veille', 'usages-veille', '#standby-card'],
       ['compteur-heures-creuses', 'usages-heures-creuses', '#offpeak-card'],
       ['outils-absences', 'historique-calendrier', '#absence-card'],
+      ['outils-mensualites', 'outils-facture', '#bill-card'],
       ['outils-volets', 'historique-volets', '#shutters-card'],
     ];
     await openDemo(page);

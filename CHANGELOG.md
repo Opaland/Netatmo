@@ -55,6 +55,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Un seul écran pour la facture** (#1023, D174) : « Ma facture » réunit la prévision, les mensualités, le budget et la
+  vérification d'une facture reçue. L'ancienne adresse y mène.
 - **La facture entière du mois est prévue** (#1019) : la tuile « Facture du logement » de l'Accueil dit ce qui est
   déjà facturé et ce qui est attendu à la fin du mois, abonnement compris, avec la règle de la facture annuelle.
 - **Une ligne ne commence plus par « ? », « : » ou « % »** (#692, D99) : les espaces de la typographie

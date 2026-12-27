@@ -2466,7 +2466,7 @@ fieldset.secrets input,
   min-width: 0;
   box-sizing: border-box;
 }
-/* #802: the amount a card of « Facture du logement et mensualités » leads with */
+/* #802: the amount a card of « Ma facture » leads with */
 .bill-lead {
   margin: 0 0 var(--space-3);
 }

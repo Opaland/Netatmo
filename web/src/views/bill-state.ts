@@ -1,5 +1,5 @@
 // #802, #801: the whole bill of the home, as the screens read it (the tile of the Accueil, the
-// page « Facture du logement et mensualités », ⚙ Objectifs et alertes, the budget): the meter,
+// page « Ma facture », ⚙ Objectifs et alertes, the budget): the meter,
 // the prices of the contract and the preferences of this device given to the pure rules of
 // bill.ts. One place, so that two screens never give two bills.
 import { ds } from '../app';
@@ -24,7 +24,7 @@ import { tenant } from '../tenant';
 import { costAvailable, dayPrices, lastDay } from '../ui';
 
 /** The page that shows the bill whole (Outils → Vérifier). */
-export const BILL_HREF = '#outils-mensualites';
+export const BILL_HREF = '#outils-facture';
 
 /**
  * The demo (made-up home): a plan and a budget, so that its screens show a regularisation and a

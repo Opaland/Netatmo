@@ -31,8 +31,7 @@ export const TOOLS = {
   thermodynamique: 'Un chauffe-eau thermodynamique',
   consigne: 'Demander 1\u00a0°C de moins aux radiateurs',
   teletravail: 'Une journée de télétravail',
-  mensualites: 'Facture du logement et mensualités',
-  facture: 'Une facture',
+  facture: 'Ma facture', // the bill expected, the monthly payments, the budget and the check of a real invoice
   plannings: 'Mes plannings',
   analyse: 'Analyse IA du mois',
   expliquer: 'Expliquer un mois',
@@ -138,7 +137,7 @@ const isTab = (s: string): s is Tab => TABS.some(([t]) => t === s);
  * last page or the link of an older issue (« #compteur-veille ») opens the right screen; main.ts
  * then rewrites the address to the new one.
  */
-const MOVED: Readonly<Record<string, string>> = { 'outils-absences': 'historique-calendrier', 'outils-volets': 'historique-volets' };
+const MOVED: Readonly<Record<string, string>> = { 'outils-absences': 'historique-calendrier', 'outils-volets': 'historique-volets', 'outils-mensualites': 'outils-facture' };
 export function movedAddress(h: string): string {
   if (Object.hasOwn(MOVED, h)) return MOVED[h];
   return /^compteur(?:-|$)/.test(h) ? `usages${h.slice('compteur'.length)}` : h;
