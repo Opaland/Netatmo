@@ -436,3 +436,13 @@ quand un outil la rend impossible à refaire.
   retour d'un rappel, dans les deux moteurs (`e2e/demo.mjs`, « observateurs », vu rouge sans le
   correctif). Une piste écrite dans une issue reste une hypothèse tant qu'une trace ne la montre pas,
   et un job relancé au vert n'apprend rien : la seconde occurrence appelle la trace, pas la relance.
+
+### A38 · 27/12/2026 — Neuf PR empilées ont coûté plus de CI que de travail (#987)
+
+- **Ce qui s'est passé** : neuf PR prêtes le même jour, chacune contenant la précédente. À chaque
+  fusion dans `main` par une autre session, les neuf branches étaient remises à jour et leurs CI
+  relancées : six jobs chacune, dans une file partagée. Aucune n'a pu finir avant la fusion suivante.
+- **Conduite** : au-delà de trois PR prêtes ensemble, **une seule CI sur la tête**, qui contient tout
+  et `main` à jour, puis un **commit de fusion** (GitHub marque les autres comme fusionnées, leur
+  historique reste). Prévenir les autres sessions avant, pas après. Et ne pas ouvrir une dixième
+  branche tant que les premières ne sont pas fusionnées.
