@@ -114,6 +114,9 @@ function tipHtml(route: Route): string {
  */
 let keptFilter: boolean | null = null;
 onLock(() => (keptFilter = null));
+/** #692 (D100): the tab title says the view; a room's page says « Pièce », never the room's name. */
+const APP_TITLE = document.title;
+onLock(() => (document.title = APP_TITLE));
 function keptFilterBanner(): string {
   if (keptFilter === null) keptFilter = currentSelection() !== '';
   if (!keptFilter || state.simple) return '';
@@ -144,6 +147,7 @@ function render() {
   const tabs = state.simple ? simpleTabs(state.pinnedRoom) : visibleTabs(tenant().on);
   const s = dataStatus();
   const title = titleOf(route, roomName);
+  document.title = `${titleOf(route, () => 'Pièce')} · ${APP_TITLE}`;
   // the three tabs of the simple view have no back arrow (Aide and the pinned room are tabs there)
   const simpleTab = state.simple && (route.page === 'aide' || (route.page === 'piece' && route.room === state.pinnedRoom));
   const sub = parent !== null && !simpleTab;

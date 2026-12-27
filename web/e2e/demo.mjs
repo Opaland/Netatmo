@@ -1361,11 +1361,18 @@ try {
       }
       await ready(page);
       check(hourlyRequests === before, `cycle de vie : la bascule de la vue foyer a retéléchargé ${hourlyRequests - before} fichier(s) horaire(s) (#255)`);
+      // #692 (D100): the tab title says the view, never a room's name (history, tab picker, screen sharing)
+      await go(page, 'piece-r-sdb');
+      const room = await page.locator('#page-title').innerText();
+      const pieceTitle = await page.title();
+      check(pieceTitle === 'Pièce · Historique énergie' && !pieceTitle.includes(room), `titre d'onglet d'une pièce : « ${pieceTitle} » (pièce « ${room} »)`);
       // lock (« Quitter la démo »), then reopen: the views draw again from a clean slate
       await go(page, 'parametres');
+      check((await page.title()) === `${await page.locator('#page-title').innerText()} · Historique énergie`, `titre d'onglet : « ${await page.title()} » sur Paramètres`);
       await page.click('#lock');
       await page.waitForSelector('#demo', { timeout: 10000 });
       check(!(await page.locator('header.top').count()), 'cycle de vie : l’appli reste affichée après le verrouillage');
+      check((await page.title()) === 'Historique énergie', `titre d'onglet après verrouillage : « ${await page.title()} »`);
       await page.click('#demo');
       await page.waitForSelector('header.top', { timeout: 30000 });
       await go(page, 'usages-journee');

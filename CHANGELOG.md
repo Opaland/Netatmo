@@ -55,6 +55,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Le titre de l'onglet dit la vue** (#692, D100, choix du propriétaire) : « Paramètres · Historique
+  énergie ». La page d'une pièce dit « Pièce », jamais son nom, qui se lirait dans l'historique du
+  navigateur ou un partage d'écran.
 - **Usages → « Puissance maximale » compte les jours proches de la puissance souscrite** (#806, D164,
   choix fait par délégation, à confirmer) : « 12 jours sur 365 à 90 % ou plus de la puissance
   souscrite, dont 1 au-dessus », chaque jour face à la puissance de son contrat, sur la période de
