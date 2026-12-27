@@ -182,8 +182,10 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 - **Une date tapée chiffre à chiffre est la date enregistrée** : la page se redessinait à chaque chiffre
   et ramenait au mois (15/11/2023 devenait 01/03/2023) ; la période déplacée garde le focus (#981).
 - **« Aller au contenu »**, premier arrêt du clavier (#983).
-- **Impression** : un graphique tient dans la feuille au lieu d'être coupé (#984) ; en thème sombre, le
-  bouton « Imprimer » du rapport imprime en clair (#966) ; les commandes d'écran ne sortent plus (#967).
+- **Impression** : un graphique tient dans la feuille au lieu d'être coupé (#984) ; en thème sombre, la
+  page s'imprime en clair, par le bouton ou par le menu du navigateur (#966) ; les commandes d'écran ne
+  sortent plus (#967), les pastilles de légende et le nom de la pièce sortent.
+- **Ma journée** : une date tapée ouvre son jour une fois finie, pas à chaque chiffre.
 - Finitions des écrans à plat : tableaux alignés sur le texte (#954), titre de verdict (#941), calendrier
   des flambées à lire et non à toucher (#953), faits et ligne à toucher séparés (#920), espacements
   (#921, #970), tuiles du rapport deux par deux (#968), pièces suivies sans cadre (#969), un jour sans

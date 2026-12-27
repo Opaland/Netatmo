@@ -78,7 +78,7 @@ export function renderFires(el: HTMLElement) {
     </div>`;
   if (!f || !f.covered.length) {
     el.innerHTML = html(`<section class="card" id="fires-card" aria-labelledby="fires-title">
-      <div class="card-head"><h2 id="fires-title">Flambées du poêle</h2></div>
+      <div class="card-head"><h2 id="fires-title">Les soirs de feu</h2></div>
       <p class="hint">Aucun soir où la détection peut juger pour l’instant : elle a besoin des relevés à la demi-heure de deux pièces voisines du poêle dont la température monte, radiateur à 0 W, au moins un soir. ${
         stove ? '' : `Déclarez aussi la pièce du poêle (${GEAR}Mon logement › Radiateurs arrêtés volontairement).`
       } Sans détection, le bois du poêle est réparti selon les degrés-jours.</p>
@@ -95,7 +95,7 @@ export function renderFires(el: HTMLElement) {
       }`
     : 'à établir : la détection est réglée sur des données fictives (démo) ; répondez « poêle allumé ce soir ? » quelques soirs pour les vérifier';
   el.innerHTML = html(`<section class="card" id="fires-card" aria-labelledby="fires-title">
-    <div class="card-head"><h2 id="fires-title">Flambées du poêle</h2></div>
+    <div class="card-head"><h2 id="fires-title">Les soirs de feu</h2></div>
     ${countedNote(esc(`${f.fires.size} soir${f.fires.size > 1 ? 's' : ''} de flambée sur ${covered} soirs où la détection peut juger, du ${dayLong(f.covered[0][0])} au ${dayLong(f.covered[f.covered.length - 1][1])}`))}
     <p class="hint">Un soir de flambée : après le coucher du soleil, au moins deux pièces voisines du poêle se réchauffent d’un demi-degré environ ou plus (${esc(RISE_MIN.toLocaleString('fr-FR'))} °C) alors que leur radiateur ne consomme rien, sans redoux dehors. ${
       stove ? `Le bois du poêle est réparti sur ces soirs (selon leur durée) plutôt que sur les degrés-jours ; les jours où elle ne peut pas juger gardent les degrés-jours.` : 'Aucun poêle déclaré : rien n’est réparti.'

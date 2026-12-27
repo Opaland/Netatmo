@@ -43,10 +43,21 @@ export function renderDay(view: HTMLElement, day: string = lastDay()) {
       <div id="day-split">${waiting('du jour')}</div>
     </section>
     ${hasCurve() ? '<div id="day-curve-zone"></div>' : ''}`);
-  view.querySelector<HTMLInputElement>('#day-pick')!.addEventListener('change', (e) => {
-    const d = (e.target as HTMLInputElement).value;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) location.hash = `#journee-${d}`;
+  const pick = view.querySelector<HTMLInputElement>('#day-pick')!;
+  // #981: typed, the date changes at every digit: it opens its day on Enter or once the field is
+  // left; chosen in the calendar, at once
+  let typing = false;
+  const open = () => {
+    typing = false;
+    if (pick.value && pick.value !== day && pick.checkValidity()) location.hash = `#journee-${pick.value}`;
+  };
+  pick.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') open();
+    else typing = /^[\d]$|^Arrow|^Backspace$|^Delete$/.test(e.key);
   });
+  pick.addEventListener('pointerdown', () => (typing = false));
+  pick.addEventListener('change', () => typing || open());
+  pick.addEventListener('blur', () => typing && open());
   fillSplit(view, day);
   const zone = view.querySelector<HTMLElement>('#day-curve-zone');
   if (zone) void lazyCard(() => import('./linky'), (m) => zone.isConnected && m.renderDayCurve(zone, day), { zone, what: 'Courbe de la journée' });

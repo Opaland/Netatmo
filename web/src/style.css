@@ -270,8 +270,21 @@ html {
   overflow: hidden;
   clip-path: inset(50%);
 }
+/* over the header, which does not move when it shows */
+.skip:focus {
+  position: absolute;
+  z-index: 20;
+  top: calc(var(--space-1) + env(safe-area-inset-top));
+  left: var(--space-1);
+  background: var(--surface-card);
+}
 main:focus {
   outline: none;
+}
+/* a status waiting for its message: in the page, without a height (more than .empty below) */
+.empty[role='status']:empty {
+  padding: 0;
+  margin: 0;
 }
 /* #403: the name of the home is the same on every page: not a heading (the page title is the one
    h1, in --font-xl, larger than the card titles in --font-lg) */
@@ -1935,7 +1948,9 @@ fieldset.prices {
   }
   .top,
   .tabs,
-  .subhead,
+  .subhead .back,
+  body.is-report .subhead,
+  .day-nav,
   .no-print {
     display: none !important;
   }
@@ -3787,6 +3802,38 @@ body:not(.simple-nav) #view[data-page='parametres-sources'] .card div > h3 {
   }
   body:not(.simple-nav) #view[data-page='rapport'] {
     padding-inline: var(--space-4);
+  }
+  /* the sheet has one column: a chart is drawn at its width (charts.ts fitToSheet) */
+  body #view[data-page],
+  #view .cols {
+    display: block;
+  }
+  /* a card taller than a page left the first one empty */
+  #day-split-card {
+    break-inside: auto;
+  }
+  /* what a colour says is printed: a browser leaves the backgrounds out */
+  .swatch,
+  .legend i,
+  .share-legend i,
+  .hbars-legend i,
+  .hbar-track i,
+  .share-bar,
+  .share-bar > i,
+  .gauge,
+  .gauge .fill,
+  .sched .lane,
+  .sched .lane i,
+  .fires-day,
+  .month-strip,
+  .thread-bars span {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* #966: a chart drawn for the dark theme, on white paper: its light labels turned dark, its hues kept */
+  [data-print-dark] .chart canvas,
+  [data-print-dark] .legend i:is([style*='#'], [style*='rgb']) {
+    filter: invert(1) hue-rotate(180deg);
   }
   /* #984: a chart drawn for a wide screen is scaled to the sheet, not cut on its right */
   .chart > div,

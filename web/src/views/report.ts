@@ -2,9 +2,8 @@
 import { type Category, type DayRecord, MONTHS_SHORT, monthlyByYear, onWeather, pctChange, perDjuChange } from '../aggregate';
 import { djuBetween, fitSeason, roomDeltas, signaturePoints } from '../analysis';
 import { djuMethodText } from '../dju';
-import { ds, rerender, setState, state } from '../app';
-import { barChart, darkTheme } from '../charts';
-import { onceReady } from '../ready';
+import { ds, setState, state } from '../app';
+import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
 import { measuredOnBoth } from './offline-rooms';
@@ -188,22 +187,6 @@ export function renderReport(view: HTMLElement) {
 }
 
 // ------------------------------------------------------------------ events
-/**
- * #966: in the dark theme the labels of the charts came out pale grey on white. The report is drawn
- * again with the light colours, printed once its sections and charts are there, then given back its theme.
- */
-async function printReport() {
-  if (!darkTheme()) return window.print();
-  const theme = state.theme;
-  state.theme = 'light';
-  rerender();
-  await new Promise<void>((done) => onceReady(done));
-  await new Promise((done) => setTimeout(done, 700)); // the entry animation of the charts
-  window.print();
-  state.theme = theme;
-  rerender();
-}
-
 /** Print button. Returns true when the click belonged to this view. */
 export function handleClick(btn: HTMLElement): boolean {
   if (btn.id === 'report-anon') {
@@ -212,7 +195,7 @@ export function handleClick(btn: HTMLElement): boolean {
     return true;
   }
   if (btn.id !== 'print') return false;
-  void printReport();
+  window.print();
   return true;
 }
 
