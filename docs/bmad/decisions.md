@@ -21,7 +21,7 @@ détail (et la PR qui l'a posée).
 **Les décisions posées par une issue.** L'audit design, UX et accessibilité du 02/12/2026 n'a pas de
 revue : ses décisions, D110 à D117, sont posées dans des issues. Celles que le propriétaire a tranchées
 ont ici une ligne, dont la colonne « Posée par » commence par le lien vers l'issue : D113 (#730), D114
-(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), D127 (#751), D128 (#725), D132 (#738), D133 (#727), D115 (#736), D134 (#753), D135 (#735), D136 (#737), D137 (#733), D138 (#754), D139 (#893), D140 (#906), D141 (#887), D149 (#879), mises en place par leur PR et à confirmer. Les autres (D110, D112, D116) restent dans leurs issues tant qu'elles
+(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), D127 (#751), D128 (#725), D132 (#738), D133 (#727), D115 (#736), D134 (#753), D135 (#735), D136 (#737), D137 (#733), D138 (#754), D139 (#893), D140 (#906), D141 (#887), D149 (#879), D163 (#980), mises en place par leur PR et à confirmer. Les autres (D110, D112, D116) restent dans leurs issues tant qu'elles
 ne sont pas tranchées.
 
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
@@ -259,12 +259,12 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 :
 | 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93, D106 |
 | 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
 | 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120, D124, D111, D128 |
-| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123, D126, D127, D132, D115, D135, D136, D137, D138, D139, D140, D141 |
+| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123, D126, D127, D132, D115, D135, D136, D137, D138, D139, D140, D141, D163 |
 | 5. Installation, pont, IA | D38, D40, D41, D51, D121, D133, D134 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96, D149 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (138 lignes : les 109 numéros, les trois sous-décisions et vingt-six décisions posées par une
+**Bilan au relevé** (139 lignes : les 109 numéros, les trois sous-décisions et vingt-sept décisions posées par une
 issue) : ouvertes 32 ; en place,
-à confirmer 87 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 11 (D105 à
+à confirmer 88 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 11 (D105 à
 D109, D113 et D114, le 02/12/2026 ; D93, D95, D101 et D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
