@@ -78,6 +78,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   Sur téléphone, un tableau lu en fiches, plus haut que l'écran, pouvait recevoir le focus alors
   qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.
 
+#### Enablers techniques
+
+- **Le balayage et le clavier dans un sixième job de la CI** (`e2e-balayage`, D95) : ils tournent en
+  parallèle du job `e2e` au lieu d'en allonger la durée ; la porte locale les joue toujours.
+
 ## v3.1 — décembre 2026 : prises Meross
 
 Demandée par le propriétaire le 30/11/2026 (jalon « Matériel », par le cloud Meross,
