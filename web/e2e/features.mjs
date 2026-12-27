@@ -401,6 +401,8 @@ try {
         await p.waitForSelector('#lock-notice', { timeout: 15000 }).catch(() => {});
         const n = await p.locator('#lock-notice p').innerText().catch(() => '');
         check(/^Verrouillé après 15 min sans activité/.test(n), `inactivité : message attendu, lu « ${n} »`);
+        const tab = await p.title();
+        check(tab === 'Historique énergie', `D100 : une fois verrouillé, l’onglet dit encore « ${tab} »`);
       }
       await other.reload();
       await other.waitForSelector('#pass', { timeout: 15000 });
@@ -593,10 +595,21 @@ try {
       check(/entre 0 et 2/.test(await page.locator('#market-card [role=status]').innerText()), '#798 : un prix en centimes n’est pas refusé');
       check((await page.inputValue('[data-market="weekHp"]')) === '23', '#798 : la saisie refusée est perdue');
       check((await page.locator('#market-result').count()) === 0, '#798 : un résultat est donné pour une saisie refusée');
+      // a price typed is kept when the page is redrawn before « Comparer » (the power list above)
+      await page.fill('[data-market="weekHp"]', '0,2222');
+      await page.selectOption('[data-set=simKva]', { index: 1 });
+      await page.waitForSelector('#market-form', { timeout: 15000 });
+      check((await page.inputValue('[data-market="weekHp"]')) === '0,2222', '#798 : le prix tapé est perdu quand on change la puissance');
+      await page.selectOption('[data-set=simKva]', { index: 0 });
+      await page.waitForSelector('#market-form', { timeout: 15000 });
       await type({ weekHp: '0,23' });
       await page.waitForSelector('#market-result', { timeout: 15000 });
       const dear = await page.locator('#market-result').innerText();
       check(/aurait coûté .*(moins|plus|autant)/.test(dear), `#798 : ${dear}`);
+      // the sentence agrees with the table: « moins » when the offer is above peak / off-peak in the list
+      const names = await page.locator('#market-card table tbody tr td:first-child, #market-card table tbody tr th').allInnerTexts();
+      const cheaper = names.indexOf('Fictive') < names.indexOf('Heures pleines / creuses');
+      check(names.includes('Fictive') && dear.includes(cheaper ? 'moins' : 'plus'), `#798 : « ${dear} » contredit le tableau (${names.join(', ')})`);
       check((await page.locator('#market-card table tbody tr').count()) === 4, '#798 : les quatre offres ne sont pas dans le tableau');
       const note = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('offre-marche')).map((k) => localStorage.getItem(k)));
       check(note.length === 1 && !/Fictive|0\.23/.test(note[0]), '#798 : l’offre n’est pas chiffrée sur l’appareil');
@@ -1166,8 +1179,12 @@ try {
 
   // #308: no card lost, each one at its new place; #309: every setting in ⚙ (one page each)
   progress('destinations des cartes');
+  const tabTitles = new Map(); // D100: one title of the browser tab per view
   for (const [key, wants] of Object.entries(DESTINATIONS)) {
     await go(page, key);
+    const tab = await page.title();
+    check(/^.+ · Historique énergie$/.test(tab) && !tabTitles.has(tab), `D100 : #${key} : onglet « ${tab} »${tabTitles.has(tab) ? `, comme #${tabTitles.get(tab)}` : ''}`);
+    tabTitles.set(tab, key);
     // #736 (D115): the Usages tab opens on « Mois », whose 8 days of the demo hold no shedding: its table over 12 months
     if (key === 'usages') {
       await page.click('[data-set=meter][data-value="12m"]');
@@ -1187,6 +1204,7 @@ try {
   await page.locator('#view a[data-room-link]').first().click();
   await page.waitForSelector('#view[data-page^="piece-"] #room-detail canvas', { timeout: 15000 }).catch(() => errors.push(`${BROWSER} page Pièce : détail mois par mois absent`));
   check(await page.evaluate(() => document.activeElement?.id === 'page-title'), 'page Pièce : le titre ne reçoit pas le focus');
+  check((await page.title()) === 'Une pièce · Historique énergie', `D100 : page Pièce : onglet « ${await page.title()} » (jamais le nom de la pièce)`);
   await page.goBack();
   await page.waitForSelector('#view[data-page=pieces]', { state: 'attached', timeout: 10000 }).catch(() => errors.push(`${BROWSER} retour du système : la liste des pièces ne revient pas`));
   await audit(page, 'pieces');

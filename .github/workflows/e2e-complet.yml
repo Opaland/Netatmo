@@ -33,6 +33,7 @@ jobs:
       - run: pip install --require-hashes -r ../requirements-lock.txt
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10 # #673, as in ci.yml
       - run: npm run build
       - run: python -m collector fixtures -o web/dist/demo-fixtures
         working-directory: .

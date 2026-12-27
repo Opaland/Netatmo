@@ -895,7 +895,8 @@ est déjà vérifié).
   vers 150 Ko, 128 Ko vers 1 Mo ; `padded_length` dans `collector/crypto.py`). La taille publiée ne
   suit donc plus l'activité du foyer jour après jour : un jour d'absence n'écrit pas un fichier plus
   petit. Le remplissage est dans le chiffré (invisible en clair) ; les fichiers d'avant se lisent
-  comme avant. Coût : environ 5 % de plus par collecte commitée.
+  comme avant. Coût : environ 5 % de plus par collecte commitée. Dans un fichier compressé avant d'être
+  chiffré (#988, version 2 de l'enveloppe), le remplissage est fait de zéros après le contenu compressé.
 - Exports CSV (application et `export-csv`) : une cellule texte (nom de pièce, de module) qui commence
   par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot est préfixée d'une apostrophe, pour qu'un
   tableur ne l'exécute pas comme une formule. Les colonnes numériques (températures négatives) sont

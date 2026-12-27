@@ -132,12 +132,17 @@ export function stoppedIn(from: string, to: string): { id: string; name: string;
 /** Ids shown of the rooms switched off on purpose: they stay in every comparison (#346). */
 export const stoppedShown = (): Set<string> => new Set(stoppedRooms().map((s) => ds!.roomMap?.get(s.room) ?? s.room));
 
+/** The name shown of a room, from its display id. */
+export function roomNameShown(): (id: string) => string {
+  const name = new Map(activeRooms().map((r) => [r.id, r.name]));
+  return (id) => name.get(id) ?? id;
+}
+
 /** The rooms of `reasons` out of `records`, their names and the sentence that says so (#570). */
 function leftOutOf(records: DayRecord[], reasons: Map<string, string | null>): { records: DayRecord[]; ids: Set<string>; names: string[]; phrase: string } {
   const ids = new Set(reasons.keys());
   if (!ids.size) return { records, ids, names: [], phrase: '' };
-  const name = new Map(activeRooms().map((r) => [r.id, r.name]));
-  const nameOf = (id: string) => name.get(id) ?? id;
+  const nameOf = roomNameShown();
   return {
     records: records.filter((r) => !ids.has(r.room)),
     ids,

@@ -44,6 +44,7 @@ jobs:
       # No secret in these steps: the dependencies install and build without it.
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10 # #673, as in ci.yml
       - run: npm run build
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
       - name: Données (branche choisie)

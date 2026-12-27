@@ -63,6 +63,12 @@ export function marketCost(splits: DaySplit[], o: MarketOffer): MarketCost {
   return { energy, subscription, days: splits.length, cheap: kwh > 0 ? cheap / kwh : 0 };
 }
 
+/** What the offer would have cost next to peak / off-peak, under one euro « autant ». */
+export function marketGap(offer: number, hphc: number): { word: 'moins' | 'plus' | 'autant'; eur: number } {
+  const gap = hphc - offer;
+  return { word: Math.abs(gap) < 1 ? 'autant' : gap > 0 ? 'moins' : 'plus', eur: Math.abs(gap) };
+}
+
 /** The fields of the form, as typed. An off-peak price left empty is the peak one (single price). */
 export interface MarketForm {
   name: string;
@@ -74,21 +80,23 @@ export interface MarketForm {
   monthly: string;
 }
 
-const num = (s: string) => (s.trim() ? Number(s.trim().replace(',', '.')) : NaN);
+/** Digits only: `Number` would read « 0x10 » as 16 and « 1e1 » as 10. */
+const num = (s: string) => (/^\d+([.,]\d+)?$/.test(s.trim()) ? Number(s.trim().replace(',', '.')) : NaN);
+const MIN_PRICE = 0.001;
 /** Over this, a price per kWh was typed in cents. */
 const MAX_PRICE = 2;
 const MAX_MONTHLY = 200;
 
 /** The offer, or what to correct. */
 export function parseMarketForm(f: MarketForm): MarketOffer | string {
-  const price = (v: number) => Number.isFinite(v) && v > 0 && v <= MAX_PRICE;
+  const price = (v: number) => Number.isFinite(v) && v >= MIN_PRICE && v <= MAX_PRICE;
   const pair = (hp: string, hc: string): [number, number] => [num(hp), hc.trim() ? num(hc) : num(hp)];
   const week = pair(f.weekHp, f.weekHc);
   const weekend = pair(f.weekendHp, f.weekendHc);
   const monthly = num(f.monthly);
   if (![...week, ...weekend].every(price)) return 'Prix du kWh attendu en euros TTC, entre 0 et 2 (par exemple 0,21).';
   if (!Number.isFinite(monthly) || monthly < 0 || monthly > MAX_MONTHLY) return 'Abonnement attendu en euros TTC par mois, entre 0 et 200.';
-  return { name: f.name.trim().slice(0, 40) || 'Offre saisie', week, weekend, holidays: f.holidays, monthly };
+  return { name: f.name.trim().slice(0, 40) || 'Offre saisie', week, weekend, holidays: f.holidays, monthly: Math.round(monthly * 100) / 100 };
 }
 
 /** The note kept on the device, read back: same limits as the form; null when it is not an offer. */

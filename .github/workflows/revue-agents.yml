@@ -98,12 +98,15 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - working-directory: web
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10 # #673, as in ci.yml
+        working-directory: web
+      - run: |
           npm run build
           npm run e2e
+        working-directory: web
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: captures-design
@@ -182,6 +185,7 @@ jobs:
     # the skipped `captures`, two jobs up, would skip this one too; a cancelled run opens nothing
     if: ${{ !cancelled() && needs.revue.result == 'success' && inputs.creer_issues }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write

@@ -10,6 +10,8 @@ import { fmt1 } from '../glossary';
 import { html } from '../trusted';
 import { costAvailable, costOf, esc, fmtEur, fmtKwh, lastDay, longDate, nf0, table, tableToggle } from '../ui';
 import { NO_CLIMATE_TEXT, type WeekSummary, spanText, weekSummary } from '../week';
+import { unmeasuredPhrase } from '../room-offline';
+import { roomNameShown, stoppedShown } from './offline-rooms';
 import { judgedOut } from './quality';
 import { heatingPrice } from './setpoint';
 
@@ -17,7 +19,10 @@ import { heatingPrice } from './setpoint';
 export function summaryOf(records: DayRecord[]): WeekSummary {
   const last = lastDay();
   const exclude = ds!.weather ? judgedOut(ds!.records, '0000-01-01', last) : new Set<string>();
-  return weekSummary(records, ds!.weather ?? null, exclude, last, (from, to) => (costAvailable() ? costOf(records, from, to) : null));
+  return weekSummary(records, ds!.weather ?? null, exclude, last, (from, to) => (costAvailable() ? costOf(records, from, to) : null), undefined, {
+    keep: stoppedShown(),
+    excludeWithout: (out) => judgedOut(ds!.records.filter((r) => !out.has(r.room)), '0000-01-01', last),
+  });
 }
 
 /** #799: the heating of the days to come for the records shown, or why there is none. */
@@ -54,7 +59,7 @@ export function aheadHtml(f: WeekForecast | NoForecast, price: number | null, ma
 
 const gap = (v: number) => `${v > 0 ? '+' : '−'}${fmtKwh(Math.abs(v))}`;
 
-export function weekHtml(w: WeekSummary, ahead = ''): string {
+export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => string = (id) => id): string {
   const span = spanText(w.from, w.to);
   const vs = `vs les mêmes jours de ${w.beforeTo.slice(0, 4)}, à climat égal`;
   const climate = w.climate !== null ? comparison(w.climate, vs) : `<span class="delta neutral">${esc(NO_CLIMATE_TEXT[w.noClimate!])}</span>`;
@@ -75,6 +80,7 @@ export function weekHtml(w: WeekSummary, ahead = ''): string {
     <summary><h2>Cette semaine</h2> <span class="fold-sub">${esc(span)}</span></summary>
     <p class="week-figures"><b class="num">${esc(fmtKwh(w.kwh))}</b>${w.eur !== null ? ` · ${esc(`≈ ${fmtEur(w.eur)}`)} au prix du contrat, hors abonnement` : ''}</p>
     <p class="week-climate">${climate}</p>
+    ${w.climate !== null && w.leftOut.size ? `<p class="hint muted" id="week-left-out">Comparaison ${esc(unmeasuredPhrase(w.leftOut, nameOf))}.</p>` : ''}
     ${unusual}
     <p class="hint muted">Les 7 derniers jours complets des données. « À climat égal » : le chauffage par degré-jour, comparé aux mêmes dates de l’an dernier. Un jour inhabituel s’écarte nettement de ce qu’annonçait la température dehors, la règle de l’alerte du lendemain et de l’Historique.</p>
     ${ahead}
@@ -84,7 +90,7 @@ export function weekHtml(w: WeekSummary, ahead = ''): string {
 /** Fills the zone of the Accueil. */
 export function fillWeek(zone: HTMLElement | null, records: DayRecord[]) {
   if (!zone?.isConnected) return;
-  zone.innerHTML = html(weekHtml(summaryOf(records), aheadHtml(forecastOf(records), costAvailable() ? heatingPrice() : null, readMade(ds!.forecastMade))));
+  zone.innerHTML = html(weekHtml(summaryOf(records), aheadHtml(forecastOf(records), costAvailable() ? heatingPrice() : null, readMade(ds!.forecastMade)), roomNameShown()));
 }
 
 const WEEKDAY = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];

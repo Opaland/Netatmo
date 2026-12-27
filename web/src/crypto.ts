@@ -155,7 +155,7 @@ export async function decryptEnvelope<T>(env: Envelope, key: CryptoKey): Promise
   } catch {
     throw new WrongPassphrase('Phrase de passe incorrecte');
   }
-  return JSON.parse(await unpackGzip(new Uint8Array(pt))) as T;
+  return (await unpackGzip(new Uint8Array(pt))) as T;
 }
 
 /**
@@ -163,13 +163,13 @@ export async function decryptEnvelope<T>(env: Envelope, key: CryptoKey): Promise
  * stream on 4 bytes, the stream, then the padding. The passphrase was right: any failure here is said
  * as what it is.
  */
-async function unpackGzip(pt: Uint8Array<ArrayBuffer>): Promise<string> {
+async function unpackGzip(pt: Uint8Array<ArrayBuffer>): Promise<unknown> {
   if (typeof DecompressionStream === 'undefined')
     throw new BadEnvelope('Ce navigateur est trop ancien pour lire ces données : mettez-le à jour (sur iPhone et iPad, iOS 16.4 ou plus).');
   try {
     const n = new DataView(pt.buffer, pt.byteOffset).getUint32(0);
     if (n > pt.length - 4) throw new RangeError('length');
-    return await new Response(new Blob([pt.subarray(4, 4 + n)]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    return JSON.parse(await new Response(new Blob([pt.subarray(4, 4 + n)]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
   } catch {
     throw new BadEnvelope('Fichier de données abîmé : son contenu compressé est illisible.');
   }

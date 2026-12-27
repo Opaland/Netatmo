@@ -1,11 +1,11 @@
 // #798 (D169): Outils → « Quelle offre ? », the card « Une offre de marché ». The owner copies the
 // prices of an offer (week, weekend and holidays); it is priced over the last twelve months, on the
-// same days as the regulated offers of the card above. Kept on this device, encrypted (local-store.ts).
+// same days as the regulated offers (the card above covers the whole period). Kept on this device, encrypted (local-store.ts).
 import '../simulators.css';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { alertHtml, countedNote, waiting } from '../components';
 import { loadNote, noteKey, writeSealed } from '../local-store';
-import { type MarketForm, type MarketOffer, marketCost, parseMarketForm, readMarketOffer } from '../market-offer';
+import { type MarketForm, type MarketOffer, marketCost, marketGap, parseMarketForm, readMarketOffer } from '../market-offer';
 import { html } from '../trusted';
 import { esc, fmtEur, nf0, table } from '../ui';
 import { comparison } from './offer-comparison';
@@ -15,7 +15,7 @@ const NOTE = 'offre-marche';
 const doc = datasetDoc((d) => loadNote<MarketOffer | null>(NOTE, d.source, d.key, readMarketOffer, null));
 // Set from `doc`, then by the form (until the dataset changes).
 let offer: MarketOffer | null | undefined;
-/** What was typed and refused: shown again, not lost. */
+/** What is typed and not saved yet: a redraw (the power list above, a refusal) shows it again. */
 let draft: MarketForm | null = null;
 let message: { ok: boolean; text: string } | null = null;
 let formOpen = false;
@@ -41,17 +41,17 @@ const asForm = (o: MarketOffer): MarketForm => ({
 const EMPTY: MarketForm = { name: '', weekHp: '', weekHc: '', weekendHp: '', weekendHc: '', holidays: true, monthly: '' };
 
 function result(o: MarketOffer): string {
-  const { yearDays, year, scope } = comparison();
-  const days = yearDays();
+  const { market, scope } = comparison();
+  const { year, days } = market();
   if (!days.length) return '<p class="hint muted">Aucun jour des 12 derniers mois ne peut être comparé aux tarifs réglementés.</p>';
   const mine = marketCost(days, o);
   const total = (c: { energy: number; subscription: number }) => c.energy + c.subscription;
-  const gap = total(year.hphc) - total(mine);
+  const gap = marketGap(total(mine), total(year.hphc));
   const span = days.length >= FULL_YEAR ? 'Sur les 12 derniers mois' : `Sur les ${days.length} jours comparables des 12 derniers mois`;
   const verdict =
-    Math.abs(gap) < 1
+    gap.word === 'autant'
       ? `elle aurait coûté autant que les heures pleines / creuses au tarif réglementé`
-      : `elle aurait coûté <strong>${fmtEur(Math.abs(gap))} de ${gap > 0 ? 'moins' : 'plus'}</strong> que les heures pleines / creuses au tarif réglementé`;
+      : `elle aurait coûté <strong>${fmtEur(gap.eur)} de ${gap.word}</strong> que les heures pleines / creuses au tarif réglementé`;
   const rows: [string, number][] = [
     [o.name, total(mine)],
     ['Heures pleines / creuses', total(year.hphc)],
@@ -64,7 +64,9 @@ function result(o: MarketOffer): string {
     ${countedNote(
       `${scope === 'logement' ? 'tout le logement' : 'les radiateurs et le chauffe-eau seulement'}, ${days.length} jours, vos habitudes telles quelles. ${nf0.format(mine.cheap * 100)} % de votre consommation tombe ${
         o.holidays ? 'un week-end ou un jour férié' : 'un week-end'
-      }. Les prix saisis sont appliqués à toute la période ; les tarifs réglementés, ceux en vigueur chaque jour. Heures creuses supposées aux mêmes heures que les vôtres.`,
+      }. Les prix saisis sont appliqués à toute la période ; les tarifs réglementés, ceux en vigueur chaque jour. Tarifs réglementés à la puissance de votre contrat, sur ces 12 mois seulement : la carte du dessus couvre toute la période. Heures creuses supposées aux mêmes heures que les vôtres${
+        scope === 'logement' ? ', et vos autres usages répartis sur la journée (8 h sur 24 en heures creuses)' : ''
+      }.`,
     )}`;
 }
 
@@ -84,7 +86,7 @@ export function mountMarketOffer(el: HTMLElement | null) {
   el.innerHTML = html(`<section class="card" id="market-card" aria-labelledby="market-title">
     <div class="card-head"><h2 id="market-title">Une offre de marché</h2>${scopeTag('appareil')}</div>
     ${offer ? result(offer) : '<p class="hint">Certaines offres vendent le kWh moins cher le week-end, et plus cher en semaine. Recopiez leurs prix : l’appli les applique à vos 12 derniers mois.</p>'}
-    <details class="table-details" id="market-form"${formOpen || draft ? ' open' : ''}><summary>${offer ? 'Modifier les prix' : 'Saisir les prix d’une offre'}</summary>
+    <details class="table-details" id="market-form"${formOpen ? ' open' : ''}><summary>${offer ? 'Modifier les prix' : 'Saisir les prix d’une offre'}</summary>
       <p class="hint">Sur la fiche tarifaire du fournisseur, en euros TTC, pour la puissance de votre contrat. Sans heures creuses dans l’offre, laissez leurs champs vides.</p>
       <div class="sim-form">
         ${field('name', 'Nom de l’offre', 'ex. Week-end', true)}
@@ -103,6 +105,7 @@ export function mountMarketOffer(el: HTMLElement | null) {
     </details>
     ${message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : ''}
   </section>`);
+  message = null; // said once: not again at the next visit
   const redraw = (focus: string) => {
     if (!el.isConnected) return;
     mountMarketOffer(el);
@@ -118,9 +121,9 @@ export function mountMarketOffer(el: HTMLElement | null) {
   el.querySelector('#market-form')?.addEventListener('toggle', (e) => {
     formOpen = (e.currentTarget as HTMLDetailsElement).open;
   });
-  el.querySelector('#market-save')?.addEventListener('click', () => {
+  const readForm = (): MarketForm => {
     const v = (k: keyof MarketForm) => el.querySelector<HTMLInputElement>(`[data-market="${k}"]`)!;
-    const form: MarketForm = {
+    return {
       name: v('name').value,
       weekHp: v('weekHp').value,
       weekHc: v('weekHc').value,
@@ -129,9 +132,14 @@ export function mountMarketOffer(el: HTMLElement | null) {
       holidays: v('holidays').checked,
       monthly: v('monthly').value,
     };
+  };
+  for (const i of el.querySelectorAll('[data-market]')) i.addEventListener('input', () => (draft = readForm()));
+  el.querySelector('#market-save')?.addEventListener('click', () => {
+    const form = readForm();
     const o = parseMarketForm(form);
     if (typeof o === 'string') {
       draft = form;
+      formOpen = true;
       message = { ok: false, text: o };
       return redraw('#market-save');
     }

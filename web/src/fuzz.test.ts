@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COLD_DAYS, COLD_MAX_ROOMS, parseColdConfig, parseColdDraft } from './cold';
 import { parseAuditReport } from './audit-report';
 import auditFixture from './__fixtures__/audit-report.json';
-import { ARGON2_MAX, ARGON2_MIN, BadEnvelope, checkEnvelope, checkKeyInfo } from './crypto';
+import { ARGON2_MAX, ARGON2_MIN, BadEnvelope, checkEnvelope, checkKeyInfo, decryptEnvelope } from './crypto';
 import { textCell, untextCell } from './csv';
 import { parseEvInput } from './ev';
 import { parseHaLinks } from './ha';
@@ -917,6 +917,28 @@ describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
         checkEnvelope(env as never);
       } catch (e) {
         assert(e instanceof BadEnvelope, `exception ${(e as Error).name}`);
+      }
+    });
+  });
+
+  it('#988 : contenu compressé abîmé : une valeur ou BadEnvelope, jamais une autre exception', async () => {
+    const key = await crypto.subtle.importKey('raw', new Uint8Array(32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+    const zip = async (s: string) => new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    const texts = ['{"a":1}', '{"a":', '', 'null', '\u0000'];
+    await fuzzAsync('decryptEnvelope v2', 200, async (r) => {
+      const stream = await zip(pick(r, texts));
+      if (r() < 0.4) stream[Math.floor(r() * stream.length)] ^= 1 + Math.floor(r() * 255);
+      const pt = new Uint8Array(4 + stream.length + Math.floor(r() * 20));
+      new DataView(pt.buffer).setUint32(0, r() < 0.6 ? stream.length : Math.floor(r() * 2 ** 32));
+      pt.set(stream, 4);
+      const plain = r() < 0.1 ? pt.slice(0, Math.floor(r() * 6)) : pt;
+      const iv = new Uint8Array(12);
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain));
+      try {
+        await decryptEnvelope({ v: 2, kdf: 'PBKDF2-SHA256', iter: 600_000, salt: b64(new Uint8Array(16)), iv: b64(iv), ct: b64(ct) }, key);
+      } catch (e) {
+        assert(e instanceof BadEnvelope, `exception ${(e as Error).name} : ${(e as Error).message}`);
       }
     });
   });
