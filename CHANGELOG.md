@@ -55,11 +55,6 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
-- **« Et une offre de marché ? »** (#798, D169), dans « Quelle offre coûte le moins ? » : recopiez
-  l'abonnement et le prix du kWh d'une offre, avec ses heures creuses et son prix de week-end s'il y en
-  a, et l'application dit ce qu'elle aurait coûté sur vos douze derniers mois. Le contrat est compté au
-  tarif d'aujourd'hui, pas à ceux d'hier. L'offre reste sur l'appareil, chiffrée. Non compté : jours
-  « Sobriété », jour de semaine au choix, prix indexés, remises de bienvenue.
 - **Une ligne ne commence plus par « ? », « : » ou « % »** (#692, D99) : les espaces de la typographie
   française ne se coupent plus, dans tous les textes de l'application et en un seul endroit
   (`web/src/typography.ts`). À 360 px, 25 lignes étaient mal coupées sur 46 pages, 67 à texte 200 % ;
@@ -183,7 +178,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
-- **L'eau chaude et le chauffage se distinguent en noir et blanc** (#904, D170) : les deux couleurs avaient
+- **L'eau chaude et le chauffage se distinguent en noir et blanc** (#904, D171) : les deux couleurs avaient
   la même clarté. L'eau chaude passe à un bleu d'encre (bleu pâle en thème sombre) ; un test tient
   l'écart dans chaque thème.
 - **Finitions d'« Air et confort » et de « Historique »** (#926) : une carte qui n'a pas pu se charger a son

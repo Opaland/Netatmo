@@ -594,64 +594,6 @@ try {
       await ready(page);
       check((await page.locator('#grid-seen').count()) === 1, '#912 : l’alerte du nouveau tarif ne revient pas une fois le choix effacé (le contrôle a laissé une trace)');
     }
-    // #798: an offer of the market typed by hand. The same prices as the contract cost the same energy; a
-    // price in cents is refused in the words of its field; what is being typed outlives a redraw of the
-    // page; the offer is read again, encrypted, after a real reload; removed, nothing of it stays
-    {
-      await go(page, 'outils-offres');
-      await page.waitForSelector('#market-card', { timeout: 15000 });
-      const plain = (s) => s.replace(/\s+/g, ' ');
-      const how = plain(await page.locator('#market-card details').textContent());
-      const prices = [...how.matchAll(/(\d,\d+) € en heures (?:pleines|creuses)/g)].map((m) => m[1]);
-      check(prices.length === 2, `#798 : les prix du contrat ne sont pas dits (« ${how.slice(0, 300)} »)`);
-      check(/la ligne 12 kVA/.test(plain(await page.locator('#market-card').innerText())), '#798 : la puissance du contrat n’est pas dite à côté de l’abonnement');
-      await page.fill('#mo-month', '15,65');
-      await page.fill('#mo-hp', '18,5');
-      await page.click('#mo-go');
-      const refused = await page.evaluate(() => ({ msg: document.querySelector('#mo-msg').innerText, on: document.activeElement?.id, bad: document.querySelector('#mo-hp').getAttribute('aria-invalid'), result: !!document.querySelector('#market-result') }));
-      check(!refused.result && /tapez 0,185/.test(refused.msg) && refused.on === 'mo-hp' && refused.bad === 'true', `#798 : un prix en centimes (${JSON.stringify(refused)})`);
-      // the list just above redraws the whole page
-      await page.locator('[data-set=simKva]').selectOption('9');
-      await ready(page);
-      check((await page.inputValue('#mo-month')) === '15,65' && (await page.inputValue('#mo-hp')) === '18,5', '#798 : la saisie en cours est effacée par un redessin de la page');
-      await page.locator('[data-set=simKva]').selectOption('');
-      await ready(page);
-      await page.fill('#mo-name', 'Week-end <b>');
-      await page.fill('#mo-hp', prices[0]);
-      await page.fill('#mo-hc', prices[1]);
-      await page.click('#mo-go');
-      await page.waitForSelector('#market-result', { timeout: 15000 });
-      const read = () =>
-        page.evaluate(() => ({
-          text: document.querySelector('#market-result').innerText.replace(/\s+/g, ' '),
-          focus: document.activeElement?.id,
-          energy: [...document.querySelectorAll('#market-result tbody tr:first-child td')].map((td) => td.textContent),
-        }));
-      const same = await read();
-      check(same.energy.length === 2 && same.energy[0] === same.energy[1], `#798 : aux prix du contrat, l'énergie diffère (${same.energy.join(' / ')})`);
-      check(same.focus === 'market-result' && same.text.includes('Week-end <b>'), `#798 : focus « ${same.focus} », nom « ${same.text.slice(0, 80)} »`);
-      check(!(await page.locator('#market-stale').isVisible()), '#798 : un résultat neuf est dit périmé');
-      await page.fill('#mo-weHp', '0.10');
-      check(await page.locator('#market-stale').isVisible(), '#798 : le résultat ne dit pas qu’il date d’avant la modification');
-      await page.click('#mo-go');
-      await page.waitForFunction(() => /au prix du week-end/.test(document.querySelector('#market-result')?.innerText ?? ''), null, { timeout: 15000 });
-      const less = await read();
-      check(/de moins/.test(less.text), `#798 : un week-end moins cher ne coûte pas moins (${less.text.slice(0, 160)})`);
-      const kept = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.includes('market-offer')).map(([, v]) => v));
-      await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.includes('market-offer')), null, { timeout: 15000 }).catch(() => {});
-      const sealed = await kept();
-      check(sealed.length === 1 && Object.keys(JSON.parse(sealed[0])).sort().join() === 'ct,iv', `#798 : l’offre n’est pas gardée chiffrée (${sealed.join().slice(0, 80)})`);
-      await page.reload();
-      await page.click('#demo');
-      await page.waitForSelector('header.top', { timeout: 60000 });
-      await ready(page);
-      await go(page, 'outils-offres');
-      await page.waitForSelector('#market-result', { timeout: 15000 });
-      check((await page.inputValue('#mo-weHp')) === '0,1' && (await read()).text === less.text, '#798 : l’offre saisie n’est plus là après un rechargement');
-      await page.click('#mo-del');
-      await page.waitForFunction(() => !Object.keys(localStorage).some((k) => k.includes('market-offer')), null, { timeout: 15000 }).catch(() => {});
-      check(!(await kept()).length && !(await page.locator('#market-result').count()), '#798 : l’offre retirée laisse une trace');
-    }
     // #942, #903: on paper. A sticky header or first column keeps no screen grey on the white
     // sheet, and the keys of a legend, which are backgrounds, are printed with their colour
     {
