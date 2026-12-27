@@ -21,7 +21,7 @@ détail (et la PR qui l'a posée).
 **Les décisions posées par une issue.** L'audit design, UX et accessibilité du 02/12/2026 n'a pas de
 revue : ses décisions, D110 à D117, sont posées dans des issues. Celles que le propriétaire a tranchées
 ont ici une ligne, dont la colonne « Posée par » commence par le lien vers l'issue : D113 (#730), D114
-(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), D127 (#751), D128 (#725), D132 (#738), D133 (#727), D115 (#736), D134 (#753), D135 (#735), D136 (#737), D137 (#733), D138 (#754), D139 (#893), D140 (#906), D141 (#887), D149 (#879), mises en place par leur PR et à confirmer. Les autres (D110, D112, D116) restent dans leurs issues tant qu'elles
+(#731) et D117 (#754) ; de même D118 (#747), D119 et D120 (#725), D121 et D122 (#720), D123 et D124 (#771), D126 (#726), D111 (#724), D127 (#751), D128 (#725), D132 (#738), D133 (#727), D115 (#736), D134 (#753), D135 (#735), D136 (#737), D137 (#733), D138 (#754), D139 (#893), D140 (#906), D141 (#887), D149 (#879), D148 (#879), mises en place par leur PR et à confirmer. Les autres (D110, D112, D116) restent dans leurs issues tant qu'elles
 ne sont pas tranchées.
 
 **Ce que veut dire l'état** (dernière colonne), lu dans les revues et les issues, jamais supposé :
@@ -43,6 +43,8 @@ tous écrits par une session de Claude Code, par Dependabot ou par la collecte).
 26/12/2026, mais sans texte écrit : la réponse est relayée par une session (voir sa ligne). L'autre décision relayée
 par écrit est celle de l'origine dédiée, le 09/11/2026 : elle fixe la **destination** de D39, pas D39
 elle-même (voir sa ligne).
+**D95** est tranchée aussi, le 26/12/2026 (un sixième job pour le balayage et le clavier) : réponse donnée
+en session et consignée ici, sans commentaire du propriétaire à lier dans le dépôt.
 
 **Comment répondre.** Une ligne par numéro suffit : « D2 : garder », « D29 : sous-pages », « D64 : 0,5 ».
 Les décisions sont **regroupées par sujet** pour se trancher ensemble ; le § 8 donne l'ordre des numéros.
@@ -196,6 +198,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D140 | Où dire **ce qui appelle une action** sur l'Accueil ? | dispersé : la pièce hors ligne dans la phrase du verdict, le jeton à renouveler et le froid prolongé en alertes, le nouveau tarif en bloc d'information de près de 200 px | garder les alertes empilées ; une section « À faire », liste de lignes touchables, la plus urgente d'abord (froid prolongé, radiateur hors ligne, jeton, nouveau tarif), l'alerte complète du tarif sur l'écran des offres | [#906](https://github.com/Opaland/Netatmo/issues/906) | en place, à confirmer |
 | D141 | **Deux pages s'appelaient « Chauffe-eau »** : une seule fiche, ou deux titres et un lien ? | `#chauffe-eau` (part en heures creuses, heures de chauffe, contacteur ; ni coût ni période) et la fiche de la pièce (coût, période) sous le même titre ; la ligne de Pièces, qui affiche un coût, menait à la première | une seule fiche (refonte de deux écrans et de leurs contrôles) ; deux titres et un lien dans chaque sens : « Heures du chauffe-eau » pour la première, la ligne de Pièces vers la fiche comme les autres lignes, « Pour aller plus loin » de l'une vers l'autre | [#887](https://github.com/Opaland/Netatmo/issues/887) · audit design et UX du 26/12/2026 | en place, à confirmer (choix fait par délégation du propriétaire, le 26/12/2026 : deux titres et un lien, petit et réversible) |
 | D149 | Les **captures de référence** restent-elles dans git ? | 202 fichiers, 52 Mo dans l'arbre ; 170 des 246 Mo des 50 derniers commits (étude du 26/12, § 3) ; aucun contrôle ne les compare ; la CI les publie déjà en artefact | les garder (diff visuel dans la PR) ; n'en garder que trois pour la documentation ; ne plus les versionner : artefacts de la CI gardés 30 jours, dossier ignoré par git, un test refuse une capture commitée | [#879](https://github.com/Opaland/Netatmo/issues/879) · étude [`virage-conseiller.md`](../etudes/virage-conseiller.md) § 3, pas 2 | en place, à confirmer (choix fait par délégation du propriétaire, le 27/12/2026 : ne plus les versionner ; réversible, l'historique les garde) |
+| D148 | Quel **seuil pour « comme d'habitude »** : celui du titre de l'Accueil (un euro d'écart) ou celui du verdict (±10 %) ? | deux règles : le titre de l'Accueil écrivait « 1 € de moins que d'habitude » dès un euro d'écart ; la vue Proche disait « vous consommez comme d'habitude » du même mois, à −5 % | garder les deux ; ±5 % partout (étude du 26/12, § 7 n° 6) ; le seuil du verdict, ±10 %, partout : le titre dit « Comme d'habitude » dans ce seuil, la phrase dessous garde les deux montants et le %, et la vue Proche n'ajoute plus « cela fait environ 1 € de moins » | [#879](https://github.com/Opaland/Netatmo/issues/879) · étude « faut-il un virage ? » du 26/12/2026 | en place, à confirmer (choix fait par délégation du propriétaire, le 26/12/2026 : le seuil existant, un seul, plutôt qu'un troisième) |
 
 ## 5. Installation, copie locale, pont et IA
 
@@ -222,7 +225,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D91 | Le **premier écran a pris 0,24 kB** en v2.8 (128,65 kB, 46 %) | rien de retiré | l'accepter comme référence ; charger `reloadApp` à la demande ; écrire « le total de la version » dans les cadrages (fait depuis le cadrage v2.9) | [v2.8](revues/v2.8.md) · PR #646 | en place, à confirmer |
 | D92 | L'outil de mutation du collecteur compte-t-il un **code de sortie négatif** (signal) comme « tué » ? | « tué (signal) », dans le score | garder ; le compter « erreur » (un signal peut venir de la machine) ; le relancer une fois. Débloque #634 n° 3 | [v2.8](revues/v2.8.md) · PR #643 (persona 70) | en place, à confirmer |
 | D94 | La **forme du découpage** d'`audit.py` et de `charts.ts` | le catalogue sorti (#661), rien d'autre | 1) `audit.py`, étape 2 : oui (proposé) / non ; 2) la classe `Audit` : ne pas la découper (proposé) / par familles / mixins ; 3) `charts.ts` : déplacements purs (proposé) / formes à la demande / rien ([étude](../etudes/decoupage-audit-charts.md)) | [v2.9](revues/v2.9.md) · PR #661 | en place, à confirmer |
-| D95 | **Rééquilibrer les jobs e2e** de la CI, et leurs bornes | rien déplacé ; installations bornées à 10 min | garder ; le balayage et le clavier dans un sixième job (≈ 7 min de moins sur `e2e`, non exigé tant que le propriétaire ne l'ajoute pas) ; borne à 20 min. **Effet du cache de #672 mesuré** (revue v3.0 § 6.1) : 16 installations de WebKit relues du cache, 20 à 44 s (avant : jusqu'à 8 min 31 s, trois coupées par la borne) ; aucun run de `ci.yml` rouge depuis ; reste la durée du job `e2e` (11 min 31 s à 14 min 58 s) | [v2.9](revues/v2.9.md) · PR #663 (#673 n° 2 et 3) | en place, à confirmer |
+| D95 | **Rééquilibrer les jobs e2e** de la CI, et leurs bornes | rien déplacé ; installations bornées à 10 min | garder ; le balayage et le clavier dans un sixième job (≈ 7 min de moins sur `e2e`, non exigé tant que le propriétaire ne l'ajoute pas) ; borne à 20 min. **Effet du cache de #672 mesuré** (revue v3.0 § 6.1) : 16 installations de WebKit relues du cache, 20 à 44 s (avant : jusqu'à 8 min 31 s, trois coupées par la borne) ; aucun run de `ci.yml` rouge depuis ; reste la durée du job `e2e` (11 min 31 s à 14 min 58 s) | [v2.9](revues/v2.9.md) · PR #663 (#673 n° 2 et 3) | tranchée le 26/12/2026 : sixième job (`e2e-balayage`) |
 | D96 | Sur **macOS**, les captures ne vont jamais dans les références | toujours `screenshots-poste/` (#659) | garder (le cas sûr) ; revenir à l'avant | [v2.9](revues/v2.9.md) · PR #659 | en place, à confirmer |
 
 ## 7. Rangement des jalons
@@ -255,13 +258,13 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 :
 |---|---|
 | 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93, D106 |
 | 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
-| 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120, D124, D111, D128 |
+| 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120, D124, D111, D128, D148 |
 | 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123, D126, D127, D132, D115, D135, D136, D137, D138, D139, D140, D141 |
 | 5. Installation, pont, IA | D38, D40, D41, D51, D121, D133, D134 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96, D149 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (138 lignes : les 109 numéros, les trois sous-décisions et vingt-six décisions posées par une
+**Bilan au relevé** (139 lignes : les 109 numéros, les trois sous-décisions et vingt-sept décisions posées par une
 issue) : ouvertes 32 ; en place,
-à confirmer 88 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 10 (D105 à
-D109, D113 et D114, le 02/12/2026 ; D93, D101 et D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
+à confirmer 88 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 11 (D105 à
+D109, D113 et D114, le 02/12/2026 ; D93, D95, D101 et D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.

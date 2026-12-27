@@ -11,6 +11,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **Une PR repoussée n'occupe plus la CI avec ses anciens commits** : `ci.yml` annule les exécutions
+  des commits remplacés d'une même PR (`concurrency`), jamais celles de `main` ; un test tient la règle
+  (`tests/test_ci_concurrence.py`). La file du 27/12 comptait seize exécutions, dont plusieurs périmées.
 - **La prévision d'Open-Meteo est gardée chaque nuit** (#799), dans l'appel que la collecte faisait déjà
   (aucun appel de plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit : elle nourrit
   « Les jours qui viennent » de l'application.
@@ -68,6 +71,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Le même mois ne reçoit plus deux verdicts** (#879, D148). À −5 %, l'Accueil titrait « 1 € de moins
+  que d'habitude » et la vue Proche « vous consommez comme d'habitude ». Un seul seuil, celui du verdict
+  (±10 %) : dans ce seuil le titre dit « Comme d'habitude », la phrase dessous garde les deux montants et
+  le pourcentage, et la vue Proche n'ajoute plus « cela fait environ 1 € de moins ».
 - **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
 - **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
 - **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.
@@ -85,6 +92,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Au clavier, un long tableau ne reste plus caché sous la barre d'onglets** (#914, WCAG 2.4.11).
   Sur téléphone, un tableau lu en fiches, plus haut que l'écran, pouvait recevoir le focus alors
   qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.
+
+#### Enablers techniques
+
+- **Le balayage et le clavier dans un sixième job de la CI** (`e2e-balayage`, D95) : ils tournent en
+  parallèle du job `e2e` au lieu d'en allonger la durée ; la porte locale les joue toujours.
 
 ## v3.1 — décembre 2026 : prises Meross
 
