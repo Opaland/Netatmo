@@ -3297,6 +3297,12 @@ input[type='range'] {
 .flow .row {
   grid-template-columns: minmax(0, 1fr) auto;
 }
+/* the column of names is narrow, not the text large: a word goes whole to the next line (FALC, § 5.7) */
+@container (min-width: 12em) {
+  .flow .row .t {
+    hyphens: manual;
+  }
+}
 .flow .row > span:is(:first-child, .v):empty {
   display: none;
 }
