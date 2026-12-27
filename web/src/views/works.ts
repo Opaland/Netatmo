@@ -31,6 +31,8 @@ import {
   worksMonthly,
 } from '../works';
 import { GEAR } from '../icons';
+import { completedText } from '../room-offline';
+import { completedYear } from './offline-rooms';
 
 const NOTE = 'works';
 let works: HomeWorks | null = null;
@@ -150,13 +152,14 @@ function card(): string {
   const last = lastDay();
   const from12 = addDays(minusYears(last), 1);
   const shown = shownSurfaces();
-  const perRoom = perRoomM2(lastRecords, shown, from12, last);
+  const done = completedYear(lastRecords, from12, last);
+  const perRoom = perRoomM2(done.records, shown, from12, last);
   const surf = surfaceOf(shown, rooms.map((r) => r.id));
   // #460: the stove's wood counted with the electricity (one split: verdictWood); its rooms say
   // « chauffée au bois », never 0 kWh/m²
   const wood = verdictWood(state.cat, state.rooms);
   const stove = new Set(stoveRooms().map((id) => ds!.roomMap?.get(id) ?? id));
-  const home = homePerM2(lastRecords, shown, rooms.map((r) => r.id), [...stove], wood, from12, last);
+  const home = homePerM2(done.records, shown, rooms.map((r) => r.id), [...stove], wood, from12, last);
   // #488: the monthly chart counts the wood as the before / after does (worksMonthly), and says so
   const monthlyTitle = `Chauffage${worksMonthly(lastRecords, wood).wood ? ' électricité + bois' : ''} par mois`;
   const perRoomRows = rooms.filter((r) => perRoom.has(r.id) || (stove.has(r.id) && shown[r.id] > 0));
@@ -213,7 +216,7 @@ function card(): string {
         .join('')}</div>
       ${
         home && perRoomRows.length
-          ? `<p id="works-home-m2">12 derniers mois : <strong>${num1(home.perM2)} kWh/m²</strong> de chauffage${home.wood ? ' électricité + bois' : ''} sur les pièces renseignées.</p>
+          ? `<p id="works-home-m2">12 derniers mois : <strong>${num1(home.perM2)} kWh/m²</strong> de chauffage${home.wood ? ' électricité + bois' : ''} sur les pièces renseignées${done.days ? ` (${esc(completedText(done.days))})` : ''}.</p>
         ${table(
           ['Pièce', 'Surface', 'Chauffage 12 mois', 'Par m²'],
           perRoomRows.map((r) => {

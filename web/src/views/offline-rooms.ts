@@ -11,6 +11,8 @@ import {
   type OfflineRun,
   type StoppedRoom,
   applyStopped,
+  type CompletedDays,
+  completedDays,
   displayEstimate,
   displayRuns,
   estimateOffline,
@@ -85,6 +87,9 @@ export function offlineInfo(): OfflineInfo {
   memo.set(d, { key, info });
   return info;
 }
+
+/** The records shown with the lost days of [from, to] completed, for a total set against a grid. */
+export const completedYear = (records: DayRecord[], from: string, to: string): CompletedDays => completedDays(records, offlineInfo().lost, from, to, ds!.roomMap);
 
 /** The run of a room shown that touches [from, to], or null. */
 export const offlineRun = (room: string, from: string, to: string) => runIn(offlineInfo().runs, room, from, to);

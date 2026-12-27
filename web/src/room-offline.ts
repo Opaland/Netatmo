@@ -414,6 +414,40 @@ export function withLostDays(records: DayRecord[], lost: LostDays, from: string,
   return out;
 }
 
+/** Share of estimated kWh above which a total « of the year » grades nothing. */
+export const MAX_ESTIMATED = 1 / 3;
+
+export interface CompletedDays {
+  /** The records, each lost day of a room read in the period added at the mean of its nearest readings. */
+  records: DayRecord[];
+  /** Days of [from, to] on which at least one room is estimated. */
+  days: number;
+  /** Too much is estimated to grade the total. */
+  tooMany: boolean;
+}
+
+/**
+ * [from, to] whole, for a figure that is a TOTAL set against a grid (kWh/m² a year): six winter weeks lost
+ * would give the home a better letter. A room not read at all in the period is not invented.
+ * `roomMap`: raw room → room shown (grouped bedrooms).
+ */
+export function completedDays(records: DayRecord[], lost: LostDays, from: string, to: string, roomMap?: Map<string, string>): CompletedDays {
+  const inside = (r: { day: string }) => r.day >= from && r.day <= to;
+  const read = new Set(rawRecords(records).filter(inside).map((r) => r.room));
+  const added = withLostDays(records, new Map([...lost].filter(([room]) => read.has(room))), from, to).slice(records.length);
+  if (!added.length) return { records, days: 0, tooMany: false };
+  const kwh = (rs: DayRecord[]) => rs.reduce((s, r) => s + r.kwh, 0);
+  const estimated = kwh(added);
+  return {
+    records: [...records, ...added.map((r) => ({ ...r, room: roomMap?.get(r.room) ?? r.room }))],
+    days: new Set(added.map((r) => r.day)).size,
+    tooMany: estimated > MAX_ESTIMATED * (estimated + kwh(records.filter((r) => r.room !== WOOD_ROOM && inside(r)))),
+  };
+}
+
+/** « 45 jours sans relevé, estimés d’après les jours voisins », or ''. */
+export const completedText = (days: number) => (days ? `${days} jour${days > 1 ? 's' : ''} sans relevé, estimé${days > 1 ? 's' : ''} d’après les jours voisins` : '');
+
 /** « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or '' (one sentence for every verdict). */
 export const lostText = (days: number) => (days ? `${days} jour${days > 1 ? 's' : ''} sans relevé\u00a0: l’attendu ne compte que les jours relevés` : '');
 
