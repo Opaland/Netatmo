@@ -6,7 +6,7 @@
 // - S-6.6: the research export is anonymised (no name, no real date) and carries its licence.
 // Run after `npm run build`: node e2e/features.mjs   (E2E_BROWSER=webkit|chromium, port E2E_PORT)
 import { readFileSync } from 'node:fs';
-import { axeAudit, axeKept, startPreview } from './lib.mjs';
+import { axeAudit, axeKept, settled, startPreview, turn } from './lib.mjs';
 import { argon2Folder } from './argon2-data.mjs';
 import { displayOptions, measureHeight } from './hauteurs-limites.mjs';
 import { chromium, devices, webkit } from 'playwright';
@@ -980,11 +980,11 @@ try {
             // #990: the system turns dark (at sunset) in the middle of the typing
             if (k === 3 && flip) await p.emulateMedia({ colorScheme: flip });
             await p.keyboard.press(d);
-            await p.waitForTimeout(60);
+            await turn(p); // typed slowly: what a digit starts has run before the next one
           }
           await p.keyboard.press('Tab');
           await p.keyboard.press('Tab');
-          await p.waitForTimeout(150);
+          await settled(p);
         };
         // WebKit on Linux takes no digit in a date field (its value stayed the one of the demo, CI of
         // 27/12): typing is measured in Chromium only, and Safari's own field is not covered
@@ -1015,15 +1015,20 @@ try {
           check(closed.includes('2023-11-15') && !closed.includes('-12-05'), `#1011 : fermée en pleine frappe, l'appli garde ${closed.match(/"from":"[^"]+"/g)}`);
           await p.keyboard.press('Tab');
           await p.keyboard.press('Tab');
-          await p.waitForTimeout(150);
+          await settled(p);
           await half();
           await p.keyboard.press('Tab');
           await p.keyboard.press('Tab');
-          await p.waitForTimeout(150);
+          await settled(p);
           check((await p.evaluate(() => document.activeElement?.dataset.contract)) === '1', '#990 : Tab après une date incomplète perd le focus');
           await half();
-          await p.click('#contract-add', { delay: 90 });
-          await p.waitForTimeout(200);
+          // held while what the press starts runs: a redraw then would take the button away
+          const add = await p.locator('#contract-add').boundingBox();
+          await p.mouse.move(add.x + 20, add.y + add.height / 2);
+          await p.mouse.down();
+          await turn(p);
+          await p.mouse.up();
+          await settled(p);
           check((await dates()).length === 3 && (await dates()).includes('2023-11-15'), `#990 : le clic après une date incomplète est perdu (${await dates()})`);
           await p.click('[data-contract-del="2"]');
           await typeDate(0, '01012024');
@@ -1039,7 +1044,7 @@ try {
           for (const d of '025') await p.keyboard.press(d);
           await p.keyboard.press('Tab');
           await p.keyboard.press('Tab');
-          await p.waitForTimeout(150);
+          await settled(p);
           check((await dates()).join() === '2023-11-15,2025-01-01', `#1011 : retour après une mise de côté, les périodes deviennent ${await dates()}`);
           await typeDate(1, '01012024');
           check(moved.row === '1' && /période 2/.test(moved.said), `#981 : le focus ne suit pas la période déplacée (${JSON.stringify(moved)})`);
@@ -1049,7 +1054,7 @@ try {
           await p.click('[data-contract="1"][data-field="from"]', { position: { x: 14, y: 22 } });
           for (const d of '01012023') await p.keyboard.press(d);
           for (let i = 0; i < 3; i++) await p.keyboard.press('Shift+Tab'); // year, day, month, then out
-          await p.waitForTimeout(150);
+          await settled(p);
           const behind = await p.evaluate(() => [document.activeElement?.dataset.contract, document.activeElement?.dataset.contractDel]);
           check(behind.includes('0') && !behind.includes('1'), `#981 : Maj+Tab laisse le focus sur l'autre période (${behind})`);
           await p.click('[data-contract="0"][data-field="from"]', { position: { x: 14, y: 22 } });
@@ -1057,9 +1062,9 @@ try {
           const button = await p.locator('#contract-add').boundingBox();
           await p.mouse.move(button.x + 20, button.y + button.height / 2);
           await p.mouse.down();
-          await p.waitForTimeout(90);
+          await turn(p);
           await p.mouse.up();
-          await p.waitForTimeout(200);
+          await settled(p);
           check((await dates()).length === 3, '#981 : le premier clic après une date tapée est perdu');
           await p.click('[data-contract-del="2"]');
           await typeDate(1, '01012024');

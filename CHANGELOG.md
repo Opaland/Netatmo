@@ -447,6 +447,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Enablers techniques
 
+- **Deux parcours n'attendent plus un temps fixe** (#871) : « fonctions » et « Ma journée » attendent que
+  l'application ait fait ce qu'un geste déclenche, puis que l'écran soit prêt ; un test refuse le retour d'un
+  `waitForTimeout` dans ces deux fichiers. D'autres parcours en gardent encore.
 - **Outils de l'application à jour** (remplace #874) : Playwright 1.66 (WebKit 27.2), Vite 8.4,
   TypeScript 7.1, Vitest 5.1.2, axe 4.14.1, et le correctif de `cross-spawn` (outil de développement,
   faille propre à Windows). `hash-wasm` et `libsodium-wrappers`, qui voient la phrase de passe et
