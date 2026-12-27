@@ -258,6 +258,9 @@ describe('« Pourquoi ce mois » : la cause dite est la bonne', () => {
     const stopped = [{ room: 'chambre', from: '2025-02-01' }] as StoppedRoom[];
     const rs = records().map((r) => (r.room === 'chambre' && ((r.day >= '2025-02-01' && r.day < '2025-10-01') || r.day >= '2026-02-27') ? { ...r, kwh: 0 } : r));
     expect(withoutIdleStops(rs, stopped)).toHaveLength(rs.length);
+    // heated again four days later, the whole winter: two mild days at its end are no stop
+    const soon = records().map((r) => (r.room === 'chambre' && ((r.day >= '2025-10-01' && r.day < '2025-10-05') || r.day >= '2026-02-27') ? { ...r, kwh: 0 } : r));
+    expect(withoutIdleStops(soon, [{ room: 'chambre', from: '2025-10-01' }] as StoppedRoom[])).toHaveLength(soon.length);
     // the day declared was only approximate: heated ten days more, then never
     const late = records().map((r) => (r.room === 'chambre' && r.day > '2025-10-11' ? { ...r, kwh: 0 } : r));
     expect(withoutIdleStops(late, [{ room: 'chambre', from: '2025-10-01' }] as StoppedRoom[]).filter((r) => r.room === 'chambre').at(-1)!.day).toBe('2025-10-11');
