@@ -143,6 +143,7 @@ try {
   // the payment changed on the way: what is already paid is typed, and counted as such
   await type(page, '#plan-paid', '1000');
   const kept = await text(page, '#plan-card');
+  if (settle) check(new RegExp(`qui suivent couvrent ${1000 + 150 * Number(settle[2] ?? 1)}\\s€`).test(kept.replace(/(\d)\s(\d{3})/g, '$1$2')), `déjà versé : 1 000 € et les mensualités qui restent attendus (« ${kept} »)`);
   check(/Ce qui est déjà versé et les mensualités de 150\s€ qui suivent couvrent/.test(kept), `déjà versé : non compté (« ${kept} »)`);
   await type(page, '#plan-paid', '');
   check((await text(page, '#plan-result')) === said, 'déjà versé effacé : le résultat ne revient pas');
@@ -153,6 +154,9 @@ try {
   // a payment above the bill: a refund
   await goto(page, 'parametres-objectifs');
   await type(page, '#plan-monthly', '250');
+  // the months gone stay at 150 €: said in the field, and emptied for a plan that never changed
+  check((await page.locator('#plan-paid').inputValue()) !== '', 'mensualité changée en route : rien de retenu dans « Déjà versé »');
+  await type(page, '#plan-paid', '');
   check(/≈\s\d[\d ]* € remboursés en mars/.test(await text(page, '#plan-result')), `250 € par mois : un remboursement attendu (« ${await text(page, '#plan-result')} »)`);
   // another month: another period
   await page.locator('#plan-month').selectOption('7');

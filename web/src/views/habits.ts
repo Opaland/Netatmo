@@ -254,13 +254,14 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
   const heatPrice = avgPrice();
   const earlier = new Set(edits.earlier ?? []);
   let totalWater = 0;
+  let waterRead = 0;
   let totalSaved = 0;
   const rows = shown.map((p, i) => {
     const s = summarizeAbsence(p, heat, water, expect);
     const heatPct = s.heatExpected ? Math.round((s.heat / s.heatExpected) * 100) : null;
-    const cut = s.water < WATER_CUT * s.days;
-    if (!cut) totalWater += s.water;
-    const water_ = !water.size ? '' : cut ? ' · chauffe-eau coupé' : ` · chauffe-eau resté en marche : ${fmtKwh(s.water)}${waterPrice !== null ? `, <strong>${euros(s.water * waterPrice)}</strong>` : ''}`;
+    if (s.waterCut === false) totalWater += s.water;
+    if (s.waterCut !== null) waterRead++;
+    const water_ = s.waterCut === null ? '' : s.waterCut ? ' · chauffe-eau coupé' : ` · chauffe-eau resté en marche : ${fmtKwh(s.water)}${waterPrice !== null ? `, <strong>${euros(s.water * waterPrice)}</strong>` : ''}`;
     // S-13.7: hours of the absence mode, the detection delay, the heating saved
     const run = p.confirmed && !p.manual ? runOf(p) : null;
     const moved = !!run && earlier.has(p.from);
@@ -300,7 +301,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
         ? `<p>${list.length} période${list.length > 1 ? 's' : ''} (points sur le calendrier).${totalSaved >= 1 ? ` Chauffage économisé pendant ces absences : <strong>${fmtEur(totalSaved)}</strong> environ.` : ''}${
             totalWater > 0
               ? ` Le chauffe-eau est resté en marche : <strong>${fmtKwh(totalWater)}${waterPrice !== null ? `, ${euros(totalWater * waterPrice)}` : ''}</strong> sur les absences listées. Coupé au départ, il n’aurait coûté que la remise en chauffe du ballon au retour.`
-              : water.size
+              : waterRead
                 ? ' Le chauffe-eau était coupé pendant les absences listées.'
                 : ''
           }</p>

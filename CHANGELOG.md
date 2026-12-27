@@ -233,7 +233,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **La mensualité conseillée était fausse en cours de période.** L'appli disait « 194 € tomberait juste » alors
   que huit mensualités à 180 € étaient déjà parties : il aurait manqué de l'argent à la régularisation. Elle dit
   maintenant combien verser pour solder cette période sur les mensualités qui restent, et combien pour la
-  suivante. Si la mensualité a changé en route, « Déjà versé » se saisit dans Objectifs et alertes.
+  suivante. Changer la mensualité en route ne recompte plus les mois passés au nouveau montant : le
+  « Déjà versé » est retenu, affiché, et se corrige dans Objectifs et alertes.
 - **Régularisation : d'où elle vient.** Une phrase compare la facture prévue à la période précédente : hausse, ou
   mensualités trop basses.
 - **Le chauffe-eau d'une absence n'est plus « presque gratuit ».** Il était comparé à un « talon » tiré de jours où
@@ -241,7 +242,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Vérifier une facture : le solde saisi à la place du total.** Un montant sous la moitié du calcul fait poser la
   question, au lieu d'une explication par le prix ; « un relevé décalé d'un jour ou deux » ne justifie plus
   un écart d'un mois.
-- **Une température demandée plus basse de 3 °C** n'accuse plus à tort la signature : la tolérance suit les
+- **Une température demandée plus basse de 2 °C** n'accuse plus à tort la signature : la tolérance suit les
   degrés demandés, et la signature n'est mise en cause que si elle est vraiment peu fiable.
 - **Page d'une pièce** : « −15 % » précise qu'il s'agit d'euros quand les kWh sont écrits juste à côté.
 - **Démonstration** : l'exemple d'analyse IA ne contredit plus « Expliquer un mois » ; un test l'en empêche.

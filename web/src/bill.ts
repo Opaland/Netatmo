@@ -229,11 +229,23 @@ export function paidOver(plan: BillPlan, period?: BillPeriod): number {
 }
 
 /** The payment that would settle THIS period from now on, and how many are left; null when none is, or when nothing is to settle. */
-export function settleMonthly(p: { total: number; period: BillPeriod }, plan: BillPlan, last: string): { monthly: number; left: number } | null {
+export function settleMonthly(p: { total: number; period: BillPeriod }, plan: BillPlan, last: string): { monthly: number; left: number; over: number } | null {
   const left = paymentsLeft(plan, p.period, last);
   const paid = paidOver(plan, p.period);
   if (!left || Math.abs(p.total - paid) <= tolerance(p.total)) return null;
-  return { monthly: Math.max(0, Math.ceil((p.total - paid) / left + plan.monthly - 1e-9)), left };
+  const monthly = (p.total - paid) / left + plan.monthly;
+  // paid more than the whole bill already: even without another payment, `over` comes back
+  return { monthly: Math.max(0, Math.ceil(monthly - 1e-9)), left, over: Math.max(0, -monthly * left) };
+}
+
+/**
+ * The payment changes on `day`: what the old plan had paid by then stays paid at the old amount (the
+ * new one never rewrites the months gone), else following the advice of settleMonthly would undo it.
+ */
+export function changedMonthly(old: BillPlan, monthly: number, day: string): BillPlan {
+  const period = billingPeriod(old.month, day);
+  const eur = Math.max(0, paidOver(old, period) - paymentsLeft(old, period, day) * old.monthly);
+  return { ...old, monthly, paid: { eur: Math.round(eur * 100) / 100, on: day } };
 }
 
 /** Why there is something to pay: the bill against the one of the twelve months before. Empty when it says nothing. */
@@ -241,7 +253,10 @@ export function whyDue(r: Regularisation, total: number, before: number | null):
   if (r.settled || r.due <= 0 || !before) return '';
   const pct = (100 * (total - before)) / before;
   const was = `la période précédente (${eur(before)} d’après l’appli)`;
-  if (pct >= 3) return `La facture prévue monte de ${nf0.format(pct)} % face à ${was}, et les mensualités n’ont pas suivi.`;
+  if (pct >= 3) {
+    const low = before - r.paid > tolerance(before);
+    return `La facture prévue monte de ${nf0.format(pct)} % face à ${was}${low ? '. Les mensualités étaient déjà trop basses sans cette hausse' : ', et les mensualités n’ont pas suivi'}.`;
+  }
   return `La facture prévue ${pct <= -3 ? `baisse de ${nf0.format(-pct)} %` : 'est au même niveau'} face à ${was} : ce reste à payer vient de mensualités trop basses, pas d’une hausse.`;
 }
 

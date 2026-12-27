@@ -54,6 +54,13 @@ export function periodDays(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
 }
 
+/**
+ * The balance (« solde à payer ») typed in place of the whole bill: under half of what the app
+ * counts, unless the kWh of the invoice are that low too (other dates: the lines below say it).
+ */
+export const looksLikeBalance = (inv: Pick<Invoice, 'amount' | 'kwh'>, r: { appTotal: number; appKwh: number }): boolean =>
+  inv.amount < r.appTotal / 2 && (inv.kwh === null || inv.kwh >= r.appKwh / 2);
+
 export interface InvoiceData {
   linky: Map<string, number>; // day -> kWh, whole home
   heat: Map<string, number>; // day -> kWh, radiators (Intuis)
@@ -198,6 +205,9 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
   }
   if (inv.kwh !== null) {
     const diff = inv.kwh - base.appKwh;
+    // two days read late: as much as the days at the two ends of the period, more than its mean in winter
+    const edge = [-2, -1, 0, 1, 2].flatMap((i) => [d.linky.get(addDays(inv.from, i)), d.linky.get(addDays(inv.to, i))]).filter((v) => v !== undefined);
+    const twoDays = 2 * Math.max(base.appKwh / days, ...edge);
     const e = diff * avgPrice;
     explained += e;
     if (Math.abs(diff) >= 1) {
@@ -211,7 +221,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
               `La facture compte ${kwh(diff)} de moins que les radiateurs et le chauffe-eau (−${eur(e)}) : relevé estimé ou dates de relevé décalées.`
           : inv.estimated
           ? `Relevé estimé : la facture compte ${kwh(diff)} ${diff > 0 ? 'de plus' : 'de moins'} que le compteur Linky (${diff > 0 ? '+' : '−'}${eur(e)}). Ils seront régularisés sur la prochaine facture relevée.`
-          : `La facture compte ${kwh(diff)} ${diff > 0 ? 'de plus' : 'de moins'} que le compteur Linky (${diff > 0 ? '+' : '−'}${eur(e)}) : ${Math.abs(diff) <= (2.5 * base.appKwh) / days ? "dates de relevé décalées d'un jour ou deux" : 'bien plus qu’une date de relevé décalée, vérifiez la période recopiée'}, ou index estimé non signalé.`,
+          : `La facture compte ${kwh(diff)} ${diff > 0 ? 'de plus' : 'de moins'} que le compteur Linky (${diff > 0 ? '+' : '−'}${eur(e)}) : ${Math.abs(diff) <= twoDays ? "dates de relevé décalées d'un jour ou deux" : 'bien plus qu’une date de relevé décalée, vérifiez la période recopiée'}, ou index estimé non signalé.`,
       });
     } else {
       lines.push({ kind: 'kwh', eur: 0, text: `Mêmes kWh que le compteur Linky (${kwh(inv.kwh)}).` });

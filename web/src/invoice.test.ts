@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from './aggregate';
 import { type TrveRow, compareOffers, daySplits, energyCostTrve } from './analysis';
-import { type Invoice, periodDays, reconcile, tolerance, validInvoice } from './invoice';
+import { type Invoice, periodDays, looksLikeBalance, reconcile, tolerance, validInvoice } from './invoice';
 
 const row: TrveRow = { from: '2025-02-01', to: null, kva: 9, fixedYear: 365, hc: 0.2, hp: 0.25 };
 const priceAt = (d: string) => (d >= row.from ? row : null);
@@ -163,5 +163,15 @@ describe('reconcile', () => {
   it('tolerates 3 % of the invoice, 2 € at least', () => {
     expect(tolerance(10)).toBe(2);
     expect(tolerance(300)).toBeCloseTo(9);
+  });
+});
+
+describe('un solde saisi à la place du total', () => {
+  const r = { appTotal: 2000, appKwh: 9000 };
+  it('se reconnaît au montant, sauf si les kWh de la facture sont aussi bas', () => {
+    expect(looksLikeBalance({ amount: 150, kwh: null }, r)).toBe(true);
+    expect(looksLikeBalance({ amount: 150, kwh: 9100 }, r)).toBe(true);
+    expect(looksLikeBalance({ amount: 900, kwh: 4000 }, r)).toBe(false);
+    expect(looksLikeBalance({ amount: 1500, kwh: null }, r)).toBe(false);
   });
 });
