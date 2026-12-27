@@ -209,6 +209,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **« L'entrée d'air » n'est plus un lien vers la pièce Entrée** dans l'analyse de l'IA (#855).
 - **Simulateur de chauffe-eau : un jour relevé à 0 kWh compte dans l'année** (#502, D28). Écarté, il était
   remplacé par un jour moyen : un mois d'absence gonflait de 9 % l'année et l'économie de chaque piste.
+- **Un jour sans relevé d'une prise n'est plus jamais estimé** (V1), Shelly comme Meross : « Autres usages
+  en détail » ne compte que les jours mesurés et la ligne dit « N jours sur M, incomplet ». Jusqu'ici, une
+  prise Shelly comptait sa moyenne les jours manquants : ses kWh baissent quand des jours manquent, et le
+  reste passe en « Veille » ou « Non attribué ».
 - **« Mes gestes » : une hausse de tarif ne passe plus pour un effet du geste.** Le chauffe-eau se
   mesurait en euros au prix de chaque jour : un geste noté fin janvier aurait paru coûteux dès la
   hausse du 1er février. Les jours d'avant et d'après sont maintenant comptés au prix du jour du
