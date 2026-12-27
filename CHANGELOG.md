@@ -11,6 +11,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **L'IA sait qu'un radiateur a été arrêté exprès** (#1030, D182) : la pièce sous pseudonyme et la date partent
+  avec l'analyse du mois, le bilan et les questions « coût », « froid » et « pièce » ; jamais le motif. Le bilan
+  d'exemple de la démonstration dit les jours écartés et cette cause, comme les vrais (#1032).
+- **Un bilan écrit avant la règle des jours perdus le dit** (#1031), quand sa période a de tels jours : « son
+  évolution peut différer de celle du Rapport, qui fait foi ». Aucun texte n'est réécrit, donc aucun appel payant.
 - **Jours perdus : l'application et le collecteur écartent la même chose, et un test le tient** (#1027, #1024).
   La règle est écrite deux fois ; un commentaire disait « jumelle ». Quinze mille archives tirées au hasard,
   comparées des deux côtés, ont montré quatre écarts, tous autour d'une pièce **arrêtée exprès** : ajoutée

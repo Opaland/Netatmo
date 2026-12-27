@@ -144,6 +144,19 @@ def not_compared(store: Store, first: str, last: str) -> tuple[set[str], frozens
     return left, frozenset({x for pair in pairs if gone & set(pair) for x in pair} | (gone & set(sides[1])))
 
 
+STOPPED_FACT = "radiateurs_arretes_volontairement"
+
+
+def stopped_facts(store: Store, first: str, last: str) -> dict:
+    """#1030: the radiators switched off on purpose between the start of the period a year before and `last`:
+    their fall is real (#346) and its cause is known, so the facts say it. The pseudonym and the day only:
+    neither the reason (« pièce inoccupée ») nor the free text of the home leaves for the AI."""
+    alias, _modules = pseudonyms(store)
+    since = _minus_year(first)
+    rows = sorted((d, alias[r]) for r, d in _stopped(store).items() if r in alias and since < d <= last)
+    return {STOPPED_FACT: [{"piece": room, "depuis": f"le {_long(d)}"} for d, room in rows]} if rows else {}
+
+
 def days_between(first: str, last: str) -> list[str]:
     a, b = date.fromisoformat(first), date.fromisoformat(last)
     return [(a + timedelta(days=i)).isoformat() for i in range((b - a).days + 1)]
@@ -168,6 +181,8 @@ chiffre ; tu peux arrondir un chiffre fourni à l'entier.
 dit si le logement a vraiment consommé plus ou moins. Les pièces de « pieces_hors_comparaison » \
 n'ont pas été mesurées sur les deux périodes : ne les compare pas. « jours_hors_comparaison » : jours \
 sans relevé, retirés des deux périodes ; dis-le en une phrase.
+- « radiateurs_arretes_volontairement » : radiateurs que le foyer a arrêtés exprès, avec la date. Leur \
+baisse vient de là, pas d'un effort ni d'une panne : dis-le.
 - Les pistes sont celles de « pistes » (trois au plus), dans l'ordre de leur rang ; reprends \
 pour chacune ses kWh, et ses euros quand ils sont donnés, et dis que c'est une estimation par la règle indiquée dans \
 « hypothese », pas une mesure. N'en propose pas d'autre.
@@ -337,6 +352,7 @@ def review_facts(store: Store, key: str) -> dict | None:
             cmp["pieces_hors_comparaison"] = sorted(room_alias[r] for r in left_out if r in room_alias)
         if gone:
             cmp["jours_hors_comparaison"] = gone
+        cmp.update(stopped_facts(store, first, last))
         facts["comparaison"] = cmp
 
     # the rooms, the most consuming first, with their mean setpoint over the period

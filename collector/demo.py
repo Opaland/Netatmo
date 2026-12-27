@@ -1431,7 +1431,7 @@ def review_notes(store: Store, today: date) -> list[str]:
     example, not Claude's). Returns the periods written. The fixture « bilan-redige »."""
     from .claude import ENTRIES
     from .insights import alias_names, restore_names
-    from .review import HEADINGS, latest_periods, review_facts
+    from .review import HEADINGS, STOPPED_FACT, latest_periods, review_facts
 
     def fr(v: float) -> str:
         return f"{abs(v):g}".replace(".", ",")
@@ -1458,6 +1458,12 @@ def review_notes(store: Store, today: date) -> list[str]:
                 f"par degré-jour ({fr(cmp['chauffage_kwh_par_dju'])} kWh contre "
                 f"{fr(cmp['chauffage_kwh_par_dju_periode_precedente'])})."
             )
+        # what the prompt asks of the real texts (#1032, #1030)
+        if gone := cmp.get("jours_hors_comparaison"):
+            s = "s" if gone > 1 else ""
+            lines.append(f"{gone} jour{s} sans relevé {'sont' if s else 'est'} retiré{s} des deux périodes.")
+        for r in cmp.get(STOPPED_FACT, []):
+            lines.append(f"{r['piece']} : radiateur arrêté exprès depuis {r['depuis']}, sa baisse vient de là.")
         first = facts["pieces"][0]
         lines += [
             "",

@@ -437,7 +437,7 @@ si un contrat est partagé, °C, degrés-jours, pourcentages), au plus cinq jour
 et la puissance maximale Linky, des compteurs de confort de la station (CO₂, humidité, heures sous
 19 °C), le total du mois et les jours mesurés de chaque prise connectée, et la couverture des
 données ; et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) : écart du chauffage, degrés-jours, pièces les plus écartées, heures de fenêtre
-ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par saison de chauffe et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
+ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par saison de chauffe et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Avec ces comparaisons part la date d'arrêt d'un radiateur arrêté volontairement, jamais le motif (#1030). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
 « prise 1 ») : leurs vrais noms sont remis dans le texte localement, avant
 l'enregistrement chiffré. Pour l'électroménager, les jours de fonctionnement, les kWh et le coût du
 lave-linge et du sèche-linge et la tendance du réfrigérateur, chaque appareil sous son pseudonyme et son
