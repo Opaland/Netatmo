@@ -31,9 +31,8 @@ import {
   worksMonthly,
 } from '../works';
 import { GEAR } from '../icons';
-import { holeDays } from '../checks';
-import { completedText, holeText } from '../room-offline';
-import { completedYear } from './offline-rooms';
+import { completedText, holeDays, holeText } from '../room-offline';
+import { completedYear, offlineInfo } from './offline-rooms';
 
 const NOTE = 'works';
 let works: HomeWorks | null = null;
@@ -132,7 +131,7 @@ function compare() {
   // makes « après » look better insulated than it is
   const { heat, wood } = worksHeat(lastRecords, verdictWood(state.cat, state.rooms));
   // a room silent a few weeks made « après » (or « avant ») heat less than it did
-  const holes = [...holeDays(lastRecords.filter((r) => r.cat === 'heating'), lastDay())].filter((d) => heat.delete(d));
+  const holes = [...holeDays(lastRecords.filter((r) => r.cat === 'heating'), offlineInfo().lost, m.day)].filter((d) => heat.delete(d));
   const r = beforeAfter(heat, ds!.weather, m.day, firstDay(), lastDay(), m2);
   const from = r.before?.from ?? m.day;
   const to = r.after?.to ?? m.day;

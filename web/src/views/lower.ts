@@ -16,8 +16,8 @@ import { switchField } from '../components';
 import { esc, firstDay, lastDay, longDate, pct, stationMapping, table } from '../ui';
 import { fmt1 } from '../glossary';
 import { HEATING_DAY_BELOW, MIN_SIDE_DAYS } from '../works';
-import { holeDays } from '../checks';
-import { holeText } from '../room-offline';
+import { holeDays, holeText } from '../room-offline';
+import { offlineInfo } from './offline-rooms';
 import {
   LOWER_KINDS,
   type LowerDay,
@@ -113,13 +113,16 @@ function roomModule(p: LowerPrefs): string | null {
   return null;
 }
 
+/** The change compared: the one picked, else the last. */
+const compared = (p: LowerPrefs): LowerMarker | null => p.markers.find((k) => k.day === chosen) ?? p.markers[p.markers.length - 1] ?? null;
+
 function data(p: LowerPrefs): { days: LowerDay[]; cut: number | null; nights: boolean; roomMod: string | null; radiator: string | null; probe: string | null; holes: string[] } {
   const set = new Set(p.rooms);
   const heat = new Map<string, number>();
   const mine = rawRecords(ds!.records).filter((r) => r.cat === 'heating' && set.has(r.room));
   for (const r of mine) heat.set(r.day, (heat.get(r.day) ?? 0) + r.kwh);
   // a room silent between two readings: the level did not heat less that day
-  const holes = [...holeDays(mine, lastDay())].filter((d) => heat.delete(d));
+  const holes = [...holeDays(mine, offlineInfo().lost, compared(p)?.day ?? null)].filter((d) => heat.delete(d));
   const perRoom = p.rooms.map((id) => {
     const m = new Map<string, (number | null)[]>();
     for (const [day, d30] of half?.get(id) ?? []) {
@@ -176,7 +179,7 @@ function card(): string {
     return `<section class="card" id="lower-card">${top}${setup}<p class="hint muted">La comparaison à froid égal a besoin de la température extérieure (prochaine collecte).</p></section>`;
   const x = data(p);
   const probe = !!x.probe;
-  const m = p.markers.find((k) => k.day === chosen) ?? p.markers[p.markers.length - 1] ?? null;
+  const m = compared(p);
   const ba = m ? lowerBeforeAfter(x.days, x.cut, m.day, firstDay(), lastDay()) : null;
   const seasons = lowerSeasons(x.days, x.cut).filter((s) => s.side.days || s.side.nights);
   const cut = ba ? x.holes.filter((d) => d >= ba.before.from && d <= ba.after.to).length : x.holes.length;

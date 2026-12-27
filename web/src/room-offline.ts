@@ -414,6 +414,20 @@ export function withLostDays(records: DayRecord[], lost: LostDays, from: string,
   return out;
 }
 
+/**
+ * The days a before / after per degree day leaves out: one of the rooms counted is lost, the home seems to
+ * heat less. A room still read on or after `mark` (the date compared) is out of reach whenever it is
+ * silent, today included; one whose last reading is before `mark` was taken away: only its holes count, the
+ * radiator replaced by the works is what is compared. `lost`: lostRoomDays, which a declared stop empties.
+ */
+export function holeDays(records: DayRecord[], lost: LostDays, mark: string | null): Set<string> {
+  const last = new Map<string, string>();
+  for (const r of rawRecords(records)) if (r.day > (last.get(r.room) ?? '')) last.set(r.room, r.day);
+  const out = new Set<string>();
+  for (const [room, end] of last) for (const d of lost.get(room) ?? []) if (d < end || (mark !== null && end >= mark)) out.add(d);
+  return out;
+}
+
 /** « 45 jours écartés : une pièce y manquait de relevé », or ''. */
 export const holeText = (days: number) => (days ? `${days} jour${days > 1 ? 's' : ''} écarté${days > 1 ? 's' : ''} : le relevé d’une pièce y manque` : '');
 

@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from './aggregate';
 import type { Weather } from './analysis';
 import type { DayRecord } from './aggregate';
-import { holeDays } from './checks';
-import { holeText } from './room-offline';
+import { holeDays, holeText, lostRoomDays } from './room-offline';
 import { MIN_SIDE_DAYS, NO_WORKS, beforeAfter, heatPerDay, perRoomM2, surfaceOf, validWorks, worksHeat, worksMonthly } from './works';
 
 describe('validWorks', () => {
@@ -160,7 +159,7 @@ describe('avant / après : une pièce sans relevé n’est pas une économie', (
     [...weather].flatMap(([day, w]) => [['salon', 1], ['chambre', 0.5]].map(([room, k]) => ({ day, room: room as string, cat: 'heating' as const, kwh: (18 - w[2]) * (k as number) }))).filter((r) => keep(r.room, r.day));
   const change = (records: DayRecord[], rule = true) => {
     const { heat } = worksHeat(records, null);
-    if (rule) for (const d of holeDays(records, LAST)) heat.delete(d);
+    if (rule) for (const d of holeDays(records, lostRoomDays(records, LAST), MARK)) heat.delete(d);
     return beforeAfter(heat, weather, MARK, '2025-01-01', LAST, null).change!;
   };
 
@@ -168,16 +167,27 @@ describe('avant / après : une pièce sans relevé n’est pas une économie', (
     const records = home((room, day) => room !== 'chambre' || day < '2026-02-01' || day > '2026-03-31');
     expect(change(records, false)).toBeLessThan(-5); // the fault: an economy the works did not make
     expect(change(records)).toBeCloseTo(0, 6);
-    expect(holeDays(records, LAST).size).toBe(59);
+    expect(holeDays(records, lostRoomDays(records, LAST), MARK).size).toBe(59);
   });
 
   it('la chambre muette avant les travaux : aucune hausse', () => {
     expect(change(home((room, day) => room !== 'chambre' || day < '2025-02-01' || day > '2025-03-31'))).toBeCloseTo(0, 6);
   });
 
+  it('la chambre muette depuis deux mois et toujours en panne : aucune évolution', () => {
+    const records = home((room, day) => room !== 'chambre' || day < '2026-11-01');
+    expect(change(records, false)).toBeLessThan(-5);
+    expect(change(records)).toBeCloseTo(0, 6);
+  });
+
+  it('la même, déclarée arrêtée : sa baisse est réelle, rien n’est écarté', () => {
+    const records = home((room, day) => room !== 'chambre' || day < '2026-11-01');
+    expect(holeDays(records, lostRoomDays(records, LAST, [{ room: 'chambre', from: '2026-11-01' }]), MARK).size).toBe(0);
+  });
+
   it('un radiateur retiré pour de bon par les travaux reste une vraie baisse', () => {
     const records = home((room, day) => room !== 'chambre' || day < MARK);
-    expect(holeDays(records, LAST).size).toBe(0);
+    expect(holeDays(records, lostRoomDays(records, LAST), MARK).size).toBe(0);
     expect(change(records)).toBeCloseTo(-100 / 3, 6);
   });
 
