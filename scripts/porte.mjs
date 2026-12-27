@@ -2,7 +2,7 @@
 // #361: the local gate. One command runs the checks of the CI, in its order, and stops at the
 // first red step, naming it:
 //
-//   node scripts/porte.mjs            everything ci.yml runs (collector, web, e2e), except WebKit
+//   node scripts/porte.mjs            everything ci.yml runs (collector, web, e2e, e2e-balayage), except WebKit
 //   node scripts/porte.mjs --rapide   lint and tests only (Python, TypeScript, Vitest), before a commit
 //   cd web && npm run porte           the same, from web/
 //
@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** Jobs of ci.yml the gate runs, in this order (e2e-webkit needs WebKit: CI only). */
-export const JOBS = ['collector', 'web', 'e2e'];
+export const JOBS = ['collector', 'web', 'e2e', 'e2e-balayage'];
 const INSTALL = /^(pip install|npm ci|npm install|npx playwright install)\b/;
 /** Steps of the quick gate: lint, types and unit tests, nothing that builds. */
 const QUICK = /^(ruff |pytest|npm test|npx tsc)/;
