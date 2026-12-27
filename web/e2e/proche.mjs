@@ -7,16 +7,14 @@
 //   with its confirmation; « Revoir la présentation » in ⚙ (demo: nothing is written);
 // - axe light and dark, 360 px with the system text at 200 % without horizontal scroll.
 // Run after `npm run build`: node e2e/proche.mjs   (port E2E_PORT, default 4184)
-import { spawn } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
+import { startPreview } from './lib.mjs';
 import { relay, unservedRequests } from './relais.mjs';
 
-const PORT = Number(process.env.E2E_PORT ?? 4184);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-const base = `http://localhost:${PORT}/`;
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4184));
 const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
 const t0 = Date.now();
@@ -306,7 +304,7 @@ try {
   }
   await browser.close();
 } finally {
-  server.kill();
+  stop();
 }
 errors.push(...unservedRequests());
 if (errors.length) {

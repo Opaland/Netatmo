@@ -148,7 +148,7 @@ export function renderStandby(zone: HTMLElement, r: Range) {
   zone.innerHTML = html(`<section class="card" id="standby-card" aria-labelledby="standby-title">
     <div class="card-head"><h2 id="standby-title">Veille</h2></div>
     <p class="meter-big"><span class="big num">${nf0.format(s.watts)} W</span> <span class="muted">en permanence</span></p>
-    <p id="curve-talon">Soit ≈ <strong>${nf0.format(y.kwh)} kWh par an</strong>${y.eur !== null ? ` et ≈ <strong>${fmtEur(y.eur)} par an</strong> au prix actuel` : ''}.
+    <p id="curve-talon">Sur une année au même niveau : ≈ <strong>${nf0.format(y.kwh)} kWh par an</strong>${y.eur !== null ? ` et ≈ <strong>${fmtEur(y.eur)} par an</strong> au prix actuel` : ''}.
     C'est ce que le logement consomme quand tout dort : box, réfrigérateur, ventilation, appareils en ${term('veille')}.</p>
     ${driftNote(drift(v))}
     <p>Chaque 10 W de veille en moins économise ≈ ${nf0.format(ten.kwh)} kWh${ten.eur !== null ? ` (${fmtEur(ten.eur)})` : ''} par an.</p>

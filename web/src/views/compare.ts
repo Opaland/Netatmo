@@ -28,10 +28,11 @@ import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
 import { WITH_SUBSCRIPTION } from '../synthese';
 import { INCOMPLETE, bucketMarks, countIn, incompleteText, monthKeys, shortDate, uncertainText, yoyCaveat, yoyWindow } from '../periods';
-import { measuredOnBoth } from './offline-rooms';
+import { comparedYears } from './offline-rooms';
 import { incompleteParts } from '../room-offline';
 import {
   avgPrice,
+  contracts,
   costAvailable,
   costOf,
   esc,
@@ -53,6 +54,8 @@ import { html } from '../trusted';
 import { alertHtml, legend, tile } from '../components';
 import { countedHtml } from './counted';
 import { comparison } from './offer-comparison';
+import { noOffersText } from '../ev';
+import { periodAt } from '../offers';
 import { lazyCard } from '../lazy';
 import { tenant, tenantNote } from '../tenant';
 import { verdictWood, woodOver } from './wood-state';
@@ -148,7 +151,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
   const shownSeasons = pickedSeasons.length ? pickedSeasons : [curSeason];
   const period =
     mode === 'season'
-      ? `hivers ${seasonLabel(Math.min(...shownSeasons))} à ${seasonLabel(Math.max(...shownSeasons))} (sept. – août${Math.max(...shownSeasons) === curSeason ? `, au ${dayShort(last)}` : ''})`
+      ? `${shownSeasons.length > 1 ? `hivers ${seasonLabel(Math.min(...shownSeasons))} à ` : 'hiver '}${seasonLabel(Math.max(...shownSeasons))} (sept. – août${Math.max(...shownSeasons) === curSeason ? `, au ${dayShort(last)}` : ''})`
       : mode === 'monthly'
         ? `${lastYear - 1} et ${yearLine(lastYear, last)}`
         : yearsLine(Math.min(...(selected.length ? selected : [lastYear])), last);
@@ -319,13 +322,15 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
       const isCurrent = y === lastYear;
       // #570: a room without any reading on one side (the water heater all of 2024) is left out of
       // the change and named, never a rise or a fall of the whole
-      const both = win ? measuredOnBoth(records, win.from, win.to, win.prevFrom, win.prevTo) : null;
+      const both = win ? comparedYears(records, win.from, win.to) : null;
       const d = win && both ? pctChange(total(both.records, win.from, win.to), total(both.records, win.prevFrom, win.prevTo)) : null;
       // « à date » is said once under the table; what is left weakens the change of this year
-      const parts = yoyCaveat(win, both?.names.length ? uncertainDays(both.records, ds!.estimated, first, last) : uncertain, { cuts: cutDays() }).split(' · ').filter((c) => c && c !== 'à date');
+      const doubt = both?.names.length ? uncertainDays(both.records, ds!.estimated, first, last) : uncertain;
+      const parts = yoyCaveat(win, both?.cut.size ? new Set([...doubt].filter((d) => !both.cut.has(d))) : doubt, { cuts: cutDays() }).split(' · ').filter((c) => c && c !== 'à date');
+      if (both?.days) parts.push(both.days); // #1027: the days without a reading are out of both years
       if (both?.phrase) parts.unshift(both.phrase);
       const caveat = parts.length > 0;
-      if (caveat && d !== null) caveats.push(`Évolution de ${y} : ${parts.map((c) => c.replace(/^(\d{4}) : /, '$1 compte ')).join(', ')}`);
+      if (caveat && (d !== null || both?.days)) caveats.push(`Évolution de ${y} : ${parts.map((c) => c.replace(/^(\d{4}) : /, '$1 compte ')).join(', ')}`);
       const end = isCurrent ? last : `${y}-12-31`;
       const inc = incompleteParts(records, `${y}-01-01`, end, cats);
       const lost = inc.days > 0 || inc.unmeasured.length > 0;
@@ -333,9 +338,10 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
       if (lost) caveats.push(`Total de ${y} ${INCOMPLETE} : ${incompleteText(inc.unmeasured.map(low), inc.days, cats.filter((c) => !inc.unmeasured.includes(c)).map(low), UNMEASURED)}`);
       const usage = (c: Category, kwh: number) => (inc.unmeasured.includes(c) ? UNMEASURED_CELL : kwh);
       const since = y === firstYear && first > `${y}-01-01` ? ` <small class="muted">depuis le ${shortDate(first)}</small>` : '';
-      const cost = costOf(records, `${y}-01-01`, end, true);
       // #464: the cold of the year from the first day of data, « au moins » when days are missing
       const from = y === firstYear && first > `${y}-01-01` ? first : `${y}-01-01`;
+      // #1004: its subscription too (a year of it for twelve days of data: 347 € here, 76 € in the report)
+      const cost = costOf(records, from, end, true);
       const heatRecs = records.filter((r) => r.cat === 'heating');
       const w = ds!.weather ? yearCold(ds!.weather, y, from, end, (has) => total(heatRecs.filter((r) => has(r.day)), from, end)) : null;
       if (w?.caveat) caveats.push(w.caveat);
@@ -425,10 +431,13 @@ let chipsOpen = false;
  * #366: winter against winter with the wood of the stove: the whole heating (electricity + wood)
  * in energy and in euros, so that heat moved to the stove does not read as a saving.
  */
-function woodSeasons2(records: DayRecord[], a: number, b: number): string {
+function woodSeasons2(records: DayRecord[], a: number, b: number, cut: Set<string>): string {
   const span = (y: number) => [`${y}-09-01`, `${y + 1}-08-31`] as const;
-  const wa = woodOver(...span(a));
-  const wb = woodOver(...span(b));
+  // #1005: no wood of the days before the electricity is known (withWood's rule)
+  const start = records.reduce((m, r) => (!m || r.day < m ? r.day : m), '');
+  const woodOf = ([f, t]: readonly [string, string]) => woodOver(start > f ? start : f, t, cut); // the days compared, as the electricity
+  const wa = woodOf(span(a));
+  const wb = woodOf(span(b));
   if (!wa || !wb || (wa.kwh < 1 && wb.kwh < 1)) return '';
   const heat = records.filter((r) => r.cat === 'heating');
   const side = (y: number, w: { kwh: number; eur: number }) => {
@@ -458,11 +467,14 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
   const span = (y: number) => [`${y}-09-01`, `${y + 1}-08-31`] as const;
   // #570: a room without any reading in one of the two winters is left out of both and named, and
   // the days estimated or missing of each winter are said under the change
-  const both = measuredOnBoth(records, ...span(a), ...span(b));
+  const both = comparedYears(records, ...span(a), a - b);
   records = both.records;
-  const doubt = uncertainDays(records, ds!.estimated, span(b)[0], span(a)[1]);
+  // #1027: the days without a reading leave both winters, their cold too
+  const { weather } = both;
+  const doubt = new Set([...uncertainDays(records, ds!.estimated, span(b)[0], span(a)[1])].filter((d) => !both.cut.has(d)));
   const notes = [
     both.phrase,
+    both.days.replace('les deux années', 'les deux hivers'),
     ...[a, b].map((y) => countIn(doubt, ...span(y))).flatMap((n, i) => (n ? [`${seasonLabel(i ? b : a)} : ${uncertainText(n)}`] : [])),
   ].filter(Boolean);
   // #580: the note follows a sentence ended by a period (the change, the colder winter): a capital
@@ -470,14 +482,14 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
   const note = said ? ` <small class="muted">${esc(`${said[0].toUpperCase()}${said.slice(1)}`)}</small>` : '';
   const sum = (y: number) => total(records, ...span(y));
   const [ta, tb] = [sum(a), sum(b)];
-  if (!ta || !tb) return '';
+  if (!ta || !tb) return both.days ? `<p class="hint">${esc(`${seasonLabel(a)} et ${seasonLabel(b)} : ${both.days.replace('les deux années', 'les deux hivers')}.`)}</p>` : '';
   const raw = pctChange(ta, tb);
   let tbEq: number | null = null;
   let colder = '';
-  if (climate && ds!.weather) {
-    const da = djuBetween(ds!.weather, ...span(a)).dju;
-    const db = djuBetween(ds!.weather, ...span(b)).dju;
-    tbEq = atColdOf(records, ds!.weather, span(a), span(b));
+  if (climate && weather) {
+    const da = djuBetween(weather, ...span(a)).dju;
+    const db = djuBetween(weather, ...span(b)).dju;
+    tbEq = atColdOf(records, weather, span(a), span(b));
     if (tbEq !== null) {
       colder =
         db > da * 1.02
@@ -508,7 +520,7 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
         ? `${esc(what)}<b>${signedPct(raw)} ${esc(vs)}</b>.`
         : '';
   // #348: the shared tiles of Accueil (#311): side by side when there is room, an amount never cut
-  return `<div class="kpis season-tiles">${tiles}</div><p>${sentence}${sentence ? note : ''}</p>${woodSeasons2(records, a, b)}`;
+  return `<div class="kpis season-tiles">${tiles}</div><p>${sentence}${sentence ? note : ''}</p>${woodSeasons2(records, a, b, both.cut)}`;
 }
 
 // ------------------------------------------------------------------ EDF offer comparator
@@ -538,23 +550,29 @@ function powerControl(): string {
 function comparatorCard() {
   if (tenant().on) return tenantNote('Le comparateur d\'offres est masqué'); // S-12.6
   if (!ds!.offers.size || !ds!.tempo.rows.length) return '';
-  const { all, scope } = comparison();
+  const { all, year, scope } = comparison();
   // #353: a simulated power without regulated tariffs on the period: the card stays, with its list
   // (it used to vanish with it, leaving no way back)
-  if (!all.hphc.days)
-    return state.simKva === null
-      ? ''
-      : `<section class="card"><h2>Quelle offre EDF aurait coûté le moins ?</h2>${powerControl()}<p class="hint">Aucun tarif réglementé connu à ${state.simKva} kVA sur la période : choisissez une autre puissance.</p></section>`;
-  const tot = (k: 'base' | 'hphc' | 'tempo') => all[k].energy + all[k].subscription;
+  // #946: nor without one: a contract above 15 kVA has no Base offer, and the page stayed empty
+  if (!all.hphc.days) {
+    const kva = state.simKva ?? periodAt(contracts(), lastDay())?.kva ?? 9;
+    const { offers, tempo } = ds!;
+    const why = noOffersText(kva, offers.get('edf-trv-base') ?? [], offers.get('edf-trv-hphc') ?? [], tempo.rows);
+    return `<section class="card"><h2>Quelle offre EDF aurait coûté le moins ?</h2>${powerControl()}<p class="hint" id="offers-none">${esc(why)} Choisissez une autre puissance.</p></section>`;
+  }
+  // #1002: said over the last twelve months, as « Où sont les économies ? » and Outils; the years are in the chart
+  const said = year.hphc.days ? year : all;
+  const span = !year.hphc.days ? 'sur la période' : year.hphc.days >= 360 ? 'sur les 12 derniers mois' : `sur les ${year.hphc.days} jours chiffrables des 12 derniers mois`;
+  const tot = (k: 'base' | 'hphc' | 'tempo') => said[k].energy + said[k].subscription;
   const best = (['base', 'hphc', 'tempo'] as const).reduce((a, b) => (tot(b) < tot(a) ? b : a));
   const names = { base: 'Base', hphc: 'Heures pleines / creuses', tempo: 'Tempo' };
   const diff = tot('hphc') - tot(best);
   return `<section class="card">
-    <h2>Quelle offre EDF aurait coûté le moins ? <small class="muted">tarifs réglementés, ${WITH_SUBSCRIPTION}, ${scope === 'logement' ? 'tout le logement' : 'radiateurs et chauffe-eau'}, ${all.hphc.days} jours</small></h2>
+    <h2>Quelle offre EDF aurait coûté le moins ? <small class="muted">tarifs réglementés, ${WITH_SUBSCRIPTION}, ${scope === 'logement' ? 'tout le logement' : 'radiateurs et chauffe-eau'}, ${said.hphc.days} jours</small></h2>
     <p class="period-total">${
       best === 'hphc'
-        ? 'Votre option <strong>heures pleines / creuses</strong> a été la moins chère.'
-        : `En <strong>${names[best]}</strong>, vous auriez payé <strong>${fmtEur(diff)}</strong> de moins qu'en heures pleines / creuses sur la période.`
+        ? `Votre option <strong>heures pleines / creuses</strong> a été la moins chère ${span}.`
+        : `En <strong>${names[best]}</strong>, vous auriez payé <strong>${fmtEur(diff)}</strong> de moins qu'en heures pleines / creuses ${span}.`
     }</p>
     ${powerControl()}
     ${simWarning()}

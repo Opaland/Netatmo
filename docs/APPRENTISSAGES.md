@@ -446,3 +446,15 @@ quand un outil la rend impossible à refaire.
   et `main` à jour, puis un **commit de fusion** (GitHub marque les autres comme fusionnées, leur
   historique reste). Prévenir les autres sessions avant, pas après. Et ne pas ouvrir une dixième
   branche tant que les premières ne sont pas fusionnées.
+
+### A39 · 27/12/2026 — Un test qui, en regardant trop souvent, effaçait ce qu'il attendait
+
+- **Ce qui s'est passé** : la porte jouée en parallèle est tombée sur « notifications » (« pas de
+  notification n° 2 affichée »). Tout accusait le parallélisme : le port, la charge. Rejoué seul, le parcours
+  passait ; sous forte charge, il tombait 2 fois sur 7. La trace a montré que le worker avait bien reçu
+  le message et affiché la notification. Le test interrogeait `getNotifications()` à chaque image, et
+  l'interrogation semble retirer de la liste une notification que Chromium n'a pas fini d'afficher.
+- **Conduite** : attendre **l'événement** que le navigateur émet (ici `BackgroundService`,
+  « Notification displayed »), puis lire une fois ; une lecture répétée n'est pas neutre par principe.
+  Un correctif d'erreur intermittente se prouve sous la charge qui la provoquait (0 sur 25 ensuite), pas
+  par un rejeu à vide. Voir aussi A37.

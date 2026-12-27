@@ -11,8 +11,14 @@
 // playwright install) are skipped: the gate checks the tree, it does not install it; a step
 // already run in the same folder is not run twice. The e2e refuse a stale dist/ by themselves
 // (web/e2e/dist-a-jour.mjs).
-import { spawnSync } from 'node:child_process';
+//
+// Steps that share nothing run together (`gateGroups`): lint, types and unit tests, then the build and
+// what follows it one by one, then the e2e, each with a port of its own (E2E_PORT). As many at once as
+// half the processors; PORTE_PARALLELE=1 for one after the other. What a step writes is printed whole
+// when it ends, so the log stays readable; the first red one stops the others.
+import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -20,6 +26,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** Jobs of ci.yml the gate runs, in this order (e2e-webkit needs WebKit: CI only). */
 export const JOBS = ['collector', 'web', 'e2e', 'e2e-balayage'];
 const INSTALL = /^(pip install|npm ci|npm install|npx playwright install)\b/;
+/** Keys that make a `run:` count or not: the gate would play it, or fail on it, where the CI does not (#865). */
+const CONDITION = /^(if|continue-on-error)$/;
 /** Steps of the quick gate: lint, types and unit tests, nothing that builds. */
 const QUICK = /^(ruff |pytest|npm test|npx tsc)/;
 
@@ -45,7 +53,7 @@ export function ciSteps(yaml, jobs = JOBS) {
   };
   const close = () => {
     if (step && step.cmd == null && !step.uses) refuse(step.line, step.text, 'ni run ni uses');
-    if (step?.cmd != null) steps.push({ job, dir: step.dir, cmd: step.cmd });
+    if (step?.cmd != null) steps.push({ job, dir: step.dir, cmd: step.cmd, ...(step.when && { when: step.when }) });
     step = null;
   };
   const setRun = (n, line, value) => {
@@ -89,12 +97,14 @@ export function ciSteps(yaml, jobs = JOBS) {
       step = { line: n, text: line, dir: jobDir, cmd: null, uses: false };
       if (first[1] === 'run') setRun(n, line, first[2]);
       if (first[1] === 'uses') step.uses = true;
+      if (CONDITION.test(first[1])) step.when = first[1];
       continue;
     }
     const key = step && /^ {8}([\w-]+):\s*(.*)$/.exec(line);
     if (key) {
       if (key[1] === 'run') setRun(n, line, key[2]);
       else if (key[1] === 'uses') step.uses = true;
+      else if (CONDITION.test(key[1])) step.when = key[1];
       else if (key[1] === 'working-directory') step.dir = key[2].trim();
       continue;
     }
@@ -112,6 +122,8 @@ export function gateSteps(yaml, quick = false) {
   const out = [];
   for (const s of ciSteps(yaml)) {
     if (INSTALL.test(s.cmd)) continue;
+    // the reader keeps such a step (other jobs have some); the gate cannot judge its condition
+    if (s.when) throw new Error(`étape non comprise dans ci.yml, job ${s.job} : « ${s.cmd} » (« ${s.when}: » sur une étape run, que la porte jouerait sans tenir compte de la condition).`);
     const key = `${s.dir}|${s.cmd}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -124,7 +136,89 @@ export function gateSteps(yaml, quick = false) {
   return q;
 }
 
-function main() {
+const E2E = /^npm run e2e(:[\w-]+)?$/;
+/** The groups the gate plays one after the other, each holding steps that share nothing. */
+export function gateGroups(steps) {
+  const kind = (s) => (QUICK.test(s.cmd) ? 'quick' : E2E.test(s.cmd) ? 'e2e' : null);
+  const groups = [];
+  for (const s of steps) {
+    const last = groups.at(-1);
+    if (kind(s) && last && kind(last[0]) === kind(s)) last.push(s);
+    else groups.push([s]);
+  }
+  return groups;
+}
+
+/** How many steps at once: PORTE_PARALLELE, else half the processors, one at least. */
+export function atOnce(env = process.env, cpus = availableParallelism()) {
+  const n = Number(env.PORTE_PARALLELE);
+  return Number.isInteger(n) && n >= 1 ? n : Math.max(1, Math.floor(cpus / 2));
+}
+
+/** First port given to the e2e (E2E_PORT: another gate next to this one, A29), then every 20. */
+const PORT0 = Number(process.env.E2E_PORT) || 4300;
+
+const alive = new Set();
+/** A step and all it started (a browser, a preview server): its process group. */
+function kill(child) {
+  try {
+    process.kill(-child.pid, 'SIGTERM');
+  } catch {
+    child.kill(); // no process group (Windows), or already gone
+  }
+}
+
+/** Runs one step; resolves with its exit code and what it wrote (printed as it comes when `live`). */
+function run(s, slot, live) {
+  // PYTHONPATH: the collector is importable from the root as in the CI (`pip install -e .`)
+  const env = { ...process.env, PYTHONPATH: [ROOT, process.env.PYTHONPATH].filter(Boolean).join(delimiter) };
+  if (E2E.test(s.cmd)) env.E2E_PORT = String(PORT0 + slot * 20);
+  // `python -m pytest`: the `pytest` on the PATH may belong to another Python than the one with
+  // the collector's dependencies (seen on 10/11: a system pytest without httpx). PYTHON overrides.
+  const cmd = s.cmd.replace(/^pytest\b/, `${process.env.PYTHON ?? 'python'} -m pytest`);
+  return new Promise((done) => {
+    const child = spawn(cmd, { cwd: join(ROOT, s.dir), shell: true, env, detached: process.platform !== 'win32', stdio: ['ignore', live ? 'inherit' : 'pipe', live ? 'inherit' : 'pipe'] });
+    alive.add(child);
+    const out = [];
+    child.stdout?.on('data', (b) => out.push(b));
+    child.stderr?.on('data', (b) => out.push(b));
+    const end = (code) => {
+      alive.delete(child);
+      done({ code, out: Buffer.concat(out) });
+    };
+    child.on('error', () => end(1));
+    child.on('close', (code) => end(code ?? 1)); // killed by a signal: red
+  });
+}
+
+/**
+ * Plays the groups; resolves with null, or the first red step. `play(step, slot, live)` runs one step,
+ * `stop` ends those still running.
+ */
+export async function playGroups(groups, n, { play, stop, say }) {
+  let red = null;
+  for (const group of groups) {
+    const next = [...group];
+    const worker = async (slot) => {
+      for (let s = next.shift(); s && !red; s = next.shift()) {
+        const live = group.length === 1 || n === 1;
+        if (live) say.start(s);
+        const r = await play(s, slot, live);
+        if (red) return; // stopped with the others: not a result of its own
+        if (!live) say.start(s), say.out(r.out);
+        if (r.code !== 0) {
+          red = { step: s, code: r.code };
+          stop();
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(n, group.length) }, (_, i) => worker(i)));
+    if (red) break;
+  }
+  return red;
+}
+
+async function main() {
   const quick = process.argv.includes('--rapide');
   let steps;
   try {
@@ -134,20 +228,28 @@ function main() {
     process.exit(1);
   }
   const t0 = Date.now();
-  for (const [i, s] of steps.entries()) {
-    console.log(`\n▶ porte ${i + 1}/${steps.length} [${s.job}] (${s.dir}) ${s.cmd}`);
-    // PYTHONPATH: the collector is importable from the root as in the CI (`pip install -e .`)
-    const env = { ...process.env, PYTHONPATH: [ROOT, process.env.PYTHONPATH].filter(Boolean).join(delimiter) };
-    // `python -m pytest`: the `pytest` on the PATH may belong to another Python than the one with
-    // the collector's dependencies (seen on 10/11: a system pytest without httpx). PYTHON overrides.
-    const cmd = s.cmd.replace(/^pytest\b/, `${process.env.PYTHON ?? 'python'} -m pytest`);
-    const r = spawnSync(cmd, { cwd: join(ROOT, s.dir), shell: true, stdio: 'inherit', env });
-    if (r.status !== 0) {
-      console.error(`\n✗ porte rouge à l'étape ${i + 1}/${steps.length} [${s.job}] : ${s.cmd} (dans ${s.dir})`);
-      process.exit(r.status || 1);
-    }
+  const stop = () => alive.forEach(kill);
+  // the steps are in process groups of their own: Ctrl+C does not reach them
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+    process.on(sig, () => {
+      stop();
+      process.exit(130);
+    });
+  const number = (s) => `${steps.indexOf(s) + 1}/${steps.length}`;
+  const red = await playGroups(gateGroups(steps), atOnce(), {
+    play: run,
+    stop,
+    say: {
+      start: (s) => console.log(`\n▶ porte ${number(s)} [${s.job}] (${s.dir}) ${s.cmd}`),
+      out: (b) => process.stdout.write(b),
+    },
+  });
+  if (red) {
+    console.error(`\n✗ porte rouge à l'étape ${number(red.step)} [${red.step.job}] : ${red.step.cmd} (dans ${red.step.dir})`);
+    process.exitCode = red.code || 1;
+    return;
   }
   console.log(`\n✓ porte ${quick ? 'rapide ' : ''}verte : ${steps.length} étapes en ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

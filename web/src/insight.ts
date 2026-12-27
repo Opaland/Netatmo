@@ -2,6 +2,7 @@
 // usage and cost line, pseudonym legend (S-5.7).
 import { escapeHtml } from './charts';
 import type { InsightUsage } from './data';
+import { MONTHS_LONG } from './glossary';
 import { lsKey } from './scope';
 
 export type Vote = 'up' | 'down';
@@ -26,6 +27,13 @@ export function loadVotes(storage: Pick<Storage, 'getItem'> | null = safeStorage
 }
 
 /** Records (or clears, with null) the vote for one analysed month; returns the new votes. */
+/** #1013: « Analyse de novembre 2026 »; « Analyse du mois » for a period that is no month (the demo's example). */
+export function insightTitle(period: string): string {
+  const m = votable(period) ? MONTHS_LONG[Number(period.slice(5)) - 1] : undefined;
+  if (!m) return 'Analyse du mois';
+  return `Analyse ${/^[aeiouo]/.test(m) ? 'd’' : 'de '}${m} ${period.slice(0, 4)}`;
+}
+
 export function saveVote(period: string, vote: Vote | null, storage: Pick<Storage, 'getItem' | 'setItem'> | null = safeStorage()): Votes {
   const votes = loadVotes(storage);
   if (vote) votes[period] = vote;
