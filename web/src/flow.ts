@@ -3,6 +3,7 @@
 // thickness is their share. Pure, no DOM, tested. No new sum (AGENTS.md § 5): the kWh are those of
 // `breakdown` (« Autres usages en détail »), the heating of the rooms is only named room by room.
 import type { Breakdown, Part } from './breakdown';
+import { andList } from './glossary';
 import { roundShares } from './meter';
 
 export type FlowKind = 'heating' | 'water' | 'appliance' | 'standby' | 'other';
@@ -12,8 +13,10 @@ export interface Flow {
   name: string;
   kind: FlowKind;
   kwh: number;
-  /** Share of the meter, 0-100 (of the sum of the sources when they exceed the meter). */
+  /** Share of the meter, 0-100 (of the sum of the sources when they exceed the meter): the ribbon. */
   pct: number;
+  /** The same as written: whole, and the figure of the sentence for a row alone in its kind. */
+  share: number;
   /** Several destinations in one row (« 3 autres pièces »). */
   merged?: number;
   /** The parts of the breakdown behind the row (appliances, standby, what is left). */
@@ -31,7 +34,7 @@ export interface FlowChart {
 export const MAX_ROOMS = 6;
 export const MAX_APPLIANCES = 4;
 
-type Draft = Omit<Flow, 'pct'>;
+type Draft = Omit<Flow, 'pct' | 'share'>;
 
 function capped(all: Draft[], max: number, rest: (n: number) => string, key: string): Draft[] {
   const sorted = all.filter((f) => f.kwh > 0).sort((a, b) => b.kwh - a.kwh || a.name.localeCompare(b.name, 'fr'));
@@ -61,11 +64,40 @@ export function flowChart(b: Breakdown, rooms: { id: string; name: string; kwh: 
   const kept = drafts.filter((f) => f.kwh > 0);
   const sum = kept.reduce((s, f) => s + f.kwh, 0);
   const base = Math.max(b.linky, sum);
-  return { total: b.linky, over: Math.max(0, sum - b.linky), flows: kept.map((f) => ({ ...f, pct: base > 0 ? (f.kwh / base) * 100 : 0 })) };
+  const whole = groupShares(kept);
+  // a row alone in its kind says the figure of the sentence; the others are rounded each for itself,
+  // so that two equal rooms never read 8 % and 7 %
+  const alone = (f: Draft) => kept.filter((x) => x.kind === f.kind).length === 1;
+  return { total: b.linky, over: Math.max(0, sum - b.linky), flows: kept.map((f) => ({ ...f, pct: base > 0 ? (f.kwh / base) * 100 : 0, share: alone(f) ? whole[f.kind] : Math.round((f.kwh / base) * 100) })) };
+}
+
+/**
+ * The whole shares of the kinds: the three groups of « Part des usages » rounded first, then the
+ * third one shared between appliances, standby and what is left. One rounding for the sentence and
+ * for a row alone in its kind.
+ */
+function groupShares(flows: Pick<Flow, 'kind' | 'kwh'>[]): Record<FlowKind, number> {
+  const of = (k: FlowKind) => flows.filter((f) => f.kind === k).reduce((s, f) => s + f.kwh, 0);
+  const rest = [of('appliance'), of('standby'), of('other')];
+  const [heating, water, others] = roundShares([of('heating'), of('water'), rest[0] + rest[1] + rest[2]]);
+  const [appliance, standby, other] = roundShares(rest, others);
+  return { heating, water, appliance, standby, other };
 }
 
 /** « 12 % »; a share that rounds to nothing is not 0. */
-export const pct = (v: number) => (v > 0 && v < 1 ? 'moins de 1\u00a0%' : `${Math.round(v)}\u00a0%`);
+export const pct = (share: number) => (share > 0 ? `${share}\u00a0%` : 'moins de 1\u00a0%');
+
+/**
+ * What the sources count beyond the meter, by the names of those that are there, and where to look.
+ * Heating and hot water over the meter by themselves: no plug is to blame.
+ */
+export function overText(flows: Pick<Flow, 'kind' | 'kwh'>[], total: number, over: string): { text: string; check: boolean } {
+  const of = (k: FlowKind) => flows.filter((f) => f.kind === k).reduce((s, f) => s + f.kwh, 0);
+  const names = ([['heating', 'chauffage'], ['water', 'eau chaude'], ['appliance', 'appareils'], ['standby', 'veille']] as const).filter(([k]) => of(k) > 0).map(([, n]) => n);
+  const text = `${andList([...names])} font ${over} de plus que le compteur, et les parts sont calculées sur leur somme.`;
+  if (of('heating') + of('water') > total) return { text: `${text} Le chauffage et l’eau chaude le dépassent à eux seuls : leurs relevés et ceux du compteur ne concordent pas.`, check: false };
+  return { text: `${text}${of('standby') > 0 ? ' La veille est une estimation, d’après le niveau bas des nuits.' : ''}`, check: of('appliance') > 0 };
+}
 
 /**
  * What a row owes to an estimate, or misses, from the days its plugs measured: a Shelly plug counts
@@ -75,34 +107,38 @@ export function measuredNote(f: Pick<Flow, 'parts' | 'merged'>, days: number): s
   const short = (f.parts ?? []).filter((p) => p.kind === 'plug' && p.measuredDays! < days);
   const meross = short.filter((p) => p.brand === 'meross').length;
   if (!short.length) return null;
-  if (f.merged) return [short.length > meross ? 'en partie estimé' : '', meross ? 'incomplet' : ''].filter(Boolean).join(', ');
-  const n = short[0].measuredDays!;
-  return meross ? `incomplet, ${n} jour${n > 1 ? 's' : ''} sur ${days}` : `estimé, ${n} jour${n > 1 ? 's' : ''} mesuré${n > 1 ? 's' : ''} sur ${days}`;
+  if (f.merged) return short.length > meross ? 'en partie estimé' : 'incomplet';
+  return meross ? 'incomplet' : 'estimé';
+}
+
+/** The days measured behind those words, under the drawing: « 30 à 90 jours mesurés sur 365 » (each plug in « Autres usages en détail »). */
+export function measuredDetail(flows: Pick<Flow, 'parts'>[], days: number): string {
+  const n = flows.flatMap((f) => f.parts ?? []).filter((p) => p.kind === 'plug' && p.measuredDays! < days).map((p) => p.measuredDays!);
+  if (!n.length) return '';
+  const [lo, hi] = [Math.min(...n), Math.max(...n)];
+  return `${lo === hi ? '' : `${lo} à `}${hi} jour${hi > 1 ? 's' : ''} mesuré${hi > 1 ? 's' : ''} sur ${days}`;
 }
 
 /**
- * The answer in words. The shares add up to 100 and agree with « Part des usages »: its three groups
- * are rounded first, then the third one is shared between appliances, standby and what is left.
+ * The answer in words. The shares add up to 100 and agree with « Part des usages » (groupShares).
  */
 export function flowSentence(flows: Pick<Flow, 'kind' | 'kwh'>[], standbyKnown: boolean): string {
   const of = (k: FlowKind) => flows.filter((f) => f.kind === k).reduce((s, f) => s + f.kwh, 0);
-  const rest = [of('appliance'), of('standby'), of('other')];
-  const [heat, water, others] = roundShares([of('heating'), of('water'), rest[0] + rest[1] + rest[2]]);
-  const [appl, standby, left] = roundShares(rest, others);
+  const s = groupShares(flows);
   const said = (
     [
-      ['au chauffage', heat, of('heating')],
-      ['à l’eau chaude', water, of('water')],
-      ['aux appareils suivis', appl, rest[0]],
-      ['à la veille', standby, rest[1]],
+      ['au chauffage', s.heating, of('heating')],
+      ['à l’eau chaude', s.water, of('water')],
+      ['aux appareils suivis', s.appliance, of('appliance')],
+      ['à la veille', s.standby, of('standby')],
     ] as const
   )
     .filter(([, , kwh]) => kwh > 0)
-    .map(([to, p]) => `${p ? `${p}\u00a0%` : 'moins de 1\u00a0%'} ${to}`);
+    .map(([to, p]) => `${pct(p)} ${to}`);
   const known = said.length ? `${said.join(', ')}.` : '';
-  if (rest[2] <= 0) return known;
+  if (of('other') <= 0) return known;
   const what = standbyKnown ? 'par exemple la cuisson, l’éclairage ou un appareil non suivi' : 'la veille, que seule la courbe de charge permet d’estimer, la cuisson, l’éclairage ou un appareil non suivi';
-  return `${known} Le reste, ${left ? `${left}\u00a0%` : 'moins de 1\u00a0%'}, n’est attribué à aucun appareil : ${what}.`.trim();
+  return `${known} Le reste, ${pct(s.other)}, n’est attribué à aucun appareil : ${what}.`.trim();
 }
 
 /** Height of a row in the drawing; the rows of the list share the height equally. */
@@ -116,12 +152,12 @@ const HAIR = 3; // about 2 px: a ribbon too thin to be seen keeps a hairline
  */
 export function ribbons(flows: Pick<Flow, 'pct'>[]): { bar: { y: number; h: number }; paths: string[] } {
   if (!flows.length) return { bar: { y: 0, h: 0 }, paths: [] };
-  const height = flows.length * ROW;
   const sum = flows.reduce((s, f) => s + f.pct, 0);
   const scale = (ROW * FILL) / Math.max(...flows.map((f) => f.pct));
   const h = sum * scale;
   const n = (v: number) => String(Math.round(v * 100) / 100);
-  let y = (height - h) / 2;
+  // at the top, level with the first row: on a phone the source is seen before the first scroll
+  let y = (ROW * (1 - FILL)) / 2;
   const bar = { y, h };
   const paths = flows.map((f, i) => {
     const t = f.pct * scale;

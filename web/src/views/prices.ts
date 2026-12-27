@@ -1,6 +1,7 @@
 // Prices and contract form (#309: ⚙ Paramètres → Contrat et prix, « ce téléphone » unless shared).
 import { type Prices, inferKvaChange } from '../analysis';
-import { type State, ds, setState, state } from '../app';
+import { type State, ds, keepState, rerender, setState, state } from '../app';
+import { onceSettled } from '../settle';
 import { type ContractPeriod, OFFERS, periodAt } from '../offers';
 import { contractInfo, contracts, esc, lastDay, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
 import { tenant, tenantPricesForm } from '../tenant';
@@ -43,8 +44,10 @@ function watchDate(t: HTMLInputElement) {
       places = start.places;
       backTo = { row, from };
       t.value = from;
-      setState({ contracts: start.contracts, contractLocalEdit: start.contractLocalEdit });
+      // kept at once, so that what is pressed next acts on the contract of before; drawn after it
+      keepState({ contracts: start.contracts, contractLocalEdit: start.contractLocalEdit });
       say(incomplete(from));
+      onceSettled(() => backTo && rerender()); // null: drawn since, by that press
     },
     { once: true },
   );

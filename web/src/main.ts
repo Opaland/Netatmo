@@ -491,9 +491,10 @@ app.addEventListener('focusout', (e) => {
 for (const q of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(forced-colors: active)']) {
   window.matchMedia(q).addEventListener('change', () => {
     if (!ds) return;
-    // #990: a date being typed is not taken away under the fingers: the page waits until it is left
+    // #990: a field being typed (a date, a price, a name) is not taken away under the fingers: the
+    // page waits until it is left
     const now = document.activeElement as HTMLElement | null;
-    if (now?.dataset.settle !== undefined) redrawOnBlur(now);
+    if (now && app.contains(now) && typed(now as Ctl)) redrawOnBlur(now);
     else render();
   });
 }

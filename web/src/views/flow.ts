@@ -4,7 +4,7 @@
 // so there is no table to unfold and no chart library to load. Loaded on demand.
 import { ds } from '../app';
 import { color, countedNote, list, waiting } from '../components';
-import { type Flow, type FlowKind, ROW, flowChart, flowSentence, measuredNote, pct, ribbons } from '../flow';
+import { type Flow, type FlowKind, ROW, flowChart, flowSentence, measuredDetail, measuredNote, overText, pct, ribbons } from '../flow';
 import type { HomeRange } from '../home';
 import { coverage, coveredText, periodShort } from '../meter';
 import { html } from '../trusted';
@@ -60,19 +60,23 @@ export function renderFlow(card: HTMLElement, r: HomeRange) {
       ? ''
       : c.flows.some((f) => f.kind === 'standby')
         ? ' ; veille : ce qui reste du niveau bas des nuits une fois les appareils permanents retirés'
-        : ` ; veille : ${nf0.format(b.talonWatts)} W la nuit, déjà comptés dans les appareils permanents`;
+        : b.talonWatts > 0
+          ? ` ; veille : ${nf0.format(b.talonWatts)} W la nuit, déjà comptés dans les appareils permanents`
+          : ' ; veille : aucune consommation continue la nuit';
+  const over = c.over > 0.05 ? overText(c.flows, c.total, fmtKwh(c.over)) : null;
+  const detail = measuredDetail(c.flows, b.days.length);
   card.innerHTML = html(`${head}
     <p class="meter-total" id="flow-total"><strong class="num">${esc(fmtKwh(c.total))}</strong> relevés par le compteur.</p>
+    ${over ? `<p class="hint" id="flow-over"><strong>Écart</strong> : ${esc(over.text)}${over.check ? ' Vérifiez les postes saisis et les prises estimées dans <a class="link" href="#usages-autres">Autres usages en détail</a>.' : ''}</p>` : ''}
     <p class="hint" id="flow-say">${esc(flowSentence(c.flows, b.talonWatts !== null))}</p>
     <div class="flow">
       <svg viewBox="-8 0 108 ${height}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${paths
         .map((d, i) => `<path d="${d}" style="fill:${color(COLOR[c.flows[i].kind])}"/>`)
         .join('')}<rect class="flow-meter" x="-8" y="${bar.y}" width="6" height="${bar.h}"/></svg>
       ${list(
-        c.flows.map((f) => ({ title: f.name, sub: [fmtKwh(f.kwh), pct(f.pct), measuredNote(f, b.days.length)].filter(Boolean).join(' · '), href: href(f) })),
+        c.flows.map((f) => ({ title: f.name, sub: [fmtKwh(f.kwh), pct(f.share), measuredNote(f, b.days.length)].filter(Boolean).join(' · '), href: href(f) })),
         'Où va l’électricité du compteur',
       )}
     </div>
-    ${c.over > 0.05 ? `<p class="hint" id="flow-over"><strong>Écart</strong> : chauffage, eau chaude et appareils font ${esc(fmtKwh(c.over))} de plus que le compteur, et les parts sont calculées sur leur somme. Vérifiez les postes saisis et les prises estimées dans <a class="link" href="#usages-autres">Autres usages en détail</a>.</p>` : ''}
-    ${countedNote(`tout le logement${cov ? `, ${esc(coveredText(cov))}` : ''}. Chauffage et eau chaude : relevés Intuis ; appareils : prises et postes saisis${plugRules(plugs)}${standby}.`)}`);
+    ${countedNote(`tout le logement${cov ? `, ${esc(coveredText(cov))}` : ''}. Chauffage et eau chaude : relevés Intuis ; appareils : prises et postes saisis${plugRules(plugs)}${detail ? ` (${esc(detail)})` : ''}${standby}.`)}`);
 }

@@ -948,6 +948,22 @@ try {
           await typeDate(1, '120502');
           const back = await p.evaluate(() => ({ note: document.querySelector('.contract-back')?.textContent.replace(/\s/g, ' ') ?? '', said: document.getElementById('sr-status').textContent.replace(/\s/g, ' ') }));
           check((await dates()).join() === `${before[0]},2023-11-15` && /reste au 15 novembre 2023/.test(back.note) && back.note === back.said, `#990 : date incomplète, ${await dates()} (${JSON.stringify(back)})`);
+          // the press or the Tab that leaves an incomplete date still acts (the redraw at once lost it)
+          const half = async () => {
+            await p.focus('[data-contract="1"][data-field="from"]');
+            await p.click('[data-contract="1"][data-field="from"]', { position: { x: 14, y: 22 } });
+            for (const d of '120502') await p.keyboard.press(d);
+          };
+          await half();
+          await p.keyboard.press('Tab');
+          await p.keyboard.press('Tab');
+          await p.waitForTimeout(150);
+          check((await p.evaluate(() => document.activeElement?.dataset.contract)) === '1', '#990 : Tab après une date incomplète perd le focus');
+          await half();
+          await p.click('#contract-add', { delay: 90 });
+          await p.waitForTimeout(200);
+          check((await dates()).length === 3 && (await dates()).includes('2023-11-15'), `#990 : le clic après une date incomplète est perdu (${await dates()})`);
+          await p.click('[data-contract-del="2"]');
           await typeDate(0, '01012024');
           const moved = await p.evaluate(() => ({ row: document.activeElement?.dataset.contract, said: document.getElementById('sr-status').textContent }));
           check((await dates()).join() === '2023-11-15,2024-01-01', `#981 : périodes mal rangées après un changement d'ordre : ${await dates()}`);

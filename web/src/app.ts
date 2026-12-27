@@ -249,13 +249,17 @@ export function loadState(): State {
 export let state = loadState();
 
 /** Merge a patch, persist it and re-render. */
-export function setState(patch: Partial<State>) {
+/** The state changed and saved without drawing: for a field being left, drawn once the press is over. */
+export function keepState(patch: Partial<State>) {
   state = { ...state, ...patch };
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(state));
   } catch {
     /* storage unavailable */
   }
+}
+export function setState(patch: Partial<State>) {
+  keepState(patch);
   rerender();
 }
 
