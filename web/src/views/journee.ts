@@ -13,6 +13,7 @@ import { type Dataset, loadMeross } from '../data';
 import { withUnit } from '../glossary';
 import { DAY_TOLERANCE_KWH, type DaySource, type DaySplit, daySplit } from '../journee';
 import { lazyCard } from '../lazy';
+import { afterPress } from '../settle';
 import { html } from '../trusted';
 import { UNMEASURED, UNMEASURED_CELL, esc, firstDay, flatPriceAt, fmtKwh, lastDay, longDate } from '../ui';
 import { icon } from '../icons';
@@ -47,18 +48,33 @@ export function renderDay(view: HTMLElement, day: string = lastDay()) {
   // #981: typed, the date changes at every digit: it opens its day on Enter or once the field is
   // left; chosen in the calendar, at once
   let typing = false;
+  const at = location.hash;
+  const usable = () => !!pick.value && pick.checkValidity();
   const open = () => {
     typing = false;
-    if (pick.value && pick.value !== day && pick.checkValidity()) location.hash = `#journee-${pick.value}`;
+    if (usable() && pick.value !== day) location.hash = `#journee-${pick.value}`;
   };
   pick.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') open();
-    else if (e.key === 'Escape') pick.value = day;
-    else if (/^\d$|^Arrow|^Backspace$|^Delete$/.test(e.key) && !e.altKey) typing = true; // Alt+↓ opens the calendar
+    if (e.key === 'Enter') {
+      if (usable()) open();
+      else pick.reportValidity(); // the browser says the bound
+    } else if (e.key === 'Escape') {
+      pick.value = day;
+      typing = false;
+    } else if (e.altKey || e.key === 'F4' || e.key === ' ') typing = false; // the calendar opens
+    else if (/^\d$|^Arrow|^Backspace$|^Delete$/.test(e.key)) typing = true;
   });
   pick.addEventListener('pointerdown', () => (typing = false));
   pick.addEventListener('change', () => typing || open());
-  pick.addEventListener('blur', open); // left by Tab, or by a press elsewhere
+  // left by Tab, or by a press elsewhere, which acts first: a link followed, or the Back of the
+  // browser (which takes the field away), wins over the date typed
+  pick.addEventListener('blur', () =>
+    afterPress(() => {
+      if (!pick.isConnected || location.hash !== at) return;
+      if (usable()) open();
+      else pick.value = day; // never a date the screen does not show
+    }),
+  );
   fillSplit(view, day);
   const zone = view.querySelector<HTMLElement>('#day-curve-zone');
   if (zone) void lazyCard(() => import('./linky'), (m) => zone.isConnected && m.renderDayCurve(zone, day), { zone, what: 'Courbe de la journée' });

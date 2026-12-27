@@ -32,7 +32,8 @@ function computeComparison() {
   // « Où sont les économies ? »: the twelve months that end on the last day, the year a contract runs
   const last = lastDay();
   const from = addDays(minusYears(last), 1);
-  const year = compareOffers(splits.filter((s) => s.day >= from && s.day <= last), kvaAt, base, hphc, ds!.tempo.rows, ds!.tempo.days);
+  // at the power of the contract, never the one simulated in Offres: a gain announced is one to have
+  const year = compareOffers(splits.filter((s) => s.day >= from && s.day <= last), (d) => periodAt(contracts(), d)?.kva ?? 9, base, hphc, ds!.tempo.rows, ds!.tempo.days);
   return { perYear, all, year, scope: linky ? 'logement' : 'chauffage' };
 }
 

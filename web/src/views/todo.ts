@@ -27,8 +27,11 @@ export function todoSection(known: (TodoItem | null)[]): string {
   return `<section class="todo" id="todo" aria-labelledby="todo-title"${items.length ? '' : ' hidden'}><h2 id="todo-title">À faire</h2><p class="sr-only" role="status" id="todo-said"></p><ul class="list" id="todo-list">${rows()}</ul></section>`;
 }
 
-/** One more item, from a card loaded on demand; nothing when the Accueil is no longer shown. */
-export function addTodo(item: TodoItem) {
+/**
+ * One more item, from a card loaded on demand; nothing when the Accueil is no longer shown. `quiet`:
+ * not said by a screen reader (a gain is no news, and it wrote over what had just been said).
+ */
+export function addTodo(item: TodoItem, quiet = false) {
   const el = document.getElementById('todo');
   const ul = document.getElementById('todo-list');
   if (!el || !ul) return;
@@ -39,5 +42,5 @@ export function addTodo(item: TodoItem) {
   el.hidden = false;
   if (focused) [...ul.querySelectorAll('a')].find((a) => a.getAttribute('href') === focused)?.focus();
   const said = document.getElementById('todo-said');
-  if (said) said.textContent = `Ajouté à « À faire » : ${item.title}`;
+  if (said && !quiet) said.textContent = `Ajouté à « À faire » : ${item.title}`;
 }
