@@ -75,11 +75,12 @@ describe('offline runs', () => {
     expect(displayRuns(runs)).toBe(runs);
   });
 
-  it('a room offline in either window is left out of the comparison with last year', () => {
+  it('a room offline half of either window is left out of the comparison with last year; under that, its days alone (D172)', () => {
     const runs = [{ room: 'b', from: '2025-01-06', to: '2025-01-10', days: 5, ongoing: false }];
-    expect([...notComparable(runs, '2026-01-01', '2026-01-31')]).toEqual(['b']);
-    expect([...notComparable(runs, '2025-01-01', '2025-01-31')]).toEqual(['b']);
-    expect([...notComparable(runs, '2026-02-01', '2026-02-28')]).toEqual([]);
+    expect([...notComparable(runs, '2026-01-01', '2026-01-10')]).toEqual(['b']);
+    expect([...notComparable(runs, '2025-01-01', '2025-01-10')]).toEqual(['b']);
+    expect([...notComparable(runs, '2026-01-01', '2026-01-11')]).toEqual([]);
+    expect([...notComparable(runs, '2025-11-01', '2026-10-31')]).toEqual([]); // five days never take a room out of a year
   });
 });
 

@@ -77,7 +77,7 @@ describe('period of Accueil', () => {
 });
 
 describe('verdict in euros (#302: one named reference)', () => {
-  const v = { level: 'normal' as const, pct: -7, actual: 170, expected: 184, climate: true };
+  const v = { level: 'normal' as const, pct: -7, actual: 170, expected: 184, climate: true, lost: 0 };
   it('prices the expected kWh at the price paid', () => {
     const m = moneyVerdict(v, 32);
     expect(m.unit).toBe('€');
@@ -151,17 +151,18 @@ describe('on the demo (maquette accueil.html)', () => {
     const records = ds.records.filter((r) => r.cat !== 'ignore');
     const r = homeRange('month', ds.meta.last_day!);
     // all rooms: the kitchen (stove) and, these last days, the kids' bedroom (out of reach) send nothing
-    const raw = verdict(records, r.from, r.to, ds.weather)!;
+    const stoppedAt = new Map(parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms).map((s) => [s.room, s.from]));
+    const raw = verdict(records, r.from, r.to, ds.weather, undefined, stoppedAt)!;
     expect(Math.round(raw.actual)).toBe(138);
-    expect(Math.round(raw.pct)).toBe(-22);
     // the kitchen is switched off on purpose (meta.stopped_rooms): a real fall, still compared;
     // the bedroom is out of reach: left out of the comparison (what the Accueil verdict shows)
     const runs = applyStopped(offlineRuns(ds.records, ds.meta.rooms, ds.meta.last_day!), parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms));
     const left = notComparable(runs, r.from, r.to);
     expect([...left]).toEqual(['r-ch2']);
-    const v = verdict(records.filter((x) => !left.has(x.room)), r.from, r.to, ds.weather)!;
+    const v = verdict(records.filter((x) => !left.has(x.room)), r.from, r.to, ds.weather, undefined, stoppedAt)!;
     expect(Math.round(v.actual)).toBe(130);
-    expect(Math.abs(v.pct)).toBeLessThan(Math.abs(raw.pct));
+    // the kitchen's silence is a real 0: without the declaration, it is a lost reading and no fall
+    expect(v.pct).toBeLessThan(verdict(records.filter((x) => !left.has(x.room)), r.from, r.to, ds.weather)!.pct);
     expect(v.climate).toBe(true);
   });
 });
@@ -229,11 +230,11 @@ describe('verdict words: one scope, figures that add up (#383)', () => {
   });
   it('no room left out, in euros and in kWh, above and under the reference', () => {
     for (const v of [
-      { level: 'normal' as const, pct: -7.6, actual: 170, expected: 184, climate: true },
-      { level: 'high' as const, pct: 21.5, actual: 243, expected: 200, climate: false },
-      { level: 'normal' as const, pct: 0.2, actual: 184.3, expected: 184, climate: true },
-      { level: 'low' as const, pct: -16.6, actual: 24.6, expected: 29.5, climate: true },
-      { level: 'low' as const, pct: -17.6, actual: 24.4, expected: 29.6, climate: true }, // 24 and 30 written: 6, not 5.2 rounded
+      { level: 'normal' as const, pct: -7.6, actual: 170, expected: 184, climate: true, lost: 0 },
+      { level: 'high' as const, pct: 21.5, actual: 243, expected: 200, climate: false, lost: 0 },
+      { level: 'normal' as const, pct: 0.2, actual: 184.3, expected: 184, climate: true, lost: 0 },
+      { level: 'low' as const, pct: -16.6, actual: 24.6, expected: 29.5, climate: true, lost: 0 },
+      { level: 'low' as const, pct: -17.6, actual: 24.4, expected: 29.6, climate: true, lost: 0 }, // 24 and 30 written: 6, not 5.2 rounded
     ]) {
       for (const cost of [null, v.actual * PRICE, v.actual * 0.31]) written(moneyVerdict(v, cost), []);
     }

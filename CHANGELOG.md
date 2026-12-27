@@ -178,6 +178,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un jour perdu n'est plus une économie** (#998, #1000, #1001, D172). Quand des relevés manquent, l'attendu
+  du verdict ne compte plus que les jours relevés, pièce par pièce, et l'écran dit combien. Deux semaines
+  hors ligne ne retirent plus une pièce de douze mois. « Pourquoi ce mois a-t-il coûté plus ? » et « Expliquer un
+  mois » comparent les jours relevés les deux années : février 2025 n'est plus « +92 %, surtout des usages ».
+- **La part du prix du kWh est dite** (#999) dans « Expliquer un mois », « Questions types » et « Une facture », à
+  côté de la météo et des usages.
 - **L'eau chaude et le chauffage se distinguent en noir et blanc** (#904, D171) : les deux couleurs avaient
   la même clarté. L'eau chaude passe à un bleu d'encre (bleu pâle en thème sombre) ; un test tient
   l'écart dans chaque thème.

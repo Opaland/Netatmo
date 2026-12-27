@@ -100,17 +100,17 @@ export const PARTLY = ' (en partie)';
 export const leftName = (name: string) => (name.endsWith(PARTLY) ? name.slice(0, -PARTLY.length) : name);
 
 /** The records of [from, to] and its year-ago window without the rooms offline in either (#346). */
-export function comparableRecords(records: DayRecord[], from: string, to: string, years = 1): { records: DayRecord[]; left: string[] } {
+export function comparableRecords(records: DayRecord[], from: string, to: string, years = 1): { records: DayRecord[]; left: string[]; out: Set<string> } {
   const out = new Set<string>();
   // #892: the raw runs, so that a bedroom offline leaves the group « Chambres » of the household
   // view its other bedrooms (the group was dropped whole: 22 € for 26 € on the demo)
   const runs = offlineInfo().raw.runs;
   for (let k = 1; k <= years; k++) for (const r of notComparable(runs, minusYears(from, k - 1), minusYears(to, k - 1))) out.add(r);
-  if (!out.size) return { records, left: [] };
+  if (!out.size) return { records, left: [], out };
   const names = new Map(activeRooms().map((r) => [r.id, r.name]));
   const w = withoutRooms(records, out, ds!.roomMap);
   const named = (ids: Set<string>, suffix = '') => [...ids].filter((id) => names.has(id)).map((id) => names.get(id)! + suffix);
-  return { records: w.records, left: [...named(w.whole), ...named(w.partial, PARTLY)] };
+  return { records: w.records, left: [...named(w.whole), ...named(w.partial, PARTLY)], out };
 }
 
 /** Rooms shown out of reach right now (ongoing run, not switched off on purpose): the alerts. */
@@ -131,6 +131,9 @@ export function stoppedIn(from: string, to: string): { id: string; name: string;
 
 /** Ids shown of the rooms switched off on purpose: they stay in every comparison (#346). */
 export const stoppedShown = (): Set<string> => new Set(stoppedRooms().map((s) => ds!.roomMap?.get(s.room) ?? s.room));
+
+/** D172: the raw rooms switched off on purpose, with the day declared (measured-days.ts). */
+export const stoppedSince = (): Map<string, string> => new Map(stoppedRooms().map((s) => [s.room, s.from]));
 
 /** The rooms of `reasons` out of `records`, their names and the sentence that says so (#570). */
 function leftOutOf(records: DayRecord[], reasons: Map<string, string | null>): { records: DayRecord[]; ids: Set<string>; names: string[]; phrase: string } {

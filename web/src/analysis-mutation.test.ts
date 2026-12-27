@@ -195,7 +195,9 @@ describe('#678 : le verdict, bornes vues des deux côtés', () => {
     const days = ['2025-01-10', '2024-01-10', '2023-01-10'];
     // 2025: 10 DJ; 2024: 5 DJ exactly (left out); 2023: 8 DJ
     const w = weatherOf(days, (d) => (d.startsWith('2025') ? 8 : d.startsWith('2024') ? 13 : 10));
-    const recs = [rec('2025-01-10', 20), rec('2024-01-10', 30), rec('2023-01-10', 16), rec('2023-01-10', 4, 'w', 'water_heater')];
+    // the water heater read every year (0 kWh twice): a day without its reading would not be compared (D172)
+    const water = [rec('2025-01-10', 0, 'w', 'water_heater'), rec('2024-01-10', 0, 'w', 'water_heater'), rec('2023-01-10', 4, 'w', 'water_heater')];
+    const recs = [rec('2025-01-10', 20), rec('2024-01-10', 30), rec('2023-01-10', 16), ...water];
     const v = verdict(recs, '2025-01-10', '2025-01-10', w, '2023-01-01')!;
     expect(v.climate).toBe(true);
     expect(v.expected).toBeCloseTo((16 / 8) * 10 + 4, 9);

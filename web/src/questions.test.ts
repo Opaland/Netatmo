@@ -65,10 +65,12 @@ describe('S-5.9 questions answered by code', () => {
     const a = answer('why', '2025-01', base(records, { weather: w, cost: (_f, t) => (t < '2025-01-01' ? 100 : 120) }));
     expect(a.ok).toBe(true);
     expect(a.lines[0]).toBe('Janvier 2025 a coûté environ 120 €, contre 100 € en janvier 2024 (+20 %), pour 651 kWh contre 558 kWh.');
-    expect(a.lines[1]).toContain('aussi froid');
-    expect(a.lines[2]).toBe('À climat égal, le chauffage par degré-jour a évolué de +20 %.'); // 558/465 kWh heating
-    expect(a.lines[3]).toBe('L’écart vient surtout des usages (réglages, présence, aération).');
-    expect(a.lines[4]).toBe('Plus fortes variations : Chambre (+93 kWh).');
+    // 558 kWh at last year's price would cost 100 €, 651 kWh 116.7 €: the rest of the 20 € is the price
+    expect(a.lines[1]).toBe('Dont le prix du kWh : +3 € (17,9 c€ puis 18,4 c€ en moyenne).');
+    expect(a.lines[2]).toContain('aussi froid');
+    expect(a.lines[3]).toBe('À climat égal, le chauffage par degré-jour a évolué de +20 %.'); // 558/465 kWh heating
+    expect(a.lines[4]).toBe('L’écart vient surtout des usages (réglages, présence, aération).');
+    expect(a.lines[5]).toBe('Plus fortes variations : Chambre (+93 kWh).');
   });
 
   it('why: a day without outdoor temperature leaves the heating per degree day (#841)', () => {

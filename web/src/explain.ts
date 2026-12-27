@@ -15,7 +15,7 @@ import { type Weather, dju } from './analysis';
 import { ADEME_PER_DEGREE } from './checks';
 import { MONTHS_LONG, monthLong, signedPct } from './glossary';
 import type { CutKind } from './incidents';
-import { woodIn } from './wood';
+import { WOOD_ROOM, woodIn } from './wood';
 import { type OfflineEstimate, type OfflineRun, type StoppedRoom, offlineDaysIn, offlineText, unmeasuredPhrase, unmeasuredReasons } from './room-offline';
 
 export type StepKey = 'meteo' | 'consignes' | 'mode' | 'pieces' | 'horsligne' | 'eau' | 'autres';
@@ -81,7 +81,7 @@ export interface Explanation {
   /** Rooms switched off on purpose over the month or a year earlier. */
   stopped: { id: string; name: string; text: string; stop: StoppedRoom }[];
   /** #394: days of the month left out with their day a year earlier (a cut on either), and the cause. */
-  cuts: { day: string; ref: string; kind: CutKind; on: 'now' | 'ref' }[];
+  cuts: { day: string; ref: string; kind: CutKind | 'lost'; on: 'now' | 'ref' }[];
 }
 
 export interface ExplainInput {
@@ -99,6 +99,9 @@ export interface ExplainInput {
   /** #570: the rooms switched off on purpose (stoppedShown): they stay in the comparison. */
   stopped?: Set<string>;
 }
+
+/** D172: with days lost, under a week read on both sides a month is not explained. */
+export const MIN_KEPT = 7;
 
 const monthEnd = (ym: string) => addDays(`${nextMonth(ym)}-01`, -1);
 function nextMonth(ym: string): string {
@@ -160,12 +163,17 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   const refFrom = minusYears(from);
   const refTo = minusYears(to);
   // #394: a day touched by a cut, this year or a year earlier, is left out of both periods
+  // D172: so is a day no device was read, on either side: the meter kept it, the rooms did not, and
+  // eighteen days of heating went to « autres usages »
   const cuts: Explanation['cuts'] = [];
+  const read = new Set(i.records.filter((r) => r.room !== WOOD_ROOM).map((r) => r.day));
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const ref = minusYears(d);
     const kind = i.cuts?.get(d) ?? i.cuts?.get(ref);
     if (kind) cuts.push({ day: d, ref, kind, on: i.cuts?.has(d) ? 'now' : 'ref' });
+    else if (!read.has(d) || !read.has(ref)) cuts.push({ day: d, ref, kind: 'lost', on: read.has(d) ? 'ref' : 'now' });
   }
+  if (cuts.some((c) => c.kind === 'lost') && dayCount(from, to) - cuts.length < MIN_KEPT) return null;
   const skip = skippedDays({ cuts });
   const sum = (room: string, f: string, t: string) => i.records.reduce((s, r) => s + (r.room === room && r.day >= f && r.day <= t && !skip.has(r.day) ? r.kwh : 0), 0);
   const estimatedIn = (est: OfflineEstimate, room: string, f: string, t: string): number | null => {
@@ -311,6 +319,13 @@ function modeLabel(rooms: RoomPart[]): string {
   return `${STEP_LABEL.mode} (${parts.join(', ')})`;
 }
 
+/**
+ * What the price of the kWh alone added to a bill, in euros: this period's kWh × the change of the
+ * average price paid. The rest of the change (ref price × change of kWh) is the consumption's.
+ */
+export const priceEffect = (cost: number, kwh: number, costBefore: number, kwhBefore: number): number =>
+  kwh > 0 && kwhBefore > 0 ? cost - (costBefore / kwhBefore) * kwh : 0;
+
 const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 /** « 112 kWh » (absolute value, rounded). */
 export const kwhAbs = (v: number) => `${nf0.format(Math.round(Math.abs(v)))} kWh`;
@@ -373,13 +388,15 @@ function stepPhrase(e: Explanation, s: Step): string {
 const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}` : (xs[0] ?? ''));
 
 /** The sentence of the verdict, in plain words, from the biggest parts. */
-export function explainSentence(e: Explanation, eurPerKwh: number | null = null): string {
+export function explainSentence(e: Explanation, eurPerKwh: number | null = null, price = 0): string {
   const m = MONTHS_LONG[Number(e.month.slice(5, 7)) - 1];
   const refLabel = monthLong(e.refFrom.slice(0, 7));
   const span = e.partial ? ` (du 1er au ${Number(e.to.slice(8, 10))})` : '';
   const what = e.basis === 'linky' ? 'le logement a consommé' : 'radiateurs et chauffe-eau ont consommé';
   const eur = eurPerKwh ? `, ≈ ${nf0.format(Math.round(Math.abs(e.delta) * eurPerKwh))} €` : '';
-  if (Math.abs(e.pct) < 3) return `En ${m} ${e.month.slice(0, 4)}${span}, ${what} à peu près autant qu’en ${refLabel} (${signedPct(e.pct)}).`;
+  // the price is said apart: it moves the bill, not the consumption explained here
+  const priceText = Math.abs(price) >= 2 ? ` Le prix du kWh, lui, ${price > 0 ? 'alourdit' : 'allège'} la facture de ≈ ${nf0.format(Math.abs(price))} €.` : '';
+  if (Math.abs(e.pct) < 3) return `En ${m} ${e.month.slice(0, 4)}${span}, ${what} à peu près autant qu’en ${refLabel} (${signedPct(e.pct)}).${priceText}`;
   const up = e.delta > 0;
   const head = `En ${m} ${e.month.slice(0, 4)}${span}, ${what} ${kwhAbs(e.delta)} de ${up ? 'plus' : 'moins'} qu’en ${refLabel} (${signedPct(e.pct)}${eur}).`;
   const significant = e.steps.filter((s) => Math.abs(s.kwh) >= Math.max(5, Math.abs(e.delta) * 0.1));
@@ -388,5 +405,5 @@ export function explainSentence(e: Explanation, eurPerKwh: number | null = null)
   const part = (s: Step) => `${stepPhrase(e, s)} (${kwhSigned(s.kwh)}${s.estimated ? ', estimé' : ''})`;
   const why = pushing.length ? ` Surtout ${and(pushing.slice(0, 3).map(part))}` : '';
   const but = against.length ? `${why ? ' ; en partie compensé par' : ' En sens inverse :'} ${and(against.slice(0, 2).map(part))}` : '';
-  return `${head}${why}${but}${why || but ? '.' : ''}`;
+  return `${head}${why}${but}${why || but ? '.' : ''}${priceText}`;
 }

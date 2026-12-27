@@ -7,7 +7,8 @@ import { type DayRecord, addDays, bucketKeys, minusYears, pctChange } from './ag
 import { type Verdict, type Weather, verdict } from './analysis';
 import { MONTHS_LONG, MONTHS_SHORT, PERIOD, andList, dayShort, seasonLabel, signedPct, withUnit } from './glossary';
 import { daysBetween } from './periods';
-import { woodIn } from './wood';
+import { WOOD_ROOM, woodIn } from './wood';
+import type { StoppedSince } from './measured-days';
 import { withWood } from './isolation';
 import type { HomePeriod } from './period-default';
 // #736: the choices and the default of the period live in period-default.ts (one place)
@@ -158,11 +159,13 @@ export function heatVerdict(
   weather: Weather | null,
   cost: number | null,
   daily: Map<string, [number, number]> | null,
+  stopped: StoppedSince = new Map(),
 ): HeatVerdict {
   const first = records.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
   const wood = daily ? woodIn(daily, from, to) : null;
   const counted = withWood(records, daily); // #460: the one rule of the wood as day records
-  const v = verdict(counted, from, to, weather, first);
+  // D172: the wood is known every day (an empty date), unlike a device that can be out of reach
+  const v = verdict(counted, from, to, weather, first, new Map([...stopped, [WOOD_ROOM, '']]));
   const m = v ? moneyVerdict(v, cost === null ? null : cost + (wood?.eur ?? 0)) : null;
   return { v, m, wood, records: counted };
 }

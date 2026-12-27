@@ -171,7 +171,7 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
     <span class="verdict-icon" aria-hidden="true">${mark}</span>
     <div>
       <h2 class="verdict-title" id="verdict-title">${esc(w.headline)}</h2>
-      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${offlineNote(left)}${explainLink(r)}</p>
+      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}${sc.lost ? `, ${esc(sc.lost)}` : ''}, pour ${esc(w.expected)}.${offlineNote(left)}${r.period === 'month' ? explainLink(r) : ''}</p>
       ${body}
       ${howDetails(
         'Comment c’est calculé',
@@ -430,7 +430,7 @@ function offlineNote(named: string[] = []): string {
     .filter((o) => !named.map(leftName).includes(o.name))
     .map(
       (o) =>
-        ` <span class="verdict-warn">${WARN}<b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>, ${esc('non comptée')}.</span>`,
+        ` <span class="verdict-warn">${WARN}<b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>, ses jours sans relevé ne comptent pas.</span>`,
     )
     .join('');
 }

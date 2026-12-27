@@ -1,7 +1,8 @@
 // Outils → Une facture, loaded on demand: reconcile the cost with a real invoice (S-2.3).
 // Fills the placeholder #invoice-zone left by overview.ts. The invoices typed here stay on
 // this device, encrypted with the data key (local-store.ts), and are never sent anywhere.
-import type { DayRecord } from '../aggregate';
+import { type DayRecord, minusYears } from '../aggregate';
+import { priceEffect } from '../explain';
 import { ds, onDatasetLoaded } from '../app';
 import { type Invoice, type Reconciliation, invoiceKey, reconcile, validInvoice } from '../invoice';
 import { loadNote, saveNote } from '../local-store';
@@ -87,10 +88,24 @@ function result(inv: Invoice): string {
     </tbody></table></div>
     <h3 class="money-h">D'où vient l'écart</h3>
     <ul class="facts">${r.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul>
+    ${yearBefore(inv, r)}
     <h3 class="money-h">Part du chauffage et de l'eau chaude</h3>
     <p>Radiateurs : <strong>${fmtKwh(r.heatKwh)}</strong>${r.heatCost !== null ? `, ${eur2(r.heatCost)}${share(r.heatCost)}` : ''} · chauffe-eau : <strong>${fmtKwh(r.waterKwh)}</strong>${r.waterCost !== null ? `, ${eur2(r.waterCost)}${share(r.waterCost)}` : ''}${r.otherCost !== null ? ` · autres usages du logement (compteur moins radiateurs et chauffe-eau) : ${eur2(r.otherCost)}${share(r.otherCost)}` : ''}.</p>
-    <p class="hint muted">L'appli ne suit que le chauffage et l'eau chaude : le reste de la facture (cuisine, éclairage, appareils) n'est connu que par le compteur Linky.</p>
+    <p class="hint muted">Les autres usages (cuisine, éclairage, appareils) : <a class="link" href="#usages-flux">Où va l’électricité</a>.</p>
   </div>`;
+}
+
+/**
+ * The same days a year earlier: how much of the change is the consumption, how much the price of
+ * the kWh. Said only when every day was read on both sides: a lost day is not a cheaper bill.
+ */
+function yearBefore(inv: Invoice, r: Reconciliation): string {
+  const before = compute({ ...inv, from: minusYears(inv.from), to: minusYears(inv.to) });
+  if (r.missingDays || before.missingDays || r.energy === null || !before.energy) return '';
+  const price = priceEffect(r.energy, r.appKwh, before.energy, before.appKwh);
+  const used = r.energy - before.energy - price;
+  return `<h3 class="money-h">Les mêmes jours, un an plus tôt</h3>
+    <p id="inv-year">Hors abonnement, d’après l’appli : ${eur2(before.energy)} pour ${fmtKwh(before.appKwh)}, contre ${eur2(r.energy)} pour ${fmtKwh(r.appKwh)} cette fois, soit <strong>${signed(r.energy - before.energy)}</strong> : la consommation ${signed(used)}, le prix du kWh ${signed(price)}. <a class="link" href="#outils-expliquer">Expliquer un mois</a></p>`;
 }
 
 function card(): string {
@@ -99,7 +114,7 @@ function card(): string {
   const min = firstDay();
   const max = lastDay();
   return `<section class="card" id="invoice-card">
-    <div class="card-head"><h2>Recouper avec une facture <small class="muted">écart expliqué</small></h2></div>
+    <div class="card-head"><h2>Recouper avec une facture</h2></div>
     ${
       !costAvailable()
         ? `<p class="hint">Renseignez votre contrat ou vos prix (${GEAR}Paramètres → Contrat et prix) pour comparer une facture.</p>`

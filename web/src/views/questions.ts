@@ -7,7 +7,7 @@ import { QUESTIONS, type QuestionId, answer, answerableMonths, defaultMonth, mon
 import { activeRooms, costAvailable, costOf, esc, lastDay } from '../ui';
 import { html } from '../trusted';
 import { loadingText } from '../components';
-import { stoppedShown } from './offline-rooms';
+import { stoppedShown, stoppedSince } from './offline-rooms';
 import { type Drops, type RoomState, bedroomGrouping } from '../windows';
 
 let month: string | null = null;
@@ -47,7 +47,7 @@ export function mountQuestions(el: HTMLElement | null) {
       .finally(() => el.isConnected && (rawDataset() ?? ds) === forDs && mountQuestions(el));
   }
   const waiting = question === 'cold' && ds.meta.has_roomstate && states.status(ds) === 'loading';
-  const roomName = (id: string) => (id === BEDROOMS_ID ? 'Chambres (regroupées)' : (names.get(id) ?? 'pièce inconnue'));
+  const roomName = (id: string) => (id === BEDROOMS_ID ? 'Chambres (regroupées)' : (names.get(id) ?? raw.meta.rooms.find((r) => r.id === id)?.name ?? 'pièce inconnue'));
   const res = waiting
     ? { ok: true, lines: [loadingText('des relevés de l’état des pièces')] }
     : question
@@ -55,13 +55,14 @@ export function mountQuestions(el: HTMLElement | null) {
         records,
         weather: ds.weather,
         lastDay: last,
-        cost: costAvailable() ? (from, to) => costOf(records, from, to) : null,
+        cost: costAvailable() ? (from, to, of) => costOf(of, from, to) : null,
         roomName,
         temps: (rawDataset() ?? ds).temps, // #241: raw rooms, never a household-view mean
         roomState,
         groupOf: bedroomGrouping((rawDataset() ?? ds).meta.rooms, false),
         drops: drops?.ds === raw ? (drops.value ?? undefined) : undefined,
         stopped: stoppedShown(),
+        stoppedSince: stoppedSince(),
       })
     : null;
   el.innerHTML = html`<div class="card-head"><h2>Questions types <small class="muted">réponses calculées, sans IA</small></h2>

@@ -1,6 +1,7 @@
 // Pure analysis helpers: cost, degree days, energy signature, projection, verdict, profiles.
 
 import { type DayRecord, MIN_DJU_SPAN, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, kwhPerDju, minusYears, monthlyByYear, onWeather, pctChange, rawRecords, seasonOf } from './aggregate';
+import { type StoppedSince, daysRead, wasRead } from './measured-days';
 
 // ------------------------------------------------------------------ cost
 export interface Prices {
@@ -243,6 +244,7 @@ export interface Verdict {
   actual: number;
   expected: number;
   climate: boolean; // expected corrected by degree days
+  lost: number; // days of the period without any reading, left out of both figures (D172)
 }
 
 /**
@@ -265,7 +267,8 @@ export function referenceWindows(from: string, to: string, firstDay: string): { 
  * A reference period is used only when the data covers it entirely (#240): on the first
  * anniversary of a collection started mid-month, the half month measured would make the
  * « expected » far too low. #570: the records are those measured on both sides (callers leave
- * out referenceUnmeasured, room-offline.ts).
+ * out referenceUnmeasured, room-offline.ts). `stopped`: the rooms switched off on purpose, whose
+ * silence is a real 0 (an empty date: always known, the stove's wood).
  */
 export function verdict(
   records: DayRecord[],
@@ -273,37 +276,67 @@ export function verdict(
   to: string,
   weather: Weather | null,
   firstDay = firstDayOf(records),
+  stopped: StoppedSince = new Map(),
 ): Verdict | null {
-  const sum = (f: string, t: string, cat?: string) =>
-    records.reduce((s, r) => s + (r.day >= f && r.day <= t && (!cat || r.cat === cat) ? r.kwh : 0), 0);
+  const sum = (f: string, t: string) => records.reduce((s, r) => s + (r.day >= f && r.day <= t ? r.kwh : 0), 0);
   const actual = sum(from, to);
-  const heating = records.filter((r) => r.cat === 'heating');
-  const heatIn = (f: string, t: string) => heating.filter((r) => r.day >= f && r.day <= t);
-  const refs: { total: number; f: string; t: string; dju: number }[] = [];
-  for (const { f, t } of referenceWindows(from, to, firstDay)) {
-    const total = sum(f, t);
-    if (total <= 0) continue;
-    refs.push({ total, f, t, dju: weather ? djuBetween(weather, f, t).dju : 0 });
-  }
+  const refs: { f: string; t: string; dju: number }[] = [];
+  for (const { f, t } of referenceWindows(from, to, firstDay)) if (sum(f, t) > 0) refs.push({ f, t, dju: weather ? djuBetween(weather, f, t).dju : 0 });
   if (!refs.length || actual <= 0) return null;
-  let expected = refs.reduce((s, r) => s + r.total, 0) / refs.length;
-  let climate = false;
-  if (weather) {
-    const now = djuBetween(weather, from, to).dju;
-    const withDju = refs.filter((r) => r.dju > 5);
-    if (now > 0 && withDju.length) {
-      // #841: kWh per DJU over the days with a temperature, on both sides (heatAtPerDju)
-      const perDju = withDju.reduce((s, r) => s + kwhPerDju(heatIn(r.f, r.t), weather, r.dju), 0) / withDju.length;
-      const other = withDju.reduce((s, r) => s + (r.total - sum(r.f, r.t, 'heating')), 0) / withDju.length;
-      expected = heatAtPerDju(perDju, now, heatIn(from, to), weather) + other;
-      climate = true;
+  const climate = !!weather && djuBetween(weather, from, to).dju > 0 && refs.some((r) => r.dju > 5);
+  const used = climate ? refs.filter((r) => r.dju > 5) : refs;
+  // D172: room by room, on the days it was read: a day lost this year is not expected either, a day
+  // lost in a reference year does not lower the reference. With every day read, this is the sum over
+  // the home: kWh per degree day of the reference years × the degree days of now, plus the rest.
+  const read = daysRead(records);
+  const byRoom = new Map<string, DayRecord[]>();
+  for (const r of rawRecords(records)) (byRoom.get(`${r.cat}|${r.room}`) ?? byRoom.set(`${r.cat}|${r.room}`, []).get(`${r.cat}|${r.room}`)!).push(r);
+  const span = (room: string, f: string, t: string) => {
+    let days = 0, seen = 0, cold = 0, all = 0;
+    for (let d = f; d <= t; d = addDays(d, 1)) {
+      const w = weather?.get(d);
+      const c = w ? dju(w) : 0;
+      days++;
+      all += c;
+      if (wasRead(read, room, d, stopped)) (seen++, (cold += c));
     }
+    return { share: seen / days, cold, all };
+  };
+  let expected = 0;
+  let compared = false;
+  for (const rs of byRoom.values()) {
+    const room = rs[0].room;
+    const within = (f: string, t: string) => rs.filter((r) => r.day >= f && r.day <= t);
+    const kwh = (x: DayRecord[]) => x.reduce((s, r) => s + r.kwh, 0);
+    const now = span(room, from, to);
+    const heated = climate && rs[0].cat === 'heating';
+    const rates: number[] = [];
+    for (const r of used) {
+      const ref = span(room, r.f, r.t);
+      // read on less than half of a reference: too little to stand for it
+      if (ref.share * 2 < 1 || (heated && ref.cold * 2 < ref.all)) continue;
+      const before = within(r.f, r.t);
+      // #841: kWh per DJU over the days with a temperature, on both sides (heatAtPerDju)
+      rates.push(heated ? kwhPerDju(before, weather!, ref.cold) : kwh(before) / ref.share);
+    }
+    const current = within(from, to);
+    if (!rates.length) {
+      expected += kwh(current); // no reference for this room: it makes no gap
+      continue;
+    }
+    compared = true;
+    const rate = rates.reduce((s, x) => s + x, 0) / rates.length;
+    expected += heated ? heatAtPerDju(rate, now.cold, current, weather!) : rate * now.share;
   }
-  // #677: the one rule of a change in % (pctChange). `expected` is positive here (each reference
-  // has a positive total, and its heating is part of that total): the null branch never shows.
+  if (!compared) return null;
+  // #677: the one rule of a change in % (pctChange); null when nothing was expected
   const p = pctChange(actual, expected);
   if (p === null) return null;
-  return { level: p > 10 ? 'high' : p < -10 ? 'low' : 'normal', pct: p, actual, expected, climate };
+  // D172: the days no device was read (the stove's wood is no reading), said beside the figures
+  let lost = 0;
+  const rooms = [...read.keys()].filter((r) => stopped.get(r) !== '');
+  for (let d = from; d <= to; d = addDays(d, 1)) if (!rooms.some((r) => read.get(r)!.has(d))) lost++;
+  return { level: p > 10 ? 'high' : p < -10 ? 'low' : 'normal', pct: p, actual, expected, climate, lost };
 }
 
 // ------------------------------------------------------------------ hourly profiles

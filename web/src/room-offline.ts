@@ -14,6 +14,7 @@ import { type Category, type DayRecord, addDays, minusYears } from './aggregate'
 import { uncertainDays } from './checks';
 import { type Weather, dju, linearFit, referenceWindows } from './analysis';
 import { andList, dayShort } from './glossary';
+import { daysBetween } from './periods';
 import { WOOD_ROOM } from './wood';
 
 /** 48 h without a daily reading make a room « hors ligne » (alert of the collection as well). */
@@ -213,12 +214,16 @@ export function offlineText(run: Pick<OfflineRun, 'from' | 'to' | 'ongoing' | 's
 
 /**
  * Rooms to leave out of a comparison of [from, to] with the same days a year earlier: those
- * with days without reading in either window (#346: a room that is no longer measured is not
- * « en baisse »). A room switched off on purpose stays: its fall is real (a change of heating).
+ * without reading on half of either window or more (#346: a room that is no longer measured is
+ * not « en baisse »). Under that (D172), the room stays and its lost days alone are left out
+ * (verdict, pairedYears): two weeks lost do not take a room out of twelve months. A room switched
+ * off on purpose stays: its fall is real (a change of heating).
  */
 export function notComparable(runs: OfflineRun[], from: string, to: string): Set<string> {
   const out = new Set<string>();
-  for (const r of runs) if (!r.stopped && (offlineDaysIn([r], r.room, from, to) || offlineDaysIn([r], r.room, minusYears(from), minusYears(to)))) out.add(r.room);
+  const live = runs.filter((r) => !r.stopped);
+  const half = (room: string, f: string, t: string) => offlineDaysIn(live, room, f, t) * 2 >= daysBetween(f, t);
+  for (const { room } of live) if (half(room, from, to) || half(room, minusYears(from), minusYears(to))) out.add(room);
   return out;
 }
 

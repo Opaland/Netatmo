@@ -10,7 +10,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
-import { axeAudit, axeKept } from './lib.mjs';
+import { axeAudit, axeKept, ready } from './lib.mjs';
 import { chromium, webkit } from 'playwright';
 import { capturesOut } from './captures.mjs';
 
@@ -95,6 +95,19 @@ try {
     await page.click('#demo');
     await page.waitForSelector('header.top', { timeout: 30000 });
     if (big) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    // D172: « Pourquoi ? » explains a month, so it goes with « Mois » alone; February 2025 against the
+    // eleven days kept of February 2024 is compared on those days, not « +92 %, surtout des usages »
+    await go(page, 'accueil');
+    await page.getByRole('radio', { name: '12 mois', exact: true }).first().click();
+    await ready(page);
+    check((await page.locator('.verdict a.verdict-link').count()) === 0, `${name} : « Pourquoi ? » sous le verdict des 12 mois n'explique que le dernier mois`);
+    await page.getByRole('radio', { name: 'Mois', exact: true }).first().click();
+    await ready(page);
+    await go(page, 'outils-expliquer-2025-02');
+    const feb = await page.locator('#view').innerText();
+    check(/sans 17 jours perdus/.test(feb) && /à peu près autant/.test(feb), `${name} : février 2025 comparé à un mois en partie perdu (« ${feb.slice(0, 300)} »)`);
+    check(/Prix du kWh\s: −\d/.test(feb), `${name} : la baisse du prix du kWh de février 2025 n'est pas dite`);
 
     // ---------------------------------------------------------------- Accueil: the room offline, the stove, the link under the verdict
     progress(`${name} : Accueil`);
