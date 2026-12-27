@@ -44,8 +44,15 @@ export const cutDaysIn = (from: string, to: string): string[] => [...cutDays().k
  * power cut is not an « économe » day.
  */
 export function judgedOut(records: DayRecord[], from: string, to: string): Set<string> {
-  return notJudged(records, ds!.estimated, cutDays().keys(), from, to);
+  // four cards of the Accueil ask it for the same years of days
+  const known = judgedMemo.get(records);
+  const key = `${from}|${to}`;
+  if (known?.ds === ds && known?.key === key) return known.out;
+  const out = notJudged(records, ds!.estimated, cutDays().keys(), from, to);
+  judgedMemo.set(records, { ds: ds!, key, out });
+  return out;
 }
+const judgedMemo = new WeakMap<DayRecord[], { ds: Dataset; key: string; out: Set<string> }>();
 
 // S-1.10: rebuilding lost days is opt-in (remembered on this device) and lazily loaded.
 const RECON_KEY = lsKey('recon');

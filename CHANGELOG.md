@@ -28,6 +28,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   mois sans aucun relevé répondait « −100 % » : elle dit maintenant qu'aucun jour n'a été relevé. Un
   test tire 120 logements égaux, à +20 % et à −20 %, avec des trous au hasard : chaque écran doit dire
   exactement cet écart.
+- **L'Accueil s'affiche presque deux fois plus vite** : les règles des jours perdus relisaient quatre ans de
+  jours à chaque carte. Mesuré sur la démonstration, processeur ralenti six fois : 717 ms la veille,
+  1 150 ms avec ces règles, 610 ms maintenant. Le calcul est fait une fois pour toutes les cartes.
 - **Jours perdus : l'application et le collecteur écartent la même chose, et un test le tient** (#1027, #1024).
   La règle est écrite deux fois ; un commentaire disait « jumelle ». Quinze mille archives tirées au hasard,
   comparées des deux côtés, ont montré quatre écarts, tous autour d'une pièce **arrêtée exprès** : ajoutée
