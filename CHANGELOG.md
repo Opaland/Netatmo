@@ -266,6 +266,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **L'objectif d'une pièce et les mois « à climat égal » suivent la règle des jours sans relevé** (#998, D171) : un mois
   perdu annonçait « Objectif atteint ». Quand le radiateur est arrêté volontairement, l'objectif le dit au lieu
   de féliciter ; « Chauffage par degré-jour » ne compte plus le froid des jours sans relevé.
+- **Les alertes se lisent comme du texte** : écrites à 14 px, la taille d'une légende, elles passent à 16 px. La ligne sous
+  la période est faite de phrases, et « Liste / Plan » ne touche plus la liste des pièces.
 - **Le rapport imprimé ou en PDF a ses douze mois** : le tableau de la puissance maximale s'arrêtait à octobre, sans
   rien dire. Ses tuiles disent ce qu'elles comptent (chauffage et eau chaude), et le tableau « Par pièce » montre les
   kWh des jours comparés : une hausse visible n'y porte plus « −5 % ».

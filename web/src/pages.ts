@@ -378,7 +378,7 @@ function renderEtat(view: HTMLElement) {
   const todoText = offlineNow()
     .map(
       (o) =>
-        `<b>${esc(o.name)}</b> est hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== (last ?? '').slice(0, 4)))} : vérifier l’alimentation du radiateur, puis le redémarrer (<a class="link" href="#${routeKey({ page: 'piece', room: o.id })}">que faire ?</a>).`,
+        `<b>${esc(o.name)}</b> est hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== (last ?? '').slice(0, 4)))} : vérifier l’alimentation du radiateur, puis le redémarrer <span class="term-wrap">(<a class="link" href="#${routeKey({ page: 'piece', room: o.id })}">que faire ?</a>).</span>`,
     )
     .join(' ');
   const inHead = !!todoText && !!last && !s.stale && !s.renew.length && s.level === 'warn' && !failing;
