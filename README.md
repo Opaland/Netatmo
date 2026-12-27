@@ -471,7 +471,8 @@ CRE en [open data](https://www.data.gouv.fr/datasets/historique-des-tarifs-regle
 mis à jour à chaque déploiement). Pour ajouter un autre fournisseur, il suffit d'un fichier de tarifs
 au même format dans `web/public/tarifs/` et d'une ligne dans `web/src/offers.ts`. Le comparateur
 (onglet Comparer) recalcule Base, heures creuses et Tempo sur les mêmes jours, avec la couleur Tempo
-réelle de chaque jour ([api-couleur-tempo.fr](https://www.api-couleur-tempo.fr)). Avant
+réelle de chaque jour ([api-couleur-tempo.fr](https://www.api-couleur-tempo.fr)). Au-dessus de 15 kVA,
+où le tarif Base n'est pas proposé, seules les heures creuses et Tempo sont comparées. Avant
 l'activation des tarifs dans l'application Intuis (2025), la répartition heures pleines / creuses
 n'existe pas : elle est estimée pour chaque pièce à partir de sa répartition mesurée depuis. Vous
 pouvez aussi saisir vos propres prix. Ces réglages restent sur votre appareil.
@@ -517,6 +518,15 @@ quatre heures ; elle écarte les fenêtres ouvertes, les soirs de poêle et les 
 la médiane des nuits et dit « pas assez de nuits » sous dix nuits. C'est un classement des pièces
 entre elles, pas un diagnostic : la chaleur des pièces voisines, une pièce non chauffée à côté et le
 soleil de l'après-midi le déplacent, et « Comment c'est calculé » l'écrit. Seuils réglés sur la démo.
+
+**Tableau électrique.** ⚙ Paramètres → Mon logement → *Tableau électrique* : vos tableaux, leurs
+rangées (interrupteur différentiel de type AC ou A) et leurs disjoncteurs (nom, calibre, usage, pièce
+alimentée, « coupé habituellement »). Une pièce dont tous les circuits de radiateur (ou celui du
+chauffe-eau) sont notés coupés, et qui n'envoie plus rien, est dite **« coupée au tableau »** et non
+« hors ligne » : pas d'alerte à l'écran ni dans l'issue de la nuit, et ses jours restent sans relevé
+(jamais 0 kWh). L'analyse par l'IA, le rattrapage et l'audit des données ne lisent pas encore le
+tableau. Appliqué aussitôt sur cet appareil (brouillon chiffré), enregistré pour le foyer dans le
+**secret** `ELECTRIC_PANEL_JSON`, scellé dans le navigateur et recopié chiffré par la collecte.
 
 **Radiateur arrêté ou retiré.** Une pièce chauffée autrement dont les radiateurs sont coupés ou
 démontés se déclare dans ⚙ Paramètres → Mon logement → *Radiateurs arrêtés volontairement*, avec une

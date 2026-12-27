@@ -62,6 +62,10 @@ SECRETS = {
     "FLOOR_PLAN_JSON": json.dumps(
         {"levels": [{"id": "rdc", "rooms": [{"id": "p1", "name": "Véranda Zorglub", "x": 0, "y": 0, "w": 4, "h": 3}]}]}
     ),
+    # #1054: the electrical panel: never a circuit name in a log.
+    "ELECTRIC_PANEL_JSON": json.dumps(
+        {"boards": [{"name": "Tableau Zorglub", "rows": [{"rcd": "A", "breakers": [{"label": "Circuit Zorglub"}]}]}]}
+    ),
 }
 # #459: a plaintext repository variable left from before the migration (read after the secret):
 # the log names it, never its value.

@@ -132,6 +132,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Votre tableau électrique, et « coupée au tableau »** (#1054, première tranche de #349, D189) : ⚙ Mon
+  logement → *Tableau électrique* note les disjoncteurs, la pièce que chacun alimente et ceux qui restent
+  coupés ; chiffré et partagé comme les autres réglages du foyer. Une pièce coupée exprès n'est plus dite
+  « hors ligne » et ne déclenche plus d'alerte. Vérifié sur la démo (données fictives) seulement.
 - **« Je pars quelques jours »** (Outils, et sous les absences passées). Deux dates et la température laissée :
   l'appli estime ce que rapportent le chauffage baissé et le chauffe-eau coupé, sur la météo des mêmes dates les
   années passées, puis dit quoi faire avant de fermer la porte, radiateurs hors ligne compris. Les dates ne sont
@@ -291,6 +295,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Au-dessus de 15 kVA, les offres sont de nouveau comparées** (#1035) : le tarif réglementé Base n'existe pas
+  à ces puissances, et la comparaison, faite sur les seuls jours que les trois offres savent chiffrer, restait
+  vide. Heures creuses et Tempo sont comparées entre elles, et l'appli dit que Base n'est pas proposée
+  (comparateur, voiture électrique, offre de marché, rapport). Jusqu'à 15 kVA, rien ne change.
 - **Une appli qui ne reçoit plus rien ne rassure plus.** Dans la vue Proche, collecte arrêtée depuis des
   semaines, l'Accueil affichait encore « vous consommez comme d'habitude » et « Il fait bon ». Il dit maintenant le
   dernier jour reçu, qu'il ne sait rien d'aujourd'hui, et qui appeler ; une pièce muette dit aussi qui prévenir.
