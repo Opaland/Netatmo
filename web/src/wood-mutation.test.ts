@@ -133,6 +133,20 @@ describe('#678 : le bois réparti sur les jours', () => {
     const d = woodDaily(settings([oak('2024-09-20')]), w, '2024-09-01');
     expect([...d.keys()]).toEqual(['2024-09-01']);
   });
+  it('#1005 : la météo commence en cours de saison, tout le bois ne tombe pas sur ses jours', () => {
+    const days = (from: string, to: string) => { const out = []; for (let d = from; d <= to; d = addDays(d, 1)) out.push(d); return out; };
+    const buy = settings([oak('2024-09-20')]);
+    // 10 °C under the base every day: 1 March → 31 August is 184 of the 365 days of the season
+    const part = weatherOf([...days('2025-03-01', '2025-08-31'), ...days('2025-09-01', '2026-08-31')], () => 8);
+    expect(woodIn(woodDaily(buy, part, '2026-08-31'), '2024-09-01', '2025-08-31').kwh).toBeCloseTo((HEAT * 184) / 365, 6);
+    // known from the first day of the season: all of it
+    const all = weatherOf(days('2024-09-01', '2025-08-31'), () => 8);
+    expect(woodIn(woodDaily(buy, all, '2025-08-31'), '2024-09-01', '2025-08-31').kwh).toBeCloseTo(HEAT, 6);
+  });
+  it('#1005 : douze jours de météo ne prennent pas le bois de toute la saison', () => {
+    const w = weatherOf(Array.from({ length: 12 }, (_, k) => addDays('2024-12-15', k)), () => 8);
+    expect(woodIn(woodDaily(settings([oak('2024-09-20')]), w, '2024-12-26'), '2024-09-01', '2024-12-31').kwh).toBeCloseTo((HEAT * 12) / 212, 6);
+  });
   it('du bois gratuit est réparti ; une saison qui ne brûle rien ne met rien sur les jours', () => {
     expect(woodDaily(settings([oak('2024-09-20', { price: 0 })]), null, '2024-12-31').size).toBe(92);
     const none = settings([oak('2024-09-20')], { burnt: [{ season: 2024, steres: 0 }] });

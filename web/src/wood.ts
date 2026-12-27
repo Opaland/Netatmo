@@ -244,9 +244,12 @@ export function readingIgnored(s: WoodSettings, b: WoodBurnt): boolean {
 
 const seasonDays = (y: number, last: string): [string, string] => [`${y}-09-01`, `${y + 1}-08-31` < last ? `${y + 1}-08-31` : last];
 
+/** Days from October to April: the months a season's wood burns in when no weather says better. */
+const HEATING_DAYS = 212;
+
 /**
  * Wood heat and cost per day: each season's wood burnt (woodSeasons: the stock rule) spread over its days in proportion to their
- * degree days (base 18 °C). A season still running is spread over the degree days of an average
+ * degree days (base 18 °C). A season still running, or begun before the weather is known, is spread over the degree days of an average
  * whole season (the complete ones of the weather): what is still in the woodshed is not counted
  * yet. Without weather, evenly from October to April.
  */
@@ -256,8 +259,8 @@ export function woodDaily(s: WoodSettings, weather: Weather | null, last: string
   if (!seasons.length || !last) return out;
   // degree days of the whole seasons the weather covers, for a season still running
   const whole: number[] = [];
-  if (weather) {
-    const first = [...weather.keys()].sort()[0];
+  const first = weather ? ([...weather.keys()].sort()[0] ?? '') : '';
+  if (weather && first) {
     for (let y = Number(first.slice(0, 4)); `${y + 1}-08-31` <= last; y++) {
       if (`${y}-09-01` < first) continue;
       let sum = 0;
@@ -275,15 +278,18 @@ export function woodDaily(s: WoodSettings, weather: Weather | null, last: string
       weight.set(d, weather ? (weather.has(d) ? dju(weather.get(d)!) : 0) : m >= 10 || m <= 4 ? 1 : 0);
     }
     const so = [...weight.values()].reduce((a, b) => a + b, 0);
-    const complete = to === `${w.season + 1}-08-31`;
-    // running: an average season's degree days, or the days of October to April without weather
-    const denom = complete ? so : weather ? Math.max(so, usual ?? so) : 212;
-    if (denom <= 0) continue;
+    // #1005: a season the weather only covers in part is spread as one still running, or all of its
+    // wood would fall on the days known
+    const complete = to === `${w.season + 1}-08-31` && !(first > from);
+    // running: an average season's degree days, or, without a whole season to know them, the known days
+    // of October to April over all of them (#1005: twelve days of data took all of the wood)
+    const cold = [...weight].filter(([d, x]) => x > 0 && (Number(d.slice(5, 7)) >= 10 || Number(d.slice(5, 7)) <= 4)).length;
+    const share = complete ? 1 : usual !== null ? so / Math.max(so, usual) : Math.min(1, cold / HEATING_DAYS);
+    if (so <= 0) continue;
     // #469: the share of the season so far stays the degree days'; the fires only choose its days
     const days = (fires && onFireDays(weight, fires)) || weight;
     const sum = [...days.values()].reduce((a, b) => a + b, 0);
     if (sum <= 0) continue;
-    const share = so / denom;
     for (const [d, x] of days) {
       if (!x) continue;
       const cur = out.get(d) ?? [0, 0];

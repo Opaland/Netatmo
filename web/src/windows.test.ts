@@ -172,11 +172,20 @@ describe('room states, v1.4 remainders (S-13.3, S-13.4, S-13.6)', () => {
     ]);
     const r = coldReasons(temps, rs, '2025-01-01', '2025-01-31');
     expect(r.get('salon')).toEqual({ cold: 3, window: 1, openHours: 3.3, away: 0, lowSetpoint: 0, unexplained: 1, noData: 1 });
-    // ch1 on the 15th: window 1.1 h comes first; on the 16th: setpoint 18 °C
+    // ch1 on the 15th: window 1.1 h comes first (frost-guard that day); on the 16th: setpoint 18 °C
     expect(r.get('ch1')).toMatchObject({ cold: 2, window: 1, lowSetpoint: 1 });
     // bedrooms grouped (S-13.5): raw temperatures, the group explained by its own raw states
     const g = coldReasons(temps, rs, '2025-01-01', '2025-01-31', bedroomGrouping([{ id: 'salon', name: 'Salon' }, { id: 'ch1', name: 'Chambre 1' }], false));
     expect(g.get(BEDROOMS_ID)).toMatchObject({ cold: 2, window: 1, lowSetpoint: 1 });
+  });
+
+  it('#1007: the temperature asked for, held, comes before a window open that day', () => {
+    const open: RoomState = { seen: { '2025-01-14': ALL }, rooms: { ch: { '2025-01-14': { n: 24, open_window_h: 2 } } } };
+    const at = (mean: number, asked: number | null) => coldReasons(new Map([['ch', new Map<string, [number, number | null]>([['2025-01-14', [mean, asked]]])]]), open, '2025-01-01', '2025-01-31').get('ch');
+    expect(at(17.5, 18)).toMatchObject({ window: 0, openHours: 0, lowSetpoint: 1 });
+    expect(at(17.4, 18)).toMatchObject({ window: 1, openHours: 2, lowSetpoint: 0 });
+    expect(at(18.8, 19)).toMatchObject({ window: 1, lowSetpoint: 0 }); // the threshold itself was asked for
+    expect(at(18, null)).toMatchObject({ window: 1, lowSetpoint: 0 });
   });
 
   describe('#241: a group counts calendar days, from the raw (coldest) bedroom', () => {

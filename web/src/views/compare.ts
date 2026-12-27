@@ -332,9 +332,9 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
       if (lost) caveats.push(`Total de ${y} ${INCOMPLETE} : ${incompleteText(inc.unmeasured.map(low), inc.days, cats.filter((c) => !inc.unmeasured.includes(c)).map(low), UNMEASURED)}`);
       const usage = (c: Category, kwh: number) => (inc.unmeasured.includes(c) ? UNMEASURED_CELL : kwh);
       const since = y === firstYear && first > `${y}-01-01` ? ` <small class="muted">depuis le ${shortDate(first)}</small>` : '';
-      const cost = costOf(records, `${y}-01-01`, end, true);
-      // #464: the cold of the year from the first day of data, « au moins » when days are missing
       const from = y === firstYear && first > `${y}-01-01` ? first : `${y}-01-01`;
+      const cost = costOf(records, from, end, true); // #1004: no subscription for the days before the data
+      // #464: the cold of the year from the first day of data, « au moins » when days are missing
       const heatRecs = records.filter((r) => r.cat === 'heating');
       const w = ds!.weather ? yearCold(ds!.weather, y, from, end, (has) => total(heatRecs.filter((r) => has(r.day)), from, end)) : null;
       if (w?.caveat) caveats.push(w.caveat);
@@ -537,7 +537,8 @@ function powerControl(): string {
 function comparatorCard() {
   if (tenant().on) return tenantNote('Le comparateur d\'offres est masqué'); // S-12.6
   if (!ds!.offers.size || !ds!.tempo.rows.length) return '';
-  const { all, scope } = comparison();
+  // #1002: the last twelve months, as « Ce qui vaut le coup » counts them: one gain for one question
+  const { shown: all, scope } = comparison();
   // #353: a simulated power without regulated tariffs on the period: the card stays, with its list
   // (it used to vanish with it, leaving no way back)
   if (!all.hphc.days)
@@ -549,11 +550,11 @@ function comparatorCard() {
   const names = { base: 'Base', hphc: 'Heures pleines / creuses', tempo: 'Tempo' };
   const diff = tot('hphc') - tot(best);
   return `<section class="card">
-    <h2>Quelle offre EDF aurait coûté le moins ? <small class="muted">tarifs réglementés, ${WITH_SUBSCRIPTION}, ${scope === 'logement' ? 'tout le logement' : 'radiateurs et chauffe-eau'}, ${all.hphc.days} jours</small></h2>
+    <h2>Quelle offre EDF aurait coûté le moins ? <small class="muted">tarifs réglementés, ${WITH_SUBSCRIPTION}, ${scope === 'logement' ? 'tout le logement' : 'radiateurs et chauffe-eau'}, ${all.hphc.days >= 360 ? '12 derniers mois' : plural(all.hphc.days, 'jour')}</small></h2>
     <p class="period-total">${
       best === 'hphc'
         ? 'Votre option <strong>heures pleines / creuses</strong> a été la moins chère.'
-        : `En <strong>${names[best]}</strong>, vous auriez payé <strong>${fmtEur(diff)}</strong> de moins qu'en heures pleines / creuses sur la période.`
+        : `En <strong>${names[best]}</strong>, vous auriez payé <strong>${fmtEur(diff)}</strong> de moins qu'en heures pleines / creuses ${all.hphc.days >= 360 ? 'sur les 12 derniers mois' : `sur ${plural(all.hphc.days, 'jour')}`}.`
     }</p>
     ${powerControl()}
     ${simWarning()}
