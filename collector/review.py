@@ -127,9 +127,10 @@ Règles impératives :
 chiffre ; tu peux arrondir un chiffre fourni à l'entier.
 - « evolution_a_climat_egal_pct » corrige la rigueur de l'hiver (degrés-jours) : c'est le chiffre qui \
 dit si le logement a vraiment consommé plus ou moins. Les pièces de « pieces_hors_comparaison » \
-n'ont pas été mesurées sur les deux périodes : ne les compare pas. « jours_compares » sur \
-« jours_de_la_periode », quand il est fourni : des jours n'ont pas été relevés l'une des deux années ; les \
-totaux des deux périodes ne se comparent alors pas, dis que la comparaison porte sur ces jours communs.
+n'ont pas été assez mesurées sur les deux périodes : ne les compare pas. « jours_compares » sur \
+« jours_de_la_periode », quand il est fourni : des jours ont été perdus, les chiffres et les degrés-jours \
+de « comparaison » ne portent que sur les jours relevés les deux années ; dis-le, et ne les compare pas aux \
+totaux de la période. Sans aucun kWh dans « comparaison », dis que trop de jours manquent pour comparer.
 - Les pistes sont celles de « pistes » (trois au plus), dans l'ordre de leur rang ; reprends \
 pour chacune ses kWh, et ses euros quand ils sont donnés, et dis que c'est une estimation par la règle indiquée dans \
 « hypothese », pas une mesure. N'en propose pas d'autre.
@@ -272,33 +273,44 @@ def review_facts(store: Store, key: str) -> dict | None:
     cmp_now = sum(now[r] for r in both)
     cmp_prev = sum(kwh(r, pfirst, plast) for r in both)
     if cmp_prev > 0:
-        cmp: dict = {"total_kwh": r1(cmp_now), "total_kwh_periode_precedente": r1(cmp_prev)}
-        cmp["evolution_pct"] = round(pct_change(cmp_now, cmp_prev))
-        h_now = sum(now[r] for r in both if rooms[r]["category"] == "heating")
-        h_prev = sum(kwh(r, pfirst, plast) for r in both if rooms[r]["category"] == "heating")
-        cmp["chauffage_kwh"], cmp["chauffage_kwh_periode_precedente"] = r1(h_now), r1(h_prev)
+        # D172: the days read on both sides, for the kWh as for the cold (the app's climateChange)
+        stopped = stopped_since(meta)
+        heated = {r: daily[r] for r in both if rooms[r]["category"] == "heating" and r in daily}
+        common = common_days(heated, first, last, stopped)
+        few = too_few_days(common.kept, common.total)
+        every = common_days({r: daily[r] for r in both if r in daily}, first, last, stopped)
+        cmp: dict = {}
+        # a day or a room lost on one side: the raw totals do not compare, they are not given
+        if every.kept == every.total and set(every.rooms) == {r for r in both if now[r] or kwh(r, pfirst, plast)}:
+            cmp["total_kwh"], cmp["total_kwh_periode_precedente"] = r1(cmp_now), r1(cmp_prev)
+            cmp["evolution_pct"] = round(pct_change(cmp_now, cmp_prev))
+        if common.kept < common.total:
+            cmp["jours_compares"], cmp["jours_de_la_periode"] = common.kept, common.total
+
+        def over(days: set[str]) -> float:
+            return sum(wh for r in common.rooms for d, wh in heated[r].items() if d in days) / 1000
+
+        h_prev = over(common.before)
+        if not few and h_prev:
+            cmp["chauffage_kwh"], cmp["chauffage_kwh_periode_precedente"] = r1(over(common.now)), r1(h_prev)
         weather = store.doc("weather").get("outdoor", {})
 
         def dju(days: set[str]) -> float:
             return sum(degree_days(w[0], w[1]) for d, w in weather.items() if d in days and w)
 
-        # D172: the days read on both sides, for the kWh as for the cold (the app's climateChange)
-        heated = {r: daily[r] for r in both if rooms[r]["category"] == "heating" and r in daily}
-        common = common_days(heated, first, last, stopped_since(meta))
         d_now, d_prev = dju(common.now), dju(common.before)
         w_now = heat_on_weather(heated, common.rooms, {d: weather.get(d) for d in common.now}, first, last)
         w_prev = heat_on_weather(heated, common.rooms, {d: weather.get(d) for d in common.before}, pfirst, plast)
-        few = too_few_days(common.kept, common.total)
         change = None if few else per_dju_change(w_now, d_now, w_prev, d_prev)
         if change is not None:
             cmp["dju"], cmp["dju_periode_precedente"] = round(d_now), round(d_prev)
             cmp["chauffage_kwh_par_dju"] = round(w_now / d_now, 2)
             cmp["chauffage_kwh_par_dju_periode_precedente"] = round(w_prev / d_prev, 2)
             cmp["evolution_a_climat_egal_pct"] = round(change)
-            if common.kept < common.total:
-                cmp["jours_compares"], cmp["jours_de_la_periode"] = common.kept, common.total
-        if left_out:
-            cmp["pieces_hors_comparaison"] = sorted(room_alias[r] for r in left_out if r in room_alias)
+        seen = {r for r in heated if now[r] or kwh(r, pfirst, plast)}
+        out = set(left_out) | (seen - set(common.rooms))  # read on half of the days or fewer: named too
+        if out:
+            cmp["pieces_hors_comparaison"] = sorted(room_alias[r] for r in out if r in room_alias)
         facts["comparaison"] = cmp
 
     # the rooms, the most consuming first, with their mean setpoint over the period

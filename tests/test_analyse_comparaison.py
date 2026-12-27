@@ -92,7 +92,7 @@ def test_the_analysis_sends_the_comparison_and_its_rule(tmp_path):
     (kw,) = client.created
     sent = json.loads(kw["messages"][0]["content"].split("\n", 1)[1])
     assert sent["comparaison_annee_precedente"]["pieces_hors_comparaison"] == ["Pièce B"]
-    assert "« pieces_hors_comparaison » n'ont pas été mesurées sur les deux mois" in SYSTEM
+    assert "« pieces_hors_comparaison » n'ont pas été assez mesurées sur les deux mois" in SYSTEM
     assert "comparaison_annee_precedente" in kw["system"]
 
 

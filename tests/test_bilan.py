@@ -22,6 +22,7 @@ from collector.budget import DEFAULT_CAPS, METER
 from collector.insights import analysis_facts, nightly
 from collector.measured_days import common_days
 from collector.model import HEATING, WATER_HEATER
+from collector.questions import question_facts
 from collector.review import (
     LOWER_BY_C,
     MAX_TRACKS,
@@ -98,6 +99,36 @@ def test_a_day_lost_is_not_a_change_of_the_heating(tmp_path):
     cut = review_facts(store, SEASON)["comparaison"]
     assert cut["evolution_a_climat_egal_pct"] == whole["evolution_a_climat_egal_pct"] == 8
     assert (cut["jours_compares"], cut["jours_de_la_periode"]) == (152, 212)
+    assert "evolution_pct" not in cut and "total_kwh" not in cut  # raw totals with days lost: not given
+    assert (cut["chauffage_kwh"], cut["chauffage_kwh_periode_precedente"]) == (19 * 152, 19 * 152)
+    lose(store, set(PREV[5:]))
+    few = review_facts(store, SEASON)["comparaison"]
+    assert set(few) == {"jours_compares", "jours_de_la_periode", "pieces_hors_comparaison"}
+    assert few["jours_compares"] == 5
+
+
+def test_a_room_read_too_few_days_is_left_out_and_named(tmp_path):
+    """D172: the Salon lost 130 days of the winter before: out of the comparison, and said so."""
+    store = home(tmp_path)
+    for year in ("2024", "2025"):
+        days = store.doc(year)["daily"]["100"]
+        for d in PREV[40:170]:
+            days.pop(d, None)
+    cmp = review_facts(store, SEASON)["comparaison"]
+    assert "Pièce A" in cmp["pieces_hors_comparaison"] and "evolution_pct" not in cmp
+    assert cmp["chauffage_kwh"] == (6 + 4) * 212
+
+
+def test_a_radiator_switched_off_on_purpose_keeps_its_days(tmp_path):
+    """#346, D172: the Cuisine off since 1 January and read no more: its silence is a real 0."""
+    store = home(tmp_path)
+    store.meta["stopped_rooms"][0]["from"] = "2026-01-01"
+    for d in list(store.doc("2026")["daily"]["500"]):
+        del store.doc("2026")["daily"]["500"][d]
+    cmp = review_facts(store, SEASON)["comparaison"]
+    assert "jours_compares" not in cmp and cmp["chauffage_kwh"] == 15 * 212 + 4 * 92
+    month = analysis_facts(store, "2026-01")["comparaison_annee_precedente"]
+    assert "jours_compares" not in month and month["chauffage_kwh"] == 15 * 31
 
 
 def test_a_day_lost_in_the_month_analysed_either(tmp_path):
@@ -109,10 +140,20 @@ def test_a_day_lost_in_the_month_analysed_either(tmp_path):
     cut = facts["comparaison_annee_precedente"]
     assert cut["evolution_a_climat_egal_pct"] == whole["evolution_a_climat_egal_pct"]
     assert "jours_compares" not in whole
-    assert (cut["jours_compares"], facts["jours_du_mois"]) == (20, 31)
+    assert (cut["jours_compares"], cut["jours_du_mois"]) == (20, 31)
+    # every number compared, on the same 20 days: rooms, totals, cold; none left beside it on the whole month
+    room = next(p for p in cut["pieces"] if p["piece"] == "Pièce A")
+    assert (room["kwh"], room["kwh_annee_precedente"], room["evolution_kwh"]) == (180.0, 200.0, -20.0)
+    assert (cut["chauffage_kwh"], cut["chauffage_kwh_annee_precedente"]) == (380.0, 380.0)
+    assert (cut["dju"], cut["dju_annee_precedente"]) == (240, 260)
+    assert not [k for k in facts if k.endswith("_annee_precedente") and k.startswith(("total", "chauff", "cout"))]
+    assert not [p for p in facts["pieces"] if "kwh_annee_precedente" in p]
     lose(store, set(_span("2026-01-04", "2026-01-31")))
     few = analysis_facts(store, "2026-01")
-    assert "evolution_a_climat_egal_pct" not in few.get("comparaison_annee_precedente", few)
+    block = few["comparaison_annee_precedente"]
+    assert set(block) == {"jours_compares", "jours_du_mois", "pieces_hors_comparaison"} and block["jours_compares"] == 3
+    asked = {q["id"] for q in question_facts(store, "2026-01")["questions"]}
+    assert not asked & {"cout", "froid", "piece"}  # nothing to compare with: not asked
 
 
 # ------------------------------------------------------------------ when (proposed, to be confirmed)

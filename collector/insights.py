@@ -31,7 +31,7 @@ from pathlib import Path
 from . import claude, standby, unusual
 from .budget import METER
 from .claude import MODEL, unknown_numbers  # noqa: F401 - the harness's rules, read here by the tests
-from .measured_days import common_days, stopped_since, too_few_days
+from .measured_days import CommonDays, common_days, stopped_since, too_few_days
 from .model import WATER_HEATER, classify_room
 from .storage import Store
 from .weather import degree_days, heat_on_weather
@@ -79,11 +79,11 @@ une certitude ; ne parle pas des chambres une par une.
 - « prises » : l'électroménager mesuré par des prises connectées. « jours_mesures » sur \
 « jours_du_mois » : un jour sans mesure est inconnu, pas nul ; dis-le quand des jours manquent. \
 « part_des_prises_dans_le_logement_pct » rapporte chaque prise au compteur Linky des mêmes jours.
-- « jours_compares » sur « jours_du_mois », quand il est fourni : des jours n'ont pas été relevés l'une des \
-deux années. Les totaux des deux mois ne se comparent alors pas ; seule « evolution_a_climat_egal_pct », \
-calculée sur ces jours communs, dit si le chauffage a baissé ou monté. Dis-le.
 - « comparaison_annee_precedente », quand il est fourni, porte seul la comparaison avec l'an dernier : \
-les pièces de « pieces_hors_comparaison » n'ont pas été mesurées sur les deux mois, ne les compare pas.
+les pièces de « pieces_hors_comparaison » n'ont pas été assez mesurées sur les deux mois, ne les compare pas. \
+Quand il contient « jours_compares » sur « jours_du_mois », des jours ont été perdus : ses chiffres, ses \
+« pieces » comprises, ne comptent que les jours relevés les deux années ; dis-le, et ne les compare pas aux \
+totaux du mois. S'il ne contient alors aucun chiffre d'énergie, dis que trop de jours manquent pour comparer.
 - « logement_total_kwh_linky » couvre « jours_mesures_linky » jours quand des jours manquent ; \
 « part_chauffage_et_chauffe_eau_pct » rapporte radiateurs et chauffe-eau au compteur des mêmes jours \
 (« jours_de_la_part_chauffage » quand il en manque).
@@ -276,12 +276,14 @@ def _per_dju_change(
     return a, b, (a / b - 1) * 100
 
 
-def _energy_cost(store: Store, rooms: dict, contract: list[dict], first: str, last: str) -> float | None:
+def _energy_cost(
+    store: Store, rooms: dict, contract: list[dict], first: str, last: str, only: set[str] | None = None
+) -> float | None:
     """Energy cost (€, subscription excluded) of the rooms over [first, last], as the app
     computes it (web/src/analysis.ts offPeakColumn, offPeakShares, energyCostTrve): tariff detail
     when known, else the room's off-peak share over every year (D101). The off-peak column comes
-    from every water heater of the home, priced here or not. Both sides are tested against
-    web/src/__fixtures__/cout-heures-creuses.json."""
+    from every water heater of the home, priced here or not. `only`: the days counted (D172). Both sides are
+    tested against web/src/__fixtures__/cout-heures-creuses.json."""
     # #550: the year files read as the app reads them (a day in two files once, its own year's value)
     merged = store.section("tariffs")
     water = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") == WATER_HEATER}
@@ -305,7 +307,7 @@ def _energy_cost(store: Store, rooms: dict, contract: list[dict], first: str, la
         if rid not in rooms:
             continue
         for d, wh in days.items():
-            if not first <= d <= last:
+            if not first <= d <= last or (only is not None and d not in only):
                 continue
             p = _price_at(contract, d)
             if not p:
@@ -510,9 +512,12 @@ def linky_split(store: Store, first: str, last: str) -> tuple[float, float, int]
     return (home / 1000, devices / 1000, days) if days else None
 
 
-def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset()) -> dict:
+def compute_facts(
+    store: Store, month: str, exclude: frozenset[str] = frozenset(), common: CommonDays | None = None
+) -> dict:
     """All the numbers the model may use, computed here, with pseudonyms only. `exclude`: room ids left
-    out of every sum (#727: the rooms not measured on both sides of the year's comparison)."""
+    out of every sum (#727: the rooms not measured on both sides of the year's comparison). `common`: the
+    only days counted on each side by the kWh, the degree days and the costs (D172, `year_compared`)."""
     meta = store.meta
     rooms = {r["id"]: r for r in meta.get("rooms", []) if r.get("category") != "ignore" and r["id"] not in exclude}
     room_alias, module_alias = pseudonyms(store)
@@ -521,13 +526,16 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
 
     daily = store.daily()  # #550: a day in two year files once, as the app reads it
 
+    def counted(day: str) -> bool:
+        return common is None or day in common.now or day in common.before
+
     def sums(a: str, b: str) -> tuple[dict[str, float], dict[str, float]]:
         per_room: dict[str, float] = {}
         per_cat: dict[str, float] = {}
         for rid, days in daily.items():
             if rid not in rooms:
                 continue
-            v = sum(wh for d, wh in days.items() if a <= d <= b) / 1000
+            v = sum(wh for d, wh in days.items() if a <= d <= b and counted(d)) / 1000
             if v:
                 per_room[rid] = per_room.get(rid, 0) + v
                 cat = rooms[rid]["category"]
@@ -539,12 +547,13 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
     weather = store.doc("weather").get("outdoor", {})
 
     def dju(a: str, b: str) -> float | None:
-        vals = [degree_days(w[0], w[1]) for d, w in weather.items() if a <= d <= b]
-        return sum(vals) if len(vals) > 20 else None
+        vals = {d: degree_days(w[0], w[1]) for d, w in weather.items() if a <= d <= b}
+        return sum(v for d, v in vals.items() if counted(d)) if len(vals) > 20 else None
 
     def tmean(a: str, b: str) -> float | None:
-        vals = [w[2] for d, w in weather.items() if a <= d <= b]
-        return round(sum(vals) / len(vals), 1) if len(vals) > 20 else None
+        vals = {d: w[2] for d, w in weather.items() if a <= d <= b}
+        kept = [v for d, v in vals.items() if counted(d)]
+        return round(sum(kept) / len(kept), 1) if kept and len(vals) > 20 else None
 
     r1 = lambda v: round(v, 1)  # noqa: E731
     facts: dict = {
@@ -574,33 +583,27 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
         facts["dju_annee_precedente"] = round(d_prev)
         facts["temperature_exterieure_moyenne"] = tmean(first, last)
         facts["temperature_exterieure_moyenne_annee_precedente"] = tmean(pfirst, plast)
-        # D172: the days read on both sides, for the kWh as for the cold (the app's climateChange)
-        heated = {rid: days for rid, days in daily.items() if rid in rooms and rooms[rid]["category"] == "heating"}
-        common = common_days(heated, first, last, stopped_since(meta))
-        side = lambda kept: {d: w for d, w in weather.items() if d in kept and w}  # noqa: E731
-        w_now, w_prev = side(common.now), side(common.before)
-        cold = lambda ws: sum(degree_days(w[0], w[1]) for w in ws.values())  # noqa: E731
+        heating = [rid for rid in rooms if rooms[rid]["category"] == "heating"]
+        on = {d: w for d, w in weather.items() if counted(d)}
         change = _per_dju_change(
-            heat_on_weather(heated, common.rooms, w_now, first, last),
-            cold(w_now),
-            heat_on_weather(heated, common.rooms, w_prev, pfirst, plast),
-            cold(w_prev),
+            heat_on_weather(daily, heating, on, first, last),
+            d_now,
+            heat_on_weather(daily, heating, on, pfirst, plast),
+            d_prev,
         )
-        if too_few_days(common.kept, common.total):
-            change = None
         if change is not None:
             facts["chauffage_kwh_par_dju"] = round(change[0], 2)
             facts["chauffage_kwh_par_dju_annee_precedente"] = round(change[1], 2)
             facts["evolution_a_climat_egal_pct"] = round(change[2])
-            if common.kept < common.total:
-                facts["jours_compares"], facts["jours_du_mois"] = common.kept, common.total
     # Estimated cost under the shared contract (S-12.1), when there is one
     contract = meta.get("contract")
     if contract:
-        cost = _energy_cost(store, rooms, contract, first, last)
+        only = (common.now, common.before) if common else (None, None)
+        cost = _energy_cost(store, rooms, contract, first, last, only[0])
         if cost is not None:
             facts["cout_energie_estime_eur"] = round(cost)
-            prev = _energy_cost(store, rooms, contract, pfirst, plast) if facts["total_kwh_annee_precedente"] else None
+            before = facts["total_kwh_annee_precedente"]
+            prev = _energy_cost(store, rooms, contract, pfirst, plast, only[1]) if before else None
             if prev:
                 facts["cout_energie_estime_eur_annee_precedente"] = round(prev)
             p = _price_at(contract, last)
@@ -697,8 +700,30 @@ _COMPARED_CLIMATE = (
     "chauffage_kwh_par_dju",
     "chauffage_kwh_par_dju_annee_precedente",
     "evolution_a_climat_egal_pct",
-    "jours_compares",
 )
+_COMPARED_COLD = ("dju", "dju_annee_precedente")
+
+
+def year_compared(store: Store, month: str) -> tuple[dict | None, set[str], CommonDays]:
+    """D172: the month against the same one a year before, as the app's « Questions types »: (the facts on
+    the days read on both sides in every room compared, None under a week of them; the rooms left out,
+    read on one side only or on half of the days or fewer; the days). One rule for the analysis of the
+    month and the questions (AGENTS.md §5): a lost day would read as a saving, or as a rise."""
+    from .review import left_out_rooms
+
+    left = left_out_rooms(store, month)
+    rooms = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") != "ignore"} - left
+    first, last = _month_bounds(month)
+    daily = {rid: days for rid, days in store.daily().items() if rid in rooms}
+    common = common_days(daily, first, last, stopped_since(store.meta))
+    pfirst, plast = _minus_year(first), _minus_year(last)
+    seen = {r for r, ds in daily.items() if any(first <= d <= last or pfirst <= d <= plast for d in ds)}
+    left = left | (seen - set(common.rooms))
+    if common.kept == common.total and not left:
+        return compute_facts(store, month), left, common
+    if too_few_days(common.kept, common.total):
+        return None, left, common
+    return compute_facts(store, month, exclude=frozenset(left), common=common), left, common
 
 
 def analysis_facts(store: Store, month: str) -> dict:
@@ -707,30 +732,39 @@ def analysis_facts(store: Store, month: str) -> dict:
     of the questions, AGENTS.md §5). A room read on one side only would count 0 on the other (A22: the
     water heater without reading for months), so when there is one the compared numbers move into
     « comparaison_annee_precedente », computed without it, and it is named there
-    (« pieces_hors_comparaison »), its row of « pieces » without a year before."""
-    from .review import left_out_rooms
-
+    (« pieces_hors_comparaison »), its row of « pieces » without a year before. D172: when days were not
+    read on one side, that block counts the days read on both only (« jours_compares »), its rooms with
+    it; under a week of them it holds no figure to compare."""
     facts = compute_facts(store, month)
-    left = left_out_rooms(store, month)
-    if not left:
+    both, left, common = year_compared(store, month)
+    lost = common.kept < common.total
+    if not left and not lost:
         return facts
-    both = compute_facts(store, month, exclude=frozenset(left))
+    # nothing at all the year before: nothing to compare, and nothing lost to tell of
+    if not common.kept and not any(facts[f"{k}_annee_precedente"] for k in _COMPARED_PAIRS[:3]):
+        return facts
     room_alias, _modules = pseudonyms(store)
     named = sorted(room_alias[r] for r in left if r in room_alias)
     block: dict = {}
     for key in _COMPARED_PAIRS:
         prev = f"{key}_annee_precedente"
         facts.pop(prev, None)
-        if both.get(key) or both.get(prev):
+        if both and (both.get(key) or both.get(prev)):
             block.update({k: both[k] for k in (key, prev) if k in both})
     for key in _COMPARED_CLIMATE:
         facts.pop(key, None)
-        if key in both:
+        if both and key in both:
             block[key] = both[key]
-    block["pieces_hors_comparaison"] = named
+    if lost:
+        block["jours_compares"], block["jours_du_mois"] = common.kept, common.total
+        if both:
+            block.update({k: both[k] for k in _COMPARED_COLD if k in both})
+            block["pieces"] = both["pieces"]
+    if named:
+        block["pieces_hors_comparaison"] = named
     facts["comparaison_annee_precedente"] = block
     for row in facts["pieces"]:
-        if row["piece"] in named:
+        if lost or row["piece"] in named:
             row.pop("kwh_annee_precedente")
             row.pop("evolution_kwh")
     return facts
