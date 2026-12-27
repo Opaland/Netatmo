@@ -757,7 +757,7 @@ def analysis_facts(store: Store, month: str) -> dict:
         if both:
             block.update({k: both[k] for k in _COMPARED_COLD if k in both})
             block["pieces"] = both["pieces"]
-    if named:
+    if named and not first_year:  # else « not measured enough » would be said of a home just starting
         block["pieces_hors_comparaison"] = named
     if block:
         facts["comparaison_annee_precedente"] = block

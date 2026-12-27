@@ -39,7 +39,9 @@ function watchDate(t: HTMLInputElement) {
   // #1011: the app closed in the middle of the typing (no blur comes then): what is kept on the device
   // is the contract of before, not the day typed with the year of before
   const closing = () => {
-    if (typing === start && t.isConnected && !WHOLE.test(t.value)) keepState({ contracts: start.contracts, contractLocalEdit: start.contractLocalEdit });
+    if (typing !== start || !t.isConnected || WHOLE.test(t.value)) return;
+    places = start.places; // back from the page cache, the typing goes on on the same period
+    keepState({ contracts: start.contracts, contractLocalEdit: start.contractLocalEdit });
   };
   window.addEventListener('pagehide', closing);
   t.addEventListener(

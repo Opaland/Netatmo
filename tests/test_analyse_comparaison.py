@@ -84,7 +84,7 @@ def test_the_first_year_of_data_sends_no_zero_for_the_year_before(tmp_path):
     facts = analysis_facts(store, "2024-01")
     assert not [k for k in facts if k.endswith("kwh_annee_precedente") or k.endswith("eur_annee_precedente")]
     assert not [p for p in facts["pieces"] if "kwh_annee_precedente" in p or "evolution_kwh" in p]
-    assert "jours_compares" not in facts.get("comparaison_annee_precedente", {})
+    assert "comparaison_annee_precedente" not in facts
 
 
 def test_rooms_measured_on_both_sides_keep_the_facts_as_before(tmp_path):

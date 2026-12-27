@@ -30,7 +30,10 @@ describe('objectif de pièce à climat égal (#152)', () => {
   it('un radiateur arrêté volontairement garde ses jours, un vrai 0 (D172)', () => {
     const { records, weather } = seasons(6, 6, 1, 1);
     const cut = records.filter((r) => r.room !== 'r-ch' || r.day < '2025-11-11');
-    expect(goalProgress(cut, 'r-ch', weather, LAST, 10, new Map([['r-ch', '2025-11-11']]))!.change).toBeCloseTo((71 / 153 - 1) * 100, 6);
+    const p = goalProgress(cut, 'r-ch', weather, LAST, 10, new Map([['r-ch', '2025-11-11']]))!;
+    expect(p.change).toBeCloseTo((71 / 153 - 1) * 100, 6);
+    expect(goalSentence(p, '11 nov. 2025')).toMatch(/arrêté depuis le 11 nov\. 2025/);
+    expect(goalSentence(p, '11 nov. 2025')).not.toMatch(/Bravo/);
   });
   it('trop peu de jours relevés des deux côtés : aucune progression annoncée', () => {
     const { records, weather } = seasons(-10, -10, 0.8, 1);

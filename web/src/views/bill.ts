@@ -28,15 +28,19 @@ function soFarRows(b: BillSoFar): string {
       ${row(`Facturé au ${esc(dayShort(b.to))}`, `<strong>${fmtEur(b.total)}</strong>`)}`;
 }
 
-/** The current month, in the words of the Accueil. */
-const monthLine = (month: string) => (month ? `<p class="hint">${esc(`${month[0].toUpperCase()}${month.slice(1)}`)}, abonnement compris.</p>` : '');
+/** The current month, in the words of the Accueil; without « dont » when no amount stands above it. */
+const monthLine = (text: string, alone = false) => {
+  const month = alone ? text.replace(/^dont /, '') : text;
+  return month ? `<p class="hint">${esc(`${month[0].toUpperCase()}${month.slice(1)}`)}, abonnement compris.</p>` : '';
+};
 
-function billCard(now: BillNow): string {
+export function billCard(now: BillNow): string {
   const { projection: p, soFar, period } = now;
   const title = `<div class="card-head"><h2 id="bill-title">Facture du logement</h2><span class="sub muted">${esc(periodLabel(period))}, abonnement compris</span></div>`;
   if (typeof soFar === 'string') {
     return `<section class="card" id="bill-card" aria-labelledby="bill-title">${title}
       ${alertHtml('info', esc(gapText(soFar)))}
+      ${monthLine(monthText(now.month, now.monthEnd), true)}
       <p class="card-foot"><a class="link" href="${soFar === 'no-meter' ? '#parametres-sources' : soFar === 'no-price' ? '#parametres-contrat' : '#etat'}">${soFar === 'no-meter' ? `${GEAR}Sources de données` : soFar === 'no-price' ? `${GEAR}Contrat et prix` : 'État des données'}</a></p>
     </section>`;
   }
@@ -75,7 +79,7 @@ function how(p: BillProjection): string {
   return `<p class="hint"><strong>À ce jour</strong> : les kWh du compteur Linky (tout le logement) au prix de chaque jour de votre contrat, taxes comprises, avec les heures creuses mesurées du chauffage et du chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l’abonnement au prorata des jours ; un jour sans relevé compte à la moyenne des autres, jamais pour zéro. C’est le calcul de « Recouper avec une facture », sans facture en face.</p>
   <p class="hint"><strong>Jours à venir</strong> : les mêmes jours des années passées au compteur (${p.refs} année${p.refs > 1 ? 's' : ''} ici)${
     p.ratio !== 1 ? `, au rythme de cette période (× ${p.ratio.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} face aux mêmes jours un an plus tôt)` : ''
-  }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur (un seul est toléré) ne sert pas de référence.</p>
+  }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur (un seul jour manquant est toujours accepté) ne sert pas de référence.</p>
   <p class="hint"><strong>Fourchette</strong> : de l’année passée la plus basse, telle quelle, à la plus haute au rythme de cette année. Elle ne couvre ni un hiver hors norme, ni un changement de prix non annoncé, ni un changement d’équipement.</p>
   <p class="hint">Votre fournisseur peut compter autrement (relevé estimé, dates de relevé, offre de marché, services)\u00a0: vérifiez une facture reçue plus bas, dans « Recouper avec une facture ».</p>`;
 }

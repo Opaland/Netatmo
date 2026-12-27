@@ -426,8 +426,9 @@ function goalCard(id: string, mine: DayRecord[], last: string): string {
     return `<section class="card" id="piece-goal">${head}${choices}<p class="hint muted">${esc(why)}</p>${counted}</section>`;
   }
   const done = Math.min(1, p.share);
+  const since = stoppedSince().get(id);
   return `<section class="card" id="piece-goal">${head}${choices}
-    <p id="goal-progress"><strong>${esc(goalSentence(p))}</strong></p>
+    <p id="goal-progress"><strong>${esc(goalSentence(p, since && since <= last ? dayShort(since, true) : ''))}</strong></p>
     ${gauge({ label: `${Math.round(done * 100)} % de l’objectif de ${signedPct(-goal)}`, value: done, max: 1, scale: ['0', signedPct(-goal)] })}
     ${countedNote(esc(`chauffage de la pièce par degré-jour, du ${dayShort(p.from, true)} au ${dayShort(p.to, true)}, face aux mêmes jours un an plus tôt (${plural(p.days, 'jour')} relevés les deux années, avec la température dehors${p.out ? ` ; sans ${plural(p.out, 'chambre')} trop peu relevée${p.out > 1 ? 's' : ''}` : ''})`))}
   </section>`;

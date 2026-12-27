@@ -21,6 +21,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeIt
 
 const { costOf, priceChange } = await import('./ui');
 const { billInputs, billNow, meterEnergy, meterPricing } = await import('./views/bill-state');
+const { billCard } = await import('./views/bill');
 const { homeSplits } = await import('./views/day-splits');
 const { reconcile } = await import('./invoice');
 
@@ -86,6 +87,9 @@ describe('who gets a whole bill', () => {
     const now = billNow();
     expect(now.projection).toBe('too-many-missing');
     expect(now.monthEnd!.total).toBeGreaterThan(now.month!.total);
+    const card = billCard(now).replace(/\s+/g, ' ');
+    expect(card).toMatch(/Plus de la moitié des jours/);
+    expect(card).toMatch(/>Novembre, au 15 : \d+ €, ≈ \d+ € à la fin du mois, abonnement compris\./);
   });
   it('a tenant: no meter, so no bill', () => {
     h.tenant = true;

@@ -88,7 +88,7 @@ function anonData(choice: number | 'lease'): AnonReport {
     dju: w && w.days ? w.dju : null,
     djuPrev: wPrev && wPrev.days ? wPrev.dju : null,
     climateChange: equal?.change ?? null,
-    climateDays: equal && { kept: equal.kept, total: equal.total, out: equal.out.size },
+    climateDays: equal && { kept: equal.kept, total: equal.total, out: new Set([...equal.out].map((r) => d.roomMap?.get(r) ?? r)).size },
     peak,
     rooms: activeRooms()
       .filter((r) => deltas.has(r.id))

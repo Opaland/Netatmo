@@ -627,6 +627,11 @@ try {
       check((await page.locator('#market-card table tbody tr').count()) === 4, '#798 : les quatre offres ne sont pas dans le tableau');
       const note = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('offre-marche')).map((k) => localStorage.getItem(k)));
       check(note.length === 1 && !/Fictive|0\.23/.test(note[0]), '#798 : l’offre n’est pas chiffrée sur l’appareil');
+      // #1014: the price of a year typed as the one of a month is said, the offer still compared
+      check(!/celui d’une année/.test(await page.locator('#market-card').innerText()), '#1014 : un abonnement de 16 € par mois est mis en doute');
+      await page.click('#market-form summary');
+      await type({ monthly: '198' });
+      await page.waitForFunction(() => /celui d’une année/.test(document.getElementById('market-card')?.innerText ?? '') && document.getElementById('market-result'), null, { timeout: 15000 }).catch(() => check(false, '#1014 : un abonnement de 198 € par mois n’est pas signalé'));
       await page.click('#market-form summary');
       await page.click('#market-clear');
       await page.waitForFunction(() => !document.getElementById('market-result') && !Object.keys(localStorage).some((k) => k.includes('offre-marche')), null, { timeout: 15000 }).catch(() => check(false, '#798 : l’offre effacée reste'));
@@ -997,7 +1002,7 @@ try {
             window.dispatchEvent(new Event('pagehide'));
             return Object.values(localStorage).filter((v) => v.includes('"contracts"')).join();
           });
-          check(closed.includes('2023-11-15') && !closed.includes('-12-05'), );
+          check(closed.includes('2023-11-15') && !closed.includes('-12-05'), `#1011 : fermée en pleine frappe, l'appli garde ${closed.match(/"from":"[^"]+"/g)}`);
           await p.keyboard.press('Tab');
           await p.keyboard.press('Tab');
           await p.waitForTimeout(150);
@@ -1014,6 +1019,19 @@ try {
           await typeDate(0, '01012024');
           const moved = await p.evaluate(() => ({ row: document.activeElement?.dataset.contract, said: document.getElementById('sr-status').textContent }));
           check((await dates()).join() === '2023-11-15,2024-01-01', `#981 : périodes mal rangées après un changement d'ordre : ${await dates()}`);
+          // #1011: put aside then brought back (page cache) while the day typed had changed the order:
+          // the end of the typing goes to the same period, not to its neighbour
+          await typeDate(1, '12012023');
+          await p.focus('[data-contract="1"][data-field="from"]');
+          await p.click('[data-contract="1"][data-field="from"]', { position: { x: 14, y: 22 } });
+          for (const d of '01012') await p.keyboard.press(d);
+          await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+          for (const d of '025') await p.keyboard.press(d);
+          await p.keyboard.press('Tab');
+          await p.keyboard.press('Tab');
+          await p.waitForTimeout(150);
+          check((await dates()).join() === '2023-11-15,2025-01-01', `#1011 : retour après une mise de côté, les périodes deviennent ${await dates()}`);
+          await typeDate(1, '01012024');
           check(moved.row === '1' && /période 2/.test(moved.said), `#981 : le focus ne suit pas la période déplacée (${JSON.stringify(moved)})`);
           // back by Shift+Tab from the date: still on the period typed, never on the ✕ of the other one;
           // and the first click after a date acts (the redraw took its target away)
