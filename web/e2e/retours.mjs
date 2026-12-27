@@ -161,7 +161,8 @@ try {
 
     // ---------------------------------------------------------------- Air et confort: radiator vs station
     progress(`${name} : Air et confort`);
-    await go(page, 'confort');
+    // #498 (D29): the cards of Air et confort are sub-pages of their own
+    await go(page, 'confort-niveau-inferieur');
     // #452: the setup of « Niveau inférieur » opens by itself; it must not turn « Voir les valeurs »
     // on for every table of the app (Accueil grew by a table after a visit to Air et confort)
     await page.waitForSelector('#lower-card #lower-setup[open]', { timeout: 15000 });
@@ -180,11 +181,12 @@ try {
       }),
     );
     check(await page.locator('#view .verdict details.table-details').first().evaluate((d) => d.open), `${name} : « Comment c'est calculé » de l'Accueil ne s'ouvre pas`);
-    await go(page, 'confort');
+    await go(page, 'confort-niveau-inferieur');
+    await page.waitForSelector('#lower-card #lower-setup[open]', { timeout: 15000 });
     await go(page, 'accueil');
     await page.waitForSelector('#thread-card details.table-details', { state: 'attached', timeout: 15000 });
     check((await page.locator('#view details.table-details[open] table').count()) === 0, `${name} : ouvrir « Comment c'est calculé » ouvre les tableaux de valeurs`);
-    await go(page, 'confort');
+    await go(page, 'confort-sondes');
     await page.waitForSelector('#probe-card', { timeout: 15000 });
     // #498: the explanation is folded under « Comment lire l’écart moyen »: still in the card
     const card = await page.locator('#probe-card').textContent();
@@ -215,12 +217,23 @@ try {
       check(titles.some((t) => /^Chambre parentale .*« Cave »/.test(t)), `${name} : pièce liée à « Cave » non comparée (${titles.join(' | ')})`);
       const idx = titles.findIndex((t) => t.startsWith('Chambre parentale'));
       await page.waitForSelector(`#probe-${idx} canvas`, { timeout: 15000 }).catch(() => errors.push(`${name} : graphique Chambre parentale ↔ Cave absent`));
-      const text = await page.locator('#view').innerText();
-      check(/Station \(Cave\)/.test(text), `${name} : le confort de la chambre parentale n'utilise pas le module Cave`);
-      check((await page.locator('#cellar-0').count()) === 0, `${name} : le module Cave lié à une chambre reste traité comme une cave`);
-      check((await wide(page)) <= 1, `${name} : défilement horizontal sur Air et confort (${await wide(page)} px)`);
+      check((await wide(page)) <= 1, `${name} : défilement horizontal sur « Radiateur et station » (${await wide(page)} px)`);
       await audit(page, `${name}/confort-lien`, enhanced);
       await page.locator('#probe-card').screenshot({ path: `${OUT}/retours-${BROWSER}-${name}-confort-cave.png` });
+      // the link is read by the other pages of Air et confort: the cold hours, the humidity, the summary
+      await go(page, 'confort-froid');
+      await page.waitForSelector('#cold-chart canvas', { timeout: 15000 });
+      check(/Station \(Cave\)/.test(await page.locator('#view').innerText()), `${name} : le confort de la chambre parentale n'utilise pas le module Cave`);
+      await go(page, 'confort-humidite');
+      check((await page.locator('#cellar-0').count()) === 0, `${name} : le module Cave lié à une chambre reste traité comme une cave`);
+      check(/aucun dans ces données/.test(await page.locator('#view').innerText()), `${name} : « Humidité de la cave » sans cave ne dit pas pourquoi elle est vide`);
+      await go(page, 'confort');
+      await page.waitForSelector('#comfort-more', { timeout: 15000 });
+      check(!/Humidité · Cave/.test(await page.locator('#comfort-summary').innerText()), `${name} : la synthèse juge encore l'humidité d'un module lié à une chambre`);
+      check((await page.locator('#comfort-more a[href="#confort-humidite"]').count()) === 0, `${name} : « Humidité de la cave » reste listée sans cave`);
+      await go(page, 'confort-sondes');
+      await page.waitForSelector('#probe-card select[data-map-room="r-ch1"]', { timeout: 15000 });
+      check(await page.locator('#probe-links').evaluate((d) => d.open), `${name} : les choix de module se sont repliés en revenant sur la page`);
       // unlinked again: no comparison for it
       await page.selectOption('#probe-card select[data-map-room="r-ch1"]', '');
       await page.waitForFunction(() => ![...document.querySelectorAll('#probe-card h3')].some((h) => h.textContent.includes('Chambre parentale')), null, { timeout: 15000 });
@@ -231,13 +244,19 @@ try {
       await page.click('[data-comfort=reset-map]');
       await ready(page);
     } else {
-      check((await wide(page)) <= 1, `${name} : défilement horizontal sur Air et confort (${await wide(page)} px)`);
-      await audit(page, `${name}/confort`, enhanced);
+      check((await wide(page)) <= 1, `${name} : défilement horizontal sur « Radiateur et station » (${await wide(page)} px)`);
+      await audit(page, `${name}/confort-sondes`, enhanced);
     }
+    // #498: the summary of Air et confort, in every display
+    await go(page, 'confort');
+    await page.waitForSelector('#comfort-summary .verdict', { timeout: 15000 });
+    check((await page.locator('#comfort-more a.row').count()) >= 6, `${name} : « Pour aller plus loin » d'Air et confort incomplet`);
+    check((await wide(page)) <= 1, `${name} : défilement horizontal sur Air et confort (${await wide(page)} px)`);
+    await audit(page, `${name}/confort`, enhanced);
 
     // ---------------------------------------------------------------- #452 Niveau inférieur
     progress(`${name} : niveau inférieur`);
-    await go(page, 'confort');
+    await go(page, 'confort-niveau-inferieur');
     await page.waitForSelector('#lower-card [data-lower-room="r-bureau"]', { timeout: 15000 });
     check(/Choisissez les pièces chauffées du niveau inférieur/.test(await page.locator('#lower-card').innerText()), `${name} : niveau inférieur sans consigne de départ`);
     // #499: the help sits under the label of the setup, before the controls (design system § 4)

@@ -23,6 +23,8 @@ import {
   peakTimeText,
   periodShort,
   powerBuckets,
+  powerDays,
+  powerDaysText,
   powerVerdict,
   usageBuckets,
   usageShare,
@@ -166,6 +168,11 @@ function powerCard(r: HomeRange): string {
       // #219, #751: the time of the peak, here rather than in ⚙ Sources de données
       const t = peakTimeText(ds!.pmax, ds!.pmaxAt, r.from, r.to);
       return t ? `<p class="hint muted" id="peak-time">${esc(t)}</p>` : '';
+    })()}
+    ${(() => {
+      // D164 (#806): how often the peak came near the subscribed power, each day against its own contract
+      const t = powerDaysText(powerDays(ds!.pmax, r.from, r.to, (day) => periodAt(contracts(), day)?.kva ?? null));
+      return t ? `<p class="hint" id="power-days">${esc(t)}</p>` : '';
     })()}
     <p id="offload-line" hidden></p>
     <div class="chart" id="pmax-chart" role="img" aria-label="Puissance la plus haute par ${gran(r) === 'day' ? 'jour' : 'mois'}${kva ? ' et puissance souscrite' : ''}"></div>

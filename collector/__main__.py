@@ -1015,6 +1015,9 @@ def main(argv: list[str] | None = None) -> None:
     fx = sub.add_parser("fixtures", help="jeux de démo nommés pour les tests E2E (#353), jamais publiés")
     fx.add_argument("-o", "--output", default="web/dist/demo-fixtures")
     fx.add_argument("names", nargs="*", metavar="NOM")
+    nf = sub.add_parser("notifier", help="notifications Web Push des alertes de la nuit (#800, VAPID_PRIVATE_KEY)")
+    nf.add_argument("--essai", action="store_true", help="une notification d'essai au lieu des alertes")
+    nf.add_argument("--emplacement", default="", metavar="N", help="avec --essai : ce seul appareil (vide : tous)")
     args = p.parse_args(argv)
     # S-1.16: defence in depth for the public logs (every log record, uncaught exceptions and,
     # in GitHub Actions, stdout / stderr are redacted). The first defence is errors.SourceError.
@@ -1026,6 +1029,10 @@ def main(argv: list[str] | None = None) -> None:
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     s = Settings.from_env()
     redact.register(*s.secret_values())
+    if args.cmd == "notifier":
+        from . import push
+
+        return push.notify(trial=args.essai, only=int(args.emplacement) if args.emplacement.strip().isdigit() else None)
     {
         "discover": cmd_discover,
         "diagnose": cmd_diagnose,

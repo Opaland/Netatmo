@@ -221,28 +221,30 @@ jobs:
       - name: Alerte en cas d'échec
         if: failure() || steps.refus.outputs.noms != ''
         env:
+          PUSH_FILE: ${{ runner.temp }}/push.txt
           GH_TOKEN: ${{ github.token }}
           REFUSED: ${{ steps.refus.outputs.noms }}
         run: |
           title="⚠️ La collecte quotidienne échoue"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          what="la collecte du $(date -u +%F) a échoué : $run_url"
+          again="Nouvel échec le $(date -u +%F) : $run_url"
+          help="Causes fréquentes : mot de passe Intuis changé (mettre à jour le secret INTUIS_PASSWORD), serveur Intuis indisponible (réessayer plus tard), changement de l'API (lancer Actions → Diagnostic)."
           if [ -n "$REFUSED" ]; then
-            body="La collecte du $(date -u +%F) a mis de côté des documents qui contiennent une valeur non finie : $REFUSED. Ils gardent leur dernière version lisible, le reste est enregistré : $run_url"
-            if [ -n "$num" ]; then
-              gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$body"
-            else
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} $body
-
-          Cette issue se fermera toute seule à la prochaine collecte complète."
-            fi
-          elif [ -n "$num" ]; then
-            gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Nouvel échec le $(date -u +%F) : $run_url"
+            what="la collecte du $(date -u +%F) a mis de côté des documents qui contiennent une valeur non finie ($REFUSED) : $run_url"
+            again="Documents encore mis de côté le $(date -u +%F) ($REFUSED) : $run_url"
+            help="Ces documents gardent leur dernière version lisible ; le reste de la collecte est enregistré et publié."
+          fi
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$again"
+            echo collecte >> "$PUSH_FILE"
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} la collecte du $(date -u +%F) a échoué : $run_url
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} $what
 
-          Causes fréquentes : mot de passe Intuis changé (mettre à jour le secret INTUIS_PASSWORD), serveur Intuis indisponible (réessayer plus tard), changement de l'API (lancer Actions → Diagnostic).
+          $help
           Cette issue se fermera toute seule à la prochaine collecte réussie."
+            echo collecte >> "$PUSH_FILE"
           fi
       - name: Fermeture de l'alerte
         if: success() && steps.check.outputs.configured == 'true' && steps.refus.outputs.noms == ''
@@ -259,6 +261,7 @@ jobs:
       - name: Alerte jetons à renouveler
         if: success() && steps.check.outputs.configured == 'true'
         env:
+          PUSH_FILE: ${{ runner.temp }}/push.txt
           GH_TOKEN: ${{ github.token }}
           RENEW_FILE: ${{ runner.temp }}/renew.txt
           APP_URL: ${{ vars.APP_URL }}
@@ -277,15 +280,19 @@ jobs:
           $body
 
           Où le saisir : $page (⚙ Paramètres → Sources de données, qui affiche aussi la date d'expiration de chaque source). Cette issue se fermera toute seule quand plus rien ne sera à renouveler."
+              echo jeton >> "$PUSH_FILE"
             else
               # Comment only when the list changed, not every night.
               last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
               [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
               case "$last" in
                 *"$body"*) echo "Alerte déjà ouverte (#$num), inchangée." ;;
-                *) gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+                *)
+                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
-          $body" ;;
+          $body"
+                  echo jeton >> "$PUSH_FILE"
+                  ;;
               esac
             fi
           elif [ -n "$num" ]; then
@@ -298,6 +305,7 @@ jobs:
       - name: Alerte IA bloquée
         if: success() && steps.check.outputs.configured == 'true'
         env:
+          PUSH_FILE: ${{ runner.temp }}/push.txt
           GH_TOKEN: ${{ github.token }}
           IA_ALERT_FILE: ${{ runner.temp }}/ia.txt
         run: |
@@ -311,14 +319,18 @@ jobs:
           $body
 
           Le reste de la collecte continue. L'application (État des données → État des sources) montre la dépense du mois face au plafond. Cette issue se fermera toute seule quand l'IA repartira."
+              echo ia >> "$PUSH_FILE"
             else
               last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
               [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
               case "$last" in
                 *"$body"*) echo "Alerte IA déjà ouverte (#$num), inchangée." ;;
-                *) gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+                *)
+                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
-          $body" ;;
+          $body"
+                  echo ia >> "$PUSH_FILE"
+                  ;;
               esac
             fi
           elif [ -n "$num" ]; then
@@ -330,6 +342,7 @@ jobs:
       - name: Alerte froid prolongé
         if: success() && steps.check.outputs.configured == 'true'
         env:
+          PUSH_FILE: ${{ runner.temp }}/push.txt
           GH_TOKEN: ${{ github.token }}
           COLD_FILE: ${{ runner.temp }}/cold.txt
         run: |
@@ -343,14 +356,18 @@ jobs:
           $body
 
           L'application (Paramètres → Alerte froid prolongé) indique quelle pièce correspond à chaque pseudonyme. Avec une collecte par nuit, l'alerte peut arriver jusqu'à 24 h après la journée froide : ce n'est pas un dispositif de sécurité. Cette issue se fermera toute seule au retour au-dessus du seuil."
+              echo froid >> "$PUSH_FILE"
             else
               last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
               [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
               case "$last" in
                 *"$body"*) echo "Alerte froid déjà ouverte (#$num), inchangée." ;;
-                *) gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+                *)
+                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
-          $body" ;;
+          $body"
+                  echo froid >> "$PUSH_FILE"
+                  ;;
               esac
             fi
           elif [ -n "$num" ]; then
@@ -364,6 +381,7 @@ jobs:
       - name: Alerte jour inhabituel
         if: success() && steps.check.outputs.configured == 'true'
         env:
+          PUSH_FILE: ${{ runner.temp }}/push.txt
           GH_TOKEN: ${{ github.token }}
           UNUSUAL_FILE: ${{ runner.temp }}/unusual.txt
           APP_URL: ${{ vars.APP_URL }}
@@ -386,12 +404,16 @@ jobs:
           $line
 
           Fenêtre oubliée, radiateur bloqué, invités, réglage changé… L'application dit quelle pièce s'est écartée et de combien. Cette issue se fermera toute seule après $quiet jours sans nouveau jour inhabituel."
+              echo "jour $day" >> "$PUSH_FILE"
             else
               told="$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
           $(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '.[] | select(.user.login == "github-actions[bot]") | .body')"
               case "$told" in
                 *"Le $day,"*) echo "Jour inhabituel déjà signalé (#$num)." ;;
-                *) gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$line" ;;
+                *)
+                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$line"
+                  echo "jour $day" >> "$PUSH_FILE"
+                  ;;
               esac
             fi
           elif [ -n "$num" ]; then
@@ -413,6 +435,7 @@ jobs:
       - name: Alerte veille en hausse
         if: success() && steps.check.outputs.configured == 'true'
         env:
+          PUSH_FILE: ${{ runner.temp }}/push.txt
           GH_TOKEN: ${{ github.token }}
           STANDBY_FILE: ${{ runner.temp }}/standby.txt
           APP_URL: ${{ vars.APP_URL }}
@@ -436,6 +459,7 @@ jobs:
           Combien, depuis quand et ce que cela coûte par an : ${site%/}/#usages-veille
 
           Un appareil resté allumé, un nouvel appareil, un réfrigérateur ou un congélateur qui force ? Cette issue se fermera toute seule quand la veille reviendra à son niveau habituel."
+              echo veille >> "$PUSH_FILE"
             fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "La veille est revenue à son niveau habituel le $(date -u +%F)."
@@ -447,6 +471,7 @@ jobs:
       - name: Alerte appareil injoignable
         if: success() && steps.check.outputs.configured == 'true' && vars.DEVICE_ALERT == 'true'
         env:
+          PUSH_FILE: ${{ runner.temp }}/push.txt
           GH_TOKEN: ${{ github.token }}
           DEVICE_FILE: ${{ runner.temp }}/devices.txt
         run: |
@@ -460,19 +485,41 @@ jobs:
           $body
 
           L'application (Paramètres → État des appareils) indique la pièce et le module concernés. Cette issue se fermera toute seule quand tout répondra de nouveau."
+              echo appareil >> "$PUSH_FILE"
             else
               last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
               [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
               case "$last" in
                 *"$body"*) echo "Alerte appareil déjà ouverte (#$num), inchangée." ;;
-                *) gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+                *)
+                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
-          $body" ;;
+          $body"
+                  echo appareil >> "$PUSH_FILE"
+                  ;;
               esac
             fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Tous les appareils répondent le $(date -u +%F)."
           fi
+
+      # #800: the alerts told above, sent as Web Push notifications to the devices that asked for
+      # them (⚙ Objectifs et alertes). Each « Alerte … » step wrote one word in push.txt when it
+      # opened or updated its issue: no other rule decides. The subscriptions (secrets sealed by the
+      # app, each with its own VAPID key) are given to this step only. Not configured: no call, nothing
+      # printed. Never red for a notification: the log gives counts and slot numbers.
+      - name: Notifications sur les appareils
+        if: always() && steps.check.outputs.configured == 'true'
+        env:
+          PUSH_SUBSCRIPTION_1: ${{ secrets.PUSH_SUBSCRIPTION_1 }}
+          PUSH_SUBSCRIPTION_2: ${{ secrets.PUSH_SUBSCRIPTION_2 }}
+          PUSH_SUBSCRIPTION_3: ${{ secrets.PUSH_SUBSCRIPTION_3 }}
+          PUSH_SUBSCRIPTION_4: ${{ secrets.PUSH_SUBSCRIPTION_4 }}
+          PUSH_SUBSCRIPTION_5: ${{ secrets.PUSH_SUBSCRIPTION_5 }}
+          PUSH_SUBSCRIPTION_6: ${{ secrets.PUSH_SUBSCRIPTION_6 }}
+          PUSH_FILE: ${{ runner.temp }}/push.txt
+          APP_URL: ${{ vars.APP_URL }}
+        run: python -m collector notifier
 
   # A push made with GITHUB_TOKEN does not trigger other workflows: deploy explicitly.
   deploy:

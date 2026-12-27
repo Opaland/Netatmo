@@ -17,6 +17,9 @@ describe('#463 erreur du jeton : l’appel et la permission en cause', () => {
     expect(ghCall('/repos/o/r/actions/variables', 'post').what).toBe('la création d’une variable');
     expect(ghCall('/repos/o/r/actions/variables/WOOD_JSON', 'DELETE').what).toBe('la suppression d’une variable'); // #459: migration
     expect(ghCall('/repos/o/r/actions/workflows/collect.yml/dispatches', 'POST')).toEqual({ what: 'le lancement de la collecte', permission: '« Actions » en écriture' });
+    // #800: a device's subscription is removed, the trial notification is asked for
+    expect(ghCall('/repos/o/r/actions/secrets/PUSH_SUBSCRIPTION_2', 'DELETE')).toEqual({ what: 'la suppression d’un secret', permission: '« Secrets » en écriture' });
+    expect(ghCall('/repos/o/r/actions/workflows/notification-essai.yml/dispatches', 'POST')).toEqual({ what: 'le lancement de la notification d’essai', permission: '« Actions » en écriture' });
     expect(ghCall('/user').what).toBe('un appel à GitHub');
   });
 

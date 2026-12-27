@@ -263,6 +263,7 @@ def _run(tmp_path: Path, day: str = "", **fake: str) -> str:
         "APP_URL": fake.pop("APP_URL", ""),
         "UNUSUAL_FILE": str(file),
         "GH_LOG": str(log),
+        "PUSH_FILE": str(tmp_path / "push.txt"),  # #800: the word for the phones
         **{f"FAKE_{k.upper()}": v for k, v in fake.items()},
     }
     result = subprocess.run(["bash", "-e", "-c", _script()], env=env, capture_output=True, text=True)
