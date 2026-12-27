@@ -436,6 +436,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   L20) : les deux jours sortent des deux mois.
 - **« Ma journée » dit qu'un radiateur est arrêté, et depuis quand** (revue v3.2, m-6), comme Pièces, au lieu
   de « aucun relevé ce jour-là » ; il n'est plus compté dans le reste du compteur.
+- **Le bilan écrit par l'IA nomme sa période** : « hiver 2025-2026, d'octobre à avril », et non « saison de
+  chauffe », qui va de septembre à août partout ailleurs (D167, à confirmer ; #828).
 
 #### Enablers techniques
 
