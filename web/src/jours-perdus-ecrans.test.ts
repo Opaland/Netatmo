@@ -1,0 +1,133 @@
+// The same question asked on two screens gives one answer when days are lost: the Accueil (homeScope, yoy), the
+// questions, the report (comparedYears), « Pièce par pièce » and the projections, on the same fictitious homes.
+import { describe, expect, it, vi } from 'vitest';
+import { NO_PRICES } from './analysis';
+
+const h = vi.hoisted(() => ({ ds: null as unknown, state: null as unknown }));
+vi.mock('./app', () => ({
+  get ds() {
+    return h.ds;
+  },
+  get state() {
+    return h.state;
+  },
+  rawDataset: () => h.ds,
+  activeRooms: () => (h.ds as { meta: { rooms: unknown[] } }).meta.rooms,
+  datasetDoc: () => ({}),
+  onDatasetLoaded: () => {},
+  onLock: () => {},
+  onDatasetChange: () => {},
+  rerender: () => {},
+  setState: () => {},
+}));
+
+import { type DayRecord, addDays, total } from './aggregate';
+import { projectYear } from './analysis';
+import { explainMonth } from './explain';
+import { restOfPeriod } from './home';
+import { type QuestionId, answer } from './questions';
+import { withLostDays } from './room-offline';
+import { comparedYears, offlineInfo, stoppedShown } from './views/offline-rooms';
+import { homeScope, yoy } from './views/verdict-scope';
+
+type Hole = [string, string];
+const days = (room: string, from: string, to: string, kwh: number | ((d: string) => number), ...holes: Hole[]) => {
+  const out: DayRecord[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) if (!holes.some(([a, b]) => day >= a && day <= b)) out.push({ day, room, cat: 'heating', kwh: typeof kwh === 'number' ? kwh : kwh(day) });
+  return out;
+};
+function home(last: string, records: DayRecord[], stopped: { room: string; from: string }[] = []) {
+  const rooms = [...new Set(records.map((r) => r.room))].map((id) => ({ id, name: id, category: 'heating' }));
+  h.state = { priceMode: 'manual', prices: NO_PRICES, contracts: [], contractLocalEdit: false, kva: 9, cat: 'all' };
+  h.ds = { records, weather: null, temps: new Map(), linky: new Map(), offers: new Map(), tariffs: new Map(), estimated: new Set(), meta: { last_day: last, stopped_rooms: stopped.map((s) => ({ ...s, reason: 'poele', label: '' })), years: [], rooms } };
+  const ask = (q: QuestionId, month: string) => answer(q, month, { records, weather: null, lastDay: last, cost: null, roomName: (x) => x, stopped: stoppedShown(), lost: offlineInfo().lost });
+  return { records, ask, say: (q: QuestionId, month: string) => ask(q, month).lines.join(' ') };
+}
+const from2026 = (now: number, before: number) => (d: string) => (d >= '2026-01-01' ? now : before);
+
+describe('jours perdus : une question, une réponse', () => {
+  it('une pièce ajoutée depuis un an puis arrêtée exprès n’a pas d’année précédente', () => {
+    const YEAR = ['2026-01-01', '2026-12-31'] as const;
+    const { records } = home('2026-12-31', [...days('salon', '2025-01-01', '2026-12-31', 10), ...days('bureau', '2025-06-01', '2026-10-31', 10)], [{ room: 'bureau', from: '2026-11-01' }]);
+    const s = homeScope(records, ...YEAR);
+    expect(s.v).toMatchObject({ level: 'normal', pct: 0, actual: 3650 });
+    expect(s.unmeasured.phrase).toBe('hors bureau (ajouté le 1er juin 2025)');
+    expect(comparedYears(records, ...YEAR).phrase).toBe(s.unmeasured.phrase);
+    // a stopped room that had its year stays: its fall is real
+    const old = home('2026-12-31', [...days('salon', '2025-01-01', '2026-12-31', 10), ...days('bureau', '2025-01-01', '2026-10-31', 10)], [{ room: 'bureau', from: '2026-11-01' }]);
+    expect(homeScope(old.records, ...YEAR).v!.pct).toBeCloseTo((6690 / 7300 - 1) * 100, 6);
+  });
+
+  it('une panne générale n’écarte aucune pièce, quatre jours isolés si : Accueil et question d’accord', () => {
+    const JAN = ['2026-01-01', '2026-01-31'] as const;
+    const out: Hole = ['2026-01-10', '2026-01-19'];
+    const general = home('2026-01-31', [...days('salon', '2024-01-01', '2026-01-31', 10, out), ...days('bureau', '2024-01-01', '2026-01-31', from2026(20, 10), ['2026-01-09', '2026-01-20'])]);
+    const g = homeScope(general.records, ...JAN);
+    expect(g.left).toEqual([]);
+    expect(g.v!.level).toBe('high');
+    expect(general.say('normal', '2026-01')).toContain('C’est plus que d’habitude');
+    const singles = ['05', '10', '15', '20'].map((d): Hole => [`2026-01-${d}`, `2026-01-${d}`]);
+    const alone = home('2026-01-31', [...days('salon', '2024-01-01', '2026-01-31', 10), ...days('bureau', '2024-01-01', '2026-01-31', from2026(20, 10), ...singles)]);
+    const a = homeScope(alone.records, ...JAN);
+    expect(a.left).toEqual(['bureau']);
+    expect(a.v!.pct).toBe(0);
+    expect(yoy(alone.records, ...JAN)).toBe(0);
+    expect(alone.say('normal', '2026-01')).toMatch(/Hors bureau.*C’est normal/);
+  });
+
+  it('« Quelle pièce » écarte et nomme une pièce muette, et dit les jours comparés', () => {
+    const silent = home('2026-01-31', [...days('salon', '2024-01-01', '2026-01-31', from2026(11, 10)), ...days('bureau', '2024-01-01', '2026-01-31', from2026(12, 10), ['2026-01-04', '2026-01-31'])]);
+    const s = silent.say('room', '2026-01');
+    expect(s).toContain('La pièce qui a le plus augmenté : salon');
+    expect(s).toMatch(/Hors bureau\s: trop de jours sans relevé\./);
+    const short = home('2026-01-31', [...days('salon', '2024-01-01', '2026-01-31', 10), ...days('bureau', '2024-01-01', '2026-01-31', from2026(12, 10), ['2026-01-04', '2026-01-05'])]);
+    expect(short.say('room', '2026-01')).toMatch(/bureau, \+58 kWh .*348 kWh contre 290 kWh.*Comparaison sur les 29 jours relevés les deux années\./);
+  });
+
+  it('le bois du poêle ne fait pas à lui seul un verdict', () => {
+    const { records } = home('2026-01-31', days('salon', '2024-12-01', '2026-01-31', from2026(30, 10), ['2025-01-04', '2025-01-31']));
+    const wood = new Map(days('x', '2024-12-01', '2026-01-31', 5).map((r) => [r.day, [5, 1] as [number, number]]));
+    expect(homeScope(records, '2026-01-01', '2026-01-31', wood).v).toBeNull();
+  });
+
+  it('un mois à trous n’est pas « le moins consommateur » : il est nommé, hors classement', () => {
+    const season = (d: string) => (d.slice(5, 7) >= '05' && d.slice(5, 7) <= '09' ? 5 : 20);
+    const s = home('2026-06-30', days('salon', '2024-01-01', '2026-06-30', season, ['2026-01-04', '2026-01-31'])).say('priciest', '2026-06');
+    expect(s).toContain('Sur les 11 mois classés jusqu’à juin 2026');
+    expect(s).not.toMatch(/Le moins consommateur : janvier/);
+    expect(s).toContain('Hors classement, faute d’assez de relevés : janvier 2026.');
+    // two days lost out of thirty-one: still ranked
+    const two = home('2026-06-30', days('salon', '2024-01-01', '2026-06-30', season, ['2026-01-04', '2026-01-05'])).say('priciest', '2026-06');
+    expect(two).toContain('Sur les 12 mois jusqu’à juin 2026');
+  });
+
+  it('un 29 février perdu part seul : ni verdict, ni évolution, ni explication faussés', () => {
+    const { records } = home('2024-02-29', days('salon', '2023-01-01', '2024-02-29', 10, ['2024-02-29', '2024-02-29']));
+    expect(homeScope(records, '2024-02-01', '2024-02-29').v!.pct).toBe(0);
+    expect(yoy(records, '2024-02-01', '2024-02-29')).toBe(0);
+    const e = explainMonth({ records, month: '2024-02', last: '2024-02-29', weather: null, linky: new Map(), temps: new Map(), runs: [], estimate: { days: new Map(), baseline: null }, rooms: [{ id: 'salon', name: 'salon', category: 'heating' }] } as unknown as Parameters<typeof explainMonth>[0])!;
+    expect(e.now).toBe(280);
+    expect(e.ref).toBe(280);
+  });
+});
+
+describe('projection : un trou de l’an dernier n’est pas une économie à venir', () => {
+  const filled = (records: DayRecord[], to: string) => withLostDays(records, offlineInfo().lost, '2025-01-01', to);
+  it.each([
+    ['tout février', '2026-03-31', ['2025-02-01', '2025-02-28']],
+    ['décembre', '2026-11-30', ['2025-12-05', '2025-12-24']],
+  ] as [string, string, Hole][])('l’année, trou en %s', (_n, last, hole) => {
+    const { records } = home(last, days('salon', '2025-01-01', last, 10, hole));
+    expect(projectYear(filled(records, '2025-12-31'), last)!.projected).toBeCloseTo(3650, 6);
+  });
+  it('le mois, trou dans les jours à venir', () => {
+    const { records } = home('2026-01-10', days('salon', '2025-01-01', '2026-01-10', 10, ['2025-01-11', '2025-01-24']));
+    expect(restOfPeriod(filled(records, '2025-01-31'), '2026-01-10', '2026-01-31', '2025-01-01')).toBeCloseTo(210, 6);
+  });
+  it('le trou prend le niveau des jours voisins, jamais avant le premier relevé ni hors des bornes', () => {
+    const { records } = home('2025-03-31', days('salon', '2025-01-10', '2025-03-31', (d) => (d < '2025-02-01' ? 20 : 10), ['2025-02-01', '2025-02-03'], ['2025-03-05', '2025-03-05']));
+    const out = filled(records, '2025-02-28').slice(records.length);
+    expect(out.map((r) => [r.day, r.kwh])).toEqual([['2025-02-01', 15], ['2025-02-02', 15], ['2025-02-03', 15]]);
+    expect(total(records, '2025-02-01', '2025-02-03')).toBe(0); // the readings themselves are untouched
+  });
+});

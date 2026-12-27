@@ -7,7 +7,7 @@
 // What does not answer « où en suis-je ? » lives elsewhere and is reached by a link:
 // « Consommation en détail » (day, week, room, table) in Historique, Linky in Usages,
 // invoice and analysis in Outils, budget inputs and CO₂ in ⚙ Objectifs.
-import { type DayRecord, addDays, minusYears, pctChange, total } from '../aggregate';
+import { type DayRecord, addDays, minusYears, pairOf, pctChange, total } from '../aggregate';
 import { type Verdict, projectYear } from '../analysis';
 import { activeRooms, ds, state } from '../app';
 import { comparison, gauge, howDetails, legend, list, periodBar, tile } from '../components';
@@ -39,8 +39,8 @@ import { projectedCost } from '../synthese';
 import { html } from '../trusted';
 import { avgPrice, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, roomColor } from '../ui';
 import { yoyGapNote } from './quality';
-import { leftName, offlineEstimate, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
-import { offlineText, runStart, unreadDays } from '../room-offline';
+import { leftName, offlineEstimate, offlineInfo, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
+import { offlineText, runStart, unreadDays, withLostDays } from '../room-offline';
 import { type Scope, fmtMoney, homeScope, money, spentIn, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
 import { WOOD_ROOM, woodSpread } from '../wood';
@@ -105,13 +105,15 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
 function projection(records: DayRecord[], r: HomeRange, v: Verdict | null, spent: ReturnType<typeof money>): number | null {
   if (r.period === '12m') return null;
   const price = spent.unit === '€' ? (spent.kwh > 0 ? spent.value / spent.kwh : avgPrice(records)) : null;
+  // a hole of an earlier year is no saving to come
+  const whole = withLostDays(records, offlineInfo().lost, firstDay(), minusYears(r.end));
   if (r.period === 'year') {
-    const p = projectYear(records, r.to);
+    const p = projectYear(whole, r.to);
     if (!p) return null;
     const projected = p.projected * (1 + missedKwh(v) / p.ytd);
     return spent.unit === '€' ? projectedCost(spent.value, p.ytd, projected, price) : projected;
   }
-  const toCome = restOfPeriod(records, r.to, r.end, firstDay(), v ? v.actual / v.expected : 1);
+  const toCome = restOfPeriod(whole, r.to, r.end, firstDay(), v ? v.actual / v.expected : 1);
   if (toCome === null) return null;
   const rest = toCome + missedKwh(v);
   return spent.value + (spent.unit === '€' ? (price === null ? 0 : rest * price) : rest);
@@ -264,11 +266,12 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
     return p === null ? `<span class="delta neutral">${NO_REFERENCE}</span>` : comparison(p, vsLabel(from, to)) + yoyGapNote(records, from, to);
   };
   // the year-end projection: real cost so far + the kWh still to come (#291)
-  const p = projectYear(ys.records, last);
+  const whole = withLostDays(ys.records, offlineInfo().lost, firstDay(), `${year - 1}-12-31`);
+  const p = projectYear(whole, last);
   const end = projection(ys.records, homeRange('year', last), ys.v, yr);
   // the year before over the same scope: the same rooms, the wood counted when it counts now
   const prev = spentIn(
-    ys.records.filter((r) => r.room !== WOOD_ROOM), // the wood is added by spentIn, at its own price
+    whole.filter((r) => r.room !== WOOD_ROOM), // the wood is added by spentIn, at its own price
     `${year - 1}-01-01`, `${year - 1}-12-31`,
     ys.wood ? wood : null,
     firstDay(),
@@ -328,8 +331,8 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
   const [pf, pt] = [minusYears(r.from), minusYears(r.to)];
   const gone = [...unreadDays(ds!.records, pf, pt)];
   const goneNow = [...unreadDays(ds!.records, r.from, r.to)];
-  const cut = new Set([...gone, ...goneNow, ...goneNow.map((d) => minusYears(d))]);
-  for (let d = r.from; gone.length && d <= r.to; d = addDays(d, 1)) if (cut.has(minusYears(d))) cut.add(d);
+  const cut = new Set([...gone, ...goneNow, ...goneNow.flatMap((d) => pairOf(d) ?? [])]);
+  for (let d = r.from; gone.length && d <= r.to; d = addDays(d, 1)) if (cut.has(pairOf(d) ?? d)) cut.add(d);
   const comparedOf = (id: string, f: string, t: string) => {
     const mine = byRoom.get(id)!.filter((x) => !cut.has(x.day));
     return (euros ? (costOf(mine, f, t) ?? 0) : total(mine, f, t)) + (offlineEstimate(id, f, t) ?? 0) * (euros ? price : 1);

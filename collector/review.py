@@ -78,12 +78,13 @@ def unmeasured_reasons(
 ) -> dict[str, str | None]:
     """web/src/room-offline.ts unmeasuredReasons: the rooms measured on one side of the comparison and
     not on the other, each with its first reading when it was added since (else None). `days`: the days
-    of each room that have a reading. The rooms of `keep` (switched off on purpose, #346) stay."""
+    of each room that have a reading. The rooms of `keep` (switched off on purpose, #346) stay when they
+    have an earlier year: one added since has nothing to fall from, stopped or not."""
     data_first = min((d for ds in days.values() for d in ds), default="")
     start = pfirst if pfirst > data_first else data_first
     out: dict[str, str | None] = {}
     for room, ds in days.items():
-        if room in keep or not ds:
+        if not ds:
             continue
         now = any(first <= d <= last for d in ds)
         prev = any(pfirst <= d <= plast for d in ds)
@@ -92,7 +93,7 @@ def unmeasured_reasons(
         first_read = min(ds)
         if first_read > start:
             out[room] = first_read
-        elif not now or not prev:
+        elif (not now or not prev) and room not in keep:
             out[room] = None
     return out
 

@@ -10,7 +10,7 @@
 //   autres usages the meter minus heating and hot water (cooking, lights, appliances).
 // With the Linky meter the total is the whole home; without it, radiators and water heater only.
 // Pure functions, no DOM (explain.test.ts).
-import { type DayRecord, addDays, minusYears, pctChange } from './aggregate';
+import { type DayRecord, addDays, minusYears, pairOf, pctChange } from './aggregate';
 import { type Weather, dju } from './analysis';
 import { ADEME_PER_DEGREE } from './checks';
 import { MONTHS_LONG, monthLong, signedPct } from './glossary';
@@ -164,7 +164,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   const cuts: Explanation['cuts'] = [];
   const unread = new Set([...unreadDays(i.records, from, to), ...unreadDays(i.records, refFrom, refTo)]);
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const ref = minusYears(d);
+    const ref = pairOf(d) ?? d; // a 29 February goes alone
     const kind = i.cuts?.get(d) ?? i.cuts?.get(ref);
     if (kind) cuts.push({ day: d, ref, kind, on: i.cuts?.has(d) ? 'now' : 'ref' });
     else if (unread.has(d) || unread.has(ref)) cuts.push({ day: d, ref, kind: 'lost', on: unread.has(d) ? 'now' : 'ref' });

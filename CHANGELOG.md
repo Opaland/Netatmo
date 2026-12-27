@@ -16,6 +16,13 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   d'exemple de la démonstration dit les jours écartés et cette cause, comme les vrais (#1032).
 - **Un bilan écrit avant la règle des jours perdus le dit** (#1031), quand sa période a de tels jours : « son
   évolution peut différer de celle du Rapport, qui fait foi ». Aucun texte n'est réécrit, donc aucun appel payant.
+- **Jours perdus : la même question a la même réponse sur chaque écran** (#1036). Une relecture indépendante a
+  trouvé huit écrans qui comptaient encore un trou comme une hausse ou une économie : la projection de
+  l'année et le budget (un février sans relevé l'an dernier : +34 %), « Pièce par pièce », « Quelle pièce a
+  le plus augmenté ? », « Mois le plus cher », le verdict d'une pièce ajoutée puis arrêtée exprès, celui du
+  bois seul, le 29 février perdu. L'Accueil et les questions n'ont plus qu'une règle pour écarter une pièce
+  muette (`longLosses`) ; un mois trop incomplet est nommé, hors classement ; un verdict demande que la
+  moitié au moins des kWh ait une année précédente (D183).
 - **Jours perdus : l'application et le collecteur écartent la même chose, et un test le tient** (#1027, #1024).
   La règle est écrite deux fois ; un commentaire disait « jumelle ». Quinze mille archives tirées au hasard,
   comparées des deux côtés, ont montré quatre écarts, tous autour d'une pièce **arrêtée exprès** : ajoutée
