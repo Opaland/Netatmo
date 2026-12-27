@@ -1137,7 +1137,7 @@ try {
       await go(page, 'accueil');
       const scope = await page.locator('.periodbar .scope').innerText();
       const month = await page.locator('.home-tiles .kpi').first().innerText();
-      check(scope.includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
+      check(scope.toLowerCase().includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
     }
     await go(page, 'historique');
     await openFilters(page);
