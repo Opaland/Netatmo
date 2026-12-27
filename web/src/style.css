@@ -3011,7 +3011,9 @@ input[type='range'] {
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--state-info-soft);
-  font-size: var(--font-md);
+  /* a sentence to act on, at the size of the text (#896); capped by the width, so that a long word
+     fits its line with the text at 200 % (28 px at 360 px, in the vue Proche too) */
+  font-size: max(var(--font-sm), min(var(--font-md), 7vw));
 }
 .alert .ico {
   font-weight: 600;
