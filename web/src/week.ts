@@ -7,6 +7,7 @@ import { type DayRecord, addDays, minusYears, perDjuChange, total } from './aggr
 import { type Anomaly, type Weather, anomalies } from './analysis';
 import { djuSpan } from './dju';
 import { dayShort } from './glossary';
+import { unmeasuredReasons } from './room-offline';
 
 /**
  * #726 (D126, proposée, à confirmer): which seven days. « glissante »: the seven days that end on the
@@ -52,7 +53,7 @@ export function spanText(from: string, to: string): string {
 }
 
 /** Why the week has no « à climat égal »: said in words, never a « 0 % ». */
-export type NoClimate = 'sans-meteo' | 'meteo-incomplete' | 'sans-reference' | 'reference-incomplete' | 'trop-doux';
+export type NoClimate = 'sans-meteo' | 'meteo-incomplete' | 'sans-reference' | 'reference-incomplete' | 'semaine-incomplete' | 'trop-doux';
 
 export interface WeekSummary extends WeekSpan {
   kwh: number;
@@ -61,6 +62,8 @@ export interface WeekSummary extends WeekSpan {
   /** Change of heating kWh per degree day against the same dates a year before, in %. */
   climate: number | null;
   noClimate: NoClimate | null;
+  /** #782: the rooms left out of both sides of `climate` (unmeasuredReasons, #570), each with its reason. */
+  leftOut: Map<string, string | null>;
   /** The unusual days of the week, the most recent first (the rule of the alert of the day after). */
   unusual: Anomaly[];
 }
@@ -68,6 +71,8 @@ export interface WeekSummary extends WeekSpan {
 /**
  * The card's figures. `exclude`: the days not judged (lost, estimated, cut: `judgedOut`), left out
  * of the unusual days as on every screen; `cost(from, to)`: the cost of the records shown.
+ * `rooms`: the rooms stopped on purpose, kept in the comparison (#346), and the days not judged once
+ * the rooms left out are gone (a hole of theirs no longer matters).
  */
 export function weekSummary(
   records: DayRecord[],
@@ -76,14 +81,20 @@ export function weekSummary(
   last: string,
   cost: (from: string, to: string) => number | null,
   kind: WeekKind = WEEK_KIND,
+  rooms: { keep?: Set<string>; excludeWithout?: (out: Set<string>) => Set<string> } = {},
 ): WeekSummary {
   const s = weekSpan(last, kind);
   const kwh = total(records, s.from, s.to);
-  const out: WeekSummary = { ...s, kwh, eur: cost(s.from, s.to), climate: null, noClimate: null, unusual: [] };
+  const out: WeekSummary = { ...s, kwh, eur: cost(s.from, s.to), climate: null, noClimate: null, unusual: [], leftOut: new Map() };
   if (!weather) return { ...out, noClimate: 'sans-meteo' };
   // the whole fit of the season: a week alone is too few points for a signature
   out.unusual = anomalies(records, weather, exclude).filter((a) => a.day >= s.from && a.day <= s.to);
-  const heat = records.filter((r) => r.cat === 'heating');
+  const allHeat = records.filter((r) => r.cat === 'heating');
+  // #782: a radiator added since, or offline all week, would make a rise or a fall out of a measure
+  // that does not exist: out of both sides, and named (the rule of every comparison, #570)
+  const leftOut = unmeasuredReasons(allHeat, s.from, s.to, s.beforeFrom, s.beforeTo, rooms.keep);
+  const heat = allHeat.filter((r) => !leftOut.has(r.room));
+  const judged = leftOut.size && rooms.excludeWithout ? rooms.excludeWithout(new Set(leftOut.keys())) : exclude;
   const now = djuSpan(weather, s.from, s.to);
   const before = djuSpan(weather, s.beforeFrom, s.beforeTo);
   // a missing day counts 0 degree day: a week with a hole would pass for a mild one (#464)
@@ -95,7 +106,10 @@ export function weekSummary(
   // seven would make « +75 % » of a week half measured. This holds verdict's rule (#240, the
   // reference covered from its first day, referenceWindows) too, and is stricter: a day before the
   // first day of the data has no record. A window of seven days rather than verdict's few years.
-  if (!measuredDays(heat, exclude, s.beforeFrom, s.beforeTo)) return { ...out, noClimate: 'reference-incomplete' };
+  if (!measuredDays(heat, judged, s.beforeFrom, s.beforeTo)) return { ...out, noClimate: 'reference-incomplete' };
+  // #782: the same for the week itself, whose hole would pass for a saving
+  if (!measuredDays(heat, judged, s.from, s.to)) return { ...out, noClimate: 'semaine-incomplete' };
+  out.leftOut = leftOut;
   out.climate = perDjuChange(total(heat, s.from, s.to), now.dju, heatBefore, before.dju, WEEK_MIN_DJU);
   if (out.climate === null) out.noClimate = 'trop-doux';
   return out;
@@ -114,5 +128,6 @@ export const NO_CLIMATE_TEXT: Record<NoClimate, string> = {
   'meteo-incomplete': 'pas de comparaison à climat égal : des jours sans température extérieure',
   'sans-reference': 'pas de comparaison avec l’an dernier : pas de chauffage relevé ces jours-là',
   'reference-incomplete': 'pas de comparaison avec l’an dernier : ces jours-là ne sont pas tous relevés',
+  'semaine-incomplete': 'pas de comparaison à climat égal : des jours de cette semaine ne sont pas tous relevés',
   'trop-doux': 'pas de comparaison à climat égal : trop peu de froid pour comparer',
 };

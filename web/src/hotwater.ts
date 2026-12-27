@@ -76,11 +76,10 @@ export interface HwRow {
 }
 
 export interface HwSim {
-  days: number; // days of the window with energy (the ones simulated)
+  days: number; // days of the window that were read, those at 0 kWh included
   /**
-   * #502: days of the window read at 0 kWh (heater switched off, absence…), left out of the
-   * simulation: the year is the `days` with energy scaled to 365, so each of them counts as an
-   * average day. Said under the result; which rule to keep is the owner's decision (#502).
+   * #502, D28: the days read at 0 kWh (heater switched off, absence…). They are days of the year like
+   * the others: left out, each one counted as an average day, and every saving was too high by as much.
    */
   zeroDays: number;
   splitDays: number; // of which with the off-peak / peak split read
@@ -104,12 +103,12 @@ export function simulateHotWater(
   price: (day: string) => DayPrice | null,
   offPeakHours: (day: string) => number,
 ): HwSim | null {
-  const used = days.filter((d) => d.kwh > 0);
+  const used = days.filter((d) => d.kwh > 0); // a day at 0 adds nothing to run, only a day to the year
   if (!used.length) return null;
   const split = used.filter((d) => d.off !== null);
   const total = split.reduce((s, d) => s + d.kwh, 0);
   const share = total > 0 ? split.reduce((s, d) => s + Math.min(d.kwh, Math.max(0, d.off!)), 0) / total : null;
-  const scale = 365 / used.length;
+  const scale = 365 / days.length;
   // every day priced, or the € of the window is unknown (a partial sum would be wrong)
   const priced = share !== null && used.every((d) => price(d.day) !== null);
 
@@ -175,7 +174,7 @@ export function simulateHotWater(
   }
 
   return {
-    days: used.length,
+    days: days.length,
     zeroDays: days.length - used.length,
     splitDays: split.length,
     share,
@@ -188,12 +187,8 @@ const int = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 /** « 12 jours à 0 kWh »: the days read at zero (#502). */
 export const zeroText = (n: number) => `${int.format(n)} jour${n > 1 ? 's' : ''} à 0\u00a0kWh`;
 
-/**
- * #502: what happens to the days read at 0 kWh, said plainly: they are left out, and the year is
- * the days with energy scaled to 365, so each one counts as an average day. Whether they should
- * count as days of the year (absences included) is the owner's decision, not settled here.
- */
+/** #502: what the days read at 0 kWh do to the result, said plainly. */
 export function zeroAssumption(sim: Pick<HwSim, 'days' | 'zeroDays'>): string {
-  const s = sim.zeroDays > 1 ? 's' : '';
-  return `${zeroText(sim.zeroDays)} relevé${s} dans la période (chauffe-eau coupé, absence ?) ${sim.zeroDays > 1 ? 'sont écartés' : 'est écarté'} : l’année est ramenée à 365 jours à partir des ${int.format(sim.days)} jours avec de l’énergie, comme si ${sim.zeroDays > 1 ? 'chacun était un jour moyen' : 'c’était un jour moyen'}. Une année avec ses absences consommerait moins, et les économies de chaque piste seraient plus petites d’autant.`;
+  const many = sim.zeroDays > 1;
+  return `${zeroText(sim.zeroDays)} relevé${many ? 's' : ''} dans la période (chauffe-eau coupé, absence ?) ${many ? 'comptent' : 'compte'} comme ${many ? 'des jours' : 'un jour'} de l’année : une année sans absence consommerait plus, et chaque piste économiserait plus.`;
 }

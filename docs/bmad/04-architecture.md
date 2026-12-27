@@ -45,7 +45,11 @@ WebCrypto la déchiffre : `{"v":1,"kdf":"PBKDF2-SHA256","iter":N,"salt":b64,"iv"
 (`ct` inclut l'étiquette GCM de 16 octets) ; l'appli refuse une autre version, une autre dérivation ou
 des paramètres hors des bornes de `collector/kdf.json` (une seule règle des deux côtés, #139). Le clair
 est complété par des espaces jusqu'à un palier de taille avant chiffrement (#138, `pad` dans
-`collector/crypto.py`) : la taille publiée ne suit plus l'activité du foyer. Une écriture n'a lieu que si le texte clair change, ce qui évite un commit
+`collector/crypto.py`) : la taille publiée ne suit plus l'activité du foyer.
+Version 2 de l'enveloppe (#988, D170) : le même JSON, compressé (gzip) avant d'être chiffré, précédé de sa
+longueur sur 4 octets et complété par des zéros jusqu'au palier. Le collecteur et l'appli lisent les deux ; la
+démonstration est écrite en version 2, les vraies données encore en version 1 (`COMPRESS` dans
+`collector/storage.py`). Une écriture n'a lieu que si le texte clair change, ce qui évite un commit
 par nuit sans nouveauté. Le journal des Actions est **public** : rien de personnel n'y est écrit
 (ADR-14).
 

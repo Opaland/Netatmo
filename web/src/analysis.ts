@@ -635,6 +635,9 @@ export function compareOffers(
   return out;
 }
 
+/** The days that the comparison of the regulated offers counts (`price`: compareOffers above), and no other. */
+export const comparableDays = (days: DaySplit[], price: (one: DaySplit[]) => { hphc: { days: number } }): DaySplit[] => days.filter((d) => price([d]).hphc.days > 0);
+
 // ------------------------------------------------------------------ anomalies (deterministic, S-4.8)
 export interface Anomaly {
   day: string;

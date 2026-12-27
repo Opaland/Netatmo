@@ -99,6 +99,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
   if (part === 'offers') {
     view.innerHTML = html('<div id="grid-zone"></div>' + (comparatorCard() || '<section class="card"><p class="hint muted">Comparateur disponible avec les tarifs réglementés et les jours Tempo (prochaine collecte).</p></section>'));
     drawComparator();
+    if (document.getElementById('market-zone')) void lazyCard(() => import('./market-offer'), (m) => m.mountMarketOffer(document.getElementById('market-zone')), { zone: 'market-zone', what: 'Une offre de marché' });
     // D140: the new regulated tariff (what it costs, how it is computed), opened from the Accueil
     void lazyCard(() => import('./budget'), (m) => m.fillOffers(), { zone: 'grid-zone', what: 'Nouveau tarif' });
     return;
@@ -566,7 +567,7 @@ function comparatorCard() {
         ? 'tout le logement (compteur Linky) ; les heures creuses des autres usages sont supposées réparties sur la journée (8 h sur 24)'
         : 'radiateurs et chauffe-eau seulement (ajoutez le Linky pour tout le logement)'
     }. Tempo : couleur réelle de chaque jour, <strong>sans changer vos habitudes</strong> (en pratique on décale ou réduit sa consommation les jours rouges). L'EJP, fermé aux nouveaux clients depuis 1998, n'est pas publié en open data.</p>
-  </section>`;
+  </section><div id="market-zone"></div>`; // #798: an offer typed by hand
 }
 
 function drawComparator() {

@@ -69,13 +69,21 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .crypto import Kdf, decrypt_json, encrypt_json, keyinfo_doc, parse_keyinfo
+from .crypto import Kdf, NonFiniteError, decrypt_json, encrypt_json, keyinfo_doc, parse_keyinfo
+from .reglages import _warn
 
 Daily = dict[str, dict[str, float]]  # room_id -> day -> Wh
 
 
+# #988 (D170), in two steps: the app and the collector first learn to read the compressed envelopes, and
+# the demo is written with them; the real data follows once every device has the app that reads them (an
+# app kept open from before says « mettez l'application à jour »).
+COMPRESS = False
+
+
 class Store:
-    def __init__(self, data_dir: Path, passphrase: str) -> None:
+    def __init__(self, data_dir: Path, passphrase: str, compress: bool = COMPRESS) -> None:
+        self.compress = compress
         self.dir = data_dir
         self.passphrase = passphrase
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -83,6 +91,7 @@ class Store:
         self.meta: dict = self._read("meta") or {}
         self._docs: dict[str, dict] = {}
         self._dirty: set[str] = set()
+        self.refused: list[str] = []  # #855: documents set aside by the last save
 
     # ----------------------------------------------------------- files
     def _keyinfo(self) -> tuple[bytes, Kdf]:
@@ -107,7 +116,7 @@ class Store:
         """Write only if content changed (encryption is randomised, so compare plaintext)."""
         if self._read(name) == obj:
             return False
-        env = encrypt_json(obj, self.passphrase, self.salt, self.kdf)
+        env = encrypt_json(obj, self.passphrase, self.salt, self.kdf, self.compress)
         self._path(name).write_text(json.dumps(env) + "\n")
         return True
 
@@ -294,11 +303,21 @@ class Store:
 
     def save(self, home: dict, rooms: list[dict], extra: dict | None = None) -> list[str]:
         changed = []
+        refused = []
         for name in sorted(self._dirty):
-            obj = _sorted(self._docs[name])
-            if self._write(name, obj):
-                changed.append(f"{name}.enc.json")
+            try:
+                if self._write(name, _sorted(self._docs[name])):
+                    changed.append(f"{name}.enc.json")
+            except NonFiniteError:
+                # #855: the others and meta are still written; this one goes back to its file (read again
+                # below), so meta never names a year without its file.
+                refused.append(name)
+                del self._docs[name]
         self._dirty.clear()
+        if refused:
+            what = "document non enregistré" if len(refused) == 1 else "documents non enregistrés"
+            _warn(f"{len(refused)} {what} (valeur non finie) : {', '.join(refused)}")
+        self.refused = refused
         meta = {
             "home": home,
             "rooms": rooms,
@@ -311,6 +330,12 @@ class Store:
             "last_day": self.last_day(),
             **(extra or {}),
         }
+        for name in refused:
+            if self._path(name).exists():
+                continue
+            meta.pop(f"has_{name}", None)  # the app would look for a file that was never written
+            if name.isdigit():
+                meta["backfill_pending"] = True  # a whole year is missing: the history is asked again
         # Keep `updated` out of the comparison so a no-op run produces no commit.
         if changed or {k: v for k, v in self.meta.items() if k != "updated"} != meta:
             meta["updated"] = datetime.now(UTC).isoformat(timespec="seconds")

@@ -305,6 +305,16 @@ export function titleOf(r: Route, roomName: (id: string) => string = (id) => id)
   }
 }
 
+export const APP_TITLE = 'Historique énergie';
+
+/**
+ * D100: the title of the browser tab says the view (WCAG 2.4.2). Never the name of a room: it would stay
+ * in the browser history, in the tab switcher and on a shared screen, even once the app is locked.
+ */
+export function documentTitle(r: Route): string {
+  return `${titleOf(r, () => 'Une pièce')} · ${APP_TITLE}`;
+}
+
 /**
  * The tab bar of the simple mode (« vue Proche », architecture § 6): Accueil, Ma pièce, Aide.
  * « Ma pièce » is the pinned room, or the list of rooms when none is pinned.

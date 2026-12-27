@@ -1,6 +1,6 @@
 // Direction D « L'encre et la chaleur » (D139): the rules of the direction that a later change
 // could undo without any other test noticing.
-import { parse } from 'postcss';
+import postcss from 'postcss'; // a dependency of Vite, which reads the same file
 import { describe, expect, it } from 'vitest';
 
 // no node types in this project: the same typed dynamic import as decisions.test.ts
@@ -21,6 +21,24 @@ function pairs(a: string, b: string): [string, string][] {
     .split(/\n(?=\s*:root)/)
     .map((block: string) => [value(block, a), value(block, b)])
     .filter((p): p is [string, string] => p[0] !== undefined && p[1] !== undefined);
+}
+
+/** The selectors of a flat block of the style sheet, from its title comment to its « end of » one. */
+function flatSelectors(sheet: string, block: string): string[] {
+  const out: string[] = [];
+  let state: 'before' | 'in' | 'after' = 'before';
+  for (const node of postcss.parse(sheet).nodes) {
+    if (node.type === 'comment') {
+      const title = node.text.replace(/^-+\s*/, '');
+      if (title.startsWith(`direction D, ${block}`)) state = 'in';
+      else if (title === `end of direction D, ${block}`) state = 'after';
+    } else if (state === 'in') {
+      if (node.type === 'rule') out.push(...node.selectors);
+      else if (node.type === 'atrule') node.walkRules((r) => void out.push(...r.selectors));
+    }
+  }
+  if (state !== 'after') throw new Error(`style.css: « end of direction D, ${block} » not found`);
+  return out;
 }
 
 describe('direction D (D139)', () => {
@@ -44,23 +62,23 @@ describe('direction D (D139)', () => {
     }
   });
 
-  it('the flat rules of the other screens leave the simple view alone too', () => {
-    // #922: the selectors as the parser reads them (several on a line, inside an @media, without
-    // #view), from the title of the block to its end
-    const own: string[] = [];
-    const block = css.slice(css.lastIndexOf('/*', css.indexOf('direction D, the other screens')), css.lastIndexOf('/*', css.indexOf('end of direction D:')));
-    parse(block).walkRules((r) => void own.push(...r.selectors));
-    expect(own.length).toBeGreaterThanOrEqual(60);
+  // #922: read by a parser, the block ends where its own comment says. A rule of a flat block names
+  // the full view first, whatever it targets, on its own line or not, inside an @media or not.
+  it.each([
+    ['Accueil', 8],
+    ['the other screens', 12],
+  ])('the flat rules leave the simple view alone: %s', (block, atLeast) => {
+    const own = flatSelectors(css, block);
+    expect(own.length).toBeGreaterThanOrEqual(atLeast);
     expect(own.filter((sel) => !sel.startsWith('body:not(.simple-nav) '))).toEqual([]);
   });
 
-  it('the flat Accueil leaves the simple view alone (same #view[data-page=accueil])', () => {
-    const rules = [...css.matchAll(/^[^\n{}]*#view\[data-page='accueil'\][^{]*\{/gm)].map((m) => m[0]).filter((r) => !r.includes(':is([data-page'));
-    const flat = css.slice(css.indexOf('direction D, Accueil'));
-    const own = [...flat.matchAll(/^([^\n{}/]*#view\[data-page='accueil'\][^{\n]*)[,{]$/gm)].map((m) => m[1]);
-    expect(own.length).toBeGreaterThanOrEqual(8);
-    expect(rules.length).toBeGreaterThan(0);
-    for (const sel of own) expect(sel.startsWith('body:not(.simple-nav) '), sel).toBe(true);
+  it('the reader of a flat block sees each way of touching the simple view', () => {
+    const sheet = (rule: string) => `/* ---- direction D, X (D139) */\n${rule}\n/* ---- end of direction D, X */\n.after { color: red; }`;
+    expect(flatSelectors(sheet('.card { border: 0; }'), 'X')).toEqual(['.card']);
+    expect(flatSelectors(sheet('body:not(.simple-nav) #view .a, #view .b { border: 0; }'), 'X')).toEqual(['body:not(.simple-nav) #view .a', '#view .b']);
+    expect(flatSelectors(sheet('@media (min-width: 1px) {\n  #view .c { border: 0; }\n}'), 'X')).toEqual(['#view .c']);
+    expect(() => flatSelectors('/* ---- direction D, X (D139) */ .a { border: 0; }', 'X')).toThrow('end of direction D, X');
   });
 
   it('a control in ink without fill nor outline is underlined', () => {
