@@ -25,8 +25,10 @@ export interface DaySource {
   name: string;
   /** kWh of the day; null: not measured that day (never 0). */
   kwh: number | null;
-  /** Why it is not measured: no reading, or a day rebuilt from a monthly total. */
-  why?: 'absent' | 'estimated';
+  /** Why it is not measured: no reading, a day rebuilt from a monthly total, or switched off on purpose. */
+  why?: 'absent' | 'estimated' | 'stopped';
+  /** « stopped »: since when, in the words of Pièces (room-offline.ts offlineText). */
+  note?: string;
   /** Plugs: who measured it. */
   brand?: PlugBrand;
 }
@@ -61,11 +63,14 @@ interface Room {
 /** A record of the day is estimated when it, or one of the rooms it merges (vue foyer), is. */
 const isEstimated = (r: DayRecord, estimated: Set<string>) => estimated.has(`${r.room}|${r.day}`) || !!r.parts?.some((p) => estimated.has(`${p.room}|${p.day}`));
 
-function devices(rooms: Room[], cat: 'heating' | 'water_heater', recs: DayRecord[], estimated: Set<string>): DaySource[] {
+function devices(rooms: Room[], cat: 'heating' | 'water_heater', recs: DayRecord[], estimated: Set<string>, stopped?: Map<string, string>): DaySource[] {
   return rooms
     .filter((r) => r.category === cat)
     .map((room) => {
       const rec = recs.find((r) => r.room === room.id && r.cat === cat);
+      // a radiator switched off on purpose may still send days at 0: they are no reading (withoutIdleStops)
+      const note = stopped?.get(room.id);
+      if (note && !rec?.kwh) return { key: room.id, name: room.name, kwh: null, why: 'stopped' as const, note };
       if (!rec) return { key: room.id, name: room.name, kwh: null, why: 'absent' as const };
       if (isEstimated(rec, estimated)) return { key: room.id, name: room.name, kwh: null, why: 'estimated' as const };
       return { key: room.id, name: room.name, kwh: rec.kwh };
@@ -84,11 +89,13 @@ export function daySplit(opts: {
   plugs: Plug[];
   /** Plugs named by the collector without any day (plugsFrom). */
   silent?: string[];
+  /** Rooms switched off on purpose that day (stoppedIn), with what Pièces says of them. */
+  stopped?: Map<string, string>;
 }): DaySplit {
   const { day } = opts;
   const recs = opts.records.filter((r) => r.day === day);
-  const radiators = devices(opts.rooms, 'heating', recs, opts.estimated);
-  const water = devices(opts.rooms, 'water_heater', recs, opts.estimated);
+  const radiators = devices(opts.rooms, 'heating', recs, opts.estimated, opts.stopped);
+  const water = devices(opts.rooms, 'water_heater', recs, opts.estimated, opts.stopped);
   const heating = measuredSum(radiators);
   const waterKwh = measuredSum(water);
 
@@ -119,6 +126,7 @@ export function daySplit(opts: {
     rest = Math.max(0, b.rest - plugsKwh);
     over = Math.max(0, b.heating + b.water + plugsKwh - b.linky);
   }
-  const unmeasured = [...radiators, ...water, ...plugs].filter((d) => d.kwh === null).map((d) => d.name);
+  // switched off on purpose, it draws nothing: no part of the rest
+  const unmeasured = [...radiators, ...water, ...plugs].filter((d) => d.kwh === null && d.why !== 'stopped').map((d) => d.name);
   return { day, linky, radiators, heating, water, waterKwh, plugs, plugsKwh, rest, over, unmeasured };
 }

@@ -46,6 +46,17 @@ describe('#771 daySplit', () => {
     expect(s.plugs.find((p) => p.key === 'm0')?.brand).toBe('meross');
   });
 
+  it('m-6: a radiator switched off on purpose says since when, and is no source that failed to report', () => {
+    const stopped = new Map([['r-bureau', 'arrêté depuis le 14 oct. 2025 (poêle)']]);
+    for (const list of [records.filter((r) => r.room !== 'r-bureau'), records.map((r) => (r.room === 'r-bureau' ? { ...r, kwh: 0 } : r))]) {
+      const s = daySplit({ ...base, records: list, stopped });
+      expect(s.radiators.find((r) => r.key === 'r-bureau')).toMatchObject({ kwh: null, why: 'stopped', note: 'arrêté depuis le 14 oct. 2025 (poêle)' });
+      expect(s.unmeasured).toEqual(['Congélateur']);
+    }
+    // a day it heated all the same is a reading
+    expect(daySplit({ ...base, stopped }).radiators.find((r) => r.key === 'r-bureau')!.kwh).toBe(3.15);
+  });
+
   it('a plug without a reading that day is not measured (null), never 0, and named', () => {
     const s = daySplit(base);
     const off = s.plugs.find((p) => p.key === 'm1')!;

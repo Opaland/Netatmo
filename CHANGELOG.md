@@ -434,6 +434,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   (revue de code du 23/12, #871 L17).
 - **« Expliquer un mois » : un jour perdu par une pièce à côté d'une coupure générale ne compte plus 0** (#871
   L20) : les deux jours sortent des deux mois.
+- **« Ma journée » dit qu'un radiateur est arrêté, et depuis quand** (revue v3.2, m-6), comme Pièces, au lieu
+  de « aucun relevé ce jour-là » ; il n'est plus compté dans le reste du compteur.
 
 #### Enablers techniques
 
