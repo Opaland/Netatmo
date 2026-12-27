@@ -24,8 +24,8 @@ export interface LexiconEntry {
 
 /**
  * The terms, in the order of the lexicon. Vocabulary proposed by #748, to be confirmed by the
- * owner: « talon » and « veille » name the same thing (the Usages tab says « Veille », the absences
- * « talon »); both are defined, each pointing to the other, until one word is chosen.
+ * owner: « talon » and « veille » name the same thing; the screens say « veille », « talon » stays
+ * defined for those who meet it elsewhere (supplier, forums).
  */
 export const GLOSSARY: Record<Term, LexiconEntry> = {
   kwh: { label: 'kWh', def: "Un kWh, c'est l'électricité d'un radiateur de 1 000 watts allumé une heure.", match: /\bkWh\b/ },
@@ -47,7 +47,7 @@ export const GLOSSARY: Record<Term, LexiconEntry> = {
   cop: {
     label: 'COP',
     def: "Le coefficient de performance : les kWh de chaleur donnés pour 1 kWh d'électricité.",
-    match: /\bCOP\b/,
+    match: /\bS?COP\b/,
   },
   talon: {
     label: 'talon',

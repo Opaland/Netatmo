@@ -1031,6 +1031,21 @@ def _solar(store: Store, today: date) -> None:
     )
 
 
+# The example of « Analyse IA » shown in the demo: it says the same as « Expliquer un mois » on
+# the same data (tests/test_demo_publiee.py keeps the committed demo on this text).
+EXAMPLE_INSIGHT = (
+    "### Un mois un peu moins gourmand, surtout parce qu'il est plus doux\n"
+    "Le chauffage a consommé un peu moins que l'an dernier à la même période : "
+    "le mois a été plus doux, et les températures demandées n'ont pas changé.\n"
+    "### Ce qui a compté\n"
+    "- **Salon** : toujours la première pièce, mais en baisse.\n"
+    "- **Chauffe-eau** : stable, il chauffe surtout la nuit en heures creuses.\n"
+    "### À essayer\n"
+    "- Baisser la consigne de la **salle de bain** hors des créneaux du matin.\n"
+    "- Vérifier que le **bureau** reste en veille le week-end."
+)
+
+
 def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, today: date | None = None) -> list[str]:
     rnd = random.Random(42)
     rnd_hours = random.Random(11)  # separate stream: the rest of the demo stays identical
@@ -1243,17 +1258,7 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
             "generated": today.isoformat(),
             "model": "exemple (démo)",
             "verified": True,
-            "markdown": (
-                "### Un mois un peu moins gourmand, surtout parce qu'il est plus doux\n"
-                "Le chauffage a consommé un peu moins que l'an dernier à la même période : "
-                "le mois a été plus doux, et les températures demandées n'ont pas changé.\n"
-                "### Ce qui a compté\n"
-                "- **Salon** : toujours la première pièce, mais en baisse.\n"
-                "- **Chauffe-eau** : stable, il chauffe surtout la nuit en heures creuses.\n"
-                "### À essayer\n"
-                "- Baisser la consigne de la **salle de bain** hors des créneaux du matin.\n"
-                "- Vérifier la relance de 7 h dans le **bureau** le week-end."
-            ),
+            "markdown": EXAMPLE_INSIGHT,
             # What would have been sent: pseudonyms only (S-5.7), and the usage of the call (S-5.8)
             "facts": {
                 "mois": "exemple",

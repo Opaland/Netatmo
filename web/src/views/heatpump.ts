@@ -3,7 +3,7 @@
 import type { DayRecord } from '../aggregate';
 import { offPeakShares, signaturePoints } from '../analysis';
 import { activeRooms, ds } from '../app';
-import { referenceSeason } from '../checks';
+import { referenceSeason, roomShares } from '../checks';
 import { displayId } from '../household';
 import { COP_CURVE, type CopMode, HP_DEFAULT, type HeatPumpInputs, parseHeatPumpInputs, simulateHeatPump } from '../heatpump';
 import { esc, fmtEur, fmtKwh, lastDay, nf0, offCol, table } from '../ui';
@@ -11,8 +11,10 @@ import { currentHcHp } from './waterheater';
 import { html } from '../trusted';
 import '../simulators.css';
 import { lsKey } from '../scope';
-import { fmt1 as num1 } from '../glossary';
+import { dayShort, fmt1 as num1 } from '../glossary';
 import { GEAR, icon } from '../icons';
+import { wattsPerDegree } from '../isolation';
+import { stoveName, woodOver } from './wood-state';
 
 const LS = lsKey('heatpump');
 const FRANCE_RENOV = 'https://france-renov.gouv.fr/';
@@ -20,7 +22,7 @@ type Inputs = HeatPumpInputs;
 const SHARES: [number, string][] = [
   [1, 'tout le chauffage'],
   [0.75, 'les trois quarts'],
-  [0.5, 'la moitié (pièces de vie)'],
+  [0.5, 'la moitié'],
 ];
 
 function load(): Inputs {
@@ -54,11 +56,40 @@ export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
   const ref = ds.weather ? referenceSeason(signaturePoints(records, ds.weather), lastDay()) : null;
   if (!ref) return card.remove();
   const input = load();
+  /** What an installer asks first, each figure with where it comes from. */
+  const installerBlock = () => {
+    const w = wattsPerDegree(ref.fit.slope);
+    const cold = -7;
+    const need = (w * Math.max(0, (ref.fit.balance ?? 0) - cold)) / 1000;
+    return `<h3 class="money-h">À montrer à l’installateur</h3>
+    <dl class="bill-lines">${[
+        ['Chauffage électrique de la saison', fmtKwh(measured), 'mesuré'],
+        ...(top[1] > 0 ? [[`Jour le plus gourmand, ${esc(dayShort(top[0], true))}`, fmtKwh(top[1]), 'mesuré']] : []),
+        ...(stove ? [[esc(stoveName()), `≈ ${fmtKwh(stove.kwh)}`, 'chaleur estimée d’après les achats de bois']] : []),
+        ['Pertes couvertes par les radiateurs', `≈ ${nf0.format(Math.round(w / 5) * 5)} W/°C`, 'estimé, signature de la saison'],
+        ['Température extérieure où le chauffage s’arrête', `≈ ${num1(ref.fit.balance ?? 0)} °C`, 'estimé, signature de la saison'],
+        [`Puissance moyenne à −${-cold} °C dehors`, `≈ ${num1(need)} kW`, 'hypothèse : la droite prolongée jusque-là'],
+    ]
+      .map(([what, value, from]) => `<div><dt>${what}<small class="muted">${from}</small></dt><dd class="num">${value}</dd></div>`)
+      .join('')}</dl>
+    <p class="hint muted">Une moyenne sur la journée${stove ? ', sans la chaleur du poêle' : ''} : la puissance à installer se calcule pièce par pièce, avec une marge pour la remontée du matin.</p>`;
+  };
   const measured = records.filter((r) => r.cat === 'heating' && r.day >= ref.from && r.day <= ref.to).reduce((s, r) => s + r.kwh, 0);
   const season = esc(ref.season.replace('-', '–'));
+  const rooms = roomShares(records, ref.from, ref.to);
+  const shares = activeRooms()
+    .filter((r) => (rooms.get(r.id) ?? 0) >= 0.01)
+    .sort((a, b) => rooms.get(b.id)! - rooms.get(a.id)!)
+    .map((r) => `${r.name} ${nf0.format(rooms.get(r.id)! * 100)} %`)
+    .join(', ');
+  // the signature only knows the radiators: the heat of the stove is not in it, and it is said
+  const wood = woodOver(ref.from, ref.to);
+  const stove = wood && wood.kwh >= 1 ? wood : null;
+  const coldest = records.reduce((m, r) => (r.cat === 'heating' && r.day >= ref.from && r.day <= ref.to ? m.set(r.day, (m.get(r.day) ?? 0) + r.kwh) : m), new Map<string, number>());
+  const top = [...coldest].reduce<[string, number]>((m, x) => (x[1] > m[1] ? x : m), ['', 0]);
   card.hidden = false;
   card.innerHTML = html`<div class="card-head"><h2>Et avec une pompe à chaleur ? <small class="muted">estimation, air-air</small></h2></div>
-    <p class="hint muted">Ce qu'aurait consommé le chauffage de la saison ${season}${ref.complete ? '' : ' (en cours)'} avec une pompe à chaleur air-air, à partir de votre signature énergétique. <strong>C'est une estimation, pas une étude thermique.</strong></p>
+    <p class="hint muted">Ce qu'aurait consommé le chauffage de la saison ${season}${ref.complete ? '' : ' (en cours)'} avec une pompe à chaleur air-air, à partir de votre signature énergétique. <strong>C'est une estimation, pas une étude thermique.</strong> Le SCOP est le COP moyen sur une saison.</p>
     <div class="sim-form">
       <label>Rendement<select id="hp-mode">
         <option value="scop" ${input.mode === 'scop' ? 'selected' : ''}>SCOP saisi</option>
@@ -68,9 +99,11 @@ export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
       <label>SCOP haut<input id="hp-high" type="number" inputmode="decimal" min="1" max="8" step="0.1" value="${input.high}" ${input.mode === 'curve' ? 'disabled' : ''}></label>
       <label>Part chauffée par la PAC<select id="hp-share">${SHARES.map(([v, l]) => `<option value="${v}" ${v === input.share ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
+    ${shares ? `<p class="hint muted">Part de chaque pièce dans les radiateurs, mesurée sur la saison : ${esc(shares)}.</p>` : ''}
     <div id="hp-result" class="sim-result" aria-live="polite"></div>
+    ${installerBlock()}
     <details class="table-details"><summary>Comment c'est calculé</summary>
-      <p class="hint">Un radiateur électrique transforme 1 kWh d'électricité en 1 kWh de chaleur : la signature de la saison (pente ${num1(-ref.fit.slope)} kWh par °C, plus de chauffage au-dessus de ${num1(ref.fit.balance ?? 0)} °C) donne donc la chaleur dont le logement a besoin chaque jour, chaleur = pente × max(0, seuil − T<sub>ext</sub>), avec la température extérieure réelle du jour. Une pompe à chaleur fournit cette chaleur avec chaleur ÷ COP kWh d'électricité ; la part non couverte reste chauffée par les radiateurs.</p>
+      <p class="hint">Un radiateur électrique transforme 1 kWh d'électricité en 1 kWh de chaleur : la signature de la saison (pente ${num1(-ref.fit.slope)} kWh par °C, plus de chauffage au-dessus de ${num1(ref.fit.balance ?? 0)} °C) donne donc la chaleur ${stove ? 'que les radiateurs ont fournie' : 'dont le logement a besoin'} chaque jour, chaleur = pente × max(0, seuil − T<sub>ext</sub>), avec la température extérieure réelle du jour. Une pompe à chaleur fournit cette chaleur avec chaleur ÷ COP kWh d'électricité ; la part non couverte reste chauffée par les radiateurs.</p>
       <p class="hint">COP saisonnier : la fourchette saisie (le SCOP de l'étiquette énergie est mesuré en laboratoire, souvent plus haut qu'en usage réel). COP selon la température : courbe indicative d'une PAC air-air (${COP_CURVE.map(([t, c]) => `${t} °C → ${num1(c)}`).join(', ')}), interpolée chaque jour ; le bas de la fourchette retire 15 % (dégivrage, dimensionnement). <strong>Valeurs à vérifier</strong> sur la fiche du modèle proposé.</p>
       <p class="hint muted">Hypothèses : même confort (mêmes consignes), même isolation, apports inchangés ; ni le prix de l'installation, ni l'entretien, ni le changement d'abonnement, ni la climatisation d'été ne sont comptés. Le prix du kWh est celui d'aujourd'hui, avec la répartition heures pleines / creuses de votre chauffage.</p>
     </details>
@@ -115,6 +148,11 @@ export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
         [`PAC prudente (COP ${num1(sim.copLow)})`, fmtKwh(sim.highKwh), eur(sim.highKwh), `−${eur(sim.savedLow)}`],
       ],
     )}
+    ${
+      stove
+        ? `<p id="hp-wood">Poêle gardé : ses ≈ ${fmtKwh(stove.kwh)} de chaleur s’ajoutent, hors de ce calcul. Remplacé lui aussi par la PAC : ${range(stove.kwh / sim.copHigh, stove.kwh / sim.copLow, fmtKwh)} d’électricité en plus${price ? ` (${range((stove.kwh / sim.copHigh) * price.price, (stove.kwh / sim.copLow) * price.price, fmtEur)})` : ''}, au lieu de ${fmtEur(stove.eur)} de bois.</p>`
+        : ''
+    }
     <p class="hint muted">Montants aux prix actuels. ${price ? `Prix du kWh de chauffage : ${num1(price.price * 100)} c€ (${esc(price.source)}).` : `Ajoutez vos prix (${GEAR}Paramètres → Contrat et prix) pour voir les montants en euros.`} ${sim.days} jours avec météo.</p>`;
   };
   modeEl.addEventListener('change', show);
