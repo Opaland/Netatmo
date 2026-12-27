@@ -48,6 +48,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un mois se compare « à climat égal » au même seuil des deux côtés** (#690, D102) : au-dessus de
+  20 degrés-jours, dans les « Questions types » (5 jusqu'ici) comme dans les faits envoyés à l'analyse IA,
+  qui ne divisent plus par des degrés-jours arrondis. Un mois doux n'a plus de pourcentage « à climat égal ».
 - **Aucun paquet ne s'installe plus à côté de la clé d'API** (#841) : dans la revue par agents, les captures
   de la revue design (`npm ci`) sont prises par un job à part, sans la clé. Les outils de test (pytest,
   ruff) ont une version et une empreinte, comme le reste.
@@ -61,9 +64,6 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Un seul écart pour un jour inhabituel** (#865) : dans les faits envoyés à l'analyse IA, le choix
   des cinq jours suit l'écart affiché (attendu jamais sous 0) ; « n fois l'écart habituel » n'est plus
   envoyé quand l'attendu brut est négatif, car il contredisait cet écart.
-- **Un mois se compare « à climat égal » au même seuil des deux côtés** (#690, D102) : au-dessus de
-  20 degrés-jours, dans les « Questions types » (5 jusqu'ici) comme dans les faits envoyés à l'analyse IA,
-  qui ne divisent plus par des degrés-jours arrondis. Un mois doux n'a plus de pourcentage « à climat égal ».
 - **Le coût envoyé à l'analyse IA est celui de l'application** (#689, D101). Pour un jour sans détail
   tarifaire, le collecteur prenait la part d'heures creuses de la pièce sur la seule année civile du
   mois ; il la prend désormais sur toutes les années chargées, comme l'application, et la colonne des
@@ -72,6 +72,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Un serveur Intuis choisi avec `INTUIS_API_BASE` est le seul contacté** (#649 point 1, D93) : s'il ne
   répondait pas à la connexion, les identifiants partaient vers le serveur de secours d'Intuis. Le repli
   ne part plus que depuis le serveur par défaut ; une variable vide vaut le serveur par défaut.
+
+- **Des prises Meross qui ne répondent plus se voient** (V3) : après trois nuits de suite sans aucune
+  prise qui réponde, la source est dite en échec (jusqu'ici, réussie). Une nuit avec une réponse remet le
+  compte à zéro.
 
 ### Application
 
@@ -244,16 +248,24 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   frappe n'est plus coupée non plus quand le téléphone passe en thème sombre.
 - **« Froid » dit ses mois** (#993) : « de novembre à mars », dernier écran où « hiver » n'écrivait pas
   sa période.
+- **L'abonnement saisi à la main suit la vraie longueur de l'année** (#690, D103), 365 ou 366 jours,
+  comme les abonnements réglementés (365,25 jusqu'ici) : quelques centimes changent.
+- **Une coupure qui traverse un changement d'heure n'est plus comptée deux fois** (#690, D104), et sa durée
+  est en heures réelles.
 - **« Cette semaine » ne compare plus ce qui n'est pas comparable** (#782). Un radiateur ajouté depuis un an
   faisait une hausse, un radiateur hors ligne une économie : ces pièces sortent des deux côtés et sont nommées.
   Une semaine dont un jour manque n'est plus comparée, et la carte dit pourquoi.
 - **« L'entrée d'air » n'est plus un lien vers la pièce Entrée** dans l'analyse de l'IA (#855).
 - **Simulateur de chauffe-eau : un jour relevé à 0 kWh compte dans l'année** (#502, D28). Écarté, il était
   remplacé par un jour moyen : un mois d'absence gonflait de 9 % l'année et l'économie de chaque piste.
-- **L'abonnement saisi à la main suit la vraie longueur de l'année** (#690, D103), 365 ou 366 jours,
-  comme les abonnements réglementés (365,25 jusqu'ici) : quelques centimes changent.
-- **Une coupure qui traverse un changement d'heure n'est plus comptée deux fois** (#690, D104), et sa durée
-  est en heures réelles.
+- **Un jour sans relevé d'une prise n'est plus jamais estimé** (V1), Shelly comme Meross : « Autres usages
+  en détail » ne compte que les jours mesurés et la ligne dit « N jours sur M, incomplet ». Jusqu'ici, une
+  prise Shelly comptait sa moyenne les jours manquants : ses kWh baissent quand des jours manquent, et le
+  reste passe en « Veille » ou « Non attribué ».
+- **La page Électroménager dit pourquoi un jour à 0 Wh manque** (V2) : Meross rend aussi 0 pour une prise
+  débranchée ou hors ligne, la collecte ne le garde pas.
+- **Le bandeau hors ligne ne clignote plus** (#664, D97) : il reste le même d'une vue à l'autre, et n'est
+  réécrit (et annoncé aux lecteurs d'écran) que si son texte change.
 - **« Mes gestes » : une hausse de tarif ne passe plus pour un effet du geste.** Le chauffe-eau se
   mesurait en euros au prix de chaque jour : un geste noté fin janvier aurait paru coûteux dès la
   hausse du 1er février. Les jours d'avant et d'après sont maintenant comptés au prix du jour du

@@ -132,14 +132,15 @@ export function breakdown(opts: {
     if (!at.length) continue;
     const vals = at.map((i) => p.daily.get(opts.days[i])!);
     const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
-    // A Meross day without reading is never estimated (#702 criterion 3, A22: the same kWh as
-    // « Électroménager »; an idle cycle appliance has such days, collector/meross.py drops 0 Wh).
-    // A Shelly plug measured for part of the period counts its mean on the other days.
+    // V1 (owner, 26/12/2026): a day without reading is never estimated, whatever the brand (#702
+    // criterion 3, A22: the same kWh as « Électroménager »; an idle cycle appliance has such days,
+    // collector/meross.py drops 0 Wh). The line carries the measured days only, and says so.
     const meross = p.brand === 'meross';
-    const kwh = meross ? mean * vals.length : mean * n;
+    const kwh = mean * vals.length;
     const permanent = steady(vals) && (!meross || vals.length > MEROSS_PERMANENT_SHARE * (at[at.length - 1] - at[0] + 1));
-    // average power; a permanent Meross shows its running one
-    const watts = meross && permanent ? (mean * 1000) / 24 : (kwh * 1000) / hours;
+    // average power: a permanent Meross shows its running one, and so does a Shelly (its pace on
+    // the days it measured; a Meross that works by cycles averages over the whole period)
+    const watts = !meross || permanent ? (mean * 1000) / 24 : (kwh * 1000) / hours;
     parts.push({ name: p.name, kind: 'plug', kwh, watts, permanent, measuredDays: vals.length, ...(p.brand ? { brand: p.brand } : {}) });
   }
   for (const d of opts.declared) {
@@ -153,7 +154,7 @@ export function breakdown(opts: {
     // (a fridge, a circuit of the board measured round the clock, a box at 24 h/day) are taken
     // out: they already run at night. The gross figure (Veille page) and the share already in
     // the parts are kept, so that the card can say why the two differ. Only the energy a line
-    // carries is taken out: a Meross measured part of the period carries its measured days only,
+    // carries is taken out: a plug measured part of the period carries its measured days only,
     // the rest of what it draws stays in « Veille », not in « Non attribué ».
     const always = parts.filter((p) => p.permanent).reduce((s, p) => s + (p.kwh * 1000) / hours, 0);
     talonInParts = Math.min(opts.talonWatts, always);

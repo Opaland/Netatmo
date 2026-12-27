@@ -179,12 +179,7 @@ function summary(b: Breakdown): string {
 }
 
 /** How the plugs measured for part of the period are counted (this card and « Où va l'électricité »). */
-export function plugRules(plugs: Plug[]): string {
-  const has = (meross: boolean) => plugs.some((p) => (p.brand === 'meross') === meross);
-  return `${has(false) ? ' ; une prise Shelly mesurée moins longtemps compte à sa moyenne les autres jours' : ''}${
-    has(true) ? ' ; une prise Meross compte ses seuls jours mesurés (un jour sans relevé n’est pas estimé)' : ''
-  }`;
-}
+export const plugRules = (plugs: Plug[]): string => (plugs.length ? ' ; une prise compte ses seuls jours mesurés (un jour sans relevé n’est pas estimé)' : '');
 
 /** #301: what the card counts, on the days of the tab's period that the meter covers. */
 function counted(b: Breakdown, plugs: Plug[]): string {
@@ -196,9 +191,9 @@ function counted(b: Breakdown, plugs: Plug[]): string {
 
 /** #702: who measured a plug's part (Meross: the « Électroménager » usage, D105 b). */
 const plugLabel = (p: Part) => (p.brand === 'meross' ? 'électroménager, mesuré (prise Meross)' : KIND_LABEL.plug);
-/** A Meross part that misses days of the period is said « incomplet » (#702 criterion 3). */
+/** A plug that misses days of the period is said « incomplet » (#702 criterion 3, V1). */
 const partial = (b: Breakdown, p: Part) =>
-  p.brand === 'meross' && p.measuredDays! < b.days.length ? ` · ${p.measuredDays} jour${p.measuredDays! > 1 ? 's' : ''} sur ${b.days.length}, ${INCOMPLETE}` : '';
+  p.kind === 'plug' && p.measuredDays! < b.days.length ? ` · ${p.measuredDays} jour${p.measuredDays! > 1 ? 's' : ''} sur ${b.days.length}, ${INCOMPLETE}` : '';
 const KIND_LABEL = { plug: 'mesuré (prise Shelly)', declared: 'saisi', talon: 'nuits, hors appareils permanents', unexplained: 'différence' };
 
 /**
