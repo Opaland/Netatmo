@@ -248,6 +248,7 @@ try {
       ['historique-jours', /Trop peu de jours de chauffage relevés/],
       ['outils-consigne', /Pas encore de simulation/],
       ['outils-pac', /Pas encore de simulation/],
+      ['outils-depart', /Économie pas encore connue/],
       ['outils-offres', /Pas encore de comparaison : 12 jours de relevés/],
     ]) {
       await goto(p, hash);
