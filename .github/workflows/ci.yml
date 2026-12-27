@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the runs of its older commits: only the last commit can be
+# merged, and a stale run holds runners the last one is waiting for. A push to main is never
+# cancelled (its group is its own commit).
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   collector:
     runs-on: ubuntu-latest
