@@ -430,6 +430,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Au clavier, un long tableau ne reste plus caché sous la barre d'onglets** (#914, WCAG 2.4.11).
   Sur téléphone, un tableau lu en fiches, plus haut que l'écran, pouvait recevoir le focus alors
   qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.
+- **Une heure hors ligne la nuit du changement d'heure d'automne n'est plus dite « environ 2 h »**
+  (revue de code du 23/12, #871 L17).
 
 #### Enablers techniques
 
