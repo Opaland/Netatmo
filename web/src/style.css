@@ -1079,17 +1079,17 @@ details.fold[open] > summary {
 /* #932, #926: the chevron of every fold (above), not the native triangle beside it */
 .incident-month > summary,
 details.method > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--target-min);
+  /* a block, not a flex row: the sentence runs on after the name of the month and wraps as text
+     (a flex row squeezed the name and cut it, sweep « mot-coupe ») */
+  display: block;
+  padding-block: var(--space-2);
   list-style: none;
   cursor: pointer;
-  overflow-wrap: anywhere;
 }
-/* the name of the month stays whole beside its sentence */
-.incident-month > summary > b {
-  flex: none;
+.incident-month > summary::before,
+details.method > summary::before {
+  vertical-align: -0.125em;
+  margin-right: var(--space-2);
 }
 .frise {
   margin: var(--space-3) 0 var(--space-2);
@@ -2728,6 +2728,19 @@ code.hash {
 /* #919: the frame of a list clips what sticks out: the ring of a row is drawn inside the row */
 .list .row:focus-visible {
   outline-offset: -3px;
+}
+/* the ring follows the rounded corners of the frame on its first and last rows */
+.list > li:first-child > .row:focus-visible {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.list > li:last-child > .row:focus-visible {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.list > li:only-child > .row:focus-visible {
+  border-radius: var(--radius-lg);
+}
+.card .list > li > .row:focus-visible {
+  border-radius: 0;
 }
 .list {
   container-type: inline-size;

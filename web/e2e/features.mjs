@@ -554,7 +554,10 @@ try {
       await go(page, 'outils-offres');
       await ready(page);
       const before = await page.evaluate(() => Object.keys(localStorage));
-      await page.click('#grid-seen');
+      // the alert lasts 180 days after a new price grid: without it, said by name (not a timeout)
+      const shown = await page.locator('#grid-seen').count();
+      check(shown === 1, '#912 : pas d’alerte de nouveau tarif dans la démonstration (grille de plus de 180 jours ?) : le contrôle n’éprouve rien');
+      if (shown) await page.click('#grid-seen');
       await ready(page);
       const after = await page.evaluate(() => ({ focus: document.activeElement?.id || document.activeElement?.tagName, zone: !!document.getElementById('grid-zone'), alert: !!document.getElementById('grid-seen') }));
       check(!after.alert, '#912 : l’alerte du nouveau tarif reste après « Masquer »');

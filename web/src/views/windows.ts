@@ -130,7 +130,7 @@ export function windowsCard(showBedrooms: boolean): string {
     }</p>
     <div class="chart" id="windows-chart" role="img" aria-label="Heures de fenêtre ouverte par jour et par pièce, 30 derniers jours"></div>
     ${table(['Pièce (30 jours)', 'Fenêtre ouverte', 'Boost', 'Pendant le boost', 'Radiateur en chauffe', 'Délestage', 'Autres modes', 'Couverture'], rows)}
-    ${hasBedrooms && !showBedrooms ? '<button type="button" class="btn secondary" data-comfort="show-bedrooms">Afficher le détail des chambres</button>' : ''}
+    ${hasBedrooms && !showBedrooms ? '<p><button type="button" class="btn secondary" data-comfort="show-bedrooms">Afficher le détail des chambres</button></p>' : ''}
     <h3 class="sub-title">Par mois <small class="muted">heures de fenêtre ouverte</small></h3>
     ${tableToggle(table(['Pièce', ...months.map((m) => bucketLabel(`${m}-01`, 'month'))], monthRows))}
     ${explanations(rs, last, group)}

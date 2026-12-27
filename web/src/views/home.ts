@@ -203,7 +203,7 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
     const all = money(elec, d, d).value;
     const w = money(water, d, d).value;
     const burnt = wood?.get(d);
-    spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w) + (burnt ? burnt[unit === '€' ? 1 : 0] : 0), water: w, missing: !read.has(d) && !burnt });
+    spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w) + (burnt ? burnt[unit === '€' ? 1 : 0] : 0), water: w, missing: !read.has(d) });
   }
   const model = stripModel(spent, Number(r.end.slice(8, 10)), expected, end);
   const some = (k: 'heating' | 'water') => spent.some((x) => x[k] > 0);
@@ -212,7 +212,7 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
   // the days are said, not only drawn: the average expected, and the dearest day
   // #901: a day without a reading is said, and marked under its column
   const gone = spent.filter((x) => x.missing).map((x) => x.day);
-  const goneTxt = gone.length ? `sans relevé le ${namesList(gone.map(String))}` : '';
+  const goneTxt = gone.length > 3 ? `${gone.length} jours sans relevé` : gone.length ? `sans relevé le ${namesList(gone.map(String))}` : '';
   const said = `${label} ; environ ${perDay(model.expectedPerDay ?? 0)} attendus par jour, jour le plus haut : le ${top.day} (${perDay(top.heating + top.water)})${goneTxt ? ` ; ${goneTxt}` : ''}`;
   return `<div class="month-strip-block"><div>${stripSvg(model, esc(said))}${stripTicks(model)}</div>
   <div aria-hidden="true">${legend([
@@ -221,7 +221,7 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
     // #311: the screen holds in three: the legend says what the marks are worth, a day for the line
     { label: `attendu ≈ ${perDay(model.expectedPerDay ?? 0)}/jour`, color: '--text', kind: 'line' as const },
     ...(model.restPerDay !== null && endTxt ? [{ label: endTxt, color: '--text-muted', kind: 'hatch' as const }] : []),
-  ])}</div>${goneTxt ? `<p class="hint muted" id="month-strip-gone">${esc(goneTxt.charAt(0).toUpperCase() + goneTxt.slice(1))} : ${gone.length > 1 ? 'ces jours ne sont' : 'ce jour n’est'} pas à zéro, ${gone.length > 1 ? 'ils ne sont' : 'il n’est'} pas compté.</p>` : ''}</div>`;
+  ])}</div>${goneTxt ? `<p class="hint muted" id="month-strip-gone">${esc(goneTxt.charAt(0).toUpperCase() + goneTxt.slice(1))} (repère sous la colonne) : l’électricité de ${gone.length > 1 ? 'ces jours' : 'ce jour'} n’est pas à zéro, elle n’est pas comptée.</p>` : ''}</div>`;
 }
 
 // ------------------------------------------------------------------ tiles (#302: each reference named)

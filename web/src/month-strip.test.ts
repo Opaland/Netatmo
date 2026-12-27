@@ -94,6 +94,14 @@ describe('le mois en bandes (D139)', () => {
     for (const h of [...svg.matchAll(/class="w"[^>]* height="([\d.]+)"/g)].map((m) => Number(m[1]))) expect(h).toBeGreaterThan(1);
   });
 
+  it('#905: a small amount of hot water in a cold month is still drawn, at its true height', () => {
+    // 1.5 kWh of water on a day of 60: 2.4 % of the scale, 2.2 units of the 90
+    const svg = stripSvg(stripModel([{ day: 1, heating: 60, water: 1.5 }], 30, null, null), 'x');
+    const h = Number(/class="w"[^>]* height="([\d.]+)"/.exec(svg)?.[1]);
+    expect(h).toBeGreaterThan(2);
+    expect(h).toBeLessThan(2.4);
+  });
+
   it('#901: a day without a reading is marked under its column, a day at zero is not', () => {
     const svg = stripSvg(stripModel([{ day: 1, heating: 4, water: 1 }, { day: 2, heating: 0, water: 0, missing: true }, { day: 3, heating: 0, water: 0 }], 30, null, null), 'x');
     const marks = [...svg.matchAll(/class="m" x="([\d.]+)"/g)].map((m) => Number(m[1]));
