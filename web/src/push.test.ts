@@ -144,7 +144,7 @@ function b64(bytes: Uint8Array): string {
 }
 
 // ------------------------------------------------------------------ activation, with fakes
-import { type DevicePref, type PushDeps, activate, deactivate, deviceStatus } from './push';
+import { type DevicePref, type PushDeps, activate, deactivate, deviceStatus, settledWithin } from './push';
 
 const ENDPOINT = cases.endpoints.allowed[0];
 
@@ -284,5 +284,11 @@ describe('#800 désactiver, et savoir où en est l’appareil', () => {
     expect(await deviceStatus(pref, null)).toBe('a-refaire'); // « Recharger l'application », data cleared
     expect(await deviceStatus(pref, cases.endpoints.allowed[1])).toBe('a-refaire'); // renewed by the browser
     expect(await deviceStatus(null, ENDPOINT)).toBe('inactive');
+  });
+
+  it('a browser that never answers does not hold the page; an answer in time is kept, a failure too', async () => {
+    expect(await settledWithin(new Promise<string>(() => {}), 5)).toBeNull();
+    expect(await settledWithin(Promise.resolve('abonnement'), 1000)).toBe('abonnement');
+    await expect(settledWithin(Promise.reject(new Error('refus')), 1000)).rejects.toThrow('refus');
   });
 });

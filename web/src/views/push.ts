@@ -9,6 +9,7 @@
 import { ds, rerender } from '../app';
 import { alertHtml, switchField } from '../components';
 import { IOS_GESTURE, isStandalone } from '../install';
+import { term } from '../lexicon';
 import {
   ALERTES,
   type Alerte,
@@ -22,6 +23,7 @@ import {
   deactivate,
   deviceStatus,
   parseDevicePref,
+  settledWithin,
   slotSecret,
   support,
   usedSlots,
@@ -90,10 +92,14 @@ const deps = (repo: string): PushDeps => ({
   remember,
 });
 
+/** The browser has this long to say which subscription it holds: some never answer (WebKit without
+ * a push service, seen in the CI), and the page would wait for ever. */
+const ANSWER_MS = 3000;
 /** The address of the subscription this browser holds now (never shown, never kept). */
 async function liveEndpoint(): Promise<string | null> {
   try {
-    const sub = await (await registration())?.pushManager.getSubscription();
+    const asked = registration().then((reg) => reg?.pushManager.getSubscription() ?? null);
+    const sub = await settledWithin(asked, ANSWER_MS);
     const json = sub?.toJSON() as { endpoint?: unknown } | undefined;
     return typeof json?.endpoint === 'string' ? json.endpoint : null;
   } catch {
@@ -127,7 +133,7 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
   const mine = ++drawn;
   const pref = readPref();
   const sup = currentSupport();
-  const status = await deviceStatus(pref, sup === 'ok' ? await liveEndpoint() : null);
+  const status = await deviceStatus(pref, pref && sup === 'ok' ? await liveEndpoint() : null);
   if (!card.isConnected || mine !== drawn) return;
   const demo = ds!.source === 'demo';
   const canWrite = !demo && hasToken();
@@ -136,7 +142,7 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
   const others = (taken ?? []).filter((n) => n !== pref?.slot);
   card.hidden = false;
   card.innerHTML = html`<div class="card-head"><h2>Notifications sur cet appareil</h2>${scopeTag('appareil')}</div>
-    <p class="hint">Les alertes de la collecte de la nuit arrivent aussi ici, en notification, avec une pastille sur l'icône de l'appli. Le texte ne donne <strong>ni valeur ni nom</strong> : il mène à l'écran qui les montre. Les issues GitHub et leurs e-mails continuent.</p>
+    <p class="hint">Les alertes de la collecte de la nuit (un échec, un jeton à renouveler, une ${term('veille')} en hausse…) arrivent aussi ici, en notification, avec une pastille sur l'icône de l'appli. Le texte ne donne <strong>ni valeur ni nom</strong> : il mène à l'écran qui les montre. Les issues GitHub et leurs e-mails continuent.</p>
     ${sup === 'ok' ? '' : alertHtml(sup === 'ios-installer' ? 'info' : 'warn', SUPPORT_TEXT[sup])}
     <p class="hint" id="push-status">${STATUS_TEXT[status](pref?.slot ?? 0)}</p>
     <fieldset class="sim-choices"><legend>Alertes reçues sur cet appareil</legend>

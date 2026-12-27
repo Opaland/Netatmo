@@ -225,6 +225,14 @@ export async function deactivate(deps: PushDeps, pref: DevicePref, canWrite: boo
   return canWrite;
 }
 
+/** What `asked` gives, or null once `ms` have passed without an answer; its failure is passed on. */
+export function settledWithin<T>(asked: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    asked.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 export type DeviceStatus = 'inactive' | 'active' | 'a-refaire';
 /** Where this device stands: `endpoint` is the address of the subscription its browser holds now. */
 export async function deviceStatus(pref: DevicePref | null, endpoint: string | null): Promise<DeviceStatus> {
