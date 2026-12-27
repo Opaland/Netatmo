@@ -8,7 +8,8 @@
 //     block before or after it (the inline exception of 2.5.8). The ✕ « Supprimer cette période »
 //     (13 × 24 px) passed while the rule measured only the height and left every .link aside.
 //   - a slider is left aside (its label is the target), as are the hidden controls and those only
-//     a screen reader reads.
+//     a screen reader reads, and « Aller au contenu » (.skip) until it is focused: it is then
+//     measured like any other.
 
 /** Controls measured (the same list for every caller). */
 export const TARGETS =
@@ -60,7 +61,7 @@ export function smallTargets(page, { root = '#app', max = 3 } = {}) {
       const out = [];
       for (const el of document.querySelectorAll(`${root} ${sel}`)) {
         if (out.length >= max) break;
-        if (!visible(el) || el.closest('.sr-only')) continue;
+        if (!visible(el) || el.closest('.sr-only') || el.matches('.skip:not(:focus)')) continue;
         const text = el.matches('.link, .term');
         if (text && inSentence(el)) continue;
         const need = text ? floor : min;

@@ -425,9 +425,29 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   qui ouvre quelque chose garde son contour, une liste de résultats devient des lignes de la page.
   Puis les sous-écrans
   d'Historique et d'Usages, Chauffe-eau, Ma journée et Aide, puis les neuf écrans de Paramètres et
-  le rapport annuel : tous les écrans du téléphone sont à plat. Reste le bureau.
-- **Clavier : l'anneau de focus d'une ligne de liste se voit en entier.** La liste rognait ce qui
-  dépasse de ses coins arrondis, anneau compris : il est maintenant tracé dans la ligne (#919).
+  le rapport annuel : tous les écrans du téléphone sont à plat.
+- **Au bureau, les onglets passent dans un rail à gauche** dès 1 280 px, toujours visible en bas d'une
+  longue page ; les listes et les formulaires s'arrêtent à 768 px, pour que l'œil retrouve la valeur au
+  bout de sa ligne (D163, #955). La vue simple ne change pas.
+- **Contrat et prix : chaque période a un titre et ses champs une étiquette** (« Depuis le »,
+  « Puissance », « Offre »), la croix est à côté du nom de la période qu'elle retire (#964) ; sur un
+  téléphone, le contrat partagé se lit en fiches au lieu de défiler de côté (#965).
+- **« À faire » dit aussi le plus grand gain** (D166, #913), dernière ligne de la liste.
+- **Accueil : le montant du mois est écrit une fois**, dans le verdict ; la tuile dit l'écart avec l'an
+  dernier (D165).
+- **Une date tapée chiffre à chiffre est la date enregistrée** : la page se redessinait à chaque chiffre
+  et ramenait au mois (15/11/2023 devenait 01/03/2023) ; la période déplacée garde le focus (#981).
+- **« Aller au contenu »**, premier arrêt du clavier (#983).
+- **Voiture électrique : la puissance souscrite simulée est dite.** Choisie dans « Quelle offre coûte le
+  moins ? », elle changeait les montants sans un mot, et à 18 kVA l'écran accusait les relevés (#946).
+- **Impression** : un graphique tient dans la feuille au lieu d'être coupé (#984) ; en thème sombre, la
+  page s'imprime en clair, par le bouton ou par le menu du navigateur (#966) ; les commandes d'écran ne
+  sortent plus (#967), les pastilles de légende et le nom de la pièce sortent.
+- **Ma journée** : une date tapée ouvre son jour une fois finie, pas à chaque chiffre.
+- Finitions des écrans à plat : tableaux alignés sur le texte (#954), titre de verdict (#941), calendrier
+  des flambées à lire et non à toucher (#953), faits et ligne à toucher séparés (#920), espacements
+  (#921, #970), tuiles du rapport deux par deux (#968), pièces suivies sans cadre (#969), un jour sans
+  relevé le dit (#958), ponctuation (#957).
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

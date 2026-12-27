@@ -99,9 +99,9 @@ describe('maximum power', () => {
     expect(powerDays(pmax, '2026-01-01', LAST, () => null).n).toBe(0); // no contract: no day judged
   });
   it('says it in a sentence, and nothing when no day can be judged', () => {
-    expect(powerDaysText({ n: 365, near: 12, over: 3 })).toBe('12 jours sur 365 à 90 % ou plus de la puissance souscrite, dont 3 au-dessus.');
-    expect(powerDaysText({ n: 30, near: 1, over: 0 })).toBe('1 jour sur 30 à 90 % ou plus de la puissance souscrite.');
-    expect(powerDaysText({ n: 365, near: 0, over: 0 })).toBe('Aucun jour sur 365 à 90 % ou plus de la puissance souscrite.');
+    expect(powerDaysText({ n: 365, near: 12, over: 3 })).toBe('12 jours sur 365 à 90\u00a0% ou plus de la puissance souscrite, dont 3 au-dessus.');
+    expect(powerDaysText({ n: 30, near: 1, over: 0 })).toBe('1 jour sur 30 à 90\u00a0% ou plus de la puissance souscrite.');
+    expect(powerDaysText({ n: 365, near: 0, over: 0 })).toBe('Aucun jour sur 365 à 90\u00a0% ou plus de la puissance souscrite.');
     expect(powerDaysText({ n: 0, near: 0, over: 0 })).toBeNull();
   });
 });

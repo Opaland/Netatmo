@@ -193,7 +193,7 @@ export function powerDays(pmax: Map<string, number>, from: string, to: string, k
 /** « 12 jours sur 365 à 90 % ou plus de la puissance souscrite, dont 1 au-dessus. »; null without a day to judge. */
 export function powerDaysText({ n, near, over }: PowerDays): string | null {
   if (!n) return null;
-  const share = `${Math.round(NEAR_POWER * 100)} % ou plus de la puissance souscrite`;
+  const share = `${Math.round(NEAR_POWER * 100)}\u00a0% ou plus de la puissance souscrite`;
   if (!near) return `Aucun jour sur ${n} à ${share}.`;
   return `${near} jour${near > 1 ? 's' : ''} sur ${n} à ${share}${over ? `, dont ${over} au-dessus` : ''}.`;
 }

@@ -113,7 +113,7 @@ export function renderReport(view: HTMLElement) {
   view.innerHTML = html`
   <section class="card report">
     <div class="card-head no-print">
-      <h2>Rapport annuel</h2>
+      <h2>Année et impression</h2>
       <div class="controls">
         <label class="select"><span class="sr-only">Année</span><select data-set="reportYear">${years
           .slice()

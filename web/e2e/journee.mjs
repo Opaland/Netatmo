@@ -156,6 +156,70 @@ try {
   await page.locator('#day-pick').dispatchEvent('change');
   await ready(page);
   check((await page.evaluate(() => location.hash)) === `#journee-${minus(last, 3)}`, `sélecteur de date : ${await page.evaluate(() => location.hash)}`);
+  // #981: typed one digit at a time, the date opens its day once the field is left, not at each digit
+  {
+    const day = minus(last, 5);
+    const at = await page.evaluate(() => location.hash);
+    await page.locator('#day-pick').click({ position: { x: 14, y: 20 } });
+    for (const d of day.slice(5, 7) + day.slice(8) + day.slice(0, 4)) {
+      await page.keyboard.press(d);
+      await page.waitForTimeout(60);
+    }
+    check((await page.evaluate(() => location.hash)) === at, 'date tapée : la page change avant la fin de la saisie');
+    await page.keyboard.press('Enter');
+    await ready(page);
+    check((await page.evaluate(() => location.hash)) === `#journee-${day}`, `date tapée ${day} : ${await page.evaluate(() => location.hash)}`);
+    // left by Tab, it opens its day too
+    const other = minus(last, 6);
+    await page.locator('#day-pick').click({ position: { x: 14, y: 20 } });
+    for (const d of other.slice(5, 7) + other.slice(8) + other.slice(0, 4)) await page.keyboard.press(d);
+    for (let i = 0; i < 2; i++) await page.keyboard.press('Tab');
+    await page.waitForTimeout(100);
+    await ready(page);
+    check((await page.evaluate(() => location.hash)) === `#journee-${other}`, `date tapée puis Tab : ${await page.evaluate(() => location.hash)}`);
+    // left by a press, the press acts: the link followed wins, and so does the Back of the browser
+    const type = async (d) => {
+      await page.locator('#day-pick').click({ position: { x: 14, y: 20 } });
+      for (const k of d.slice(5, 7) + d.slice(8) + d.slice(0, 4)) await page.keyboard.press(k);
+    };
+    const here = () => page.evaluate(() => `${location.hash} ${document.querySelector('#view').dataset.page}`);
+    await type(day);
+    const link = await page.locator('.tabs a[href="#pieces"]').boundingBox();
+    await page.mouse.move(link.x + link.width / 2, link.y + link.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(90);
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    await ready(page);
+    check((await here()) === '#pieces pieces', `date tapée puis clic sur Pièces : ${await here()}`);
+    await goto(page, `journee-${other}`);
+    await type(day);
+    await page.goBack();
+    await page.waitForTimeout(300);
+    await ready(page);
+    check((await here()) === '#pieces pieces', `date tapée puis Retour : ${await here()}`);
+    // a press that becomes a drag gives no click: the date typed opens its day all the same
+    await goto(page, `journee-${other}`);
+    await type(day);
+    await page.evaluate(() => {
+      const to = document.querySelector('.tabs a[href="#pieces"]');
+      to.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      document.activeElement.blur();
+      to.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
+    });
+    await page.waitForTimeout(200);
+    await ready(page);
+    check((await here()).startsWith(`#journee-${day} `), `date tapée puis glisser : ${await here()}`);
+    // Escape gives the day back; a date after the readings is never left above another day
+    await goto(page, `journee-${other}`);
+    await type(day);
+    await page.keyboard.press('Escape');
+    check((await page.locator('#day-pick').inputValue()) === other, `Échap : la date reste ${await page.locator('#day-pick').inputValue()}`);
+    await type('2099-01-01');
+    for (let i = 0; i < 2; i++) await page.keyboard.press('Tab');
+    await page.waitForTimeout(100);
+    check((await page.locator('#day-pick').inputValue()) === other && (await here()).startsWith(`#journee-${other} `), `date hors des relevés : ${await page.locator('#day-pick').inputValue()}, ${await here()}`);
+  }
   await goto(page, `journee-${last}`);
   check((await page.locator('a[data-day-nav="next"]').count()) === 0, 'dernier jour : « Jour suivant » mène après les données');
 

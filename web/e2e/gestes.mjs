@@ -11,6 +11,7 @@
 // - « C'est fait » on a line of « Où sont les économies ? » opens the form on that kind;
 // - axe clean; touch targets of 44 px; nothing sticks out at 360 px with text at 200 % (DejaVu Sans).
 // Run after `npm run build`: node e2e/gestes.mjs   (port E2E_PORT)
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { smallTargets } from './cibles.mjs';
 import { frames, goto, openDemo, ready, seriousAxe, startPreview } from './lib.mjs';
@@ -45,6 +46,8 @@ try {
   // 1. The fresh demo's Accueil announces nothing
   await goto(page, 'accueil');
   check((await page.locator('#acts-home').count()) === 1 && (await page.locator('#acts-home a').count()) === 0, 'Accueil de la démo neuve : une ligne « Mes gestes » alors que rien n’est nouveau ni attendu');
+
+  await page.waitForSelector('#todo a[href="#outils-economies"]', { timeout: 20000 }); // the gain keeps its row (D166)
 
   // 2. From Outils, by a touch
   await goto(page, 'outils');
@@ -95,8 +98,29 @@ try {
   check((await home.count()) === 1, `Accueil : ${await home.count()} lignes « Mes gestes » au lieu d’une`);
   const homeText = (await home.first().innerText()).replace(/\s+/g, ' ');
   check(/Chauffe-eau reprogrammé du .+ · résultat le /.test(homeText), `Accueil : la ligne ne dit pas le résultat attendu → ${homeText}`);
-  // the line takes the place of « À gagner par an »: the Accueil has no room for one more row (#311)
-  check(!(await page.locator('#gains-zone a').isVisible()), 'Accueil : « À gagner par an » reste affichée sous la ligne du geste');
+  // the line takes the place of the largest gain in « À faire »: the Accueil has no room for one more
+  // row (#311)
+  check((await page.locator('#todo a[href="#outils-economies"]').count()) === 0, 'Accueil : le plus grand gain reste dans « À faire » à côté de la ligne du geste');
+  // on a slow network the gain is there first: the focus on it goes to its neighbour, not to the page
+  // (a context of its own: the service worker of the other one answers in place of the network)
+  const apart = await browser.newContext({ serviceWorkers: 'block', storageState: await page.context().storageState(), viewport: page.viewportSize() });
+  const slow = await apart.newPage();
+  let held = 0;
+  await slow.route(/mes-gestes-[^/]*\.js/, async (r) => {
+    // (two chunks have this name: the other one is the data, which the gain needs too)
+    const file = new URL(`../dist/assets/${r.request().url().split('/').pop()}`, import.meta.url);
+    if (!readFileSync(file, 'utf8').includes('résultat le')) return r.continue();
+    held++;
+    await slow.waitForSelector('#todo a[href="#outils-economies"]', { timeout: 15000 });
+    await slow.focus('#todo a[href="#outils-economies"]');
+    await r.continue();
+  });
+  await openDemo(slow, base);
+  await slow.waitForSelector('#acts-home a', { timeout: 20000 });
+  await ready(slow);
+  const kept = await slow.evaluate(() => [!document.querySelector('#todo a[href="#outils-economies"]'), !!document.activeElement.closest('#todo, #acts-home')]);
+  check(held > 0 && kept[0] && kept[1], `Accueil : gain retiré sous le focus → ${JSON.stringify([held, ...kept])}`);
+  await apart.close();
   const height = await page.evaluate(() => [document.documentElement.scrollHeight, 3 * window.screen.height]);
   console.log(`Accueil avec la ligne « Mes gestes » : ${height[0]} px (3 écrans : ${height[1]} px)`);
   await home.first().click();

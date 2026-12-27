@@ -21,7 +21,7 @@ vi.mock('./app', () => ({
   setState: () => {},
 }));
 
-import { type DayRecord, addDays, total } from './aggregate';
+import { type DayRecord, addDays, minusYears, total } from './aggregate';
 import { projectYear } from './analysis';
 import { explainMonth } from './explain';
 import { restOfPeriod } from './home';
@@ -129,5 +129,37 @@ describe('projection : un trou de l’an dernier n’est pas une économie à ve
     const out = filled(records, '2025-02-28').slice(records.length);
     expect(out.map((r) => [r.day, r.kwh])).toEqual([['2025-02-01', 15], ['2025-02-02', 15], ['2025-02-03', 15]]);
     expect(total(records, '2025-02-01', '2025-02-03')).toBe(0); // the readings themselves are untouched
+  });
+});
+
+// A year of 366 days against one of 365, or 60 days of early March against 59: a day more, at most.
+const LEAP = 2;
+
+// The property behind every case above: a home that uses the same each day has neither a rise nor a fall,
+// whatever the days lost, the room added since and the period asked (seeded, so a failure can be replayed).
+describe('un logement constant, des trous au hasard : aucun écran n’invente d’écart', () => {
+  const rng = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  it.each(Array.from({ length: 60 }, (_, i) => i + 1))('tirage %i', (seed) => {
+    const r = rng(seed * 7919);
+    const pick = (n: number) => Math.floor(r() * n);
+    const START = '2023-01-01';
+    const last = addDays('2025-01-15', pick(700));
+    const holes = (max: number, len: number): Hole[] => Array.from({ length: pick(max) }, () => addDays(START, pick(1300))).map((d) => [d, addDays(d, pick(len))]);
+    const all = holes(3, 25);
+    const records = ['a', 'b', 'c'].flatMap((room, i) => days(room, i === 2 && r() < 0.5 ? addDays(START, pick(900)) : START, last, [10, 5, 2][i], ...holes(4, 40), ...all));
+    const { ask } = home(last, records);
+    const near0 = (p: number | null | undefined, what: string) => expect(Math.abs(p ?? 0), what).toBeLessThan(LEAP);
+    for (const from of [`${last.slice(0, 8)}01`, `${last.slice(0, 4)}-01-01`, addDays(last, -364)]) {
+      near0(homeScope(records, from, last).v?.pct, `verdict ${from} ${last}`);
+      near0(yoy(records, from, last), `yoy ${from} ${last}`);
+      const c = comparedYears(records, from, last);
+      const before = total(c.records, minusYears(from), minusYears(last));
+      if (before) near0((total(c.records, from, last) / before - 1) * 100, `rapport ${from} ${last}`);
+    }
+    const month = last.slice(0, 7);
+    const said = ask('room', month);
+    if (said.ok && !month.endsWith('02')) expect(said.lines[0]).toMatch(/^Aucune pièce/);
+    const n = ask('normal', month);
+    if (n.ok) expect(n.lines.join(' ')).toContain('C’est normal');
   });
 });

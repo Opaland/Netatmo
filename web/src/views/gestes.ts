@@ -3,6 +3,8 @@
 // line: the offer comparison over the last twelve months, the subscribed power against the highest
 // peak, one degree less by the setpoint simulation. The standby is listed apart: its cost is
 // measured, what can be saved on it is not.
+import { TODO_RANK, type TodoItem } from '../todo';
+import { addTodo } from './todo';
 import { addDays, minusYears } from '../aggregate';
 import { trveAt } from '../analysis';
 import { ds } from '../app';
@@ -104,18 +106,25 @@ export function gestesLine(): string {
 }
 
 /**
- * #884: the line of the Accueil, « À gagner par an »: the largest gain, in euros a year, and
- * how many there are; '' when the app knows none (the zone then stays empty).
+ * D166: the largest gain the app knows, as the last row of « À faire »: an action too, in euros a
+ * year, with how many others there are; null when it knows none.
  */
-export function gainsHtml(all: Geste[]): string {
+export function gainsItem(all: Geste[]): TodoItem | null {
   const [first, ...rest] = all;
-  if (!first) return '';
-  return list([{ title: 'À gagner par an', sub: rest.length ? `${first.title} · ${rest.length + 1} pistes` : first.title, value: `≈\u00a0${fmtEur(first.eur)}`, href: '#outils-economies' }], 'Économies possibles');
+  if (!first) return null;
+  return {
+    key: 'gains',
+    rank: TODO_RANK.gains,
+    state: 'info',
+    title: `Gagner ≈\u00a0${fmtEur(first.eur)} par an`,
+    sub: `${first.title}${rest.length ? `, et ${rest.length} autre${rest.length > 1 ? 's' : ''} piste${rest.length > 1 ? 's' : ''}` : ''}.`,
+    href: '#outils-economies',
+  };
 }
 
-/** Fills the zone of the Accueil. */
-export function fillGains(zone: HTMLElement | null) {
-  if (zone?.isConnected) zone.innerHTML = html(gainsHtml(gestes()));
+export function addGains() {
+  const item = gainsItem(gestes());
+  if (item) addTodo(item, true);
 }
 
 const gesteHtml = (g: Geste, i: number) => `<li class="card geste" id="geste-${g.id}">
