@@ -203,6 +203,9 @@ summary {
   height: 0;
   overflow: hidden;
 }
+/* a date or time field: WebKit 27.2 focuses the day, month and year INSIDE the field, which then
+   no longer matches :focus-visible itself and lost its ring (2.4.7, e2e/clavier.mjs) */
+input:is([type='date'], [type='time']):focus-within,
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -2402,6 +2405,7 @@ fieldset.secrets input,
   .state {
     border: 1px solid CanvasText;
   }
+  input:is([type='date'], [type='time']):focus-within,
   :focus-visible,
   .seg button[aria-checked='true']:focus-visible {
     outline: 3px solid Highlight;
@@ -2517,6 +2521,11 @@ fieldset.secrets input,
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: end;
+}
+/* The labels are words of the app, never data: they go to the next line whole. With the inherited
+   `anywhere`, WebKit 27.2 cut the last letter of a label at 200 % though the line had room (#874). */
+.absence-add > .money-field {
+  overflow-wrap: normal;
 }
 .absence-list {
   list-style: none;
