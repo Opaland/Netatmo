@@ -1211,7 +1211,15 @@ try {
 
   // S-6.6: research export
   progress('export recherche');
+  // #1017: the CSV that follows the selection says it, and « Tout afficher » leaves it
+  await go(page, 'historique');
+  await page.click('#explore-card [data-set=cat][data-value=heating]');
   await go(page, 'outils-exports');
+  check(/ne contient que cela/.test(await page.locator('#export-scope').innerText()), 'export : sélection en cours non annoncée');
+  check(/\(sélection\)/.test(await page.locator('#export').innerText()), 'export : bouton sans « (sélection) »');
+  await page.click('[data-filter-reset]');
+  await ready(page);
+  check((await page.locator('#export-scope').count()) === 0, 'export : sélection encore annoncée après « Tout afficher »');
   await page.click('[data-research]');
   await page.waitForSelector('#research-dialog[open] #research-go');
   await page.click('#research-go');

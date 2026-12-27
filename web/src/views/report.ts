@@ -7,7 +7,8 @@ import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
 import { comparedYears } from './offline-rooms';
-import { woodOver } from './wood-state';
+import { verdictWood, woodOver } from './wood-state';
+import { withWood as addWood } from '../isolation';
 import { unmeasuredIn } from '../room-offline';
 import { WITH_SUBSCRIPTION } from '../synthese';
 import { bucketMarks, monthKeys, monthsCovered, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
@@ -97,8 +98,16 @@ export function renderReport(view: HTMLElement) {
     },
     { map: new Map<string, number>(), v: 0, d: '' },
   );
-  const sigSeason = ds!.weather ? signaturePoints(all, ds!.weather) : null;
-  const fit = sigSeason?.get(`${year - 1}-${year}`) ? fitSeason(sigSeason.get(`${year - 1}-${year}`)!) : null;
+  const slopeOf = (records: DayRecord[]) => {
+    const days = ds!.weather ? signaturePoints(records, ds!.weather).get(`${year - 1}-${year}`) : null;
+    const f = days ? fitSeason(days) : null;
+    return f ? (-f.slope).toFixed(2).replace('.', ',') : null;
+  };
+  const slope = slopeOf(all);
+  // #1021: « Chauffage selon le froid dehors » counts the stove's wood by default: both slopes, named
+  const wood = slope === null ? null : verdictWood('all', null);
+  const slopeWood = wood ? slopeOf(addWood(all, wood)) : null;
+  const slopeAlone = slopeWood !== null && slopeWood !== slope;
   view.innerHTML = html`
   <section class="card report">
     <div class="card-head no-print">
@@ -133,7 +142,7 @@ export function renderReport(view: HTMLElement) {
       ${peak.d ? `<li>Jour le plus consommateur : <strong>${longDate(peak.d)}</strong> (${fmtKwh(peak.v)}).</li>` : ''}
       ${roomsSorted[0] ? `<li>Pièce la plus consommatrice : <strong>${esc(roomsSorted[0].name)}</strong> (${fmtKwh(ranked.get(roomsSorted[0].id)?.now ?? 0)}).</li>` : ''}
       ${climate !== null ? `<li>À climat égal, le chauffage${withWood !== null ? ' électrique' : ''} a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${withWood !== null ? `, et de <strong>${pct(withWood)}</strong> avec le bois du poêle (${fmtKwh(burnt[0])}, contre ${fmtKwh(burnt[1])}), qui l’a en partie remplacé` : ''}${caveat ? ` (${esc(caveat)})` : ''}.</li>` : ''}
-      ${fit ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${(-fit.slope).toFixed(2).replace('.', ',')} kWh</strong> de plus par jour pour chaque degré en moins dehors.</li>` : ''}
+      ${slope !== null ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${slope} kWh</strong>${slopeAlone ? ' d’électricité' : ''} de plus par jour pour chaque degré en moins dehors${slopeAlone ? `, ${slopeWood} kWh avec le bois du poêle` : ''}.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
     ${ds!.meta.has_bilan ? '<div id="report-review-zone"></div>' : ''}

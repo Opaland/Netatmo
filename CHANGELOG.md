@@ -220,6 +220,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   valaient zéro, et une panne de six semaines annonçait une année 19 % moins chère. La ligne « attendu par
   jour » de la bande du mois, « Ce qui a compté » et « Expliquer un mois » suivent la même règle. Une pièce
   longtemps muette sort des réponses aux questions types, nommée, sans emporter les autres.
+- **Des chiffres qui disent leur base** : le rapport donne la pente du chauffage en électricité seule et avec le
+  bois (#1021) ; la facture dit pourquoi le comparateur d'offres arrive à quelques euros près (#1020) ; l'export
+  CSV annonce la sélection qu'il suit, et permet de tout afficher (#1017).
 - **Vue simple** : l'évolution d'une pièce est celle des euros écrits au-dessus, comme sur sa page (#1012), et une
   pièce hors ligne n'est plus comparée (« 67 % de moins » pour un radiateur muet). La température demandée est
   écrite (#1018).
