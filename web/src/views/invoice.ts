@@ -2,11 +2,11 @@
 // Fills the placeholder #invoice-zone left by overview.ts. The invoices typed here stay on
 // this device, encrypted with the data key (local-store.ts), and are never sent anywhere.
 import type { DayRecord } from '../aggregate';
-import { offPeakShares } from '../analysis';
 import { ds, onDatasetLoaded } from '../app';
 import { type Invoice, type Reconciliation, invoiceKey, reconcile, validInvoice } from '../invoice';
 import { loadNote, saveNote } from '../local-store';
-import { costAvailable, costOf, dayPrices, esc, fmtKwh, firstDay, lastDay, longDate, nf0, offCol } from '../ui';
+import { costAvailable, costOf, esc, fmtKwh, firstDay, lastDay, longDate, nf0 } from '../ui';
+import { meterPricing } from './bill-state';
 import { html } from '../trusted';
 import { onCard } from '../events';
 import { alertHtml, switchField } from '../components';
@@ -56,17 +56,11 @@ function compute(inv: Invoice): Reconciliation {
     m.set(r.day, (m.get(r.day) ?? 0) + r.kwh);
     (r.cat === 'water_heater' ? waterRecs : heatRecs).push(r);
   }
-  const off = offCol();
-  const p = dayPrices(); // #252: same rule as the rest of the app (shared contract, tenant)
-  // Off-peak share of the whole home: the radiators' and water heater's, the only one known
-  // (irrelevant for a single-price offer, whose two prices are equal).
-  const offShare = offPeakShares(ds!.tariffs, off).overall;
   return reconcile(inv, {
     linky: ds!.linky,
     heat,
     water,
-    priceAt: p,
-    offShare,
+    ...meterPricing(), // one rule with the bill of the home (#802)
     heatCost: costOf(heatRecs, inv.from, inv.to),
     waterCost: costOf(waterRecs, inv.from, inv.to),
   });
@@ -119,7 +113,7 @@ function card(): string {
     </div>
     ${switchField("Le montant comprend l'abonnement", true, { id: 'inv-sub' })}
     ${switchField('Index de fin estimé par le fournisseur', false, { id: 'inv-est' })}
-    <p><button type="button" class="primary small" id="inv-add">Comparer cette facture</button> <span class="hint" id="inv-msg" role="status"></span></p>
+    <p><button type="button" class="primary small" id="inv-add">Comparer cette facture</button> <span class="hint form-msg-inline" id="inv-msg" role="status"></span></p>
     ${
       list.length
         ? `<ul class="absence-list">${list

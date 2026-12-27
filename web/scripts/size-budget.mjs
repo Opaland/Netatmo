@@ -15,7 +15,8 @@ const TARGET = 0.8;
 // #555: views that the first screen does not show, each in a chunk of its own loaded on demand
 // (src/views/lazy-views.ts). The chunk is named after its module; it must exist (a view merged
 // into a preloaded chunk has none of its own) and must not be preloaded (scripts/vues-differees.mjs).
-const DEFERRED_VIEWS = ['analyse', 'compare'];
+// #800: the notifications card and its rules (src/push.ts, src/views/push.ts) are one such chunk.
+const DEFERRED_VIEWS = ['analyse', 'compare', 'push'];
 
 const dist = new URL('../dist/', import.meta.url).pathname;
 const html = readFileSync(join(dist, 'index.html'), 'utf8');

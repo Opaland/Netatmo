@@ -1,0 +1,308 @@
+{
+  "about": "#800: one rule for the Web Push notifications, in the collector (collector/push.py, which sends them) and in the app (web/src/push.ts, which writes the subscriptions). Both test suites read this file. Fictitious endpoints and keys only: the keys are the public example of RFC 8291, appendix A (« vapid » is its application server private key).",
+  "alertes": [
+    "collecte",
+    "jeton",
+    "ia",
+    "froid",
+    "jour",
+    "veille",
+    "appareil"
+  ],
+  "slots": 6,
+  "endpoints": {
+    "allowed": [
+      "https://fcm.googleapis.com/fcm/send/fictif-1",
+      "https://fcm.googleapis.com/wp/fictif-1",
+      "https://web.push.apple.com/fictif-2",
+      "https://updates.push.services.mozilla.com/wpush/v2/fictif-3",
+      "https://wns2-par02p.notify.windows.com/w/?token=fictif-4"
+    ],
+    "refused": [
+      "http://fcm.googleapis.com/fcm/send/fictif",
+      "https://example.org/push/fictif",
+      "https://fcm.googleapis.com.example.org/fictif",
+      "https://examplefcm.googleapis.com/fictif",
+      "https://push.apple.com.example.org/fictif",
+      "https://fcm.googleapis.com:8443/fictif",
+      "https://fictif@fcm.googleapis.com/fictif",
+      "https://127.0.0.1/fictif",
+      "https://localhost/fictif",
+      "fcm.googleapis.com/fictif",
+      "",
+      "https://",
+      "https://web.push.apple.com:/fictif",
+      "https://fcm.googleapis.com:443/fictif",
+      "https://fcm.googleapis.com/fic tif",
+      "https://fcm.googleapis.com/fictif\n",
+      "https://fcm.googleapis.com/fictifé",
+      "https://FCM.googleapis.com/fictif",
+      "https://fcm.googleapis.com",
+      "https://.push.apple.com/fictif"
+    ]
+  },
+  "subscriptions": {
+    "valid": [
+      {
+        "what": "a browser's subscription and every alert",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "alertes": [
+            "collecte",
+            "jeton",
+            "ia",
+            "froid",
+            "jour",
+            "veille",
+            "appareil"
+          ],
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        },
+        "alertes": [
+          "collecte",
+          "jeton",
+          "ia",
+          "froid",
+          "jour",
+          "veille",
+          "appareil"
+        ]
+      },
+      {
+        "what": "two alerts chosen, an unknown one dropped, one repeated",
+        "raw": {
+          "endpoint": "https://web.push.apple.com/fictif-2",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "alertes": [
+            "jour",
+            "inconnue",
+            "collecte",
+            "jour",
+            3
+          ],
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        },
+        "alertes": [
+          "collecte",
+          "jour"
+        ]
+      },
+      {
+        "what": "no list of alerts: every alert",
+        "raw": {
+          "endpoint": "https://updates.push.services.mozilla.com/wpush/v2/fictif-3",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        },
+        "alertes": [
+          "collecte",
+          "jeton",
+          "ia",
+          "froid",
+          "jour",
+          "veille",
+          "appareil"
+        ]
+      },
+      {
+        "what": "an empty list: no alert (the trial only)",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "alertes": [],
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        },
+        "alertes": []
+      }
+    ],
+    "invalid": [
+      {
+        "what": "not an object",
+        "raw": [
+          "https://fcm.googleapis.com/fcm/send/fictif-1"
+        ]
+      },
+      {
+        "what": "null",
+        "raw": null
+      },
+      {
+        "what": "no keys",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        }
+      },
+      {
+        "what": "an unknown push service",
+        "raw": {
+          "endpoint": "https://example.org/push/fictif",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        }
+      },
+      {
+        "what": "a public key that is not 65 bytes",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        }
+      },
+      {
+        "what": "a public key that does not start with 0x04",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "ACVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        }
+      },
+      {
+        "what": "an authentication secret that is not 16 bytes",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4"
+          },
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        }
+      },
+      {
+        "what": "keys that are not base64url",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "BCVxsr7N/eNgVRqvHtD0zTZsEc6+VV+JvLexhqUzORcxaOzi6+AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        }
+      },
+      {
+        "what": "no VAPID key",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "alertes": [
+            "collecte",
+            "jeton",
+            "ia",
+            "froid",
+            "jour",
+            "veille",
+            "appareil"
+          ]
+        }
+      },
+      {
+        "what": "a VAPID key that is not 32 bytes",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "alertes": [
+            "collecte",
+            "jeton",
+            "ia",
+            "froid",
+            "jour",
+            "veille",
+            "appareil"
+          ],
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJ"
+        }
+      },
+      {
+        "what": "a VAPID key that is not base64url",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "alertes": [
+            "collecte",
+            "jeton",
+            "ia",
+            "froid",
+            "jour",
+            "veille",
+            "appareil"
+          ],
+          "vapid": "yfWPiYE+n46HLnH0KqZOF1fJJU3MYrct3AELtAQ+oRw"
+        }
+      },
+      {
+        "what": "a VAPID key that is a number",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "alertes": [
+            "collecte",
+            "jeton",
+            "ia",
+            "froid",
+            "jour",
+            "veille",
+            "appareil"
+          ],
+          "vapid": 12
+        }
+      },
+      {
+        "what": "alerts that are not a list",
+        "raw": {
+          "endpoint": "https://fcm.googleapis.com/fcm/send/fictif-1",
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "alertes": "jour",
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        }
+      },
+      {
+        "what": "an endpoint that is a number",
+        "raw": {
+          "endpoint": 12,
+          "keys": {
+            "p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "auth": "BTBZMqHH6r4Tts7J_aSIgg"
+          },
+          "vapid": "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
+        }
+      }
+    ]
+  }
+}

@@ -91,6 +91,9 @@ try {
     check(pct.length === 3 && pct.reduce((a, b) => a + b) === 100, `part des usages : ${share}`);
     check(/kVA/.test(await page.locator('#power-card .big').innerText()), 'puissance maximale absente');
     check(await page.locator('#power-card .gauge').count(), 'puissance : jauge souscrits / utilisés absente');
+    // D164 (#806): how often the peak came near the subscribed power
+    const near = await page.locator('#power-days').innerText();
+    check(/^(Aucun jour|\d+ jours?) sur \d+ à 90\s% ou plus de la puissance souscrite/.test(near), `puissance : jours proches de la souscription (« ${near} »)`);
     await page.waitForFunction(() => /\d+ W en permanence/.test(document.querySelector('a[href="#usages-veille"] .s')?.textContent ?? ''), null, { timeout: 15000 }).catch(() =>
       errors.push('ligne « Veille » sans la puissance permanente'),
     );

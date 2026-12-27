@@ -3,6 +3,7 @@
 // detection of the Intuis radiator of the same room.
 import { addDays } from '../aggregate';
 import { datasetDoc, ds, onDatasetLoaded, rerender, state } from '../app';
+import { onComfort } from '../router';
 import { isBedroom } from '../comfort';
 import { loadHa, loadRoomState } from '../data';
 import { type HaDoc, KIND_LABEL, agreement, guessRoom, lastHaDay, parseHaLinks, summarize } from '../ha';
@@ -31,7 +32,7 @@ const head = `<div class="card-head"><h2>Capteurs Home Assistant <small class="m
 const lsLinks = () => `${NS}:ha-rooms:${ds!.source}`;
 
 function ensure() {
-  const v = haDoc.get(ds, () => state.view === 'confort' && rerender());
+  const v = haDoc.get(ds, () => onComfort(state.view) && rerender());
   doc = v?.doc ?? null;
   rs = v?.rs ?? null;
   failed = haDoc.status(ds) === 'failed';
@@ -90,7 +91,7 @@ export function haCard(showBedrooms: boolean): string {
     ${howDetails("Pour l'installateur", '<p class="hint muted">Import : <code>python -m collector import-ha</code>, décrit dans <code>docs/import-ha.md</code> du dépôt.</p>')}
     ${table(['Capteur', 'Type', 'Jours importés', '30 derniers jours importés'], rows, 99)}
     ${openings.length ? agreementBlock(openings.map((s) => ({ key: s.key, name: s.name, hidden: isPrivate(s.key, s.name) })), roomOf, rooms) : ''}
-    ${anyPrivate ? '<button type="button" class="btn secondary" data-comfort="show-bedrooms">Afficher le détail des chambres</button>' : ''}
+    ${anyPrivate ? '<p><button type="button" class="btn secondary" data-comfort="show-bedrooms">Afficher le détail des chambres</button></p>' : ''}
   </section>`;
 }
 

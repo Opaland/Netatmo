@@ -1,5 +1,7 @@
 // Comfort ("Confort"), loaded on demand: night CO₂ (S-11.1), cellar humidity (S-11.2),
 // hours under a threshold per room (S-11.3) and radiator probe vs station (S-3.8).
+// #498 (D29): the page « #confort » is a summary (the verdicts, the worst first) and a list of
+// sub-pages (router.ts, COMFORT_PAGES), one per card of the former single page.
 import { addDays, bucketLabel, minusYears } from '../aggregate';
 import { COMFORT_THRESHOLDS, datasetDoc, ds, householdStatus, onDatasetLoaded, rerender, revealBedrooms, setState, state } from '../app';
 import {
@@ -34,7 +36,8 @@ import { html } from '../trusted';
 import * as windows from './windows';
 import * as ha from './ha';
 import { fmt1 as f1 } from '../glossary';
-import { alertHtml, howDetails, statusLine, waiting as waitingLine } from '../components';
+import { alertHtml, howDetails, list, statusLine, waiting as waitingLine } from '../components';
+import { COMFORT_PAGES, type ComfortPage, onComfort, routeKey } from '../router';
 import { pressureCard } from './pressure';
 import { lazyCard } from '../lazy';
 import { linkRoom } from '../module-match';
@@ -63,7 +66,8 @@ const days = (from: string, to: string) => {
   return out;
 };
 const dayLabel = (d: string) => bucketLabel(d, 'day');
-const verdictBox = (level: 'low' | 'mid' | 'high', title: string, sub = '') =>
+type Level = 'low' | 'mid' | 'high';
+const verdictBox = (level: Level, title: string, sub = '') =>
   `<div class="verdict verdict-${level}" role="status"><span class="verdict-icon" aria-hidden="true">${icon(level === 'low' ? 'check' : level === 'high' ? 'bang' : 'approx', 'inline')}</span><div><p class="verdict-title">${title}</p>${sub ? `<p class="verdict-sub">${sub}</p>` : ''}</div></div>`;
 
 function heatingRooms() {
@@ -80,35 +84,187 @@ function moduleLabel(st: Station, map: Map<string, string>, k: string): string {
   return room && nameSimilarity(room.name, name) < 1 ? `${room.name} (module ${name})` : name;
 }
 
-export function renderComfort(view: HTMLElement) {
+const address = (sub: ComfortPage) => `#${routeKey({ page: 'confort-detail', sub })}`;
+
+/** What a sub-page says when the data opened has nothing for it (an address typed, a bookmark of another home). */
+const NOTHING: Record<ComfortPage, string> = {
+  co2: 'Le CO₂ de la nuit vient de la station Netatmo : aucune n’est reliée à ces données.',
+  humidite: 'L’humidité est suivie pour un module de la station placé dans une cave ou un sous-sol sans radiateur : aucun dans ces données.',
+  froid: 'Aucune pièce chauffée n’a de température relevée dans ces données.',
+  fenetres: 'Pas de relevé de l’état des pièces dans ces données.',
+  'niveau-inferieur': 'Aucune pièce chauffée dans ces données.',
+  sondes: 'La comparaison demande une station Netatmo avec un module intérieur et au moins une pièce chauffée.',
+  capteurs: 'Aucun import Home Assistant dans ces données.',
+  pression: 'La pression vient du module principal de la station Netatmo : aucune mesure dans ces données.',
+};
+
+/** The cards of a sub-page ('' when the data has nothing for it). */
+function pageHtml(sub: ComfortPage, st: Station | null, map: Map<string, string>): string {
+  switch (sub) {
+    case 'co2':
+      return st ? co2Cards(st, map) : '';
+    case 'humidite':
+      return st ? cellarCards(st, map) : '';
+    case 'froid':
+      return comfortRooms(st, map).length ? coldCard(st, map) : '';
+    case 'fenetres':
+      return windows.windowsCard(showBedrooms);
+    case 'niveau-inferieur':
+      return heatingRooms().length ? '<div id="lower-zone"></div>' : '';
+    case 'sondes':
+      return st ? probeCard(st, map) : '';
+    case 'capteurs':
+      return ha.haCard(showBedrooms);
+    case 'pression':
+      return pressureCard(st, ds!, lastDay());
+  }
+}
+
+/** Sub-pages that have something to show with the data opened, in the order of the list. */
+function available(st: Station | null, map: Map<string, string>): ComfortPage[] {
+  const has: Record<ComfortPage, () => boolean> = {
+    co2: () => !!st,
+    humidite: () => !!st && cellarKeys(st, map).length > 0,
+    froid: () => comfortRooms(st, map).length > 0,
+    fenetres: () => true, // without the hourly record, the page says how to turn it on
+    'niveau-inferieur': () => heatingRooms().length > 0,
+    sondes: () => !!st && heatingRooms().length > 0 && indoorModules(st.modules).length > 0,
+    capteurs: () => !!ds!.meta.has_ha,
+    pression: () => pressureCard(st, ds!, lastDay()) !== '',
+  };
+  return (Object.keys(COMFORT_PAGES) as ComfortPage[]).filter((p) => has[p]());
+}
+
+export function renderComfort(view: HTMLElement, sub: ComfortPage | null = null) {
   const st = ds!.station;
   const map = mapping(st);
-  view.innerHTML = html`
-  <section class="card">
-    <h2>Confort <small class="muted">air, humidité, froid</small></h2>
+  if (sub === null) {
+    view.innerHTML = html(`${summaryCard(st, map)}${moreCard(st, map)}`);
+    return;
+  }
+  view.innerHTML = html(
+    pageHtml(sub, st, map) ||
+      `<section class="card"><p class="hint">${esc(NOTHING[sub])}</p><p><a class="link" href="#confort">Voir Air et confort</a></p></section>`,
+  );
+  if (st && sub === 'co2') drawCo2(st, map);
+  if (st && sub === 'humidite') drawCellar(st, map);
+  if (st && sub === 'sondes') drawProbes(st, map);
+  if (sub === 'froid') drawCold(st, map);
+  if (sub === 'fenetres') windows.drawWindows(showBedrooms);
+  // #452: the lower level, loaded on demand (its rooms and changes are read from this device)
+  if (sub === 'niveau-inferieur' && document.getElementById('lower-zone'))
+    void lazyCard(() => import('./lower'), (m) => m.fillLower(showBedrooms), { zone: 'lower-zone', what: 'Niveau inférieur' });
+}
+
+// ------------------------------------------------------------------ #498 the summary
+interface Finding {
+  level: Level;
+  /** The subject (« Humidité · Cave »), then its verdict in one sentence. */
+  title: string;
+  text: string;
+  /** The sub-page that holds the detail. */
+  page: ComfortPage;
+  link: string;
+}
+const RANK: Record<Level, number> = { high: 0, mid: 1, low: 2 };
+
+/** Rooms with days under the threshold this winter, the coldest first: [name, under, n]. */
+function coldRooms(st: Station | null, map: Map<string, string>): [string, number, number][] {
+  const season = currentSeason();
+  return comfortRooms(st, map)
+    .flatMap((r): [string, number, number][] => {
+      const c = coldWinterDays(dailyMeans(st, r), season, state.comfortThreshold);
+      return c && c.under ? [[r.label, c.under, c.n]] : [];
+    })
+    .sort((a, b) => b[1] / b[2] - a[1] / a[2]);
+}
+
+/** Bedrooms whose night CO₂ stays hidden until a deliberate gesture (S-11.1). */
+function maskedBedrooms(st: Station | null, map: Map<string, string>): number {
+  if (!st || showBedrooms) return 0;
+  return co2Modules(st.modules, st.nightly ?? {}, map.values()).filter((k) => isBedroom(moduleLabel(st, map, k))).length;
+}
+
+/** What the air and the comfort of the home say, one verdict per subject, the worst first. */
+function findings(st: Station | null, map: Map<string, string>): Finding[] {
+  const out: Finding[] = [];
+  if (st) {
+    for (const k of co2Modules(st.modules, st.nightly ?? {}, map.values())) {
+      const name = moduleLabel(st, map, k);
+      if (isBedroom(name) && !showBedrooms) continue; // S-11.1: said under the verdicts, without a figure
+      const v = nightVerdict(summarizeNights(nightsOf(st, k) ?? []));
+      out.push({ level: v.level, title: `CO₂ de la nuit · ${name}`, text: v.text, page: 'co2', link: 'Voir les 30 dernières nuits' });
+    }
+    for (const k of cellarKeys(st, map)) {
+      const v = cellarVerdict(st, k);
+      out.push({ level: v.level, title: `Humidité · ${st.modules[k].name}`, text: v.title, page: 'humidite', link: 'Voir les 90 derniers jours' });
+    }
+  }
+  const rooms = comfortRooms(st, map);
+  if (rooms.length) {
+    const s = currentSeason();
+    const t = `${f1(state.comfortThreshold)}\u00a0°C`;
+    const cold = coldRooms(st, map);
+    const worst = cold[0];
+    out.push({
+      level: worst ? 'mid' : 'low', // to look at, never an alarm: a cool bedroom may be wanted
+      title: `Froid · hiver ${s}–${s + 1}`,
+      text: worst
+        ? `${cold.length} pièce${cold.length > 1 ? 's' : ''} sur ${rooms.length} ${cold.length > 1 ? 'ont' : 'a'} eu des jours à moyenne sous ${t} ; la plus touchée, ${worst[0]} : ${worst[1]} j sur ${worst[2]}.`
+        : `Aucune pièce chauffée n’a eu de jour à moyenne sous ${t}.`,
+      page: 'froid',
+      link: 'Voir pièce par pièce',
+    });
+  }
+  return out.sort((a, b) => RANK[a.level] - RANK[b.level]);
+}
+
+function summaryCard(st: Station | null, map: Map<string, string>): string {
+  const found = findings(st, map);
+  const act = found.filter((f) => f.level !== 'low').length;
+  const masked = maskedBedrooms(st, map);
+  return `<section class="card" id="comfort-summary">
+    <div class="card-head"><h2>En bref <small class="muted">air, humidité, froid</small></h2></div>
+    <p>${
+      !found.length
+        ? 'Pas encore de mesure d’air ni de température de pièce à résumer dans ces données.'
+        : act
+          ? `${act === 1 ? 'Un point demande' : `${act} points demandent`} votre attention${found.length > 1 ? ', en premier ci-dessous' : ''}.`
+          : 'Rien à signaler : l’air et les températures restent dans les repères.'
+    }</p>
+    ${found
+      .map((f) =>
+        verdictBox(f.level, esc(f.title), `${esc(f.text)}</p><p class="verdict-sub"><a class="link" href="${address(f.page)}">${esc(f.link)}<span class="sr-only"> : ${esc(COMFORT_PAGES[f.page])}</span></a>`),
+      )
+      .join('')}
+    ${
+      masked
+        ? `<p class="hint muted">Le CO₂ de la nuit ${masked > 1 ? `de ${masked} chambres` : 'd’une chambre'} est masqué par défaut, par respect pour ${masked > 1 ? 'leurs occupants' : 'son occupant'} : <a href="${address('co2')}">l’afficher dans « ${esc(COMFORT_PAGES.co2)} »</a>.</p>`
+        : ''
+    }
     <p class="hint muted">${
       st
         ? 'Relevés de la station Netatmo (moyennes horaires) et des sondes des radiateurs. Les seuils sont stricts : « au-dessus de 1 400 ppm » veut dire plus de 1 400.'
         : 'Aucune station Netatmo n\'est reliée : seules les températures mesurées par les radiateurs sont utilisées (moyennes par jour). Ajoutez la station dans Paramètres pour le CO₂ de la nuit et l\'humidité de la cave.'
     }</p>
-  </section>
-  ${pressureCard(st, ds!, lastDay())}
-  ${st ? co2Cards(st, map) : ''}
-  ${st ? cellarCards(st, map) : ''}
-  ${coldCard(st, map)}
-  <div id="lower-zone"></div>
-  ${windows.windowsCard(showBedrooms)}
-  ${ha.haCard(showBedrooms)}
-  ${st ? probeCard(st, map) : ''}`;
-  if (st) {
-    drawCo2(st, map);
-    drawCellar(st, map);
-    drawProbes(st, map);
-  }
-  drawCold(st, map);
-  windows.drawWindows(showBedrooms);
-  // #452: the lower level, loaded on demand (its rooms and changes are read from this device)
-  void lazyCard(() => import('./lower'), (m) => m.fillLower(showBedrooms), { zone: 'lower-zone', what: 'Niveau inférieur' });
+  </section>`;
+}
+
+/** « Pour aller plus loin »: the sub-pages that have something to show, each with what it answers. */
+function moreCard(st: Station | null, map: Map<string, string>): string {
+  const t = `${f1(state.comfortThreshold)}\u00a0°C`;
+  const what: Record<ComfortPage, string> = {
+    co2: 'de 22 h à 7 h, les 30 dernières nuits, module par module',
+    humidite: 'heures humides et point de rosée, 90 derniers jours',
+    froid: `pièces chauffées sous ${t}, hiver par hiver`,
+    fenetres: 'heures d’ouverture par pièce, et pourquoi une pièce était froide',
+    'niveau-inferieur': 'la chaleur partie vers le bas, à froid égal',
+    sondes: 'écart de température, et le module lié à chaque pièce',
+    capteurs: 'capteurs importés, accord entre fenêtre et radiateur',
+    pression: 'les 7 derniers jours du module principal',
+  };
+  const rows = available(st, map).map((p) => ({ title: COMFORT_PAGES[p], sub: what[p], href: address(p) }));
+  return `<section class="card" id="comfort-more"><div class="card-head"><h2>Pour aller plus loin</h2></div>${list(rows, 'Pages d’Air et confort')}</section>`;
 }
 
 // ------------------------------------------------------------------ S-11.1 night CO₂
@@ -196,6 +352,44 @@ function cellarKeys(st: Station, map: Map<string, string>) {
   return Object.keys(st.modules).filter((k) => st.modules[k].indoor && isCellar(st.modules[k].name) && !linked.has(k));
 }
 
+/** The verdict of a cellar module on the last 90 days (the card and the summary read the same one). */
+function cellarVerdict(st: Station, k: string): { level: Level; title: string; sub: string } {
+  const last = lastDay();
+  const from = addDays(last, -89);
+  const daily = st.daily[k] ?? {};
+  const hrs = st.hours?.[k] ?? {};
+  let humidHours = 0;
+  let wetDays = 0;
+  for (const d of days(from, last)) {
+    const h = hrs[d]?.humid ?? 0;
+    humidHours += h;
+    if (h >= 12) wetDays++;
+  }
+  const run = humidRuns(daily, HUMID_DAYS, from, last);
+  // spread temperature − dew point over the last 7 days
+  const spreads = days(addDays(last, -6), last)
+    .map((d) => daily[d])
+    .filter((v) => v && v[3] !== null)
+    .map((v) => v[2] - (dewPoint(v[2], v[3] as number) ?? v[2]));
+  const spread = spreads.length ? spreads.reduce((a, b) => a + b, 0) / spreads.length : null;
+  const streak = wetStreak(hrs, last);
+  const level = run.current > 7 || streak > 7 || (spread !== null && spread < 3) ? 'high' : run.longest > 7 || wetDays > 0 ? 'mid' : 'low';
+  const title =
+    run.current > 7
+      ? `Humidité au-dessus de ${HUMID_DAYS}\u00a0% depuis ${run.current} jours : risque de moisissure, aérer par temps sec ou déshumidifier.`
+      : streak > 7
+        ? `Plus de 12 h par jour au-dessus de ${HUMID_HOURS}\u00a0% depuis ${streak >= 90 ? 'plus de 90' : streak} jours : risque de moisissure, aérer par temps sec ou déshumidifier.`
+        : run.longest > 7
+          ? `Humidité au-dessus de ${HUMID_DAYS}\u00a0% pendant ${run.longest} jours d'affilée (jusqu'au ${longDate(run.longestEnd!)}) sur les 90 derniers jours.`
+          : wetDays
+            ? `${wetDays} jour${wetDays > 1 ? 's' : ''} sur 90 avec au moins 12 h au-dessus de ${HUMID_HOURS}\u00a0% : à surveiller.`
+            : `Pas d'humidité prolongée sur les 90 derniers jours.`;
+  const sub = `${nf0.format(humidHours)} h au-dessus de ${HUMID_HOURS}\u00a0% en 90 jours.${
+    spread !== null ? ` Cette semaine, la cave est en moyenne ${f1(spread)}\u00a0°C au-dessus de son point de rosée${spread < 3 ? ' : un mur plus froid de quelques degrés se couvre de condensation' : ''}.` : ''
+  }`;
+  return { level, title, sub };
+}
+
 function cellarCards(st: Station, map: Map<string, string>) {
   const last = lastDay();
   const from = addDays(last, -89);
@@ -204,35 +398,7 @@ function cellarCards(st: Station, map: Map<string, string>) {
       const name = st.modules[k].name;
       const daily = st.daily[k] ?? {};
       const hrs = st.hours?.[k] ?? {};
-      let humidHours = 0;
-      let wetDays = 0;
-      for (const d of days(from, last)) {
-        const h = hrs[d]?.humid ?? 0;
-        humidHours += h;
-        if (h >= 12) wetDays++;
-      }
-      const run = humidRuns(daily, HUMID_DAYS, from, last);
-      // spread temperature − dew point over the last 7 days
-      const spreads = days(addDays(last, -6), last)
-        .map((d) => daily[d])
-        .filter((v) => v && v[3] !== null)
-        .map((v) => v[2] - (dewPoint(v[2], v[3] as number) ?? v[2]));
-      const spread = spreads.length ? spreads.reduce((a, b) => a + b, 0) / spreads.length : null;
-      const streak = wetStreak(hrs, last);
-      const level = run.current > 7 || streak > 7 || (spread !== null && spread < 3) ? 'high' : run.longest > 7 || wetDays > 0 ? 'mid' : 'low';
-      const title =
-        run.current > 7
-          ? `Humidité au-dessus de ${HUMID_DAYS}\u00a0% depuis ${run.current} jours : risque de moisissure, aérer par temps sec ou déshumidifier.`
-          : streak > 7
-            ? `Plus de 12 h par jour au-dessus de ${HUMID_HOURS}\u00a0% depuis ${streak >= 90 ? 'plus de 90' : streak} jours : risque de moisissure, aérer par temps sec ou déshumidifier.`
-            : run.longest > 7
-            ? `Humidité au-dessus de ${HUMID_DAYS}\u00a0% pendant ${run.longest} jours d'affilée (jusqu'au ${longDate(run.longestEnd!)}) sur les 90 derniers jours.`
-            : wetDays
-              ? `${wetDays} jour${wetDays > 1 ? 's' : ''} sur 90 avec au moins 12 h au-dessus de ${HUMID_HOURS}\u00a0% : à surveiller.`
-              : `Pas d'humidité prolongée sur les 90 derniers jours.`;
-      const sub = `${nf0.format(humidHours)} h au-dessus de ${HUMID_HOURS}\u00a0% en 90 jours.${
-        spread !== null ? ` Cette semaine, la cave est en moyenne ${f1(spread)}\u00a0°C au-dessus de son point de rosée${spread < 3 ? ' : un mur plus froid de quelques degrés se couvre de condensation' : ''}.` : ''
-      }`;
+      const { level, title, sub } = cellarVerdict(st, k);
       return `<section class="card">
       <h2>Humidité — ${esc(name)} <small class="muted">90 derniers jours</small></h2>
       ${verdictBox(level, esc(title), sub)}
@@ -325,9 +491,14 @@ function coldPerDay(st: Station, k: string, thr: number): Map<string, { n: numbe
   return hourly ? hoursBelow(hourly.get(k), thr) : null;
 }
 
+/** The daily mean temperatures of a room, from its source (station module, else radiator probe). */
+function dailyMeans(st: Station | null, r: ComfortRoom): [string, number | null][] {
+  return r.source === 'radiator' ? [...ds!.temps.get(r.room!)!].map(([d, [m]]) => [d, m]) : Object.entries(st!.daily[r.module!] ?? {}).map(([d, v]) => [d, v[2]]);
+}
+
 function ensureHourly() {
   if (!(ds!.meta.station_hourly_years ?? []).length) return;
-  hourly = stationDoc.get(ds, () => state.view === 'confort' && rerender()) ?? null;
+  hourly = stationDoc.get(ds, () => onComfort(state.view) && rerender()) ?? null;
   hourlyFailed = stationDoc.status(ds) === 'failed';
 }
 
@@ -346,11 +517,7 @@ function coldCard(st: Station | null, map: Map<string, string>) {
   const t = `${f1(thr)}\u00a0°C`;
   // #294: one definition of a cold day everywhere (Pièces too): the day's mean under the threshold
   const coldDaysCell = (r: ComfortRoom, season: number) => {
-    const means: [string, number | null][] =
-      r.source === 'radiator'
-        ? [...ds!.temps.get(r.room!)!].map(([d, [m]]) => [d, m])
-        : Object.entries(st!.daily[r.module!] ?? {}).map(([d, v]) => [d, v[2]]);
-    const c = coldWinterDays(means, season, thr);
+    const c = coldWinterDays(dailyMeans(st, r), season, thr);
     return c ? `${c.under} j sur ${c.n}` : null;
   };
   const cell = (r: ComfortRoom, season: number) => {

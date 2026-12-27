@@ -131,6 +131,48 @@ try {
     await page.screenshot({ path: `${OUT}/${SHOT}heures-creuses-mobile.png`, fullPage: true });
     await go(page, 'outils-voiture');
     check(/Heures creuses lues dans vos relevés : 22 h → 6 h/.test(await text(page, '#ev-result')), 'recharge : la source des heures creuses n’est pas dite');
+    // #797 (D142): a fictitious afternoon range in summer only, typed with the ranges of 1 October:
+    // the ranges typed with a season win over those read, each season said with its bounds
+    await go(page, 'parametres-contrat');
+    // the form stays open once used
+    await page.waitForSelector('#hc-form[open]', { timeout: 10000 }).catch(() => errors.push('⚙ Mon contrat : le formulaire des plages ne reste pas ouvert'));
+    check((await rows.count()) === 4, `⚙ Mon contrat : ${await rows.count()} ligne(s) après trois plages, 4 attendues`);
+    check((await rows.nth(3).locator('[data-hc=season]').inputValue()) === '', '⚙ Mon contrat : une plage nouvelle ne vaut pas « Toute l’année » par défaut');
+    await rows.nth(3).locator('[data-hc=from]').fill('12:00');
+    await rows.nth(3).locator('[data-hc=to]').fill('15:00');
+    await rows.nth(3).locator('[data-hc=season]').selectOption('summer');
+    await rows.nth(3).locator('[data-hc=since]').fill('2026-10-01');
+    await page.locator('#hc-save').click();
+    await page
+      .waitForFunction(() => /Saisies : .*à compter du 1er octobre 2026 : 0 h 20 → 5 h 20, 12 h → 15 h \(été\)/.test((document.querySelector('#hc-form')?.textContent ?? '').replace(/\s+/g, ' ')), null, { timeout: 10000 })
+      .catch(() => errors.push('⚙ Mon contrat : la plage d’été n’est pas relue avec sa saison'));
+    const seasonal = await text(page, '#hc-now');
+    check(
+      /Heures creuses selon la saison\. Du 1er avril au 31 octobre, saisies dans Paramètres → Mon contrat : 0 h 20 → 5 h 20, 12 h → 15 h depuis le 1er octobre 2026/.test(seasonal),
+      `⚙ Mon contrat : les plages d’été ne sont pas dites → ${seasonal}`,
+    );
+    check(/Du 1er novembre au 31 mars, saisies dans Paramètres → Mon contrat : 0 h 20 → 5 h 20 depuis le 1er octobre 2026/.test(seasonal), `⚙ Mon contrat : les plages d’hiver ne sont pas dites → ${seasonal}`);
+    check(/Pour contrôle, vos relevés des jours chauffés montrent : 22 h → 6 h/.test(await text(page, '#hc-read')), '⚙ Mon contrat : les plages lues ne restent pas à l’écran pour contrôle');
+    check((await rows.nth(3).locator('[data-hc=season]').inputValue()) === 'summer', '⚙ Mon contrat : la saison n’est pas remise dans le formulaire');
+    // each field of a range has its label, the season too (WCAG 1.3.1, 4.1.2)
+    check((await page.getByLabel('Plage 4, saison').count()) === 1, '⚙ Mon contrat : le choix de la saison n’a pas de libellé');
+    const box = await rows.nth(3).locator('[data-hc=season]').boundingBox();
+    check(box && box.height >= 44, `⚙ Mon contrat : le choix de la saison fait ${box?.height} px de haut, 44 attendus`);
+    await page.screenshot({ path: `${OUT}/${SHOT}heures-creuses-saisons-mobile.png`, fullPage: true });
+    await go(page, 'outils-voiture');
+    check(/Heures creuses selon la saison\. Du 1er avril au 31 octobre, saisies/.test(await text(page, '#ev-result')), `recharge : les heures creuses par saison ne sont pas dites → ${(await text(page, '#ev-result')).slice(0, 300)}`);
+    // A35: the two views that read the half hours themselves take the typed season too (the demo
+    // ends in November: the winter ranges typed « à compter du 1er octobre »)
+    const bandSays = (view) =>
+      page.waitForFunction(
+        (v) => [...document.querySelectorAll(`#view[data-page="${v}"] [aria-label]`)].some((e) => /heures creuses 0 h 20 → 5 h 20/.test(e.getAttribute('aria-label').replace(/\s+/g, ' '))),
+        view,
+        { timeout: 20000 },
+      );
+    await go(page, 'outils-plannings');
+    await bandSays('outils-plannings').catch(() => errors.push('plannings : la bande d’un planning ne prend pas les heures creuses saisies pour la saison'));
+    await page.evaluate(() => (location.hash = '#piece-r-salon'));
+    await bandSays('piece-r-salon').catch(() => errors.push('pièce : la bande du planning ne prend pas les heures creuses saisies pour la saison'));
     await go(page, 'parametres-contrat');
     await page.locator('#hc-clear').click();
     await page
