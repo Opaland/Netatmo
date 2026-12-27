@@ -208,6 +208,44 @@ try {
     }
   }
   if (!stacked) failures.push('aucune cellule de tableau en fiches mesurée : le test ne mesure rien (#914)');
+  // D163: from 64rem the tabs stand in a rail beside the page, still in sight at its end; a page
+  // that is read stops at 48rem (#955); below, and in the simple view, the tabs stay on top
+  const wide = () =>
+    page.evaluate(async () => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const tabs = document.querySelector('.tabs').getBoundingClientRect();
+      const main = document.querySelector('main').getBoundingClientRect();
+      const out = {
+        beside: tabs.right <= main.left,
+        inSight: tabs.top >= 0 && tabs.bottom <= innerHeight,
+        scrolled: scrollY,
+        view: Math.round(document.getElementById('view').getBoundingClientRect().width),
+        over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+      window.scrollTo(0, 0);
+      return out;
+    });
+  for (const [width, route, rail, reading] of [
+    [1280, 'accueil', true, false],
+    [1280, 'historique', true, false],
+    [1280, 'outils', true, true],
+    [1280, 'etat', true, true],
+    [1280, 'parametres-logement', true, true],
+    [1024, 'usages-autres', true, true],
+    [1023, 'outils', false, false],
+  ]) {
+    await page.setViewportSize({ width, height: 800 });
+    await goto(page, route);
+    await ready(page);
+    const w = await wide();
+    const where = `${route} à ${width} px`;
+    if (w.beside !== rail) failures.push(`${where} : les onglets ${rail ? 'ne sont pas' : 'sont'} à côté de la page (D163)`);
+    if (rail && !(w.scrolled > 100)) failures.push(`${where} : la page ne défile pas, la tenue du rail n'est pas mesurée`);
+    if (rail && !w.inSight) failures.push(`${where} : le rail sort de l'écran en bas de page (D163)`);
+    if (reading && w.view > 768) failures.push(`${where} : une page de lecture large de ${w.view} px (#955)`);
+    if (w.over > 0) failures.push(`${where} : la page défile de ${w.over} px en largeur`);
+  }
 } finally {
   await browser.close();
   stop();

@@ -169,13 +169,13 @@ donc sensibles au texte système. Mode simple : `--font-md` passe à 1,25 rem pa
 | Élévation | `--shadow-1` (cartes, clair seulement) · `--shadow-3` (menus, feuilles) ; en sombre, une bordure remplace l'ombre |
 | Cibles | `--target-min` 44 px (tous les contrôles tactiles) |
 | Mouvement | `--ease-out` (Open Props `--ease-out-3`), durées 120 / 200 ms ; **nul** sous `prefers-reduced-motion` |
-| Mise en page | `--content-max` 1 100 px ; rupture unique à 760 px (onglets en haut, 2 colonnes pour les pages de cartes indépendantes : Usages, Air et confort, #408) ; paragraphes limités à 70 ch (~75 caractères, WCAG 1.4.8) |
+| Mise en page | `--content-max` 1 100 px ; rupture à 760 px (onglets en haut, 2 colonnes pour les pages de cartes indépendantes : Usages, Air et confort, #408), puis à 1 024 px (onglets dans un rail à gauche, pages de lecture à 768 px, D163) ; paragraphes limités à 70 ch (~75 caractères, WCAG 1.4.8) |
 
 ## 4. Composants
 
 | Composant | Anatomie | Variantes | Remplace (inventaire § 5) |
 |---|---|---|---|
-| **Barre d'onglets** | 5 boutons icône + libellé, `aria-current="page"`, fond `--accent-soft` sur l'actif ; sur téléphone, libellé de l'actif en graisse normale (il tient dans son onglet à 320 px, #434) | bas (mobile), haut (≥ 760 px) | `.tabs` |
+| **Barre d'onglets** | 5 boutons icône + libellé, `aria-current="page"`, fond `--accent-soft` sur l'actif ; sur téléphone, libellé de l'actif en graisse normale (il tient dans son onglet à 320 px, #434) | bas (mobile), haut (≥ 760 px), rail à gauche (≥ 1 024 px, D163 ; pas en vue simple) | `.tabs` |
 | **En-tête** | titre, **pastille d'état** (point coloré + « Données du 8 nov. »), bouton ⚙ ; en sous-page : flèche retour + titre | page, sous-page | `.top`, menu ⋮ |
 | **Carte** | titre (`.t-card`, `--font-lg`), sous-titre gris (période · source), contenu, pied « Comment c'est calculé » | standard, **simulation** (bordure pointillée + étiquette « Simulation »), **à activer** (grise, action) | `.card` (défini 2 ×), sous-cartes |
 | **Tuile chiffrée** | libellé (`.t-tile`, un paragraphe, pas un titre), chiffre (`--font-2xl`), ligne d'écart (▲▼ + texte « que l'an dernier ») | standard, mise en avant, compacte (grille 2 × 2) | `.kpi` |
