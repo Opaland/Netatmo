@@ -71,10 +71,10 @@ export function woodDays(): Map<string, [number, number]> {
   return daily;
 }
 
-/** Wood heat and cost over [from, to]; null when no wood is recorded at all. */
-export function woodOver(from: string, to: string): { kwh: number; eur: number } | null {
+/** Wood heat and cost over [from, to], the days of `skip` left out (D172); null when no wood is recorded at all. */
+export function woodOver(from: string, to: string, skip?: ReadonlySet<string>): { kwh: number; eur: number } | null {
   if (!woodSettings().purchases.length) return null;
-  return woodIn(woodDays(), from, to);
+  return woodIn(woodDays(), from, to, skip);
 }
 
 /** Raw ids of the rooms the stove heats (#346; #440: radiators taken down, with wood bought). */

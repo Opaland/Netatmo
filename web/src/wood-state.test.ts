@@ -17,7 +17,7 @@ vi.mock('./local-store', () => ({ loadNote: async () => null, saveNote: async ()
 vi.mock('./ui', () => ({ lastDay: () => '2026-11-08' }));
 vi.mock('./views/offline-rooms', () => ({ stoppedRooms: () => h.stopped }));
 
-const { stoveName, stoveRooms, verdictWood } = await import('./views/wood-state');
+const { stoveName, stoveRooms, verdictWood, woodDays, woodOver } = await import('./views/wood-state');
 
 const PURCHASE = { day: '2025-09-27', steres: 1, species: 'chene', moisture: 20, price: 90 };
 const ROOMS = [
@@ -30,6 +30,18 @@ function setup(stopped: Partial<StoppedRoom>[], purchases: unknown[], roomMap?: 
   h.stopped = stopped.map((s) => ({ from: '2025-10-14', label: '', ...s }));
   h.ds = { source: 'demo', key: null, meta: { rooms: ROOMS, wood: { purchases, burnt }, last_day: '2026-11-08' }, weather: null, roomMap };
 }
+
+describe('winter against winter (D172)', () => {
+  it('the wood of the days lost for the radiators is left out with them', () => {
+    setup([], [PURCHASE]);
+    const span = ['2025-09-01', '2026-08-31'] as const;
+    const burnt = [...woodDays()].filter(([d, v]) => d >= span[0] && d <= span[1] && v[0] > 0);
+    const skip = new Set(burnt.slice(0, 40).map(([d]) => d));
+    const lost = burnt.slice(0, 40).reduce((s, [, v]) => s + v[0], 0);
+    expect(lost).toBeGreaterThan(0);
+    expect(woodOver(...span, skip)!.kwh).toBeCloseTo(woodOver(...span)!.kwh - lost, 6);
+  });
+});
 
 describe('the rooms the stove heats (#440)', () => {
   it('« radiateurs retirés » is the stove’s room once wood is bought: the card keeps its name', () => {

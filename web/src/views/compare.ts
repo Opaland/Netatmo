@@ -425,12 +425,13 @@ let chipsOpen = false;
  */
 /**
  * #366: winter against winter with the wood of the stove: the whole heating (electricity + wood)
- * in energy and in euros, so that heat moved to the stove does not read as a saving.
+ * in energy and in euros, so that heat moved to the stove does not read as a saving. `common`: the days
+ * the radiators were read both winters (D172): the wood counts on the same ones.
  */
-function woodSeasons2(records: DayRecord[], a: number, b: number): string {
+function woodSeasons2(records: DayRecord[], a: number, b: number, common: { kept: number; total: number; skip: ReadonlySet<string> }): string {
   const span = (y: number) => [`${y}-09-01`, `${y + 1}-08-31`] as const;
-  const wa = woodOver(...span(a));
-  const wb = woodOver(...span(b));
+  const wa = woodOver(...span(a), common.skip);
+  const wb = woodOver(...span(b), common.skip);
   if (!wa || !wb || (wa.kwh < 1 && wb.kwh < 1)) return '';
   const heat = records.filter((r) => r.cat === 'heating');
   const side = (y: number, w: { kwh: number; eur: number }) => {
@@ -449,7 +450,7 @@ function woodSeasons2(records: DayRecord[], a: number, b: number): string {
   // on the screen; only the detail per winter waits for a touch.
   const head = pe !== null ? `Électricité + bois : ${signedPct(pe)} en énergie${pm !== null ? `, ${signedPct(pm)} en euros` : ''}` : 'Chauffage électricité + bois';
   return `<details class="table-details" id="wood-seasons"><summary>${esc(head)}</summary><p><b>Chauffage électricité + bois</b> (hors abonnement) : ${esc(one(a, A))} ; ${esc(one(b, B))}.${
-    pe !== null ? ` <b>${signedPct(pe)} en énergie${pm !== null ? `, ${signedPct(pm)} en euros` : ''}</b> vs l'hiver ${esc(seasonLabel(b))}, météo non corrigée.` : ''
+    pe !== null ? ` <b>${signedPct(pe)} en énergie${pm !== null ? `, ${signedPct(pm)} en euros` : ''}</b> vs l'hiver ${esc(seasonLabel(b))}, météo non corrigée${common.kept < common.total ? `, sur les ${common.kept} jours relevés les deux hivers` : ''}.` : ''
   } <a class="link" href="#parametres-logement">Bois et hypothèses</a></p></details>`;
 }
 
@@ -518,7 +519,7 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
         ? `${esc(what)}<b>${signedPct(raw)} ${esc(vs)}</b>.`
         : '';
   // #348: the shared tiles of Accueil (#311): side by side when there is room, an amount never cut
-  return `<div class="kpis season-tiles">${tiles}</div><p>${sentence}${sentence ? note : ''}</p>${woodSeasons2(records, a, b)}`;
+  return `<div class="kpis season-tiles">${tiles}</div><p>${sentence}${sentence ? note : ''}</p>${woodSeasons2(records, a, b, common)}`;
 }
 
 // ------------------------------------------------------------------ EDF offer comparator
