@@ -14,6 +14,8 @@
 // - script URL: the service worker of this app, at its exact path (workbox-window registers `sw.js`).
 // No script policy at all: eval and `new Function` stay blocked.
 
+import { french } from './typography';
+
 type Policy = { createHTML(s: string): unknown };
 type Rules = { createHTML: (s: string) => string | null; createScriptURL?: (s: string) => string | null };
 type TT = { createPolicy(name: string, rules: Rules): Policy };
@@ -176,7 +178,7 @@ if (tt) tt.createPolicy('default', { createHTML: (s) => (s === '' ? '' : null), 
  * expression instead.
  */
 export function html(strings: TemplateStringsArray | string, ...values: unknown[]): string {
-  const s = typeof strings === 'string' ? strings : strings.reduce((acc, part, i) => acc + String(values[i - 1]) + part);
+  const s = french(typeof strings === 'string' ? strings : strings.reduce((acc, part, i) => acc + String(values[i - 1]) + part));
   return (policy ? policy.createHTML(s) : guard(s)) as string;
 }
 

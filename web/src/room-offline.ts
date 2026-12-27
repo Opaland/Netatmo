@@ -120,6 +120,29 @@ export function applyStopped(runs: OfflineRun[], stopped: StoppedRoom[], minDays
   return out;
 }
 
+const HEATED_AGAIN = 7;
+/** Days a radiator may still heat after the day declared: that day is often an approximate one. */
+const STOP_SLACK = 21;
+/**
+ * A radiator switched off on purpose may still send its days, at 0: from its last heated day on they
+ * are no reading, so that every screen says the same stop. One heated again since (HEATED_AGAIN days or
+ * more after a pause as long: the declaration was forgotten) keeps its days, or two mild days would say « arrêté » again.
+ */
+export function withoutIdleStops(records: DayRecord[], stopped: StoppedRoom[]): DayRecord[] {
+  if (!stopped.length) return records;
+  const idle = new Map(stopped.map((s) => [s.room, addDays(s.from, -1)])); // the last day kept
+  for (const s of stopped) {
+    const days = [...new Set(records.filter((r) => r.room === s.room && r.kwh > 0 && r.day >= s.from).map((r) => r.day))].sort();
+    let again = 0; // heated days since a real pause, or well after the day declared, which may be early
+    for (const d of days) {
+      if (again || d > addDays(idle.get(s.room)!, HEATED_AGAIN) || d > addDays(s.from, STOP_SLACK)) again++;
+      idle.set(s.room, d);
+    }
+    if (again >= HEATED_AGAIN) idle.delete(s.room);
+  }
+  return records.filter((r) => r.day <= (idle.get(r.room) ?? '9'));
+}
+
 /**
  * Runs of OFFLINE_MIN_DAYS days or more where a room had no reading while at least one other
  * room had one. A room is followed from its first reading on; the days lost for every room
@@ -492,8 +515,11 @@ export const unmeasuredRooms = (records: DayRecord[], from: string, to: string, 
 export function referenceUnmeasured(records: DayRecord[], from: string, to: string, keep: Set<string> = new Set()): Map<string, string | null> {
   const first = records.reduce((a, r) => (r.room !== WOOD_ROOM && (!a || r.day < a) ? r.day : a), '');
   const out = new Map<string, string | null>();
-  for (const w of referenceWindows(from, to, first))
+  for (const w of referenceWindows(from, to, first)) {
+    // a year nothing was read is no reference (verdict drops it): no room is to blame for it
+    if (!records.some((r) => r.room !== WOOD_ROOM && r.day >= w.f && r.day <= w.t)) continue;
     for (const [room, why] of unmeasuredReasons(records, from, to, w.f, w.t, keep)) if (!out.has(room) || why) out.set(room, why);
+  }
   return out;
 }
 

@@ -11,7 +11,7 @@
 // view; innerText and toBeVisible are not asked (they answer for hidden text).
 // Run after `npm run build`: npm run e2e:titres   (port E2E_PORT, default 4214)
 import { chromium } from 'playwright';
-import { frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.mjs';
+import { cutLines, frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.mjs';
 
 const PORT = Number(process.env.E2E_PORT ?? 4214);
 const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }';
@@ -21,7 +21,7 @@ const SCREENS = ['accueil', 'pieces', 'piece', 'historique', 'usages', 'outils',
 // are measured as well
 const SUB_SCREENS = ['outils-economies', 'outils-offres', 'outils-consigne', 'outils-voiture', 'outils-pac', 'outils-teletravail', 'outils-solaire', 'outils-thermodynamique', 'outils-facture', 'outils-plannings', 'outils-expliquer', 'outils-analyse', 'outils-questions', 'outils-exports',
   'historique-annees', 'historique-changements', 'historique-froid', 'historique-jours', 'historique-calendrier', 'historique-volets', 'historique-flambees', 'historique-station',
-  'usages-journee', 'usages-veille', 'usages-autres', 'usages-electromenager', 'usages-heures-creuses', 'journee', 'journee-2026-11-07', 'chauffe-eau', 'aide',
+  'usages-flux', 'usages-journee', 'usages-veille', 'usages-autres', 'usages-electromenager', 'usages-heures-creuses', 'journee', 'journee-2026-11-07', 'chauffe-eau', 'aide',
   'parametres-contrat', 'parametres-logement', 'parametres-sources', 'parametres-objectifs', 'parametres-affichage', 'parametres-foyer', 'parametres-securite', 'parametres-apropos', 'parametres-aide', 'rapport'];
 /** On a flat screen a list stays inside the column: in a card it ran to the card's edges, which
  *  are the screen's edges once the card is gone. How far each visible list sticks out, in px. */
@@ -159,6 +159,19 @@ try {
     const mixed = screen === room ? lists.lists.filter((l) => l.mixed).length : 0;
     if (mixed) failures.push(`${screen} : ${mixed} liste(s) mêlant des faits et une ligne à toucher (#920)`);
   }
+  // D99 (#692): no line cut before its punctuation, on every one of these screens, text at 100 % then 200 %
+  let larger = null;
+  for (const size of [100, 200]) {
+    if (size === 200) larger = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    for (const screen of new Set([...SCREENS.map((s) => (s === 'piece' ? room : s)), ...SUB_SCREENS])) {
+      await goto(page, screen);
+      await frames(page);
+      await ready(page);
+      const cut = await cutLines(page);
+      if (cut.length) failures.push(`${screen}, texte ${size} % : ligne coupée avant sa ponctuation ou son unité, ${cut.slice(0, 3).join(', ')}`);
+    }
+  }
+  await larger.evaluate((el) => el.remove()); // the measures below are those of the ordinary size
   if (!subLists || !subCards) failures.push(`sous-écrans : listes (${subLists}) ou sections (${subCards}) non mesurées, le test ne mesure rien`);
   if (!counted.folds || !counted.links) failures.push(`replis (${counted.folds}) ou liens (${counted.links}) non mesurés : le test ne mesure rien`);
   for (const [role, label] of [

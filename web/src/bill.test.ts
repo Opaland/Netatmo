@@ -16,6 +16,7 @@ import {
   gapText,
   billingPeriod,
   budgetAlert,
+  calendarMonth,
   calendarYear,
   fairMonthly,
   periodLabel,
@@ -153,6 +154,13 @@ describe('projectBill: the rest of the period as in the previous years (the rule
     const many = linky('2025-01-01', '2026-06-30', 10, Array.from({ length: 60 }, (_, i) => addDays('2025-08-01', i)));
     expect(projectBill(year, '2026-06-30', data(many))).toBe('no-reference');
   });
+  it('#1025: one day missing over the last days of a month is no hole', () => {
+    const month = calendarMonth('2026-11-26');
+    const one = linky('2025-01-01', '2026-11-26', 10, ['2025-11-28']);
+    expect(ok<BillProjection>(projectBill(month, '2026-11-26', data(one))).restKwh).toBeCloseTo(40, 6);
+    expect(projectBill(month, '2026-11-26', data(linky('2025-01-01', '2026-11-26', 10, ['2025-11-28', '2025-11-29'])))).toBe('no-reference');
+    expect(projectBill(month, '2026-11-29', data(linky('2025-01-01', '2026-11-29', 10, ['2025-11-30'])))).toBe('no-reference'); // the only day there was
+  });
   it('has no projection without a year before', () => {
     expect(projectBill(year, '2026-06-30', data(linky('2026-01-01', '2026-06-30', 10)))).toBe('no-reference');
   });
@@ -255,6 +263,19 @@ describe('billTile: the one tile of the Accueil, each amount with its scope in i
     expect(plain(t.value)).toBe('≈ 2 510 €');
     expect(plain(t.month)).toBe('dont novembre, au 8 : 61 €');
     expect(plain(t.line)).toBe('Régularisation : ≈ 145 € à payer en mars');
+  });
+  it('#1019: the month at its end, only when it is told and not over', () => {
+    const end = { ...p, total: 240.2 };
+    expect(plain(billTile(p, month, null, end).month)).toBe('dont novembre, au 8 : 61 €, ≈ 240 € à la fin du mois');
+    expect(plain(billTile(p, month, null, { ...end, refs: 0 }).month)).toBe('dont novembre, au 8 : 61 €');
+  });
+  it('#1019: the month is the days read, then those of a year before at the pace of the year', () => {
+    const l = linky('2025-01-01', '2026-02-10', (day) => (day < '2026-01-01' ? 10 : 20));
+    const r = projectBill(calendarMonth('2026-02-10'), '2026-02-10', data(l), 1.5) as BillProjection;
+    expect(r.period).toEqual({ from: '2026-02-01', end: '2026-02-28' });
+    expect(r.total).toBeCloseTo(10 * 20 * 0.2 + 18 * 10 * 1.5 * 0.2 + 28, 6);
+    expect(calendarMonth('2024-02-10').end).toBe('2024-02-29');
+    expect(calendarMonth('2026-12-31')).toEqual({ from: '2026-12-01', end: '2026-12-31' });
   });
   it('asks the question when no payment is known, and leaves out a month it cannot tell', () => {
     const t = billTile(p, null, null);

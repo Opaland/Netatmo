@@ -2,7 +2,6 @@
 // and the effect of a new regulated tariff (S-2.11). Filled into placeholders left by
 // views/home.ts; every figure carries its method.
 import { addDays, dayOfYear, daysInYear, minusYears, total } from '../aggregate';
-import { missedKwh } from '../home';
 import { homeScope } from './verdict-scope';
 import { energyCostTrve, offPeakShares, projectYear } from '../analysis';
 import { withLostDays } from '../room-offline';
@@ -73,7 +72,7 @@ function yearBudget() {
   if (spent === null) return null;
   const p = projectYear(withLostDays(all, offlineInfo().lost, firstDay(), minusYears(`${year}-12-31`)), last);
   // #1001: the days without a reading were used too, as in the year-end tile
-  const missed = p ? 1 + missedKwh(homeScope(all, from, last).v) / p.ytd : 1;
+  const missed = p ? 1 + homeScope(all, from, last).missed / p.ytd : 1;
   const days = daysInYear(last);
   return { year, scope, ...budgetStatus(budget, spent, total(all, from, last), p ? p.projected * missed : null, dayOfYear(last) + 1, days) }; // #244: the last day is paid, so it counts
 }
@@ -249,7 +248,7 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
       <p class="hint"><strong>Budget sur le chauffage et l'eau chaude</strong> : coût de l'énergie (hors abonnement) du chauffage et du chauffe-eau, au prix de chaque jour selon votre contrat. La projection ajoute aux euros déjà dépensés les kWh encore attendus d'ici au 31 décembre (projection de fin d'année : rythme de l'année × profil des années passées), au prix moyen payé depuis janvier${
         b?.method === 'prorata' ? ' ; faute d\'année précédente, elle est faite ici au prorata des jours écoulés, ce qui sous-estime l\'hiver' : ''
       }.</p>
-      <p class="hint"><strong>Budget sur toute la facture</strong> : le compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les mêmes jours des années passées, au rythme de cette année (page « Facture du logement et mensualités » des Outils).</p>
+      <p class="hint"><strong>Budget sur toute la facture</strong> : le compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les mêmes jours des années passées, au rythme de cette année (page « Ma facture » des Outils).</p>
       <p class="hint"><strong>Alerte</strong> : la ligne « À faire » de l'Accueil apparaît quand la projection dépasse le budget de plus de ${Math.round(BUDGET_ALERT_MARGIN * 100)} %, et disparaît quand elle repasse sous le budget, pour ne pas clignoter d'un jour à l'autre. Le budget est gardé sur cet appareil seulement.</p>
       <p class="hint"><strong>CO₂</strong> : kWh × facteur d'émission. Le facteur par défaut (${fmtFactor(CO2_DEFAULT)}) est celui du mix électrique moyen français ; l'ADEME publie aussi un facteur « usage chauffage », plus élevé (de l'ordre de 0,08), car on chauffe l'hiver, quand l'électricité est plus carbonée. Choisissez celui que vous voulez citer : il sert partout, rapport annuel compris.</p>
     </details>

@@ -41,7 +41,8 @@ export function woodYear(heat: DayRecord[], daily: Map<string, [number, number]>
   const kwh = total(counted, from, to);
   const first = heat.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
   const woodEur = woodIn(daily, first > from ? first : from, to).eur; // same days as withWood
-  const cold = weather ? yearCold(weather, year, from, to, (has) => total(counted.filter((r) => has(r.day)), from, to)) : null;
+  const days = new Set(heat.map((r) => r.day)); // a day lost has its wood, not its electricity: out of the ratio
+  const cold = weather ? yearCold(weather, year, from, to, (has) => total(counted.filter((r) => has(r.day)), from, to), (d) => days.has(d)) : null;
   return { kwh, wood: kwh - elec, woodEur, cold };
 }
 

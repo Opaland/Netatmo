@@ -133,7 +133,10 @@ describe('fiche d’une pièce et « Pourquoi ? »', () => {
 describe('objectif d’une pièce', () => {
   it('trois semaines hors ligne, cette année ou l’an dernier : ni objectif atteint, ni reproche', () => {
     const cold = new Map(days('x', '2025-09-01', '2027-01-31', 0).map((r) => [r.day, [5, 11, 8] as [number, number, number]]));
-    const change = (...hole: Hole[]) => goalProgress(days('salon', '2025-09-01', '2027-01-31', 10, ...hole), 'salon', cold, '2027-01-31', 10)!;
+    const change = (...hole: Hole[]) => {
+      const { records } = home('2027-01-31', days('salon', '2025-09-01', '2027-01-31', 10, ...hole));
+      return goalProgress(records, 'salon', cold, '2027-01-31', 10, offlineInfo().lost)!;
+    };
     expect(change().change).toBeCloseTo(0, 9);
     expect(change(['2026-11-01', '2026-11-21']).change).toBeCloseTo(0, 9);
     expect(change(['2025-11-01', '2025-11-21']).change).toBeCloseTo(0, 9);

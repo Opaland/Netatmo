@@ -15,6 +15,7 @@ import {
   powerBuckets,
   powerDays,
   powerDaysText,
+  powerAdvice,
   powerVerdict,
   roundShares,
   standbyYear,
@@ -88,6 +89,10 @@ describe('maximum power', () => {
     expect(ok.text).toBe('Votre puissance est adaptée.');
     expect(powerVerdict(11.8, 12).level).toBe('tight');
     expect(powerVerdict(5, 12).level).toBe('wide');
+    // a mild week does not advise a lower subscription when the winter came near it
+    expect(powerAdvice(powerVerdict(8.3, 12), powerVerdict(10.9, 12), '10,9 kVA')).toBe('Loin de la limite sur cette période. Sur 12 mois, le plus haut est 10,9 kVA : votre puissance est adaptée.');
+    expect(powerAdvice(powerVerdict(5, 12), powerVerdict(6, 12), '6 kVA')).toMatch(/Marge confortable/);
+    expect(powerAdvice(powerVerdict(5, 12), null, '')).toBe('Loin de la limite sur cette période.');
   });
   it('days near the subscribed power, each against the contract of its own day (D164, #806)', () => {
     // 9 kVA until the end of January, 12 kVA after: 9.1 is over the first, 10.2 is under 90 % of the second

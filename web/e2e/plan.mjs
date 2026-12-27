@@ -82,7 +82,7 @@ try {
     check((await page.locator('#plan-card .legend span').count()) >= 2, 'légende absente');
     // #541: the room of the plan linked to no room (Cellier) is said under the drawing
     check(/1 pièce sur 3 de ce niveau n’est liée à aucune pièce Intuis/.test(await page.locator('#plan-card').innerText()), 'pièce non liée : rien ne le dit');
-    check(/Compté :/.test(await page.locator('#plan-card .counted').innerText()), 'période non dite');
+    check(/Compté\s:/.test(await page.locator('#plan-card .counted').innerText()), 'période non dite');
     await page.locator('#plan-card').screenshot({ path: `${OUT}/plan-${BROWSER}-rdc.png` });
     // the first floor by touch: five rooms, the bedrooms named (detail view)
     await page.locator('[data-plan-level="etage"]').click();
@@ -106,7 +106,7 @@ try {
     await page.locator('[data-plan-level="rdc"]').click();
     await frames(page);
     const salon = page.locator('#plan-card .plan-svg a[href="#piece-r-salon"]');
-    check(/Salon : température moyenne \d/.test((await salon.getAttribute('aria-label')) ?? ''), `nom accessible de la pièce : « ${await salon.getAttribute('aria-label')} »`);
+    check(/Salon\s: température moyenne \d/.test((await salon.getAttribute('aria-label')) ?? ''), `nom accessible de la pièce : « ${await salon.getAttribute('aria-label')} »`);
     await salon.focus();
     await page.keyboard.press('Enter');
     await page.waitForSelector('#view[data-page="piece-r-salon"][data-ready]', { state: 'attached', timeout: 15000 });

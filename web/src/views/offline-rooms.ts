@@ -27,6 +27,7 @@ import {
   withoutRooms,
   MIN_COMPARED_DAYS,
   readOnBoth,
+  withoutIdleStops,
 } from '../room-offline';
 import { lsKey } from '../scope';
 import { fmtKwh } from '../ui';
@@ -78,7 +79,7 @@ export function offlineInfo(): OfflineInfo {
   const hit = memo.get(d);
   if (hit?.key === key) return hit.info;
   const r = rawDataset() ?? d;
-  const runs = applyStopped(offlineRuns(r.records, r.meta.rooms, r.meta.last_day ?? ''), stopped);
+  const runs = applyStopped(offlineRuns(withoutIdleStops(r.records, stopped), r.meta.rooms, r.meta.last_day ?? ''), stopped);
   const estimate = estimateOffline(r.records, runs, r.linky, r.weather);
   const info = { runs: displayRuns(runs, d.roomMap), estimate: displayEstimate(estimate, d.roomMap), lost: lostRoomDays(r.records, r.meta.last_day ?? '', stopped), raw: { runs, estimate } };
   memo.set(d, { key, info });

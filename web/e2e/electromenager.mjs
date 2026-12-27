@@ -244,9 +244,9 @@ try {
   check(/rédigée par l.IA/.test(note) && /Les chiffres font foi/.test(note), `${NOTE_FIXTURE} : étiquette ou « Les chiffres font foi » absents (${note.slice(0, 200)})`);
   check(/jour de fonctionnement/.test(note) && /un relevé par jour/.test(note), `${NOTE_FIXTURE} : ce qu’est un jour de fonctionnement n’est pas dit`);
   const figures = await text('#appl-note .appl-note-figures');
-  check(/^Lave-linge : \d+ jours de fonctionnement/m.test(figures), `${NOTE_FIXTURE} : ligne du lave-linge (${figures})`);
-  check(/^Sèche-linge : \d+ jours? de fonctionnement, .*2,6 kWh par jour de fonctionnement/m.test(figures), `${NOTE_FIXTURE} : ligne du sèche-linge (${figures})`);
-  check(/^Réfrigérateur : [\d,]+ kWh par jour sur les 30 derniers jours, .*\(\+\d+ %\) : (dérive au-delà de \+\d+ %, avec au plus [\d,]+ °C de plus dehors|hausse avec plus de [\d,]+ °C de plus dehors)/m.test(figures), `${NOTE_FIXTURE} : ligne du réfrigérateur (${figures})`);
+  check(/^Lave-linge\s: \d+ jours de fonctionnement/m.test(figures), `${NOTE_FIXTURE} : ligne du lave-linge (${figures})`);
+  check(/^Sèche-linge\s: \d+ jours? de fonctionnement, .*2,6\skWh par jour de fonctionnement/m.test(figures), `${NOTE_FIXTURE} : ligne du sèche-linge (${figures})`);
+  check(/^Réfrigérateur\s: [\d,]+\skWh par jour sur les 30 derniers jours, .*\(\+\d+\s%\)\s: (dérive au-delà de \+\d+\s%, avec au plus [\d,]+\s°C de plus dehors|hausse avec plus de [\d,]+\s°C de plus dehors)/m.test(figures), `${NOTE_FIXTURE} : ligne du réfrigérateur (${figures})`);
   check(!/prise \d/.test(await text('#appl-note .md')), `${NOTE_FIXTURE} : un pseudonyme reste dans le texte, au lieu du nom`);
   check(askedNote.length === 1, `${NOTE_FIXTURE} : electromenager.enc.json demandé ${askedNote.length} fois (attendu 1)`);
   // v3.1 review: the « sent to the AI » block open. It scrolls (max-height, style.css .facts-json):

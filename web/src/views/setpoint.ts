@@ -10,6 +10,7 @@ import { currentHcHp } from './waterheater';
 import { html } from '../trusted';
 import { fmt1 as num1 } from '../glossary';
 import { icon } from '../icons';
+import { frenchText } from '../typography';
 
 let dT = -1; // °C, negative = lower setpoint (kept while the app is open)
 
@@ -63,7 +64,7 @@ export function drawSetpoint(records: DayRecord[]) {
   const price = heatingPrice();
   const perRoom = roomShares(records, ref.from, ref.to);
   const show = () => {
-    document.getElementById('sp-value')!.textContent = `${signed(dT)} °C`;
+    document.getElementById('sp-value')!.textContent = frenchText(`${signed(dT)} °C`);
     if (dT === 0) {
       zone.innerHTML = html('<p class="hint muted">Déplacez le curseur pour simuler une température demandée plus basse (à gauche) ou plus haute (à droite).</p>');
       return;
