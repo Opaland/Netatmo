@@ -145,7 +145,7 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
     return `<section class="verdict" aria-labelledby="verdict-title">
     <span class="verdict-icon" aria-hidden="true">·</span>
     <div><h2 class="verdict-title" id="verdict-title">${esc(amount)} ${esc(periodPhrase(r))}</h2>
-    <p class="verdict-sub">${what}. Pas encore d'année précédente sur ces dates : la comparaison viendra avec un an de données.${offlineNote(left)}</p></div>
+    <p class="verdict-sub">${what}. ${sc.few ? `Trop peu de jours relevés pour comparer aux années passées (${esc(sc.few)}).` : 'Pas encore d’année précédente sur ces dates : la comparaison viendra avec un an de données.'}${offlineNote(left)}</p></div>
   </section>`;
   }
   const m = sc.m;

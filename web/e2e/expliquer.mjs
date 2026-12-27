@@ -9,7 +9,7 @@
 // E2E_BROWSER=webkit|chromium). Captures in e2e/screenshots/expliquer-*.png.
 import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
-import { axeAudit, axeKept, startPreview } from './lib.mjs';
+import { axeAudit, axeKept, ready, startPreview } from './lib.mjs';
 import { chromium, webkit } from 'playwright';
 import { capturesOut } from './captures.mjs';
 
@@ -50,7 +50,7 @@ async function auditFile() {
 const AUDIT = await auditFile();
 
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-const BEDROOM = /Chambre enfant : hors ligne depuis le 5 nov\. 2026/;
+const BEDROOM = /Chambre enfant\s: hors ligne depuis le 5 nov\. 2026/;
 const STOVE = /arrêté depuis le 14 oct\. 2025 \(poêle\)/;
 
 try {
@@ -70,6 +70,19 @@ try {
     await page.click('#demo');
     await page.waitForSelector('header.top', { timeout: 30000 });
     if (big) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    // D172: « Pourquoi ? » explains a month, so it goes with « Mois » alone; February 2025 against the
+    // eleven days kept of February 2024 is compared on those days, not « +92 %, surtout des usages »
+    await go(page, 'accueil');
+    await page.getByRole('radio', { name: '12 mois', exact: true }).first().click();
+    await ready(page);
+    check((await page.locator('.verdict a.verdict-link').count()) === 0, `${name} : « Pourquoi ? » sous le verdict des 12 mois n'explique que le dernier mois`);
+    await page.getByRole('radio', { name: 'Mois', exact: true }).first().click();
+    await ready(page);
+    await go(page, 'outils-expliquer-2025-02');
+    const feb = await page.locator('#view').innerText();
+    check(/sans les 17 jours où rien n’a été relevé/.test(feb) && /à peu près autant/.test(feb), `${name} : février 2025 comparé à un mois en partie perdu (« ${feb.slice(0, 300)} »)`);
+    check(/Le prix du kWh a baissé en un an \(−\d/.test(feb), `${name} : la baisse du prix du kWh de février 2025 n'est pas dite`);
 
     // ---------------------------------------------------------------- Accueil: the room offline, the stove, the link under the verdict
     progress(`${name} : Accueil`);
@@ -105,7 +118,7 @@ try {
     const link = page.locator('.verdict a.verdict-link[href^="#outils-expliquer-"]');
     check((await link.count()) === 1, `${name} : lien « Pourquoi ? » absent sous le verdict`);
     const sub = await page.locator('.verdict').innerText();
-    check(/Pourquoi \? \(poêle\)/.test(sub) && /dont le poêle \(Cuisine\)/.test((await link.textContent()) ?? ''), `${name} : le verdict n'attribue pas la baisse au poêle (« ${sub.slice(0, 300)} »)`);
+    check(/Pourquoi\s\? \(poêle\)/.test(sub) && /dont le poêle \(Cuisine\)/.test((await link.textContent()) ?? ''), `${name} : le verdict n'attribue pas la baisse au poêle (« ${sub.slice(0, 300)} »)`);
     check((await wide(page)) <= 1, `${name} : défilement horizontal sur l'Accueil (${await wide(page)} px)`);
 
     // ---------------------------------------------------------------- the link opens the month shown
@@ -145,19 +158,19 @@ try {
     check(/^En janvier 2026, le logement a consommé \d+\skWh de moins qu’en janvier 2025/.test(sentence), `${name} : phrase de synthèse inattendue (« ${sentence} »)`);
     check(/Surtout le poêle \(Cuisine\)/.test(sentence) && /plus froid/.test(sentence), `${name} : la synthèse ne cite ni le poêle ni la météo (« ${sentence} »)`);
     const steps = await page.locator('#explain-steps ul[aria-label="Écart par cause"] .row').allInnerTexts();
-    const want = ['Météo', 'Températures demandées', 'Changement de mode de chauffage (poêle : Cuisine)', 'Pièces', 'Eau chaude', 'Autres usages']; // the full names, under the chart
+    const want = ['Météo', 'Températures demandées', 'Changement de mode de chauffage (poêle\u00a0: Cuisine)', 'Pièces', 'Eau chaude', 'Autres usages']; // the full names, under the chart
     check(want.every((w, i) => steps[i]?.startsWith(w)), `${name} : parts de l'écart (${steps.map((s) => s.split('\n')[0]).join(' | ')})`);
     // #366: the stove's wood, out of the meter: its own line, never in the parts that add up
     const wood = await page.locator('#explain-wood').innerText();
     check(/Poêle \(bois\)[\s\S]*≈ [\d\s ]+\skWh de chaleur et ≈ \d+\s€ en janv\. 2026/.test(wood) && /Chauffage électricité \+ bois/.test(wood), `${name} : ligne « poêle » absente (« ${wood.slice(0, 200)} »)`);
     check(!steps.some((s) => /bois/.test(s.split('\n')[0])), `${name} : le bois compté dans les parts de l'écart`);
     const scope = await page.locator('#view .periodbar .scope').innerText();
-    check(/^Compté : tout le logement \(compteur Linky\), du 1er janv\. au 31 janv\. 2026, comparé aux mêmes jours de janvier 2025$/.test(scope), `${name} : ligne « Compté : » (« ${scope} »)`);
+    check(/^Compté\s: tout le logement \(compteur Linky\), du 1er janv\. au 31 janv\. 2026, comparé aux mêmes jours de janvier 2025$/.test(scope), `${name} : ligne « Compté : » (« ${scope} »)`);
     // the parts are drawn from 0 (no zoomed axis): the summary gives both totals
     const aria = (await page.locator('#explain-chart').getAttribute('aria-label')) ?? '';
     check(/^Écart par cause, en kWh\. de [\d\s ]+\skWh \(janv\. 2025\) à [\d\s ]+\skWh \(janv\. 2026\)/.test(aria), `${name} : résumé de la cascade (« ${aria.slice(0, 160)} »)`);
     const view = await page.locator('#view').innerText();
-    check(/Cuisine : radiateur arrêté depuis le 14 oct\. 2025 \(poêle\)/.test(view) && !/Cuisine : hors ligne/.test(view), `${name} : la Cuisine arrêtée n'est pas signalée comme telle dans l'explication`);
+    check(/Cuisine\s: radiateur arrêté depuis le 14 oct\. 2025 \(poêle\)/.test(view) && !/Cuisine\s: hors ligne/.test(view), `${name} : la Cuisine arrêtée n'est pas signalée comme telle dans l'explication`);
     check((await page.locator('#explain-rooms .row').count()) >= 5, `${name} : pièce par pièce incomplet`);
     check((await wide(page)) <= 1, `${name} : défilement horizontal sur « Expliquer un mois » (${await wide(page)} px)`);
     await audit(page, `${name}/expliquer`, enhanced);
@@ -169,7 +182,7 @@ try {
       // #426: folded under its headline (the change in energy and euros), the winters inside
       const fold = page.locator('#wood-seasons');
       const headline = (await fold.count()) ? await fold.locator('summary').innerText() : '';
-      check(/^Électricité \+ bois : [−+]\d+\s% en énergie, [−+]\d+\s% en euros$/.test(headline), `${name} : hiver contre hiver, l'écart électricité + bois absent du titre replié (« ${headline} »)`);
+      check(/^Électricité \+ bois\s: [−+]\d+\s% en énergie, [−+]\d+\s% en euros$/.test(headline), `${name} : hiver contre hiver, l'écart électricité + bois absent du titre replié (« ${headline} »)`);
       // #432 (decision of the owner): its headline in the text colour, not muted
       const [head, text] = (await fold.count())
         ? await fold.locator('summary').evaluate((s) => {
@@ -184,7 +197,7 @@ try {
       check(head === text, `${name} : hiver contre hiver, le titre replié n'est pas en couleur de texte (${head} au lieu de ${text})`);
       if (await fold.count()) await fold.locator('summary').click();
       const seasons = (await fold.count()) ? await fold.innerText() : '';
-      check(/2025–2026 : ≈ [\d\s ]+\skWh dont [\d\s ]+\skWh de bois, ≈ [\d\s ]+\s€/.test(seasons) && /en énergie, [−+]\d+\s% en euros/.test(seasons), `${name} : hiver contre hiver sans le bois (« ${seasons.slice(0, 200)} »)`);
+      check(/2025–2026\s: ≈ [\d\s ]+\skWh dont [\d\s ]+\skWh de bois, ≈ [\d\s ]+\s€/.test(seasons) && /en énergie, [−+]\d+\s% en euros/.test(seasons), `${name} : hiver contre hiver sans le bois (« ${seasons.slice(0, 200)} »)`);
       check((await wide(page)) <= 1, `${name} : défilement horizontal sur Historique (${await wide(page)} px)`);
     }
 
@@ -200,9 +213,9 @@ try {
       check(rows >= 5, `${name} : flambées, ${rows} soir(s) listé(s) au lieu des soirs de la démo`);
       const text = await card.innerText();
       check(/\d+ soirs de flambée sur \d+ soirs où la détection peut juger/.test(text), `${name} : flambées, compte des soirs absent (« ${text.slice(0, 160)} »)`);
-      check(/Confiance : à établir/.test(text), `${name} : flambées, confiance non dite`);
+      check(/Confiance\s: à établir/.test(text), `${name} : flambées, confiance non dite`);
       check(/2 pièces témoins · (nette|à peine marquée)/.test(text), `${name} : flambées, pièces témoins ou netteté absentes`);
-      check(/à partir de \d+ h( 30)? · ≈ \d+ h/.test(text), `${name} : flambées, heure et durée absentes`);
+      check(/à partir de \d+\sh( 30)? · ≈ \d+\sh/.test(text), `${name} : flambées, heure et durée absentes`);
       check(!/Chambre|Cuisine/.test(text), `${name} : flambées, un nom de pièce affiché`);
       await audit(page, `${name}/flambees`, enhanced);
       check((await wide(page)) <= 1, `${name} : défilement horizontal sur Flambées (${await wide(page)} px)`);
@@ -228,11 +241,11 @@ try {
       check((await pick.count()) === 1 && (await pick.innerText()) === 'Électricité + bois', `${name} : la signature n'est pas en électricité + bois par défaut`);
       const wk = await page.locator('#iso-wk').innerText();
       // #499: the words of the grid first, the W/°C in detail
-      const m = /^Logement (très bien|bien|moyennement|mal) isolé, à titre indicatif \(pertes ≈ ([\d\s  ]+) W\/°C, électricité \+ bois, hiver 2025–2026\)\. Électricité seule : ([\d\s  ]+) W\/°C\./.exec(wk);
+      const m = /^Logement (très bien|bien|moyennement|mal) isolé, à titre indicatif \(pertes ≈ ([\d\s  ]+)\sW\/°C, électricité \+ bois, hiver 2025–2026\)\. Électricité seule\s: ([\d\s  ]+)\sW\/°C\./.exec(wk);
       const num = (v) => Number(v.replace(/\s/g, ''));
       check(!!m && num(m[2]) > num(m[3]), `${name} : verdict d'isolation sans le bois, ou pas plus fort qu'électricité seule (« ${wk} »)`);
       const isoHint = await page.locator('#sig-isolation').innerText();
-      check(/Repères indicatifs, pas un diagnostic : en W\/°C, < 100 très bien · 100–170 bien · 170–280 moyen · > 280 mal isolé/.test(isoHint), `${name} : grille indicative absente (« ${isoHint.slice(0, 300)} »)`);
+      check(/Repères indicatifs, pas un diagnostic\s: en W\/°C, < 100 très bien · 100–170 bien · 170–280 moyen · > 280 mal isolé/.test(isoHint), `${name} : grille indicative absente (« ${isoHint.slice(0, 300)} »)`);
       const slope = async () => num(((await page.locator('#sig-table tbody tr').nth(1).locator('td').nth(2).innerText()).split('[')[0]).replace(',', '.'));
       const both = await slope();
       await page.locator('#sig-card [data-set="sigEnergy"][data-value="elec"]').click();
@@ -256,7 +269,7 @@ try {
       await page.evaluate(() => (location.hash = '#outils-expliquer-2026-10'));
       await shown(page, 'outils-expliquer-2026-10');
       const oct = await page.locator('#view .periodbar .scope').innerText();
-      check(/sans le 14 oct\. \(coupure de courant\) ni le 31 oct\. \(coupure Internet\) : jours retirés des deux mois/.test(oct), `${name} : octobre 2026 compte les jours de coupure (« ${oct} »)`);
+      check(/sans le 14 oct\. \(coupure de courant\) ni le 31 oct\. \(coupure Internet\)\s: jours retirés des deux mois/.test(oct), `${name} : octobre 2026 compte les jours de coupure (« ${oct} »)`);
       // #423: the stove's wood skips the same days, and the line says so when the wood card is there
       const woodShown = (await page.locator('#explain-wood').count()) > 0;
       check(woodShown && /des deux mois, bois du poêle compris$/.test(oct), `${name} : octobre 2026, le bois compté les jours de coupure (« ${oct} »)`);
@@ -279,7 +292,7 @@ try {
       const list = await page.locator('#view ul[aria-label^="Pièces chauffées"]').innerText();
       check(/Chambre enfant[\s\S]*hors ligne depuis le 5 nov\. 2026/.test(list), `${name} : Pièces ne dit pas que la Chambre enfant est hors ligne`);
       check(new RegExp(`Cuisine[\\s\\S]*${STOVE.source}`).test(list), `${name} : Pièces ne dit pas que la Cuisine est arrêtée (poêle)`);
-      check(!/Cuisine\s*\n?\s*0 (kWh|€)/.test(list), `${name} : la Cuisine affiche 0`);
+      check(!/Cuisine\s*\n?\s*0\s(kWh|€)/.test(list), `${name} : la Cuisine affiche 0`);
       await go(page, 'piece-r-ch2');
       const p = await page.locator('#view').innerText();
       check(BEDROOM.test(p) && /non comparé/.test(p), `${name} : page Chambre enfant sans « hors ligne » ni comparaison écartée`);
@@ -299,19 +312,19 @@ try {
       await page.click('#quality-sources [data-source=heating] > summary');
       await page.click('#quality-years > summary');
       const etat = await page.locator('#view').innerText();
-      check(/Cuisine : radiateur arrêté volontairement depuis le 14 oct\. 2025 \(chauffée par un poêle à bois\) : pas de données attendues/.test(etat), `${name} : État des données sans « arrêté volontairement : pas de données attendues »`);
+      check(/Cuisine\s: radiateur arrêté volontairement depuis le 14 oct\. 2025 \(chauffée par un poêle à bois\)\s: pas de données attendues/.test(etat), `${name} : État des données sans « arrêté volontairement : pas de données attendues »`);
       check(!/muette depuis le 14 oct\. 2025/.test(etat), `${name} : État des données compte la Cuisine comme muette`);
       // 2025 and 2026 (since the stove): never explained by the kitchen; 2024 has its own gap (two rooms)
       const years = (await page.locator('#quality-years .year-verdict').allInnerTexts()).slice(0, 2).join(' ');
       // #336: the kitchen is named once per year, as stopped on purpose (not a hole), never as a gap
-      const stoppedLine = /Cuisine : radiateur arrêté volontairement depuis le 14 oct\. 2025[^\n]*: pas de données attendues, ce n’est pas un trou\./g;
+      const stoppedLine = /Cuisine\s: radiateur arrêté volontairement depuis le 14 oct\. 2025[^\n]*: pas de données attendues, ce n’est pas un trou\./g;
       check((years.match(stoppedLine) ?? []).length === 2, `${name} : 2025 et 2026 sans « Cuisine : … ce n’est pas un trou » (« ${years.replace(/\s+/g, ' ').slice(0, 300)} »)`);
       check(/^2026/.test(years) && /2025/.test(years) && !/Cuisine/.test(years.replace(stoppedLine, '')), `${name} : 2025 ou 2026 expliquée par la Cuisine arrêtée (« ${years.replace(/\s+/g, ' ').slice(0, 300)} »)`);
       // État des appareils: the kitchen radiator is switched off on purpose, not « injoignable »
       await page.waitForSelector('#devices-card:not([hidden])', { state: 'attached', timeout: 15000 });
       await page.click('#devices-fold > summary');
       const dev = await page.locator('#devices-card').innerText();
-      check(/Radiateur arrêté volontairement : Cuisine, depuis le 14 octobre 2025 \(chauffée par un poêle à bois\)/.test(dev), `${name} : État des appareils sans « radiateur arrêté volontairement » (« ${dev.slice(0, 300)} »)`);
+      check(/Radiateur arrêté volontairement\s: Cuisine, depuis le 14 octobre 2025 \(chauffée par un poêle à bois\)/.test(dev), `${name} : État des appareils sans « radiateur arrêté volontairement » (« ${dev.slice(0, 300)} »)`);
       check(/Un module Intuis ne répond plus\s+Radiateur \(Chambre enfant\)/.test(dev) && !/adiateur \(Cuisine\) depuis/.test(dev), `${name} : État des appareils dit la Cuisine injoignable (« ${dev.slice(0, 300)} »)`);
       // #532: the detailed audit, opened from the file the workflow Diagnostic gives (encrypted)
       const auditCard = page.locator('#audit-card');
@@ -320,7 +333,7 @@ try {
       check(/workflow Diagnostic/.test(await auditCard.innerText()), `${name} : carte « Audit détaillé » sans le mode d'emploi`);
       // revue v2.2: the audit checks the values too (#547), and says so before a report is opened
       const intro = (await auditCard.innerText()).replace(/\s+/g, ' ');
-      check(/bonnes valeurs \(/.test(intro) && /bonnes valeurs : rapport à ouvrir/.test(intro), `${name} : l'audit détaillé ne dit pas qu'il vérifie les valeurs (« ${intro.slice(0, 200)} »)`);
+      check(/bonnes valeurs \(/.test(intro) && /bonnes valeurs\s: rapport à ouvrir/.test(intro), `${name} : l'audit détaillé ne dit pas qu'il vérifie les valeurs (« ${intro.slice(0, 200)} »)`);
       await page.setInputFiles('#audit-card #audit-file', { name: 'audit-donnees.enc.json', mimeType: 'application/json', buffer: AUDIT });
       await page.waitForSelector('#audit-card [data-audit="heure-inexistante"]', { timeout: 15000 });
       await page.click('#audit-card [data-audit="heure-inexistante"] > summary');
@@ -357,7 +370,7 @@ try {
         await page.waitForSelector('#devices-card:not([hidden])', { state: 'attached', timeout: 15000 });
         await page.click('#devices-fold > summary');
         const devGone = await page.locator('#devices-card').innerText();
-        check(/Radiateur arrêté volontairement : Chambre enfant/.test(devGone) && !/ne répond plus\s+Radiateur \(Chambre enfant\)/.test(devGone), `${name} : État des appareils dit encore la Chambre enfant injoignable (« ${devGone.slice(0, 300)} »)`);
+        check(/Radiateur arrêté volontairement\s: Chambre enfant/.test(devGone) && !/ne répond plus\s+Radiateur \(Chambre enfant\)/.test(devGone), `${name} : État des appareils dit encore la Chambre enfant injoignable (« ${devGone.slice(0, 300)} »)`);
         // the incidents from the declared day on are gone (an older one, 19 Oct., stays: before the date)
         const after = (await page.locator('#view').innerText()).split('\n').filter((l) => /Chambre enfant injoignable/.test(l) && /\bnov\./.test(l));
         check(!after.length, `${name} : incident « Chambre enfant injoignable » après le retrait (« ${after.join(' | ')} »)`);

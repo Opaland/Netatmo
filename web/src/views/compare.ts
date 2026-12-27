@@ -557,7 +557,7 @@ const noComparison = () =>
 function comparatorCard() {
   if (tenant().on) return tenantNote('Le comparateur d\'offres est masqué'); // S-12.6
   if (!ds!.offers.size || !ds!.tempo.rows.length) return '';
-  const { all, year, scope } = comparison();
+  const { all, shown: year, scope } = comparison();
   // #353: a simulated power without regulated tariffs on the period: the card stays, with its list
   // (it used to vanish with it, leaving no way back)
   // #946: nor without one: a contract above 15 kVA has no Base offer, and the page stayed empty
@@ -585,7 +585,7 @@ function comparatorCard() {
     ${simWarning()}
     <div class="chart" id="offers-chart" role="img" aria-label="Écart de coût de Base et de Tempo avec votre offre heures pleines / creuses, par année"></div>
     <div id="offers-table"></div>
-    <p class="hint muted">Recalcul jour par jour aux tarifs réglementés en vigueur (CRE, open data), abonnement compris, avec la puissance de votre contrat. Périmètre : ${
+    <p class="hint muted">Recalcul jour par jour aux tarifs réglementés en vigueur (CRE, open data), abonnement compris, ${state.simKva === null ? 'avec la puissance de votre contrat' : `à la puissance simulée (${state.simKva} kVA)`}. Périmètre : ${
       scope === 'logement'
         ? 'tout le logement (compteur Linky) ; les heures creuses des autres usages sont supposées réparties sur la journée (8 h sur 24)'
         : 'radiateurs et chauffe-eau seulement (ajoutez le Linky pour tout le logement)'

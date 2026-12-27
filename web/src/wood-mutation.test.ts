@@ -143,6 +143,11 @@ describe('#678 : le bois réparti sur les jours', () => {
     const all = weatherOf(days('2024-09-01', '2025-08-31'), () => 8);
     expect(woodIn(woodDaily(buy, all, '2025-08-31'), '2024-09-01', '2025-08-31').kwh).toBeCloseTo(HEAT, 6);
   });
+  it('#1005 : une météo qui commence le 10 septembre ne fait pas perdre de bois', () => {
+    const w: Weather = new Map();
+    for (let d = '2024-09-10'; d <= '2026-08-31'; d = addDays(d, 1)) w.set(d, [6, 10, 8]);
+    expect(woodIn(woodDaily(settings([oak('2024-09-20')]), w, '2026-08-31'), '2024-09-01', '2025-08-31').kwh).toBeCloseTo(HEAT, 6);
+  });
   it('#1005 : douze jours de météo ne prennent pas le bois de toute la saison', () => {
     const w = weatherOf(Array.from({ length: 12 }, (_, k) => addDays('2024-12-15', k)), () => 8);
     expect(woodIn(woodDaily(settings([oak('2024-09-20')]), w, '2024-12-26'), '2024-09-01', '2024-12-31').kwh).toBeCloseTo((HEAT * 12) / 212, 6);

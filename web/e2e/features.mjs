@@ -591,10 +591,10 @@ try {
       check((await page.inputValue('[data-market="weekHp"]')) === '0,2222', '#798 : le prix tapé est perdu quand on change la puissance');
       // #946: no Base offer above 15 kVA: said here and on the electric car, where the power simulated holds too
       await page.selectOption('[data-set=simKva]', '18');
-      check(/18 kVA : aucun tarif réglementé Base/.test(await page.locator('#offers-none').innerText()), '#946 : l’offre absente à 18 kVA n’est pas nommée');
+      check(/18\skVA\s: aucun tarif réglementé Base/.test(await page.locator('#offers-none').innerText()), '#946 : l’offre absente à 18 kVA n’est pas nommée');
       await go(page, 'outils-voiture');
       await page.waitForSelector('#ev-sim-kva', { timeout: 15000 });
-      check(/18 kVA : aucun tarif réglementé Base/.test(await page.locator('#ev-result').innerText()), '#946 : voiture électrique, la puissance simulée sans tarif n’est pas dite');
+      check(/18\skVA\s: aucun tarif réglementé Base/.test(await page.locator('#ev-result').innerText()), '#946 : voiture électrique, la puissance simulée sans tarif n’est pas dite');
       await go(page, 'outils-offres');
       await page.selectOption('[data-set=simKva]', { index: 0 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
@@ -610,10 +610,10 @@ try {
       const note = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('offre-marche')).map((k) => localStorage.getItem(k)));
       check(note.length === 1 && !/Fictive|0\.23/.test(note[0]), '#798 : l’offre n’est pas chiffrée sur l’appareil');
       // #1014: the price of a year typed as the one of a month is said, the offer still compared
-      check(!/celui d’une année/.test(await page.locator('#market-card').innerText()), '#1014 : un abonnement de 16 € par mois est mis en doute');
+      check(!/montant d’une année/.test(await page.locator('#market-card').innerText()), '#1014 : un abonnement de 16 € par mois est mis en doute');
       await page.click('#market-form summary');
       await type({ monthly: '198' });
-      await page.waitForFunction(() => /celui d’une année/.test(document.getElementById('market-card')?.innerText ?? '') && document.getElementById('market-result'), null, { timeout: 15000 }).catch(() => check(false, '#1014 : un abonnement de 198 € par mois n’est pas signalé'));
+      await page.waitForFunction(() => /montant d’une année/.test(document.getElementById('market-card')?.innerText ?? '') && document.getElementById('market-result'), null, { timeout: 15000 }).catch(() => check(false, '#1014 : un abonnement de 198 € par mois n’est pas signalé'));
       await page.click('#market-form summary');
       await page.click('#market-clear');
       await page.waitForFunction(() => !document.getElementById('market-result') && !Object.keys(localStorage).some((k) => k.includes('offre-marche')), null, { timeout: 15000 }).catch(() => check(false, '#798 : l’offre effacée reste'));

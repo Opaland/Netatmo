@@ -95,11 +95,14 @@ export function goalProgress(records: DayRecord[], room: string, weather: Weathe
 
 const pct0 = (v: number) => `${Math.round(v * 100)} %`;
 
-/** The sentence of the way to the goal: a challenge, never a reproach. `off`: since when the radiator is switched off on purpose. */
-export function goalSentence(p: GoalProgress, off = ''): string {
+/**
+ * The sentence of the way to the goal: a challenge, never a reproach. `off`: since when the radiator is
+ * switched off on purpose, or the one of a bedroom of the group (`part`).
+ */
+export function goalSentence(p: GoalProgress, off = '', part = false): string {
   const aim = signedPct(-p.goal);
   const got = signedPct(p.change);
-  if (off) return `${got} à climat égal, mais le radiateur est arrêté depuis le ${off} : l’objectif ne dit plus rien de vos réglages.`;
+  if (off) return `${got} à climat égal, mais le radiateur ${part ? 'd’une des chambres ' : ''}est arrêté depuis le ${off} : ${part ? 'une partie de l’écart vient de là, pas' : 'l’objectif ne dit plus rien'} de vos réglages.`;
   // reached as written: −9,6 % shows « −10 % », and is read as the −10 % aimed at
   if (Math.round(p.change) <= -p.goal) return `Objectif atteint : ${got} à climat égal, pour ${aim} visés. Bravo, gardez le cap !`;
   if (p.change < 0) return `${got} à climat égal : déjà ${pct0(p.share)} du chemin vers ${aim}. Continuez, chaque degré compte.`;

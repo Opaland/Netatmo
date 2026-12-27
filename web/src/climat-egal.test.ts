@@ -94,6 +94,13 @@ describe('onWeather, la règle du collecteur (#841)', () => {
     expect(climateMonthly(rec, w, '2025-12-03').get(2025)![11]).toBeCloseTo(30, 9);
   });
 
+  it('mois par mois : une archive commencée le 15 ne donne pas une économie au premier mois', () => {
+    const w: Weather = new Map();
+    for (let d = '2024-11-01'; d <= '2025-11-30'; d = addDays(d, 1)) w.set(d, [0, 10, 5]);
+    const got = climateMonthly([...room('2024-11-15', '2024-11-30'), ...room('2025-11-01', '2025-11-30')], w, '2025-11-30');
+    expect(got.get(2024)![10]).toBeCloseTo(got.get(2025)![10]!, 9);
+  });
+
   it('chaque écran qui divise par des degrés-jours passe par onWeather ou compare jour à jour', () => {
     const calls = sources().filter(([f, text]) => f !== 'aggregate.ts' && /perDjuChange\(/.test(text));
     // week.ts refuses a span with a missing day, goal.ts adds the days in pairs that have both

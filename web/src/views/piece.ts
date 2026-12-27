@@ -40,7 +40,7 @@ import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCo
 import { ABSENCE_MODES, type RoomState, type StateCell, bits, modeLabel } from '../windows';
 import { lazyCard } from '../lazy';
 import { lastReadingAfterStop, offlineText } from '../room-offline';
-import { offlineEstimate, offlineInfo, offlineLine, offlineRun } from './offline-rooms';
+import { offlineEstimate, offlineInfo, offlineLine, offlineRun, stoppedRooms } from './offline-rooms';
 import { MATCH_DAYS, type ModuleMatch, declinedPairs, linkRoom, pairKey, trackingModules } from '../module-match';
 import { roomPerM2Text } from '../isolation';
 import { stoveRooms, woodDays, woodSettings } from './wood-state';
@@ -426,9 +426,12 @@ function goalCard(id: string, mine: DayRecord[], last: string): string {
     return `<section class="card" id="piece-goal">${head}${choices}<p class="hint muted">${esc(why)}</p>${counted}</section>`;
   }
   const done = Math.min(1, p.share);
-  const since = offlineInfo().runs.find((r) => r.room === id && r.stopped && r.ongoing)?.stopped?.from;
+  // as declared, whether it still sends readings (at 0) or not; in a group, one bedroom among others
+  const stop = stoppedRooms().filter((s) => (s.room === id || ds!.roomMap?.get(s.room) === id) && s.from <= last);
+  const members = [...(ds!.roomMap ?? [])].filter(([, shown]) => shown === id).length || 1;
+  const since = stop.map((s) => s.from).sort()[0];
   return `<section class="card" id="piece-goal">${head}${choices}
-    <p id="goal-progress"><strong>${esc(goalSentence(p, since && since <= last ? dayShort(since, true) : ''))}</strong></p>
+    <p id="goal-progress"><strong>${esc(goalSentence(p, since ? dayShort(since, true) : '', stop.length < members))}</strong></p>
     ${gauge({ label: `${Math.round(done * 100)} % de l’objectif de ${signedPct(-goal)}`, value: done, max: 1, scale: ['0', signedPct(-goal)] })}
     ${countedNote(esc(`chauffage de la pièce par degré-jour, du ${dayShort(p.from, true)} au ${dayShort(p.to, true)}, face aux mêmes jours un an plus tôt (${plural(p.days, 'jour')} relevés les deux années, avec la température dehors${p.out ? ` ; sans ${plural(p.out, 'chambre')} trop peu relevée${p.out > 1 ? 's' : ''}` : ''})`))}
   </section>`;

@@ -280,7 +280,7 @@ export function woodDaily(s: WoodSettings, weather: Weather | null, last: string
     const so = [...weight.values()].reduce((a, b) => a + b, 0);
     // #1005: a season the weather only covers in part is spread as one still running, or all of its
     // wood would fall on the days known
-    const complete = to === `${w.season + 1}-08-31` && !(first > from);
+    const complete = to === `${w.season + 1}-08-31` && !(first > `${w.season}-10-01`); // nearly nothing burns in September
     // running: an average season's degree days, or, without a whole season to know them, the known days
     // of October to April over all of them (#1005: twelve days of data took all of the wood)
     const cold = [...weight].filter(([d, x]) => x > 0 && (Number(d.slice(5, 7)) >= 10 || Number(d.slice(5, 7)) <= 4)).length;

@@ -3,7 +3,9 @@
 // the period or a year earlier (#346) are left out of EVERY figure (spent, expected, gap, %,
 // year-over-year) and named — so that two screens never give two numbers for one question.
 import { type DayRecord, minusYears, pctChange, total } from '../aggregate';
-import type { Verdict } from '../analysis';
+import { type Verdict, tooFewDays } from '../analysis';
+import { plural } from '../glossary';
+import { daysBetween } from '../periods';
 import { ds } from '../app';
 import { type MoneyVerdict, heatVerdict } from '../home';
 import { costAvailable, costOf, fmtEur, fmtKwh } from '../ui';
@@ -69,6 +71,8 @@ export interface Scope {
   unmeasured: { names: string[]; phrase: string };
   /** #1001: « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or ''. */
   lost: string;
+  /** « 1 jour relevé sur 26 » when too little was read to compare (then no verdict), or ''. */
+  few: string;
 }
 
 /**
@@ -84,6 +88,9 @@ export function homeScope(all: DayRecord[], from: string, to: string, wood: Map<
   const elec = money(cmp.records, from, to);
   const h = heatVerdict(cmp.records, from, to, ds!.weather, elec.unit === '€' ? elec.value : null, wood, offlineInfo().lost);
   const w = h.wood;
+  const read = new Set(cmp.records.filter((r) => r.day >= from && r.day <= to).map((r) => r.day)).size;
+  const days = daysBetween(from, to);
+  const few = !h.v && read && offlineInfo().lost.size && tooFewDays(read, days) ? `${plural(read, 'jour relevé', 'jours relevés')} sur ${days}` : '';
   const spent = w ? { value: elec.value + (elec.unit === '€' ? w.eur : w.kwh), unit: elec.unit, kwh: elec.kwh + w.kwh } : elec;
-  return { records: h.records, left: cmp.left, spent, elec, wood: !!w, v: h.v, m: h.m, unmeasured: { names: both.names, phrase: both.phrase }, lost: h.v ? lostText(lostDaysIn(cmp.records, offlineInfo().lost, from, to).size) : '' };
+  return { records: h.records, left: cmp.left, spent, elec, wood: !!w, v: h.v, m: h.m, unmeasured: { names: both.names, phrase: both.phrase }, lost: h.v ? lostText(lostDaysIn(cmp.records, offlineInfo().lost, from, to).size) : '', few };
 }

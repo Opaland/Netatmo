@@ -1,4 +1,4 @@
-// D173: the wiring of the bill (views/bill-state.ts, views/day-splits.ts, ui.ts priceChange). The
+// D173: the wiring of the bill (views/bill-state.ts, views/day-splits.ts). The
 // pure rules have their own tests; here, that the screens give them the same split and the same prices.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type DayRecord, type Meta, addDays } from './aggregate';
@@ -19,7 +19,7 @@ vi.mock('./charts', () => ({ cssVar: () => '', escapeHtml: (s: string) => s, wat
 vi.mock('./tenant', () => ({ tenant: () => ({ on: h.tenant, leaseFrom: null, leaseTo: null }) }));
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 
-const { costOf, priceChange } = await import('./ui');
+const { costOf } = await import('./ui');
 const { billInputs, billNow, meterEnergy, meterPricing } = await import('./views/bill-state');
 const { billCard } = await import('./views/bill');
 const { homeSplits } = await import('./views/day-splits');
@@ -100,9 +100,8 @@ describe('who gets a whole bill', () => {
 
 describe('the part of the price in a change', () => {
   const at = (from: string, to: string) => (h.ds as { records: DayRecord[] }).records.filter((r) => r.day >= from && r.day <= to);
-  it('the same kWh at the prices of a year earlier, for the rooms and for the meter', () => {
+  it('the same kWh at the prices of a year earlier, for the meter', () => {
     const [f, t] = ['2026-11-01', '2026-11-10'];
-    expect(priceChange(at(f, t), f, t)).toBeCloseTo(-0.1 * 10 * 10, 9);
     expect(meterEnergy(f, t, new Set())! - meterEnergy(f, t, new Set(), true)!).toBeCloseTo(-0.1 * 16 * 10, 9);
     expect(meterEnergy(f, t, new Set([t]))).toBeCloseTo((meterEnergy(f, t, new Set())! * 9) / 10, 9);
   });
@@ -110,11 +109,10 @@ describe('the part of the price in a change', () => {
     h.ds = dataset({ prices: [{ ...PRICES[0], to: null }], peak: (d) => (d < '2026-01-01' ? 10 : 0) });
     const [f, t] = ['2026-11-01', '2026-11-10'];
     expect(costOf(at(f, t), f, t)! / 100).not.toBeCloseTo(costOf(at('2025-11-01', '2025-11-10'), '2025-11-01', '2025-11-10')! / 100, 3);
-    expect(priceChange(at(f, t), f, t)).toBeCloseTo(0, 9);
+    expect(meterEnergy(f, t, new Set())! - meterEnergy(f, t, new Set(), true)!).toBeCloseTo(0, 9);
   });
   it('a day without a known price a year earlier: not told', () => {
     h.ds = dataset({ prices: [PRICES[1]] });
-    expect(priceChange(at('2026-11-01', '2026-11-10'), '2026-11-01', '2026-11-10')).toBeNull();
     expect(meterEnergy('2026-11-01', '2026-11-10', new Set(), true)).toBeNull();
   });
 });

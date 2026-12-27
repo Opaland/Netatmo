@@ -6,7 +6,7 @@ import { pctChange } from '../aggregate';
 import { activeRooms, ds } from '../app';
 import { alert, howDetails, list, countedText } from '../components';
 import { type Explanation, STEP_LABEL, type Step, explainMonth, explainWood, explainSentence, explainableMonths, kwhSigned, skippedDays, stepNote } from '../explain';
-import { dayShort, monthLong, monthShort, rangeLabel, signedPct } from '../glossary';
+import { dayShort, monthLong, monthShort, ofMonth, rangeLabel, signedPct } from '../glossary';
 import { offlineText } from '../room-offline';
 import { routeKey } from '../router';
 import { html } from '../trusted';
@@ -16,6 +16,7 @@ import { offlineInfo, stoppedShown } from './offline-rooms';
 import { stoveName, woodDays, woodSettings } from './wood-state';
 import { woodSpread } from '../wood';
 import { cutDays } from './quality';
+import { meterEnergy } from './bill-state';
 import { GEAR, icon } from '../icons';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -53,19 +54,21 @@ export function renderExplain(view: HTMLElement, asked?: string) {
     .map((m) => `<option value="${m}"${m === month ? ' selected' : ''}>${esc(cap(monthLong(m)))}</option>`)
     .join('')}</select></label>`;
   if (!e) {
-    view.innerHTML = html(`<div class="periodbar">${select}</div><section class="card"><p class="hint">Pas de données le même mois de l’an dernier.</p></section>`);
+    view.innerHTML = html(`<div class="periodbar">${select}</div><section class="card"><p class="hint">Pas assez de jours relevés à la fois ce mois-là et un an plus tôt pour comparer.</p></section>`);
     return;
   }
   const price = costAvailable() ? avgPrice(d.records) : null;
-  // #999: the price of the kWh, on the days and the kWh counted (the meter's: at the mix of the rooms')
+  // #999: the price of the kWh, on the days and the kWh counted
   const skip = skippedDays(e);
-  const change = useTrve() ? priceChange(d.records.filter((r) => !skip.has(r.day)), e.from, e.to, d.tariffs, priceAt, offCol()) : null;
-  const priced = d.records.reduce((s, r) => s + (r.day >= e.from && r.day <= e.to && !skip.has(r.day) ? r.kwh : 0), 0);
-  const priceSaid = priceSentence(change, priced > 0 ? e.now / priced : 1);
+  // the whole home: as the bill prices the meter (views/bill-state.ts), one amount for one question
+  const [eurNow, eurThen] = e.basis === 'linky' && useTrve() ? [meterEnergy(e.from, e.to, skip), meterEnergy(e.from, e.to, skip, true)] : [null, null];
+  const meter = e.basis === 'linky';
+  const change = meter ? (eurNow !== null && eurThen ? { eur: eurNow - eurThen, pct: (100 * (eurNow - eurThen)) / eurThen } : null) : useTrve() ? priceChange(d.records.filter((r) => !skip.has(r.day)), e.from, e.to, d.tariffs, priceAt, offCol()) : null;
+  const priceSaid = priceSentence(change);
   // #423: the wood on the same days as the electricity (the cuts left out of both)
   const w = woodSettings().purchases.length ? explainWood(woodDays(), e) : null;
   const wood = w && (w.now.kwh >= 1 || w.ref.kwh >= 1) ? w : null;
-  const counted = countedText(`${e.basis === 'linky' ? 'tout le logement (compteur Linky)' : 'radiateurs et chauffe-eau (sans compteur Linky)'}, ${rangeLabel(e.from, e.to)}, comparé aux mêmes jours de ${monthLong(e.refFrom)}${cutScope(e, !!wood)}`);
+  const counted = countedText(`${e.basis === 'linky' ? 'tout le logement (compteur Linky)' : 'radiateurs et chauffe-eau (sans compteur Linky)'}, ${rangeLabel(e.from, e.to)}, comparé aux mêmes jours ${ofMonth(e.refFrom.slice(0, 7))}${cutScope(e, !!wood)}`);
   const up = e.delta >= 0;
   const head = Math.abs(e.pct) < 3 ? 'Comme l’an dernier' : `${kwhSigned(e.delta)} vs ${monthShort(e.refFrom)}`;
   view.innerHTML = html(`<div class="periodbar">${select}<p class="scope" aria-live="polite">${esc(counted)}</p></div>

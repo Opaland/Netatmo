@@ -81,6 +81,14 @@ describe('objectif de pièce à climat égal (#152)', () => {
     expect(goalSentence(p)).not.toMatch(/trop|mauvais|échec/);
   });
 
+  it('radiateur arrêté, ou une chambre du groupe : pas de félicitations', () => {
+    const { records, weather } = seasons(5, 8, 0.3, 0.5);
+    const p = goalProgress(records, 'r-ch', weather, LAST, 10)!;
+    expect(goalSentence(p, '1 oct.')).toMatch(/le radiateur est arrêté depuis le 1 oct\. : l’objectif ne dit plus rien/);
+    expect(goalSentence(p, '1 oct.', true)).toMatch(/le radiateur d’une des chambres est arrêté depuis le 1 oct\./);
+    for (const part of [false, true]) expect(goalSentence(p, '1 oct.', part)).not.toMatch(/atteint/);
+  });
+
   it('arrondi : −9,6 % s’affiche −10 %, et se lit comme l’objectif de −10 % atteint', () => {
     const { records, weather } = seasons(5, 8, 0.452, 0.5);
     const p = goalProgress(records, 'r-ch', weather, LAST, 10)!;

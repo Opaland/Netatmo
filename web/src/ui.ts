@@ -246,20 +246,6 @@ function computeCost(records: DayRecord[], from: string, to: string, withSub: bo
   const sub = withSub ? subscriptionCost(from, to, manualPrices()) : 0;
   return energyCost(recs, ds!.tariffs, manualPrices()) + sub;
 }
-/**
- * What the price of the kWh alone changed in the cost of these records, in euros: the same kWh, at
- * the same hours, at the prices of the same days a year earlier. An average price would not do: more
- * heating in off-peak hours lowers it although no price moved. Null when a day has no known price.
- */
-export function priceChange(records: DayRecord[], from: string, to: string): number | null {
-  if (!costAvailable()) return null;
-  if (!useTrve()) return 0; // one price typed by hand, for every day
-  const recs = records.filter((r) => r.day >= from && r.day <= to);
-  if (recs.some((r) => !priceAt(r.day) || !priceAt(minusYears(r.day)))) return null;
-  const off = offCol();
-  const at = (price: PriceAt) => energyCostTrve(recs, ds!.tariffs, price, 0, off, offPeakShares(ds!.tariffs, off)).energy;
-  return at(priceAt) - at((d) => priceAt(minusYears(d)));
-}
 export const eurOf = (records: DayRecord[], from: string, to: string) => {
   const c = costOf(records, from, to);
   return c === null ? '' : fmtEur(c);

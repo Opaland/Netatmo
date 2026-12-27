@@ -1,6 +1,8 @@
 // Pure analysis helpers: cost, degree days, energy signature, projection, verdict, profiles.
 
 import { type DayRecord, MIN_DJU_SPAN, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, kwhPerDju, minusYears, monthlyByYear, onWeather, pctChange, rawRecords, seasonOf } from './aggregate';
+import { daysBetween } from './periods';
+import { WOOD_ROOM } from './wood';
 
 // ------------------------------------------------------------------ cost
 export interface Prices {
@@ -130,6 +132,12 @@ export function atColdOf(records: DayRecord[], weather: Weather, newer: readonly
 }
 
 /**
+ * Too few days read to conclude: under a week, and under half of the period (the 3rd of the month with
+ * one day lost still says something; one day read out of thirty does not).
+ */
+export const tooFewDays = (read: number, total: number): boolean => read < total && read < 7 && read * 2 < total;
+
+/**
  * Each month at the climate of an average month: heating × (DJU of an average month / DJU of that
  * month), from its days with a temperature (onWeather), plus the rest unchanged. The month of
  * `last`, still running, is compared with the same share of an average month, over its degree
@@ -146,6 +154,9 @@ export function climateMonthly(records: DayRecord[], weather: Weather, last: str
   const read = new Set(heating.map((r) => r.day));
   const radiators = new Set(rawRecords(heating).map((r) => r.room));
   const unread = new Set([...lost].filter(([room]) => radiators.has(room)).flatMap(([, days]) => [...days].filter((d) => !read.has(d))));
+  // an archive begun in the middle of a month has no first half of it: its cold is no saving either
+  const start = [...read].sort()[0];
+  if (start) for (let d = `${start.slice(0, 7)}-01`; d < start; d = addDays(d, 1)) unread.add(d);
   const cold = monthlyDju(new Map([...weather].filter(([d]) => !unread.has(d) && d <= last))).byYear;
   const out = new Map<number, (number | null)[]>();
   for (const y of new Set([...heat.keys(), ...other.keys()])) {
@@ -340,6 +351,10 @@ export function verdict(
 ): Verdict | null {
   const sum = (f: string, t: string) => records.reduce((s, r) => s + (r.day >= f && r.day <= t ? r.kwh : 0), 0);
   const actual = sum(from, to);
+  if (lost.size) {
+    const read = new Set(records.filter((r) => r.room !== WOOD_ROOM && r.day >= from && r.day <= to).map((r) => r.day)).size;
+    if (tooFewDays(read, daysBetween(from, to))) return null;
+  }
   const refs = referenceWindows(from, to, firstDay)
     .map((w, i) => ({ ...w, k: i + 1 }))
     .filter(({ f, t }) => sum(f, t) > 0);

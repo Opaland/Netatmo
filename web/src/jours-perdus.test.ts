@@ -195,3 +195,41 @@ describe('relecture : les chiffres tirés du verdict', () => {
     expect([e.now, e.ref]).toEqual([240, 240]);
   });
 });
+
+describe('trop peu de jours relevés : rien n’est conclu', () => {
+  const to = '2026-02-26';
+  const all = records(between('2026-02-02', '2026-02-26')).filter((r) => r.day <= to); // one day read out of 26
+  const lost = lostRoomDays(all, to);
+  const input = { records: all, weather, lastDay: to, cost: null, roomName: (id: string) => id, lost };
+  it('un jour sur 26 : pas de verdict, et la question le dit', () => {
+    expect(lost.size).toBeGreaterThan(0);
+    expect(verdict(all, '2026-02-01', to, weather, '2024-01-01', lost)).toBeNull();
+    expect(answer('normal', '2026-02', input).lines[0]).toMatch(/trop peu de jours relevés en février 2026 \(1 sur 26\)/);
+    expect(answer('room', '2026-02', input).lines[0]).toMatch(/trop peu de jours relevés à la fois/);
+  });
+  it('« Expliquer un mois » non plus', () => {
+    const base = { month: '2026-02', last: to, weather, linky: new Map(), temps: new Map(), runs: [], estimate: { days: new Map(), baseline: null }, rooms: [{ id: 'salon', name: 'Salon', category: 'heating' }] };
+    expect(explainMonth({ ...base, records: all })).toBeNull();
+    expect(explainMonth({ ...base, records: records().filter((r) => r.day <= to) })).not.toBeNull();
+  });
+  it('au tout début d’une période, un jour perdu n’efface pas le verdict', () => {
+    const rs = records((_, d) => d === '2026-02-02').filter((r) => r.day <= '2026-02-03');
+    expect(verdict(rs, '2026-02-01', '2026-02-03', weather, '2024-01-01', lostRoomDays(rs, '2026-02-03'))).not.toBeNull();
+  });
+});
+
+describe('« Pourquoi ce mois » : la cause dite est la bonne', () => {
+  const input = (rs: DayRecord[], more = {}) => ({ records: rs, weather, lastDay: LAST, cost: null, roomName: (id: string) => id, ...more });
+  it('un radiateur arrêté volontairement n’est pas un usage', () => {
+    const rs = records().map((r) => (r.room === 'chambre' && r.day >= '2025-10-01' ? { ...r, kwh: 0 } : r));
+    const said = answer('why', '2026-02', input(rs, { stopped: new Set(['chambre']), stoppedSince: new Map([['chambre', '2025-10-01']]) })).lines.join(' ');
+    expect(said).toMatch(/surtout d’un radiateur arrêté volontairement : chambre \(−280.kWh\)/);
+    expect(said).not.toMatch(/surtout des usages/);
+    expect(answer('why', '2026-02', input(rs)).lines.join(' ')).toMatch(/surtout des usages/); // not declared
+  });
+  it('sans écart, aucune cause', () => {
+    const said = answer('why', '2026-02', input(records())).lines.join(' ');
+    expect(said).toMatch(/à peu près autant que l’an dernier/);
+    expect(said).not.toMatch(/vient surtout/);
+  });
+});

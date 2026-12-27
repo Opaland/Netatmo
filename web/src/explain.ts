@@ -11,7 +11,8 @@
 // With the Linky meter the total is the whole home; without it, radiators and water heater only.
 // Pure functions, no DOM (explain.test.ts).
 import { type DayRecord, addDays, minusYears, pctChange } from './aggregate';
-import { type Weather, dju } from './analysis';
+import { type Weather, dju, tooFewDays } from './analysis';
+import { daysBetween } from './periods';
 import { ADEME_PER_DEGREE } from './checks';
 import { MONTHS_LONG, monthLong, signedPct } from './glossary';
 import type { CutKind } from './incidents';
@@ -169,6 +170,9 @@ export function explainMonth(i: ExplainInput): Explanation | null {
     if (kind) cuts.push({ day: d, ref, kind, on: i.cuts?.has(d) ? 'now' : 'ref' });
     else if (unread.has(d) || unread.has(ref)) cuts.push({ day: d, ref, kind: 'lost', on: unread.has(d) ? 'now' : 'ref' });
   }
+  // #998: a few days left say nothing of a month
+  const total = daysBetween(from, to);
+  if (cuts.some((c) => c.kind === 'lost') && tooFewDays(total - cuts.length, total)) return null;
   const skip = skippedDays({ cuts });
   const sum = (room: string, f: string, t: string) => i.records.reduce((s, r) => s + (r.room === room && r.day >= f && r.day <= t && !skip.has(r.day) ? r.kwh : 0), 0);
   const estimatedIn = (est: OfflineEstimate, room: string, f: string, t: string): number | null => {

@@ -37,10 +37,12 @@ function computeComparison() {
   const lastYear = splits.filter((s) => s.day >= from && s.day <= last);
   // at the power of the contract, never the one simulated in Offres: a gain announced is one to have
   const year = priced(lastYear, contractKva);
+  // the same months at the power picked in Offres: what its card says and draws
+  const shown = state.simKva === null ? year : priced(lastYear);
   // #798: for an offer typed by hand, priced on the very same days. At the power of the contract, never
   // the one simulated: the subscription typed is the contract's
   const market = () => ({ year: priced(lastYear, contractKva), days: comparableDays(lastYear, (s) => priced(s, contractKva)) });
-  return { perYear, all, year, market, scope: linky ? 'logement' : 'chauffage' };
+  return { perYear, all, shown, year, market, scope: linky ? 'logement' : 'chauffage' };
 }
 
 /** #314: one-line summary of the comparator for its row in Outils, on the twelve months of its card (#1002). */
