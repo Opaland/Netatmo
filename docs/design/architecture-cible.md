@@ -38,7 +38,11 @@ Onglets (bas sur mobile, haut ≥ 760 px)
 │           · « Pourquoi il a fait froid » · fenêtres, boost, délestage · CO₂ / humidité (module lié)
 │           · sonde radiateur ↔ station · surface et kWh/m² · [Comment c'est calculé]
 │     └── Chauffe-eau (sous-page) : heures creuses, mode du contacteur, conso
-│     └── Air et confort du logement (sous-page) : CO₂ des nuits, humidité, capteurs HA
+│     └── Air et confort du logement (sous-page ; #498, D29 : une synthèse, le reste en sous-pages)
+│           En bref : un verdict par sujet (humidité, CO₂ de la nuit, froid), le plus pressant d'abord
+│           Pour aller plus loin → CO₂ de la nuit · Humidité de la cave · Heures sous le seuil
+│           · Fenêtres ouvertes et radiateurs · Niveau inférieur · Radiateur et station
+│           · Capteurs Home Assistant · Pression et bruit
 ├── 3. Historique                     (#386, v1.7 : deux questions sur l'onglet, le reste en sous-pages)
 │     Hiver contre hiver : [Hiver / hiver précédent] [Cette année / l'an dernier] [Toutes les années]
 │     interrupteur « À climat égal » · Consommation en détail (période, usage, pas, par pièce)

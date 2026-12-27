@@ -736,9 +736,9 @@ function airCard(id: string, name: string, r: HomeRange): string {
   const k = stationKey(id);
   const head = '<div class="card-head"><h2>Air</h2></div>';
   if (!k)
-    return `<section class="card" id="piece-air">${head}<p class="hint muted">Aucun module de la station n’est lié à cette pièce : liez-en un dans <a href="#confort">Air et confort</a> pour le CO₂ des nuits et l’humidité.</p></section>`;
+    return `<section class="card" id="piece-air">${head}<p class="hint muted">Aucun module de la station n’est lié à cette pièce : liez-en un dans <a href="#confort-sondes">Air et confort → Radiateur et station</a> pour le CO₂ des nuits et l’humidité.</p></section>`;
   const mod = st.modules[k]?.name ?? '';
-  const foot = `<p class="hint muted">Module « ${esc(mod)} » de la station · <a href="#confort">changer le module lié</a></p>`;
+  const foot = `<p class="hint muted">Module « ${esc(mod)} » de la station · <a href="#confort-sondes">changer le module lié</a></p>`;
   if (isBedroom(name) && !airShown)
     return `<section class="card" id="piece-air">${head}<p class="hint muted">Le CO₂ et l’humidité des chambres sont masqués par défaut, par respect pour leurs occupants. Ils restent affichés jusqu’au prochain verrouillage.</p>
       <button type="button" class="btn secondary" data-piece="show-air">Afficher l’air de cette pièce</button>${foot}</section>`;

@@ -30,7 +30,7 @@ import { agreePlurals } from './glossary';
 import { parseFlags } from './onboarding';
 import { STOP_REASONS, parseStopped } from './room-offline';
 import { BURNT_SEASONS, MAX_BURNT_STERES, MAX_PURCHASES, SPECIES, parseWood, woodSeasons } from './wood';
-import { HISTORY_PAGES, METER_PAGES, SETTINGS, TOOLS, parseRoute, routeKey } from './router';
+import { COMFORT_PAGES, HISTORY_PAGES, METER_PAGES, SETTINGS, TOOLS, parseRoute, routeKey } from './router';
 import { LOWER_KINDS, MAX_LOWER_MARKERS, MAX_LOWER_ROOMS, validLower } from './lower';
 import { MAX_GOAL, goalOf, validGoals } from './goal';
 import { ROOM_ID } from './room-id';
@@ -680,11 +680,11 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
 });
 
 describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
-  const ROUTE_WORDS = ['', '#', '#/', 'accueil', 'pieces', 'historique', 'compteur', 'usages', 'outils', 'parametres', 'piece-', 'outils-', 'parametres-', 'compteur-', 'usages-', 'absences', 'volets', 'bienvenue', 'bienvenue-', 'expliquer-', '2026-01', '2026-13', 'constructor', '__proto__', 'toString', 'hasOwnProperty', '%', '%20', '%E2%82%AC', '\ud83d', '😀', ...Object.keys(TOOLS), ...Object.keys(SETTINGS), ...Object.keys(METER_PAGES), 'historique-', ...Object.keys(HISTORY_PAGES), 'jours-', 'journee', 'journee-', '2026-12-02', '2026-02-31', '2024-02-29', '2026-02-29', '-', '1', '5'];
+  const ROUTE_WORDS = ['', '#', '#/', 'accueil', 'pieces', 'historique', 'compteur', 'usages', 'outils', 'parametres', 'piece-', 'outils-', 'parametres-', 'compteur-', 'usages-', 'absences', 'volets', 'bienvenue', 'bienvenue-', 'expliquer-', '2026-01', '2026-13', 'constructor', '__proto__', 'toString', 'hasOwnProperty', '%', '%20', '%E2%82%AC', '\ud83d', '😀', ...Object.keys(TOOLS), ...Object.keys(SETTINGS), ...Object.keys(METER_PAGES), 'historique-', ...Object.keys(HISTORY_PAGES), 'confort', 'confort-', ...Object.keys(COMFORT_PAGES), 'jours-', 'journee', 'journee-', '2026-12-02', '2026-02-31', '2024-02-29', '2026-02-29', '-', '1', '5'];
 
   it('routes : null, ou une route connue que routeKey redonne à l\'identique', () => {
     fuzz('parseRoute', (r, n) => {
-      const fixed = ['journee-2026-02-31', 'piece-\ud83d', 'piece-a%ED%A0%BD', 'parametres-constructor', 'outils-toString', 'compteur-__proto__', 'piece-%'];
+      const fixed = ['journee-2026-02-31', 'piece-\ud83d', 'piece-a%ED%A0%BD', 'parametres-constructor', 'outils-toString', 'compteur-__proto__', 'piece-%', 'confort-constructor', 'confort-__proto__', 'confort-sondes'];
       const hash = n < fixed.length ? fixed[n] : r() < 0.15 ? randomString(r) : Array.from({ length: 1 + Math.floor(r() * 4) }, () => pick(r, ROUTE_WORDS)).join('');
       const route = parseRoute(hash);
       if (route === null) return;
@@ -692,6 +692,7 @@ describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
       if (route.page === 'parametres' && route.section !== null) assert(Object.hasOwn(SETTINGS, route.section), `section ${route.section}`);
       if (route.page === 'usages-detail') assert(Object.hasOwn(METER_PAGES, route.sub), `page ${route.sub}`);
       if (route.page === 'historique-detail') assert(Object.hasOwn(HISTORY_PAGES, route.sub), `page ${route.sub}`);
+      if (route.page === 'confort-detail') assert(Object.hasOwn(COMFORT_PAGES, route.sub), `page ${route.sub}`); // #498
       if (route.page === 'historique-detail' && route.day !== undefined) assert(route.sub === 'jours' && new Date(`${route.day}T00:00:00Z`).toISOString().slice(0, 10) === route.day, `jour ${route.day}`);
       if (route.page === 'journee' && route.day !== undefined) assert(new Date(`${route.day}T00:00:00Z`).toISOString().slice(0, 10) === route.day, `journée ${route.day}`); // #771
       const key = routeKey(route); // must not throw (half a UTF-16 pair: encodeURIComponent throws)

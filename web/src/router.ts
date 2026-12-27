@@ -79,6 +79,29 @@ export const HISTORY_PAGES = {
 } as const;
 export type HistoryPage = keyof typeof HISTORY_PAGES;
 
+/**
+ * #498 (D29, decided by delegation of the owner on 27/12/2026): the sub-pages of « Air et confort »
+ * (« #confort-co2 »), in the order of its list « Pour aller plus loin ». The page itself keeps the
+ * summary: what the air and the comfort of the home say now, and what calls for an action.
+ */
+export const COMFORT_PAGES = {
+  co2: 'CO₂ de la nuit',
+  humidite: 'Humidité de la cave',
+  froid: 'Heures sous le seuil',
+  fenetres: 'Fenêtres ouvertes et radiateurs',
+  'niveau-inferieur': 'Niveau inférieur',
+  sondes: 'Radiateur et station',
+  capteurs: 'Capteurs Home Assistant',
+  pression: 'Pression et bruit',
+} as const;
+export type ComfortPage = keyof typeof COMFORT_PAGES;
+
+/** The address (state.view) is « Air et confort » or one of its sub-pages. */
+export function onComfort(address: string): boolean {
+  if (address === 'confort') return true;
+  return address.startsWith('confort-') && Object.hasOwn(COMFORT_PAGES, address.slice('confort-'.length));
+}
+
 export type Route =
   | { page: Tab }
   | { page: 'piece'; room: string }
@@ -86,6 +109,7 @@ export type Route =
   | { page: 'outil'; tool: Tool; month?: string }
   | { page: 'usages-detail'; sub: MeterPage }
   | { page: 'historique-detail'; sub: HistoryPage; day?: string }
+  | { page: 'confort-detail'; sub: ComfortPage }
   | { page: 'journee'; day?: string }
   | { page: 'parametres'; section: SettingsPage | null }
   | { page: 'bienvenue'; step: OnboardingStep };
@@ -138,6 +162,8 @@ export function parseRoute(hash: string): Route | null {
   if (h === 'journee') return { page: 'journee' };
   m = /^historique-(.+)$/.exec(h);
   if (m) return Object.hasOwn(HISTORY_PAGES, m[1]) ? { page: 'historique-detail', sub: m[1] as HistoryPage } : null;
+  m = /^confort-(.+)$/.exec(h); // #498
+  if (m) return Object.hasOwn(COMFORT_PAGES, m[1]) ? { page: 'confort-detail', sub: m[1] as ComfortPage } : null;
   m = /^outils-expliquer-(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(h); // #337: « expliquer » a month
   if (m) return { page: 'outil', tool: 'expliquer', month: m[1] };
   m = /^outils-(.+)$/.exec(h);
@@ -166,6 +192,8 @@ export function routeKey(r: Route): string {
       return `usages-${r.sub}`;
     case 'historique-detail':
       return `historique-${r.sub}${r.sub === 'jours' && r.day ? `-${r.day}` : ''}`;
+    case 'confort-detail':
+      return `confort-${r.sub}`;
     case 'parametres':
       return r.section ? `parametres-${r.section}` : 'parametres';
     case 'journee':
@@ -182,6 +210,7 @@ export function tabOf(r: Route): Tab | null {
   switch (r.page) {
     case 'piece':
     case 'confort':
+    case 'confort-detail':
     case 'chauffe-eau':
       return 'pieces';
     case 'usages-detail':
@@ -209,6 +238,8 @@ export function parentOf(r: Route): string | null {
     case 'confort':
     case 'chauffe-eau':
       return 'pieces';
+    case 'confort-detail':
+      return 'confort'; // #498: back to the summary
     case 'usages-detail':
       return 'usages';
     case 'journee':
@@ -251,6 +282,8 @@ export function titleOf(r: Route, roomName: (id: string) => string = (id) => id)
       return METER_PAGES[r.sub];
     case 'historique-detail':
       return HISTORY_PAGES[r.sub];
+    case 'confort-detail':
+      return COMFORT_PAGES[r.sub];
     case 'journee':
       return DAY_PAGE_TITLE;
     case 'parametres':

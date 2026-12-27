@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HISTORY_PAGES, METER_PAGES, SETTINGS, TABS, TOOLS, allowed, movedAddress, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
+import { COMFORT_PAGES, HISTORY_PAGES, METER_PAGES, SETTINGS, TABS, TOOLS, allowed, movedAddress, onComfort, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
 import { fmt1 } from './glossary';
 import { dispatch, type Handlers } from './events';
 
@@ -52,6 +52,7 @@ describe('router (#308)', () => {
       ...Object.keys(TOOLS).map((t) => `outils-${t}`),
       ...Object.keys(METER_PAGES).map((m) => `usages-${m}`),
       ...Object.keys(HISTORY_PAGES).map((m) => `historique-${m}`),
+      ...Object.keys(COMFORT_PAGES).map((m) => `confort-${m}`),
     ];
     for (const k of keys) {
       const r = parseRoute(`#${k}`);
@@ -107,6 +108,25 @@ describe('router (#308)', () => {
     expect(tabOf({ page: 'historique-detail', sub: 'froid' })).toBe('historique');
     expect(parentOf({ page: 'historique-detail', sub: 'froid' })).toBe('historique');
     expect(titleOf({ page: 'historique-detail', sub: 'froid' })).toBe('Le logement face au froid');
+  });
+
+  it('#498 (D29): Air et confort keeps its address and has its sub-pages, under Pièces', () => {
+    expect(parseRoute('#confort')).toEqual({ page: 'confort' });
+    expect(Object.keys(COMFORT_PAGES)).toEqual(['co2', 'humidite', 'froid', 'fenetres', 'niveau-inferieur', 'sondes', 'capteurs', 'pression']);
+    const r = parseRoute('#confort-sondes');
+    expect(r).toEqual({ page: 'confort-detail', sub: 'sondes' });
+    expect(routeKey(r!)).toBe('confort-sondes');
+    expect(tabOf(r!)).toBe('pieces');
+    expect(parentOf(r!)).toBe('confort'); // back to the summary, which goes back to Pièces
+    expect(parentOf({ page: 'confort' })).toBe('pieces');
+    expect(titleOf(r!)).toBe('Radiateur et station');
+    expect(titleOf({ page: 'confort-detail', sub: 'niveau-inferieur' })).toBe('Niveau inférieur');
+    expect(allowed(r!, true)).toEqual(r); // not a meter page: shown in tenant mode too
+    // own keys only, and no longer address under the name
+    for (const k of ['#confort-', '#confort-inconnu', '#confort-constructor', '#confort-__proto__', '#confort-sondes-x', '#conforts', '#confort-co2-2026-12-01']) expect(parseRoute(k), k).toBeNull();
+    // the address of a page of Air et confort (the views redraw themselves only while one is shown)
+    for (const k of ['confort', 'confort-co2', 'confort-niveau-inferieur']) expect(onComfort(k), k).toBe(true);
+    for (const k of ['conforts', 'pieces', 'chauffe-eau', '', 'confort-inconnu', 'confort-constructor']) expect(onComfort(k), k).toBe(false);
   });
 
   it('titles of the sub-pages', () => {

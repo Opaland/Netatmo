@@ -649,21 +649,46 @@ try {
         errors.push(`${name}: vue foyer / volets / cadre juridique (${err})`);
       }
     }
-    // S-11 / S-3.8: Air et confort (lazy chunk), bedroom detail on a deliberate gesture, other threshold
+    // S-11 / S-3.8: Air et confort (lazy chunk). #498 (D29): the page is a summary (the verdicts) and a
+    // list of sub-pages; bedroom detail on a deliberate gesture, other threshold.
     await go(page, 'pieces');
     await page.click('#view a[href="#confort"]');
+    await page.waitForSelector('#comfort-summary .verdict', { timeout: 15000 });
+    await ready(page);
+    {
+      const summary = await page.locator('#comfort-summary').innerText();
+      for (const want of ['Humidité · Cave', 'CO₂ de la nuit · Salon', 'Froid · hiver']) if (!summary.includes(want)) errors.push(`${name}/confort: synthèse sans « ${want} »`);
+      if (/Chambre enfants/.test(summary)) errors.push(`${name}/confort: la synthèse montre le CO₂ d'une chambre sans le geste`);
+      if (!/masqué par défaut/.test(summary)) errors.push(`${name}/confort: la synthèse ne dit pas qu'une chambre est masquée`);
+      const links = await page.$$eval('#comfort-more a.row', (as) => as.map((a) => a.getAttribute('href')));
+      const wanted = ['co2', 'humidite', 'froid', 'fenetres', 'niveau-inferieur', 'sondes', 'capteurs', 'pression'].map((k) => `#confort-${k}`);
+      if (links.join() !== wanted.join()) errors.push(`${name}/confort: « Pour aller plus loin » liste ${links.join(', ')}`);
+      // nothing of the former single page is drawn on the summary
+      if (await page.locator('#view canvas, #view table').count()) errors.push(`${name}/confort: un graphique ou un tableau reste sur la synthèse`);
+    }
+    await page.click('#comfort-more a[href="#confort-froid"]');
     await page.waitForSelector('#cold-chart canvas', { timeout: 15000 });
-    await page.click('[data-comfort=show-bedrooms]');
-    await page.waitForSelector('#co2-0 canvas');
     await page.selectOption('select[data-comfort=threshold]', '18');
     await page.waitForFunction(() => !document.querySelector('#view td.num')?.closest('table')?.textContent?.includes('…'), null, { timeout: 15000 });
     await ready(page);
-    for (const id of ['co2-0', 'cellar-0', 'cold-chart', 'probe-0']) {
-      if (!(await page.locator(`#${id} canvas`).count())) errors.push(`${name}/confort: graphique ${id} absent`);
-    }
+    if (!(await page.locator('#cold-chart canvas').count())) errors.push(`${name}/confort: graphique cold-chart absent`);
     if (!(await page.getByText(/Heures sous 18,0\s°C/).count())) errors.push(`${name}/confort: seuil 18 °C non appliqué`);
+    await go(page, 'confort-co2');
+    await page.click('[data-comfort=show-bedrooms]');
+    await page.waitForSelector('#co2-0 canvas');
+    await ready(page);
+    if ((await page.locator('#view [id^="co2-"] canvas').count()) < 2) errors.push(`${name}/confort: le geste n'affiche pas le CO₂ des chambres`);
+    for (const [route, id] of [['confort-humidite', 'cellar-0'], ['confort-sondes', 'probe-0']]) {
+      await go(page, route);
+      await page.waitForSelector(`#${id} canvas`, { timeout: 15000 }).catch(() => errors.push(`${name}/confort: graphique ${id} absent`));
+    }
+    // the gesture holds on the summary too, until the next lock
+    await go(page, 'confort');
+    await page.waitForSelector('#comfort-summary .verdict', { timeout: 15000 });
+    if (!/CO₂ de la nuit · Chambre enfants/.test(await page.locator('#comfort-summary').innerText())) errors.push(`${name}/confort: après le geste, la synthèse ne dit rien de la chambre`);
     // E13 (S-13.3): open windows per room (lazy document), signature without the window days
     try {
+      await go(page, 'confort-fenetres');
       await page.waitForSelector('#windows-chart canvas', { timeout: 15000 });
       if (!(await page.getByText('Pourquoi cette pièce était froide ?').count())) errors.push(`${name}/confort: question « pièce froide » absente`);
       await page.check('[data-windows=exclude]');
@@ -674,6 +699,7 @@ try {
     }
     // S-1.18: Home Assistant import, agreement between the window contact and open_window
     try {
+      await go(page, 'confort-capteurs');
       await page.waitForSelector('#ha-card table', { timeout: 15000 });
       const ha = await page.locator('#ha-card').innerText();
       for (const want of ['Fenêtre bureau', 'prise_frigo', 'Accord sur']) if (!ha.includes(want)) errors.push(`${name}/confort: Home Assistant sans « ${want} »`);
@@ -684,15 +710,20 @@ try {
     } catch (err) {
       errors.push(`${name}/confort: carte Home Assistant non rendue (${err})`);
     }
+    await go(page, 'confort');
     const overflow = await page.evaluate(() => {
       const t = document.querySelector('.tabs');
       return t ? t.scrollWidth > t.clientWidth + 1 : false;
     });
     if (overflow) errors.push(`${name}: barre d'onglets plus large que l'écran`);
     await page.screenshot({ path: `${OUT}/${SHOT}${name}-confort.png`, fullPage: true });
+    await go(page, 'confort-froid');
     await page.selectOption('select[data-comfort=threshold]', '19');
     await ready(page);
-    // #308: the back arrow of a sub-page returns to its tab
+    // #308: the back arrow of a sub-page returns to its parent (#498: the summary, then the tab)
+    await page.click('.subhead .back');
+    await page.waitForSelector('#view[data-page=confort]', { state: 'attached', timeout: 5000 }).catch(() => errors.push(`${name}: la flèche retour d'une page d'Air et confort ne revient pas à sa synthèse`));
+    await ready(page);
     await page.click('.subhead .back');
     await page.waitForSelector('#view[data-page=pieces]', { state: 'attached', timeout: 5000 }).catch(() => errors.push(`${name}: la flèche retour d'Air et confort ne revient pas à Pièces`));
 
@@ -1341,7 +1372,9 @@ try {
       await page.waitForSelector('#curve-day-chart canvas', { timeout: 20000 }).catch(() => errors.push('cycle de vie : courbe de charge absente après réouverture'));
       await page.waitForSelector('#hour-grid canvas', { timeout: 20000 }).catch(() => errors.push('cycle de vie : profil horaire absent après réouverture'));
       await go(page, 'confort');
-      await page.waitForSelector('#cold-chart canvas', { timeout: 20000 }).catch(() => errors.push('cycle de vie : vue Confort absente après réouverture'));
+      await page.waitForSelector('#comfort-summary .verdict', { timeout: 20000 }).catch(() => errors.push('cycle de vie : vue Confort absente après réouverture'));
+      await go(page, 'confort-froid');
+      await page.waitForSelector('#cold-chart canvas', { timeout: 20000 }).catch(() => errors.push('cycle de vie : « Heures sous le seuil » absente après réouverture'));
       await checkViolations(page, 'cycle de vie');
     } catch (err) {
       errors.push(`cycle de vie : ${err}`);

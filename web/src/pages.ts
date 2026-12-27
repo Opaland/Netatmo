@@ -58,11 +58,13 @@ function stack(view: HTMLElement, head: string, parts: ((el: HTMLElement) => voi
 
 // ------------------------------------------------------------------ comfort (lazy, S-7.10)
 const comfortView = lazyView(() => import('./views/comfort'));
-function renderComfort(view: HTMLElement) {
+function renderComfort(view: HTMLElement, route: Route) {
+  const sub = route.page === 'confort-detail' ? route.sub : null;
+  const key = routeKey(route);
   comfortView.draw(
     view,
     (m) => {
-      if (state.view === 'confort') m.renderComfort(view);
+      if (state.view === key) m.renderComfort(view, sub);
     },
     'Air et confort',
   );
@@ -471,7 +473,7 @@ function renderSettingsPage(view: HTMLElement, route: Route) {
       return stack(view, head, [
         (el) =>
           (el.innerHTML = html(`<section class="card"><div class="card-head"><h2>Pièces</h2>${scopeTag('foyer')}</div>
-          <p class="hint muted">Noms et catégories viennent d'Intuis (collecte). Liaison d'une pièce au module de la station : dans <a href="#confort">Air et confort</a>.</p>
+          <p class="hint muted">Noms et catégories viennent d'Intuis (collecte). Liaison d'une pièce au module de la station : dans <a href="#confort-sondes">Air et confort → Radiateur et station</a>.</p>
           ${list(activeRooms().map((r) => ({ title: r.name, sub: CATEGORY_LABEL[r.category], color: roomColor(r.id), href: `#${routeKey({ page: 'piece', room: r.id })}` })))}</section>`)),
         // #202: the plan of the house, drawn here, read in Pièces (secret FLOOR_PLAN_JSON), lazy
         (el) => void lazyCard(() => import('./views/plan-edit'), (m) => m.mountPlanEditor(el, settings.currentRepo), { zone: el, what: 'Plan de la maison' }),
@@ -556,6 +558,7 @@ export const PAGES: Record<Route['page'], Page> = {
   pieces: { render: renderPieces, handlers: [h(undefined, rooms.handleChange)] },
   piece: { render: renderPiece, handlers: [pieceHandlers] },
   confort: { render: renderComfort, handlers: [comfortHandlers] },
+  'confort-detail': { render: renderComfort, handlers: [comfortHandlers] }, // #498 (D29)
   'chauffe-eau': { render: (v) => drawAnalyse(v, filtered(), 'chauffe-eau'), needsData: true },
   historique: { render: renderHistorique, handlers: [h(undefined, overview.handleChange), compareHandlers] },
   'historique-detail': { render: renderHistoryDetail, handlers: [compareHandlers, analyseHandlers, h(undefined, rooms.handleChange)] },

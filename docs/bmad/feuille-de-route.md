@@ -49,7 +49,7 @@ message de la garde de taille (#564 n° 4) et les autres constats de #615 passen
 **Ce qui dépend d'une décision du propriétaire ou d'un matériel**, listé ici sans être planifié (aucune
 version ne le prend tant que la condition n'est pas levée) :
 
-- **Décisions** : Air et confort (D29, #498) ; chauffe-eau thermodynamique (D28, #502) ; plan : CO₂ et
+- **Décisions** : chauffe-eau thermodynamique (D28, #502) ; plan : CO₂ et
   image de fond (D48, D49, #202) ; clé IA (D41, #14) ; « Comparer » et sa maquette (D65, #564 n° 3) ;
   objectif de la garde de taille (D64) ; données : D70 à D75, dont la reprise de la courbe (D71) ;
   réglages en secrets et anciens journaux (D76, D77) ; formes de la v2.5 : courbe, Année par année, captures hors de la police en CI (D78 à D80) ; formes de la v2.6 : tableaux de champs, « Pièces affichées », attente dans un résumé, hauteurs et parcours WebKit (D81 à D85) ; outil de mutation du collecteur, vague suivante, pointe à égalité, ordre de deux trous (D86 à D89) ; degrés-jours de « à climat égal » (D90) ; premier écran + 0,24 kB, code négatif de l'outil de mutation, repli vers un second hôte d'Intuis (D91 à D93) ; forme du découpage d'`audit.py` et de `charts.ts`, rééquilibrage des jobs e2e (D94, D95) ; captures sur macOS, bandeau hors ligne recréé à chaque rendu (D96, D97) ; toutes rassemblées, avec leur état et ce que chaque option débloque, dans le [tableau des décisions](decisions.md) (#680) ; origine dédiée (D39, #229) ; signalement privé

@@ -43,6 +43,26 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Air et confort : une synthèse, et une page par sujet** (#498, D29, choix fait par délégation du
+  propriétaire, à confirmer) :
+  - **Air et confort répond d'abord à sa question.** La page la plus longue de l'application (10,1 écrans
+    à 360 px, 21,7 avec le texte à 200 %) tient en 2,2 écrans (6,3 à 200 %). « En bref » donne un verdict
+    par sujet — humidité de la cave, CO₂ de la nuit, froid de l'hiver en cours — le plus pressant d'abord,
+    chacun avec le lien vers son détail. Le CO₂ d'une chambre reste masqué tant que le geste n'est pas
+    fait : la synthèse dit seulement qu'il l'est.
+  - **« Pour aller plus loin » : huit sous-pages**, comme l'Historique : CO₂ de la nuit, Humidité de la
+    cave, Heures sous le seuil, Fenêtres ouvertes et radiateurs, Niveau inférieur, Radiateur et station,
+    Capteurs Home Assistant, Pression et bruit (`#confort-co2`… ; la flèche retour ramène à la synthèse).
+    Rien n'est retiré : chaque carte de l'ancienne page a la sienne, et une sous-page sans donnée (pas de
+    station, pas de cave) le dit au lieu de rester vide. Les relevés des fenêtres et de Home Assistant ne
+    se chargent plus qu'à l'ouverture de leur page.
+  - Les liens qui menaient à « Air et confort » pour y changer le module lié à une pièce (page d'une
+    pièce, ⚙ Mon logement, ⚙ Sources) ouvrent « Radiateur et station » ou « Capteurs Home Assistant ».
+  - **Limite de hauteur abaissée de 11 à 4 écrans** à 360 × 800 (`web/e2e/hauteurs-limites.mjs`), choix
+    fait par délégation du propriétaire (D29, à confirmer).
+  - Finitions (#926) : les pièces du niveau inférieur n'ont plus le cadre par défaut du navigateur,
+    « Méthode » (fenêtres) a le repli des autres explications, « Afficher le détail des chambres » n'est
+    plus collé au tableau des fenêtres.
 - **Outils → « Où sont les économies ? »** : les gains que l'appli calculait déjà sur trois écrans
   séparés (comparaison des offres sur les 12 derniers mois, puissance souscrite face au pic le plus haut,
   1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les
