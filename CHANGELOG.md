@@ -171,9 +171,9 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   Puis les sous-écrans
   d'Historique et d'Usages, Chauffe-eau, Ma journée et Aide, puis les neuf écrans de Paramètres et
   le rapport annuel : tous les écrans du téléphone sont à plat.
-- **Au bureau, les onglets passent dans un rail à gauche** dès 1 024 px, toujours visible en bas d'une
-  longue page ; une page qui se lit (Outils, réglages, État des données…) s'arrête à 768 px, pour que
-  l'œil retrouve la valeur au bout de sa ligne (D163, #955). La vue simple ne change pas.
+- **Au bureau, les onglets passent dans un rail à gauche** dès 1 280 px, toujours visible en bas d'une
+  longue page ; les listes et les formulaires s'arrêtent à 768 px, pour que l'œil retrouve la valeur au
+  bout de sa ligne (D163, #955). La vue simple ne change pas.
 - **Clavier : l'anneau de focus d'une ligne de liste se voit en entier.** La liste rognait ce qui
   dépasse de ses coins arrondis, anneau compris : il est maintenant tracé dans la ligne (#919).
 - **Contrat et prix : chaque période a un titre et ses champs une étiquette** (« Depuis le »,

@@ -208,32 +208,36 @@ try {
     }
   }
   if (!stacked) failures.push('aucune cellule de tableau en fiches mesurée : le test ne mesure rien (#914)');
-  // D163: from 64rem the tabs stand in a rail beside the page, still in sight at its end; a page
-  // that is read stops at 48rem (#955); below, and in the simple view, the tabs stay on top
+  // D163: from 80rem the tabs stand in a rail beside the page, still in sight at its end; below, and
+  // in the simple view, they stay on top. The page keeps the width it had. #955: a list stops at 48rem
   const wide = () =>
     page.evaluate(async () => {
+      for (const d of document.querySelectorAll('#view details.table-details')) d.open = true;
       window.scrollTo(0, document.documentElement.scrollHeight);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const tabs = document.querySelector('.tabs').getBoundingClientRect();
-      const main = document.querySelector('main').getBoundingClientRect();
+      const box = (el) => el.getBoundingClientRect();
+      const tabs = box(document.querySelector('.tabs'));
       const out = {
-        beside: tabs.right <= main.left,
+        beside: tabs.right <= box(document.querySelector('main')).left,
         inSight: tabs.top >= 0 && tabs.bottom <= innerHeight,
         scrolled: scrollY,
-        view: Math.round(document.getElementById('view').getBoundingClientRect().width),
+        view: Math.round(box(document.getElementById('view')).width),
+        lists: [...document.querySelectorAll('#view :is(.list, .source-quality)')].map((l) => Math.round(box(l).width)).filter((w) => w > 0),
+        tables: [...document.querySelectorAll('#view .table-wrap')].filter((t) => t.clientWidth && t.scrollWidth > t.clientWidth + 1).map((t) => `${t.scrollWidth} dans ${t.clientWidth}`),
         over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
       window.scrollTo(0, 0);
       return out;
     });
-  for (const [width, route, rail, reading] of [
-    [1280, 'accueil', true, false],
-    [1280, 'historique', true, false],
-    [1280, 'outils', true, true],
-    [1280, 'etat', true, true],
-    [1280, 'parametres-logement', true, true],
-    [1024, 'usages-autres', true, true],
-    [1023, 'outils', false, false],
+  for (const [width, route, rail, scrolls] of [
+    [1280, 'accueil', true, 0],
+    [1280, 'pieces', true, 1], // the comparison room by room (1 600 px) has always scrolled
+    [1280, 'historique', true, 0],
+    [1280, 'outils', true, 0],
+    [1280, 'etat', true, 0],
+    [1280, 'usages-autres', true, 0],
+    [1920, 'parametres-logement', true, 0],
+    [1279, 'usages-autres', false, 0],
   ]) {
     await page.setViewportSize({ width, height: 800 });
     await goto(page, route);
@@ -243,9 +247,15 @@ try {
     if (w.beside !== rail) failures.push(`${where} : les onglets ${rail ? 'ne sont pas' : 'sont'} à côté de la page (D163)`);
     if (rail && !(w.scrolled > 100)) failures.push(`${where} : la page ne défile pas, la tenue du rail n'est pas mesurée`);
     if (rail && !w.inSight) failures.push(`${where} : le rail sort de l'écran en bas de page (D163)`);
-    if (reading && w.view > 768) failures.push(`${where} : une page de lecture large de ${w.view} px (#955)`);
+    if (w.view < 1060) failures.push(`${where} : la page n'a plus que ${w.view} px (D163)`);
+    if (w.tables.length !== scrolls) failures.push(`${where} : un tableau défile de côté (${w.tables.join(', ')} px, D163)`);
+    if (route !== 'accueil' && w.lists.some((l) => l > 768)) failures.push(`${where} : une liste large de ${Math.max(...w.lists)} px (#955)`);
     if (w.over > 0) failures.push(`${where} : la page défile de ${w.over} px en largeur`);
   }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => document.body.classList.add('simple-nav'));
+  if ((await wide()).beside) failures.push('vue simple à 1280 px : les onglets ne sont plus en haut (D163)');
+  await page.evaluate(() => document.body.classList.remove('simple-nav'));
 } finally {
   await browser.close();
   stop();
