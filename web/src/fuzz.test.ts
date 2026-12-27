@@ -22,6 +22,7 @@ import { iaBudgetLine, iaBudgetState, loadVotes } from './insight';
 import { insightTargets, linkSplitter } from './insight-links';
 import { renderMarkdown } from './markdown';
 import { INSTALL_HASH, inviteUrl } from './invite';
+import { MAX_MONTH, MAX_NAME as MAX_OFFER_NAME, MAX_PRICE, validOffer } from './market-offer';
 import { validInvoice } from './invoice';
 import { loadNote } from './local-store';
 import { declinedPairs } from './module-match';
@@ -876,6 +877,18 @@ describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
       assert(typeof out === 'string', 'une chaîne');
       assert(!/[\p{L}'’-]\((s|x)\)/u.test(out), `reste un « (s) » : ${JSON.stringify(out.slice(0, 60))}`);
       assert(out.replace(/[sx]/g, '') === s.replace(/[\p{L}'’-]\((s|x)\)/gu, (m) => m.slice(0, -3)).replace(/[sx]/g, ''), 'seuls les « (s) » changent');
+    });
+  });
+
+  it('#798 offre de marché : null, ou des prix bornés, relue à l’identique', () => {
+    fuzz('validOffer', (r) => {
+      const raw = r() < 0.3 ? anyValue(r) : { name: anyValue(r), month: r() < 0.5 ? r() * 250 : anyValue(r), hp: r() < 0.5 ? r() * 2.5 : anyValue(r), hc: r() < 0.5 ? null : anyValue(r), weHp: anyValue(r), weHc: anyValue(r), holidays: anyValue(r) };
+      const o = validOffer(raw);
+      if (o === null) return;
+      assert(o.month >= 0 && o.month <= MAX_MONTH, 'abonnement');
+      for (const p of [o.hp, o.hc, o.weHp, o.weHc]) assert(p === null || (p > 0 && p <= MAX_PRICE), 'prix');
+      assert(o.name.length <= MAX_OFFER_NAME && typeof o.holidays === 'boolean', 'nom, jours fériés');
+      expect(validOffer(JSON.parse(JSON.stringify(o)))).toEqual(o);
     });
   });
 

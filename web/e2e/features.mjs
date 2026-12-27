@@ -593,6 +593,45 @@ try {
       await ready(page);
       check((await page.locator('#grid-seen').count()) === 1, '#912 : l’alerte du nouveau tarif ne revient pas une fois le choix effacé (le contrôle a laissé une trace)');
     }
+    // #798: an offer of the market typed by hand: the same prices as the contract cost the same, a price
+    // in cents is refused, the result takes the focus, and the offer is still there after a reload
+    {
+      await go(page, 'outils-offres');
+      await page.waitForSelector('#market-card', { timeout: 15000 });
+      const how = (await page.locator('#market-card details').textContent()).replace(/\s+/g, ' ');
+      const prices = [...how.matchAll(/(\d,\d+) € en heures (pleines|creuses)/g)].map((m) => m[1].replace(',', '.'));
+      check(prices.length === 2, `#798 : les prix du contrat ne sont pas dits (« ${how.slice(0, 300)} »)`);
+      await page.fill('#mo-month', '15');
+      await page.fill('#mo-hp', '18.5');
+      await page.click('#mo-go');
+      check(!(await page.locator('#market-result').count()) && /en euros par kWh/.test(await page.locator('#mo-msg').innerText()), '#798 : un prix en centimes est accepté');
+      await page.fill('#mo-name', 'Week-end <b>');
+      await page.fill('#mo-hp', prices[0]);
+      await page.fill('#mo-hc', prices[1]);
+      await page.click('#mo-go');
+      await page.waitForSelector('#market-result', { timeout: 15000 });
+      const read = () =>
+        page.evaluate(() => ({
+          text: document.querySelector('#market-result').innerText.replace(/\s+/g, ' '),
+          focus: document.activeElement?.id,
+          energy: [...document.querySelectorAll('#market-result tbody tr:first-child td')].map((td) => td.textContent),
+        }));
+      const same = await read();
+      check(same.energy.length === 2 && same.energy[0] === same.energy[1], `#798 : aux prix du contrat, l'énergie diffère (${same.energy.join(' / ')})`);
+      check(same.focus === 'market-result' && same.text.includes('Week-end <b>'), `#798 : focus « ${same.focus} », nom « ${same.text.slice(0, 80)} »`);
+      await page.fill('#mo-we-hp', '0.10');
+      await page.click('#mo-go');
+      await page.waitForFunction(() => /au prix du week-end/.test(document.querySelector('#market-result')?.innerText ?? ''), null, { timeout: 15000 });
+      const less = await read();
+      check(/de moins/.test(less.text), `#798 : un week-end moins cher ne coûte pas moins (${less.text.slice(0, 160)})`);
+      await go(page, 'outils');
+      await go(page, 'outils-offres');
+      await page.waitForSelector('#market-result', { timeout: 15000 });
+      check((await page.inputValue('#mo-we-hp')) === '0.1' && (await read()).text === less.text, '#798 : l’offre saisie n’est plus là au retour');
+      check(!(await page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.includes('market-offer') && /Week-end/.test(v)))), '#798 : l’offre est gardée en clair');
+      await page.click('#mo-del');
+      await page.waitForFunction(() => !document.querySelector('#market-result'), null, { timeout: 15000 });
+    }
     // #942, #903: on paper. A sticky header or first column keeps no screen grey on the white
     // sheet, and the keys of a legend, which are backgrounds, are printed with their colour
     {

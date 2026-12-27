@@ -97,10 +97,12 @@ export function explainLinks(records: DayRecord[], last: string): string {
  */
 export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'history' | 'years' | 'offers' | 'ev' = 'history') {
   if (part === 'offers') {
-    view.innerHTML = html('<div id="grid-zone"></div>' + (comparatorCard() || '<section class="card"><p class="hint muted">Comparateur disponible avec les tarifs réglementés et les jours Tempo (prochaine collecte).</p></section>'));
+    view.innerHTML = html('<div id="grid-zone"></div>' + (comparatorCard() || '<section class="card"><p class="hint muted">Comparateur disponible avec les tarifs réglementés et les jours Tempo (prochaine collecte).</p></section>') + '<div id="market-zone"></div>');
     drawComparator();
     // D140: the new regulated tariff (what it costs, how it is computed), opened from the Accueil
     void lazyCard(() => import('./budget'), (m) => m.fillOffers(), { zone: 'grid-zone', what: 'Nouveau tarif' });
+    // #798: an offer of the market, typed by hand
+    void lazyCard(() => import('./market-offer'), (m) => m.fillMarketOffer(), { zone: 'market-zone', what: 'Offre de marché' });
     return;
   }
   if (part === 'ev') {
