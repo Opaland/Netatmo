@@ -20,7 +20,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .crypto import Kdf, decrypt_json, encrypt_json, keyinfo_doc, parse_keyinfo
+from .crypto import VERSION_GZIP, Kdf, decrypt_json, encrypt_json, keyinfo_doc, parse_keyinfo
 from .storage import Store
 
 # ~7 800 common words in a French diceware list → ≈ 12.9 bits per word.
@@ -73,7 +73,8 @@ def rekey(data_dir: Path, old: str, new: str, kdf: Kdf | None = None, backup_dir
     if backup_dir.exists() and any(backup_dir.iterdir()):
         raise RekeyError(f"La sauvegarde {backup_dir} existe déjà : déplacez-la ou choisissez --sauvegarde.")
     docs = sorted(p for p in data_dir.glob("*.enc.json"))
-    plain = {p: decrypt_json(json.loads(p.read_text()), old) for p in docs}  # fails before writing anything
+    envelopes = {p: json.loads(p.read_text()) for p in docs}
+    plain = {p: decrypt_json(env, old) for p, env in envelopes.items()}  # fails before writing anything
     before = Store(data_dir, old).all_totals()
 
     staging = data_dir.with_name(f".{data_dir.name}.rekey")
@@ -83,7 +84,9 @@ def rekey(data_dir: Path, old: str, new: str, kdf: Kdf | None = None, backup_dir
         salt = os.urandom(16)
         (staging / "keyinfo.json").write_text(json.dumps(keyinfo_doc(salt, kdf)) + "\n")
         for p, obj in plain.items():
-            (staging / p.name).write_text(json.dumps(encrypt_json(obj, new, salt, kdf)) + "\n")
+            (staging / p.name).write_text(
+                json.dumps(encrypt_json(obj, new, salt, kdf, compress=envelopes[p]["v"] == VERSION_GZIP)) + "\n"
+            )
         for p, obj in plain.items():
             if decrypt_json(json.loads((staging / p.name).read_text()), new) != obj:
                 raise RekeyError(f"{p.name} : relu différent après rechiffrement, rien n'a été remplacé.")

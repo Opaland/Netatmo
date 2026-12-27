@@ -11,6 +11,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **Des fichiers cinq fois plus petits, première étape** (#988, D170). Un fichier chiffré ne se compresse plus :
+  le dépôt grossissait d'environ 1,3 Go par an et chaque ouverture de l'appli téléchargeait tout. L'appli et le
+  collecteur savent maintenant lire des données compressées avant d'être chiffrées ; la démonstration l'est
+  déjà (5,5 Mo → 1,1 Mo). Les vraies données suivront dans une prochaine version, sans réécrire l'historique.
 - **Une PR repoussée n'occupe plus la CI avec ses anciens commits** : `ci.yml` annule les exécutions
   des commits remplacés d'une même PR (`concurrency`), jamais celles de `main` ; un test tient la règle
   (`tests/test_ci_concurrence.py`). La file du 27/12 comptait seize exécutions, dont plusieurs périmées.

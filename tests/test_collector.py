@@ -61,7 +61,12 @@ def test_crypto_roundtrip_and_wrong_passphrase():
     with pytest.raises(DecryptError):
         decrypt_json(env, "nope")
     # Unknown format or KDF: refused before any derivation (#236)
-    for bad in ({**env, "v": 2}, {**env, "kdf": "scrypt"}, {k: v for k, v in env.items() if k != "v"}):
+    for bad in (
+        {**env, "v": 3},
+        {**env, "v": True},
+        {**env, "kdf": "scrypt"},
+        {k: v for k, v in env.items() if k != "v"},
+    ):
         with pytest.raises(DecryptError, match="Format"):
             decrypt_json(bad, "secret")
 

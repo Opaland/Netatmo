@@ -15,13 +15,20 @@ A data folder only changes derivation through `rekey` (collector/rekey.py), neve
 encryption, so the published size of a file follows a coarse ladder instead of the household's
 activity. JSON parsers ignore trailing whitespace (Python `json.loads`, the browser's
 `JSON.parse`): padded and unpadded files read the same, in both directions, without a format change.
+
+#988 (D170): version 2 of the envelope differs by its plaintext only: the length of a gzip stream (4 bytes,
+big endian), the stream (the JSON), then zeros up to the size step. An encrypted file cannot be
+compressed afterwards, by git nor by HTTP: compressed first, the same documents are about 5 times smaller
+(demo data). Both versions are read here and in the app; `Store` says which one is written.
 """
 
 from __future__ import annotations
 
 import base64
+import gzip
 import json
 import os
+import zlib
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -42,6 +49,7 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 # minimum (19 MiB, 2 passes).
 _KDF = json.loads((Path(__file__).with_name("kdf.json")).read_text(encoding="utf-8"))
 VERSION = 1
+VERSION_GZIP = 2
 KDF = "PBKDF2-SHA256"
 ITERATIONS: int = _KDF["pbkdf2"]["iter"]
 MIN_ITERATIONS: int = _KDF["pbkdf2"]["min_iter"]
@@ -85,6 +93,28 @@ def pad(plaintext: bytes) -> bytes:
 
 class DecryptError(ValueError):
     pass
+
+
+LENGTH_BYTES = 4
+
+
+def pack_gzip(text: bytes) -> bytes:
+    """The plaintext of a version 2 envelope. The length comes first: a gzip stream followed by padding is
+    refused by the browser (DecompressionStream) as by Python."""
+    stream = gzip.compress(text, 9, mtime=0)
+    n = LENGTH_BYTES + len(stream)
+    return len(stream).to_bytes(LENGTH_BYTES, "big") + stream + bytes(padded_length(n) - n)
+
+
+def unpack_gzip(plaintext: bytes) -> bytes:
+    n = int.from_bytes(plaintext[:LENGTH_BYTES], "big")
+    stream = plaintext[LENGTH_BYTES : LENGTH_BYTES + n]
+    try:
+        if not n or len(stream) != n:  # nothing at all is not an error for gzip
+            raise EOFError
+        return gzip.decompress(stream)
+    except (EOFError, OSError, zlib.error) as exc:
+        raise DecryptError("Contenu compressé illisible") from exc
 
 
 @dataclass(frozen=True)
@@ -156,7 +186,9 @@ class NonFiniteError(ValueError):
     """A document holding NaN or an infinity: not JSON, so never written (#838)."""
 
 
-def encrypt_json(obj: object, passphrase: str, salt: bytes, kdf: Kdf | int = ITERATIONS) -> dict:
+def encrypt_json(
+    obj: object, passphrase: str, salt: bytes, kdf: Kdf | int = ITERATIONS, compress: bool = False
+) -> dict:
     kdf = as_kdf(kdf)
     key = derive_key(passphrase, salt, kdf)
     iv = os.urandom(12)
@@ -168,16 +200,24 @@ def encrypt_json(obj: object, passphrase: str, salt: bytes, kdf: Kdf | int = ITE
         # #838: NaN / Infinity is not JSON: the app's JSON.parse would refuse the whole file (as a
         # wrong passphrase). Fail loudly here instead, without the value or its place (public log).
         raise NonFiniteError("chiffrement refusé : une valeur non finie (NaN ou infini) n'est pas du JSON") from None
-    plaintext = pad(text.encode("utf-8"))
-    ct = AESGCM(key).encrypt(iv, plaintext, None)
-    return {"v": VERSION, **kdf.fields(), "salt": _b64(salt), "iv": _b64(iv), "ct": _b64(ct)}
+    data = text.encode("utf-8")
+    ct = AESGCM(key).encrypt(iv, pack_gzip(data) if compress else pad(data), None)
+    return {
+        "v": VERSION_GZIP if compress else VERSION,
+        **kdf.fields(),
+        "salt": _b64(salt),
+        "iv": _b64(iv),
+        "ct": _b64(ct),
+    }
 
 
 def envelope_kdf(envelope: object) -> Kdf:
     """The derivation of an envelope, checked before any derivation."""
     # Same checks as the PWA (web/src/crypto.ts checkEnvelope): an unknown format is refused
     # instead of being misread.
-    if not isinstance(envelope, dict) or envelope.get("v") != VERSION or envelope.get("kdf") not in (KDF, ARGON2):
+    if not isinstance(envelope, dict) or isinstance(envelope.get("v"), bool):
+        raise DecryptError("Format de fichier chiffré inconnu (version ou dérivation)")
+    if envelope.get("v") not in (VERSION, VERSION_GZIP) or envelope.get("kdf") not in (KDF, ARGON2):
         raise DecryptError("Format de fichier chiffré inconnu (version ou dérivation)")
     return Kdf.parse(envelope)
 
@@ -198,7 +238,7 @@ def decrypt_bytes(envelope: dict, passphrase: str) -> bytes:
         pt = AESGCM(key).decrypt(base64.b64decode(envelope["iv"]), base64.b64decode(envelope["ct"]), None)
     except Exception as exc:  # cryptography raises InvalidTag
         raise DecryptError("Phrase de passe incorrecte ou fichier corrompu") from exc
-    return pt
+    return unpack_gzip(pt) if envelope["v"] == VERSION_GZIP else pt
 
 
 # ----------------------------------------------------------------- keyinfo.json

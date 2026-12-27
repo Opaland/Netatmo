@@ -47,6 +47,8 @@ function subtle(): SubtleCrypto {
 
 /** Envelope format written by collector/crypto.py. */
 export const ENVELOPE_VERSION = 1;
+/** #988: the JSON is compressed before it is encrypted (`unpackGzip`). */
+export const ENVELOPE_GZIP = 2;
 export const KDF = 'PBKDF2-SHA256';
 export const ARGON2 = 'Argon2id';
 // #139: the same values as collector/kdf.json, which the collector reads (crypto-kdf.test.ts checks
@@ -82,7 +84,7 @@ function checkArgon2(o: { m?: unknown; t?: unknown; p?: unknown }) {
 
 /** #236: refuses an unknown envelope version or KDF, and a weak derivation, with a clear message. */
 export function checkEnvelope(env: Envelope) {
-  if (env?.v !== ENVELOPE_VERSION) throw new BadEnvelope(`Format de fichier chiffré inconnu (version ${String(env?.v)}) : mettez l'application à jour.`);
+  if (env?.v !== ENVELOPE_VERSION && env?.v !== ENVELOPE_GZIP) throw new BadEnvelope(`Format de fichier chiffré inconnu (version ${String(env?.v)}) : mettez l'application à jour.`);
   if (env.kdf === ARGON2) return checkArgon2(env);
   if (env.kdf !== KDF) throw new BadEnvelope(`Dérivation de clé inconnue (${String(env.kdf)}).`);
   checkIterations(env.iter);
@@ -140,17 +142,36 @@ export async function deriveKey(passphrase: string, info: KeyInfo): Promise<Cryp
   return subtle().deriveKey({ name: 'PBKDF2', salt: fromB64(info.salt), iterations: info.iter, hash: 'SHA-256' }, base, AES, false, USAGES);
 }
 
-// No associated data (file name) in AES-GCM yet: binding it needs a v2 format written by the
-// collector, and as long as v1 files are still read, a v1 file could replace a v2 one, so the
+// No associated data (file name) in AES-GCM yet: binding it needs a new format written by
+// the collector, and as long as the older files are still read, an old file could replace a new one, so the
 // binding would protect nothing. Deferred to a format change with a full rekey (README, sécurité).
 export async function decryptEnvelope<T>(env: Envelope, key: CryptoKey): Promise<T> {
   checkEnvelope(env);
   const api = subtle(); // #524: outside the try, an insecure page is not a wrong passphrase
+  let pt: ArrayBuffer;
   try {
-    const pt = await api.decrypt({ name: 'AES-GCM', iv: fromB64(env.iv) }, key, fromB64(env.ct));
-    return JSON.parse(new TextDecoder().decode(pt)) as T;
+    pt = await api.decrypt({ name: 'AES-GCM', iv: fromB64(env.iv) }, key, fromB64(env.ct));
+    if (env.v === ENVELOPE_VERSION) return JSON.parse(new TextDecoder().decode(pt)) as T;
   } catch {
     throw new WrongPassphrase('Phrase de passe incorrecte');
+  }
+  return JSON.parse(await unpackGzip(new Uint8Array(pt))) as T;
+}
+
+/**
+ * #988: the plaintext of a version 2 envelope (collector/crypto.py pack_gzip): the length of the gzip
+ * stream on 4 bytes, the stream, then the padding. The passphrase was right: any failure here is said
+ * as what it is.
+ */
+async function unpackGzip(pt: Uint8Array<ArrayBuffer>): Promise<string> {
+  if (typeof DecompressionStream === 'undefined')
+    throw new BadEnvelope('Ce navigateur est trop ancien pour lire ces données : mettez-le à jour (sur iPhone et iPad, iOS 16.4 ou plus).');
+  try {
+    const n = new DataView(pt.buffer, pt.byteOffset).getUint32(0);
+    if (n > pt.length - 4) throw new RangeError('length');
+    return await new Response(new Blob([pt.subarray(4, 4 + n)]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  } catch {
+    throw new BadEnvelope('Fichier de données abîmé : son contenu compressé est illisible.');
   }
 }
 

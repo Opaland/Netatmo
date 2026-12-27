@@ -75,8 +75,15 @@ from .reglages import _warn
 Daily = dict[str, dict[str, float]]  # room_id -> day -> Wh
 
 
+# #988 (D170), in two steps: the app and the collector first learn to read the compressed envelopes, and
+# the demo is written with them; the real data follows once every device has the app that reads them (an
+# app kept open from before says « mettez l'application à jour »).
+COMPRESS = False
+
+
 class Store:
-    def __init__(self, data_dir: Path, passphrase: str) -> None:
+    def __init__(self, data_dir: Path, passphrase: str, compress: bool = COMPRESS) -> None:
+        self.compress = compress
         self.dir = data_dir
         self.passphrase = passphrase
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -109,7 +116,7 @@ class Store:
         """Write only if content changed (encryption is randomised, so compare plaintext)."""
         if self._read(name) == obj:
             return False
-        env = encrypt_json(obj, self.passphrase, self.salt, self.kdf)
+        env = encrypt_json(obj, self.passphrase, self.salt, self.kdf, self.compress)
         self._path(name).write_text(json.dumps(env) + "\n")
         return True
 

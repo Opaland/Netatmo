@@ -886,8 +886,8 @@ est déjà vérifié).
   Argon2id (hash-wasm, WebAssembly, 11 Ko compressés) n'est chargé qu'à l'ouverture d'un dossier
   migré. Limite connue : le
   nom du fichier n'est pas lié au chiffré (pas de données associées GCM) ; quelqu'un qui peut écrire
-  dans le dépôt pourrait intervertir deux fichiers chiffrés. Le lier demande un format v2 et un rekey
-  complet (tant que les fichiers v1 restent lisibles, un ancien fichier pourrait remplacer un nouveau) :
+  dans le dépôt pourrait intervertir deux fichiers chiffrés. Le lier demande un nouveau format et un rekey
+  complet (tant que les fichiers d'avant restent lisibles, un ancien fichier pourrait remplacer un nouveau) :
   reporté à la prochaine évolution du format.
 - Taille des fichiers chiffrés (#138) : avant chiffrement, chaque document est complété par des espaces
   jusqu'à un palier (4 Ko jusqu'à 32 Ko, puis un huitième de la puissance de deux inférieure : 16 Ko
