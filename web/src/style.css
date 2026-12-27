@@ -3674,3 +3674,38 @@ body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'
   border-bottom: 1px solid var(--border);
   border-radius: 0;
 }
+/* Paramètres and the sub-screens. What is typed in keeps a surface and a visible edge on the
+   page: in a white card a field was a tinted hollow, on the page it was a pale line (1.5:1) */
+body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) :is(.money-field input, .contract-row input, input[type='date'], input[type='text'], input[type='number'], .chip) {
+  border-color: var(--border-strong);
+  background-color: var(--surface-card);
+}
+/* the swatch of a flat row keeps its gutter (it is an empty cell) */
+body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) .list:not(:has(a.row, button.row)) .row > .swatch {
+  margin-right: var(--space-3);
+}
+body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) .table-wrap + .alert {
+  margin-top: var(--space-3);
+}
+/* no line right under the « Démo » notice: its own outline parts it from the first section */
+body:not(.simple-nav) #view[data-page^='parametres-'] > .alert + .card:not(.fold),
+body:not(.simple-nav) #view[data-page^='parametres-'] > .alert + .part > .card:not(.fold):first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+/* Sécurité: the button that locks (or leaves the demo) belongs to no section */
+body:not(.simple-nav) #view[data-page^='parametres-'] > .card:not(.fold):has(+ #lock) {
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+@media print {
+  /* on paper a table is ink on white, whatever the theme (the dark one printed black headers),
+     and the flat page keeps a margin of its own */
+  #view :is(th, td) {
+    background: var(--print-paper) !important;
+    color: var(--print-ink) !important;
+  }
+  body:not(.simple-nav) #view[data-page='rapport'] {
+    padding-inline: var(--space-4);
+  }
+}
