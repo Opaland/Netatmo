@@ -49,16 +49,20 @@ tests) suffit avant un commit. Le détail :
 #841 ; une source de premier niveau absente est refusée aussi, #865) : lancer `npm run build` d'abord.
 
 Les **captures de référence** (`web/e2e/screenshots/`) sont celles d'un runner de la CI, rendues en
-DejaVu Sans. Le dossier des captures est écrit une fois, dans `web/e2e/captures.mjs` : sur un poste
-où `fc-match sans-serif` ou `fc-match system-ui` ne donne pas DejaVu Sans (ou sans `fc-match`), les
-e2e écrivent leurs captures dans `web/e2e/screenshots-poste/` (jamais commité) et le disent (#583,
-`docs/APPRENTISSAGES.md` A15, A19). Pour régénérer les références sur un poste Linux :
+DejaVu Sans. **Elles ne sont plus versionnées** (D149, 27/12/2026 : elles faisaient les deux tiers de
+la croissance du dépôt, et aucun contrôle ne les comparait) : chaque run de la CI les publie comme
+artefacts (`captures-demo`, `captures-webkit`, `captures-webkit-parcours`, gardés 30 jours), et une PR
+qui change un écran le montre par les captures de son run. `tests/test_captures_hors_git.py` refuse
+une capture commitée. Le dossier des captures est écrit une fois, dans `web/e2e/captures.mjs` : sur un
+poste où `fc-match sans-serif` ou `fc-match system-ui` ne donne pas DejaVu Sans (ou sans `fc-match`), les
+e2e écrivent leurs captures dans `web/e2e/screenshots-poste/` (ignoré par git lui aussi) et le disent (#583,
+`docs/APPRENTISSAGES.md` A15, A19). Pour produire les références sur un poste Linux :
 `FONTCONFIG_FILE="$PWD/e2e/polices-ci.conf"` (dans `web/`, chemin absolu), qui inclut la
 configuration du système et écarte Inter ; y écarter aussi la police que préfère le poste. Ce fichier
 ne fait que **préférer** DejaVu Sans : si elle n'est pas installée (`fc-list` ne la connaît pas),
 l'installer d'abord (paquet `fonts-dejavu-core`). Sans `fc-match` (Windows), et toujours sur macOS
 (Chromium y dessine avec CoreText, non avec fontconfig), les captures vont dans
-`screenshots-poste/` et les références se régénèrent par la CI (artefact `captures-demo`) ou sous
+`screenshots-poste/` et les références se lisent dans la CI (artefact `captures-demo`) ou se produisent sous
 Linux ; le message du script dit lequel de ces cas est le vôtre (#655). `E2E_OUT` choisit un autre
 dossier.
 
@@ -112,7 +116,8 @@ px ; il échoue sur une limite dépassée. Il tourne dans la CI (job e2e, une qu
 Ajouter ou relever une limite est une décision du propriétaire : à proposer dans la PR.
 
 **Les scripts e2e** (dans `web/`, un par ligne de `package.json`), ce qu'ils vérifient et les jobs de
-`ci.yml` qui les lancent : `e2e` en Chromium (et la porte locale), `e2e-webkit` et
+`ci.yml` qui les lancent : `e2e` et `e2e-balayage` (le balayage et le clavier, dans leur propre job,
+D95) en Chromium (et la porte locale), `e2e-webkit` et
 `e2e-webkit-parcours` en WebKit (`E2E_BROWSER=webkit`). Pour en relancer un seul : `npm run build`,
 puis `npm run e2e:<nom>` (et les fixtures d'abord quand la colonne le dit). « Autres workflows » :
 les autres fichiers de `.github/workflows/` qui le lancent, par `npm run` ou par `node e2e/<fichier>.mjs`
@@ -153,8 +158,8 @@ tableau est tenu d'accord avec les workflows et `package.json` par `web/src/cont
 | `e2e:journee` | #771, « Ma journée » sur `prises-meross` : ouverte depuis « Une journée » et par son adresse (`#journee-<date>`) ; la répartition du jour (compteur, chaque radiateur sous son nom et leur sous-total, chauffe-eau, chaque prise, reste) peinte, aucune ligne cachée dans un cadre qui défile, lignes + reste = compteur à l’arrondi près ; une prise sans relevé dit « non mesuré », jamais 0 ; la courbe par demi-heure et ses 48 valeurs ; jour précédent, jour suivant, sélecteur ; liens depuis le jour signalé et le calendrier ; une date impossible n’ouvre rien ; axe, 360 px à 200 % (Chromium seulement) | `e2e` | — | build, fixtures |
 | `e2e:bilan` | #722, le bilan de la saison de chauffe et de l'année rédigé par l'IA, dans le Rapport annuel, sur `bilan-redige` : la saison dans le rapport de sa dernière année, l'année dans le sien ; la carte, son étiquette « rédigée par l'IA », le texte, les chiffres calculés, les trois pistes classées par euros et leur hypothèse, « Les chiffres font foi » peints à 360 px, texte 200 % ; « à climat égal » du bilan égal à celui du rapport ; les pièces sous leur nom ; axe ; rien sur la démo, sans le drapeau (Chromium seulement) | `e2e` | — | build, fixtures |
 | `e2e:questions-ia` | #727, les questions du mois répondues par l'IA, sous l'analyse (Outils → Analyse IA), sur `questions-repondues` : les questions listées, aucune réponse avant un toucher ; au toucher, la question et sa réponse en deux bulles (la question à droite), l'étiquette « rédigée par l'IA », le texte et « Les chiffres font foi » peints dans la carte, à 1 280 px et à 360 px, texte 200 % ; la question touchée marquée et gardant le focus ; les pièces sous leur nom ; axe ; rien sur la démo, sans le drapeau (Chromium seulement) | `e2e` | — | build, fixtures |
-| `e2e:sweep` | le balayage (chaque route, fixtures, affichages, invariants), l'explorateur de contrôles, puis `e2e:clavier` ; portée réduite en WebKit | `e2e`, `e2e-webkit` | `deploy.yml`, `e2e-complet.yml`, `smoke-reel.yml` | build, fixtures |
-| `e2e:clavier` | le parcours au clavier seul (anneau de focus, élément peint), à 100 % et à 200 % ; lancé par `e2e:sweep` | `e2e`, `e2e-webkit` | `e2e-complet.yml` | build, fixtures |
+| `e2e:sweep` | le balayage (chaque route, fixtures, affichages, invariants), l'explorateur de contrôles, puis `e2e:clavier` ; portée réduite en WebKit | `e2e-balayage`, `e2e-webkit` | `deploy.yml`, `e2e-complet.yml`, `smoke-reel.yml` | build, fixtures |
+| `e2e:clavier` | le parcours au clavier seul (anneau de focus, élément peint), à 100 % et à 200 % ; lancé par `e2e:sweep` | `e2e-balayage`, `e2e-webkit` | `e2e-complet.yml` | build, fixtures |
 | `e2e:en-ligne` | le site publié, dans la démo : `build.json` au commit attendu, puis chaque fichier publié que la page charge (précache de `sw.js`, `demo/*`, tarifs, icônes ; jamais `data/`) en 200 dans les 5 min (#648 : une attente avant de vérifier, pas un nouvel essai ; au-delà, chaque fichier non servi est nommé avec son statut), manifeste, `sw.js`, aucune erreur ni fichier en 4xx ; lancé par `deploy.yml` (job `site-en-ligne`, `SITE_URL`, `EXPECTED_COMMIT`) après chaque publication | — | `deploy.yml` | un site publié |
 
 Un test du collecteur n'est jamais ignoré faute de module (#759) : le module s'importe en tête du
@@ -215,7 +220,7 @@ du texte dans les faits, texte chiffré, coût rangé) est vérifié par le harn
 3. **Une pull request** qui suit le [gabarit](.github/pull_request_template.md) : `Closes #n`, ce qui a
    été vérifié, captures mobile et bureau (clair et sombre) si l'interface change, README / docs /
    `CHANGELOG.md` à jour. Une PR = un sujet.
-4. **CI verte** obligatoire (collecteur, application, e2e).
+4. **CI verte** obligatoire (collecteur, application, e2e, balayage).
 5. **Fusion en squash** par le mainteneur ; l'issue se ferme.
 
 **Plan du `CHANGELOG.md`** (à partir de la v3.1 ; les versions précédentes gardent leur forme). Chaque

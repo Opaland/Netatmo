@@ -14,6 +14,19 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **La prévision d'Open-Meteo est gardée chaque nuit** (#799), dans l'appel que la collecte faisait déjà
   (aucun appel de plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit : elle nourrit
   « Les jours qui viennent » de l'application.
+- **Une veille relance la collecte quand elle ne démarre pas** (workflow « Veille de la collecte »,
+  `scripts/veille_collecte.py`). Les tâches planifiées de GitHub partaient avec 6 à 20 heures de retard
+  (du 15 au 25/12/2026), et l'alerte d'échec est ouverte par la collecte elle-même : une collecte jamais
+  partie ne prévenait personne. Trois fois par jour, à d'autres heures, la veille lit les derniers
+  lancements : aucun depuis 32 heures, elle relance la collecte ; aucun depuis 56 heures, elle ouvre
+  une issue, fermée toute seule à la collecte suivante. Elle ne lit que des états et des dates, sans
+  aucun secret. Planifiée par le même GitHub, elle réduit le risque sans le supprimer.
+
+- **Les captures de référence ne sont plus dans git** (D149). Elles faisaient les deux tiers de la
+  croissance du dépôt (170 des 246 Mo des 50 derniers commits) sans qu'aucun contrôle les compare. La CI
+  les publie toujours en artefacts, gardés 30 jours au lieu de 7 ; `tests/test_captures_hors_git.py`
+  refuse une capture commitée. Le poids déjà pris par l'historique reste : le récupérer demande une
+  réécriture, non faite.
 
 #### Bugs corrigés
 
@@ -64,6 +77,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Au clavier, un long tableau ne reste plus caché sous la barre d'onglets** (#914, WCAG 2.4.11).
   Sur téléphone, un tableau lu en fiches, plus haut que l'écran, pouvait recevoir le focus alors
   qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.
+
+#### Enablers techniques
+
+- **Le balayage et le clavier dans un sixième job de la CI** (`e2e-balayage`, D95) : ils tournent en
+  parallèle du job `e2e` au lieu d'en allonger la durée ; la porte locale les joue toujours.
 
 ## v3.1 — décembre 2026 : prises Meross
 
