@@ -127,6 +127,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   consommation et jour le plus gourmand (mesurés), pertes et chaleur du poêle (estimées), puissance moyenne à
   −7 °C (hypothèse, dite comme telle). Le poêle à bois n'est plus oublié : gardé, ou remplacé et à quel prix.
   La part de chaque pièce est celle mesurée, au lieu de « la moitié (pièces de vie) ».
+- **Une panne du compteur ne fausse plus la facture prévue** (#1046, D184) : un jour sans relevé Linky compte comme les
+  mêmes jours d'une année passée, au rythme des jours relevés, et non plus à la moyenne de l'année. Sur un logement
+  fictif identique d'une année à l'autre, 45 jours perdus en hiver annonçaient 1 551 € au lieu de 1 958 €, et un
+  rythme de −23 % inexistant ; l'écart est maintenant de 3 €.
 - **Un seul écran pour la facture** (#1023, D174) : « Ma facture » réunit la prévision, les mensualités, le budget et la
   vérification d'une facture reçue. L'ancienne adresse y mène.
 - **La facture entière du mois est prévue** (#1019) : la tuile « Facture du logement » de l'Accueil dit ce qui est

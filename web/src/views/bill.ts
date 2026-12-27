@@ -20,7 +20,7 @@ const lines = (rows: string) => `<dl class="bill-lines">${rows}</dl>`;
 
 /** The days without a reading of the bill so far, said (never counted as 0). */
 const missingNote = (b: BillSoFar) =>
-  b.missingDays ? `<p class="hint"><span class="tag tag-warn">${INCOMPLETE}</span> ${esc(missingText(b.missingDays))} au compteur Linky sur ${b.days}, comptés à la moyenne des autres jours.</p>` : '';
+  b.missingDays ? `<p class="hint"><span class="tag tag-warn">${INCOMPLETE}</span> ${esc(missingText(b.missingDays))} au compteur Linky sur ${b.days}, ${esc(b.missingWords)}.</p>` : '';
 
 function soFarRows(b: BillSoFar): string {
   return `${row('Énergie', fmtEur(b.energy), `${esc(fmtKwh(b.kwh))} au compteur Linky`)}
@@ -76,7 +76,7 @@ export function billCard(now: BillNow): string {
 }
 
 function how(p: BillProjection): string {
-  return `<p class="hint"><strong>À ce jour</strong> : les kWh du compteur Linky (tout le logement) au prix de chaque jour de votre contrat, taxes comprises, avec les heures creuses mesurées du chauffage et du chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l’abonnement au prorata des jours ; un jour sans relevé compte à la moyenne des autres, jamais pour zéro. C’est le calcul de « Recouper avec une facture », sans facture en face.</p>
+  return `<p class="hint"><strong>À ce jour</strong> : les kWh du compteur Linky (tout le logement) au prix de chaque jour de votre contrat, taxes comprises, avec les heures creuses mesurées du chauffage et du chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l’abonnement au prorata des jours ; un jour sans relevé compte comme les mêmes jours d’une année passée, au rythme des jours relevés (sans année précédente, à la moyenne des autres), jamais pour zéro. C’est le calcul de « Recouper avec une facture », sans facture en face.</p>
   <p class="hint"><strong>Jours à venir</strong> : les mêmes jours des années passées au compteur (${p.refs} année${p.refs > 1 ? 's' : ''} ici)${
     p.ratio !== 1 ? `, au rythme de cette période (× ${p.ratio.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} face aux mêmes jours un an plus tôt)` : ''
   }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur (un seul jour manquant est toujours accepté) ne sert pas de référence.</p>

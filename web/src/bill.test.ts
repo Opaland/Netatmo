@@ -295,7 +295,7 @@ describe('preferences read back', () => {
 });
 
 describe('billTile: the one tile of the Accueil, each amount with its scope in its label', () => {
-  const soFar: BillSoFar = { from: '2026-03-01', to: '2026-11-08', days: 253, measuredDays: 253, missingDays: 0, kwh: 9000, energy: 1500, subscription: 150, total: 1650, avgPrice: 0.2 };
+  const soFar: BillSoFar = { from: '2026-03-01', to: '2026-11-08', days: 253, measuredDays: 253, missingDays: 0, missingWords: '', kwh: 9000, energy: 1500, subscription: 150, total: 1650, avgPrice: 0.2 };
   const p: BillProjection = { period: { from: '2026-03-01', end: '2027-02-28' }, soFar, restKwh: 4000, restEnergy: 800, restSubscription: 60, total: 2510, low: 2400, high: 2700, refs: 1, ratio: 1 };
   const month: BillSoFar = { ...soFar, from: '2026-11-01', days: 8, measuredDays: 8, total: 61.4 };
   it('names the period and says the subscription is in', () => {
