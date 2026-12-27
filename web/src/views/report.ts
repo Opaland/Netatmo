@@ -6,7 +6,7 @@ import { ds, setState, state } from '../app';
 import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
-import { measuredOnBoth, stoppedIn, stoppedSince } from './offline-rooms';
+import { measuredOnBoth, roomNamesOf, stoppedIn, stoppedSince } from './offline-rooms';
 import { offlineText, runStart, unmeasuredIn } from '../room-offline';
 import { WITH_SUBSCRIPTION } from '../synthese';
 import { bucketMarks, monthKeys, monthsCovered, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
@@ -141,7 +141,7 @@ export function renderReport(view: HTMLElement) {
       <li>Empreinte carbone : <strong>≈ ${fmtCo2(tot * co2Factor())}</strong> (${fmtKwh(tot)} × ${fmtFactor(co2Factor())}, ${co2Factor() === CO2_DEFAULT ? esc(CO2_SOURCE) : 'facteur choisi par le foyer'}).</li>
       ${peak.d ? `<li>Jour le plus consommateur : <strong>${longDate(peak.d)}</strong> (${fmtKwh(peak.v)}).</li>` : ''}
       ${roomsSorted[0] ? `<li>Pièce la plus consommatrice : <strong>${esc(roomsSorted[0].name)}</strong> (${fmtKwh(ranked.get(roomsSorted[0].id)?.now ?? 0)}).</li>` : ''}
-      ${climate !== null ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${equal!.kept < equal!.total ? `, sur les ${equal!.kept} jours relevés les deux années` : ''}.${stoppedNote(cmpFrom, cmpTo, climate)}</li>` : ''}
+      ${climate !== null ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${equal!.kept < equal!.total ? `, sur les ${equal!.kept} jours relevés les deux années` : ''}${equal!.out.size ? `, hors ${esc(roomNamesOf(equal!.out))} (trop de jours sans relevé)` : ''}.${stoppedNote(cmpFrom, cmpTo, climate)}</li>` : ''}
       ${fit ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${(-fit.slope).toFixed(2).replace('.', ',')} kWh</strong> de plus par jour pour chaque degré en moins dehors${stove ? ', radiateurs seuls, sans le bois du poêle' : ''}.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>

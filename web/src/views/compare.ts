@@ -14,7 +14,8 @@ import {
   pctChange,
   total,
 } from '../aggregate';
-import { atColdOf, climateMonthly, djuBetween } from '../analysis';
+import { type Weather, atColdOf, climateMonthly, djuBetween } from '../analysis';
+import { commonDays, tooFewDays } from '../measured-days';
 import { djuMethodText, yearCold } from '../dju';
 import { woodYear } from '../isolation';
 import { type State, ds, setState, state } from '../app';
@@ -28,7 +29,7 @@ import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
 import { WITH_SUBSCRIPTION } from '../synthese';
 import { INCOMPLETE, bucketMarks, countIn, incompleteText, monthKeys, shortDate, uncertainText, yoyCaveat, yoyWindow } from '../periods';
-import { measuredOnBoth } from './offline-rooms';
+import { measuredOnBoth, roomNamesOf, stoppedSince } from './offline-rooms';
 import { incompleteParts } from '../room-offline';
 import {
   avgPrice,
@@ -462,8 +463,16 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
   const both = measuredOnBoth(records, ...span(a), ...span(b));
   records = both.records;
   const doubt = uncertainDays(records, ds!.estimated, span(b)[0], span(a)[1]);
+  // D172: a day lost in either winter leaves both, its cold with its kWh (the Bilan and the Rapport
+  // said −7 % where this card said +5 %)
+  const common = commonDays(records, ...span(a), stoppedSince(), a - b);
+  if (tooFewDays(common.kept, common.total)) return '';
+  records = common.records;
+  const cold: Weather | null = ds!.weather && new Map([...ds!.weather].filter(([d]) => !common.skip.has(d)));
   const notes = [
     both.phrase,
+    common.kept < common.total ? `sur les ${common.kept} jours relevés les deux hivers` : '',
+    common.out.size ? `hors ${roomNamesOf(common.out)} (trop de jours sans relevé)` : '',
     ...[a, b].map((y) => countIn(doubt, ...span(y))).flatMap((n, i) => (n ? [`${seasonLabel(i ? b : a)} : ${uncertainText(n)}`] : [])),
   ].filter(Boolean);
   // #580: the note follows a sentence ended by a period (the change, the colder winter): a capital
@@ -475,10 +484,10 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
   const raw = pctChange(ta, tb);
   let tbEq: number | null = null;
   let colder = '';
-  if (climate && ds!.weather) {
-    const da = djuBetween(ds!.weather, ...span(a)).dju;
-    const db = djuBetween(ds!.weather, ...span(b)).dju;
-    tbEq = atColdOf(records, ds!.weather, span(a), span(b));
+  if (climate && cold) {
+    const da = djuBetween(cold, ...span(a)).dju;
+    const db = djuBetween(cold, ...span(b)).dju;
+    tbEq = atColdOf(records, cold, span(a), span(b));
     if (tbEq !== null) {
       colder =
         db > da * 1.02

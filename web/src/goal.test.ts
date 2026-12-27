@@ -21,6 +21,12 @@ function seasons(tNow: number, tRef: number, perNow: number, perRef: number): { 
 }
 
 describe('objectif de pièce à climat égal (#152)', () => {
+  it('un mois perdu n’est pas un objectif atteint (D172)', () => {
+    const { records, weather } = seasons(6, 6, 1, 1);
+    const p = goalProgress(records.filter((r) => !r.day.startsWith('2025-11')), 'r-ch', weather, LAST, 10)!;
+    expect(p.change).toBeCloseTo(0, 9);
+    expect(p.days).toBe(153 - 30);
+  });
   it('un hiver plus froid à kWh par degré-jour égal : aucune progression ni recul', () => {
     const { records, weather } = seasons(2, 8, 0.5, 0.5); // much colder this winter, more kWh
     const p = goalProgress(records, 'r-ch', weather, LAST, 10)!;

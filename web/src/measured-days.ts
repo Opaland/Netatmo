@@ -94,23 +94,27 @@ export interface CommonDays {
 /**
  * The same two windows on whole days: a day (and its day a year earlier) counts when every room
  * was read on both. What a comparison « à climat égal » needs: one set of days for the kWh and for
- * the cold.
+ * the cold. `back`: against the year before, or the one `back` years before (two winters picked).
  */
-export function commonDays(records: DayRecord[], from: string, to: string, stopped: StoppedSince = NONE): CommonDays {
+export function commonDays(records: DayRecord[], from: string, to: string, stopped: StoppedSince = NONE, back = 1): CommonDays {
   const read = daysRead(records);
-  const pf = minusYears(from);
-  const pt = minusYears(to);
+  const before = (d: string) => minusYears(d, back);
+  const pf = before(from);
+  const pt = before(to);
   const inside = (d: string) => (d >= from && d <= to) || (d >= pf && d <= pt);
   const rooms = [...read].filter(([, days]) => [...days].some(inside)).map(([room]) => room);
   const days: string[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
-  const both = (room: string, d: string) => wasRead(read, room, d, stopped) && wasRead(read, room, minusYears(d), stopped);
+  const both = (room: string, d: string) => wasRead(read, room, d, stopped) && wasRead(read, room, before(d), stopped);
   // lost for every device on one side: no room is to blame
-  const some = days.filter((d) => rooms.some((r) => wasRead(read, r, d, stopped)) && rooms.some((r) => wasRead(read, r, minusYears(d), stopped)));
+  const some = days.filter((d) => rooms.some((r) => wasRead(read, r, d, stopped)) && rooms.some((r) => wasRead(read, r, before(d), stopped)));
   const out = new Set(rooms.filter((r) => some.filter((d) => both(r, d)).length * 2 <= some.length));
   const left = rooms.filter((r) => !out.has(r));
   const kept = left.length ? some.filter((d) => left.every((r) => both(r, d))) : [];
-  const count = new Set(kept.flatMap((d) => [d, minusYears(d)]));
-  const skip = new Set(days.flatMap((d) => [d, minusYears(d)]).filter((d) => !count.has(d)));
-  return { records: keepDays(records, (room, d) => count.has(d) && !out.has(room)), kept: kept.length, total: days.length, skip, out };
+  const count = new Set(kept.flatMap((d) => [d, before(d)]));
+  const total = days.length;
+  // every day of the year before too: its 29 February is the day of none, its cold went with no kWh
+  for (let d = pf; d <= pt; d = addDays(d, 1)) days.push(d);
+  const skip = new Set(days.filter((d) => !count.has(d)));
+  return { records: keepDays(records, (room, d) => count.has(d) && !out.has(room)), kept: kept.length, total, skip, out };
 }

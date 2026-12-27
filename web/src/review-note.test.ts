@@ -84,6 +84,8 @@ describe('les chiffres calculés et les trois pistes', () => {
   it('sans climat égal (hiver trop doux), l’évolution brute est dite comme telle', () => {
     const cmp = { ...FACTS.comparaison, evolution_a_climat_egal_pct: undefined, evolution_pct: 12 };
     expect(reviewFigures({ ...FACTS, comparaison: cmp }).figures[1]).toBe('Évolution : +12 % (pas de comparaison à climat égal : hiver trop doux ou pas de chauffage avant)');
+    // D172: five days read the year before said « Évolution : +4 988 % (… hiver trop doux…) »
+    expect(reviewFigures({ ...FACTS, comparaison: { jours_compares: 5, jours_de_la_periode: 212 } }).figures[1]).toBe('Pas de comparaison avec l’année d’avant : seulement 5 jours relevés les deux années (sur 212)');
   });
 
   it('les pistes dans leur rang, kWh et euros, l’hypothèse dite une fois', () => {

@@ -135,14 +135,19 @@ export function atColdOf(records: DayRecord[], weather: Weather, newer: readonly
  * Each month at the climate of an average month: heating × (DJU of an average month / DJU of that
  * month), from its days with a temperature (onWeather), plus the rest unchanged. The month of
  * `last`, still running, is compared with the same share of an average month, over its degree
- * days up to `last`.
+ * days up to `last`. D172: the cold of the days without any reading is not counted, a day lost is no
+ * saving, and a month with too few days read has no value.
  */
 export function climateMonthly(records: DayRecord[], weather: Weather, last: string): Map<number, (number | null)[]> {
   const heating = records.filter((r) => r.cat === 'heating');
   const heat = monthlyByYear(heating);
   const measured = monthlyByYear(onWeather(heating, weather));
   const other = monthlyByYear(records.filter((r) => r.cat !== 'heating'));
-  const { byYear, normal } = monthlyDju(weather);
+  const { normal } = monthlyDju(weather);
+  const read = new Set(heating.map((r) => r.day));
+  const cold = monthlyDju(new Map([...weather].filter(([d]) => read.has(d) && d <= last))).byYear;
+  const counted = new Map<string, number>();
+  for (const d of read) counted.set(d.slice(0, 7), (counted.get(d.slice(0, 7)) ?? 0) + 1);
   const out = new Map<number, (number | null)[]>();
   for (const y of new Set([...heat.keys(), ...other.keys()])) {
     out.set(
@@ -152,10 +157,13 @@ export function climateMonthly(records: DayRecord[], weather: Weather, last: str
         const o = other.get(y)?.[m] ?? null;
         if (h === null && o === null) return null;
         const running = y === Number(last.slice(0, 4)) && m === Number(last.slice(5, 7)) - 1;
+        const length = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
         // the weather is written up to the day of the collection, the readings stop at `last`: the
         // running month counts its degree days up to `last` only, as its share of an average month does
-        const dj = running ? djuBetween(weather, `${last.slice(0, 8)}01`, last).dju : (byYear.get(y)?.[m] ?? 0);
-        const share = running ? Number(last.slice(8, 10)) / new Date(Date.UTC(y, m + 1, 0)).getUTCDate() : 1;
+        const dj = cold.get(y)?.[m] ?? 0;
+        const days = running ? Number(last.slice(8, 10)) : length;
+        if (h !== null && tooFewDays(counted.get(`${y}-${String(m + 1).padStart(2, '0')}`) ?? 0, days)) return null;
+        const share = days / length;
         const nm = normal[m] * share;
         const hw = measured.get(y)?.[m] ?? 0;
         const hc = h === null ? 0 : dj > 5 && nm > 5 ? (hw * nm) / dj : h;
@@ -356,7 +364,7 @@ export function verdict(
  * heating of the others read « −32 % » where the days read say « −18 % ». One rule for the annual
  * report and its anonymised version. Null without enough cold, or with too few days left.
  */
-export function climateChange(records: DayRecord[], weather: Weather, from: string, to: string, stopped: StoppedSince = new Map()): { change: number; kept: number; total: number } | null {
+export function climateChange(records: DayRecord[], weather: Weather, from: string, to: string, stopped: StoppedSince = new Map()): { change: number; kept: number; total: number; out: Set<string> } | null {
   const both = commonDays(records.filter((r) => r.cat === 'heating'), from, to, stopped);
   if (tooFewDays(both.kept, both.total)) return null;
   const cold: Weather = new Map([...weather].filter(([d]) => !both.skip.has(d)));
@@ -364,7 +372,7 @@ export function climateChange(records: DayRecord[], weather: Weather, from: stri
   const now = side(from, to);
   const before = side(minusYears(from), minusYears(to));
   const change = perDjuChange(now.kwh, now.dju, before.kwh, before.dju);
-  return change === null ? null : { change, kept: both.kept, total: both.total };
+  return change === null ? null : { change, kept: both.kept, total: both.total, out: both.out };
 }
 
 // ------------------------------------------------------------------ hourly profiles

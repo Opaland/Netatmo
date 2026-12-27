@@ -62,6 +62,8 @@ export function reviewFigures(
       }${num(cmp.jours_compares) && num(cmp.jours_de_la_periode) ? `, sur les ${cmp.jours_compares} jours relevés les deux années (sur ${cmp.jours_de_la_periode})` : ''}`,
     );
   else if (num(cmp.evolution_pct)) figures.push(`Évolution : ${signed(cmp.evolution_pct)} (pas de comparaison à climat égal : hiver trop doux ou pas de chauffage avant)`);
+  else if (num(cmp.jours_compares) && num(cmp.jours_de_la_periode))
+    figures.push(`Pas de comparaison avec l’année d’avant : ${num(cmp.chauffage_kwh) ? 'hiver trop doux sur les' : 'seulement'} ${cmp.jours_compares} jours relevés les deux années (sur ${cmp.jours_de_la_periode})`);
   const out = Array.isArray(cmp.pieces_hors_comparaison) ? cmp.pieces_hors_comparaison.filter((p): p is string => typeof p === 'string') : [];
   if (out.length) figures.push(`Hors comparaison, non mesurés sur les deux périodes : ${out.map((p) => withNames(p, names)).join(', ')}`);
   const kept = rows(f.pistes).filter((t) => str(t.piste) && num(t.kwh_economises));

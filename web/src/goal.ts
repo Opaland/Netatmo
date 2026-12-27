@@ -5,6 +5,7 @@
 // Pure functions, no DOM (goal.test.ts); the card is in views/piece.ts.
 import { type DayRecord, addDays, minusYears, perDjuChange, seasonOf } from './aggregate';
 import { type Weather, dju } from './analysis';
+import { commonDays } from './measured-days';
 import { ADEME_PER_DEGREE } from './checks';
 import { signedPct } from './glossary';
 import { ROOM_ID as ID } from './room-id';
@@ -42,7 +43,7 @@ export interface GoalProgress {
   to: string;
   refFrom: string;
   refTo: string;
-  /** Days counted: with an outdoor temperature this year and a year earlier. */
+  /** Days counted: with a reading and an outdoor temperature this year and a year earlier. */
   days: number;
   now: { kwh: number; dju: number };
   ref: { kwh: number; dju: number };
@@ -61,6 +62,8 @@ export function goalProgress(records: DayRecord[], room: string, weather: Weathe
   const from = `${seasonOf(last).slice(0, 4)}-09-01`;
   const refFrom = minusYears(from);
   const refTo = minusYears(last);
+  // D172: a day lost on either side is out of both, its cold with its kWh: it read « Objectif atteint »
+  const lost = commonDays(records.filter((r) => r.room === room), from, last).skip;
   const kept = new Set<string>();
   const now = { kwh: 0, dju: 0 };
   const ref = { kwh: 0, dju: 0 };
@@ -70,7 +73,7 @@ export function goalProgress(records: DayRecord[], room: string, weather: Weathe
     if (d.endsWith('-02-29')) continue;
     const a = weather.get(d);
     const b = weather.get(minusYears(d));
-    if (!a || !b) continue;
+    if (!a || !b || lost.has(d)) continue;
     kept.add(d);
     kept.add(minusYears(d));
     now.dju += dju(a);
