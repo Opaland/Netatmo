@@ -24,7 +24,6 @@ import {
   fmtFactor,
   gridImpact,
   newGrid,
-  planPref,
   readPref,
   writePref,
 } from '../money';
@@ -324,7 +323,7 @@ function savePlan(changed: string): boolean {
   const typed = field('plan-paid').replace(',', '.');
   const count = Number(field('plan-count')) || DEFAULT_COUNT;
   const eur = Math.round(monthly * 100) / 100;
-  const old = planPref();
+  const old = billPlan();
   const day = lastDay();
   let plan: BillPlan = { monthly: eur, month, count };
   if (changed === 'plan-paid') {

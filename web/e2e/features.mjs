@@ -104,6 +104,7 @@ const DESTINATIONS = {
   'outils-economies': ['ol.gestes #geste-offre .geste-eur', '#geste-consigne a[href="#outils-consigne"]', 'a[href="#usages-veille"] .s', 'text:par an'],
   'outils-gestes': ['#acts-form #act-save', '#acts-list li.act [data-act-edit]', 'text:Comment c’est calculé'], // #808
   'outils-teletravail': ['#telework-card'],
+  'outils-depart': ['#depart-card #dep-total', '#depart-card .bill-lines', '.dep-steps', '.sim-note'],
   'outils-facture': ['#invoice-card #inv-add'],
   'historique-volets': ['#shutters-card', '#shutters-card .card-period', '#shutters-card .counted', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
   'outils-analyse': ['#insight-card .insight-usage'],
@@ -726,6 +727,25 @@ try {
       check(/hors ligne/.test(await page.locator('#etat-todo').innerText()), '#888 : la consigne ne dit pas que la pièce est hors ligne');
     }
     await checkHeight(page, 'etat', 'iphone');
+    // « Je pars »: a longer absence saves more, crossed dates are said, the room out of reach is
+    // named, and nothing of an empty home is written on the device
+    const kept = () => page.evaluate(() => JSON.stringify({ ...localStorage }));
+    await page.evaluate(() => void (location.hash = '#outils-depart'));
+    await page.waitForSelector('#dep-total');
+    const before = await kept();
+    const total = async () => Number((await page.locator('#dep-total').innerText()).replace(/[\s\u00a0\u202f]/g, '').match(/\d+/)?.[0] ?? 0);
+    const week = await total();
+    const from = await page.locator('#dep-from').inputValue();
+    const later = (n) => new Date(Date.parse(from) + n * 86400000).toISOString().slice(0, 10);
+    await page.locator('#dep-to').fill(later(21));
+    const long = await total();
+    check(long > week, `« Je pars » : trois semaines (${long} €) ne rapportent pas plus qu'une (${week} €)`);
+    await page.locator('#dep-to').fill(later(-2));
+    check(/retour après le départ/.test(await page.locator('#dep-result').innerText()), '« Je pars » : un retour avant le départ n’est pas dit');
+    check(/Radiateur arrêté\s: \S/.test(await page.locator('#dep-frost').innerText()), '« Je pars » : la pièce au poêle, sans radiateur, n’est pas signalée pour le gel');
+    check(/hors ligne\s: \S/.test(await page.locator('.dep-steps').innerText()), '« Je pars » : la pièce hors ligne n’est pas nommée');
+    const after = await kept();
+    check(after === before && !after.includes(later(21)), '« Je pars » : des dates d’absence sont écrites sur l’appareil');
   }
 
   // #311 / #302: Accueil holds in 3 iPhone screens; one period for the screen, each comparison named
@@ -866,7 +886,7 @@ try {
     await p.click('#demo');
     await ready(p, 60000);
     await p.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
-    for (const tool of ['solaire', 'voiture', 'pac', 'thermodynamique', 'consigne', 'teletravail', 'offres']) {
+    for (const tool of ['solaire', 'voiture', 'pac', 'thermodynamique', 'consigne', 'teletravail', 'depart', 'offres']) {
       await go(p, `outils-${tool}`);
       let over = 0;
       for (let i = 0; i < 20; i++) {
