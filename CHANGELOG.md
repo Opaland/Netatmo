@@ -134,6 +134,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Une panne en hiver n'améliore plus la note du logement** (#1047, D185) : les repères en kWh/m² par an (rapport,
   isolation, travaux) comptent chaque jour perdu d'après ses voisins et le disent ; au-delà d'un tiers des kWh
   estimés, plus de note.
+- **Le simulateur solaire ne gagne plus de soleil quand le compteur a une panne** (#1048) : un jour perdu est
+  rebâti d'après ses voisins et dit. Six semaines d'hiver perdues annonçaient 8,5 % de production en trop.
 - **Un seul écran pour la facture** (#1023, D174) : « Ma facture » réunit la prévision, les mensualités, le budget et la
   vérification d'une facture reçue. L'ancienne adresse y mène.
 - **La facture entière du mois est prévue** (#1019) : la tuile « Facture du logement » de l'Accueil dit ce qui est

@@ -344,6 +344,25 @@ export interface SimWindow {
   to: string;
   curveDays: number;
   rebuiltDays: number;
+  /** Of `rebuiltDays`, those with no reading at all: the mean of the nearest days stands for them. */
+  estimatedDays: number;
+}
+
+/** Readings taken on each side of a day the meter lost. */
+const NEAR_DAYS = 7;
+/** Days of a hole beyond which its two edges say nothing of its middle: left out, as before. */
+const MAX_HOLE = 92;
+
+/**
+ * The daily kWh of a day without a reading, between two that have one: the mean of the nearest. Left out,
+ * the window was scaled to 365 days: six winter weeks lost gave the panels 8 % more sun than the year has.
+ */
+function nearbyKwh(read: [string, number][], day: string): number | null {
+  const at = read.findIndex(([d]) => d > day);
+  if (at <= 0) return null; // before the first reading (a home newly read), or after the last
+  if (Date.parse(read[at][0]) - Date.parse(read[at - 1][0]) > MAX_HOLE * DAY_MS) return null;
+  const near = [...read.slice(Math.max(0, at - NEAR_DAYS), at), ...read.slice(at, at + NEAR_DAYS)];
+  return near.reduce((s, [, v]) => s + v, 0) / near.length;
 }
 
 const DAY_MS = 86400000;
@@ -371,7 +390,7 @@ function curveDay(curve: Curve, tz: string, day: string): number[] | null {
 /**
  * The last 365 days ending at the last day with a Linky reading: each day from the curve when
  * whole, else from the Linky daily total spread like the average curve day (weekday / weekend),
- * else left out. `shiftable(day)` gives the Wh piloting may move that day.
+ * else like its nearest days when the meter lost it (nearbyKwh), else left out. `shiftable(day)` gives the Wh piloting may move that day.
  */
 export function simWindow(curve: Curve, daily: Map<string, number>, tz: string, profile: HourProfile, shiftable: (day: string) => number): SimWindow | null {
   const known = [...curve.keys()].map((k) => k.slice(0, 10));
@@ -402,21 +421,27 @@ export function simWindow(curve: Curve, daily: Map<string, number>, tz: string, 
   const shapes = { week: shape(false), end: shape(true) };
   const days: SimDay[] = [];
   let rebuilt = 0;
+  let estimated = 0;
+  const read = new Map([...daily].filter(([day, v]) => day >= from && day <= last && v >= 0));
+  for (const [day, row] of whole) if (!read.has(day)) read.set(day, row.reduce((a, b) => a + b, 0) / 1000);
+  const inOrder = [...read].sort(([a], [b]) => (a < b ? -1 : 1));
   for (let day = from; day <= last; day = addDay(day, 1)) {
     let wh = whole.get(day) ?? null;
     let isRebuilt = false;
     if (!wh) {
-      const kwh = daily.get(day);
+      const own = daily.get(day);
+      const kwh = own ?? nearbyKwh(inOrder, day);
       const wd = new Date(`${day}T00:00:00Z`).getUTCDay();
       const s = (wd === 0 || wd === 6 ? shapes.end : shapes.week) ?? shapes.week ?? shapes.end;
-      if (kwh === undefined || !(kwh >= 0) || !s) continue;
+      if (kwh === null || !(kwh >= 0) || !s) continue;
       wh = s.map((x) => x * kwh * 1000);
       isRebuilt = true;
       rebuilt++;
+      if (own === undefined) estimated++;
     }
     days.push({ day, wh, prod: dayProduction(profile, tz, day), shiftable: Math.max(0, shiftable(day)), rebuilt: isRebuilt });
   }
-  return { days, from, to: last, curveDays: whole.size, rebuiltDays: rebuilt };
+  return { days, from, to: last, curveDays: whole.size, rebuiltDays: rebuilt, estimatedDays: estimated };
 }
 
 // ------------------------------------------------------------------ simulation

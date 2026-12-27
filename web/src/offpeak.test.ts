@@ -304,7 +304,7 @@ describe('#441 chaque jour compté avec ses plages, sur 365 jours', () => {
     // the ranges of today applied to the whole year (#428): every noon off-peak
     expect(simulate({ days }, { ...opts, offPeak: DATED.share }).saving).toBeCloseTo(365 * 0.2);
     // runAll, as the view calls it
-    const w = { days, from: YEAR[0], to: YEAR[364], curveDays: 365, rebuiltDays: 0 };
+    const w = { days, from: YEAR[0], to: YEAR[364], curveDays: 365, rebuiltDays: 0, estimatedDays: 0 };
     const inputs = { priceHp: 0.25, priceHc: 0.2, feedIn: 0, costPerKwc: 1000, batteryCostPerKwh: 500, batteryEfficiency: 90, heaterKw: null, evKwhWeek: null, evKw: null };
     expect(runAll(w, inputs, (d) => shareOn(DATED, d), [1])[0].rows[0].saving).toBeCloseTo(181 * 0.25 + 184 * 0.2);
   });
