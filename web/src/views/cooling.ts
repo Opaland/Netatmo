@@ -2,19 +2,18 @@
 // pièces », loaded on demand with its half hours (the last twelve months of room30). What a room
 // loses per hour once its radiator stops, at a gap of 10 °C with outdoors (D155), the rooms ranked
 // from the fastest to the slowest, each one linked to its page. The rules are in ../cooling.ts.
-import { addDays } from '../aggregate';
 import { datasetDoc, ds } from '../app';
-import { card, countedNote, howDetails, statusLine, waiting } from '../components';
+import { countedNote, howDetails, statusLine, waiting } from '../components';
 import { IDLE_WH, MAX_SPREAD, MIN_GAP, MIN_HOURS, MIN_NIGHTS, type RoomCooling, SKIP_SLOTS, WARMING, clockShift, coolingByRoom, lossAt10, nightOutdoor, timeConstant } from '../cooling';
-import { loadRoom30 } from '../data';
-import { rangeLabel } from '../glossary';
+import { type Dataset, loadRoom30 } from '../data';
+import { periodBounds, periodLine, rangeLabel } from '../glossary';
 import { SHARP_FALL } from '../room30';
 import { routeKey } from '../router';
 import { html } from '../trusted';
 import { esc, nf0, nf2, table } from '../ui';
 
 /** D156: the nights read are those of the last twelve months of the data. */
-const DAYS = 365;
+const PERIOD = '12m';
 const TITLE = 'Vitesse de refroidissement des pièces';
 
 interface Loaded {
@@ -23,9 +22,10 @@ interface Loaded {
   rooms: RoomCooling[];
 }
 
+const lastOf = (d: Dataset) => d.meta.last_day ?? d.records[d.records.length - 1]?.day ?? '';
+
 const found = datasetDoc<Loaded>(async (d) => {
-  const to = d.meta.last_day ?? d.records[d.records.length - 1]?.day ?? '9999-12-31';
-  const from = addDays(to, -(DAYS - 1));
+  const [from, to] = periodBounds(PERIOD, lastOf(d));
   const r30 = await loadRoom30(d, from);
   const tz = d.meta.home.timezone || 'Europe/Paris';
   return { from, to, rooms: coolingByRoom(r30, nightOutdoor(d.weather), { from, to, shift: (day) => clockShift(day, tz) }) };
@@ -34,7 +34,11 @@ const found = datasetDoc<Loaded>(async (d) => {
 const deg = (v: number) => `${nf2.format(Math.round(v * 100) / 100)}\u00a0°C`;
 const perHour = (k: number) => `${deg(lossAt10(k))} par heure`;
 
-const section = (body: string, how?: string) => card({ id: 'cooling-card', title: TITLE, body, how });
+/** The card: its period on the right of its title, like every card of Historique (#299). */
+const section = (to: string, body: string, how = '') => `<section class="card" id="cooling-card" aria-labelledby="cooling-card-title">
+  <div class="card-head"><h2 class="t-card" id="cooling-card-title">${TITLE}</h2>${to ? `<span class="card-period">${esc(periodLine(PERIOD, to))}</span>` : ''}</div>
+  ${body}${how ? howDetails('Comment c’est calculé', how) : ''}
+</section>`;
 
 const HOW = `<p class="hint">Une pièce dont le radiateur s’arrête perd sa chaleur d’autant plus vite qu’il fait froid dehors. L’appli lit les relevés à la demi-heure de chaque radiateur (température de sa sonde, énergie consommée) et retient, entre 21 h et 7 h, les nuits où le radiateur ne consomme rien pendant au moins ${nf0.format(SKIP_SLOTS / 2 + MIN_HOURS)} heures de suite (moins de ${nf0.format(IDLE_WH)} Wh par demi-heure), juste après avoir chauffé. La première heure n’est pas lue (le radiateur est encore chaud sous sa propre sonde) ; il faut ensuite ${nf0.format(MIN_HOURS)} heures de mesure au moins.</p>
   <p class="hint">Pour chaque nuit, la baisse de température est rapportée à l’écart moyen avec dehors, puis ramenée à un écart de 10 °C, pour comparer une nuit douce et une nuit de gel. Le chiffre d’une pièce est la <strong>médiane</strong> de ses nuits (une nuit à part ne le déplace pas) ; la fourchette est celle où tombe la moitié des nuits. La « constante de temps » dit la même chose autrement : le temps qu’il faudrait à la pièce, sans chauffage, pour perdre environ les deux tiers de son écart avec dehors.</p>
@@ -83,12 +87,12 @@ export function renderCooling(el: HTMLElement) {
   const d = ds;
   if (!d) return;
   if (!(d.meta.room30_years ?? []).length) {
-    el.innerHTML = html(section(`<p class="hint muted">Pas encore de relevés à la demi-heure : la collecte les ajoute nuit après nuit, et cette carte se remplit avec eux.</p>`));
+    el.innerHTML = html(section('', `<p class="hint muted">Pas encore de relevés à la demi-heure : la collecte les ajoute nuit après nuit, et cette carte se remplit avec eux.</p>`));
     return;
   }
   const loaded = found.get(d, () => el.isConnected && renderCooling(el));
   if (!loaded) {
-    el.innerHTML = html(section(found.status(d) === 'failed' ? statusLine('Relevés à la demi-heure indisponibles.') : waiting('des relevés à la demi-heure')));
+    el.innerHTML = html(section(lastOf(d), found.status(d) === 'failed' ? statusLine('Relevés à la demi-heure indisponibles.') : waiting('des relevés à la demi-heure')));
     return;
   }
   const byRoom = new Map(loaded.rooms.map((r) => [r.room, r]));
@@ -116,7 +120,9 @@ export function renderCooling(el: HTMLElement) {
   const detail = rows.map((x) => [esc(x.name), x.r.k !== null && x.r.k > 0 ? `${nf0.format(timeConstant(x.r.k))}\u00a0h` : '—', nf0.format(x.r.nights.length), skippedText(x.r)]);
   const period = nights.length ? `nuits sans chauffe ${rangeLabel(nights[0], nights[nights.length - 1])}` : `aucune nuit lisible ${rangeLabel(loaded.from, loaded.to)}`;
   el.innerHTML = html(
-    section(`
+    section(
+      loaded.to,
+      `
     ${countedNote(esc(`${period} · relevés à la demi-heure des radiateurs`))}
     ${verdict(rows) || `<p id="cooling-verdict" class="hint">Pas encore assez de nuits pour classer les pièces : il en faut ${nf0.format(MIN_NIGHTS)} par pièce, radiateur arrêté au moins ${nf0.format(SKIP_SLOTS / 2 + MIN_HOURS)} heures.</p>`}
     <p class="hint muted">De la pièce qui perd le plus vite à celle qui perd le moins vite. Plus le chiffre est grand, plus la pièce se refroidit vite.${grouped ? ' Les chambres regroupées ne sont pas détaillées.' : ''}</p>

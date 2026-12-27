@@ -96,6 +96,9 @@ try {
   const counted = await page.locator('#cooling-card .counted').innerText();
   check(/^Compté : nuits sans chauffe du \d+(er)? \S+ au \d+(er)? \S+ 2026/.test(counted), `période comptée : « ${counted} »`);
 
+  const period = await page.locator('#cooling-card .card-period').innerText();
+  check(/\d{4}/.test(period), `période de la carte : « ${period} »`);
+
   // 2. The detail and the method
   await page.locator('#cooling-card details summary', { hasText: 'Constante de temps' }).click();
   const detail = await page.evaluate(() => [...document.querySelectorAll('#cooling-card details .table-wrap tbody tr')].map((tr) => [...tr.cells].map((c) => c.textContent.trim())));
