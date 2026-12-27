@@ -363,7 +363,7 @@ function stepPhrase(e: Explanation, s: Step): string {
     }
     case 'pieces': {
       const top = e.rooms.filter((r) => !r.offline && !r.stopped && Math.sign(r.rest) === Math.sign(s.kwh)).slice(0, 2);
-      return top.length ? `${s.kwh > 0 ? 'la hausse' : 'la baisse'} des pièces, surtout ${and(top.map((r) => r.name))}` : 'les pièces';
+      return top.length ? `${s.kwh > 0 ? 'la hausse' : 'la baisse'} des pièces, ${and(top.map((r) => r.name))} en tête` : 'les pièces';
     }
     case 'horsligne': {
       return `${and(e.offline.map((o) => o.name)) || 'les pièces'} hors ligne`;
