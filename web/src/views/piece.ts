@@ -15,7 +15,7 @@ import { BEDROOMS_ID } from '../household';
 import { type TypedRange, declaredRangesOn, periodsFromR30, rangesOn, rangesText, toHours } from '../offpeak';
 import { NO_REFERENCE, TEMP, dayLong, dayShort, fmt1, fmtTemp, hourMin, hourRange, plural, rangeLabel, signedPct, vsLabel } from '../glossary';
 import { GOAL_CHOICES, goalOf, goalProgress, goalSentence, stopsOf, validGoals, withGoal } from '../goal';
-import { HOME_PERIODS, type HomeRange, homeRange, scopeTitle } from '../home';
+import { HOME_PERIODS, type HomeRange, homeRange, scopeSentences, scopeTitle } from '../home';
 import { screenPeriod } from '../period-default';
 import { daysBetween } from '../periods';
 import { bucketMarks, countIn, missingText } from '../periods';
@@ -238,9 +238,9 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
     const f = roomFigures(x.room.id, from, to);
     const pill = comfortPill(f.cold ?? 0, f.open, thr);
     const sub = x.run
-      ? `<span class="${tagClass(x.run.stopped ? 'neutral' : 'warn')}">${esc(offlineText(x.run))}</span>${x.est ? ` · ≈ ${esc(fmtKwh(x.est))} estimés` : ''}`
+      ? `<span class="${tagClass(x.run.stopped ? 'neutral' : 'warn')}">${esc(offlineText(x.run))}</span>${x.est ? `<span class="sr-only">,</span> ≈ ${esc(fmtKwh(x.est))} estimés` : ''}`
       : f.temp !== null
-        ? `${fmt1(f.temp)}\u00a0°C · <span class="${tagClass(stateTone(pill.level))}">${esc(pill.text)}</span>`
+        ? `${fmt1(f.temp)}\u00a0°C<span class="sr-only">,</span> <span class="${tagClass(stateTone(pill.level))}">${esc(pill.text)}</span>`
         : '<span class="muted">pas de température relevée</span>';
     const tag = x.room.id === BEDROOMS_ID ? ' <span class="tag">regroupées</span>' : '';
     return `<li><a class="row" href="#piece-${esc(encodeURIComponent(x.room.id))}" data-room-link="${esc(x.room.id)}"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}${tag}</span><span class="s">${sub}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
@@ -253,7 +253,7 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
     return `<li><a class="row" href="#piece-${esc(encodeURIComponent(x.room.id))}" data-room-link="${esc(x.room.id)}"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}</span><span class="s">${esc(sub)}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
   });
   view.innerHTML = html(`<h1 class="page-title" id="page-title" tabindex="-1">Pièces</h1>
-  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · coût, température et confort sur la période, trié par coût · froid : moyenne du jour sous ${fmtTemp(thr)}` })}
+  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: scopeSentences(scopeTitle(r), 'coût, température et confort sur la période, trié par coût', `froid : moyenne du jour sous ${fmtTemp(thr)}`) })}
   ${planSwitch()}
   ${heated.length ? `<ul class="list" aria-label="Pièces chauffées, de la plus chère à la moins chère">${heated.join('')}</ul>` : ''}
   ${water.length ? `<p class="section-title">Appareils</p><ul class="list" aria-label="Appareils">${water.join('')}</ul>` : ''}
@@ -271,7 +271,7 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
  */
 function renderPiecesPlan(view: HTMLElement, o: PiecesOpts, r: HomeRange) {
   view.innerHTML = html(`<h1 class="page-title" id="page-title" tabindex="-1">Pièces</h1>
-  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · le plan de la maison, chaque pièce colorée par la valeur choisie` })}
+  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: scopeSentences(scopeTitle(r), 'le plan de la maison, chaque pièce colorée par la valeur choisie') })}
   ${planSwitch()}
   <div class="part" id="pieces-plan"></div>
   <p class="section-title">Comparer avec l’an dernier</p>

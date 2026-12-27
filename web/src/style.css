@@ -669,6 +669,10 @@ button.icon-btn {
 .periodbar .seg {
   display: flex;
 }
+/* « Liste / Plan » (Pièces) stood on the frame of the list under it */
+#view > .seg {
+  margin-bottom: var(--space-4);
+}
 /* #737: on a wide screen a segment keeps the width of its words, never more than 200 px a button
    (four of them ran 260 px each across the page); on a phone the period still fills its line. */
 @media (min-width: 760px) {
@@ -3007,7 +3011,7 @@ input[type='range'] {
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--state-info-soft);
-  font-size: var(--font-sm);
+  font-size: var(--font-md);
 }
 .alert .ico {
   font-weight: 600;

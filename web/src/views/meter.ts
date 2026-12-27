@@ -11,7 +11,7 @@ import { ds, state } from '../app';
 import { barChart, cssVar } from '../charts';
 import { type LegendItem, alert, countedNote, gauge, legend, list, periodBar, waiting } from '../components';
 import { screenPeriod } from '../period-default';
-import { HOME_PERIODS, type HomeRange, homeRange, scopeTitle } from '../home';
+import { HOME_PERIODS, type HomeRange, homeRange, scopeSentences, scopeTitle } from '../home';
 import { lazyCard } from '../lazy';
 import {
   coverage,
@@ -59,7 +59,7 @@ function meterBar(r: HomeRange, what = 'tout le logement, relevé par le compteu
     rooms: state.rooms ? state.rooms.length : all,
     allRooms: all,
   });
-  return periodBar({ screen: 'usages', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · ${what}`, after: note ? `<br>${esc(note)}` : '' });
+  return periodBar({ screen: 'usages', value: r.period, options: HOME_PERIODS, scope: scopeSentences(scopeTitle(r), what), after: note ? `<br>${esc(note)}` : '' });
 }
 
 /** Entry point of the tab and of its detail pages (`route.page === 'usages-detail'`). */
