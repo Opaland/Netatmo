@@ -222,7 +222,7 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
     const f = roomFigures(x.room.id, from, to);
     const pill = comfortPill(f.cold ?? 0, f.open, thr);
     const sub = x.run
-      ? `<span class="${tagClass(x.run.stopped ? 'neutral' : 'warn')}">${esc(offlineText(x.run))}</span>${x.est ? `<span class="sr-only">,</span> ≈ ${esc(fmtKwh(x.est))} estimés` : ''}`
+      ? `<span class="${tagClass(x.run.stopped || x.run.cut ? 'neutral' : 'warn')}">${esc(offlineText(x.run))}</span>${x.est ? `<span class="sr-only">,</span> ≈ ${esc(fmtKwh(x.est))} estimés` : ''}`
       : f.temp !== null
         ? `${fmt1(f.temp)}\u00a0°C<span class="sr-only">,</span> <span class="${tagClass(stateTone(pill.level))}">${esc(pill.text)}</span>`
         : '<span class="muted">pas de température relevée</span>';
@@ -309,6 +309,16 @@ export function renderPiece(view: HTMLElement, id: string) {
         `Radiateur ${offlineText(run)}`,
         '',
         `<p>${esc(`${st.label ? `${st.label.charAt(0).toUpperCase()}${st.label.slice(1)}. ` : ''}${last ? `Dernière donnée reçue le ${dayShort(last, true)}. ` : ''}Pas de données attendues : la baisse de sa consommation électrique vient du changement de mode de chauffage, pas de vos réglages.`)} <a class="link" href="#parametres-logement">Réglage</a></p>`,
+      ),
+    );
+  } else if (run?.cut) {
+    // #1054: its circuit is noted off at the electrical panel: expected, not a failure
+    parts.push(
+      alert(
+        'info',
+        `${room.name} : ${offlineText(run)}`,
+        '',
+        `<p>Son circuit est noté coupé au tableau électrique : pas de données attendues. Les jours sans relevé ne sont pas à 0 kWh, ils manquent, et les comparaisons avec l’an dernier ne comptent pas cette pièce. <a class="link" href="#parametres-logement">Tableau électrique</a></p>`,
       ),
     );
   } else if (run) {

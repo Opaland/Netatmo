@@ -237,6 +237,45 @@ try {
     }
     await ctx.close();
   });
+
+  // ------------------------------------------------------------ Tableau électrique (#1054)
+  await part('tableau', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'parametres-logement');
+    const panel = page.locator('#panel-card');
+    await panel.locator('#panel-cut').waitFor(SHORT);
+    check(/Aucune pièce/.test(await panel.locator('#panel-cut').innerText()), 'tableau de la démo : une pièce déjà coupée');
+    // the demo house: the 4th radiator circuit of the first row supplies « Chambre enfant », silent since 5 nov.
+    await panel.locator('#pn-0-0-summary').click();
+    check((await value(page, '#pn-0-0-3-room')) === 'r-ch2', 'tableau de la démo : circuit de la chambre enfant introuvable');
+    await page.locator('#pn-0-0-3-off').check();
+    await panel.locator('#panel-cut b').waitFor(SHORT);
+    check(/Chambre enfant/.test(await panel.locator('#panel-cut b').innerText()), 'tableau : la pièce coupée n’est pas nommée');
+    check(await page.locator('#pn-0-0-3-off').evaluate((el) => el === document.activeElement), 'tableau : le focus quitte la case cochée');
+    check((await page.locator('[data-pn-row="0-0"]').getAttribute('open')) !== null, 'tableau : la rangée se referme');
+    for (const v of await seriousAxe(page)) errors.push(`${BROWSER} tableau : axe « ${v.id} » → ${v.targets.join(' | ')}`);
+    await panel.screenshot({ path: `${OUT}/logement-${BROWSER}-tableau.png` });
+    check(await page.evaluate(() => !document.documentElement.innerHTML.includes('undefined') && !Object.values(localStorage).some((v) => v.includes('Radiateur chambre enfant'))), 'tableau : un nom de circuit en clair dans le stockage');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'tableau : déborde à 360 px');
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await frames(page);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= 360), 'tableau : déborde à 360 px, texte à 200 %, rangée ouverte');
+    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+    // the room says why it is silent, without an alert; the draft survives a reload
+    await goto(page, 'piece-r-ch2');
+    await page.getByText(/coupée au tableau depuis le/).first().waitFor(SHORT);
+    check(!/hors ligne/i.test(await page.locator('#view').innerText()), 'pièce coupée : encore dite « hors ligne »');
+    await goto(page, 'accueil');
+    check(!/Chambre enfant hors ligne/.test(await page.locator('#view').innerText()), 'accueil : pièce coupée encore dite « hors ligne »');
+    await reopen(page);
+    await page.locator('#panel-cut b').waitFor(SHORT);
+    await page.locator('#panel-reset').click();
+    await page.locator('#panel-cut').getByText(/Aucune pièce/).waitFor(SHORT);
+    await goto(page, 'piece-r-ch2');
+    await page.getByText(/hors ligne depuis le/).first().waitFor(SHORT); // the witness
+    await ctx.close();
+  });
+
 } catch (e) {
   errors.push(`${BROWSER}: ${e.stack ?? e}`);
 } finally {
