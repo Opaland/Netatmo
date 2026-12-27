@@ -104,6 +104,7 @@ try {
 
   // Hiver contre hiver: the days missing of each winter are said under the change
   const winter = await text('.season-tiles + p');
+  check(/sur les \d+ jours relevés les deux hivers/i.test(winter), `Hiver contre hiver : les jours comparés ne sont pas dits (${winter})`); // D172
   check(/2024–2025\s: \d+ jours estimés ou manquants/.test(winter), `Hiver contre hiver : les manques de 2024–2025 ne sont pas dits (${winter})`);
   // #580: the note follows a sentence ended by a period: it starts with a capital
   check(/\. Hors Bureau \(ajouté le 20 oct\. 2025\)/.test(winter), `Hiver contre hiver : la note ne commence pas par une majuscule (${winter})`);

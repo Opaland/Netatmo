@@ -210,7 +210,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
   // #297: partial months (first data month, current month) and months with estimated or lost days
   const marksOf = (keys: string[]) => bucketMarks(keys, 'month', first, last, uncertain);
   if (mode === 'monthly') {
-    const m = corrected ? climateMonthly(records, ds!.weather!, last) : monthlyByYear(records);
+    const m = corrected ? climateMonthly(records, ds!.weather!, last, stoppedSince()) : monthlyByYear(records);
     labels = MONTHS_SHORT;
     ser = selected.map((y) => {
       const marks = marksOf(monthKeys(y));
@@ -244,7 +244,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
     let s = bySeason;
     if (corrected) {
       // re-key the corrected calendar months into Sept → Aug seasons
-      const cm = climateMonthly(records, ds!.weather!, last);
+      const cm = climateMonthly(records, ds!.weather!, last, stoppedSince());
       s = new Map();
       for (const [y, months] of cm) {
         months.forEach((v, m) => {

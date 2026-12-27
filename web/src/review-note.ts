@@ -63,9 +63,13 @@ export function reviewFigures(
     );
   else if (num(cmp.evolution_pct)) figures.push(`Évolution : ${signed(cmp.evolution_pct)} (pas de comparaison à climat égal : hiver trop doux ou pas de chauffage avant)`);
   else if (num(cmp.jours_compares) && num(cmp.jours_de_la_periode))
-    figures.push(`Pas de comparaison avec l’année d’avant : ${num(cmp.chauffage_kwh) ? 'hiver trop doux sur les' : 'seulement'} ${cmp.jours_compares} jours relevés les deux années (sur ${cmp.jours_de_la_periode})`);
+    figures.push(
+      num(cmp.chauffage_kwh) && num(cmp.chauffage_kwh_periode_precedente)
+        ? `Chauffage : ${kwh(cmp.chauffage_kwh)} contre ${kwh(cmp.chauffage_kwh_periode_precedente)} sur les ${cmp.jours_compares} jours relevés les deux années (sur ${cmp.jours_de_la_periode}), sans comparaison à climat égal`
+        : `Pas de comparaison avec l’année d’avant : seulement ${cmp.jours_compares} jours relevés les deux années (sur ${cmp.jours_de_la_periode})`,
+    );
   const out = Array.isArray(cmp.pieces_hors_comparaison) ? cmp.pieces_hors_comparaison.filter((p): p is string => typeof p === 'string') : [];
-  if (out.length) figures.push(`Hors comparaison, non mesurés sur les deux périodes : ${out.map((p) => withNames(p, names)).join(', ')}`);
+  if (out.length) figures.push(`Hors comparaison, pas assez mesurés sur les deux périodes : ${out.map((p) => withNames(p, names)).join(', ')}`);
   const kept = rows(f.pistes).filter((t) => str(t.piste) && num(t.kwh_economises));
   const tracks = kept.map((t) => {
       const setpoint = num(t.consigne_moyenne_c) && num(t.consigne_proposee_c) ? ` (de ${nf(1).format(t.consigne_moyenne_c)} à ${nf(1).format(t.consigne_proposee_c)} °C en moyenne)` : '';

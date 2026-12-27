@@ -130,7 +130,8 @@ dit si le logement a vraiment consommé plus ou moins. Les pièces de « pieces_
 n'ont pas été assez mesurées sur les deux périodes : ne les compare pas. « jours_compares » sur \
 « jours_de_la_periode », quand il est fourni : des jours ont été perdus, les chiffres et les degrés-jours \
 de « comparaison » ne portent que sur les jours relevés les deux années ; dis-le, et ne les compare pas aux \
-totaux de la période. Sans aucun kWh dans « comparaison », dis que trop de jours manquent pour comparer.
+totaux de la période. Si « jours_compares » y est sans aucun kWh, dis que trop de jours manquent pour \
+comparer ; sans « jours_compares » ni kWh, ne compare pas les deux périodes.
 - Les pistes sont celles de « pistes » (trois au plus), dans l'ordre de leur rang ; reprends \
 pour chacune ses kWh, et ses euros quand ils sont donnés, et dis que c'est une estimation par la règle indiquée dans \
 « hypothese », pas une mesure. N'en propose pas d'autre.
@@ -281,7 +282,7 @@ def review_facts(store: Store, key: str) -> dict | None:
         every = common_days({r: daily[r] for r in both if r in daily}, first, last, stopped)
         cmp: dict = {}
         # a day or a room lost on one side: the raw totals do not compare, they are not given
-        if every.kept == every.total and set(every.rooms) == {r for r in both if now[r] or kwh(r, pfirst, plast)}:
+        if every.kept == every.total and not every.out:
             cmp["total_kwh"], cmp["total_kwh_periode_precedente"] = r1(cmp_now), r1(cmp_prev)
             cmp["evolution_pct"] = round(pct_change(cmp_now, cmp_prev))
         if common.kept < common.total:
@@ -307,8 +308,7 @@ def review_facts(store: Store, key: str) -> dict | None:
             cmp["chauffage_kwh_par_dju"] = round(w_now / d_now, 2)
             cmp["chauffage_kwh_par_dju_periode_precedente"] = round(w_prev / d_prev, 2)
             cmp["evolution_a_climat_egal_pct"] = round(change)
-        seen = {r for r in heated if now[r] or kwh(r, pfirst, plast)}
-        out = set(left_out) | (seen - set(common.rooms))  # read on half of the days or fewer: named too
+        out = set(left_out) | every.out | common.out  # read on half of the days or fewer: named too
         if out:
             cmp["pieces_hors_comparaison"] = sorted(room_alias[r] for r in out if r in room_alias)
         facts["comparaison"] = cmp

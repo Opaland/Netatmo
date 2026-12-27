@@ -136,15 +136,21 @@ export function atColdOf(records: DayRecord[], weather: Weather, newer: readonly
  * month), from its days with a temperature (onWeather), plus the rest unchanged. The month of
  * `last`, still running, is compared with the same share of an average month, over its degree
  * days up to `last`. D172: the cold of the days without any reading is not counted, a day lost is no
- * saving, and a month with too few days read has no value.
+ * saving, and a month with too few days read has no value. A room lost while others are read stays as
+ * measured. `stopped`: the rooms switched off on purpose, whose silence is a real 0.
  */
-export function climateMonthly(records: DayRecord[], weather: Weather, last: string): Map<number, (number | null)[]> {
+export function climateMonthly(records: DayRecord[], weather: Weather, last: string, stopped: StoppedSince = new Map()): Map<number, (number | null)[]> {
   const heating = records.filter((r) => r.cat === 'heating');
   const heat = monthlyByYear(heating);
   const measured = monthlyByYear(onWeather(heating, weather));
   const other = monthlyByYear(records.filter((r) => r.cat !== 'heating'));
   const { normal } = monthlyDju(weather);
   const read = new Set(heating.map((r) => r.day));
+  const byRoom = daysRead(heating);
+  for (const [room, since] of stopped) {
+    if (!byRoom.has(room)) continue;
+    for (let d = since || [...read].sort()[0]; d <= last; d = addDays(d, 1)) if (!read.has(d) && wasRead(byRoom, room, d, stopped)) read.add(d);
+  }
   const cold = monthlyDju(new Map([...weather].filter(([d]) => read.has(d) && d <= last))).byYear;
   const counted = new Map<string, number>();
   for (const d of read) counted.set(d.slice(0, 7), (counted.get(d.slice(0, 7)) ?? 0) + 1);

@@ -716,9 +716,7 @@ def year_compared(store: Store, month: str) -> tuple[dict | None, set[str], Comm
     first, last = _month_bounds(month)
     daily = {rid: days for rid, days in store.daily().items() if rid in rooms}
     common = common_days(daily, first, last, stopped_since(store.meta))
-    pfirst, plast = _minus_year(first), _minus_year(last)
-    seen = {r for r, ds in daily.items() if any(first <= d <= last or pfirst <= d <= plast for d in ds)}
-    left = left | (seen - set(common.rooms))
+    left = left | common.out
     if common.kept == common.total and not left:
         return compute_facts(store, month), left, common
     if too_few_days(common.kept, common.total):
@@ -737,11 +735,10 @@ def analysis_facts(store: Store, month: str) -> dict:
     it; under a week of them it holds no figure to compare."""
     facts = compute_facts(store, month)
     both, left, common = year_compared(store, month)
-    lost = common.kept < common.total
-    if not left and not lost:
-        return facts
-    # nothing at all the year before: nothing to compare, and nothing lost to tell of
-    if not common.kept and not any(facts[f"{k}_annee_precedente"] for k in _COMPARED_PAIRS[:3]):
+    # nothing at all the year before (the first year of data): no day was lost, and no 0 is sent either
+    first_year = not common.kept and not any(facts[f"{k}_annee_precedente"] for k in _COMPARED_PAIRS[:3])
+    lost = common.kept < common.total and not first_year
+    if not left and not lost and not first_year:
         return facts
     room_alias, _modules = pseudonyms(store)
     named = sorted(room_alias[r] for r in left if r in room_alias)
@@ -762,9 +759,10 @@ def analysis_facts(store: Store, month: str) -> dict:
             block["pieces"] = both["pieces"]
     if named:
         block["pieces_hors_comparaison"] = named
-    facts["comparaison_annee_precedente"] = block
+    if block:
+        facts["comparaison_annee_precedente"] = block
     for row in facts["pieces"]:
-        if lost or row["piece"] in named:
+        if lost or first_year or row["piece"] in named:
             row.pop("kwh_annee_precedente")
             row.pop("evolution_kwh")
     return facts

@@ -74,7 +74,7 @@ describe('les chiffres calculés et les trois pistes', () => {
     expect(figures).toEqual([
       'Consommation : 4\u202f711\u00a0kWh, environ 905\u00a0€ d’énergie (abonnement exclu)',
       'À climat égal : +8 % par degré-jour (1,33\u00a0kWh contre 1,23)',
-      'Hors comparaison, non mesurés sur les deux périodes : Bureau, Chauffe-eau',
+      'Hors comparaison, pas assez mesurés sur les deux périodes : Bureau, Chauffe-eau',
     ]);
     expect(reviewFigures({ ...FACTS, comparaison: { ...FACTS.comparaison, evolution_a_climat_egal_pct: -15 } }).figures[1]).toMatch(/^À climat égal : −15 %/);
     // D172: days not read on one side, said beside the figure
@@ -86,6 +86,8 @@ describe('les chiffres calculés et les trois pistes', () => {
     expect(reviewFigures({ ...FACTS, comparaison: cmp }).figures[1]).toBe('Évolution : +12 % (pas de comparaison à climat égal : hiver trop doux ou pas de chauffage avant)');
     // D172: five days read the year before said « Évolution : +4 988 % (… hiver trop doux…) »
     expect(reviewFigures({ ...FACTS, comparaison: { jours_compares: 5, jours_de_la_periode: 212 } }).figures[1]).toBe('Pas de comparaison avec l’année d’avant : seulement 5 jours relevés les deux années (sur 212)');
+    // no outdoor temperature: not « hiver trop doux », the kWh of the days compared
+    expect(reviewFigures({ ...FACTS, comparaison: { chauffage_kwh: 300, chauffage_kwh_periode_precedente: 310, jours_compares: 150, jours_de_la_periode: 212 } }).figures[1]).toMatch(/^Chauffage : 300\skWh contre 310\skWh sur les 150 jours relevés les deux années \(sur 212\), sans comparaison à climat égal$/);
   });
 
   it('les pistes dans leur rang, kWh et euros, l’hypothèse dite une fois', () => {

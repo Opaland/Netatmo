@@ -5,7 +5,7 @@
 // Pure functions, no DOM (goal.test.ts); the card is in views/piece.ts.
 import { type DayRecord, addDays, minusYears, perDjuChange, seasonOf } from './aggregate';
 import { type Weather, dju } from './analysis';
-import { commonDays } from './measured-days';
+import { type StoppedSince, commonDays, tooFewDays } from './measured-days';
 import { ADEME_PER_DEGREE } from './checks';
 import { signedPct } from './glossary';
 import { ROOM_ID as ID } from './room-id';
@@ -49,6 +49,8 @@ export interface GoalProgress {
   ref: { kwh: number; dju: number };
   /** Change of the kWh per degree day, %. */
   change: number;
+  /** Bedrooms of a group read too few days, left out of both sides (D172). */
+  out: number;
   /** Part of the goal already done (0 when nothing yet; above 1 when beyond). */
   share: number;
 }
@@ -56,14 +58,16 @@ export interface GoalProgress {
 /**
  * The way to a goal of `room`: its kWh per degree day of the current heating season to `last`,
  * against the same days a year earlier, on the days with an outdoor temperature both years. Null
- * without enough cold on either side (MIN_DJU_SPAN) or without heating a year earlier.
+ * without enough cold on either side (MIN_DJU_SPAN), without heating a year earlier or with too few days
+ * read on both sides. `stopped`: the rooms switched off on purpose, whose silence is a real 0 (D172).
  */
-export function goalProgress(records: DayRecord[], room: string, weather: Weather, last: string, goal: number): GoalProgress | null {
+export function goalProgress(records: DayRecord[], room: string, weather: Weather, last: string, goal: number, stopped?: StoppedSince): GoalProgress | null {
   const from = `${seasonOf(last).slice(0, 4)}-09-01`;
   const refFrom = minusYears(from);
   const refTo = minusYears(last);
   // D172: a day lost on either side is out of both, its cold with its kWh: it read « Objectif atteint »
-  const lost = commonDays(records.filter((r) => r.room === room), from, last).skip;
+  const common = commonDays(records.filter((r) => r.room === room), from, last, stopped);
+  if (tooFewDays(common.kept, common.total)) return null;
   const kept = new Set<string>();
   const now = { kwh: 0, dju: 0 };
   const ref = { kwh: 0, dju: 0 };
@@ -73,20 +77,20 @@ export function goalProgress(records: DayRecord[], room: string, weather: Weathe
     if (d.endsWith('-02-29')) continue;
     const a = weather.get(d);
     const b = weather.get(minusYears(d));
-    if (!a || !b || lost.has(d)) continue;
+    if (!a || !b || common.skip.has(d)) continue;
     kept.add(d);
     kept.add(minusYears(d));
     now.dju += dju(a);
     ref.dju += dju(b);
   }
-  for (const r of records) {
-    if (r.room !== room || !kept.has(r.day)) continue;
+  for (const r of common.records) {
+    if (!kept.has(r.day)) continue;
     if (r.day >= from && r.day <= last) now.kwh += r.kwh;
     else if (r.day >= refFrom && r.day <= refTo) ref.kwh += r.kwh;
   }
   const change = perDjuChange(now.kwh, now.dju, ref.kwh, ref.dju);
   if (change === null) return null;
-  return { goal, from, to: last, refFrom, refTo, days: kept.size / 2, now, ref, change, share: Math.max(0, -change / goal) };
+  return { goal, from, to: last, refFrom, refTo, days: kept.size / 2, now, ref, change, out: common.out.size, share: Math.max(0, -change / goal) };
 }
 
 const pct0 = (v: number) => `${Math.round(v * 100)} %`;

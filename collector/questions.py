@@ -73,8 +73,8 @@ n'extrapole et ne recalcule aucun chiffre ; tu peux arrondir un chiffre fourni �
 - « evolution_a_climat_egal_pct » corrige la rigueur du mois (degrés-jours) : c'est le chiffre qui dit si \
 le logement a vraiment consommé plus ou moins. Les pièces de « pieces_hors_comparaison » n'ont pas été \
 assez mesurées sur les deux mois : ne les compare pas. « jours_compares » sur « jours_du_mois », quand il \
-est fourni : des jours ont été perdus, les chiffres de cette question ne comptent que les jours relevés \
-les deux années ; dis-le.
+est fourni : des jours ont été perdus, les kWh, les euros et les degrés-jours de cette question ne \
+comptent que les jours relevés les deux années ; dis-le.
 - Une estimation (« hypothese ») se dit comme telle, jamais comme une mesure. Un jour sans mesure est \
 inconnu, pas nul.
 - Les pièces et les prises sont désignées par des pseudonymes (« Pièce A », « prise 1 ») : reprends-les \

@@ -27,6 +27,25 @@ describe('objectif de pièce à climat égal (#152)', () => {
     expect(p.change).toBeCloseTo(0, 9);
     expect(p.days).toBe(153 - 30);
   });
+  it('un radiateur arrêté volontairement garde ses jours, un vrai 0 (D172)', () => {
+    const { records, weather } = seasons(6, 6, 1, 1);
+    const cut = records.filter((r) => r.room !== 'r-ch' || r.day < '2025-11-11');
+    expect(goalProgress(cut, 'r-ch', weather, LAST, 10, new Map([['r-ch', '2025-11-11']]))!.change).toBeCloseTo((71 / 153 - 1) * 100, 6);
+  });
+  it('trop peu de jours relevés des deux côtés : aucune progression annoncée', () => {
+    const { records, weather } = seasons(-10, -10, 0.8, 1);
+    expect(goalProgress(records.filter((r) => r.day < '2025-09-01' || r.day > '2026-01-26'), 'r-ch', weather, LAST, 10)).toBeNull();
+  });
+  it('un groupe de chambres : celle qui n’est plus relevée sort des deux côtés', () => {
+    const { records, weather } = seasons(6, 6, 1, 1);
+    const group = records.filter((r) => r.room === 'r-ch').map((r): DayRecord => {
+      const parts = ['c1', 'c2'].filter((c) => c === 'c1' || r.day < '2025-10-15').map((room) => ({ ...r, room, kwh: r.kwh / 2 }));
+      return { ...r, kwh: parts.reduce((s, p) => s + p.kwh, 0), parts };
+    });
+    const p = goalProgress(group, 'r-ch', weather, LAST, 10)!;
+    expect(p.change).toBeCloseTo(0, 9);
+    expect(p.out).toBe(1);
+  });
   it('un hiver plus froid à kWh par degré-jour égal : aucune progression ni recul', () => {
     const { records, weather } = seasons(2, 8, 0.5, 0.5); // much colder this winter, more kWh
     const p = goalProgress(records, 'r-ch', weather, LAST, 10)!;

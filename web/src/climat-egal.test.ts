@@ -116,6 +116,13 @@ describe('onWeather, la règle du collecteur (#841)', () => {
     expect(climateMonthly(four, weather(), '2025-02-10').get(2025)![0]).toBeNull();
   });
 
+  it('mois par mois : un radiateur arrêté volontairement est un vrai 0, pas un jour perdu', () => {
+    const room = records[0].room;
+    const cut = records.filter((r) => r.day <= '2025-01-10');
+    const full = climateMonthly(records, weather(), '2025-01-31').get(2025)![0]!;
+    expect(climateMonthly(cut, weather(), '2025-01-31', new Map([[room, '2025-01-11']])).get(2025)![0]).toBeCloseTo((full * 10) / 31, 6);
+  });
+
   it('chaque écran qui divise par des degrés-jours passe par onWeather ou compare jour à jour', () => {
     const calls = sources().filter(([f, text]) => f !== 'aggregate.ts' && /perDjuChange\(/.test(text));
     // week.ts refuses a span with a missing day, goal.ts adds the days in pairs that have both

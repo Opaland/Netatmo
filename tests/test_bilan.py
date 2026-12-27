@@ -119,6 +119,31 @@ def test_a_room_read_too_few_days_is_left_out_and_named(tmp_path):
     assert cmp["chauffage_kwh"] == (6 + 4) * 212
 
 
+def test_a_room_read_at_zero_both_years_hides_no_total(tmp_path):
+    """D172: a radiator read every day and never on loses no day: the raw totals still compare."""
+    store = home(tmp_path)
+    for d in [*PREV, *NOW]:
+        store.merge("300", d, 0.0)
+    for d in PREV:
+        store.merge("400", d, 0.0)
+    cmp = review_facts(store, SEASON)["comparaison"]
+    assert "evolution_pct" in cmp and "total_kwh" in cmp and "jours_compares" not in cmp
+
+
+def test_the_cost_compared_counts_the_common_days(tmp_path):
+    """D172: the euros of the month and of the year before on the same days as the kWh."""
+    store = home(tmp_path)
+    full = analysis_facts(store, "2026-01")["comparaison_annee_precedente"]
+    days = store.doc("2025")["daily"]
+    for room in ("100", "200", "500", "600"):
+        for d in [d for d in PREV if d.startswith("2025-01")][:10]:
+            days[room].pop(d, None)
+    cut = analysis_facts(store, "2026-01")["comparaison_annee_precedente"]
+    assert cut["jours_compares"] == 21
+    for key in ("cout_energie_estime_eur", "cout_energie_estime_eur_annee_precedente"):
+        assert cut[key] == pytest.approx(full[key] * 21 / 31, rel=0.02)
+
+
 def test_a_radiator_switched_off_on_purpose_keeps_its_days(tmp_path):
     """#346, D172: the Cuisine off since 1 January and read no more: its silence is a real 0."""
     store = home(tmp_path)

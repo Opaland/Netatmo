@@ -33,6 +33,7 @@ class CommonDays:
     now: set[str]  # the days kept of the span
     before: set[str]  # and of the year before
     rooms: list[str]  # the rooms compared
+    out: set[str]  # the rooms read on half of the days or fewer, left out (TS `out`)
     kept: int
     total: int
 
@@ -63,4 +64,4 @@ def common_days(daily: dict[str, dict], first: str, last: str, stopped: dict[str
     some = [d for d in days if any(read(r, d) for r in rooms) and any(read(r, minus_year(d)) for r in rooms)]
     left = [r for r in rooms if sum(d in both[r] for d in some) * 2 > len(some)]
     kept = [d for d in some if all(d in both[r] for r in left)] if left else []
-    return CommonDays(set(kept), {minus_year(d) for d in kept}, left, len(kept), span)
+    return CommonDays(set(kept), {minus_year(d) for d in kept}, left, set(rooms) - set(left), len(kept), span)

@@ -141,8 +141,14 @@ export function roomNameShown(): (id: string) => string {
   return (id) => name.get(id) ?? id;
 }
 
-/** The names shown of raw rooms, a grouped bedroom under the name of its group (never its own). */
-export const roomNamesOf = (raw: Iterable<string>): string => [...new Set([...raw].map((r) => ds!.roomMap?.get(r) ?? r))].map(roomNameShown()).join(', ');
+/** The names shown of raw rooms, a grouped bedroom under the name of its group (never its own), « en partie » when others of the group stay. */
+export function roomNamesOf(raw: Iterable<string>): string {
+  const out = new Set(raw);
+  const shown = (r: string) => ds!.roomMap?.get(r) ?? r;
+  const partial = new Set([...(ds!.roomMap ?? [])].filter(([r]) => !out.has(r)).map(([, id]) => id));
+  const nameOf = roomNameShown();
+  return [...new Set([...out].map(shown))].map((id) => nameOf(id) + (partial.has(id) ? PARTLY : '')).join(', ');
+}
 
 /** The rooms of `reasons` out of `records`, their names and the sentence that says so (#570). */
 function leftOutOf(records: DayRecord[], reasons: Map<string, string | null>): { records: DayRecord[]; ids: Set<string>; names: string[]; phrase: string } {

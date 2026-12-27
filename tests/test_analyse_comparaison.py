@@ -77,6 +77,16 @@ def test_a_room_measured_on_one_side_is_out_of_the_year_comparison_and_named(tmp
     assert water == {"piece": "Pièce B", "usage": "chauffe-eau", "kwh": 155.0}  # no year before, no evolution
 
 
+def test_the_first_year_of_data_sends_no_zero_for_the_year_before(tmp_path):
+    """D172: nothing in January 2023: no « 0 kWh » a year before, no rise of a whole month, no day « lost »."""
+    store = home(tmp_path)
+    store.doc("2023")["daily"].clear()
+    facts = analysis_facts(store, "2024-01")
+    assert not [k for k in facts if k.endswith("kwh_annee_precedente") or k.endswith("eur_annee_precedente")]
+    assert not [p for p in facts["pieces"] if "kwh_annee_precedente" in p or "evolution_kwh" in p]
+    assert "jours_compares" not in facts.get("comparaison_annee_precedente", {})
+
+
 def test_rooms_measured_on_both_sides_keep_the_facts_as_before(tmp_path):
     store = home(tmp_path, water_before=True)
     facts = analysis_facts(store, "2024-01")
