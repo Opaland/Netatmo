@@ -52,7 +52,10 @@ const duration = (hours: number) => {
   const m = Math.round(hours * 60);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 };
-const kvaAt = (day: string) => state.simKva ?? periodAt(contracts(), day)?.kva ?? 9;
+const contractKva = (day: string) => periodAt(contracts(), day)?.kva ?? 9;
+const kvaAt = (day: string) => state.simKva ?? contractKva(day);
+/** #946: the power simulated in Offres, when it is not the one of the contract on `day`. */
+const simulated = (day: string) => (state.simKva && state.simKva !== contractKva(day) ? state.simKva : null);
 
 /** Entry point: appends the card to the Compare view (once), when the offers can be priced. */
 export function mountEv(view: HTMLElement) {
@@ -157,7 +160,7 @@ export function mountEv(view: HTMLElement) {
         `+${fmtEur(tot(withEv, k) - tot(without, k))}`,
       ]),
     )}
-    ${state.simKva ? html`<p class="hint">Puissance souscrite simulée : ${state.simKva} kVA (choisie dans <a href="#outils-offres">Quelle offre coûte le moins ?</a>), pas celle de votre contrat.</p>` : ''}
+    ${simulated(last) ? html`<p class="hint">Puissance souscrite simulée : ${state.simKva} kVA (choisie dans <a href="#outils-offres">Quelle offre coûte le moins ?</a>), pas celle de votre contrat.</p>` : ''}
     <p class="hint muted">Abonnement compris, ${days} jours chiffrés entre le ${longDate(splits[0]?.day ?? from)} et le ${longDate(last)}, ${
       d.linky.size ? 'tout le logement (Linky)' : 'radiateurs et chauffe-eau seulement (sans Linky, « sans voiture » ne couvre pas tout le logement ; la différence reste juste)'
     }.</p>`;
@@ -191,12 +194,13 @@ function drawPeaks(zone: HTMLElement, plan: NonNullable<ReturnType<typeof evPlan
   const from = addDays(minusYears(end), 1);
   const r = chargePeaks(curve, ds.meta.home.timezone, from, end, plan, kvaAt);
   const kva = kvaAt(end);
+  const limit = simulated(end) ? `puissance simulée (${kva} kVA)` : `puissance souscrite (${kva} kVA aujourd'hui)`;
   const need = KVA_STEPS.find((k) => k * 1000 >= r.maxW) ?? 36;
   const when = r.maxKey ? ` le ${longDate(r.maxKey.slice(0, 10))} à ${r.maxKey.slice(11, 16)}` : '';
   zone.innerHTML = html`<h3>Le compteur tiendrait-il ?</h3>${
     r.slots
-      ? alertHtml('warn', `Sur ${nf0.format(r.covered / 48)} jours de courbe de charge, <strong>${nf0.format(r.slots)} demi-heure${r.slots > 1 ? 's' : ''}</strong> (${r.days} jour${r.days > 1 ? 's' : ''}) dépasseraient la puissance souscrite (${kva} kVA aujourd'hui) avec la recharge, contre ${nf0.format(r.slotsBefore)} sans. Il faudrait au moins <strong>${need} kVA</strong>, ou une recharge plus lente ou plus tardive.`, { role: 'status' })
-      : `<p class="hint"><strong>Aucune demi-heure</strong> au-dessus de la puissance souscrite (${kva} kVA aujourd'hui) sur ${nf0.format(r.covered / 48)} jours de courbe de charge, recharge comprise.</p>`
+      ? alertHtml('warn', `Sur ${nf0.format(r.covered / 48)} jours de courbe de charge, <strong>${nf0.format(r.slots)} demi-heure${r.slots > 1 ? 's' : ''}</strong> (${r.days} jour${r.days > 1 ? 's' : ''}) dépasseraient la ${limit} avec la recharge, contre ${nf0.format(r.slotsBefore)} sans. Il faudrait au moins <strong>${need} kVA</strong>, ou une recharge plus lente ou plus tardive.`, { role: 'status' })
+      : `<p class="hint"><strong>Aucune demi-heure</strong> au-dessus de la ${limit} sur ${nf0.format(r.covered / 48)} jours de courbe de charge, recharge comprise.</p>`
   }
   <p class="hint muted">Demi-heure la plus chargée avec la recharge : ${kw(r.maxW)}${when} (sans la voiture, le maximum était ${kw(r.maxBeforeW)}).</p>`;
 }

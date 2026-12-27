@@ -22,10 +22,14 @@ export interface TodoItem {
 /** Ranks of the sources: a home that is cold, then data that stop, then money. */
 export const TODO_RANK = { cold: 1, offline: 2, renew: 3, tariff: 4, budget: 5, gains: 6 } as const;
 
+/** D166: the gain is left out beside four rows more urgent (the Accueil holds in three screens, #311). */
+const ROWS_WITH_GAIN = 4;
+
 /** The items in the order of the list, one per key (the last given wins). */
 export function orderTodo(items: TodoItem[]): TodoItem[] {
   const byKey = new Map<string, TodoItem>();
   for (const x of items) byKey.set(x.key, x);
+  if (byKey.size > ROWS_WITH_GAIN) byKey.delete('gains');
   return [...byKey.values()].sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key));
 }
 

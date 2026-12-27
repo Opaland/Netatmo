@@ -531,10 +531,16 @@ try {
         check(hs.length > 1 && new Set(hs).size === 1, `#945 : ${key}, des champs de hauteurs différentes sur le même formulaire (${[...new Set(hs)].join(', ')} px)`);
       }
       // #946: a power simulated in Offres follows the user to the car: said there, and named when it has no tariff
-      for (const [kva, want] of [['15', 'Puissance souscrite simulée : 15 kVA'], ['18', 'Aucun tarif réglementé connu à 18 kVA'], ['', null]]) {
+      // (12 kVA is the contract of the demo: nothing to say)
+      for (const [kva, want] of [['15', 'Puissance souscrite simulée : 15 kVA'], ['18', 'Aucun tarif réglementé connu à 18 kVA'], ['12', null], ['', null]]) {
         await m('outils-offres', () => 0);
         await page.locator('[data-set=simKva]').selectOption(kva);
         const said = await m('outils-voiture', () => document.querySelector('#ev-result').innerText.replace(/\s+/g, ' '));
+        if (kva === '15') {
+          await page.waitForSelector('#ev-peak h3', { timeout: 15000 });
+          const peak = await page.locator('#ev-peak').innerText();
+          check(/puissance simulée \(15 kVA\)/.test(peak) && !/aujourd'hui/.test(peak), `#946 : dépassements comptés à la puissance simulée sans le dire (${peak.slice(0, 200)})`);
+        }
         check(want ? said.includes(want) : /Avec la voiture/.test(said) && !/simulée/.test(said), `#946 : voiture, puissance simulée « ${kva} » : ${said.slice(-200)}`);
       }
       const chips = await m('outils-questions', () => {
