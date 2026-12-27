@@ -122,7 +122,7 @@ export function gainsItem(all: Geste[]): TodoItem | null {
 
 export function addGains() {
   const item = gainsItem(gestes());
-  if (item) addTodo(item);
+  if (item) addTodo(item, true);
 }
 
 const gesteHtml = (g: Geste, i: number) => `<li class="card geste" id="geste-${g.id}">

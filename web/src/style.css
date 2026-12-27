@@ -2011,12 +2011,6 @@ fieldset.prices {
   .table-wrap :is(th, td):first-child {
     background: var(--print-paper) !important;
   }
-  /* #903: a key of legend is a background, which a browser does not print unless told to */
-  .legend i,
-  .swatch {
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
 }
 .sub-title {
   margin: var(--space-4) 0 var(--space-1);
@@ -2360,6 +2354,7 @@ fieldset.secrets input,
   .plan-fold > summary::before,
   .rooms-picker > summary::before,
   .incident-month > summary::before,
+  details.method > summary::before,
   .source-quality > summary::before {
     forced-color-adjust: none;
     background: CanvasText;
@@ -2736,11 +2731,6 @@ code.hash {
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
-/* #919: the list clips what leaves it (its rounded corners), the focus ring of a row included:
-   the ring is drawn inside the row */
-.list .row:focus-visible {
-  outline-offset: -3px;
-}
 .card .list {
   border: 0;
   border-radius: 0;
@@ -2796,18 +2786,20 @@ code.hash {
 .list .row:focus-visible {
   outline-offset: -3px;
 }
-/* the ring follows the rounded corners of the frame on its first and last rows */
-.list > li:first-child > .row:focus-visible {
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-}
-.list > li:last-child > .row:focus-visible {
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-}
-.list > li:only-child > .row:focus-visible {
-  border-radius: var(--radius-lg);
-}
-.card .list > li > .row:focus-visible {
+/* the ring follows the corners of the frame on its first and last rows, rounded or not */
+.list > li,
+.list > li > .row:focus-visible {
   border-radius: 0;
+}
+.list > li:first-child,
+.list > li:first-child > .row:focus-visible {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+.list > li:last-child,
+.list > li:last-child > .row:focus-visible {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
 }
 .list {
   container-type: inline-size;
@@ -3873,7 +3865,7 @@ body:not(.simple-nav) #view[data-page='parametres-sources'] .card div > h3 {
 }
 /* #896, point 2: a sentence to read is in the size of the text (16 px); 14 px stays for what is read
    at a glance: captions, tile labels, second lines of rows. The Accueil keeps its three screens. */
-body:not(.simple-nav) #view[data-flat] :is(p.hint:not(.chart-caption), p.card-sub, p.verdict-sub) {
+body:not(.simple-nav) #view[data-flat] :is(p.hint:not(.chart-caption), p.card-sub, p.verdict-sub, .period-total, .sim-note) {
   font-size: var(--font-md);
 }
 /* the answer of a screen is in ink, as on the Accueil */

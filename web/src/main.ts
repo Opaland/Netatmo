@@ -39,6 +39,7 @@ import { warmViews } from './views/lazy-views';
 import { type IconName, icon, mountIcons } from './icons';
 import './style.css';
 import { alertHtml, filtersToggled, onRadioKey } from './components';
+import { afterPress, watchPress } from './settle';
 
 // #357: Chrome may offer the installation while the page is still loading: listen first.
 listenInstall();
@@ -245,7 +246,6 @@ function renderView(view: HTMLElement, route: Route) {
 let deferred = false;
 let pending = false;
 let settling: HTMLElement | null = null;
-let pressed = false; // a pointer is down: what it is on must still be there when it goes up
 setRenderer(() => {
   if (!deferred) return render();
   if (pending) return;
@@ -255,7 +255,7 @@ setRenderer(() => {
     pending = false;
     // read once the change is over: Chromium has no active element while a date moves on to its next segment
     if (field && field === document.activeElement) redrawOnBlur(field);
-    else if (field && pressed) window.addEventListener('pointerup', () => setTimeout(() => field.isConnected && render()), { once: true });
+    else if (field) afterPress((byPress) => (!byPress || field.isConnected) && render());
     else render();
   });
 });
@@ -266,8 +266,7 @@ setRenderer(() => {
  * `data-settle` is saved at each change, but the page is drawn again only once the focus leaves it.
  */
 const redrawAt = new WeakSet<HTMLElement>();
-window.addEventListener('pointerdown', () => (pressed = true), true);
-for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => (pressed = false), true);
+watchPress();
 function redrawOnBlur(el: HTMLElement) {
   if (redrawAt.has(el)) return;
   redrawAt.add(el);
@@ -279,15 +278,7 @@ function redrawOnBlur(el: HTMLElement) {
     if (byPress && now instanceof HTMLSelectElement && now !== el) redrawOnBlur(now);
     else render();
   };
-  el.addEventListener(
-    'blur',
-    () => {
-      // left by a press: its click must find its target still there
-      if (pressed) window.addEventListener('pointerup', () => setTimeout(() => draw(true)), { once: true });
-      else setTimeout(() => draw(false));
-    },
-    { once: true },
-  );
+  el.addEventListener('blur', () => afterPress(draw), { once: true });
 }
 
 // ------------------------------------------------------------------ events (#257: one delegation)
