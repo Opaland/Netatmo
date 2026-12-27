@@ -3,7 +3,7 @@
 // this device, encrypted with the data key (local-store.ts), and are never sent anywhere.
 import { type DayRecord, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded } from '../app';
-import { type Invoice, type Reconciliation, invoiceKey, reconcile, validInvoice } from '../invoice';
+import { type Invoice, type Reconciliation, invoiceKey, looksLikeBalance, reconcile, validInvoice } from '../invoice';
 import { loadNote, saveNote } from '../local-store';
 import { costAvailable, costOf, esc, fmtKwh, firstDay, lastDay, longDate, nf0 } from '../ui';
 import { meterPricing } from './bill-state';
@@ -77,7 +77,7 @@ function result(inv: Invoice): string {
     return alertHtml('info', `Facture ${period} : aucun prix connu pour cette période (contrat ou tarifs à renseigner dans le menu, ou période hors des données).`);
   }
   // the balance typed in place of the whole bill (150 € for twelve months): asked, never explained
-  if (inv.amount < r.appTotal / 2) {
+  if (looksLikeBalance(inv, r)) {
     return alertHtml('warn', `Facture ${period} : ${eur2(inv.amount)} saisis, ${eur2(r.appTotal)} calculés par l’appli. Est-ce le solde à payer, une fois les mensualités déduites ? Recopiez plutôt le total TTC de la période, avant cette déduction.`);
   }
   const share = (v: number | null) => (v === null || inv.amount <= 0 ? '' : ` (${nf0.format((v / inv.amount) * 100)} % de la facture)`);

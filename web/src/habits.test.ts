@@ -121,7 +121,13 @@ describe('S-4.10 absences', () => {
     const water = new Map(recs.filter((r) => r.cat === 'water_heater').map((r) => [r.day, r.kwh]));
     const heat = new Map(recs.filter((r) => r.cat === 'heating').map((r) => [r.day, r.kwh]));
     const s = summarizeAbsence({ from: '2025-01-15', to: '2025-01-18' }, heat, water, () => 20);
-    expect(s).toEqual({ days: 4, heat: 4, heatExpected: 80, water: 10 });
+    const w = (...v: number[]) => new Map(v.map((k, i) => [addDays('2025-01-15', i), k]));
+    const cut = (m: Map<string, number>) => summarizeAbsence({ from: '2025-01-15', to: '2025-01-18' }, heat, m, null).waterCut;
+    // cut on leaving, the tank warmed up again the day of the return: cut all the same
+    expect(cut(w(4, 0.1, 0.1, 6))).toBe(true);
+    expect(cut(w(0.1, 2, 2, 0.1))).toBe(false);
+    expect(cut(new Map())).toBeNull(); // not read is not cut
+    expect(s).toEqual({ days: 4, heat: 4, heatExpected: 80, water: 10, waterCut: false });
   });
 });
 

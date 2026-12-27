@@ -81,6 +81,9 @@ export function hourByMonth(hourly: Hourly, rooms: Set<string>, from: string, to
 // ------------------------------------------------------------------ S-4.11 setpoint simulation
 export const ADEME_PER_DEGREE = 0.07; // rule of thumb: about 7 % of heating per °C
 
+/** Points between the simulation and the rule of thumb still called close: 4 a degree, so wider with the degrees asked. */
+export const closeToAdeme = (gap: number, dT: number): boolean => Math.abs(gap) <= 4 * Math.max(1, Math.abs(dT));
+
 export interface SetpointSim {
   season: string;
   slope: number; // kWh per °C of difference (positive)

@@ -42,7 +42,7 @@ function render() {
     screen: 'accueil',
     value: 'month',
     options: HOME_PERIODS,
-    scope: `Novembre 2026, du 1er au 8 (8 jours sur 30) · chauffage et eau chaude, hors abonnement`,
+    scope: `Novembre 2026, du 1er au 8 (8 jours sur 30). Chauffage et eau chaude, hors abonnement`,
   }))}
   ${section('Tuiles avec comparaison explicite', `<div class="kpis">
     ${tile({ label: 'Ce mois-ci, au 8', value: '32 €', sub: comparison(-16, vsLabel('2026-11-01', '2026-11-08')) })}

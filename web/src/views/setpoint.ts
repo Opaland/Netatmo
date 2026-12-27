@@ -3,7 +3,7 @@
 import type { DayRecord } from '../aggregate';
 import { offPeakShares, signaturePoints } from '../analysis';
 import { ds } from '../app';
-import { referenceSeason, roomShares, simulateSetpoint } from '../checks';
+import { closeToAdeme, referenceSeason, roomShares, simulateSetpoint } from '../checks';
 import { displayId } from '../household';
 import { activeRooms, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, table } from '../ui';
 import { currentHcHp } from './waterheater';
@@ -83,10 +83,9 @@ export function drawSetpoint(records: DayRecord[]) {
       <p class="verdict-sub">Saison ${esc(sim.season.replace('-', '–'))} : pente ${num1(sim.slope)} kWh/°C, plus de chauffage au-dessus de ${num1(sim.balance)} °C, qui passerait à ${num1(sim.balance + dT)} °C. Chauffage modélisé ${fmtKwh(sim.modelKwh)} → ${fmtKwh(sim.newKwh)}${price !== null ? `, à ${num1(price * 100)} c€/kWh (prix actuels)` : ''}.</p></div>
     </div>
     <p class="hint">Règle ADEME : environ ${nf0.format(Math.abs(sim.ademePct))} % pour ${num1(Math.abs(dT))} °C. ${
-      // the two estimates move apart with the degrees asked: the tolerance too
-      Math.abs(gap) <= 4 * Math.max(1, Math.abs(dT))
+      closeToAdeme(gap, dT)
         ? 'La simulation est cohérente avec cet ordre de grandeur.'
-        : `Écart de ${nf0.format(Math.abs(gap))} points avec la simulation : <strong>à vérifier</strong> (${ref.fit.r2 < 0.6 ? `signature peu fiable, R² ${num1(ref.fit.r2)}` : `votre logement réagit autrement que la moyenne ; la signature, elle, est fiable, R² ${num1(ref.fit.r2)}`}).`
+        : `Écart de ${nf0.format(Math.abs(gap))} points avec la simulation : <strong>à vérifier</strong> (${ref.fit.r2 < 0.6 ? `signature peu fiable, R² ${num1(ref.fit.r2)}` : `votre logement réagit peut-être autrement que la moyenne ; R² de la signature ${num1(ref.fit.r2)}`}).`
     }</p>
     ${table(
       ['Pièce', 'Part du chauffage', 'kWh', ...(eur !== null ? ['€'] : [])],

@@ -61,7 +61,7 @@ try {
     check(/du 1er nov\. au 8 nov\. 2026 \(8 jours\)/.test(await page.locator('#share-card .counted').innerText()), `« Compté » du mois : ${await page.locator('#share-card .counted').innerText()}`);
     await page.click('[data-set=meter][data-value="12m"]');
     await ready(page);
-    check(/tout le logement, relevé par le compteur Linky/.test(await page.locator('.periodbar .scope').innerText()), 'ligne de portée absente');
+    check(/Tout le logement, relevé par le compteur Linky/.test(await page.locator('.periodbar .scope').innerText()), 'ligne de portée absente');
     for (const id of ['share-card', 'power-card']) {
       check(/^Compté\s:/.test((await page.locator(`#${id} .counted`).innerText()).trim()), `#${id} : ne dit pas ce qu’il compte`);
       check(/12 derniers mois/.test(await page.locator(`#${id} .card-period`).innerText()), `#${id} : période absente`);

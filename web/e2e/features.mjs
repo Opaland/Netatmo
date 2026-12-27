@@ -93,7 +93,7 @@ const DESTINATIONS = {
   rapport: ['.report .kpis', '#report-offers table'],
   'outils-offres': ['#offers-chart canvas', '#market-card h2'],
   'outils-voiture': ['#ev-card #ev-result table'],
-  'outils-pac': ['#hp-card #hp-result table'],
+  'outils-pac': ['#hp-card #hp-result table', '#hp-card #hp-wood', '#hp-card .bill-lines', 'text:À montrer à l’installateur'],
   // #356: production profile, result per size (prices of the contract offered), amiante, hypotheses
   'outils-solaire': ['#solar-card #solar-profile strong', '#solar-result h3', '#solar-result .list .row', '.sim-note', 'text:amiante', 'text:Hypothèses de ce résultat', 'text:pilotage avant la batterie'],
   // #453: the water heater's year, the three options (COP offered as an assumption), legionella under 55 °C not shown by default
@@ -1138,7 +1138,7 @@ try {
       await go(page, 'accueil');
       const scope = await page.locator('.periodbar .scope').innerText();
       const month = await page.locator('.home-tiles .kpi').first().innerText();
-      check(scope.includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
+      check(scope.toLowerCase().includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
     }
     await go(page, 'historique');
     await openFilters(page);

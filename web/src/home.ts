@@ -92,7 +92,9 @@ export function scopeTitle(r: HomeRange): string {
   }
 }
 
-/** What the figures count: « chauffage et eau chaude, hors abonnement », « chauffage seul · 3 pièces sur 7, en kWh ». */
+/** The line under the period: sentences, not clauses strung by middle dots (#896, point 6). « 31 déc. » already ends one. */
+export const scopeSentences = (...parts: string[]): string => parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).reduce((a, b) => `${a}${a.endsWith('.') ? '' : '.'} ${b}`);
+
 /**
  * #466: what a total counts, by the category picked: « chauffage et eau chaude » unless one is
  * picked alone. The words of the scope line (countedLine) and of every total read as « the
@@ -102,9 +104,10 @@ export function countedWhat(cat: string): string {
   return cat === 'heating' ? 'chauffage seul' : cat === 'water_heater' ? 'eau chaude seule' : 'chauffage et eau chaude';
 }
 
+/** What the figures count: « chauffage et eau chaude, hors abonnement », « chauffage seul, 3 pièces sur 7, en kWh ». */
 export function countedLine(o: { cat: string; rooms: number; allRooms: number; euros: boolean }): string {
   const what = countedWhat(o.cat);
-  const rooms = o.rooms < o.allRooms ? ` · ${o.rooms} pièce${o.rooms > 1 ? 's' : ''} sur ${o.allRooms}` : '';
+  const rooms = o.rooms < o.allRooms ? `, ${o.rooms} pièce${o.rooms > 1 ? 's' : ''} sur ${o.allRooms}` : '';
   return `${what}${rooms}, ${o.euros ? 'hors abonnement' : 'en kWh (prix à renseigner)'}`;
 }
 

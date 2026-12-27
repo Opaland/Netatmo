@@ -242,6 +242,11 @@ export interface AbsenceSummary {
   heat: number;
   heatExpected: number | null; // usual heating at that weather, from the signature
   water: number;
+  /**
+   * The water heater was cut: judged on the days read between the departure and the return (that
+   * day it warms its tank up again), or on all of them when there is none. Null: no reading.
+   */
+  waterCut: boolean | null;
 }
 
 export function summarizeAbsence(
@@ -255,12 +260,20 @@ export function summarizeAbsence(
   let e = 0;
   let eDays = 0;
   let n = 0;
+  const read: number[] = [];
+  const inside: number[] = [];
   for (let d = p.from; d <= p.to; d = addDays(d, 1)) {
     n++;
     h += heat.get(d) ?? 0;
-    w += water.get(d) ?? 0;
+    const k = water.get(d);
+    if (k !== undefined) {
+      w += k;
+      read.push(k);
+      if (d > p.from && d < p.to) inside.push(k);
+    }
     const x = expect?.(d) ?? null;
     if (x !== null) (e += x), eDays++;
   }
-  return { days: n, heat: h, heatExpected: eDays ? e : null, water: w };
+  const judged = inside.length ? inside : read;
+  return { days: n, heat: h, heatExpected: eDays ? e : null, water: w, waterCut: judged.length ? judged.reduce((a, b) => a + b, 0) < WATER_CUT * judged.length : null };
 }
