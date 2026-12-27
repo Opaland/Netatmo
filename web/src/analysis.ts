@@ -259,13 +259,56 @@ export function referenceWindows(from: string, to: string, firstDay: string): { 
   return out;
 }
 
+/** room (raw id) -> its days without a reading (lostRoomDays, room-offline.ts): missing, never 0. */
+export type LostDays = Map<string, Set<string>>;
+
+/**
+ * What `records` were expected to use over [from, to], after the same dates of the reference windows;
+ * null when none of them has a day measured. `gone`: the days these records miss (#1000, #1001). A day
+ * lost now is out of every reference, a day lost in a reference is out of that reference, whose rate
+ * (per degree day for the heating, per day for the rest) is taken on the days it has.
+ */
+function expectedOf(records: DayRecord[], from: string, to: string, refs: { f: string; t: string; k: number }[], weather: Weather | null, gone: Set<string>): { expected: number; climate: boolean } | null {
+  const lostNow = [...gone].filter((d) => d >= from && d <= to);
+  const nowDays = records.filter((r) => r.day >= from && r.day <= to);
+  const coldOf = (f: string, t: string, skip: Set<string>) => {
+    if (!weather) return 0;
+    let s = djuBetween(weather, f, t).dju;
+    for (const d of skip) if (d >= f && d <= t && weather.has(d)) s -= dju(weather.get(d)!);
+    return s;
+  };
+  const sums = refs.flatMap(({ f, t, k }) => {
+    const paired = new Set(lostNow.map((d) => minusYears(d, k)));
+    const skip = new Set([...paired, ...[...gone].filter((d) => d >= f && d <= t)]);
+    const wanted = dayCount(f, t) - paired.size;
+    const measured = dayCount(f, t) - skip.size;
+    if (measured <= 0) return [];
+    const inRef = records.filter((r) => r.day >= f && r.day <= t && !skip.has(r.day));
+    const heat = inRef.filter((r) => r.cat === 'heating');
+    const kwh = (rs: DayRecord[]) => rs.reduce((s, r) => s + r.kwh, 0);
+    const scale = wanted / measured; // 1 without a hole
+    return [{ total: kwh(inRef) * scale, other: (kwh(inRef) - kwh(heat)) * scale, heat, dju: coldOf(f, t, skip) }];
+  });
+  if (!sums.length) return null;
+  const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+  const now = coldOf(from, to, new Set(lostNow));
+  const withDju = sums.filter((r) => r.dju > 5);
+  if (!weather || !(now > 0) || !withDju.length) return { expected: mean(sums.map((r) => r.total)), climate: false };
+  // #841: kWh per DJU over the days with a temperature, on both sides (heatAtPerDju)
+  const perDju = mean(withDju.map((r) => kwhPerDju(r.heat, weather, r.dju)));
+  return { expected: heatAtPerDju(perDju, now, nowDays.filter((r) => r.cat === 'heating'), weather) + mean(withDju.map((r) => r.other)), climate: true };
+}
+
+const dayCount = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
+
 /**
  * This period vs the same calendar period of previous years. With weather, the
  * heating part is compared at equal climate (kWh per DJU of previous years × DJU now).
  * A reference period is used only when the data covers it entirely (#240): on the first
  * anniversary of a collection started mid-month, the half month measured would make the
  * « expected » far too low. #570: the records are those measured on both sides (callers leave
- * out referenceUnmeasured, room-offline.ts).
+ * out referenceUnmeasured, room-offline.ts). #1000, #1001: a room with days without reading (`lost`)
+ * is expected on the days it has (expectedOf): a gap is neither a saving nor a rise.
  */
 export function verdict(
   records: DayRecord[],
@@ -273,34 +316,29 @@ export function verdict(
   to: string,
   weather: Weather | null,
   firstDay = firstDayOf(records),
+  lost: LostDays = new Map(),
 ): Verdict | null {
-  const sum = (f: string, t: string, cat?: string) =>
-    records.reduce((s, r) => s + (r.day >= f && r.day <= t && (!cat || r.cat === cat) ? r.kwh : 0), 0);
+  const sum = (f: string, t: string) => records.reduce((s, r) => s + (r.day >= f && r.day <= t ? r.kwh : 0), 0);
   const actual = sum(from, to);
-  const heating = records.filter((r) => r.cat === 'heating');
-  const heatIn = (f: string, t: string) => heating.filter((r) => r.day >= f && r.day <= t);
-  const refs: { total: number; f: string; t: string; dju: number }[] = [];
-  for (const { f, t } of referenceWindows(from, to, firstDay)) {
-    const total = sum(f, t);
-    if (total <= 0) continue;
-    refs.push({ total, f, t, dju: weather ? djuBetween(weather, f, t).dju : 0 });
-  }
+  const refs = referenceWindows(from, to, firstDay)
+    .map((w, i) => ({ ...w, k: i + 1 }))
+    .filter(({ f, t }) => sum(f, t) > 0);
   if (!refs.length || actual <= 0) return null;
-  let expected = refs.reduce((s, r) => s + r.total, 0) / refs.length;
-  let climate = false;
-  if (weather) {
-    const now = djuBetween(weather, from, to).dju;
-    const withDju = refs.filter((r) => r.dju > 5);
-    if (now > 0 && withDju.length) {
-      // #841: kWh per DJU over the days with a temperature, on both sides (heatAtPerDju)
-      const perDju = withDju.reduce((s, r) => s + kwhPerDju(heatIn(r.f, r.t), weather, r.dju), 0) / withDju.length;
-      const other = withDju.reduce((s, r) => s + (r.total - sum(r.f, r.t, 'heating')), 0) / withDju.length;
-      expected = heatAtPerDju(perDju, now, heatIn(from, to), weather) + other;
-      climate = true;
-    }
-  }
-  // #677: the one rule of a change in % (pctChange). `expected` is positive here (each reference
-  // has a positive total, and its heating is part of that total): the null branch never shows.
+  const spans = [{ f: from, t: to }, ...refs];
+  const holed = new Set([...lost].filter(([, days]) => [...days].some((d) => spans.some((w) => d >= w.f && d <= w.t))).map(([room]) => room));
+  // the rooms without a hole together, each of the others on its own days
+  const all = holed.size ? rawRecords(records) : records;
+  const parts = [all.filter((r) => !holed.has(r.room)), ...[...holed].map((room) => all.filter((r) => r.room === room))];
+  let expected = 0;
+  let climate = !!weather;
+  parts.forEach((rs, i) => {
+    if (!rs.length) return;
+    const e = expectedOf(rs, from, to, refs, weather, i ? lost.get(rs[0].room)! : new Set());
+    if (!e) return;
+    expected += e.expected;
+    climate &&= e.climate;
+  });
+  // #677: the one rule of a change in % (pctChange); null when the references have no day in common
   const p = pctChange(actual, expected);
   if (p === null) return null;
   return { level: p > 10 ? 'high' : p < -10 ? 'low' : 'normal', pct: p, actual, expected, climate };

@@ -196,6 +196,16 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un jour sans relevé n'est plus ni une économie ni une hausse** (#998, #1000, #1001, D171). Sur l'Accueil et
+  dans la vue simple, l'attendu ne compte que les jours relevés, et l'écran dit combien manquent : sur les
+  données d'essai, 41 jours de panne affichaient −38 %, ils affichent −3 %. Deux semaines hors ligne ne
+  retirent plus la pièce de « 12 mois », qui contredisait « Année ». « Pourquoi ce mois a-t-il coûté plus ? »
+  compare les mêmes jours des deux années, ou dit qu'il y en a trop peu. « Pourquoi ? » n'apparaît que sous
+  « Mois », le seul qu'il explique.
+- **Avec quelques jours de données, plus de chiffre annuel inventé** : pas de « +7 € par an » (#1003),
+  l'abonnement compté depuis le premier jour relevé et non depuis janvier (347 € dans un écran, 76 € dans
+  l'autre, #1004), pas de « 0 kWh » pour une année non collectée ni d'« hivers 2026–2027 à 2026–2027 » (#1016).
+  « Hiver contre hiver » ne compte plus de bois brûlé avant le premier relevé d'électricité (#1005).
 - **« Cette semaine » ne compare plus ce qui n'est pas comparable** (#782). Un radiateur ajouté depuis un an
   faisait une hausse, un radiateur hors ligne une économie : ces pièces sortent des deux côtés et sont nommées.
   Une semaine dont un jour manque n'est plus comparée, et la carte dit pourquoi.

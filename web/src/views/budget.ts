@@ -24,7 +24,7 @@ import {
   readPref,
   writePref,
 } from '../money';
-import { contracts, costAvailable, costOf, esc, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
+import { contracts, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
 import { html } from '../trusted';
 import { TODO_RANK, type TodoItem, budgetItem } from '../todo';
 import { BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, budgetAlert, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText } from '../bill';
@@ -262,6 +262,7 @@ function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
   const g = newGrid(rows, c.kva, last);
   if (!g || readPref(LS_GRID_SEEN) === g.next.from) return null;
   const from = addDays(minusYears(last), 1);
+  if (firstDay() > from) return null; // #1003: « par an » needs a year of data
   const recs = ds!.records.filter((r) => r.day >= from && r.day <= last);
   const off = offCol();
   const shares = offPeakShares(ds!.tariffs, off);

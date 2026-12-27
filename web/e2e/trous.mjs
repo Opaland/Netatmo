@@ -13,9 +13,9 @@ import { frames, goto, openDemo, ready, startPreview } from './lib.mjs';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = 'trous-reels';
-if (!existsSync(join(WEB, 'dist/demo-fixtures', FIXTURE, 'meta.enc.json'))) {
-  execFileSync('python3', ['-m', 'collector', 'fixtures', '-o', join(WEB, 'dist/demo-fixtures'), FIXTURE], { cwd: join(WEB, '..'), stdio: 'inherit' });
-}
+for (const f of [FIXTURE, 'trou-41-jours'])
+  if (!existsSync(join(WEB, 'dist/demo-fixtures', f, 'meta.enc.json')))
+    execFileSync('python3', ['-m', 'collector', 'fixtures', '-o', join(WEB, 'dist/demo-fixtures'), f], { cwd: join(WEB, '..'), stdio: 'inherit' });
 const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
 const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4197));
@@ -151,6 +151,21 @@ try {
   check(/2025 : \d+ jours manquants/.test(ce), `Pièce Chauffe-eau : les jours manquants de 2025 ne sont pas dits (${ce.split('\n').slice(0, 4).join(' / ')})`);
 } catch (err) {
   errors.push(`trous : ${err.stack ?? err}`);
+
+  // #1000, #1001: 41 days lost by every room are no saving, in either view, and the screen says how many
+  const gap = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await openDemo(gap, base, 'trou-41-jours', 'accueil');
+  for (const period of ['month', 'season', '12m', 'year']) {
+    await gap.locator(`[data-set="home"][data-value="${period}"]`).click();
+    await frames(gap);
+    await ready(gap);
+    const t = await gap.locator('.verdict').innerText();
+    const p = Number(/\(([−+]?)\s?(\d+)\s?%\)/.exec(t)?.[2] ?? NaN);
+    check(p < 10, `trou-41-jours, ${period} : ${p} % d’écart, la panne passe pour une économie`);
+    check(/\d+ jours sans relevé\s: l’attendu ne compte que les jours relevés/.test(t), `trou-41-jours, ${period} : les jours sans relevé ne sont pas dits`);
+    check(/Pourquoi \?/.test(t) === (period === 'month'), `trou-41-jours, ${period} : « Pourquoi ? » n’explique qu’un mois`);
+  }
+  await gap.close();
 } finally {
   await browser.close();
   stop();

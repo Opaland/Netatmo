@@ -16,7 +16,7 @@ export async function startPreview(port) {
     () => false,
   );
   if (busy) throw new Error(`le port ${port} est déjà utilisé, définir E2E_PORT`);
-  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
+  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(port), '--strictPort', '--bypass-lock'], { stdio: 'ignore' });
   let exited = false;
   server.on('exit', () => (exited = true));
   process.on('exit', () => server.kill()); // a script that throws does not leave the port taken

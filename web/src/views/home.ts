@@ -116,6 +116,7 @@ function projection(records: DayRecord[], r: HomeRange, v: Verdict | null, spent
 
 /** #337: « Pourquoi ? » under the verdict, to the explanation of the month shown. */
 function explainLink(r: HomeRange): string {
+  if (r.period !== 'month') return ''; // #1000: it explains a month; under a year it answered for the last month only
   const ym = r.to.slice(0, 7);
   const before = `${Number(ym.slice(0, 4)) - 1}${ym.slice(4)}`;
   // #346: a radiator switched off for a stove: the fall comes from it, said in the link (#311: inline, the screen holds in three)
@@ -171,7 +172,7 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
     <span class="verdict-icon" aria-hidden="true">${mark}</span>
     <div>
       <h2 class="verdict-title" id="verdict-title">${esc(w.headline)}</h2>
-      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${offlineNote(left)}${explainLink(r)}</p>
+      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${sc.lost ? ` ${esc(sc.lost)}.` : ''}${offlineNote(left)}${explainLink(r)}</p>
       ${body}
       ${howDetails(
         'Comment c’est calculé',
@@ -407,14 +408,14 @@ function scopeHtml(left: string[]): string {
 
 /**
  * #346: a room out of reach for 48 h or more that the verdict does not already name (the rooms
- * it leaves out are said in its sentence). D140: what to do is a row of « À faire ».
+ * it leaves out are said in its sentence; this one is counted on the days it was read, #1000). D140: what to do is a row of « À faire ».
  */
 function offlineNote(named: string[] = []): string {
   return offlineNow()
     .filter((o) => !named.map(leftName).includes(o.name))
     .map(
       (o) =>
-        ` <span class="verdict-warn">${WARN}<b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>, ${esc('non comptée')}.</span>`,
+        ` <span class="verdict-warn">${WARN}<b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>.</span>`,
     )
     .join('');
 }

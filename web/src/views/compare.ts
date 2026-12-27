@@ -148,7 +148,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
   const shownSeasons = pickedSeasons.length ? pickedSeasons : [curSeason];
   const period =
     mode === 'season'
-      ? `hivers ${seasonLabel(Math.min(...shownSeasons))} à ${seasonLabel(Math.max(...shownSeasons))} (sept. – août${Math.max(...shownSeasons) === curSeason ? `, au ${dayShort(last)}` : ''})`
+      ? `${shownSeasons.length > 1 ? `hivers ${seasonLabel(Math.min(...shownSeasons))} à ` : 'hiver '}${seasonLabel(Math.max(...shownSeasons))} (sept. – août${Math.max(...shownSeasons) === curSeason ? `, au ${dayShort(last)}` : ''})`
       : mode === 'monthly'
         ? `${lastYear - 1} et ${yearLine(lastYear, last)}`
         : yearsLine(Math.min(...(selected.length ? selected : [lastYear])), last);
@@ -333,9 +333,10 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
       if (lost) caveats.push(`Total de ${y} ${INCOMPLETE} : ${incompleteText(inc.unmeasured.map(low), inc.days, cats.filter((c) => !inc.unmeasured.includes(c)).map(low), UNMEASURED)}`);
       const usage = (c: Category, kwh: number) => (inc.unmeasured.includes(c) ? UNMEASURED_CELL : kwh);
       const since = y === firstYear && first > `${y}-01-01` ? ` <small class="muted">depuis le ${shortDate(first)}</small>` : '';
-      const cost = costOf(records, `${y}-01-01`, end, true);
       // #464: the cold of the year from the first day of data, « au moins » when days are missing
       const from = y === firstYear && first > `${y}-01-01` ? first : `${y}-01-01`;
+      // #1004: its subscription too (a year of it for twelve days of data: 347 € here, 76 € in the report)
+      const cost = costOf(records, from, end, true);
       const heatRecs = records.filter((r) => r.cat === 'heating');
       const w = ds!.weather ? yearCold(ds!.weather, y, from, end, (has) => total(heatRecs.filter((r) => has(r.day)), from, end)) : null;
       if (w?.caveat) caveats.push(w.caveat);
@@ -427,8 +428,11 @@ let chipsOpen = false;
  */
 function woodSeasons2(records: DayRecord[], a: number, b: number): string {
   const span = (y: number) => [`${y}-09-01`, `${y + 1}-08-31`] as const;
-  const wa = woodOver(...span(a));
-  const wb = woodOver(...span(b));
+  // #1005: no wood of the days before the electricity is known (withWood's rule)
+  const start = records.reduce((m, r) => (!m || r.day < m ? r.day : m), '');
+  const woodOf = ([f, t]: readonly [string, string]) => woodOver(start > f ? start : f, t);
+  const wa = woodOf(span(a));
+  const wb = woodOf(span(b));
   if (!wa || !wb || (wa.kwh < 1 && wb.kwh < 1)) return '';
   const heat = records.filter((r) => r.cat === 'heating');
   const side = (y: number, w: { kwh: number; eur: number }) => {

@@ -131,7 +131,7 @@ export function renderReport(view: HTMLElement) {
     <h3>Mois par mois</h3>
     <div class="chart" id="report-chart" role="img" aria-label="Consommation mensuelle comparée à l'année précédente"></div>
     <h3>Par pièce</h3>
-    <div class="chart" id="report-waterfall" role="img" aria-label="Évolution par pièce"></div>
+    ${win ? '<div class="chart" id="report-waterfall" role="img" aria-label="Évolution par pièce"></div>' : ''}
     ${win?.label ? `<p class="hint muted">Comparaison sur la même période des deux années : ${esc(win.label)}.${caveat.includes('jour') ? ` ${esc(caveat)}.` : ''}</p>` : caveat ? `<p class="hint muted">${esc(caveat)} : l'évolution en est faussée.</p>` : ''}
     ${unmeasured ? `<p class="hint muted">Évolution ${esc(unmeasured)} : « non mesuré » n’est pas 0.</p>` : ''}
     ${table(
@@ -142,7 +142,7 @@ export function renderReport(view: HTMLElement) {
         const pc = off ? null : pctChange(d.now, d.before);
         const mine = all.filter((x) => x.room === r.id);
         const cell = (f: string, t: string, v: number) => (off && unmeasuredIn(mine, f, t) ? UNMEASURED_CELL : v);
-        return [esc(r.name), cell(cmpFrom, cmpTo, d.now), win ? cell(win.prevFrom, win.prevTo, d.before) : d.before, pc === null ? '—' : pct(pc)];
+        return [esc(r.name), cell(cmpFrom, cmpTo, d.now), win ? cell(win.prevFrom, win.prevTo, d.before) : '—', pc === null ? '—' : pct(pc)];
       }),
     )}
     <div id="report-extras"></div>
@@ -177,7 +177,8 @@ export function renderReport(view: HTMLElement) {
     MONTHS_SHORT.map((label, i) => [esc(label), ...shown.map((y) => m.get(y)![i] ?? '—')]),
   );
   // #570: the rooms not measured on both sides are no step of the waterfall (named above it)
-  drawWaterfall(document.getElementById('report-waterfall')!, new Map([...deltas].filter(([id]) => !both?.ids.has(id))), year, windowSuffix(win));
+  // #1016: nothing to step from without a year before (« 2025 : 0 kWh → 2026 »)
+  if (win) drawWaterfall(document.getElementById('report-waterfall')!, new Map([...deltas].filter(([id]) => !both?.ids.has(id))), year, windowSuffix(win));
   // #722: the reviews of the season and of the year written by the AI, only with the meta's flag (lazy module)
   if (ds!.meta.has_bilan) void lazyCard(() => import('./review'), (m) => m.renderReviews(document.getElementById('report-review-zone'), year), { zone: 'report-review-zone', what: 'Bilan rédigé par l’IA' });
   // S-6.3: offer comparator and maximum power, lazy module (entry chunk budget)

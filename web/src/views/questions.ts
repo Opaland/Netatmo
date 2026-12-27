@@ -7,7 +7,7 @@ import { QUESTIONS, type QuestionId, answer, answerableMonths, defaultMonth, mon
 import { activeRooms, costAvailable, costOf, esc, lastDay } from '../ui';
 import { html } from '../trusted';
 import { loadingText } from '../components';
-import { stoppedShown } from './offline-rooms';
+import { offlineInfo, stoppedShown } from './offline-rooms';
 import { type Drops, type RoomState, bedroomGrouping } from '../windows';
 
 let month: string | null = null;
@@ -62,6 +62,7 @@ export function mountQuestions(el: HTMLElement | null) {
         groupOf: bedroomGrouping((rawDataset() ?? ds).meta.rooms, false),
         drops: drops?.ds === raw ? (drops.value ?? undefined) : undefined,
         stopped: stoppedShown(),
+        lost: offlineInfo().lost,
       })
     : null;
   el.innerHTML = html`<div class="card-head"><h2>Questions types <small class="muted">réponses calculées, sans IA</small></h2>

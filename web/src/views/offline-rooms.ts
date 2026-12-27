@@ -4,6 +4,7 @@
 // no alert, no estimate, and its fall stays in the comparisons as a change of heating.
 import { type DayRecord, minusYears } from '../aggregate';
 import { activeRooms, ds, rawDataset } from '../app';
+import type { LostDays } from '../analysis';
 import type { Dataset } from '../data';
 import {
   type OfflineEstimate,
@@ -14,6 +15,7 @@ import {
   displayRuns,
   estimateOffline,
   estimatedIn,
+  lostRoomDays,
   notComparable,
   offlineRuns,
   offlineText,
@@ -58,6 +60,8 @@ export interface OfflineInfo {
   /** Runs with the display ids. */
   runs: OfflineRun[];
   estimate: OfflineEstimate;
+  /** #1000: the days without a reading of each raw room. */
+  lost: LostDays;
   /** Raw runs and estimate. */
   raw: { runs: OfflineRun[]; estimate: OfflineEstimate };
 }
@@ -74,7 +78,7 @@ export function offlineInfo(): OfflineInfo {
   const r = rawDataset() ?? d;
   const runs = applyStopped(offlineRuns(r.records, r.meta.rooms, r.meta.last_day ?? ''), stopped);
   const estimate = estimateOffline(r.records, runs, r.linky, r.weather);
-  const info = { runs: displayRuns(runs, d.roomMap), estimate: displayEstimate(estimate, d.roomMap), raw: { runs, estimate } };
+  const info = { runs: displayRuns(runs, d.roomMap), estimate: displayEstimate(estimate, d.roomMap), lost: lostRoomDays(r.records, r.meta.last_day ?? '', stopped), raw: { runs, estimate } };
   memo.set(d, { key, info });
   return info;
 }

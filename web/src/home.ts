@@ -4,7 +4,7 @@
 // period, the rooms that counted and the monthly series of the chart (with the outdoor
 // temperature). The view (views/home.ts) only lays them out.
 import { type DayRecord, addDays, bucketKeys, minusYears, pctChange } from './aggregate';
-import { type Verdict, type Weather, verdict } from './analysis';
+import { type LostDays, type Verdict, type Weather, verdict } from './analysis';
 import { MONTHS_LONG, MONTHS_SHORT, PERIOD, andList, dayShort, seasonLabel, signedPct, withUnit } from './glossary';
 import { daysBetween } from './periods';
 import { woodIn } from './wood';
@@ -158,11 +158,12 @@ export function heatVerdict(
   weather: Weather | null,
   cost: number | null,
   daily: Map<string, [number, number]> | null,
+  lost?: LostDays,
 ): HeatVerdict {
   const first = records.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
   const wood = daily ? woodIn(daily, from, to) : null;
   const counted = withWood(records, daily); // #460: the one rule of the wood as day records
-  const v = verdict(counted, from, to, weather, first);
+  const v = verdict(counted, from, to, weather, first, lost);
   const m = v ? moneyVerdict(v, cost === null ? null : cost + (wood?.eur ?? 0)) : null;
   return { v, m, wood, records: counted };
 }
