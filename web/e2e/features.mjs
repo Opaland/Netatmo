@@ -730,11 +730,27 @@ try {
           unnamed: rows.filter((r) => !named(r)).length,
           bare: fields.filter((f) => !labelled(f)).length,
           table: !!wrap,
+          over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          out: [...document.querySelectorAll('#prices-card :is(.contract-row *, .hint)')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth).length,
+          small: fields.filter((f) => parseFloat(getComputedStyle(f).fontSize) < 16).length,
           scrolls: wrap ? Math.max(0, wrap.scrollWidth - wrap.clientWidth, document.querySelector('#contract-share table').getBoundingClientRect().right - document.getElementById('view').getBoundingClientRect().right) : 0,
         };
       });
       check(seen.rows > 1 && seen.fields === seen.rows * 3 && seen.table, `#964 : périodes du contrat ou tableau partagé non mesurés (${JSON.stringify(seen)})`);
       check(!seen.unnamed && !seen.bare, `#964${at} : ${seen.unnamed} période(s) sans titre, ${seen.bare} champ(s) sans étiquette visible`);
+      check(seen.over <= 0 && !seen.out, `#964${at} : l'écran Contrat déborde de ${seen.over} px, ${seen.out} élément(s) hors de l'écran`);
+      check(!seen.small, `#964${at} : ${seen.small} valeur(s) saisie(s) sous 16 px`);
+      if (!big) {
+        // the focus follows what is added and removed, never back to the top of the page
+        const at2 = () => p.evaluate(() => document.activeElement?.dataset.contractDel ?? document.activeElement?.dataset.contract ?? document.activeElement?.id ?? '');
+        await p.click('#contract-add');
+        check((await at2()) === String(seen.rows), `#964 : après l'ajout, le focus est sur « ${await at2()} », pas sur la nouvelle période`);
+        await p.click(`[data-contract-del="${seen.rows}"]`);
+        check((await at2()) === String(seen.rows - 1), `#964 : après la suppression de la dernière période, le focus est sur « ${await at2()} », pas sur la croix d'avant`);
+        check(/supprimée/.test(await p.locator('#sr-status').textContent()), '#964 : la suppression n’est pas annoncée');
+        for (let i = seen.rows - 1; i > 0; i--) await p.click(`[data-contract-del="${i}"]`);
+        check((await at2()) === 'contract-add', `#964 : après la suppression de la seule croix, le focus est sur « ${await at2()} »`);
+      }
       check(seen.scrolls <= 1, `#965${at} : le tableau du contrat partagé défile de ${Math.round(seen.scrolls)} px`);
       await c.close();
     }
