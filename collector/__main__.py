@@ -53,6 +53,7 @@ from .reglages import (
     stopped_config,
     wood_config,
     write_device_file,
+    write_refused_file,
     write_renew_file,
 )
 from .reglages import PLAIN_SUFFIX as PLAIN_SUFFIX  # read by the tests (#641)
@@ -585,6 +586,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     cold_lines, cold_counts = cold_alerts(store, cold)
     write_cold_file(cold_lines)
     changed = syncer.save(home, extra)
+    write_refused_file(store.refused)
     write_unusual_file(_unusual_yesterday(store, home.timezone))
     write_standby_file(_standby_drift(store, home.timezone))
     print("Fichiers modifiés : " + (", ".join(changed) if changed else "aucun"))

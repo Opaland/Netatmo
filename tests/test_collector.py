@@ -790,6 +790,11 @@ def test_load_curve_without_a_zone_on_the_day_of_25_hours():
     curve = parse_curve({"interval_reading": points}, "Europe/Paris")
     assert curve.pop("2025-10-26T02:00") == curve.pop("2025-10-26T02:30") == 1000.0  # two periods each
     assert len(curve) == 46 and set(curve.values()) == {500.0}
+    # the latest first: the same curve, each pass with its own value
+    for n, p in enumerate(points):
+        p["value"] = str(100 * n)
+    up = parse_curve({"interval_reading": points}, "Europe/Paris")
+    assert parse_curve({"interval_reading": points[::-1]}, "Europe/Paris") == up
 
 
 def test_load_curve_reads_the_step_given_once_at_the_top_of_the_2026_answer():

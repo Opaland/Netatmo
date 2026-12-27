@@ -34,14 +34,15 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   de la revue design (`npm ci`) sont prises par un job à part, sans la clé. Les outils de test (pytest,
   ruff) ont une version et une empreinte, comme le reste.
 - **Une valeur illisible ne fait plus perdre la nuit** (#855). Une seule valeur infinie ou « pas un
-  nombre » arrêtait l'enregistrement au milieu : les documents suivants, le résumé des données et le jeton
-  renouvelé de la station étaient perdus avec elle. Le document fautif garde sa version de la veille, les
-  autres sont écrits, et le journal nomme le document (jamais la valeur).
+  nombre » arrêtait l'enregistrement au milieu : les documents suivants et le résumé des données étaient
+  perdus avec elle. Le document fautif garde sa dernière version lisible, les autres sont écrits, et
+  l'issue « La collecte quotidienne échoue » nomme le document (jamais la valeur) tant que cela dure. Dans
+  les demi-heures des radiateurs, une telle valeur compte comme une demi-heure non mesurée.
 - **Jour du passage à l'heure d'hiver** (#882) : une courbe Linky dont les heures n'ont pas de fuseau n'a plus
   de faux pic à 1 h 30 ni de creux à 2 h 30. Vérifié sur un format supposé, pas sur une vraie réponse.
-- **Un seul écart pour un jour inhabituel** (#865) : dans les faits envoyés à l'analyse IA, « n fois
-  l'écart habituel » et le choix des cinq jours suivent l'écart affiché (attendu jamais sous 0), et non
-  plus l'écart brut, que le texte ne disait pas.
+- **Un seul écart pour un jour inhabituel** (#865) : dans les faits envoyés à l'analyse IA, le choix
+  des cinq jours suit l'écart affiché (attendu jamais sous 0) ; « n fois l'écart habituel » n'est plus
+  envoyé quand l'attendu brut est négatif, car il contredisait cet écart.
 - **Le coût envoyé à l'analyse IA est celui de l'application** (#689, D101). Pour un jour sans détail
   tarifaire, le collecteur prenait la part d'heures creuses de la pièce sur la seule année civile du
   mois ; il la prend désormais sur toutes les années chargées, comme l'application, et la colonne des

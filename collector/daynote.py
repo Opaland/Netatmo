@@ -187,7 +187,6 @@ def day_facts(store: Store, day: str) -> dict | None:
             "attendu_kwh": _r1(unusual.shown_expected(found)),
             "ecart_kwh": _r1(gap),
             "sens": "au-dessus de l'attendu" if gap > 0 else "en dessous de l'attendu",
-            "ecart_en_fois_l_ecart_habituel": _r1(unusual.shown_sigmas(found)),
         },
         "meteo": {
             "temperature_moyenne": _r1(tmean),
@@ -196,6 +195,9 @@ def day_facts(store: Store, day: str) -> dict | None:
             "degres_jours": _r1(degree_days(tmin, tmax)),
         },
     }
+    if found["expected"] >= 0:
+        # bounded at 0, the gap shown can be under what made the day unusual (« 0,2 fois »): not said
+        facts["chauffage"]["ecart_en_fois_l_ecart_habituel"] = _r1(abs(found["z"]))
     a, b = _before(day, DJU_DAYS)
     before = [degree_days(w[0], w[1]) for d, w in weather.items() if a <= d <= b]
     if before:

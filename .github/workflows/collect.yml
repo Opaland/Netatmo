@@ -180,6 +180,8 @@ jobs:
           STANDBY_FILE: ${{ runner.temp }}/standby.txt
           # v1.5 (#214, #215): modules not answering, low station battery (types and dates only).
           DEVICE_FILE: ${{ runner.temp }}/devices.txt
+          # #855: names of the documents set aside (a non-finite value), for the failure issue below.
+          REFUSED_FILE: ${{ runner.temp }}/refused.txt
           # S-1.19: station inventory with the access token of this collection (names and counts only).
           STATION_INVENTORY: ${{ inputs.inventaire && 'true' || '' }}
           # #569: after the collection, add the missing days the sources still keep (never a present day).
@@ -205,16 +207,36 @@ jobs:
           cd "$DATA_REPO"
           "$GITHUB_WORKSPACE/scripts/commit-data.sh" "data: jeton Netatmo renouvelé ($(date -u +%Y-%m-%d))" data/netatmo-token.enc.json
 
+      # #855: a document refused by the collector leaves the night green (the rest is committed and
+      # published), but opens the same issue as a failure, and keeps it open.
+      - name: Documents refusés
+        id: refus
+        if: steps.check.outputs.configured == 'true'
+        env:
+          REFUSED_FILE: ${{ runner.temp }}/refused.txt
+        run: |
+          if [ -s "$REFUSED_FILE" ]; then echo "noms=$(tr -cd 'A-Za-z0-9., -' < "$REFUSED_FILE")" >> "$GITHUB_OUTPUT"; fi
+
       # One open issue while the collection fails (GitHub e-mails the owner), closed on success.
       - name: Alerte en cas d'échec
-        if: failure()
+        if: failure() || steps.refus.outputs.noms != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          REFUSED: ${{ steps.refus.outputs.noms }}
         run: |
           title="⚠️ La collecte quotidienne échoue"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ -n "$num" ]; then
+          if [ -n "$REFUSED" ]; then
+            body="La collecte du $(date -u +%F) a mis de côté des documents qui contiennent une valeur non finie : $REFUSED. Ils gardent leur dernière version lisible, le reste est enregistré : $run_url"
+            if [ -n "$num" ]; then
+              gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$body"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} $body
+
+          Cette issue se fermera toute seule à la prochaine collecte complète."
+            fi
+          elif [ -n "$num" ]; then
             gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Nouvel échec le $(date -u +%F) : $run_url"
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} la collecte du $(date -u +%F) a échoué : $run_url
@@ -223,7 +245,7 @@ jobs:
           Cette issue se fermera toute seule à la prochaine collecte réussie."
           fi
       - name: Fermeture de l'alerte
-        if: success() && steps.check.outputs.configured == 'true'
+        if: success() && steps.check.outputs.configured == 'true' && steps.refus.outputs.noms == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -494,6 +494,8 @@ def parse_curve(body: object, tz: str) -> dict[str, float]:
         for part, top, factor, energy in _curve_parts(body)
         for st, v, sp in _points(part, top)
     ]
+    if len(points) > 1 and points[0][0] > points[-1][0]:
+        points.reverse()  # the latest first: the order tells the two passes of the repeated hour apart
     said: set[datetime] = set()  # the times without a zone
     for stamp, value, step, energy in points:
         try:

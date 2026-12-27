@@ -22,7 +22,7 @@ jobs:
       # the tests then run against those exact versions (plus the dev tools).
       - run: pip install --require-hashes -r requirements-lock.txt
       # #759, #841: the tools and the modules only the tests need, in a lock of their own: no collection
-      # installs them, and the collector itself then brings nothing more
+      # installs them, and the collector itself then brings no dependency (pip still fetches setuptools to build it)
       - run: pip install --require-hashes -r requirements-test.txt
       - run: pip install --no-deps -e .
       - run: ruff check . && ruff format --check .

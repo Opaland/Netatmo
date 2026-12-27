@@ -113,8 +113,9 @@ jobs:
 
   revue:
     needs: [quota, captures]
-    # `captures` is skipped for a review of the code or of the promises: a skipped need would skip this job
-    if: always() && needs.quota.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.captures.result)
+    # `captures` is skipped for a review of the code or of the promises: a skipped need would skip this
+    # job. `!cancelled()`, never `always()`: « Cancel » must stop the paid step
+    if: ${{ !cancelled() && needs.quota.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.captures.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -178,8 +179,8 @@ jobs:
 
   issues:
     needs: revue
-    # always(): the skipped `captures`, two jobs up, would skip this one too
-    if: always() && needs.revue.result == 'success' && inputs.creer_issues
+    # the skipped `captures`, two jobs up, would skip this one too; a cancelled run opens nothing
+    if: ${{ !cancelled() && needs.revue.result == 'success' && inputs.creer_issues }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

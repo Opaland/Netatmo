@@ -84,6 +84,7 @@ class Store:
         self.meta: dict = self._read("meta") or {}
         self._docs: dict[str, dict] = {}
         self._dirty: set[str] = set()
+        self.refused: list[str] = []  # #855: documents set aside by the last save
 
     # ----------------------------------------------------------- files
     def _keyinfo(self) -> tuple[bytes, Kdf]:
@@ -301,14 +302,15 @@ class Store:
                 if self._write(name, _sorted(self._docs[name])):
                     changed.append(f"{name}.enc.json")
             except NonFiniteError:
-                # #855: the others, meta and the rotated token of the station are still written; this one
-                # goes back to its file (read again below), so meta never names a year without its file.
+                # #855: the others and meta are still written; this one goes back to its file (read again
+                # below), so meta never names a year without its file.
                 refused.append(name)
                 del self._docs[name]
         self._dirty.clear()
         if refused:
             what = "document non enregistré" if len(refused) == 1 else "documents non enregistrés"
             _warn(f"{len(refused)} {what} (valeur non finie) : {', '.join(refused)}")
+        self.refused = refused
         meta = {
             "home": home,
             "rooms": rooms,
@@ -321,6 +323,12 @@ class Store:
             "last_day": self.last_day(),
             **(extra or {}),
         }
+        for name in refused:
+            if self._path(name).exists():
+                continue
+            meta.pop(f"has_{name}", None)  # the app would look for a file that was never written
+            if name.isdigit():
+                meta["backfill_pending"] = True  # a whole year is missing: the history is asked again
         # Keep `updated` out of the comparison so a no-op run produces no commit.
         if changed or {k: v for k, v in self.meta.items() if k != "updated"} != meta:
             meta["updated"] = datetime.now(UTC).isoformat(timespec="seconds")

@@ -381,8 +381,8 @@ def test_diagnose_without_open_window():
 
 
 def test_a_document_that_cannot_be_written_never_loses_the_others(tmp_path, capsys):
-    """#855: one non-finite value made `Store.save` stop there: the documents after it, meta and the rotated
-    token of the weather station were lost with it. The refused document keeps its version of the day before."""
+    """#855: one non-finite value made `Store.save` stop there: the documents after it and meta
+    were lost with it. The refused document keeps its version of the day before."""
     store = Store(tmp_path, "pw")
     store.put("linky", "daily", "2026-01-01", None, 100.0)
     store.save({"name": "x"}, [])
@@ -409,13 +409,49 @@ def test_only_a_non_finite_value_is_set_aside(tmp_path):
         store.save({"name": "x"}, [])
 
 
-def test_the_gap_in_times_the_usual_one_is_the_gap_shown():
-    """#865 L3: 4 kWh for -1.5 expected, shown « 0 attendu, +4 »: the ratio follows the +4, not the +5.5."""
-    from collector.unusual import shown_sigmas
+def test_a_first_document_refused_leaves_no_trace_of_a_file(tmp_path, monkeypatch):
+    """#855: refused before its first writing, a document is not announced to the app; a whole year missing
+    asks the history again; the names reach the file of the failure issue."""
+    from collector.reglages import write_refused_file
 
-    mild = {"kwh": 4.0, "expected": -1.5, "z": 5.5}  # an usual gap of 1 kWh
-    assert shown_sigmas(mild) == pytest.approx(4.0)
-    assert shown_sigmas({"kwh": 10.0, "expected": 16.0, "z": -3.0}) == pytest.approx(3.0)  # unbounded: |z|
+    store = Store(tmp_path, "pw")
+    store.put("linky", "daily", "2026-01-01", None, float("inf"))
+    store.put("2025", "daily", "100", "2025-01-01", float("nan"))
+    store.put("2026", "daily", "100", "2026-01-01", 1.0)
+    store.save({"name": "x"}, [], {"has_linky": True, "has_station": True})
+    meta = Store(tmp_path, "pw").meta
+    assert "has_linky" not in meta and meta["has_station"] is True
+    assert meta["years"] == [2026] and meta["backfill_pending"] is True
+    monkeypatch.setenv("REFUSED_FILE", str(tmp_path / "refused.txt"))
+    write_refused_file(store.refused)
+    assert (tmp_path / "refused.txt").read_text() == "2025, linky"
+    # once readable, nothing is refused any more: the issue can close
+    store.put("linky", "daily", "2026-01-01", None, 100.0)
+    store.save({"name": "x"}, [], {"has_linky": True})
+    write_refused_file(store.refused)
+    assert store.meta["has_linky"] is True and (tmp_path / "refused.txt").read_text() == ""
+
+
+def test_the_failure_issue_stays_open_while_a_document_is_refused():
+    text = (Path(__file__).parents[1] / ".github/workflows/collect.yml").read_text(encoding="utf-8")
+    opening = text.split("- name: Alerte en cas d'échec\n")[1].split("\n")[0]
+    closing = text.split("- name: Fermeture de l'alerte\n")[1].split("\n")[0]
+    assert opening.strip() == "if: failure() || steps.refus.outputs.noms != ''"
+    assert closing.strip().endswith("&& steps.refus.outputs.noms == ''")
+
+
+def test_a_half_hour_that_is_not_a_number_is_a_half_hour_not_measured():
+    """#855: `int(round(nan))` stopped the whole collection."""
+    from zoneinfo import ZoneInfo
+
+    from collector.room30 import to_days
+
+    t = 1767225600  # 2026-01-01 00:00 UTC
+    days = to_days(
+        [(t, [float("nan"), None, None]), (t + 1800, [100.0, None, None])], [(t, [float("inf"), 19.0])], ZoneInfo("UTC")
+    )
+    hp, _hc, temp, setpoint = days["2026-01-01"]
+    assert hp[:2] == [None, 100] and temp[0] is None and setpoint[0] == 19
 
 
 def test_the_unusual_days_kept_are_the_furthest_as_shown(tmp_path, monkeypatch):
