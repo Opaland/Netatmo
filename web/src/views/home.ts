@@ -56,7 +56,7 @@ const END_LABEL = { month: 'fin du mois', season: 'fin de saison', year: "fin d'
 
 export function renderHome(view: HTMLElement, records: DayRecord[]) {
   const last = lastDay();
-  const r = homeRange(screenPeriod('accueil', state.home), last);
+  const r = homeRange(screenPeriod('accueil', state.home), last, firstDay());
   const all = activeRooms().length;
   const n = state.rooms ? state.rooms.length : all;
   const narrowed = state.cat !== 'all' || n !== all;

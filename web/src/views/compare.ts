@@ -1,4 +1,5 @@
 // Compare ("Comparer"): years side by side, annual totals and the EDF offer comparator.
+import { daysBetween } from '../periods';
 import {
   type Category,
   CATEGORY_LABEL,
@@ -54,7 +55,7 @@ import { html } from '../trusted';
 import { alertHtml, legend, tile } from '../components';
 import { countedHtml } from './counted';
 import { comparison } from './offer-comparison';
-import { noOffersText } from '../ev';
+import { MIN_OFFER_DAYS, noOffersText } from '../ev';
 import { periodAt } from '../offers';
 import { lazyCard } from '../lazy';
 import { tenant, tenantNote } from '../tenant';
@@ -561,11 +562,11 @@ function comparatorCard() {
   // #353: a simulated power without regulated tariffs on the period: the card stays, with its list
   // (it used to vanish with it, leaving no way back)
   // #946: nor without one: a contract above 15 kVA has no Base offer, and the page stayed empty
-  if (!all.hphc.days) {
+  if (all.hphc.days < MIN_OFFER_DAYS) {
     const kva = state.simKva ?? periodAt(contracts(), lastDay())?.kva ?? 9;
     const { offers, tempo } = ds!;
-    const why = noOffersText(kva, offers.get('edf-trv-base') ?? [], offers.get('edf-trv-hphc') ?? [], tempo.rows);
-    return `<section class="card"><h2>Quelle offre EDF aurait coûté le moins ?</h2>${powerControl()}<p class="hint" id="offers-none">${esc(why)} Choisissez une autre puissance.</p></section>`;
+    const why = noOffersText(kva, offers.get('edf-trv-base') ?? [], offers.get('edf-trv-hphc') ?? [], tempo.rows, daysBetween(firstDay(), lastDay()));
+    return `<section class="card"><h2>Quelle offre EDF aurait coûté le moins ?</h2>${powerControl()}<p class="hint" id="offers-none">${esc(why)}${why.startsWith('Comparaison impossible') ? ' Choisissez une autre puissance.' : ''}</p></section>`;
   }
   // #1002: said over the last twelve months, as « Où sont les économies ? » and Outils; the years are in the chart
   const said = year.hphc.days ? year : all;

@@ -179,7 +179,7 @@ function render() {
       .join('')}
   </nav>
   <main>
-  ${s.stale ? alertHtml('bad', `Données arrêtées au ${esc(s.date)} (il y a ${s.days} jours) : la collecte est peut-être en panne. <a href="#etat">Voir pourquoi</a>`) : ''}
+  ${s.stale ? alertHtml('bad', `Données arrêtées au ${esc(s.date)} (il y a ${s.days} jours) : la collecte est peut-être en panne. ${state.simple ? '<a href="#aide">Qui appeler ?</a>' : '<a href="#etat">Voir pourquoi</a>'}`) : ''}
   <p class="offline" id="net-status" role="status" hidden></p>
   ${
     sub

@@ -4,10 +4,10 @@
 // the threshold −intercept / slope is the difference covered by free gains (sun, people,
 // appliances): no heating below it. Pure functions, no DOM.
 import { type DayRecord, seasonOf } from './aggregate';
-import type { Weather } from './analysis';
+import { MIN_SEASON_DAYS, type Weather } from './analysis';
 import { type StationModule, heatedModules, indoorModules, isOutdoor } from './comfort';
 
-export const MIN_DAYS = 30;
+export const MIN_DAYS = MIN_SEASON_DAYS;
 
 export interface CiFit {
   slope: number;

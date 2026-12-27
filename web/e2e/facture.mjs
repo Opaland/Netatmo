@@ -240,6 +240,21 @@ try {
     check(!/(^|[^\d])0\s€/.test(await text(p, '#view')), `${fixture} : un montant de 0 € sur la page de la facture (« ${await text(p, '#view')} »)`);
     await goto(p, 'accueil');
     check((await p.locator('#home-bill').count()) === 0, `${fixture} : tuile « Facture du logement » sans facture`);
+    // twelve days read: no screen counts the days before, compares with a year never read, or concludes
+    const scope = await text(p, '#view');
+    check(/relevé du 15 au 26 \(12 jours sur 31\)/.test(scope), `${fixture} : portée de l’Accueil (« ${scope.slice(0, 200)} »)`);
+    for (const [hash, wanted] of [
+      ['historique-changements', /Pas encore de comparaison : les relevés commencent le/],
+      ['historique-jours', /Trop peu de jours de chauffage relevés/],
+      ['outils-consigne', /Pas encore de simulation/],
+      ['outils-pac', /Pas encore de simulation/],
+      ['outils-depart', /Économie pas encore connue/],
+      ['outils-offres', /Pas encore de comparaison : 12 jours de relevés/],
+    ]) {
+      await goto(p, hash);
+      const said = await text(p, '#view');
+      check(wanted.test(said), `${fixture}, #${hash} : conclusion sur douze jours (« ${said.slice(0, 300)} »)`);
+    }
     await p.context().close();
   }
 
