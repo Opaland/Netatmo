@@ -1,7 +1,7 @@
 // S-2.15: "Et avec une pompe à chaleur air-air ?" — estimate from the energy signature of the
 // last complete heating season (lazy module, placed in Analyse under the setpoint simulation).
 import type { DayRecord } from '../aggregate';
-import { offPeakShares, signaturePoints } from '../analysis';
+import { offPeakShares, signaturePoints, noSimulationText } from '../analysis';
 import { activeRooms, ds } from '../app';
 import { referenceSeason, roomShares } from '../checks';
 import { displayId } from '../household';
@@ -54,7 +54,11 @@ function heatingPrice(): { price: number; source: string } | null {
 export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
   if (!card || !ds || !card.isConnected) return;
   const ref = ds.weather ? referenceSeason(signaturePoints(records, ds.weather), lastDay()) : null;
-  if (!ref) return card.remove();
+  if (!ref) {
+    card.innerHTML = html(`<p class="hint muted">${noSimulationText(records)}</p>`);
+    card.hidden = false;
+    return;
+  }
   const input = load();
   /** What an installer asks first, each figure with where it comes from. */
   const installerBlock = () => {

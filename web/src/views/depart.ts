@@ -89,7 +89,10 @@ export function mountDepart(zone: HTMLElement | null) {
       return line(what, value, `${few || e === null ? '' : `≈ ${fmtKwh(Math.round(kwh))} ; `}${note}`);
     };
     result.innerHTML = html(`<p class="bill-lead">${
-      worth ? `<b class="num" id="dep-total">${total}</b> d’économie` : '<b id="dep-total">Presque rien à gagner</b>'
+      worth
+        ? `<b class="num" id="dep-total">${total}</b> d’économie${heat ? '' : ', chauffage non compté,'}`
+        : // the heating unknown, « presque rien » would be said of the hot water alone
+          `<b id="dep-total">${heat ? 'Presque rien à gagner' : 'Économie pas encore connue'}</b>`
     } du ${esc(dayShort(from.value))} au ${esc(dayShort(to.value))} (${nights} nuit${nights > 1 ? 's' : ''}).</p>
       <dl class="bill-lines">${
         heat

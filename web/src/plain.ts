@@ -84,9 +84,9 @@ export function verdictSentences(v: PlainVerdict, from: string, kwh = 'kWh'): st
  * depuis le 5 novembre : cette pièce n'est pas comptée. » (`since` null: not measured a year
  * earlier, so not comparable).
  */
-export function leftSentence(name: string, since: string | null): string {
+export function leftSentence(name: string, since: string | null, advise = false): string {
   return since
-    ? `${name} ne répond plus depuis le ${dayOf(since)} ${monthOf(since)} : cette pièce n'est pas comptée.`
+    ? `${name} ne répond plus depuis le ${dayOf(since)} ${monthOf(since)} : cette pièce n'est pas comptée.${advise ? " Prévenez la personne qui a installé l'appli." : ''}`
     : `${name} n'est pas comptée : cette pièce ne répondait pas l'an dernier.`;
 }
 

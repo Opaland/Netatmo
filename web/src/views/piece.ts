@@ -7,7 +7,7 @@
 import { type DayRecord, addDays, bucketKeys, bucketLabel, minusYears, rawRecords, total } from '../aggregate';
 import { activeRooms, datasetDoc, ds, onDatasetLoaded, rerender, setState, state } from '../app';
 import { barChart, chartOf, cssVar, lineChart } from '../charts';
-import { effectiveMapping, indoorModules, isBedroom, lastNightDay, lastNights, nightVerdict, offsetStats, signed, summarizeNights } from '../comfort';
+import { indoorModules, isBedroom, lastNightDay, lastNights, nightVerdict, offsetStats, signed, summarizeNights } from '../comfort';
 import { alert, alertHtml, comparison, countedNote, gauge, howDetails, legend, listRow, periodBar, scheduleBand, seg, tile, waiting } from '../components';
 import { type Dataset, loadRoom30, loadRoomState } from '../data';
 import type { DatasetDoc } from '../loader';
@@ -36,10 +36,11 @@ import {
 import { type Room30, tempDrops, unpack } from '../room30';
 import { html } from '../trusted';
 import { stateTone, tagClass } from '../tag';
-import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, roomColor } from '../ui';
+import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, roomColor, firstDay } from '../ui';
 import { ABSENCE_MODES, type RoomState, type StateCell, bits, modeLabel } from '../windows';
 import { lazyCard } from '../lazy';
 import { lastReadingAfterStop, offlineText } from '../room-offline';
+import { heatedRooms, links, measured, stationKey } from './room-temps';
 import { offlineEstimate, offlineInfo, offlineLine, offlineRun } from './offline-rooms';
 import { roomChange } from './verdict-scope';
 import { MATCH_DAYS, type ModuleMatch, declinedPairs, linkRoom, pairKey, trackingModules } from '../module-match';
@@ -67,7 +68,7 @@ onDatasetLoaded(() => {
  * is apart. The half hours are loaded for the last 40 days only: the time at the requested
  * temperature and the falls of temperature are said over the month, and only then.
  */
-export const piecesRange = (last: string): HomeRange => homeRange(screenPeriod('pieces', state.pieces), last);
+export const piecesRange = (last: string): HomeRange => homeRange(screenPeriod('pieces', state.pieces), last, firstDay());
 const HALF_HOURS = 40;
 
 /** A document, redrawing the page shown once it arrives; undefined while loading, null when absent. */
@@ -84,17 +85,6 @@ function members(id: string): string[] {
   if (!m?.size) return [id];
   const raw = [...m].filter(([, g]) => g === id).map(([r]) => r);
   return raw.length ? raw : [id];
-}
-
-const heatedRooms = () => activeRooms().filter((r) => r.category === 'heating');
-/** Links in force: saved choices, else the suggestion by name (comfort.ts). */
-function links(): Map<string, string> {
-  const st = ds!.station;
-  return st ? effectiveMapping(heatedRooms(), st.modules, state.roomModuleMap) : new Map();
-}
-/** Station module linked to a heated room (saved choice, or the suggestion by name). */
-function stationKey(id: string): string | undefined {
-  return links().get(id);
 }
 
 /**
@@ -133,13 +123,6 @@ function proposalAlert(m: ModuleMatch): string {
   );
 }
 
-/** Daily mean temperature of a room: the station when a module is linked, else the radiator probe. */
-function measured(id: string): { days: Map<string, number | null>; source: 'station' | 'radiator' } {
-  const k = stationKey(id);
-  const daily = k ? ds!.station!.daily[k] : undefined;
-  if (k && daily) return { days: new Map(Object.entries(daily).map(([d, v]) => [d, v[2]])), source: 'station' };
-  return { days: new Map([...(ds!.temps.get(id) ?? [])].map(([d, v]) => [d, v[0]])), source: 'radiator' };
-}
 const sourceLabel = (s: 'station' | 'radiator') => (s === 'station' ? 'station' : 'sonde du radiateur');
 
 /** Room-state cells of the room's members on a day; null when no snapshot covers that day. */

@@ -19,6 +19,9 @@ const week = (expected: number): WeekSummary => ({
   climate: 4,
   noClimate: null,
   leftOut: new Map(),
+  judged: 7,
+  enough: true,
+  heating: true,
   unusual: [{ day: '2026-11-05', kwh: 4, expected, z: 3.1 }],
 });
 
@@ -76,8 +79,18 @@ describe('Cette semaine : les jours qui viennent (#799)', () => {
     expect(text(aheadHtml('sans-signature', 0.2, null))).toMatch(/pas encore assez de jours de chauffe/);
     expect(aheadHtml('sans-meteo', 0.2, null)).toBe('');
   });
+  it('« Aucun jour inhabituel » ne parle que des jours jugés', () => {
+    const calm = { ...week(0), unusual: [] };
+    const none = (w: Partial<WeekSummary>) => /week-unusual-none">(.*?)<\/p>/.exec(weekHtml({ ...calm, ...w }))![1];
+    expect(none({})).toBe('Aucun jour inhabituel.');
+    expect(none({ judged: 3 })).toBe('Aucun jour inhabituel parmi les 3 jours jugés sur 7 (les autres : doux, sans chauffage ou pas relevés en entier).');
+    expect(none({ judged: 1 })).toMatch(/^Un seul jour jugé sur 7, il n’est pas inhabituel/);
+    expect(none({ judged: 0 })).toMatch(/aucun jour à juger cette semaine/);
+    expect(none({ heating: false, enough: false })).toMatch(/seul le chauffage est jugé/);
+    expect(none({ enough: false })).toMatch(/pas encore assez de jours de chauffage/);
+  });
   it('la carte porte le bloc dans son pli', () => {
-    const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, climate: 4, noClimate: null, unusual: [], leftOut: new Map() } as WeekSummary;
+    const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, climate: 4, noClimate: null, unusual: [], leftOut: new Map(), judged: 7, enough: true, heating: true } as WeekSummary;
     expect(weekHtml(w, '<p id="week-ahead">x</p>')).toMatch(/<p id="week-ahead">x<\/p>\s*<\/details>/);
     expect(weekHtml(w)).not.toMatch(/week-ahead/);
   });
@@ -141,7 +154,7 @@ describe('Le plus grand gain dans « À faire » (D166)', () => {
 });
 
 describe('un écart d’une semaine dans le bruit n’est ni un gain ni une hausse (#1051, D188)', () => {
-  const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, noClimate: null, unusual: [], leftOut: new Map() };
+  const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, noClimate: null, unusual: [], leftOut: new Map(), judged: 7, enough: true, heating: true };
   const delta = (climate: number) => /class="delta (\w+)"/.exec(weekHtml({ ...w, climate } as WeekSummary))![1];
   it('sous le seuil : écrit, sans couleur ; au-delà : hausse ou baisse', () => {
     expect([-24, 24].map(delta)).toEqual(['neutral', 'neutral']);
