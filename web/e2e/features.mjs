@@ -892,6 +892,16 @@ try {
     await p.goto(base);
     await p.click('#demo');
     await ready(p, 60000);
+    // m-3 (v3.2): the table of the heat pump keeps its « Économie » column on screen at 390 px
+    await go(p, 'outils-pac');
+    await p.waitForSelector('#hp-result table');
+    const hidden = await p.evaluate(() => {
+      const wrap = document.querySelector('#hp-result .table-wrap');
+      const card = document.getElementById('hp-card').getBoundingClientRect();
+      const out = [...wrap.querySelectorAll('td')].filter((td) => td.getBoundingClientRect().right > card.right + 0.5).length;
+      return { out, scroll: wrap.scrollWidth - wrap.clientWidth };
+    });
+    check(!hidden.out && hidden.scroll <= 0, `m-3 : pompe à chaleur à 390 px, ${hidden.out} cellules hors de la carte, le tableau défile de ${hidden.scroll} px`);
     await p.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
     for (const tool of ['solaire', 'voiture', 'pac', 'thermodynamique', 'consigne', 'teletravail', 'depart', 'offres']) {
       await go(p, `outils-${tool}`);

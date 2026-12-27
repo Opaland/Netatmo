@@ -151,6 +151,8 @@ export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
         [`PAC favorable (COP ${num1(sim.copHigh)})`, fmtKwh(sim.lowKwh), eur(sim.lowKwh), `−${eur(sim.savedHigh)}`],
         [`PAC prudente (COP ${num1(sim.copLow)})`, fmtKwh(sim.highKwh), eur(sim.highKwh), `−${eur(sim.savedLow)}`],
       ],
+      1,
+      { stack: true },
     )}
     ${
       stove

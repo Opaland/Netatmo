@@ -285,6 +285,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Pompe à chaleur sur téléphone : la colonne « Économie » n'est plus coupée** (revue v3.2, m-3) : sous
+  600 px, le tableau se lit en fiches, comme les autres.
 - **« Comment c’est calculé » s'écrit partout de la même façon**, avec l'apostrophe typographique (revue
   v3.2, m-7 ; revue design, #692).
 - **« Je pars », une nuit : plus de conseil de couper le chauffe-eau quand il n'y a rien à gagner** (revue
