@@ -678,6 +678,9 @@ def review_rules(text: str) -> list[str]:
     after = "\n".join("\n".join(s) for s in steps[a + 1 :])
     if 'python3 -I "$RUNNER_TEMP/revue_issues.py"' not in after or re.search(r"\bscripts/|\bnpm |\bnode ", after):
         bad.append("après l'agent, du code de la copie de travail est exécuté")
+    # 2 bis. #841: no package is installed, and none of its scripts runs, on the machine that gets the key
+    if re.search(r"\b(npm|npx|pip|uv)\b|actions/setup-", "\n".join("\n".join(s) for s in steps)):
+        bad.append("un paquet est installé dans le job qui reçoit la clé")
     # 3. a read-only token
     perms = []
     for k, line in enumerate(head):
@@ -728,9 +731,11 @@ def _broken(old: str, new: str) -> str:
         ("    permissions:\n      contents: read\n    env:", "    permissions:\n      contents: write\n    env:"),
         ("permissions: {}", "permissions: write-all"),
         (
-            "persist-credentials: false\n      - uses: actions/setup-node",
-            "persist-credentials: true\n      - uses: actions/setup-node",
+            "persist-credentials: false\n      - name: Captures",
+            "persist-credentials: true\n      - name: Captures",
         ),
+        # a package installed beside the key
+        ("      - name: Consigne\n", "      - run: npm ci\n      - name: Consigne\n"),
         # an unbounded agent
         ("--max-turns 80", "--max-turns 500"),
         ("            --max-turns 80\n", ""),

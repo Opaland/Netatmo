@@ -30,10 +30,15 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Aucun paquet ne s'installe plus à côté de la clé d'API** (#841) : dans la revue par agents, les captures
+  de la revue design (`npm ci`) sont prises par un job à part, sans la clé. Les outils de test (pytest,
+  ruff) ont une version et une empreinte, comme le reste.
 - **Une valeur illisible ne fait plus perdre la nuit** (#855). Une seule valeur infinie ou « pas un
   nombre » arrêtait l'enregistrement au milieu : les documents suivants, le résumé des données et le jeton
   renouvelé de la station étaient perdus avec elle. Le document fautif garde sa version de la veille, les
   autres sont écrits, et le journal nomme le document (jamais la valeur).
+- **Jour du passage à l'heure d'hiver** (#882) : une courbe Linky dont les heures n'ont pas de fuseau n'a plus
+  de faux pic à 1 h 30 ni de creux à 2 h 30. Vérifié sur un format supposé, pas sur une vraie réponse.
 - **Un seul écart pour un jour inhabituel** (#865) : dans les faits envoyés à l'analyse IA, « n fois
   l'écart habituel » et le choix des cinq jours suivent l'écart affiché (attendu jamais sous 0), et non
   plus l'écart brut, que le texte ne disait pas.
@@ -75,6 +80,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Simulateur de chauffe-eau : un jour relevé à 0 kWh compte dans l'année** (#502, D28). Écarté, il était
+  remplacé par un jour moyen : un mois d'absence gonflait de 9 % l'année et l'économie de chaque piste.
 - **Volets : le point manquant après « 4 soirs notés »** (#957).
 - **Un seul marqueur pour « ça s'ouvre »** (#926, #932, en partie). Les mois du journal des incidents et « Méthode » (fenêtres ouvertes) prennent le chevron des autres replis au lieu du triangle natif ; le groupe « Pièces chauffées du niveau inférieur » perd le bord natif ; le bouton « Afficher le détail des chambres » n'est plus collé au tableau qui le précède.
 - **Au clavier, l'anneau de focus d'une ligne de liste est entier** (#919). Le cadre de la liste en rognait trois côtés sur quatre (liste de Pièces, « Pour aller plus loin ») : l'anneau est dessiné dans la ligne.

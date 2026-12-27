@@ -776,6 +776,22 @@ def _v2_curve(day: str, step: str, grandeurs: dict[str, tuple[str, int]]) -> dic
     }
 
 
+def test_load_curve_without_a_zone_on_the_day_of_25_hours():
+    """#882: a naive time said twice is the second hour of the autumn change, not the first one again:
+    a steady 1 kW had a peak of 2 kW at 01:30 and a dip at 02:30. The shape is supposed, never seen."""
+    from collector.enedis import parse_curve
+
+    times = [f"{m // 60:02d}:{m % 60:02d}" for m in range(30, 24 * 60, 30)]
+    i = times.index("02:30") + 1
+    times = times[:i] + ["02:00", "02:30"] + times[i:]
+    points = [{"date": f"2025-10-26 {t}:00", "value": "1000", "interval_length": "PT30M"} for t in times]
+    points.append({"date": "2025-10-27 00:00:00", "value": "1000", "interval_length": "PT30M"})
+    assert len(points) == 50
+    curve = parse_curve({"interval_reading": points}, "Europe/Paris")
+    assert curve.pop("2025-10-26T02:00") == curve.pop("2025-10-26T02:30") == 1000.0  # two periods each
+    assert len(curve) == 46 and set(curve.values()) == {500.0}
+
+
 def test_load_curve_reads_the_step_given_once_at_the_top_of_the_2026_answer():
     """#568: in the 2026 shape of the reference client, `pas` is given once, not per point. Read
     before, a 15-min curve (96 points a day: the count the inventory saw on the real account, 672

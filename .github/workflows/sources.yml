@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --require-hashes -r requirements-lock.txt
-      - run: pip install pytest
+      - run: pip install --require-hashes -r requirements-test.txt
       - run: pytest -m reseau -rs tests/test_sources_reelles.py
       - name: Alerte en cas de format changé
         if: failure()
