@@ -3,7 +3,7 @@
 // included), its projection with a range, the regularisation the monthly payments lead to, and
 // the annual budget. The rules are in bill.ts; the inputs (payment, month, budget) are typed in
 // ⚙ Objectifs et alertes.
-import { type BillProjection, type BillSoFar, billTile, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText } from '../bill';
+import { type BillProjection, type BillSoFar, fairMonthly, gapText, monthText, periodLabel, rangeText, regularisation, regularisationText } from '../bill';
 import { alertHtml, gauge, howDetails } from '../components';
 import { MONTHS_LONG, dayShort } from '../glossary';
 import { GEAR } from '../icons';
@@ -28,6 +28,9 @@ function soFarRows(b: BillSoFar): string {
       ${row(`Facturé au ${esc(dayShort(b.to))}`, `<strong>${fmtEur(b.total)}</strong>`)}`;
 }
 
+/** The current month, in the words of the Accueil. */
+const monthLine = (month: string) => (month ? `<p class="hint">${esc(`${month[0].toUpperCase()}${month.slice(1)}`)}, abonnement compris.</p>` : '');
+
 function billCard(now: BillNow): string {
   const { projection: p, soFar, period } = now;
   const title = `<div class="card-head"><h2 id="bill-title">Facture du logement</h2><span class="sub muted">${esc(periodLabel(period))}, abonnement compris</span></div>`;
@@ -43,9 +46,9 @@ function billCard(now: BillNow): string {
       ${alertHtml('info', esc(gapText(p)))}
       ${missingNote(soFar)}
       ${lines(soFarRows(soFar))}
+      ${monthLine(monthText(now.month, now.monthEnd))}
     </section>`;
   }
-  const { month } = billTile(p, now.month, now.plan, now.monthEnd); // the words of the Accueil
   return `<section class="card" id="bill-card" aria-labelledby="bill-title">${title}
     <p class="bill-lead"><b class="num" id="bill-total">${p.refs ? '≈ ' : ''}${fmtEur(p.total)}</b> ${p.refs ? 'prévus' : 'facturés'} du ${esc(dayShort(period.from, true))} au ${esc(dayShort(period.end, true))}${
       Math.round(p.low) !== Math.round(p.high) ? `, entre ${fmtEur(p.low)} et ${fmtEur(p.high)}` : ''
@@ -63,7 +66,7 @@ function billCard(now: BillNow): string {
       ${soFarRows(soFar)}
       ${p.refs ? row(`Reste attendu d’ici au ${esc(dayShort(period.end, true))}`, `≈ ${fmtEur(p.restEnergy + p.restSubscription)}`, `≈ ${esc(fmtKwh(p.restKwh))} et ${fmtEur(p.restSubscription)} d’abonnement`) : ''}
       ${p.refs ? row('Facture prévue', `<strong>≈ ${fmtEur(p.total)}</strong>`) : ''}`)}
-    ${month ? `<p class="hint">${esc(`${month[0].toUpperCase()}${month.slice(1)}`)}, abonnement compris.</p>` : ''}
+    ${monthLine(monthText(now.month, now.monthEnd))}
     ${howDetails('Comment c’est calculé', how(p))}
   </section>`;
 }
@@ -72,7 +75,7 @@ function how(p: BillProjection): string {
   return `<p class="hint"><strong>À ce jour</strong> : les kWh du compteur Linky (tout le logement) au prix de chaque jour de votre contrat, taxes comprises, avec les heures creuses mesurées du chauffage et du chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l’abonnement au prorata des jours ; un jour sans relevé compte à la moyenne des autres, jamais pour zéro. C’est le calcul de « Recouper avec une facture », sans facture en face.</p>
   <p class="hint"><strong>Jours à venir</strong> : les mêmes jours des années passées au compteur (${p.refs} année${p.refs > 1 ? 's' : ''} ici)${
     p.ratio !== 1 ? `, au rythme de cette période (× ${p.ratio.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} face aux mêmes jours un an plus tôt)` : ''
-  }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur ne sert pas de référence.</p>
+  }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur (un seul est toléré) ne sert pas de référence.</p>
   <p class="hint"><strong>Fourchette</strong> : de l’année passée la plus basse, telle quelle, à la plus haute au rythme de cette année. Elle ne couvre ni un hiver hors norme, ni un changement de prix non annoncé, ni un changement d’équipement.</p>
   <p class="hint">Votre fournisseur peut compter autrement (relevé estimé, dates de relevé, offre de marché, services)\u00a0: vérifiez une facture reçue plus bas, dans « Recouper avec une facture ».</p>`;
 }

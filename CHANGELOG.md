@@ -215,6 +215,15 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **La facture du mois reste prévue malgré un trou du compteur** (#1025) : un seul jour Linky manquant l'an
+  dernier, ou un trou en janvier, la faisait disparaître sans un mot. « Ma facture » la donne même quand
+  l'année ne peut pas être prévue.
+- **Fermer l'application en pleine frappe d'une date de contrat** ne garde plus une date à moitié tapée (#1011).
+- **Offre de marché : une saisie douteuse est signalée** (#1014), sans être refusée : un abonnement d'une année au
+  lieu d'un mois, des heures creuses plus chères que les heures pleines.
+- **« Quelle offre ? » dit pourquoi elle ne compare pas** (#1026) quand aucun jour relevé n'a de tarif connu, au lieu
+  de promettre la prochaine collecte.
+- **Le bilan à remettre à un tiers dit les jours comparés** (#1027) quand des relevés manquent.
 - **La part du prix est celle du prix** (#999, D172) : les mêmes kWh aux prix des mêmes jours un an plus tôt. Plus de
   « prix du kWh en baisse » quand seules les heures de chauffe ont changé.
 - **Le bilan rédigé et l'analyse IA du mois comptent les mêmes jours que le Rapport** (D172) : avec 40 jours

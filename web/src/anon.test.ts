@@ -57,6 +57,12 @@ describe('anonymised report', () => {
     for (const r of rooms) expect(html).not.toContain(r.id);
   });
 
+  it('D172: says the days the change counts when some were lost, and a room left out by number only', () => {
+    const line = (climateDays: AnonReport['climateDays']) => /À climat égal.*?\./.exec(anonReportHtml({ ...report, climateDays }).replace(/<[^>]+>/g, ''))![0];
+    expect(line({ kept: 365, total: 365, out: 0 })).toBe(line(null));
+    expect(line({ kept: 340, total: 365, out: 1 })).toMatch(/par rapport à 2024, sur les 340 jours relevés les deux années, sans 1 pièce trop peu relevée\.$/);
+  });
+
   it('contains no name, id or coordinate of the real home', () => {
     const secrets = ['Villa Les Mimosas', '5f1e2d3c4b5a69788796a5b4', 'Chambre de Léa', 'Bureau de Paul', 'Chauffe-eau', ...rooms.map((r) => r.id)];
     expect(leaks(text, secrets)).toEqual([]);

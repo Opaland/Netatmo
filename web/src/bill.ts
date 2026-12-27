@@ -143,7 +143,11 @@ function meterSum(linky: Map<string, number>, from: string, to: string): number 
     kwh += v;
     read++;
   }
-  return read / days < REF_MIN_COVERAGE ? null : (kwh / read) * days;
+  // #1025: a single day missing never rules a year out: over the last ten days of a month it is more
+  // than one in ten, and the forecast of the month went away without a word
+  const missing = days - read;
+  if (!read || (missing > 1 && read / days < REF_MIN_COVERAGE) || read * 2 < days) return null;
+  return (kwh / read) * days;
 }
 
 /**
@@ -285,13 +289,19 @@ export interface BillTile {
   line: string;
 }
 
+/** « dont novembre, au 8 : 61 €, ≈ 240 € à la fin du mois » (empty when the month cannot be told yet). */
+export function monthText(month: BillSoFar | null, monthEnd: BillProjection | null): string {
+  if (!month) return '';
+  const day = Number(month.to.slice(8, 10));
+  return `dont ${MONTHS_LONG[Number(month.to.slice(5, 7)) - 1]}, au ${day === 1 ? '1er' : day}\u00a0: ${eur(month.total)}${monthEnd?.refs ? `, ≈ ${eur(monthEnd.total)} à la fin du mois` : ''}`;
+}
+
 /** The words of the tile « Facture du logement » of the Accueil: the scope of each amount is in its label. */
 export function billTile(p: BillProjection, month: BillSoFar | null, plan: BillPlan | null, monthEnd: BillProjection | null = null): BillTile {
-  const day = month ? Number(month.to.slice(8, 10)) : 0;
   return {
     label: `Facture du logement, ${periodLabel(p.period)}, abonnement compris`,
     value: `${p.refs ? '≈ ' : ''}${eur(p.total)}`,
-    month: month ? `dont ${MONTHS_LONG[Number(month.to.slice(5, 7)) - 1]}, au ${day === 1 ? '1er' : day}\u00a0: ${eur(month.total)}${monthEnd?.refs ? `, ≈ ${eur(monthEnd.total)} à la fin du mois` : ''}` : '',
+    month: monthText(month, monthEnd),
     line: plan ? `Régularisation\u00a0: ${regularisationText(regularisation(p, plan), plan.month)}` : 'Ma mensualité est-elle la bonne ?',
   };
 }

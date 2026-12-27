@@ -98,7 +98,7 @@ export function explainLinks(records: DayRecord[], last: string): string {
  */
 export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'history' | 'years' | 'offers' | 'ev' = 'history') {
   if (part === 'offers') {
-    view.innerHTML = html('<div id="grid-zone"></div>' + (comparatorCard() || '<section class="card"><p class="hint muted">Comparateur disponible avec les tarifs réglementés et les jours Tempo (prochaine collecte).</p></section>'));
+    view.innerHTML = html('<div id="grid-zone"></div>' + (comparatorCard() || `<section class="card"><p class="hint muted">${noComparison()}</p></section>`));
     drawComparator();
     if (document.getElementById('market-zone')) void lazyCard(() => import('./market-offer'), (m) => m.mountMarketOffer(document.getElementById('market-zone')), { zone: 'market-zone', what: 'Une offre de marché' });
     // D140: the new regulated tariff (what it costs, how it is computed), opened from the Accueil
@@ -545,6 +545,12 @@ function powerControl(): string {
     </div>
     <p class="hint muted">La puissance de l'abonnement se compte en ${term('kva')}.</p>`;
 }
+
+/** Why the offers are not compared: nothing collected yet, or no day of the archive they cover (#1026). */
+const noComparison = () =>
+  ds!.offers.size && ds!.tempo.rows.length
+    ? 'Pas encore de comparaison : aucun jour relevé des 12 derniers mois n’a à la fois un tarif réglementé et une couleur Tempo connus.'
+    : 'Comparateur disponible avec les tarifs réglementés et les jours Tempo (prochaine collecte).';
 
 function comparatorCard() {
   if (tenant().on) return tenantNote('Le comparateur d\'offres est masqué'); // S-12.6

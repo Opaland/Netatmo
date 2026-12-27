@@ -991,6 +991,16 @@ try {
             await p.click('[data-contract="1"][data-field="from"]', { position: { x: 14, y: 22 } });
             for (const d of '120502') await p.keyboard.press(d);
           };
+          // #1011: closed in the middle of the typing, the device keeps the contract of before
+          await half();
+          const closed = await p.evaluate(() => {
+            window.dispatchEvent(new Event('pagehide'));
+            return Object.values(localStorage).filter((v) => v.includes('"contracts"')).join();
+          });
+          check(closed.includes('2023-11-15') && !closed.includes('-12-05'), );
+          await p.keyboard.press('Tab');
+          await p.keyboard.press('Tab');
+          await p.waitForTimeout(150);
           await half();
           await p.keyboard.press('Tab');
           await p.keyboard.press('Tab');

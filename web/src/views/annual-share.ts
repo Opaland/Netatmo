@@ -68,6 +68,7 @@ function anonData(choice: number | 'lease'): AnonReport {
   const sum = (rs: DayRecord[], cat?: string) => rs.reduce((s, r) => s + (!cat || r.cat === cat ? r.kwh : 0), 0);
   const w = d.weather ? djuBetween(d.weather, from, to) : null;
   const wPrev = d.weather && !isLease ? djuBetween(d.weather, `${year - 1}-01-01`, minusYears(to)) : null;
+  const equal = w && wPrev ? climateChange(all, d.weather!, from, to, stoppedSince()) : null;
   const byDay = new Map<string, number>();
   for (const r of yr) byDay.set(r.day, (byDay.get(r.day) ?? 0) + r.kwh);
   const peak = [...byDay].reduce<{ day: string; kwh: number } | null>((b, [day, kwh]) => (!b || kwh > b.kwh ? { day, kwh } : b), null);
@@ -86,7 +87,8 @@ function anonData(choice: number | 'lease'): AnonReport {
     cost: costOf(all, from, to, true),
     dju: w && w.days ? w.dju : null,
     djuPrev: wPrev && wPrev.days ? wPrev.dju : null,
-    climateChange: w && wPrev ? (climateChange(all, d.weather!, from, to, stoppedSince())?.change ?? null) : null,
+    climateChange: equal?.change ?? null,
+    climateDays: equal && { kept: equal.kept, total: equal.total, out: equal.out.size },
     peak,
     rooms: activeRooms()
       .filter((r) => deltas.has(r.id))

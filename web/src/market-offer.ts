@@ -69,6 +69,17 @@ export function marketGap(offer: number, hphc: number): { word: 'moins' | 'plus'
   return { word: Math.abs(gap) < 1 ? 'autant' : gap > 0 ? 'moins' : 'plus', eur: Math.abs(gap) };
 }
 
+/** A subscription above this many € a month is taken for a yearly one (36 kVA, the largest at home: ≈ 50 €). */
+export const MONTHLY_DOUBT = 60;
+
+/** #1014: what looks like a slip in the prices typed: said beside the result, never refused. */
+export function marketDoubts(o: MarketOffer): string[] {
+  const out: string[] = [];
+  if (o.monthly > MONTHLY_DOUBT) out.push('L’abonnement saisi semble être celui d’une année : l’appli attend le prix d’un mois.');
+  if (o.week[1] > o.week[0] || o.weekend[1] > o.weekend[0]) out.push('Les heures creuses saisies coûtent plus cher que les heures pleines : les deux prix sont peut-être inversés.');
+  return out;
+}
+
 /** The fields of the form, as typed. An off-peak price left empty is the peak one (single price). */
 export interface MarketForm {
   name: string;

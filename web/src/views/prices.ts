@@ -36,10 +36,17 @@ function watchDate(t: HTMLInputElement) {
   const row = placeOf(Number(t.dataset.contract));
   const { from } = contracts()[row];
   const start = (typing = { field: t, contracts: state.contracts, contractLocalEdit: state.contractLocalEdit, places });
+  // #1011: the app closed in the middle of the typing (no blur comes then): what is kept on the device
+  // is the contract of before, not the day typed with the year of before
+  const closing = () => {
+    if (typing === start && t.isConnected && !WHOLE.test(t.value)) keepState({ contracts: start.contracts, contractLocalEdit: start.contractLocalEdit });
+  };
+  window.addEventListener('pagehide', closing);
   t.addEventListener(
     'blur',
     () => {
       typing = null;
+      window.removeEventListener('pagehide', closing);
       if (WHOLE.test(t.value) || !t.isConnected) return;
       places = start.places;
       backTo = { row, from };

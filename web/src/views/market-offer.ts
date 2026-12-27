@@ -5,7 +5,7 @@ import '../simulators.css';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { alertHtml, countedNote, waiting } from '../components';
 import { loadNote, noteKey, writeSealed } from '../local-store';
-import { type MarketForm, type MarketOffer, marketCost, marketGap, parseMarketForm, readMarketOffer } from '../market-offer';
+import { type MarketForm, type MarketOffer, marketCost, marketDoubts, marketGap, parseMarketForm, readMarketOffer } from '../market-offer';
 import { html } from '../trusted';
 import { esc, fmtEur, nf0, table } from '../ui';
 import { comparison } from './offer-comparison';
@@ -60,6 +60,7 @@ function result(o: MarketOffer): string {
   ];
   rows.sort((a, b) => a[1] - b[1]);
   return `<p id="market-result">${span}, ${verdict}.</p>
+    ${marketDoubts(o).map((d) => alertHtml('info', esc(d))).join('')}
     ${table(['Offre', 'Coût, abonnement compris'], rows.map(([name, eur]) => [esc(name), fmtEur(eur)]))}
     ${countedNote(
       `${scope === 'logement' ? 'tout le logement' : 'les radiateurs et le chauffe-eau seulement'}, ${days.length} jours, vos habitudes telles quelles. ${nf0.format(mine.cheap * 100)} % de votre consommation tombe ${

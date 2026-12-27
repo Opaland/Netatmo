@@ -154,6 +154,13 @@ describe('projectBill: the rest of the period as in the previous years (the rule
     const many = linky('2025-01-01', '2026-06-30', 10, Array.from({ length: 60 }, (_, i) => addDays('2025-08-01', i)));
     expect(projectBill(year, '2026-06-30', data(many))).toBe('no-reference');
   });
+  it('#1025: one day missing over the last days of a month is no hole', () => {
+    const month = calendarMonth('2026-11-26');
+    const one = linky('2025-01-01', '2026-11-26', 10, ['2025-11-28']);
+    expect(ok<BillProjection>(projectBill(month, '2026-11-26', data(one))).restKwh).toBeCloseTo(40, 6);
+    expect(projectBill(month, '2026-11-26', data(linky('2025-01-01', '2026-11-26', 10, ['2025-11-28', '2025-11-29'])))).toBe('no-reference');
+    expect(projectBill(month, '2026-11-29', data(linky('2025-01-01', '2026-11-29', 10, ['2025-11-30'])))).toBe('no-reference'); // the only day there was
+  });
   it('has no projection without a year before', () => {
     expect(projectBill(year, '2026-06-30', data(linky('2026-01-01', '2026-06-30', 10)))).toBe('no-reference');
   });

@@ -38,6 +38,8 @@ export interface AnonReport {
   dju: number | null;
   djuPrev: number | null;
   climateChange: number | null; // % change of heating kWh per degree-day vs N-1
+  /** D172: what the change counts when days were lost: the days read both years, and rooms left out (a number, never a name). */
+  climateDays?: { kept: number; total: number; out: number } | null;
   peak: { day: string; kwh: number } | null;
   rooms: AnonRoomInput[];
   estimated: boolean;
@@ -48,6 +50,13 @@ export interface AnonReport {
   lease?: boolean;
   /** S-12.6: a lease period can be chosen in the selector. */
   leaseChoice?: boolean;
+}
+
+/** « , sur les 340 jours relevés les deux années, sans 1 pièce trop peu relevée ». */
+function climateScope(c: AnonReport['climateDays']): string {
+  if (!c) return '';
+  const days = c.kept < c.total ? `, sur les ${c.kept} jours relevés les deux années` : '';
+  return `${days}${c.out ? `, sans ${c.out} pièce${c.out > 1 ? 's' : ''} trop peu relevée${c.out > 1 ? 's' : ''}` : ''}`;
 }
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -100,7 +109,7 @@ export function anonReportHtml(r: AnonReport): string {
     <ul class="facts">
       ${r.peak ? `<li>Jour le plus consommateur : <strong>${longDate(r.peak.day)}</strong> (${kwh(r.peak.kwh)}).</li>` : ''}
       ${top ? `<li>Pièce la plus consommatrice : <strong>${names.get(top.id)}</strong> (${kwh(top.now)}).</li>` : ''}
-      ${r.climateChange !== null && !lease ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(r.climateChange)}</strong> par degré-jour par rapport à ${r.year - 1}.</li>` : ''}
+      ${r.climateChange !== null && !lease ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(r.climateChange)}</strong> par degré-jour par rapport à ${r.year - 1}${climateScope(r.climateDays)}.</li>` : ''}
       ${r.estimated ? `<li class="muted">Certains jours de ${lease ? 'la période' : r.year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
     <h3>Mois par mois</h3>

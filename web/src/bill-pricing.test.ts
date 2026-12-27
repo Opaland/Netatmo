@@ -79,6 +79,14 @@ describe('who gets a whole bill', () => {
     expect(typeof now.projection).toBe('object');
     expect(now.monthEnd!.total).toBeGreaterThan(now.month!.energy);
   });
+  it('#1025: a hole of the meter in the year hides the year, not the month', () => {
+    const d = dataset();
+    for (let day = '2026-01-05'; day <= '2026-10-25'; day = addDays(day, 1)) d.linky.delete(day);
+    h.ds = d;
+    const now = billNow();
+    expect(now.projection).toBe('too-many-missing');
+    expect(now.monthEnd!.total).toBeGreaterThan(now.month!.total);
+  });
   it('a tenant: no meter, so no bill', () => {
     h.tenant = true;
     expect(billInputs().linky.size).toBe(0);

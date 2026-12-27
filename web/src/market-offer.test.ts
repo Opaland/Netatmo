@@ -1,7 +1,7 @@
 // #798, on fictitious prices.
 import { describe, expect, it } from 'vitest';
 import { comparableDays, compareOffers } from './analysis';
-import { type MarketForm, type MarketOffer, easter, isHoliday, isWeekend, marketCost, marketGap, parseMarketForm, readMarketOffer } from './market-offer';
+import { type MarketForm, type MarketOffer, easter, isHoliday, isWeekend, marketCost, marketDoubts, marketGap, parseMarketForm, readMarketOffer } from './market-offer';
 
 const OFFER: MarketOffer = { name: 'Fictive', week: [0.3, 0.2], weekend: [0.1, 0.05], holidays: true, monthly: 10 };
 const FORM: MarketForm = { name: ' Week-end ', weekHp: '0,25', weekHc: '', weekendHp: '0.18', weekendHc: '0,15', holidays: true, monthly: '12,5' };
@@ -69,5 +69,15 @@ describe('market offer (#798)', () => {
   it('a note read back keeps the limits of the form', () => {
     expect(readMarketOffer(JSON.parse(JSON.stringify(OFFER)))).toEqual(OFFER);
     for (const bad of [null, 'x', [], {}, { ...OFFER, week: [25, 25] }, { ...OFFER, weekend: [0.1, null] }, { ...OFFER, monthly: '10' }, { ...OFFER, name: 3 }]) expect(readMarketOffer(bad)).toBeNull();
+  });
+});
+
+describe('#1014: a slip in the prices typed is said, not refused', () => {
+  const offer: MarketOffer = { name: 'x', week: [0.25, 0.2], weekend: [0.18, 0.18], holidays: true, monthly: 16.5 };
+  it('a subscription of a year, off-peak hours dearer than peak ones', () => {
+    expect(marketDoubts(offer)).toEqual([]);
+    expect(marketDoubts({ ...offer, monthly: 198 }).join()).toMatch(/celui d’une année/);
+    expect(marketDoubts({ ...offer, week: [0.2, 0.25] }).join()).toMatch(/inversés/);
+    expect(marketDoubts({ ...offer, weekend: [0.15, 0.18] }).join()).toMatch(/inversés/);
   });
 });
