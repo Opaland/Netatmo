@@ -104,6 +104,10 @@ describe('Pourquoi il a fait froid (#313)', () => {
     expect(by['2026-11-05']).toEqual([{ kind: 'nodata' }]);
     // the frost-guard mode explains the low setpoint: said once
     expect(by['2026-11-07']).toEqual([{ kind: 'mode', mode: 'hg', hours: 20 }]);
+    // #1007: a window open while the temperature asked for is held: the setpoint first; missed: the window
+    const kinds = (temp: number) => coldDays([{ day: '2026-11-02', temp, setpoint: 18 }], 19, cells)[0].reasons.map((r) => r.kind);
+    expect(kinds(17.5)).toEqual(['setpoint', 'window', 'offload']);
+    expect(kinds(17.4)).toEqual(['window', 'offload', 'setpoint']);
     expect(coldDays([{ day: '2026-11-03', temp: 18, setpoint: 20 }], 19, cells)[0].reasons).toEqual([{ kind: 'none' }]);
   });
 

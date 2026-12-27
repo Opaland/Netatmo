@@ -33,7 +33,7 @@ describe('part du prix du kWh', () => {
   it('la phrase : hausse, baisse, et rien quand c’est négligeable', () => {
     expect(priceSentence({ eur: 6.2, pct: 4.1 })).toBe('Le prix du kWh a monté en un an (+4\u00a0%)\u00a0: ≈\u00a06\u00a0€ de plus pour les mêmes kWh.');
     expect(priceSentence({ eur: -6.2, pct: -4.1 })).toMatch(/a baissé en un an \(−4.%\).*6.€ de moins/);
-    expect(priceSentence({ eur: 6, pct: 4 }, 2)).toMatch(/12.€/); // the meter counts twice the kWh of the rooms
+    expect(priceSentence({ eur: 6, pct: 4 }, ' de chauffage')).toMatch(/kWh de chauffage\.$/);
     for (const c of [null, { eur: 0.4, pct: 4 }, { eur: 9, pct: 0.5 }]) expect(priceSentence(c)).toBe('');
   });
   it('« Pourquoi ce mois a-t-il coûté plus ? » la nomme, à consommation égale', () => {

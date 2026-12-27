@@ -222,3 +222,27 @@ export const RICH_STORAGE = {
     roles: { p4c1: 'water' },
   }),
 };
+
+/** D99 (#692), #389: where a line is cut just before « ? », « % », a unit or « » », just after « « », or
+ *  inside a number, in the visible text of the page. Overlapping cases count each (lookahead). */
+export const cutLines = (page) =>
+  page.evaluate(() => {
+    const found = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const CUT = /(?=(?:\d[ \u00a0\u202f](?:(?:€|%|°C|kWh|kVA|W|m²|ppm|h|min)(?![\p{L}\d])|\d{3}(?!\d))|\S[ \u00a0\u202f][?!:;»%]|«[ \u00a0\u202f]\S))/gu;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.parentElement?.closest('#view, .tabs, .top') || n.parentElement.closest('code, pre, details:not([open]) > :not(summary)')) continue;
+      for (const m of n.data.matchAll(CUT)) {
+        const at = (i) => {
+          const range = document.createRange();
+          range.setStart(n, i);
+          range.setEnd(n, i + 1);
+          return range.getBoundingClientRect();
+        };
+        const a = at(m.index);
+        const b = at(m.index + 2);
+        if (a.height && b.height && Math.abs(a.top - b.top) > a.height / 2) found.push(`« ${n.data.slice(Math.max(0, m.index - 10), m.index + 6)} »`);
+      }
+    }
+    return found;
+  });

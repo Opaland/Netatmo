@@ -68,7 +68,7 @@ try {
   const text = (await page.locator('#standby-drift').innerText()).replace(/\s+/g, ' ');
   check(/Veille en hausse/.test(text), `titre absent (${text})`);
   check(/Du \d{1,2}(er)? \S+( \d{4})? au \d{1,2}(er)? \S+( \d{4})?, 5 nuits de suite/.test(text), `nuits absentes (${text})`);
-  const plus = /\+(\d+) W au-dessus des (\d+) nuits d'avant/.exec(text);
+  const plus = /\+(\d+)\sW au-dessus des (\d+) nuits d'avant/.exec(text);
   check(plus && Number(plus[1]) >= 40 && Number(plus[2]) >= 20, `watts au-dessus de la référence absents ou sous le seuil (${text})`);
   check(/€ de plus par an au prix actuel/.test(text), `euros par an absents (${text})`);
   for (const v of await seriousAxe(page)) errors.push(`Veille : axe ${v.id} → ${v.targets.join(' | ')}`);

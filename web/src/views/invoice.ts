@@ -1,7 +1,7 @@
 // Outils → Une facture, loaded on demand: reconcile the cost with a real invoice (S-2.3).
 // Fills the placeholder #invoice-zone left by overview.ts. The invoices typed here stay on
 // this device, encrypted with the data key (local-store.ts), and are never sent anywhere.
-import type { DayRecord } from '../aggregate';
+import { type DayRecord, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded } from '../app';
 import { type Invoice, type Reconciliation, invoiceKey, reconcile, validInvoice } from '../invoice';
 import { loadNote, saveNote } from '../local-store';
@@ -45,7 +45,9 @@ function draw() {
   el.outerHTML = html(card());
 }
 
-function compute(inv: Invoice): Reconciliation {
+/** `yearBefore`: the same kWh at the prices of the same days a year earlier. */
+function compute(inv: Invoice, yearBefore = false): Reconciliation {
+  const pricing = meterPricing(); // one rule with the bill of the home (#802)
   const heat = new Map<string, number>();
   const water = new Map<string, number>();
   const heatRecs: DayRecord[] = [];
@@ -60,7 +62,8 @@ function compute(inv: Invoice): Reconciliation {
     linky: ds!.linky,
     heat,
     water,
-    ...meterPricing(), // one rule with the bill of the home (#802)
+    ...pricing,
+    ...(yearBefore ? { priceAt: (day: string) => pricing.priceAt(minusYears(day)) } : {}),
     heatCost: costOf(heatRecs, inv.from, inv.to),
     waterCost: costOf(waterRecs, inv.from, inv.to),
   });
@@ -87,10 +90,26 @@ function result(inv: Invoice): string {
     </tbody></table></div>
     <h3 class="money-h">D'où vient l'écart</h3>
     <ul class="facts">${r.lines.map((l) => `<li>${esc(l.text)}</li>`).join('')}</ul>
+    ${yearBefore(inv, r)}
     <h3 class="money-h">Part du chauffage et de l'eau chaude</h3>
     <p>Radiateurs : <strong>${fmtKwh(r.heatKwh)}</strong>${r.heatCost !== null ? `, ${eur2(r.heatCost)}${share(r.heatCost)}` : ''} · chauffe-eau : <strong>${fmtKwh(r.waterKwh)}</strong>${r.waterCost !== null ? `, ${eur2(r.waterCost)}${share(r.waterCost)}` : ''}${r.otherCost !== null ? ` · autres usages du logement (compteur moins radiateurs et chauffe-eau) : ${eur2(r.otherCost)}${share(r.otherCost)}` : ''}.</p>
-    <p class="hint muted">L'appli ne suit que le chauffage et l'eau chaude : le reste de la facture (cuisine, éclairage, appareils) n'est connu que par le compteur Linky.</p>
+    <p class="hint muted">Les autres usages (cuisine, éclairage, appareils) : <a class="link" href="#usages-flux">Où va l’électricité</a>.</p>
   </div>`;
+}
+
+/**
+ * The same days a year earlier: how much of the change is the consumption, how much the price of
+ * the kWh. Said only when every day was read on both sides: a lost day is not a cheaper bill.
+ */
+function yearBefore(inv: Invoice, r: Reconciliation): string {
+  const before = compute({ ...inv, from: minusYears(inv.from), to: minusYears(inv.to) });
+  if (r.missingDays || before.missingDays || r.energy === null || !before.energy) return '';
+  const same = compute(inv, true).energy;
+  if (same === null) return '';
+  const price = r.energy - same;
+  const used = r.energy - before.energy - price;
+  return `<h3 class="money-h">Les mêmes jours, un an plus tôt</h3>
+    <p id="inv-year">Hors abonnement, d’après l’appli : ${eur2(before.energy)} pour ${fmtKwh(before.appKwh)}, contre ${eur2(r.energy)} pour ${fmtKwh(r.appKwh)} cette fois, soit <strong>${signed(r.energy - before.energy)}</strong> : la consommation ${signed(used)}, le prix du kWh ${signed(price)}. <a class="link" href="#outils-expliquer">Expliquer un mois</a></p>`;
 }
 
 function card(): string {
@@ -99,7 +118,7 @@ function card(): string {
   const min = firstDay();
   const max = lastDay();
   return `<section class="card" id="invoice-card">
-    <div class="card-head"><h2>Recouper avec une facture <small class="muted">écart expliqué</small></h2></div>
+    <div class="card-head"><h2>Recouper avec une facture</h2></div>
     ${
       !costAvailable()
         ? `<p class="hint">Renseignez votre contrat ou vos prix (${GEAR}Paramètres → Contrat et prix) pour comparer une facture.</p>`
@@ -126,7 +145,7 @@ function card(): string {
     }
     ${persisted ? '' : '<p class="hint muted">Ces factures dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
     <details class="table-details"><summary>Comment c'est calculé</summary>
-      <p class="hint">Chaque jour de la période, la consommation du compteur Linky est comptée au prix du tarif réglementé du contrat en vigueur ce jour-là (prix TTC publiés par la CRE : TVA, accise et contribution d'acheminement comprises), avec la part d'heures creuses mesurée sur vos radiateurs et votre chauffe-eau ; l'abonnement est compté au prorata des jours. Les jours sans relevé sont comptés à la moyenne des autres. L'écart est ensuite expliqué par les kWh facturés en plus ou en moins que le compteur (relevé estimé), puis le reste est jugé négligeable sous 3 % de la facture (2 € au moins).</p>
+      <p class="hint">Chaque jour de la période, la consommation du compteur Linky est comptée au prix du tarif réglementé du contrat en vigueur ce jour-là (prix TTC publiés par la CRE : TVA, accise et contribution d'acheminement comprises), avec les heures creuses mesurées sur vos radiateurs et votre chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l'abonnement est compté au prorata des jours. Les jours sans relevé sont comptés à la moyenne des autres. L'écart est ensuite expliqué par les kWh facturés en plus ou en moins que le compteur (relevé estimé), puis le reste est jugé négligeable sous 3 % de la facture (2 € au moins).</p>
       <p class="hint muted">Les factures saisies restent sur cet appareil, chiffrées avec votre phrase de passe ; elles ne sont jamais envoyées (ni à GitHub, ni à l'IA).</p>
     </details>`
     }

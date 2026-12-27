@@ -190,6 +190,10 @@ function wrap(n: Text, hit: { t: Term; at: number; len: number }): Text | null {
   span.innerHTML = html(term(hit.t, (n.nodeValue ?? '').slice(hit.at, hit.at + hit.len)));
   const mid = n.splitText(hit.at);
   const rest = mid.splitText(hit.len);
+  // a button is a box: the line broke between « ( » and it, and before the « ) »
+  if (n.data.endsWith('(')) (n.data = n.data.slice(0, -1)), span.prepend('(');
+  const end = /^[).,;]+/.exec(rest.data)?.[0];
+  if (end) (rest.data = rest.data.slice(end.length)), span.append(end);
   mid.replaceWith(span);
   return rest.nodeValue ? rest : null;
 }

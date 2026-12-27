@@ -73,12 +73,12 @@ describe('« À faire » (D140)', () => {
   });
 
   it('#801: a budget exceeded in projection is one row, after what is urgent, with its scope named', () => {
-    const home = budgetItem({ year: 2026, scope: 'home', projected: 2750.4, budget: 2600 }, '#outils-mensualites');
+    const home = budgetItem({ year: 2026, scope: 'home', projected: 2750.4, budget: 2600 }, '#outils-facture');
     expect(home.rank).toBeGreaterThan(TODO_RANK.tariff);
     expect(home.state).toBe('warn');
     expect(home.title).toBe('Budget 2026 dépassé en projection');
     expect(home.sub.replace(/[\u00a0\u202f]/g, ' ')).toBe('Facture du logement, abonnement compris : ≈ 2 750 € prévus pour un budget de 2 600 €.');
-    expect(home.href).toBe('#outils-mensualites');
+    expect(home.href).toBe('#outils-facture');
     const heat = budgetItem({ year: 2026, scope: 'heat', projected: 1200, budget: 1000 }, '#x');
     expect(heat.sub.replace(/[\u00a0\u202f]/g, ' ')).toBe('Chauffage et eau chaude, hors abonnement : ≈ 1 200 € prévus pour un budget de 1 000 €.');
     expect(orderTodo([home, { ...home, key: 'cold', rank: TODO_RANK.cold }]).map((x) => x.key)).toEqual(['cold', 'budget']);

@@ -18,7 +18,7 @@ export function attrs(a: Attrs = {}): string {
 }
 const pctW = (v: number) => `${Math.max(0, Math.min(100, Math.round(v * 10) / 10))}%`;
 /** Colour for a style attribute: a token name (« --usage-heating ») or a computed colour. */
-const color = (c: string) => esc(c.startsWith('--') ? `var(${c})` : c);
+export const color = (c: string) => esc(c.startsWith('--') ? `var(${c})` : c);
 
 // ------------------------------------------------------------------ card
 export interface CardOpts {

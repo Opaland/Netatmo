@@ -18,6 +18,7 @@ describe('router (#308)', () => {
       ['compteur', 'usages'],
       ...Object.keys(METER_PAGES).map((m): [string, string] => [`#compteur-${m}`, `usages-${m}`]),
       ['#outils-absences', 'historique-calendrier'],
+      ['#outils-mensualites', 'outils-facture'],
       ['#outils-volets', 'historique-volets'],
     ];
     for (const [old, now] of moved) {
@@ -142,7 +143,7 @@ describe('router (#308)', () => {
   it('titles of the sub-pages', () => {
     expect(titleOf({ page: 'piece', room: 'r1' }, (id) => (id === 'r1' ? 'Salon' : id))).toBe('Salon');
     expect(titleOf({ page: 'parametres', section: 'contrat' })).toBe('Contrat et prix');
-    expect(titleOf({ page: 'outil', tool: 'facture' })).toBe('Une facture');
+    expect(titleOf({ page: 'outil', tool: 'facture' })).toBe('Ma facture');
     // #337: a month to explain, in the address (link of Accueil, shareable)
     expect(parseRoute('#outils-expliquer-2026-01')).toEqual({ page: 'outil', tool: 'expliquer', month: '2026-01' });
     expect(routeKey({ page: 'outil', tool: 'expliquer', month: '2026-01' })).toBe('outils-expliquer-2026-01');

@@ -22,7 +22,7 @@ vi.mock('./app', () => ({
 }));
 
 import { type DayRecord, addDays, minusYears, total } from './aggregate';
-import { projectYear } from './analysis';
+import { climateMonthly, dju, projectYear } from './analysis';
 import { explainMonth } from './explain';
 import { goalProgress } from './goal';
 import { restOfPeriod } from './home';
@@ -37,11 +37,11 @@ const days = (room: string, from: string, to: string, kwh: number | ((d: string)
   for (let day = from; day <= to; day = addDays(day, 1)) if (!holes.some(([a, b]) => day >= a && day <= b)) out.push({ day, room, cat: 'heating', kwh: typeof kwh === 'number' ? kwh : kwh(day) });
   return out;
 };
-function home(last: string, records: DayRecord[], stopped: { room: string; from: string }[] = []) {
+function home(last: string, records: DayRecord[], stopped: { room: string; from: string }[] = [], weather: Map<string, [number, number, number]> | null = null) {
   const rooms = [...new Set(records.map((r) => r.room))].map((id) => ({ id, name: id, category: 'heating' }));
   h.state = { priceMode: 'manual', prices: NO_PRICES, contracts: [], contractLocalEdit: false, kva: 9, cat: 'all' };
-  h.ds = { records, weather: null, temps: new Map(), linky: new Map(), offers: new Map(), tariffs: new Map(), estimated: new Set(), meta: { last_day: last, stopped_rooms: stopped.map((s) => ({ ...s, reason: 'poele', label: '' })), years: [], rooms } };
-  const ask = (q: QuestionId, month: string) => answer(q, month, { records, weather: null, lastDay: last, cost: null, roomName: (x) => x, stopped: stoppedShown(), lost: offlineInfo().lost });
+  h.ds = { records, weather, temps: new Map(), linky: new Map(), offers: new Map(), tariffs: new Map(), estimated: new Set(), meta: { last_day: last, stopped_rooms: stopped.map((s) => ({ ...s, reason: 'poele', label: '' })), years: [], rooms } };
+  const ask = (q: QuestionId, month: string) => answer(q, month, { records, weather, lastDay: last, cost: null, roomName: (x) => x, stopped: stoppedShown(), lost: offlineInfo().lost });
   return { records, ask, say: (q: QuestionId, month: string) => ask(q, month).lines.join(' ') };
 }
 const explained = (records: DayRecord[], month: string, last: string) => {
@@ -130,10 +130,18 @@ describe('fiche d’une pièce et « Pourquoi ? »', () => {
   });
 });
 
+it('un mois sans aucun relevé : la question le dit, pas « −100 % »', () => {
+  const { say } = home('2026-03-04', days('salon', '2024-01-01', '2026-03-04', 10, ['2026-03-01', '2026-03-04']));
+  for (const q of ['room', 'why'] as const) expect(say(q, '2026-03')).toBe('Je ne peux pas répondre : aucun jour relevé en mars 2026.');
+});
+
 describe('objectif d’une pièce', () => {
   it('trois semaines hors ligne, cette année ou l’an dernier : ni objectif atteint, ni reproche', () => {
     const cold = new Map(days('x', '2025-09-01', '2027-01-31', 0).map((r) => [r.day, [5, 11, 8] as [number, number, number]]));
-    const change = (...hole: Hole[]) => goalProgress(days('salon', '2025-09-01', '2027-01-31', 10, ...hole), 'salon', cold, '2027-01-31', 10)!;
+    const change = (...hole: Hole[]) => {
+      const { records } = home('2027-01-31', days('salon', '2025-09-01', '2027-01-31', 10, ...hole));
+      return goalProgress(records, 'salon', cold, '2027-01-31', 10, offlineInfo().lost)!;
+    };
     expect(change().change).toBeCloseTo(0, 9);
     expect(change(['2026-11-01', '2026-11-21']).change).toBeCloseTo(0, 9);
     expect(change(['2025-11-01', '2025-11-21']).change).toBeCloseTo(0, 9);
@@ -163,35 +171,75 @@ describe('projection : un trou de l’an dernier n’est pas une économie à ve
 });
 
 // A year of 366 days against one of 365, or 60 days of early March against 59: a day more, at most.
-const LEAP = 2;
 
 // The property behind every case above: a home that uses the same each day has neither a rise nor a fall,
 // whatever the days lost, the room added since and the period asked (seeded, so a failure can be replayed).
-describe('un logement constant, des trous au hasard : aucun écran n’invente d’écart', () => {
+describe.each([0, 20, -20])('un logement à %i pour cent d’un an à l’autre, des trous au hasard : chaque écran le dit', (gap) => {
   const rng = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  it.each(Array.from({ length: 60 }, (_, i) => i + 1))('tirage %i', (seed) => {
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))('tirage %i', (seed) => {
     const r = rng(seed * 7919);
     const pick = (n: number) => Math.floor(r() * n);
-    const START = '2023-01-01';
-    const last = addDays('2025-01-15', pick(700));
-    const holes = (max: number, len: number): Hole[] => Array.from({ length: pick(max) }, () => addDays(START, pick(1300))).map((d) => [d, addDays(d, pick(len))]);
+    const START = '2025-01-01';
+    const last = addDays('2027-01-15', pick(350));
+    const jan1 = `${last.slice(0, 4)}-01-01`;
+    const kwh = (k: number) => (d: string) => (d >= jan1 ? k * (1 + gap / 100) : k);
+    const holes = (max: number, len: number): Hole[] => Array.from({ length: pick(max) }, () => addDays(START, pick(1080))).map((d) => [d, addDays(d, pick(len))]);
     const all = holes(3, 25);
-    const records = ['a', 'b', 'c'].flatMap((room, i) => days(room, i === 2 && r() < 0.5 ? addDays(START, pick(900)) : START, last, [10, 5, 2][i], ...holes(4, 40), ...all));
+    const records = ['a', 'b', 'c'].flatMap((room, i) => days(room, i === 2 && r() < 0.5 ? addDays(START, pick(900)) : START, last, kwh([10, 5, 2][i]), ...holes(4, 40), ...all));
     const { ask } = home(last, records);
-    const near0 = (p: number | null | undefined, what: string) => expect(Math.abs(p ?? 0), what).toBeLessThan(LEAP);
-    for (const from of [`${last.slice(0, 8)}01`, `${last.slice(0, 4)}-01-01`, addDays(last, -364)]) {
-      near0(homeScope(records, from, last).v?.pct, `verdict ${from} ${last}`);
-      near0(yoy(records, from, last), `yoy ${from} ${last}`);
+    const near = (p: number | null | undefined, what: string) => p === null || p === undefined || expect(Math.abs(p - gap), `${what} : ${p}`).toBeLessThan(1e-6);
+    for (const from of [`${last.slice(0, 8)}01`, jan1]) {
+      near(homeScope(records, from, last).v?.pct, `verdict ${from} ${last}`);
+      near(yoy(records, from, last), `yoy ${from} ${last}`);
       const c = comparedYears(records, from, last);
       const before = total(c.records, minusYears(from), minusYears(last));
-      if (before) near0((total(c.records, from, last) / before - 1) * 100, `rapport ${from} ${last}`);
+      if (before && total(c.records, from, last)) near((total(c.records, from, last) / before - 1) * 100, `rapport ${from} ${last}`);
+      for (const id of ['a', 'b', 'c']) near(roomChange(records.filter((x) => x.room === id), from, last), `fiche ${id} ${from} ${last}`);
     }
     const month = last.slice(0, 7);
     const e = explained(records, month, last);
-    if (e && !e.rooms.some((x) => x.offline)) near0(month.endsWith('02') ? 0 : e.pct, `pourquoi ${month}`);
+    if (e && !e.rooms.some((x) => x.offline)) near(e.pct, `pourquoi ${month}`);
     const said = ask('room', month);
-    if (said.ok && !month.endsWith('02')) expect(said.lines[0]).toMatch(/^Aucune pièce/);
+    if (said.ok) expect(/^Aucune pièce/.test(said.lines[0]), said.lines.join(' ')).toBe(gap <= 0);
     const n = ask('normal', month);
-    if (n.ok) expect(n.lines.join(' ')).toContain('C’est normal');
+    if (n.ok) expect(n.lines.join(' ')).toContain(gap ? (gap > 0 ? 'C’est plus que d’habitude' : 'C’est moins que d’habitude') : 'C’est normal');
+  });
+});
+
+describe('un logement qui suit le froid, des trous au hasard : rien ne bouge « à climat égal »', () => {
+  const rng = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))('tirage %i', (seed) => {
+    const r = rng(seed * 104729);
+    const pick = (n: number) => Math.floor(r() * n);
+    const START = '2025-01-01';
+    const last = addDays('2027-01-15', pick(350));
+    const weather = new Map<string, [number, number, number]>();
+    for (let d = START, i = 0; d <= last; d = addDays(d, 1), i++) {
+      const t = 11 - 9 * Math.cos((2 * Math.PI * i) / 365) + (r() - 0.5) * 10;
+      weather.set(d, [t - 4, t + 4, t]);
+    }
+    // from the second day on: a room missing on the first one is a room not there yet
+    const holes = (max: number, len: number): Hole[] => Array.from({ length: pick(max) }, () => addDays(START, 1 + pick(1080))).map((d) => [d, addDays(d, pick(len))]);
+    const all = holes(3, 25);
+    const ids = ['a', 'b', 'c'];
+    const records = ids.flatMap((room, i) => days(room, START, last, (d) => [0.6, 0.3, 0.1][i] * dju(weather.get(d)!), ...holes(4, 40), ...all));
+    const { ask } = home(last, records, [], weather);
+    const { lost } = offlineInfo();
+    const near0 = (p: number | null | undefined, what: string) => expect(Math.abs(p ?? 0), `${what} ${last} : ${p}`).toBeLessThan(1e-6);
+    for (const from of [`${last.slice(0, 8)}01`, `${last.slice(0, 4)}-01-01`, addDays(last, -364)]) {
+      const { v } = homeScope(records, from, last);
+      if (v?.climate) near0(v.pct, `verdict ${from}`);
+    }
+    for (const id of ids) near0(goalProgress(records.filter((x) => x.room === id), id, weather, last, 10, lost)?.change, `objectif ${id}`);
+    const line = ask('why', last.slice(0, 7)).lines.find((l) => l.startsWith('À climat égal'));
+    if (line) expect(line).toMatch(/de [−+]?0\s%/);
+    // month by month: the ones every room was read a week or more (under it, the bar is marked)
+    const months = climateMonthly(records, weather, last, lost);
+    for (let m = 0; m < 12; m++) {
+      const mm = `-${String(m + 1).padStart(2, '0')}`;
+      const whole = [2025, 2026, 2027].filter((y) => `${y}${mm}` < last.slice(0, 7) && ids.every((id) => records.filter((x) => x.room === id && x.kwh > 0 && x.day.startsWith(`${y}${mm}`)).length >= 7));
+      const v = whole.map((y) => months.get(y)![m]!);
+      if (v.length > 1 && Math.max(...v) > 60) near0((Math.max(...v) / Math.min(...v) - 1) * 100, `mois ${m + 1}`);
+    }
   });
 });

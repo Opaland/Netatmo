@@ -60,6 +60,8 @@ export interface InvoiceData {
   water: Map<string, number>; // day -> kWh, water heater (Intuis)
   priceAt: PriceAt; // regulated price row of the contract in force that day
   offShare: number; // share of kWh drawn in off-peak hours (0..1); 0 for a single-price offer
+  /** #1020: that share for one day (undefined: `offShare`). */
+  offAt?: (day: string) => number | undefined;
   /** Energy cost of the radiators / water heater computed by the app (tariff columns), if any. */
   heatCost?: number | null;
   waterCost?: number | null;
@@ -117,7 +119,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
   let waterKwh = 0;
   let unpricedHeatKwh = 0; // radiators / water heater of the days without a price (costOf skips them)
   let unpricedWaterKwh = 0;
-  const s = Math.min(1, Math.max(0, d.offShare));
+  const share = (day: string) => Math.min(1, Math.max(0, d.offAt?.(day) ?? d.offShare));
   const hasLinky = d.linky.size > 0;
   for (let day = inv.from; day <= inv.to; day = addDays(day, 1)) {
     const p = d.priceAt(day);
@@ -136,6 +138,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
     linkyKwh += k;
     linkyDays++;
     if (p) {
+      const s = share(day);
       energy += k * (s * p.hc + (1 - s) * p.hp);
       priced += k;
     } else unpricedDays++;

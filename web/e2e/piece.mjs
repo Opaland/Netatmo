@@ -161,7 +161,7 @@ try {
     const text = await page.locator('#view').innerText();
     check(/Maintenant/.test(text) && (await page.locator('#piece-now .now .temp').count()) === 1, `${name} : panneau « maintenant » absent`);
     check((await page.locator('#piece-now .sched').count()) === 1, `${name} : planning du jour absent`);
-    check(/jusqu’à \d+ h/.test(text), `${name} : mode sans « jusqu'à »`);
+    check(/jusqu’à \d+\sh/.test(text), `${name} : mode sans « jusqu'à »`);
     check(/vs [a-zéû.]+ \d{4}/.test(await page.locator('#piece-cost').innerText()), `${name} : coût sans comparaison nommée`);
     check(/Temps à la consigne/.test(text) && /température demandée/.test(await page.locator('#piece-at-setpoint-def').innerText()), `${name} : « temps à la consigne » sans définition`);
     check(!/tps/i.test(text), `${name} : libellé « tps » encore présent`);
@@ -190,7 +190,7 @@ try {
     await page.click('#piece-goal [data-goal="10"]');
     await ready(page);
     const goal = (await page.locator('#piece-goal').innerText()).replace(/\s+/g, ' ');
-    check(/(Objectif atteint : −\d+ % à climat égal, pour −10 % visés\. Bravo|[−+]\d+ % à climat égal : (déjà \d+ % du chemin vers −10 %|la baisse reste à venir))/.test(goal), `${name} : objectif de la pièce sans progression ni encouragement (« ${goal.slice(0, 300)} »)`);
+    check(/(Objectif atteint\s: −\d+\s% à climat égal, pour −10\s% visés\. Bravo|[−+]\d+\s% à climat égal\s: (déjà \d+\s% du chemin vers −10\s%|la baisse reste à venir))/.test(goal), `${name} : objectif de la pièce sans progression ni encouragement (« ${goal.slice(0, 300)} »)`);
     check((await page.locator('#piece-goal .gauge').count()) === 1, `${name} : objectif sans jauge`);
     await go(page, 'pieces');
     await page.locator('#view a[data-room-link]').first().click();
@@ -215,7 +215,7 @@ try {
       await go(page, 'piece-r-ch1');
       await page.waitForSelector('#froid li', { timeout: 15000 }).catch(() => errors.push(`${name} : chambre parentale sans jour froid expliqué`));
       const cold = await page.locator('#froid').innerText();
-      check(/température demandée de 18,0\s°C/.test(cold) && /\(1\d,\d\s°C\) :/.test(cold), `${name} : jours froids de la chambre parentale mal expliqués (« ${cold.slice(0, 200)} »)`);
+      check(/température demandée de 18,0\s°C/.test(cold) && /\(1\d,\d\s°C\)\s:/.test(cold), `${name} : jours froids de la chambre parentale mal expliqués (« ${cold.slice(0, 200)} »)`);
       await page.screenshot({ path: `${OUT}/piece-${BROWSER}-${name}-chambre.png`, fullPage: true });
 
       // #467: the « Grenier » module sits in the parents' bedroom and follows its probe: proposed,
@@ -229,7 +229,7 @@ try {
       await ready(page);
       check((await page.locator('#piece-link').count()) === 0, `${name} : liaison encore proposée une fois le module lié`);
       check(/Mesurée \(station\)/.test(await page.locator('#piece-temp').innerText()), `${name} : la mesure du module lié ne prime pas`);
-      check(/Module « Grenier »/.test(await page.locator('#piece-air').innerText()), `${name} : air de la pièce sans le module lié`);
+      check(/Module «\sGrenier\s»/.test(await page.locator('#piece-air').innerText()), `${name} : air de la pièce sans le module lié`);
       // #498 (D29): the link is changed on its own sub-page of Air et confort
       check((await page.locator('#piece-air a[href="#confort-sondes"]').count()) === 1, `${name} : « changer le module lié » ne mène pas à « Radiateur et station »`);
       await go(page, 'confort-sondes');

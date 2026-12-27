@@ -28,9 +28,9 @@ export function priceChange(records: DayRecord[], from: string, to: string, tari
 }
 
 /** « Le prix du kWh a monté (+4 %) : ≈ 6 € de plus pour les mêmes kWh. », or '' under one euro or 1 %. */
-export function priceSentence(c: PriceChange | null, kwhShare = 1): string {
+export function priceSentence(c: PriceChange | null, of = ''): string {
   if (!c) return '';
-  const eur = Math.round(Math.abs(c.eur * kwhShare));
+  const eur = Math.round(Math.abs(c.eur));
   if (eur < 1 || Math.abs(c.pct) < 1) return '';
-  return `Le prix du kWh a ${c.eur > 0 ? 'monté' : 'baissé'} en un an (${signedPct(c.pct)})\u00a0: ≈\u00a0${eur}\u00a0€ de ${c.eur > 0 ? 'plus' : 'moins'} pour les mêmes kWh.`;
+  return `Le prix du kWh a ${c.eur > 0 ? 'monté' : 'baissé'} en un an (${signedPct(c.pct)})\u00a0: ≈\u00a0${eur}\u00a0€ de ${c.eur > 0 ? 'plus' : 'moins'} pour les mêmes kWh${of}.`;
 }
