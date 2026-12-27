@@ -68,6 +68,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Page d'une pièce** (#920, #921). Dans « Radiateur », les faits (fenêtre ouverte, délestage, écart avec la station) ne sont plus dans le contour réservé à ce qui se touche ; l'espace au-dessus de chaque section est le même.
+- **Outils : le titre d'un verdict n'est plus aussi gros que celui de la page** (#941).
+- **Impression des graphiques et du rapport** (#966, #967, #968, #984). Un graphique prend la largeur de la feuille au lieu d'être coupé à droite ; depuis le thème sombre, « Imprimer / PDF » du rapport redessine tout en couleurs claires (par le menu du navigateur, les textes sont clairs mais les graphiques gardent les couleurs de l'écran) ; « Voir les valeurs » et « Réglages » ne sortent plus sur le papier ; un titre ne reste plus seul en bas d'une page ; les quatre tuiles du rapport se rangent par deux.
+- **« Une journée » dit quand il n'y a aucun relevé** (#958), au lieu d'un graphique vide.
+- **Sources et alerte de froid** (#969, #970). Les sous-titres « Compteurs Shelly à pinces » et « Prises Meross » ne sont plus collés à ce qui précède ; « Pièces suivies » perd le cadre natif du navigateur.
 - **Volets : le point manquant après « 4 soirs notés »** (#957).
 - **Un seul marqueur pour « ça s'ouvre »** (#926, #932, en partie). Les mois du journal des incidents et « Méthode » (fenêtres ouvertes) prennent le chevron des autres replis au lieu du triangle natif ; le groupe « Pièces chauffées du niveau inférieur » perd le bord natif ; le bouton « Afficher le détail des chambres » n'est plus collé au tableau qui le précède.
 - **Au clavier, l'anneau de focus d'une ligne de liste est entier** (#919). Le cadre de la liste en rognait trois côtés sur quatre (liste de Pièces, « Pour aller plus loin ») : l'anneau est dessiné dans la ligne.

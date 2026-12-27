@@ -152,7 +152,7 @@ function shellySection(): string {
   const prefs = readShellyPrefs();
   const opts = (key: string) =>
     (Object.keys(ROLE_LABEL) as ShellyRole[]).map((r) => `<option value="${r}" ${(prefs.roles[key] ?? '') === r ? 'selected' : ''}>${esc(ROLE_LABEL[r])}</option>`).join('');
-  return `<h3>Compteurs Shelly à pinces</h3>
+  return `<h3 class="sub-title">Compteurs Shelly à pinces</h3>
     <p class="hint muted">Une série par canal. Nommez chaque pince et indiquez son rôle : « arrivée générale » sert de contrôle, « chauffe-eau » est déjà compté par Intuis ; les deux restent hors de la décomposition des autres usages. Enregistré sur cet appareil seulement, appliqué aussitôt.</p>
     ${table(
       ['Série', 'Nom', 'Rôle'],
@@ -175,7 +175,7 @@ function merossSection(doc: Awaited<ReturnType<typeof loadMeross>>): string {
   const plugs = Object.entries(doc?.plugs ?? {});
   if (!plugs.length) return '';
   const prefs = readShellyPrefs();
-  return `<h3>Prises Meross</h3>
+  return `<h3 class="sub-title">Prises Meross</h3>
     <p class="hint muted">Nommez chaque appareil branché : le nom est enregistré sur cet appareil seulement, jamais envoyé. Sans nom, celui de l’application Meross.</p>
     ${table(
       ['Prise', 'Nom'],

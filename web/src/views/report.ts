@@ -31,6 +31,7 @@ import {
   yearColor,
 } from '../ui';
 import { localDay } from '../glossary';
+import { printPage } from '../paper';
 import { html } from '../trusted';
 import { lazyAction, lazyCard } from '../lazy';
 
@@ -195,7 +196,7 @@ export function handleClick(btn: HTMLElement): boolean {
     return true;
   }
   if (btn.id !== 'print') return false;
-  window.print();
+  printPage(document.documentElement);
   return true;
 }
 

@@ -323,7 +323,9 @@ function drawDay(zone: HTMLElement, v: Loaded) {
   const note = dayNote(curveVsDay(v.curve, tz(), pickedDay, ds!.linky.get(pickedDay)));
   // #568: the day total is said once, in the visible text under the chart (not again in the label)
   const total = zone.querySelector<HTMLElement>('#curve-day-total');
-  if (total) total.textContent = note;
+  // #958: a date typed out of the readings left an empty chart and not a word
+  const none = !dayCurve(v.curve, tz(), pickedDay).values.some((x) => x !== null);
+  if (total) total.textContent = note || (none ? `Aucun relevé du compteur le ${longDate(pickedDay)}.` : '');
   const link = zone.querySelector<HTMLAnchorElement>('#curve-day-link');
   if (link) link.href = `#journee-${pickedDay}`; // #771: the split of the day shown
 }

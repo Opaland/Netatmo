@@ -358,6 +358,24 @@ function instance(el: HTMLElement): ChartHandle {
   return chartOf(el);
 }
 
+/** Width of an A4 sheet between the margins of a browser, in CSS px. */
+const SHEET = 700;
+const eachChart = (fn: (chart: ECharts, el: HTMLElement) => void) => {
+  const l = lib;
+  if (!l) return;
+  document.querySelectorAll<HTMLElement>('.chart').forEach((el) => {
+    const chart = l.getInstanceByDom(el);
+    if (chart) fn(chart, el);
+  });
+};
+/** #984: before a print, at the width of the sheet and at once (no animation half way). */
+export const chartsToPaper = () =>
+  eachChart((chart, el) => {
+    chart.resize({ width: Math.min(el.clientWidth, SHEET), animation: { duration: 0 } });
+    chart.getZr().flush();
+  });
+export const chartsToScreen = () => eachChart((chart) => chart.resize({ width: 'auto' }));
+
 export function disposeAll(root: ParentNode) {
   const l = lib;
   if (!l) return;

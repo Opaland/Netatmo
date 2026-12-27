@@ -396,6 +396,7 @@ export function renderPiece(view: HTMLElement, id: string) {
         const kwh = total(mine, from, to);
         // #460: the stove's room has no electricity: « chauffée au bois », never 0 kWh/m²
         const stove = stoveRooms().some((r) => (ds!.roomMap?.get(r) ?? r) === id);
+        document.getElementById('piece-surface-list')?.classList.toggle('list-facts', !!m2);
         el.outerHTML = html(
           m2
             ? listRow({ title: 'Surface · kWh par m²', sub: 'sur la période', value: `${fmt1(m2).replace(/,0$/, '')} m² · ${roomPerM2Text(kwh, m2, stove, (v) => nf0.format(v)).replace(' kWh/m²', '\u00a0kWh/m²')}` })
@@ -772,8 +773,10 @@ function radiatorCard(id: string, ids: string[], rs: RoomState | null | undefine
     const o = offsetStats(ds!.temps.get(id), st.daily[k], r.from, r.to);
     if (o) rows.push(listRow({ title: 'Sonde du radiateur − station', sub: `${plural(o.n, 'jour')} de chauffe`, value: `${signed(o.mean)}\u00a0°C` }));
   }
-  rows.push(`<li id="piece-surface"><div class="row"><span></span><span><span class="t">Surface</span><span class="s" role="status">…</span></span><span></span><span></span></div></li>`);
-  return `<section class="card" id="piece-radiator"><div class="card-head"><h2>Radiateur</h2></div>${countedNote(esc(scopeTitle(r)))}<ul class="list">${rows.join('')}</ul></section>`;
+  // #920: the facts are lines of the page; « Surface » is touched when it is still to be typed
+  const surface = `<li id="piece-surface"><div class="row"><span></span><span><span class="t">Surface</span><span class="s" role="status">…</span></span><span></span><span></span></div></li>`;
+  const facts = rows.length ? `<ul class="list list-facts">${rows.join('')}</ul>` : '';
+  return `<section class="card" id="piece-radiator"><div class="card-head"><h2>Radiateur</h2></div>${countedNote(esc(scopeTitle(r)))}${facts}<ul class="list list-facts" id="piece-surface-list">${surface}</ul></section>`;
 }
 
 // ------------------------------------------------------------------ events

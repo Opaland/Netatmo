@@ -14,6 +14,7 @@ import { onceReady, track, viewRendered } from './ready';
 import { type Anchor, anchorNow, holdScroll, keepIfRedrawn, releaseScroll } from './hold-scroll';
 import { framedHtml, isFramed } from './frame';
 import { prefetchForOffline, unavailable, updateNetStatus } from './offline';
+import { themeNow, watchPrint } from './paper';
 import { PAGES, currentSelection, dataStatus, keptFilterHtml } from './pages';
 import { type Route, allowed, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
 import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockMinutes, lockNotice, markIdleLock } from './session';
@@ -92,7 +93,8 @@ function focusSelector(el: Element | null): string | null {
 /** #309: theme of this device ([data-theme] on <html>, read by styles/tokens.css). */
 function applyTheme() {
   const root = document.documentElement;
-  if (state.theme === 'light' || state.theme === 'dark') root.dataset.theme = state.theme;
+  const theme = themeNow(state.theme); // #966: light on paper
+  if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
   else delete root.dataset.theme;
 }
 
@@ -523,6 +525,7 @@ onSwipe(app, (zone, dir) => {
   }
 });
 
+watchPrint(document.documentElement);
 window.addEventListener('online', () => void updateNetStatus(ds));
 window.addEventListener('offline', () => void updateNetStatus(ds));
 

@@ -647,6 +647,81 @@ try {
       const groove = await page.evaluate(() => [...document.querySelectorAll('#view fieldset.lower-rooms')].map((f) => getComputedStyle(f).borderTopStyle));
       check(groove.length > 0 && groove.every((g) => g !== 'groove'), `#926 : le groupe « Pièces chauffées du niveau inférieur » garde le bord natif (${groove.join(', ') || 'groupe absent'})`);
     }
+    // #967, #969, #970, #958: sources, cold alert, report and « Une journée »
+    {
+      await go(page, 'parametres-sources');
+      await ready(page);
+      const glued = await page.evaluate(() =>
+        [...document.querySelectorAll('#view h3')]
+          .filter((h) => /Shelly à pinces|Prises Meross/.test(h.textContent) && h.previousElementSibling)
+          .map((h) => Math.round(h.getBoundingClientRect().top - h.previousElementSibling.getBoundingClientRect().bottom)),
+      );
+      check(glued.length > 0 && glued.every((g) => g >= 12), `#970 : sous-titre d'une source collé à ce qui précède (${glued.join(', ') || 'aucun sous-titre'} px)`);
+
+      const cold = await page.evaluate(() => {
+        const f = document.createElement('fieldset');
+        f.className = 'sim-choices';
+        document.getElementById('view').append(f);
+        const b = getComputedStyle(f).borderTopStyle;
+        f.remove();
+        return b;
+      });
+      check(cold !== 'groove', `#969 : un groupe de choix garde le cadre natif (${cold})`);
+
+      await go(page, 'rapport');
+      await ready(page);
+      await page.emulateMedia({ media: 'print' });
+      const paper = await page.evaluate(() => ({
+        tools: [...document.querySelectorAll('.report :is(.chart-settings, .table-details > summary)')].filter((e) => e.getClientRects().length).length,
+        titles: [...document.querySelectorAll('.report h3'), ...[...document.querySelectorAll('.report h3 + .chart-caption')].filter((e) => e.nextElementSibling?.matches('.chart'))].filter((h) => getComputedStyle(h).breakAfter !== 'avoid').length,
+      }));
+      await page.emulateMedia({ media: 'screen' });
+      check(paper.tools === 0, `#967 : ${paper.tools} commande(s) du rapport sortent à l'impression`);
+      check(paper.titles === 0, `#967 : ${paper.titles} titre(s) du rapport peuvent rester seuls en bas d'une page`);
+
+      await go(page, 'usages-journee');
+      await page.waitForSelector('#curve-day', { timeout: 20000 });
+      await ready(page);
+      const day = await page.inputValue('#curve-day');
+      await page.locator('#curve-day').evaluate((el) => {
+        el.value = '2020-01-01';
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      const none = (await page.textContent('#curve-day-total')) ?? '';
+      check(/Aucun relevé/.test(none), `#958 : une date hors des relevés n'est pas dite (« ${none} »)`);
+      await page.locator('#curve-day').evaluate((el, d) => {
+        el.value = d;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }, day);
+      const back = (await page.textContent('#curve-day-total')) ?? '';
+      check(!/Aucun relevé/.test(back), `#958 : un jour relevé est dit sans relevé (« ${back} »)`);
+    }
+    // #941: on a flat simulator, the title of the verdict stays under the title of the page
+    {
+      await go(page, 'outils-solaire');
+      await page.waitForSelector('#view .verdict-title', { timeout: 20000 });
+      await ready(page);
+      const px = await page.evaluate(() => ['#page-title', '#view .verdict-title'].map((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize)));
+      check(px[1] < px[0], `#941 : le titre du verdict (${px[1]} px) est aussi gros que celui de la page (${px[0]} px)`);
+    }
+    // #920, #921: the page of a room. A fact is not in the outline of what is touched, and the space
+    // above the line of a section does not depend on what comes before it
+    {
+      await go(page, 'pieces');
+      await ready(page);
+      await page.locator('#view .list a.row').first().click();
+      await page.waitForSelector('#piece-radiator .row', { timeout: 20000 });
+      await ready(page);
+      const room = await page.evaluate(() => {
+        const boxed = [...document.querySelectorAll('#piece-radiator .list')].filter((l) => parseFloat(getComputedStyle(l).borderTopWidth) > 0);
+        const gaps = [...document.querySelectorAll('#view > .card:not(.fold)')]
+          .filter((c) => c.previousElementSibling && parseFloat(getComputedStyle(c).borderTopWidth) > 0)
+          .map((c) => ({ of: c.querySelector('h2')?.textContent.trim().slice(0, 24) ?? c.id, px: Math.round(c.getBoundingClientRect().top - c.previousElementSibling.getBoundingClientRect().bottom) }));
+        return { facts: boxed.flatMap((l) => [...l.querySelectorAll('div.row')]).length, rows: document.querySelectorAll('#piece-radiator .row').length, gaps };
+      });
+      check(room.rows >= 3 && room.facts === 0, `#920 : « Radiateur » met ${room.facts} fait(s) sur ${room.rows} dans le contour d'une liste touchable`);
+      check(room.gaps.length > 2 && new Set(room.gaps.map((g) => g.px)).size === 1, `#921 : l'espace au-dessus des filets de section varie (${room.gaps.map((g) => `${g.of} ${g.px}`).join(', ')})`);
+    }
     // #887: two pages were titled « Chauffe-eau »: the row of Pièces, which shows a cost, leads to
     // the page that has it (the room's), and the page of the hours has its own title and a way back
     await go(page, 'pieces');
@@ -732,6 +807,58 @@ try {
   // projection (« ≈ »), and the tiles of another period (« Depuis le 1er janvier »). What is left
   // must be one value. The month period is shown (the Accueil opens on it).
   progress('accueil : un montant pour « ce mois »');
+  // #984, #966, #968: the report on paper. A chart is redrawn at the width of the sheet (it kept the
+  // one of the screen and was cut), in the light colours whatever the theme; the screen comes back
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    // the print dialog, as the page sees it: the two events around what it prints
+    await c.addInitScript(() => {
+      window.__sheets = [];
+      window.print = () => {
+        window.dispatchEvent(new Event('beforeprint'));
+        const canvas = document.querySelector('#report-chart canvas');
+        window.__sheets.push({ width: canvas.getBoundingClientRect().width, picture: canvas.toDataURL(), muted: getComputedStyle(document.querySelector('.report .kpi-sub')).color });
+        window.dispatchEvent(new Event('afterprint'));
+      };
+    });
+    const p = await c.newPage();
+    try {
+      const print = async (scheme) => {
+        await p.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        await p.goto('about:blank');
+        await p.goto(base);
+        await p.click('#demo');
+        await ready(p, 60000);
+        await p.evaluate(() => (location.hash = '#rapport'));
+        await p.waitForSelector('#report-chart canvas', { timeout: 20000 });
+        await ready(p);
+        const wide = await p.evaluate(() => document.querySelector('#report-chart canvas').getBoundingClientRect().width);
+        const n = await p.evaluate(() => window.__sheets.length);
+        await p.click('#print');
+        await p.waitForFunction((n) => window.__sheets.length > n, n, { timeout: 10000 });
+        await ready(p);
+        const sheet = await p.evaluate(() => window.__sheets.at(-1));
+        const after = await p.evaluate(() => ({ width: document.querySelector('#report-chart canvas').getBoundingClientRect().width, theme: document.documentElement.dataset.theme ?? '' }));
+        return { wide, sheet, after };
+      };
+      const light = await print('light');
+      const dark = await print('dark');
+      check(light.wide > 720 && light.sheet.width <= 720, `#984 : à l'impression, le graphique fait ${light.sheet.width} px de large (${light.wide} à l'écran), plus que la feuille`);
+      check(Math.abs(light.after.width - light.wide) <= 1, `#984 : après l'impression, le graphique reste à ${light.after.width} px au lieu de ${light.wide}`);
+      check(dark.sheet.picture === light.sheet.picture && dark.sheet.muted === light.sheet.muted, `#966 : imprimé depuis le thème sombre, le rapport n'a pas les couleurs du thème clair (texte ${dark.sheet.muted} au lieu de ${light.sheet.muted})`);
+      check(dark.after.theme === '', `#966 : après l'impression, le thème de l'écran ne revient pas (« ${dark.after.theme} »)`);
+      await p.setViewportSize({ width: 720, height: 900 });
+      await ready(p);
+      const tiles = await p.evaluate(() => {
+        const k = [...document.querySelectorAll('.report .kpis > .kpi')].map((e) => ({ y: Math.round(e.getBoundingClientRect().top), line: parseFloat(getComputedStyle(e).borderTopWidth) }));
+        const rows = [...new Set(k.map((e) => e.y))].map((y) => k.filter((e) => e.y === y));
+        return rows.map((r) => ({ n: r.length, line: Math.min(...r.map((e) => e.line)) }));
+      });
+      check(tiles.length === 1 || (tiles.every((r) => r.n === tiles[0].n) && tiles.slice(1).every((r) => r.line > 0)), `#968 : les tuiles du rapport se rangent en ${tiles.map((r) => r.n).join(' + ')}, sans filet entre les rangées`);
+    } finally {
+      await c.close();
+    }
+  }
   {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block' });
     const p = await c.newPage();

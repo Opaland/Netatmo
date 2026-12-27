@@ -1870,6 +1870,13 @@ fieldset.prices {
   font-size: var(--font-xl);
   margin: var(--space-2) 0 var(--space-3);
 }
+/* #968: four tiles in two rows of two (three and one left the last alone), a line between the rows */
+.report .kpis:has(> .kpi:nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(12rem, 34%)), 1fr));
+}
+.report .kpis:has(> .kpi:nth-child(4):last-child) > .kpi:nth-child(n + 3) {
+  border-top: 1px solid var(--border) !important; /* over the flat tiles, whose rule names two ids */
+}
 .report h3 {
   margin: var(--space-4) 0 var(--space-1);
   font-size: var(--font-md);
@@ -1968,6 +1975,15 @@ fieldset.prices {
   .chart,
   .month-strip-block {
     break-inside: avoid;
+  }
+  /* #967: a control does nothing on paper; a title stays with what it names */
+  .chart-settings,
+  .table-details > summary {
+    display: none !important;
+  }
+  .report h3,
+  .report h3 + :not(.chart):has(+ .chart) {
+    break-after: avoid;
   }
   /* #942: a sticky header or first column takes the colour of its screen surface: on paper, the sheet's */
   th,
@@ -3369,6 +3385,10 @@ body:not(.simple-nav) #view[data-page='accueil'] .verdict-title {
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
+/* #941: on a screen of Outils the page has its title already: the verdict takes the one of a section */
+body:not(.simple-nav) #view[data-page^='outils-'] .verdict-title {
+  font-size: var(--font-lg);
+}
 body:not(.simple-nav) #view[data-page='accueil'] .verdict-sub {
   margin-top: var(--space-3);
   font-size: var(--font-md);
@@ -3512,6 +3532,28 @@ body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .card:not(.fold) >
   margin: var(--space-3) 0 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
+}
+/* #920: rows that only say a fact are lines of the page, without the outline of what is touched */
+body:not(.simple-nav) #view[data-page^='piece'] > .card:not(.fold) > .list.list-facts {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+body:not(.simple-nav) #view[data-page^='piece'] > .card:not(.fold) > .list.list-facts .row {
+  padding-inline: 0;
+  column-gap: 0;
+}
+body:not(.simple-nav) #view[data-page^='piece'] > .card:not(.fold) > .list.list-facts .row > .v {
+  padding-left: var(--space-3);
+}
+body:not(.simple-nav) #view[data-page^='piece'] > .card:not(.fold) > .list-facts + .list-facts {
+  margin-top: 0;
+  border-top: 1px solid var(--grid);
+}
+/* #921: the space above the line of a section is the section's, not what comes before it leaves
+   (8 px after a definition, 12 after an alert); the margins collapse, they do not add up */
+body:not(.simple-nav) #view[data-page^='piece'] > .card:not(.fold):not(:first-child) {
+  margin-top: var(--space-5);
 }
 /* one line a section: the « Compté » note comes without its own */
 body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) > .counted {
