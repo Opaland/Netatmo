@@ -508,7 +508,29 @@ def undeclared_calls(files: dict[str, str]) -> list[str]:
             fn = getattr(sys.modules.get(module), arg.id, None) if isinstance(arg, ast.Name) else None
             if not (isinstance(fn, claude.IAFunction) and claude.REGISTRY.get(fn.name) is fn and fn.module == module):
                 found.append(f"{path}:{node.lineno} : fonction IA non déclarée")
+        found += [f"{path}:{n} : harnais pris sans appel direct à claude.ask" for n in _hidden(tree, modules, names)]
     return found
+
+
+def _hidden(tree: ast.Module, modules: set[str], names: set[str]) -> list[int]:
+    """#865 L2: the lines that take the harness module, or its `ask`, other than to call it there: kept
+    under another name, handed to `getattr`, or imported by its name in a string."""
+    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    # a part of a longer name (`claude` in `claude.MODEL`, `collector` in `collector.claude`)
+    parts = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    lines = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and _dotted(n.func).split(".")[-1] in ("import_module", "__import__"):
+            text = [a.value for a in n.args if isinstance(a, ast.Constant)]
+            if any(isinstance(v, str) and v.split(".")[-1] == "claude" for v in text):
+                lines.append(n.lineno)
+        elif isinstance(n, ast.Name | ast.Attribute) and isinstance(n.ctx, ast.Load):
+            name = _dotted(n)
+            module = name in modules and id(n) not in parts
+            ask = isinstance(n, ast.Attribute) and n.attr == "ask" and _dotted(n.value) in modules
+            if module or ((ask or name in names) and id(n) not in called):
+                lines.append(n.lineno)
+    return lines
 
 
 def _python_files() -> dict[str, str]:
@@ -568,6 +590,20 @@ def test_the_structural_guard_sees_an_undeclared_function():
         assert undeclared_calls({"collector/insights.py": aliased}) == [
             "collector/insights.py:5 : fonction IA non déclarée"
         ], imp
+    # #865 L2: `ask`, or the module, kept under another name before the call
+    for way in ("c = claude\n    return c.ask", "f = claude.ask\n    return f", "return getattr(claude, 'ask')"):
+        hidden = f"from . import claude\n\ndef run(s, f):\n    {way}(ANALYSE, s, f)\n"
+        assert undeclared_calls({"collector/insights.py": hidden}) == [
+            "collector/insights.py:4 : harnais pris sans appel direct à claude.ask"
+        ], way
+    for way in ("importlib.import_module('collector.claude')", "importlib.import_module('.claude', 'collector')"):
+        assert undeclared_calls({"collector/insights.py": f"m = {way}\n"}) == [
+            "collector/insights.py:1 : harnais pris sans appel direct à claude.ask"
+        ], way
+    kept = "from .claude import ask\n\ndef run(s, f):\n    g = ask\n    return g(ANALYSE, s, f)\n"
+    assert undeclared_calls({"collector/insights.py": kept}) == [
+        "collector/insights.py:4 : harnais pris sans appel direct à claude.ask"
+    ]
     other = "from . import storage as x\n\ndef run(s):\n    return x.ask(1)\n"
     assert undeclared_calls({"collector/insights.py": other}) == []  # the `ask` of another module
     assert undeclared_calls({"collector/insights.py": good}) == []

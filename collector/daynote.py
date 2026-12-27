@@ -187,7 +187,7 @@ def day_facts(store: Store, day: str) -> dict | None:
             "attendu_kwh": _r1(unusual.shown_expected(found)),
             "ecart_kwh": _r1(gap),
             "sens": "au-dessus de l'attendu" if gap > 0 else "en dessous de l'attendu",
-            "ecart_en_fois_l_ecart_habituel": _r1(abs(found["z"])),
+            "ecart_en_fois_l_ecart_habituel": _r1(unusual.shown_sigmas(found)),
         },
         "meteo": {
             "temperature_moyenne": _r1(tmean),

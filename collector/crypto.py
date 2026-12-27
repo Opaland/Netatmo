@@ -152,6 +152,10 @@ def derive_key(passphrase: str, salt: bytes, kdf: Kdf | int = ITERATIONS) -> byt
     return pbkdf.derive(passphrase.encode("utf-8"))
 
 
+class NonFiniteError(ValueError):
+    """A document holding NaN or an infinity: not JSON, so never written (#838)."""
+
+
 def encrypt_json(obj: object, passphrase: str, salt: bytes, kdf: Kdf | int = ITERATIONS) -> dict:
     kdf = as_kdf(kdf)
     key = derive_key(passphrase, salt, kdf)
@@ -163,7 +167,7 @@ def encrypt_json(obj: object, passphrase: str, salt: bytes, kdf: Kdf | int = ITE
             raise
         # #838: NaN / Infinity is not JSON: the app's JSON.parse would refuse the whole file (as a
         # wrong passphrase). Fail loudly here instead, without the value or its place (public log).
-        raise ValueError("chiffrement refusé : une valeur non finie (NaN ou infini) n'est pas du JSON") from None
+        raise NonFiniteError("chiffrement refusé : une valeur non finie (NaN ou infini) n'est pas du JSON") from None
     plaintext = pad(text.encode("utf-8"))
     ct = AESGCM(key).encrypt(iv, plaintext, None)
     return {"v": VERSION, **kdf.fields(), "salt": _b64(salt), "iv": _b64(iv), "ct": _b64(ct)}

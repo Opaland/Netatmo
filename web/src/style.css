@@ -3391,6 +3391,8 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
   border-radius: var(--radius-lg);
 }
 
+/* ---------------------------------------------------------------- end of direction D, Accueil */
+
 /* direction D (D139), « le mois en bandes » (month-strip.ts): one column a day under the verdict */
 .month-strip-block {
   display: grid;
@@ -3770,6 +3772,8 @@ body:not(.simple-nav) #view[data-page^='parametres-'] > .card:not(.fold):has(+ #
   padding-bottom: var(--space-5);
   border-bottom: 1px solid var(--border);
 }
+/* ---------------------------------------------------------------- end of direction D, the other screens */
+
 @media print {
   /* on paper a table is ink on white, whatever the theme (the dark one printed black headers),
      and the flat page keeps a margin of its own */

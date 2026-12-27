@@ -30,6 +30,13 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Une valeur illisible ne fait plus perdre la nuit** (#855). Une seule valeur infinie ou « pas un
+  nombre » arrêtait l'enregistrement au milieu : les documents suivants, le résumé des données et le jeton
+  renouvelé de la station étaient perdus avec elle. Le document fautif garde sa version de la veille, les
+  autres sont écrits, et le journal nomme le document (jamais la valeur).
+- **Un seul écart pour un jour inhabituel** (#865) : dans les faits envoyés à l'analyse IA, « n fois
+  l'écart habituel » et le choix des cinq jours suivent l'écart affiché (attendu jamais sous 0), et non
+  plus l'écart brut, que le texte ne disait pas.
 - **Le coût envoyé à l'analyse IA est celui de l'application** (#689, D101). Pour un jour sans détail
   tarifaire, le collecteur prenait la part d'heures creuses de la pièce sur la seule année civile du
   mois ; il la prend désormais sur toutes les années chargées, comme l'application, et la colonne des

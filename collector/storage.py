@@ -69,7 +69,8 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .crypto import Kdf, decrypt_json, encrypt_json, keyinfo_doc, parse_keyinfo
+from .crypto import Kdf, NonFiniteError, decrypt_json, encrypt_json, keyinfo_doc, parse_keyinfo
+from .reglages import _warn
 
 Daily = dict[str, dict[str, float]]  # room_id -> day -> Wh
 
@@ -294,11 +295,20 @@ class Store:
 
     def save(self, home: dict, rooms: list[dict], extra: dict | None = None) -> list[str]:
         changed = []
+        refused = []
         for name in sorted(self._dirty):
-            obj = _sorted(self._docs[name])
-            if self._write(name, obj):
-                changed.append(f"{name}.enc.json")
+            try:
+                if self._write(name, _sorted(self._docs[name])):
+                    changed.append(f"{name}.enc.json")
+            except NonFiniteError:
+                # #855: the others, meta and the rotated token of the station are still written; this one
+                # goes back to its file (read again below), so meta never names a year without its file.
+                refused.append(name)
+                del self._docs[name]
         self._dirty.clear()
+        if refused:
+            what = "document non enregistré" if len(refused) == 1 else "documents non enregistrés"
+            _warn(f"{len(refused)} {what} (valeur non finie) : {', '.join(refused)}")
         meta = {
             "home": home,
             "rooms": rooms,

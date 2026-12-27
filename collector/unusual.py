@@ -120,6 +120,11 @@ def shown_gap(a: dict) -> float:
     return a["kwh"] - shown_expected(a)
 
 
+def shown_sigmas(a: dict) -> float:
+    """#865 (L3): the shown gap in times the usual one: the same gap as the kWh said beside it."""
+    return abs(a["z"] * shown_gap(a) / (a["kwh"] - a["expected"]))
+
+
 def room_gaps(
     daily: dict[str, dict[str, float]],
     categories: dict[str, str],
