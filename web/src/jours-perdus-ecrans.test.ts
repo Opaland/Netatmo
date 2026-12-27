@@ -130,6 +130,11 @@ describe('fiche d’une pièce et « Pourquoi ? »', () => {
   });
 });
 
+it('un mois sans aucun relevé : la question le dit, pas « −100 % »', () => {
+  const { say } = home('2026-03-04', days('salon', '2024-01-01', '2026-03-04', 10, ['2026-03-01', '2026-03-04']));
+  for (const q of ['room', 'why'] as const) expect(say(q, '2026-03')).toBe('Je ne peux pas répondre : aucun jour relevé en mars 2026.');
+});
+
 describe('objectif d’une pièce', () => {
   it('trois semaines hors ligne, cette année ou l’an dernier : ni objectif atteint, ni reproche', () => {
     const cold = new Map(days('x', '2025-09-01', '2027-01-31', 0).map((r) => [r.day, [5, 11, 8] as [number, number, number]]));
@@ -166,35 +171,37 @@ describe('projection : un trou de l’an dernier n’est pas une économie à ve
 });
 
 // A year of 366 days against one of 365, or 60 days of early March against 59: a day more, at most.
-const LEAP = 2;
 
 // The property behind every case above: a home that uses the same each day has neither a rise nor a fall,
 // whatever the days lost, the room added since and the period asked (seeded, so a failure can be replayed).
-describe('un logement constant, des trous au hasard : aucun écran n’invente d’écart', () => {
+describe.each([0, 20, -20])('un logement à %i pour cent d’un an à l’autre, des trous au hasard : chaque écran le dit', (gap) => {
   const rng = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  it.each(Array.from({ length: 60 }, (_, i) => i + 1))('tirage %i', (seed) => {
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))('tirage %i', (seed) => {
     const r = rng(seed * 7919);
     const pick = (n: number) => Math.floor(r() * n);
-    const START = '2023-01-01';
-    const last = addDays('2025-01-15', pick(700));
-    const holes = (max: number, len: number): Hole[] => Array.from({ length: pick(max) }, () => addDays(START, pick(1300))).map((d) => [d, addDays(d, pick(len))]);
+    const START = '2025-01-01';
+    const last = addDays('2027-01-15', pick(350));
+    const jan1 = `${last.slice(0, 4)}-01-01`;
+    const kwh = (k: number) => (d: string) => (d >= jan1 ? k * (1 + gap / 100) : k);
+    const holes = (max: number, len: number): Hole[] => Array.from({ length: pick(max) }, () => addDays(START, pick(1080))).map((d) => [d, addDays(d, pick(len))]);
     const all = holes(3, 25);
-    const records = ['a', 'b', 'c'].flatMap((room, i) => days(room, i === 2 && r() < 0.5 ? addDays(START, pick(900)) : START, last, [10, 5, 2][i], ...holes(4, 40), ...all));
+    const records = ['a', 'b', 'c'].flatMap((room, i) => days(room, i === 2 && r() < 0.5 ? addDays(START, pick(900)) : START, last, kwh([10, 5, 2][i]), ...holes(4, 40), ...all));
     const { ask } = home(last, records);
-    const near0 = (p: number | null | undefined, what: string) => expect(Math.abs(p ?? 0), what).toBeLessThan(LEAP);
-    for (const from of [`${last.slice(0, 8)}01`, `${last.slice(0, 4)}-01-01`, addDays(last, -364)]) {
-      near0(homeScope(records, from, last).v?.pct, `verdict ${from} ${last}`);
-      near0(yoy(records, from, last), `yoy ${from} ${last}`);
+    const near = (p: number | null | undefined, what: string) => p === null || p === undefined || expect(Math.abs(p - gap), `${what} : ${p}`).toBeLessThan(1e-6);
+    for (const from of [`${last.slice(0, 8)}01`, jan1]) {
+      near(homeScope(records, from, last).v?.pct, `verdict ${from} ${last}`);
+      near(yoy(records, from, last), `yoy ${from} ${last}`);
       const c = comparedYears(records, from, last);
       const before = total(c.records, minusYears(from), minusYears(last));
-      if (before) near0((total(c.records, from, last) / before - 1) * 100, `rapport ${from} ${last}`);
+      if (before && total(c.records, from, last)) near((total(c.records, from, last) / before - 1) * 100, `rapport ${from} ${last}`);
+      for (const id of ['a', 'b', 'c']) near(roomChange(records.filter((x) => x.room === id), from, last), `fiche ${id} ${from} ${last}`);
     }
     const month = last.slice(0, 7);
     const e = explained(records, month, last);
-    if (e && !e.rooms.some((x) => x.offline)) near0(month.endsWith('02') ? 0 : e.pct, `pourquoi ${month}`);
+    if (e && !e.rooms.some((x) => x.offline)) near(e.pct, `pourquoi ${month}`);
     const said = ask('room', month);
-    if (said.ok && !month.endsWith('02')) expect(said.lines[0]).toMatch(/^Aucune pièce/);
+    if (said.ok) expect(/^Aucune pièce/.test(said.lines[0]), said.lines.join(' ')).toBe(gap <= 0);
     const n = ask('normal', month);
-    if (n.ok) expect(n.lines.join(' ')).toContain('C’est normal');
+    if (n.ok) expect(n.lines.join(' ')).toContain(gap ? (gap > 0 ? 'C’est plus que d’habitude' : 'C’est moins que d’habitude') : 'C’est normal');
   });
 });

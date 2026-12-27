@@ -24,8 +24,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   muette (`longLosses`) ; un mois trop incomplet est nommé, hors classement ; un verdict demande que la
   moitié au moins des kWh ait une année précédente (D183). Trois autres trouvés en balayant le reste :
   la fiche d'une pièce (dix jours de panne lus comme −33 %), « Pourquoi ? » (un jour isolé compté 0) et
-  l'objectif d'une pièce (trois semaines hors ligne : « Objectif atteint »). Un test tire soixante
-  logements à consommation constante, avec des trous au hasard : aucun écran ne doit y voir d'écart.
+  l'objectif d'une pièce (trois semaines hors ligne : « Objectif atteint »). Une question sur un
+  mois sans aucun relevé répondait « −100 % » : elle dit maintenant qu'aucun jour n'a été relevé. Un
+  test tire 120 logements égaux, à +20 % et à −20 %, avec des trous au hasard : chaque écran doit dire
+  exactement cet écart.
 - **Jours perdus : l'application et le collecteur écartent la même chose, et un test le tient** (#1027, #1024).
   La règle est écrite deux fois ; un commentaire disait « jumelle ». Quinze mille archives tirées au hasard,
   comparées des deux côtés, ont montré quatre écarts, tous autour d'une pièce **arrêtée exprès** : ajoutée

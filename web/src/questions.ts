@@ -137,7 +137,9 @@ function twoMonths(input: QuestionInput, month: string, first: string, end: stri
   const both = readOnBoth(measured, twoYears ? (input.lost ?? new Map()) : new Map(), first, end);
   const n = both.days;
   const few = n ? `seulement ${n} jour${n > 1 ? 's' : ''} relevé${n > 1 ? 's' : ''}` : 'aucun jour relevé';
-  const tooFew = both.cut.size && n < MIN_COMPARED_DAYS ? cannot(`${few} à la fois en ${monthLabel(month)} et en ${monthLabel(shiftMonth(month, -12))}`) : null;
+  // nothing read yet this month: « −100 % », when no device sent a day
+  const unread = !input.records.some((r) => r.day >= first && r.day <= end) && input.records.some((r) => r.day >= pf && r.day <= pe);
+  const tooFew = unread ? cannot(`aucun jour relevé en ${monthLabel(month)}`) : both.cut.size && n < MIN_COMPARED_DAYS ? cannot(`${few} à la fois en ${monthLabel(month)} et en ${monthLabel(shiftMonth(month, -12))}`) : null;
   return { ...both, out, tooFew };
 }
 
