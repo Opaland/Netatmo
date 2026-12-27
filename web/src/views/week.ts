@@ -50,10 +50,10 @@ export function aheadHtml(f: WeekForecast | NoForecast, price: number | null, ma
   return `<div class="week-ahead" id="week-ahead">
     <h3>Les jours qui viennent <span class="fold-sub">${esc(spanText(f.from, f.to))}</span></h3>
     <p class="week-figures"><b class="num">≈\u00a0${esc(fmtKwh(f.kwh))}</b> de chauffage attendus${eur}</p>
-    <p>Entre ${esc(fmtKwh(f.low))} et ${esc(fmtKwh(f.high))} (fourchette à 95\u00a0%).${versus}</p>
+    <p>Entre ${esc(fmtKwh(f.low))} et ${esc(fmtKwh(f.high))}, neuf fois sur dix.${versus}</p>
     <p class="hint muted">Chauffage seul, d’après ce que le logement consomme selon la température dehors (saison ${esc(f.season.replace('-', '–'))}) et la prévision Open-Meteo${
       made ? ` relevée le ${esc(longDate(made))}` : ''
-    }. La fourchette vient des écarts passés du logement à température connue : l’erreur de la météo annoncée s’y ajoute.</p>
+    }. La fourchette compte les écarts passés du logement et une météo annoncée à un degré près environ.</p>
   </div>`;
 }
 

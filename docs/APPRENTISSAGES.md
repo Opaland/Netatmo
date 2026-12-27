@@ -467,3 +467,11 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : une règle écrite deux fois se compare **sur les mêmes entrées, tirées au hasard**, avant de
   figer les cas partagés ; chaque désaccord se lit (lequel a raison ?) au lieu d'aligner l'un sur l'autre
   d'office. Ici, les deux avaient tort, chacune à son tour.
+
+### A41 · 27/12/2026 — Un fichier de test sauté en silence par une option de la ligne de commande
+
+- **Ce qui s'est passé** : `npx vitest run --disable-console-intercept src/a.test.ts src/b.test.ts` rend vert
+  sans avoir lancé `a` : l'option prend l'argument suivant pour sa valeur. `a` était rouge. Avec un seul
+  fichier, le filtre disparaît et toute la suite est lancée. La porte (`vitest run`) n'est pas touchée.
+- **Conduite** : les fichiers d'abord, les options ensuite ; et lire **le nombre de fichiers** lancés (« Test
+  Files 3 passed » pour quatre demandés), pas seulement la couleur.

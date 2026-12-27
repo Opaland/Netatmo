@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type DayRecord, addDays } from './aggregate';
 import type { Weather } from './analysis';
 import {
+  ANNOUNCED_ERROR,
   FORECAST_DAYS,
   FORECAST_MIN_DAYS,
   FORECAST_MIN_POINTS,
@@ -140,8 +141,9 @@ describe('weekForecast : la somme et sa fourchette', () => {
     expect(r.to).toBe('2026-11-15');
     expect(r.kwh).toBeCloseTo(7 * 30, 6); // 40 − 2 × 5, the hot water (3 kWh a day) is not in it
     expect(r.mean).toBeCloseTo(5, 6);
-    expect(r.low).toBeCloseTo(r.kwh, 6); // a perfect line: no range
-    expect(r.high).toBeCloseTo(r.kwh, 6);
+    // a perfect line: the range is the error of the weather announced alone, 2 kWh per °C for 7 days
+    expect(r.kwh - r.low).toBeCloseTo(1.96 * ANNOUNCED_ERROR * 2 * 7, 6);
+    expect(r.high - r.kwh).toBeCloseTo(1.96 * ANNOUNCED_ERROR * 2 * 7, 6);
     expect(r.season).toBe('2026-2027');
   });
 
@@ -178,11 +180,11 @@ describe('weekForecast : la somme et sa fourchette', () => {
     if (typeof a === 'string' || typeof b === 'string') throw new Error(`${String(a)} ${String(b)}`);
     const widthA = a.high - a.low;
     const widthB = b.high - b.low;
-    expect(widthA).toBeGreaterThan(3 * widthB);
+    expect(widthA).toBeGreaterThan(1.5 * widthB);
     expect(widthB).toBeGreaterThan(0);
     expect(a.low).toBeGreaterThanOrEqual(0);
-    // 95 %: 1.96 times what a run of seven days missed
-    expect(a.high - a.kwh).toBeCloseTo(1.96 * runError(forecastFit(together, w1, new Set(), '2026-11-15')!, 7), 6);
+    // never less than what a run of seven days missed
+    expect(a.high - a.kwh).toBeGreaterThan(1.96 * runError(forecastFit(together, w1, new Set(), '2026-11-15')!, 7));
   });
 
   it('le bas de la fourchette ne descend jamais sous zéro', () => {

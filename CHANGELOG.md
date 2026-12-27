@@ -142,6 +142,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   rebâti d'après ses voisins et dit. Six semaines d'hiver perdues annonçaient 8,5 % de production en trop.
 - **Avant / après travaux et niveau inférieur** (#1049) : un jour où une pièce n'a pas de relevé est écarté, et
   l'écran le dit ; il passait pour une économie des travaux.
+- **Prévision à sept jours : une fourchette qui tient parole** (#1050, D187) : dite « à 95 % », elle ne contenait le
+  chauffage réel que 4 à 9 fois sur 10 ; plus large, elle le contient neuf fois sur dix, et un test mesure ce taux.
+- **« Mes gestes » dit son risque d'erreur** : sur 400 logements fictifs où rien n'a changé, un effet est annoncé à tort
+  dans 8 % des cas ; une baisse de 15 % est vue dans 94 % des logements réguliers, 40 % des irréguliers. Un test le tient.
 - **Un seul écran pour la facture** (#1023, D174) : « Ma facture » réunit la prévision, les mensualités, le budget et la
   vérification d'une facture reçue. L'ancienne adresse y mène.
 - **La facture entière du mois est prévue** (#1019) : la tuile « Facture du logement » de l'Accueil dit ce qui est

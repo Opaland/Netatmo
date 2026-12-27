@@ -55,7 +55,7 @@ describe('Cette semaine : les jours qui viennent (#799)', () => {
     const t = text(aheadHtml(ahead(null), 0.2, '2026-11-09'));
     expect(t).toMatch(/Les jours qui viennent du 9 au 15 nov\./);
     expect(t).toMatch(/≈ 210 kWh de chauffage attendus · ≈ 42 € au prix actuel/);
-    expect(t).toMatch(/Entre 180 kWh et 240 kWh \(fourchette à 95 %\)\. 4,0 °C annoncés en moyenne dehors\./);
+    expect(t).toMatch(/Entre 180 kWh et 240 kWh, neuf fois sur dix\. 4,0 °C annoncés en moyenne dehors\./);
     expect(t).toMatch(/saison 2026–2027/);
     expect(t).toMatch(/relevée le 9 novembre 2026/);
   });
