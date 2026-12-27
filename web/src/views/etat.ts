@@ -35,6 +35,8 @@ import { lazyCard } from '../lazy';
 import { esc } from '../ui';
 import { tagClass } from '../tag';
 import { stoppedRooms } from './offline-rooms';
+import { currentPanel } from './panel-state';
+import { cutRooms } from '../panel';
 import { incidentsCard } from './incidents';
 import { cutCausesOf } from '../incidents';
 import { SOURCE_NAME } from '../pages';
@@ -48,6 +50,7 @@ function input(): QualityInput {
   const active = new Set(rooms.map((r) => r.id));
   const records = d.records.filter((r) => active.has(r.room));
   const suspects = d.weather ? suspectDays(records, { weather: d.weather, linky: d.linky, estimated: d.estimated }).map((s) => s.day) : [];
+  const cut = cutRooms(currentPanel(), d.meta.rooms);
   return {
     last: d.meta.last_day ?? '',
     rooms,
@@ -57,7 +60,8 @@ function input(): QualityInput {
     station: d.station,
     devices: {
       offline: offlineDays(doc),
-      offlineNow: splitStopped(offlineModules(doc), stoppedRooms(), d.meta.last_day ?? '').off,
+      offlineNow: splitStopped(offlineModules(doc), stoppedRooms(), d.meta.last_day ?? '').off.filter((m) => !cut.has(m.room ?? '')),
+      cut,
       boots: restarts(doc).map((b) => b.slice(0, 10)),
       waterSetup: setupDates(doc)
         .filter((s) => s.type === 'NMW')
@@ -79,7 +83,7 @@ function input(): QualityInput {
 let cache: { key: unknown; stopped: string; report: QualityReport; input: QualityInput } | null = null;
 function report() {
   const d = rawDataset() ?? ds!;
-  const key = `${JSON.stringify(stoppedRooms())}`;
+  const key = JSON.stringify([stoppedRooms(), currentPanel()]);
   if (cache?.key !== d || cache.stopped !== key) {
     const i = input();
     cache = { key: d, stopped: key, report: qualityReport(i), input: i };

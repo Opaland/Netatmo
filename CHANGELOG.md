@@ -126,6 +126,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Votre tableau électrique, et « coupée au tableau »** (#1054, première tranche de #349, D189) : ⚙ Mon
+  logement → *Tableau électrique* note les disjoncteurs, la pièce que chacun alimente et ceux qui restent
+  coupés ; chiffré et partagé comme les autres réglages du foyer. Une pièce coupée exprès n'est plus dite
+  « hors ligne » et ne déclenche plus d'alerte. Vérifié sur la démo (données fictives) seulement.
 - **« Je pars quelques jours »** (Outils, et sous les absences passées). Deux dates et la température laissée :
   l'appli estime ce que rapportent le chauffage baissé et le chauffe-eau coupé, sur la météo des mêmes dates les
   années passées, puis dit quoi faire avant de fermer la porte, radiateurs hors ligne compris. Les dates ne sont

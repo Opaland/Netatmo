@@ -39,6 +39,7 @@ from .config import Settings
 from .daynote import meta_flag as day_note_flag
 from .errors import SourceError
 from .insights import plugs_measured
+from .panel import cut_stops
 from .questions import meta_flag as questions_flag
 from .reglages import HOUSEHOLD_SETTINGS as HOUSEHOLD_SETTINGS  # read by the tests (#641)
 from .reglages import (
@@ -46,6 +47,7 @@ from .reglages import (
     Sources,
     _flag,
     _warn,
+    electric_panel,
     floor_plan,
     household_setting,
     household_setting_set,
@@ -211,6 +213,13 @@ def _room_states(s: Settings, store: Store, syncer: Syncer, sources: Sources) ->
     return [f"| Relevé horaire des pièces | {note} |"]
 
 
+def _alert_stops(store: Store, rooms: list[dict]) -> list[dict]:
+    """The rooms whose silence is expected: declared stopped (#440), or cut at the panel (#1054).
+    For the nightly alerts only: `meta.stopped_rooms` keeps the declared ones."""
+    panel = electric_panel(store.meta.get("electric_panel"), warn=False)
+    return [*(stopped_config(warn=False) or []), *cut_stops(panel, rooms)]
+
+
 def _devices(store: Store, syncer: Syncer, sources: Sources) -> tuple[list[str], list[str]]:
     """v1.5 (#214, #216, #276, #278): one homestatus read → daily status of the Intuis modules,
     firmware changes, gateway restarts and Wi-Fi, Tempo colour of the gateway. Never fatal.
@@ -231,7 +240,8 @@ def _devices(store: Store, syncer: Syncer, sources: Sources) -> tuple[list[str],
             payload,
             home.timezone,
             module_rooms(syncer.last_homesdata, home.water_heaters),
-            stopped=stopped_config(warn=False),  # #440: no alert for a room switched off on purpose
+            # #440, #1054: no alert for a room switched off on purpose or cut at the panel
+            stopped=_alert_stops(store, [{"id": r.id, "category": r.category} for r in home.rooms]),
         )
     except (ApiError, FormatError, CallCapReached, httpx.HTTPError) as err:
         sources.error("appareils", err)
@@ -262,7 +272,7 @@ def _silent_rooms(store: Store, syncer: Syncer) -> list[str]:
     try:
         home = syncer.last_home
         rooms = [{"id": r.id, "category": r.category} for r in home.rooms] if home else store.meta.get("rooms") or []
-        lines = silent_rooms(store, rooms, stopped=stopped_config(warn=False))
+        lines = silent_rooms(store, rooms, stopped=_alert_stops(store, rooms))
     except Exception as err:  # optional: never lose the night's data because of it
         _warn(f"Pièces sans relevé non vérifiées ({type(err).__name__})")
         return []
@@ -591,6 +601,9 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     plan = floor_plan(store.meta.get("floor_plan"))
     if plan:
         extra["floor_plan"] = plan  # #202: encrypted meta only, never a line of the log
+    panel = electric_panel(store.meta.get("electric_panel"))
+    if panel:
+        extra["electric_panel"] = panel  # #1054: encrypted meta only, too
     alerts = sources.alerts()
     for alert in alerts:
         _warn(alert)

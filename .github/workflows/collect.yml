@@ -134,6 +134,8 @@ jobs:
           HOME_LOCATION_JSON: ${{ secrets.HOME_LOCATION_JSON }}
           # #202: the plan of the house drawn in the app (secret: sealed, copied encrypted, never printed)
           FLOOR_PLAN_JSON: ${{ secrets.FLOOR_PLAN_JSON }}
+          # #1054: the electrical panel entered in the app (same: sealed, copied encrypted, never printed)
+          ELECTRIC_PANEL_JSON: ${{ secrets.ELECTRIC_PANEL_JSON }}
           # S-1.14: optional caps on API calls per collection (empty = default, see docs/api-notes.md).
           MAX_CALLS_INTUIS: ${{ vars.MAX_CALLS_INTUIS }}
           MAX_CALLS_INTUIS_30MIN: ${{ vars.MAX_CALLS_INTUIS_30MIN }}

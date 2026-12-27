@@ -518,6 +518,15 @@ la médiane des nuits et dit « pas assez de nuits » sous dix nuits. C'est un c
 entre elles, pas un diagnostic : la chaleur des pièces voisines, une pièce non chauffée à côté et le
 soleil de l'après-midi le déplacent, et « Comment c'est calculé » l'écrit. Seuils réglés sur la démo.
 
+**Tableau électrique.** ⚙ Paramètres → Mon logement → *Tableau électrique* : vos tableaux, leurs
+rangées (interrupteur différentiel de type AC ou A) et leurs disjoncteurs (nom, calibre, usage, pièce
+alimentée, « coupé habituellement »). Une pièce dont tous les circuits de radiateur (ou celui du
+chauffe-eau) sont notés coupés, et qui n'envoie plus rien, est dite **« coupée au tableau »** et non
+« hors ligne » : pas d'alerte à l'écran ni dans l'issue de la nuit, et ses jours restent sans relevé
+(jamais 0 kWh). L'analyse par l'IA, le rattrapage et l'audit des données ne lisent pas encore le
+tableau. Appliqué aussitôt sur cet appareil (brouillon chiffré), enregistré pour le foyer dans le
+**secret** `ELECTRIC_PANEL_JSON`, scellé dans le navigateur et recopié chiffré par la collecte.
+
 **Radiateur arrêté ou retiré.** Une pièce chauffée autrement dont les radiateurs sont coupés ou
 démontés se déclare dans ⚙ Paramètres → Mon logement → *Radiateurs arrêtés volontairement*, avec une
 date et un motif (poêle, radiateurs retirés, autre chauffage, pièce inoccupée, autre). À partir de cette
