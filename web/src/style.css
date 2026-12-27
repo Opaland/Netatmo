@@ -3794,6 +3794,11 @@ body:not(.simple-nav) #view[data-page='parametres-sources'] .card div > h3 {
     border-top: 1px solid var(--border);
   }
 }
+/* #896, point 2: a sentence to read is in the size of the text (16 px); 14 px stays for what is read
+   at a glance: captions, tile labels, second lines of rows. The Accueil keeps its three screens. */
+body:not(.simple-nav) #view[data-flat] p.hint:not(.chart-caption) {
+  font-size: var(--font-md);
+}
 /* ------------------------------------------ end of direction D: what follows is for every view */
 .chart-settings[hidden] {
   display: none;
