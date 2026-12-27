@@ -59,7 +59,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   l'abonnement et le prix du kWh d'une offre, avec ses heures creuses et son prix de week-end s'il y en
   a, et l'application dit ce qu'elle aurait coûté sur vos douze derniers mois. Le contrat est compté au
   tarif d'aujourd'hui, pas à ceux d'hier. L'offre reste sur l'appareil, chiffrée. Non compté : jours
-  « Sobriété », prix indexés, remises de bienvenue.
+  « Sobriété », jour de semaine au choix, prix indexés, remises de bienvenue.
 - **Une ligne ne commence plus par « ? », « : » ou « % »** (#692, D99) : les espaces de la typographie
   française ne se coupent plus, dans tous les textes de l'application et en un seul endroit
   (`web/src/typography.ts`). À 360 px, 25 lignes étaient mal coupées sur 46 pages, 67 à texte 200 % ;

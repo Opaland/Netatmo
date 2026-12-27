@@ -44,6 +44,44 @@ export function validOffer(v: unknown): MarketOffer | null {
   };
 }
 
+/** A number as it is typed or pasted (« 0,1850 », « 15.65 € »): null when empty, NaN when it is not one. */
+export function readNumber(text: string): number | null {
+  const t = text.replace(/[\s€]/g, '').replace(',', '.');
+  return t === '' ? null : /^\d+(\.\d*)?$|^\.\d+$/.test(t) ? Number(t) : Number.NaN;
+}
+
+export type OfferField = 'month' | 'hp' | 'hc' | 'weHp' | 'weHc';
+export type OfferDraft = Record<OfferField, string> & { name: string; holidays: boolean };
+const FIELD: Record<OfferField, string> = {
+  month: 'l’abonnement',
+  hp: 'le prix du kWh',
+  hc: 'le prix en heures creuses',
+  weHp: 'le prix du week-end',
+  weHc: 'le prix du week-end en heures creuses',
+};
+
+/** What is typed, as an offer, or the first field at fault and what to do about it. */
+export function readDraft(d: OfferDraft): { offer: MarketOffer } | { field: OfferField; message: string } {
+  const v = {} as Record<OfferField, number | null>;
+  for (const f of Object.keys(FIELD) as OfferField[]) {
+    const n = readNumber(d[f]);
+    const max = f === 'month' ? MAX_MONTH : MAX_PRICE;
+    const fr = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 5 });
+    if (n === null && (f === 'month' || f === 'hp')) return { field: f, message: `Indiquez ${FIELD[f]}.` };
+    if (n !== null && Number.isNaN(n)) return { field: f, message: `« ${d[f].trim()} » : ${FIELD[f]} doit être un nombre, par exemple ${f === 'month' ? '15,65' : '0,1850'}.` };
+    if (n !== null && f !== 'month' && n > max && n <= max * 100) return { field: f, message: `${fr(n)} € le kWh, c’est trop : ${FIELD[f]} s’écrit en euros. Pour ${fr(n)} centimes, tapez ${fr(n / 100)}.` };
+    if (n !== null && n > max) return { field: f, message: `Vérifiez ${FIELD[f]} : ${max} € au plus.` };
+    if (n === 0 && f !== 'month') return { field: f, message: `Vérifiez ${FIELD[f]} : il est à zéro.${f === 'hp' ? '' : ' Laissez vide s’il ne change pas.'}` };
+    v[f] = n;
+  }
+  const offer = validOffer({ ...v, name: d.name, holidays: d.holidays });
+  return offer ? { offer } : { field: 'hp', message: 'Vérifiez les prix.' };
+}
+
+/** The contract cannot be priced from prices typed in part: 0 € of subscription would pass for a saving. */
+export const missingPrice = (p: { base: number | null; t1: number | null; t2: number | null; sub: number | null }): 'sub' | 'kwh' | null =>
+  p.sub === null ? 'sub' : p.base === null && (p.t1 === null || p.t2 === null) ? 'kwh' : null;
+
 /** Easter Sunday (Gregorian calendar, Meeus / Butcher). */
 function easter(y: number): string {
   const a = y % 19;
@@ -79,7 +117,7 @@ export interface MarketResult {
   offer: OfferSide;
   /** What the offer costs more (> 0) or less (< 0) than the contract. */
   diff: number;
-  /** Under 1 % of the bill: the two offers cost the same, given what is estimated. */
+  /** Under 1 % of the bill, or the same euros: the two offers cost the same, given what is estimated. */
   same: boolean;
 }
 
@@ -105,5 +143,5 @@ export function priceOffer(days: DaySplit[], o: MarketOffer, now: { hc: number; 
   const nowSide = side(r.nowE, r.nowS);
   const offer = side(r.offE, r.offS);
   const diff = offer.total - nowSide.total;
-  return { days: days.length, kwh: r.kwh, weekend: r.we / r.kwh, now: nowSide, offer, diff, same: Math.abs(diff) < nowSide.total * 0.01 };
+  return { days: days.length, kwh: r.kwh, weekend: r.we / r.kwh, now: nowSide, offer, diff, same: Math.abs(diff) < nowSide.total * 0.01 || Math.round(offer.total) === Math.round(nowSide.total) };
 }

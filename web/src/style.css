@@ -2541,7 +2541,7 @@ fieldset.secrets input,
   padding: 0 0 var(--space-2);
   font-weight: 600;
 }
-.offer-form > .hint {
+.offer-form > :is(.hint, .switch) {
   grid-column: 1 / -1;
   margin: 0;
 }
