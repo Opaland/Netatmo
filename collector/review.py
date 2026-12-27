@@ -98,7 +98,7 @@ def unmeasured_reasons(
 
 
 LOST_SHARE = 0.1  # web/src/room-offline.ts LOST_SHARE: a room silent for more of a period is not compared
-MIN_COMPARED_DAYS = 7  # web/src/questions.ts MIN_COMPARED_DAYS: fewer days in common, no comparison
+MIN_COMPARED_DAYS = 7  # web/src/room-offline.ts MIN_COMPARED_DAYS: fewer days in common, no comparison
 
 
 def _stopped(store: Store) -> dict[str, str]:

@@ -14,6 +14,8 @@ import {
   estimatedIn,
   incompleteParts,
   lastReadingAfterStop,
+  lostRoomDays,
+  readOnBoth,
   notComparable,
   offlineDaysIn,
   offlineRuns,
@@ -568,5 +570,31 @@ describe('withoutRooms : écarter des pièces sans changer le total du regroupem
   it('rien à écarter : les mêmes enregistrements', () => {
     const all = [group, salon];
     expect(withoutRooms(all, new Set()).records).toBe(all);
+  });
+});
+
+describe('#1027: two years on the days read in both (readOnBoth, the twin of review.not_compared)', () => {
+  const days = (from: string, n: number) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from) + i * 86400000).toISOString().slice(0, 10));
+  const make = (gone: Record<string, string[]>) =>
+    ['a', 'b'].flatMap((room) => [...days('2024-01-01', 366), ...days('2025-01-01', 365)].filter((d) => !gone[room]?.includes(d)).map((day) => ({ day, room, cat: 'heating', kwh: 10 }) as DayRecord));
+  const both = (gone: Record<string, string[]>) => {
+    const records = make(gone);
+    const r = readOnBoth(records, lostRoomDays(records, '2025-12-31', []), '2025-01-01', '2025-12-31');
+    const sum = (y: string) => r.records.filter((x) => x.day.startsWith(y) && x.day !== '2024-02-29').reduce((s, x) => s + x.kwh, 0);
+    return { ...r, now: sum('2025'), before: sum('2024') };
+  };
+
+  it('the days nobody was read leave both years: the same use is no change', () => {
+    const feb = days('2024-02-10', 15);
+    for (const gone of [feb, feb.map((d) => d.replace('2024', '2025'))]) {
+      const r = both({ a: gone, b: gone });
+      expect([r.days, r.silent.size, r.now === r.before]).toEqual([350, 0, true]);
+    }
+  });
+  it('a room silent for more than a tenth of a year leaves alone; a shorter gap takes its days', () => {
+    const long = both({ b: days('2025-03-01', 40) });
+    expect([[...long.silent], long.days, long.now]).toEqual([['b'], 365, 3650]);
+    const short = both({ b: days('2025-03-01', 10) });
+    expect([short.silent.size, short.days, short.now === short.before]).toEqual([0, 355, true]);
   });
 });

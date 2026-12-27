@@ -1,12 +1,12 @@
 // S-5.9: canned questions answered by code, without AI. Pure functions: every number
 // comes from the records, the verdict (analysis.verdict), the room waterfall
 // (analysis.roomDeltas) and the degree days (analysis.djuBetween).
-import { type DayRecord, MONTHS_LONG, addDays, minusYears, onWeather, pctChange, perDjuChange } from './aggregate';
+import { type DayRecord, MONTHS_LONG, minusYears, onWeather, pctChange, perDjuChange } from './aggregate';
 import { type LostDays, type Weather, djuBetween, roomDeltas, verdict } from './analysis';
 import { andList } from './glossary';
 import { type Drops, type RoomState, coldReasons, coverage } from './windows';
 import { type PriceChange, priceSentence } from './price-change';
-import { longLosses, lostDaysIn, lostText, pairedRecords, referenceUnmeasured, unmeasuredPhrase, unmeasuredReasons, withoutRooms } from './room-offline';
+import { MIN_COMPARED_DAYS, longLosses, lostDaysIn, lostText, pairedRecords, readOnBoth, referenceUnmeasured, unmeasuredPhrase, unmeasuredReasons, withoutRooms } from './room-offline';
 
 
 /** #638: under this many degree days, a month is too mild to compare its heating « à climat égal ». */
@@ -117,9 +117,6 @@ export function answer(q: QuestionId, month: string, input: QuestionInput): Answ
 /** « Hors Bureau et Salon : trop de jours sans relevé. » */
 const silentText = (rooms: Set<string>, name: (id: string) => string) => `Hors ${andList([...rooms].map(name).sort((a, b) => a.localeCompare(b, 'fr')))} : trop de jours sans relevé.`;
 
-/** #998: fewer days read in both months than this: no comparison. */
-const MIN_COMPARED_DAYS = 7;
-
 function why(month: string, first: string, end: string, input: QuestionInput): Answer {
   const { roomName } = input;
   const prevLabel = monthLabel(shiftMonth(month, -12));
@@ -131,19 +128,12 @@ function why(month: string, first: string, end: string, input: QuestionInput): A
   const lost: LostDays = input.lost ?? new Map();
   const measured = out.size ? input.records.filter((r) => !out.has(r.room)) : input.records;
   // a room silent for long is left out and named; the few days the others lost leave both months
-  const silent = longLosses(measured, lost, first, end);
-  const kept = withoutRooms(measured, silent).records;
   // #998: a day without a reading, this year or a year earlier, leaves both months, its cold too: a
   // February of 11 days read against 28 said « +92 %, l’écart vient surtout des usages »
-  const cut = new Set<string>();
-  if (any(first, end) && any(pf, pe)) {
-    const [goneNow, goneBefore] = [lostDaysIn(kept, lost, first, end), lostDaysIn(kept, lost, pf, pe)];
-    for (let d = first; d <= end; d = addDays(d, 1)) if (goneNow.has(d) || goneBefore.has(minusYears(d))) cut.add(d).add(minusYears(d));
-  }
-  const records = cut.size ? kept.filter((r) => !cut.has(r.day)) : kept;
+  const twoYears = any(first, end) && any(pf, pe);
+  const { records, silent, cut, days: compared } = readOnBoth(measured, twoYears ? lost : new Map(), first, end);
   const weather = cut.size && input.weather ? new Map([...input.weather].filter(([d]) => !cut.has(d))) : input.weather;
   const cost = out.size || silent.size || cut.size ? null : input.cost;
-  const compared = Math.round((Date.parse(end) - Date.parse(first)) / 86400000) + 1 - [...cut].filter((d) => d >= first && d <= end).length;
   if (cut.size && compared < MIN_COMPARED_DAYS)
     return cannot(`${compared ? `seulement ${compared} jour${compared > 1 ? 's' : ''} relevé${compared > 1 ? 's' : ''}` : 'aucun jour relevé'} à la fois en ${monthLabel(month)} et en ${prevLabel}`);
   const now = sum(records, first, end);

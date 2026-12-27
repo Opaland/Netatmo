@@ -11,6 +11,8 @@ export interface AnonRoomInput {
   category: Category;
   now: number; // kWh over the year
   before: number; // kWh over the same days of the previous year
+  /** #1027: both on the days read in both years (null: a room not compared). */
+  compared?: { now: number; before: number } | null;
 }
 
 /** Heating rooms become « Pièce A, B… » by decreasing consumption; water heaters « Chauffe-eau (1, 2…) ». */
@@ -32,6 +34,10 @@ export interface AnonReport {
   to: string;
   total: number;
   prevTotal: number;
+  /** #1027: the two totals on the days and rooms read in both years (null: a lease, or no year before). */
+  compared?: { now: number; before: number } | null;
+  /** Why they are not the totals written, or ''. */
+  comparedNote?: string;
   heating: number;
   water: number;
   cost: number | null;
@@ -91,7 +97,7 @@ export function anonReportHtml(r: AnonReport): string {
       lease ? ', <strong>période du bail uniquement</strong> : aucun jour avant ou après n\'est compté.' : `, comparée aux mêmes jours de ${r.year - 1}.`
     }</p>
     <div class="kpis">
-      <article class="kpi"><p class="t-tile">Consommation</p><p class="kpi-value">${kwh(r.total)}</p>${lease ? '' : `<p class="kpi-sub">${change(r.total, r.prevTotal)} vs ${r.year - 1}</p>`}</article>
+      <article class="kpi"><p class="t-tile">Consommation</p><p class="kpi-value">${kwh(r.total)}</p>${lease ? '' : `<p class="kpi-sub">${r.compared ? change(r.compared.now, r.compared.before) : change(r.total, r.prevTotal)} vs ${r.year - 1}${r.comparedNote ? ` <small class="muted">${r.comparedNote}</small>` : ''}</p>`}</article>
       ${r.cost !== null ? `<article class="kpi"><p class="t-tile">Coût estimé (abonnement inclus)</p><p class="kpi-value">${nf0.format(r.cost)} €</p></article>` : ''}
       <article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${share(r.heating)} % / ${share(r.water)} %</p><p class="kpi-sub">${kwh(r.heating)} · ${kwh(r.water)}</p></article>
       ${r.dju !== null ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (DJU, base ${DJU_BASE} °C)</p><p class="kpi-value">${nf0.format(r.dju)}</p>${r.djuPrev && !lease ? `<p class="kpi-sub">${change(r.dju, r.djuPrev)} vs ${r.year - 1}</p>` : ''}</article>` : ''}
@@ -112,10 +118,11 @@ export function anonReportHtml(r: AnonReport): string {
       .map(
         (x) =>
           `<tr><td>${names.get(x.id)}</td><td class="num">${nf0.format(x.now)}</td>${
-            lease ? `<td class="num">${share(x.now)} %</td>` : `<td class="num">${nf0.format(x.before)}</td><td class="num">${change(x.now, x.before)}</td>`
+            lease ? `<td class="num">${share(x.now)} %</td>` : `<td class="num">${nf0.format(x.before)}</td><td class="num">${x.compared === null ? '—' : x.compared ? change(x.compared.now, x.compared.before) : change(x.now, x.before)}</td>`
           }</tr>`,
       )
       .join('')}</tbody></table></div>
+    ${r.comparedNote ? `<p class="hint muted">Évolution : ${r.comparedNote}. Les kWh du tableau sont tous ceux mesurés.</p>` : ''}
     ${r.extras}
     <p class="hint muted">Document anonymisé généré le ${longDate(r.generated)} par l'application Historique énergie (sources : ${r.sources}). Pièces désignées par des pseudonymes ; aucune adresse, coordonnée, identifiant ni donnée horaire.</p>
   </section>`;

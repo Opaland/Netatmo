@@ -28,7 +28,7 @@ import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
 import { WITH_SUBSCRIPTION } from '../synthese';
 import { INCOMPLETE, bucketMarks, countIn, incompleteText, monthKeys, shortDate, uncertainText, yoyCaveat, yoyWindow } from '../periods';
-import { measuredOnBoth } from './offline-rooms';
+import { comparedYears } from './offline-rooms';
 import { incompleteParts } from '../room-offline';
 import {
   avgPrice,
@@ -319,10 +319,12 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
       const isCurrent = y === lastYear;
       // #570: a room without any reading on one side (the water heater all of 2024) is left out of
       // the change and named, never a rise or a fall of the whole
-      const both = win ? measuredOnBoth(records, win.from, win.to, win.prevFrom, win.prevTo) : null;
+      const both = win ? comparedYears(records, win.from, win.to) : null;
       const d = win && both ? pctChange(total(both.records, win.from, win.to), total(both.records, win.prevFrom, win.prevTo)) : null;
       // « à date » is said once under the table; what is left weakens the change of this year
-      const parts = yoyCaveat(win, both?.names.length ? uncertainDays(both.records, ds!.estimated, first, last) : uncertain, { cuts: cutDays() }).split(' · ').filter((c) => c && c !== 'à date');
+      const doubt = both?.names.length ? uncertainDays(both.records, ds!.estimated, first, last) : uncertain;
+      const parts = yoyCaveat(win, both?.cut.size ? new Set([...doubt].filter((d) => !both.cut.has(d))) : doubt, { cuts: cutDays() }).split(' · ').filter((c) => c && c !== 'à date');
+      if (both?.days) parts.push(both.days); // #1027: the days without a reading are out of both years
       if (both?.phrase) parts.unshift(both.phrase);
       const caveat = parts.length > 0;
       if (caveat && d !== null) caveats.push(`Évolution de ${y} : ${parts.map((c) => c.replace(/^(\d{4}) : /, '$1 compte ')).join(', ')}`);
@@ -462,11 +464,14 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
   const span = (y: number) => [`${y}-09-01`, `${y + 1}-08-31`] as const;
   // #570: a room without any reading in one of the two winters is left out of both and named, and
   // the days estimated or missing of each winter are said under the change
-  const both = measuredOnBoth(records, ...span(a), ...span(b));
+  const both = comparedYears(records, ...span(a), a - b);
   records = both.records;
-  const doubt = uncertainDays(records, ds!.estimated, span(b)[0], span(a)[1]);
+  // #1027: the days without a reading leave both winters, their cold too
+  const { weather } = both;
+  const doubt = new Set([...uncertainDays(records, ds!.estimated, span(b)[0], span(a)[1])].filter((d) => !both.cut.has(d)));
   const notes = [
     both.phrase,
+    both.days.replace('les deux années', 'les deux hivers'),
     ...[a, b].map((y) => countIn(doubt, ...span(y))).flatMap((n, i) => (n ? [`${seasonLabel(i ? b : a)} : ${uncertainText(n)}`] : [])),
   ].filter(Boolean);
   // #580: the note follows a sentence ended by a period (the change, the colder winter): a capital
@@ -478,10 +483,10 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
   const raw = pctChange(ta, tb);
   let tbEq: number | null = null;
   let colder = '';
-  if (climate && ds!.weather) {
-    const da = djuBetween(ds!.weather, ...span(a)).dju;
-    const db = djuBetween(ds!.weather, ...span(b)).dju;
-    tbEq = atColdOf(records, ds!.weather, span(a), span(b));
+  if (climate && weather) {
+    const da = djuBetween(weather, ...span(a)).dju;
+    const db = djuBetween(weather, ...span(b)).dju;
+    tbEq = atColdOf(records, weather, span(a), span(b));
     if (tbEq !== null) {
       colder =
         db > da * 1.02

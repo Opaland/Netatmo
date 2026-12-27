@@ -53,6 +53,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un hiver troué n'est plus un hiver économe** (#1027) : le rapport annuel, le rapport anonymisé, « Totaux par
+  année » et la comparaison de deux saisons ne comparent que les jours relevés les deux années, et le disent. Avec
+  vingt-six jours perdus en février 2024, le rapport annonçait « +6 % à climat égal » là où la réponse est −10 %.
 - **L'IA ne reçoit plus de fausse évolution quand des jours manquent** (#1024) : l'analyse, le bilan et les
   réponses aux questions comparent les deux années sur les mêmes jours relevés, et disent combien sont écartés.
   Dix-sept jours perdus à consommation égale donnaient « −61 % à climat égal ».
@@ -220,8 +223,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Vue simple** : l'évolution d'une pièce est celle des euros écrits au-dessus, comme sur sa page (#1012), et une
   pièce hors ligne n'est plus comparée (« 67 % de moins » pour un radiateur muet). La température demandée est
   écrite (#1018).
-- **L'analyse de l'IA dit le mois qu'elle commente** (#1013) ; la veille dit les nuits sur lesquelles sa puissance
-  est mesurée, et que le coût est celui d'une année au même niveau (#1022).
+- **L'analyse de l'IA dit le mois qu'elle commente** (#1013) ; la page Veille dit que son coût est
+  celui d'une année au même niveau, et non celui des nuits mesurées (#1022).
 - **Tempo : un seul gain partout**, sur les 12 derniers mois (#1002) ; la carte du comparateur le donnait sur
   toute la période, la ligne d'Outils sur une année civile. Le détail par année reste dans le graphique.
 - **Le rapport annuel nomme le poêle** (#1006) : l'évolution à climat égal est aussi donnée avec le bois brûlé,

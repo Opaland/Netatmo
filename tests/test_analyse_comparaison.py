@@ -155,7 +155,7 @@ def test_the_limits_are_those_of_the_app():
     web = Path(__file__).parent.parent / "web" / "src"
     for file, name, value in (
         ("room-offline.ts", "LOST_SHARE", LOST_SHARE),
-        ("questions.ts", "MIN_COMPARED_DAYS", MIN_COMPARED_DAYS),
+        ("room-offline.ts", "MIN_COMPARED_DAYS", MIN_COMPARED_DAYS),
     ):
         found = re.search(rf"const {name} = ([\d.]+);", (web / file).read_text(encoding="utf-8"))
         assert found and float(found[1]) == value, name

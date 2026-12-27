@@ -293,16 +293,49 @@ export function unreadDays(records: DayRecord[], from: string, to: string): Set<
  * of either (notComparable's rule, on `lost`): out of a comparison, and named. The days nobody was read
  * are no fault of a room: they leave both sides.
  */
-export function longLosses(records: DayRecord[], lost: LostDays, from: string, to: string): Set<string> {
+export function longLosses(records: DayRecord[], lost: LostDays, from: string, to: string, years = 1): Set<string> {
   const out = new Set<string>();
-  for (const [f, t] of [[from, to], [minusYears(from), minusYears(to)]]) {
+  for (const [f, t] of [[from, to], [minusYears(from, years), minusYears(to, years)]]) {
     const nobody = unreadDays(records, f, t);
     const span = Math.round((Date.parse(t) - Date.parse(f)) / 86400000) + 1;
     for (const [room, days] of lost) if ([...days].filter((d) => d >= f && d <= t && !nobody.has(d)).length > LOST_SHARE * span) out.add(room);
   }
   if (!out.size) return out;
-  const seen = new Set(rawRecords(records.filter((r) => (r.day >= from && r.day <= to) || (r.day >= minusYears(from) && r.day <= minusYears(to)))).map((r) => r.room));
+  const seen = new Set(rawRecords(records.filter((r) => (r.day >= from && r.day <= to) || (r.day >= minusYears(from, years) && r.day <= minusYears(to, years)))).map((r) => r.room));
   return new Set([...out].filter((room) => seen.has(room)));
+}
+
+/** #998: fewer days read in both periods than this: no comparison. */
+export const MIN_COMPARED_DAYS = 7;
+
+export interface ReadOnBoth {
+  /** The records compared: without the rooms silent for long nor the days cut. */
+  records: DayRecord[];
+  /** The rooms (raw ids) silent on their own for more than LOST_SHARE of a side: out of both. */
+  silent: Set<string>;
+  /** The days, of either side, out of both: one of the rooms compared has no reading on them. */
+  cut: Set<string>;
+  /** The days of [from, to] left to compare. */
+  days: number;
+}
+
+/**
+ * The one rule of a comparison of [from, to] with the same days `years` earlier when days are lost: a day
+ * without a reading is unknown, never 0. Its twin in the collector: review.not_compared (#1024).
+ */
+export function readOnBoth(records: DayRecord[], lost: LostDays, from: string, to: string, years = 1): ReadOnBoth {
+  const [pf, pt] = [minusYears(from, years), minusYears(to, years)];
+  const silent = longLosses(records, lost, from, to, years);
+  const kept = withoutRooms(records, silent).records;
+  const [goneNow, goneBefore] = [lostDaysIn(kept, lost, from, to), lostDaysIn(kept, lost, pf, pt)];
+  const cut = new Set<string>();
+  let days = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const before = minusYears(d, years);
+    if (goneNow.has(d) || goneBefore.has(before)) cut.add(d).add(before);
+    else days++;
+  }
+  return { records: cut.size ? kept.filter((r) => !cut.has(r.day)) : kept, silent, cut, days };
 }
 
 /** « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or '' (one sentence for every verdict). */
