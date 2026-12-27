@@ -40,7 +40,7 @@ import { html } from '../trusted';
 import { avgPrice, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, roomColor } from '../ui';
 import { yoyGapNote } from './quality';
 import { leftName, offlineEstimate, offlineInfo, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
-import { offlineText, runStart, unreadDays, withLostDays } from '../room-offline';
+import { offlineText, pairedRecords, runStart, unreadDays, withLostDays } from '../room-offline';
 import { type Scope, fmtMoney, homeScope, money, spentIn, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
 import { WOOD_ROOM, woodSpread } from '../wood';
@@ -349,8 +349,10 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
   const goneNow = [...unreadDays(ds!.records, r.from, r.to)];
   const cut = new Set([...gone, ...goneNow, ...goneNow.flatMap((d) => pairOf(d) ?? [])]);
   for (let d = r.from; gone.length && d <= r.to; d = addDays(d, 1)) if (cut.has(pairOf(d) ?? d)) cut.add(d);
+  // the other days a room lost leave both sides too, unless the meter gives their estimate (a run)
+  const paired = pairedRecords(records, r.from, r.to, offlineInfo().lost);
   const comparedOf = (id: string, f: string, t: string) => {
-    const mine = byRoom.get(id)!.filter((x) => !cut.has(x.day));
+    const mine = offlineRun(id, r.from, r.to) || offlineRun(id, pf, pt) ? byRoom.get(id)!.filter((x) => !cut.has(x.day)) : paired.filter((x) => x.room === id);
     return (euros ? (costOf(mine, f, t) ?? 0) : total(mine, f, t)) + (offlineEstimate(id, f, t) ?? 0) * (euros ? price : 1);
   };
   const rows = countedRows(
@@ -359,7 +361,7 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
     r.from,
     r.to,
     (id) => byRoom.get(id)!.reduce((a, x) => (x.day < a ? x.day : a), r.to),
-    cut.size ? comparedOf : undefined,
+    cut.size || paired !== records ? comparedOf : undefined,
   );
   // a room out of reach is said, never dropped; one switched off on purpose is said under the verdict
   const silent = rooms.filter((x) => offlineRun(x.id, r.from, r.to) && !offlineRun(x.id, r.from, r.to)!.stopped && !rows.some((y) => y.id === x.id));

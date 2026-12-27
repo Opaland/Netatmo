@@ -22,7 +22,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   le plus augmenté ? », « Mois le plus cher », le verdict d'une pièce ajoutée puis arrêtée exprès, celui du
   bois seul, le 29 février perdu. L'Accueil et les questions n'ont plus qu'une règle pour écarter une pièce
   muette (`longLosses`) ; un mois trop incomplet est nommé, hors classement ; un verdict demande que la
-  moitié au moins des kWh ait une année précédente (D183).
+  moitié au moins des kWh ait une année précédente (D183). Trois autres trouvés en balayant le reste :
+  la fiche d'une pièce (dix jours de panne lus comme −33 %), « Pourquoi ? » (un jour isolé compté 0) et
+  l'objectif d'une pièce (trois semaines hors ligne : « Objectif atteint »). Un test tire soixante
+  logements à consommation constante, avec des trous au hasard : aucun écran ne doit y voir d'écart.
 - **Jours perdus : l'application et le collecteur écartent la même chose, et un test le tient** (#1027, #1024).
   La règle est écrite deux fois ; un commentaire disait « jumelle ». Quinze mille archives tirées au hasard,
   comparées des deux côtés, ont montré quatre écarts, tous autour d'une pièce **arrêtée exprès** : ajoutée

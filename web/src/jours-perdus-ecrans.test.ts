@@ -24,11 +24,12 @@ vi.mock('./app', () => ({
 import { type DayRecord, addDays, minusYears, total } from './aggregate';
 import { projectYear } from './analysis';
 import { explainMonth } from './explain';
+import { goalProgress } from './goal';
 import { restOfPeriod } from './home';
 import { type QuestionId, answer } from './questions';
 import { withLostDays } from './room-offline';
 import { comparedYears, offlineInfo, stoppedShown } from './views/offline-rooms';
-import { homeScope, yoy } from './views/verdict-scope';
+import { homeScope, roomChange, yoy } from './views/verdict-scope';
 
 type Hole = [string, string];
 const days = (room: string, from: string, to: string, kwh: number | ((d: string) => number), ...holes: Hole[]) => {
@@ -43,6 +44,11 @@ function home(last: string, records: DayRecord[], stopped: { room: string; from:
   const ask = (q: QuestionId, month: string) => answer(q, month, { records, weather: null, lastDay: last, cost: null, roomName: (x) => x, stopped: stoppedShown(), lost: offlineInfo().lost });
   return { records, ask, say: (q: QuestionId, month: string) => ask(q, month).lines.join(' ') };
 }
+const explained = (records: DayRecord[], month: string, last: string) => {
+  const { runs, estimate, lost } = offlineInfo();
+  const rooms = [...new Set(records.map((r) => r.room))].map((id) => ({ id, name: id, category: 'heating' }));
+  return explainMonth({ records, month, last, weather: null, linky: new Map(), temps: new Map(), runs, estimate, lost, rooms })!;
+};
 const from2026 = (now: number, before: number) => (d: string) => (d >= '2026-01-01' ? now : before);
 
 describe('jours perdus : une question, une réponse', () => {
@@ -105,9 +111,33 @@ describe('jours perdus : une question, une réponse', () => {
     const { records } = home('2024-02-29', days('salon', '2023-01-01', '2024-02-29', 10, ['2024-02-29', '2024-02-29']));
     expect(homeScope(records, '2024-02-01', '2024-02-29').v!.pct).toBe(0);
     expect(yoy(records, '2024-02-01', '2024-02-29')).toBe(0);
-    const e = explainMonth({ records, month: '2024-02', last: '2024-02-29', weather: null, linky: new Map(), temps: new Map(), runs: [], estimate: { days: new Map(), baseline: null }, rooms: [{ id: 'salon', name: 'salon', category: 'heating' }] } as unknown as Parameters<typeof explainMonth>[0])!;
+    const e = explained(records, '2024-02', '2024-02-29');
     expect(e.now).toBe(280);
     expect(e.ref).toBe(280);
+  });
+});
+
+describe('fiche d’une pièce et « Pourquoi ? »', () => {
+  it('un jour isolé perdu par une pièce ne compte pas 0 dans l’explication', () => {
+    const { records } = home('2026-01-31', [...days('salon', '2024-01-01', '2026-01-31', 10), ...days('bureau', '2024-01-01', '2026-01-31', 10, ['2026-01-12', '2026-01-12'])]);
+    const e = explained(records, '2026-01', '2026-01-31');
+    expect([e.now, e.ref, e.cuts.map((c) => c.day)]).toEqual([600, 600, ['2026-01-12']]);
+  });
+  it('dix jours de panne générale ne font pas baisser la pièce de 33 %', () => {
+    const { records } = home('2026-01-31', days('salon', '2024-01-01', '2026-01-31', 10, ['2026-01-05', '2026-01-14']));
+    expect(offlineInfo().runs).toEqual([]);
+    expect(roomChange(records, '2026-01-01', '2026-01-31')).toBe(0);
+  });
+});
+
+describe('objectif d’une pièce', () => {
+  it('trois semaines hors ligne, cette année ou l’an dernier : ni objectif atteint, ni reproche', () => {
+    const cold = new Map(days('x', '2025-09-01', '2027-01-31', 0).map((r) => [r.day, [5, 11, 8] as [number, number, number]]));
+    const change = (...hole: Hole[]) => goalProgress(days('salon', '2025-09-01', '2027-01-31', 10, ...hole), 'salon', cold, '2027-01-31', 10)!;
+    expect(change().change).toBeCloseTo(0, 9);
+    expect(change(['2026-11-01', '2026-11-21']).change).toBeCloseTo(0, 9);
+    expect(change(['2025-11-01', '2025-11-21']).change).toBeCloseTo(0, 9);
+    expect(change(['2026-11-01', '2026-11-21']).days).toBe(153 - 21);
   });
 });
 
@@ -157,6 +187,8 @@ describe('un logement constant, des trous au hasard : aucun écran n’invente d
       if (before) near0((total(c.records, from, last) / before - 1) * 100, `rapport ${from} ${last}`);
     }
     const month = last.slice(0, 7);
+    const e = explained(records, month, last);
+    if (e && !e.rooms.some((x) => x.offline)) near0(month.endsWith('02') ? 0 : e.pct, `pourquoi ${month}`);
     const said = ask('room', month);
     if (said.ok && !month.endsWith('02')) expect(said.lines[0]).toMatch(/^Aucune pièce/);
     const n = ask('normal', month);

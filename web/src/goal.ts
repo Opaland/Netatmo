@@ -42,7 +42,7 @@ export interface GoalProgress {
   to: string;
   refFrom: string;
   refTo: string;
-  /** Days counted: with an outdoor temperature this year and a year earlier. */
+  /** Days counted: with an outdoor temperature and a reading this year and a year earlier. */
   days: number;
   now: { kwh: number; dju: number };
   ref: { kwh: number; dju: number };
@@ -54,13 +54,15 @@ export interface GoalProgress {
 
 /**
  * The way to a goal of `room`: its kWh per degree day of the current heating season to `last`,
- * against the same days a year earlier, on the days with an outdoor temperature both years. Null
+ * against the same days a year earlier, on the days with an outdoor temperature and a reading of the
+ * room both years (three weeks out of reach read as « Objectif atteint »). Null
  * without enough cold on either side (MIN_DJU_SPAN) or without heating a year earlier.
  */
 export function goalProgress(records: DayRecord[], room: string, weather: Weather, last: string, goal: number): GoalProgress | null {
   const from = `${seasonOf(last).slice(0, 4)}-09-01`;
   const refFrom = minusYears(from);
   const refTo = minusYears(last);
+  const read = new Set(records.filter((r) => r.room === room).map((r) => r.day));
   const kept = new Set<string>();
   const now = { kwh: 0, dju: 0 };
   const ref = { kwh: 0, dju: 0 };
@@ -70,7 +72,7 @@ export function goalProgress(records: DayRecord[], room: string, weather: Weathe
     if (d.endsWith('-02-29')) continue;
     const a = weather.get(d);
     const b = weather.get(minusYears(d));
-    if (!a || !b) continue;
+    if (!a || !b || !read.has(d) || !read.has(minusYears(d))) continue;
     kept.add(d);
     kept.add(minusYears(d));
     now.dju += dju(a);
