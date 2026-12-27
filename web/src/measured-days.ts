@@ -2,6 +2,7 @@
 // saving: left as it is, a month with 41 days lost at Intuis reads « −38 % », and February against
 // the eleven days kept of the February before, « +92 %, surtout des usages ». Pure functions, no DOM.
 import { type DayRecord, addDays, minusYears, rawRecords } from './aggregate';
+import { WOOD_ROOM } from './wood';
 
 /** Rooms switched off on purpose (raw id -> first day): from then on a day without reading is a real 0. */
 export type StoppedSince = ReadonlyMap<string, string>;
@@ -14,11 +15,36 @@ export function daysRead(records: DayRecord[]): Map<string, Set<string>> {
   return out;
 }
 
-/** Was this room read that day (or known to use nothing: switched off on purpose)? */
+/**
+ * Was this room read that day, or known to use nothing (switched off on purpose)? A day no other
+ * device was read, the silence of a room switched off says nothing either: counted as a real 0, the
+ * room kept its past expected over the days lost for the rest of the home, a saving that grew with
+ * each lost day. An empty date is always known (the stove's wood, no device).
+ */
 export const wasRead = (read: Map<string, Set<string>>, room: string, day: string, stopped: StoppedSince = NONE): boolean => {
+  if (read.get(room)?.has(day)) return true;
   const since = stopped.get(room);
-  return (since !== undefined && day >= since) || !!read.get(room)?.has(day);
+  if (since === undefined || day < since) return false;
+  if (since === '') return true;
+  const others = [...read].filter(([r]) => (stopped.get(r) ?? '9999') > day);
+  return !others.length || others.some(([, days]) => days.has(day));
 };
+
+/** The days of [from, to] no device was read (the stove's wood is no reading). */
+export function lostDays(records: DayRecord[], from: string, to: string): number {
+  const read = new Set<string>();
+  for (const r of records) if (r.room !== WOOD_ROOM && r.day >= from && r.day <= to) read.add(r.day);
+  let lost = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) if (!read.has(d)) lost++;
+  return lost;
+}
+
+/**
+ * Too few days left to conclude: under a week, and under half of the period (the 3rd of the month
+ * with one day lost still says something; one day read out of thirty does not). One rule for the
+ * verdict, « Expliquer un mois » and the questions.
+ */
+export const tooFewDays = (kept: number, total: number): boolean => kept < total && kept < 7 && kept * 2 < total;
 
 /** The records whose room and day pass, a group of the household view keeping its other bedrooms. */
 export function keepDays(records: DayRecord[], keep: (room: string, day: string) => boolean): DayRecord[] {

@@ -325,8 +325,11 @@ export const unmeasuredRooms = (records: DayRecord[], from: string, to: string, 
 export function referenceUnmeasured(records: DayRecord[], from: string, to: string, keep: Set<string> = new Set()): Map<string, string | null> {
   const first = records.reduce((a, r) => (r.room !== WOOD_ROOM && (!a || r.day < a) ? r.day : a), '');
   const out = new Map<string, string | null>();
-  for (const w of referenceWindows(from, to, first))
+  for (const w of referenceWindows(from, to, first)) {
+    // a year nothing was read is no reference (verdict drops it): no room is to blame for it
+    if (!records.some((r) => r.room !== WOOD_ROOM && r.day >= w.f && r.day <= w.t)) continue;
     for (const [room, why] of unmeasuredReasons(records, from, to, w.f, w.t, keep)) if (!out.has(room) || why) out.set(room, why);
+  }
   return out;
 }
 

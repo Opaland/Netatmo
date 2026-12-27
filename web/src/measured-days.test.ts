@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type DayRecord, addDays, total } from './aggregate';
-import { type Weather, verdict } from './analysis';
+import { type Weather, climateChange, verdict } from './analysis';
+import { referenceUnmeasured } from './room-offline';
 import { heatVerdict } from './home';
 import { commonDays, pairedYears } from './measured-days';
 import { lostText } from './periods';
@@ -44,6 +45,30 @@ describe('D172: a lost day is not a saving', () => {
     const off = YEARS.filter((r) => !(r.room === 'b' && r.day >= '2026-01-01'));
     expect(verdict(off, '2026-11-01', '2026-11-30', W, undefined, new Map([['b', '2026-01-01']]))!.pct).toBeCloseTo((13 / 18 - 1) * 100, 6);
     expect(verdict(off, '2026-11-01', '2026-11-30', W)!.pct).toBeCloseTo(0, 6);
+  });
+  it('days lost for the whole home: a room switched off expects nothing of them either', () => {
+    const off = YEARS.filter((r) => !(r.room === 'b' && r.day >= '2026-01-01'));
+    const since = new Map([['b', '2026-01-01']]);
+    for (const last of ['2026-11-01', '2026-11-10', '2026-11-20']) {
+      const holed = off.filter((r) => !within(r.day, '2026-11-02', last));
+      expect(verdict(holed, '2026-11-01', '2026-11-30', W, undefined, since)!.pct).toBeCloseTo((13 / 18 - 1) * 100, 6);
+    }
+  });
+  it('with nearly nothing read, no verdict; early in the month, one day lost does not take it away', () => {
+    const one = YEARS.filter((r) => r.day < '2026-11-01' || r.day === '2026-11-30');
+    expect(verdict(one, '2026-11-01', '2026-11-30', W)).toBeNull();
+    expect(verdict(YEARS.filter((r) => r.day !== '2026-11-02'), '2026-11-01', '2026-11-04', W)!.lost).toBe(1);
+  });
+  it('a reference year nothing was read is no reference: no room is left out for it', () => {
+    const holed = YEARS.filter((r) => !within(r.day, '2024-11-01', '2024-11-30'));
+    expect(referenceUnmeasured(holed, '2026-11-01', '2026-11-30').size).toBe(0);
+    expect(verdict(holed, '2026-11-01', '2026-11-30', W)!.pct).toBeCloseTo(0, 6);
+  });
+  it('« à climat égal »: the cold of the days lost is not counted either', () => {
+    const holed = YEARS.filter((r) => !within(r.day, '2026-11-08', '2026-11-19'));
+    const c = climateChange(holed, W, '2026-11-01', '2026-11-30')!;
+    expect(c.change).toBeCloseTo(0, 6);
+    expect([c.kept, c.total]).toEqual([18, 30]);
   });
   it('a reference read on less than half of its days does not stand for a room; with none left, no verdict', () => {
     const few = YEARS.filter((r) => r.day >= '2026-01-01' || within(r.day, '2025-11-01', '2025-11-14'));
@@ -108,8 +133,30 @@ describe('« Pourquoi ce mois a-t-il coûté plus ? » with days lost a year ear
   });
   it('the price of the kWh is named when it makes the gap', () => {
     const cost = (_f: string, to: string, recs: DayRecord[]) => total(recs, _f, to) * (to < '2026-01-01' ? 0.2 : 0.25);
-    const t = answer('why', '2026-11', input({ cost })).lines;
-    expect(t.join(' ')).toContain('Dont le prix du kWh : +27 € (20 c€ puis 25 c€ en moyenne).');
+    const t = answer('why', '2026-11', input({ cost, priceChange: () => 27 })).lines;
+    expect(t.join(' ')).toContain('Dont le prix du kWh : +27 €');
     expect(t).toContain('L’écart vient surtout du prix du kWh.');
+    // a cheaper kWh on average (more off-peak hours) with no price moved: no price named
+    expect(answer('why', '2026-11', input({ cost, priceChange: () => 0 })).lines.join(' ')).not.toMatch(/prix du kWh/);
+  });
+  it('a radiator switched off on purpose makes the gap: named, not the « usages »', () => {
+    const off = YEARS.filter((r) => !(r.room === 'b' && r.day >= '2026-01-01'));
+    const t = answer('why', '2026-11', input({ records: off, stopped: new Set(['b']), stoppedSince: new Map([['b', '2026-01-01']]) })).lines.join(' ');
+    expect(t).toContain('L’écart vient surtout d’un radiateur arrêté volontairement : b (−150 kWh).');
+    expect(t).toContain('a évolué de 0 %, hors b.');
+  });
+  it('one day read out of thirty: neither « normal » nor « room » concludes', () => {
+    const one = YEARS.filter((r) => r.day < '2026-11-01' || r.day === '2026-11-30');
+    for (const q of ['why', 'normal', 'room'] as const) {
+      const a = answer(q, '2026-11', input({ records: one, lastDay: '2026-11-30' }));
+      expect([q, a.ok]).toEqual([q, false]);
+      expect(a.lines[0]).toMatch(/trop peu de jours relevés/);
+    }
+  });
+  it('« normal » says the days of a room without reading, and that the wood is not there', () => {
+    const holed = YEARS.filter((r) => !(r.room === 'b' && within(r.day, '2026-11-01', '2026-11-04')));
+    const t = answer('normal', '2026-11', input({ records: holed, wood: true })).lines.join(' ');
+    expect(t).toContain('b : 4 jours sans relevé, ni comptés ni attendus.');
+    expect(t).toContain('Électricité seule : le bois du poêle');
   });
 });

@@ -9,7 +9,8 @@ import { type MoneyVerdict, heatVerdict } from '../home';
 import { costAvailable, costOf, fmtEur, fmtKwh } from '../ui';
 import { woodIn } from '../wood';
 import { daysBetween, lostText } from '../periods';
-import { pairedYears } from '../measured-days';
+import { plural } from '../glossary';
+import { lostDays, pairedYears, tooFewDays } from '../measured-days';
 import { comparableRecords, referenceLeftOut, stoppedSince } from './offline-rooms';
 import { stoveRooms } from './wood-state';
 
@@ -78,6 +79,8 @@ export interface Scope {
   unmeasured: { names: string[]; phrase: string };
   /** D172: « sur 12 jours relevés (18 perdus) » when days of the period have no reading at all, or ''. */
   lost: string;
+  /** D172: « 1 jour relevé sur 26 » when too little was read to compare (then no verdict), or ''. */
+  few: string;
 }
 
 /**
@@ -94,6 +97,9 @@ export function homeScope(all: DayRecord[], from: string, to: string, wood: Map<
   const elec = money(cmp.records, from, to);
   const h = heatVerdict(cmp.records, from, to, ds!.weather, elec.unit === '€' ? elec.value : null, wood, stoppedSince());
   const w = h.wood;
+  const days = daysBetween(from, to);
+  const read = days - lostDays(cmp.records, from, to);
+  const few = !h.v && tooFewDays(read, days) ? `${plural(read, 'jour relevé', 'jours relevés')} sur ${days}` : '';
   const spent = w ? { value: elec.value + (elec.unit === '€' ? w.eur : w.kwh), unit: elec.unit, kwh: elec.kwh + w.kwh } : elec;
-  return { records: h.records, left: cmp.left, spent, elec, wood: !!w, v: h.v, m: h.m, unmeasured: { names: both.names, phrase: both.phrase }, lost: lostText(h.v?.lost ?? 0, daysBetween(from, to)) };
+  return { records: h.records, left: cmp.left, spent, elec, wood: !!w, v: h.v, m: h.m, unmeasured: { names: both.names, phrase: both.phrase }, lost: lostText(h.v?.lost ?? 0, days), few };
 }

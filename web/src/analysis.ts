@@ -1,7 +1,8 @@
 // Pure analysis helpers: cost, degree days, energy signature, projection, verdict, profiles.
 
-import { type DayRecord, MIN_DJU_SPAN, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, kwhPerDju, minusYears, monthlyByYear, onWeather, pctChange, rawRecords, seasonOf } from './aggregate';
-import { type StoppedSince, daysRead, wasRead } from './measured-days';
+import { type DayRecord, MIN_DJU_SPAN, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, kwhPerDju, minusYears, monthlyByYear, onWeather, pctChange, perDjuChange, rawRecords, seasonOf } from './aggregate';
+import { type StoppedSince, commonDays, daysRead, lostDays, tooFewDays, wasRead } from './measured-days';
+import { daysBetween } from './periods';
 
 // ------------------------------------------------------------------ cost
 export interface Prices {
@@ -245,6 +246,7 @@ export interface Verdict {
   expected: number;
   climate: boolean; // expected corrected by degree days
   lost: number; // days of the period without any reading, left out of both figures (D172)
+  gaps: Map<string, number>; // raw room -> its own days without reading, on top of those: neither counted nor expected
 }
 
 /**
@@ -283,6 +285,10 @@ export function verdict(
   const refs: { f: string; t: string; dju: number }[] = [];
   for (const { f, t } of referenceWindows(from, to, firstDay)) if (sum(f, t) > 0) refs.push({ f, t, dju: weather ? djuBetween(weather, f, t).dju : 0 });
   if (!refs.length || actual <= 0) return null;
+  // D172: the days no device was read, said beside the figures; with almost nothing read, no verdict
+  const lost = lostDays(records, from, to);
+  const total = daysBetween(from, to);
+  if (tooFewDays(total - lost, total)) return null;
   const climate = !!weather && djuBetween(weather, from, to).dju > 0 && refs.some((r) => r.dju > 5);
   const used = climate ? refs.filter((r) => r.dju > 5) : refs;
   // D172: room by room, on the days it was read: a day lost this year is not expected either, a day
@@ -300,15 +306,17 @@ export function verdict(
       all += c;
       if (wasRead(read, room, d, stopped)) (seen++, (cold += c));
     }
-    return { share: seen / days, cold, all };
+    return { share: seen / days, missing: days - seen, cold, all };
   };
   let expected = 0;
   let compared = false;
+  const gaps = new Map<string, number>();
   for (const rs of byRoom.values()) {
     const room = rs[0].room;
     const within = (f: string, t: string) => rs.filter((r) => r.day >= f && r.day <= t);
     const kwh = (x: DayRecord[]) => x.reduce((s, r) => s + r.kwh, 0);
     const now = span(room, from, to);
+    if (now.share > 0 && now.missing > lost && stopped.get(room) !== '') gaps.set(room, now.missing - lost);
     const heated = climate && rs[0].cat === 'heating';
     const rates: number[] = [];
     for (const r of used) {
@@ -332,11 +340,24 @@ export function verdict(
   // #677: the one rule of a change in % (pctChange); null when nothing was expected
   const p = pctChange(actual, expected);
   if (p === null) return null;
-  // D172: the days no device was read (the stove's wood is no reading), said beside the figures
-  let lost = 0;
-  const rooms = [...read.keys()].filter((r) => stopped.get(r) !== '');
-  for (let d = from; d <= to; d = addDays(d, 1)) if (!rooms.some((r) => read.get(r)!.has(d))) lost++;
-  return { level: p > 10 ? 'high' : p < -10 ? 'low' : 'normal', pct: p, actual, expected, climate, lost };
+  return { level: p > 10 ? 'high' : p < -10 ? 'low' : 'normal', pct: p, actual, expected, climate, lost, gaps };
+}
+
+/**
+ * « À climat égal »: the change of the heating per degree day against the same days a year earlier,
+ * on the days every radiator was read on both sides (D172). The cold of a lost day left under the
+ * heating of the others read « −32 % » where the days read say « −18 % ». One rule for the annual
+ * report and its anonymised version. Null without enough cold, or with too few days left.
+ */
+export function climateChange(records: DayRecord[], weather: Weather, from: string, to: string, stopped: StoppedSince = new Map()): { change: number; kept: number; total: number } | null {
+  const both = commonDays(records.filter((r) => r.cat === 'heating'), from, to, stopped);
+  if (tooFewDays(both.kept, both.total)) return null;
+  const cold: Weather = new Map([...weather].filter(([d]) => !both.skip.has(d)));
+  const side = (f: string, t: string) => ({ kwh: onWeather(both.records, cold).reduce((s, r) => s + (r.day >= f && r.day <= t ? r.kwh : 0), 0), dju: djuBetween(cold, f, t).dju });
+  const now = side(from, to);
+  const before = side(minusYears(from), minusYears(to));
+  const change = perDjuChange(now.kwh, now.dju, before.kwh, before.dju);
+  return change === null ? null : { change, kept: both.kept, total: both.total };
 }
 
 // ------------------------------------------------------------------ hourly profiles

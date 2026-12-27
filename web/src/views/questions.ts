@@ -4,7 +4,8 @@ import { datasetDoc, ds, onLock, rawDataset } from '../app';
 import { type Dataset, loadRoom30, loadRoomState } from '../data';
 import { BEDROOMS_ID } from '../household';
 import { QUESTIONS, type QuestionId, answer, answerableMonths, defaultMonth, monthLabel } from '../questions';
-import { activeRooms, costAvailable, costOf, esc, lastDay } from '../ui';
+import { activeRooms, costAvailable, costOf, esc, lastDay, priceChange } from '../ui';
+import { verdictWood } from './wood-state';
 import { html } from '../trusted';
 import { loadingText } from '../components';
 import { stoppedShown, stoppedSince } from './offline-rooms';
@@ -56,6 +57,8 @@ export function mountQuestions(el: HTMLElement | null) {
         weather: ds.weather,
         lastDay: last,
         cost: costAvailable() ? (from, to, of) => costOf(of, from, to) : null,
+        priceChange: (from, to, of) => priceChange(of, from, to),
+        wood: !!verdictWood('all', null),
         roomName,
         temps: (rawDataset() ?? ds).temps, // #241: raw rooms, never a household-view mean
         roomState,

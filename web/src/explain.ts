@@ -15,6 +15,7 @@ import { type Weather, dju } from './analysis';
 import { ADEME_PER_DEGREE } from './checks';
 import { MONTHS_LONG, monthLong, signedPct } from './glossary';
 import type { CutKind } from './incidents';
+import { tooFewDays } from './measured-days';
 import { WOOD_ROOM, woodIn } from './wood';
 import { type OfflineEstimate, type OfflineRun, type StoppedRoom, offlineDaysIn, offlineText, unmeasuredPhrase, unmeasuredReasons } from './room-offline';
 
@@ -100,9 +101,6 @@ export interface ExplainInput {
   stopped?: Set<string>;
 }
 
-/** D172: with days lost, under a week read on both sides a month is not explained. */
-export const MIN_KEPT = 7;
-
 const monthEnd = (ym: string) => addDays(`${nextMonth(ym)}-01`, -1);
 function nextMonth(ym: string): string {
   const y = Number(ym.slice(0, 4));
@@ -173,7 +171,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
     if (kind) cuts.push({ day: d, ref, kind, on: i.cuts?.has(d) ? 'now' : 'ref' });
     else if (!read.has(d) || !read.has(ref)) cuts.push({ day: d, ref, kind: 'lost', on: read.has(d) ? 'ref' : 'now' });
   }
-  if (cuts.some((c) => c.kind === 'lost') && dayCount(from, to) - cuts.length < MIN_KEPT) return null;
+  if (cuts.some((c) => c.kind === 'lost') && tooFewDays(dayCount(from, to) - cuts.length, dayCount(from, to))) return null;
   const skip = skippedDays({ cuts });
   const sum = (room: string, f: string, t: string) => i.records.reduce((s, r) => s + (r.room === room && r.day >= f && r.day <= t && !skip.has(r.day) ? r.kwh : 0), 0);
   const estimatedIn = (est: OfflineEstimate, room: string, f: string, t: string): number | null => {
@@ -318,13 +316,6 @@ function modeLabel(rooms: RoomPart[]): string {
   const parts = [stove.length ? `poêle : ${and(stove)}` : '', gone.length ? `radiateurs retirés : ${and(gone)}` : '', other.length ? `${and(other)} arrêté${other.length > 1 ? 's' : ''}` : ''].filter(Boolean);
   return `${STEP_LABEL.mode} (${parts.join(', ')})`;
 }
-
-/**
- * What the price of the kWh alone added to a bill, in euros: this period's kWh × the change of the
- * average price paid. The rest of the change (ref price × change of kWh) is the consumption's.
- */
-export const priceEffect = (cost: number, kwh: number, costBefore: number, kwhBefore: number): number =>
-  kwh > 0 && kwhBefore > 0 ? cost - (costBefore / kwhBefore) * kwh : 0;
 
 const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 /** « 112 kWh » (absolute value, rounded). */
