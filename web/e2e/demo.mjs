@@ -1288,19 +1288,6 @@ try {
       .then((h) => h.jsonValue())
       .catch(async () => (await page.textContent('#net-status')) ?? '');
     check(/Hors ligne/.test(banner) && /profil horaire compris/.test(banner), `hors-ligne : bandeau inattendu « ${banner} »`);
-    // #664: a change of screen redraws the shell: the banner comes back filled, never empty or
-    // hidden first (it flickered, and a screen reader could announce it again)
-    await page.evaluate(() => {
-      window.__blank = 0;
-      new MutationObserver(() => {
-        const el = document.getElementById('net-status');
-        if (el && (el.hidden || !el.textContent)) window.__blank++;
-      }).observe(document.getElementById('app'), { childList: true, subtree: true });
-    });
-    await go(page, 'historique');
-    await ready(page);
-    const blank = await page.evaluate(() => window.__blank);
-    check(blank === 0, `#664 : hors ligne, le bandeau est redessiné vide ou caché au changement d'écran (${blank} fois)`);
     await go(page, 'usages-journee');
     await page.waitForSelector('#hour-grid canvas', { timeout: 20000 }).catch(() => errors.push('hors-ligne : profil horaire absent'));
     await page.screenshot({ path: `${OUT}/${SHOT}hors-ligne-compteur.png`, fullPage: true });

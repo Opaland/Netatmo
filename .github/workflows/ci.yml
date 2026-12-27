@@ -8,13 +8,6 @@ on:
 permissions:
   contents: read
 
-# A push to a pull request replaces the run of its previous commit: only the last one decides, and
-# the runners are not held by runs nobody will read (five jobs of up to 25 minutes each). A push to
-# main keeps its own run: each commit of main has its result.
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
-
 jobs:
   collector:
     runs-on: ubuntu-latest

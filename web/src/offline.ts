@@ -61,27 +61,18 @@ export function unavailable(what: string): string {
   return navigator.onLine ? `${what} indisponibles.` : `${what} : disponible au prochain accès réseau.`;
 }
 
-/** #664: what the banner said last (empty: online), so that a redraw of the shell brings it back as it was. */
-let said = '';
-
-/** The offline banner as the shell draws it: filled with what it said last, hidden when online. */
-export const netStatusHtml = () => `<p class="offline" id="net-status" role="status"${said ? '' : ' hidden'}>${said}</p>`;
-
 /** Fill the offline banner (hidden when online): what can be read without network. */
 export async function updateNetStatus(ds: Dataset | null) {
-  if (!ds) return;
-  if (navigator.onLine) said = '';
-  else {
-    const files = hourlyFiles(ds);
-    const hourly = files.length > 0 && (await Promise.all(files.map(cached))).every(Boolean);
-    said = `<strong>Hors ligne.</strong> Disponible sur cet appareil : toutes les vues, données au ${ds.meta.last_day ? dayLabel(ds.meta.last_day) : '—'}${
-      files.length ? (hourly ? ', profil horaire compris.' : ' ; profil horaire disponible au prochain accès réseau.') : '.'
-    }`;
-  }
-  // read after the wait: the shell may have been redrawn meanwhile; written only when it changes
-  // (a live region rewritten with the same words may be announced again)
   const el = document.getElementById('net-status');
-  if (!el) return;
-  if (el.innerHTML !== said) el.innerHTML = html(said);
-  el.hidden = !said;
+  if (!el || !ds) return;
+  if (navigator.onLine) {
+    el.hidden = true;
+    return;
+  }
+  const files = hourlyFiles(ds);
+  const hourly = files.length > 0 && (await Promise.all(files.map(cached))).every(Boolean);
+  el.innerHTML = html`<strong>Hors ligne.</strong> Disponible sur cet appareil : toutes les vues, données au ${ds.meta.last_day ? dayLabel(ds.meta.last_day) : '—'}${
+    files.length ? (hourly ? ', profil horaire compris.' : ' ; profil horaire disponible au prochain accès réseau.') : '.'
+  }`;
+  el.hidden = false;
 }
