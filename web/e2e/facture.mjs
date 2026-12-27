@@ -131,7 +131,22 @@ try {
   const said = await text(page, '#plan-result');
   const expected = tileTotal - 150 * 11;
   check(/à payer en mars/.test(said) && Math.abs(euros(said) - expected) <= 1, `150 € par mois : attendu ≈ ${expected} € à payer en mars, lu « ${said} »`);
-  check(/La mensualité qui tomberait juste\s: \d+\s€/.test(said) && Math.abs(euros(/juste\s: (\d[\d ]* €)/.exec(said)[1]) - Math.ceil(tileTotal / 11)) <= 1, `mensualité juste attendue ≈ ${Math.ceil(tileTotal / 11)} € (« ${said} »)`);
+  const next = euros(/facture égale\s: (\d[\d ]* €) par mois/.exec(said)?.[1] ?? '');
+  check(next !== null && Math.abs(next - Math.ceil(tileTotal / 11)) <= 1, `période suivante : ≈ ${Math.ceil(tileTotal / 11)} € par mois attendus (« ${said} »)`);
+  // what settles THIS period: the payments left carry the whole gap (none left in the last month)
+  const settle = /Pour solder d’ici là\s: (\d[\d ]* €) par mois sur (?:les (\d+) mensualités qui restent|la mensualité qui reste)/.exec(said);
+  const month = Number(await page.evaluate(() => new Date().getMonth()));
+  if (settle) {
+    const left = Number(settle[2] ?? 1);
+    check(Math.abs((euros(settle[1]) - 150) * left - expected) <= left + 1, `solde : ${settle[1]} sur ${left} mensualités ne couvre pas ${expected} € (« ${said} »)`);
+  } else check(month === 1 || month === 2, `aucune mensualité pour solder la période en cours (« ${said} »)`);
+  // the payment changed on the way: what is already paid is typed, and counted as such
+  await type(page, '#plan-paid', '1000');
+  const kept = await text(page, '#plan-card');
+  if (settle) check(new RegExp(`qui suivent couvrent ${1000 + 150 * Number(settle[2] ?? 1)}\\s€`).test(kept.replace(/(\d)\s(\d{3})/g, '$1$2')), `déjà versé : 1 000 € et les mensualités qui restent attendus (« ${kept} »)`);
+  check(/Ce qui est déjà versé et les mensualités de 150\s€ qui suivent couvrent/.test(kept), `déjà versé : non compté (« ${kept} »)`);
+  await type(page, '#plan-paid', '');
+  check((await text(page, '#plan-result')) === said, 'déjà versé effacé : le résultat ne revient pas');
   await goto(page, 'accueil');
   check(euros(await text(page, '#home-bill a')) === euros(said), `Accueil : « ${await text(page, '#home-bill a')} » après la saisie, Objectifs disait « ${said} »`);
   await goto(page, 'outils-facture');
@@ -139,6 +154,9 @@ try {
   // a payment above the bill: a refund
   await goto(page, 'parametres-objectifs');
   await type(page, '#plan-monthly', '250');
+  // the months gone stay at 150 €: said in the field, and emptied for a plan that never changed
+  check((await page.locator('#plan-paid').inputValue()) !== '', 'mensualité changée en route : rien de retenu dans « Déjà versé »');
+  await type(page, '#plan-paid', '');
   check(/≈\s\d[\d ]* € remboursés en mars/.test(await text(page, '#plan-result')), `250 € par mois : un remboursement attendu (« ${await text(page, '#plan-result')} »)`);
   // another month: another period
   await page.locator('#plan-month').selectOption('7');

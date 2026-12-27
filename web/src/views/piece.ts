@@ -541,7 +541,7 @@ function tilesRow(
     tile({
       label: `${eur === null ? 'Consommation' : 'Coût'}${run ? ', jours mesurés' : ''}`,
       value: eur === null ? fmtKwh(kwh) : fmtEur(eur),
-      sub: `${eur === null ? '' : `${esc(fmtKwh(kwh))} · `}${comparison(delta, vsLabel(from, to), { none: run ? `${offlineText(run)} : ${run.stopped ? 'changement de mode de chauffage' : 'non comparé'}` : NO_REFERENCE })}`,
+      sub: `${eur === null ? '' : `${esc(fmtKwh(kwh))} · `}${comparison(delta, `${eur !== null && eurBefore ? 'en euros ' : ''}${vsLabel(from, to)}`, { none: run ? `${offlineText(run)} : ${run.stopped ? 'changement de mode de chauffage' : 'non comparé'}` : NO_REFERENCE })}`,
       id: 'piece-cost',
     }),
   ];

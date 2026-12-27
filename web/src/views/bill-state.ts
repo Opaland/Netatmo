@@ -109,6 +109,8 @@ export interface BillNow {
   month: BillSoFar | null;
   /** #1019: that month at its end, at the pace of the period when known (null: not told). */
   monthEnd: BillProjection | null;
+  /** The bill of the twelve months before, whole (null: not read, or not priced). */
+  before: number | null;
 }
 
 /** The bill of the home on the last day of the data. */
@@ -122,7 +124,8 @@ export function billNow(): BillNow {
   const month = billSoFar(`${last.slice(0, 8)}01`, last, d);
   // #1025: the month follows its own readings: the year not told (a hole in January) does not hide it
   const monthEnd = projectBill(calendarMonth(last), last, d, typeof projection === 'string' ? undefined : projection.ratio);
-  return { plan, period, projection, soFar, month: typeof month === 'string' ? null : month, monthEnd: typeof monthEnd === 'string' ? null : monthEnd };
+  const past = plan ? billSoFar(minusYears(period.from), minusYears(period.end), d) : null;
+  return { plan, period, before: past && typeof past !== 'string' && past.missingDays <= past.days / 10 ? past.total : null, projection, soFar, month: typeof month === 'string' ? null : month, monthEnd: typeof monthEnd === 'string' ? null : monthEnd };
 }
 
 /** The bill of the calendar year, the one a budget on the whole bill is set against. */

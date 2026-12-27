@@ -7,6 +7,7 @@ import {
   hcVerdict,
   hourByMonth,
   peakExtraCost,
+  closeToAdeme,
   referenceSeason,
   roomShares,
   simulateSetpoint,
@@ -167,5 +168,14 @@ describe('S-1.10 data quality', () => {
       '2024-03-20',
     ]);
     expect(uncertainDays(records.filter((r) => r.room === 'r2'), estimated, '2024-03-01', '2024-04-02').size).toBe(0);
+  });
+});
+
+describe('écart entre la simulation et la règle ADEME', () => {
+  it('se juge par degré demandé', () => {
+    expect(closeToAdeme(3.9, -1)).toBe(true);
+    expect(closeToAdeme(-6, -1)).toBe(false);
+    expect(closeToAdeme(-6, -2)).toBe(true);
+    expect(closeToAdeme(3, 0.5)).toBe(true);
   });
 });

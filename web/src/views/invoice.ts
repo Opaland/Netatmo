@@ -3,7 +3,7 @@
 // this device, encrypted with the data key (local-store.ts), and are never sent anywhere.
 import { type DayRecord, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded } from '../app';
-import { type Invoice, type Reconciliation, invoiceKey, reconcile, validInvoice } from '../invoice';
+import { type Invoice, type Reconciliation, invoiceKey, looksLikeBalance, reconcile, validInvoice } from '../invoice';
 import { loadNote, saveNote } from '../local-store';
 import { costAvailable, costOf, esc, fmtKwh, firstDay, lastDay, longDate, nf0 } from '../ui';
 import { meterPricing } from './bill-state';
@@ -76,6 +76,10 @@ function result(inv: Invoice): string {
   if (r.verdict === 'no-price' || r.appTotal === null || r.gap === null) {
     return alertHtml('info', `Facture ${period} : aucun prix connu pour cette période (contrat ou tarifs à renseigner dans le menu, ou période hors des données).`);
   }
+  // the balance typed in place of the whole bill (150 € for twelve months): asked, never explained
+  if (looksLikeBalance(inv, r)) {
+    return alertHtml('warn', `Facture ${period} : ${eur2(inv.amount)} saisis, ${eur2(r.appTotal)} calculés par l’appli. Est-ce le solde à payer, une fois les mensualités déduites ? Recopiez plutôt le total TTC de la période, avant cette déduction.`);
+  }
   const share = (v: number | null) => (v === null || inv.amount <= 0 ? '' : ` (${nf0.format((v / inv.amount) * 100)} % de la facture)`);
   const sourceKwh = r.scope === 'heating' ? 'radiateurs et chauffe-eau (pas de compteur Linky)' : 'compteur Linky';
   return `<div class="invoice-result">
@@ -122,12 +126,12 @@ function card(): string {
     ${
       !costAvailable()
         ? `<p class="hint">Renseignez votre contrat ou vos prix (${GEAR}Paramètres → Contrat et prix) pour comparer une facture.</p>`
-        : `<p class="hint muted">Recopiez la période de consommation et le montant TTC d'une facture d'électricité : l'appli calcule ce qu'elle aurait facturé avec ${ds!.linky.size ? 'le compteur Linky' : 'les radiateurs et le chauffe-eau'} et le tarif de votre contrat, puis explique l'écart.</p>
+        : `<p class="hint muted">Recopiez la période de consommation et le total TTC, avant déduction des mensualités, d'une facture d'électricité : l'appli calcule ce qu'elle aurait facturé avec ${ds!.linky.size ? 'le compteur Linky' : 'les radiateurs et le chauffe-eau'} et le tarif de votre contrat, puis explique l'écart.</p>
     ${current ? result(current) : ''}
     <div class="absence-add invoice-form">
       <label class="money-field">Du <input type="date" id="inv-from" min="${min}" max="${max}" required></label>
       <label class="money-field">Au <input type="date" id="inv-to" min="${min}" max="${max}" required></label>
-      <label class="money-field">Montant TTC (€) <input type="number" id="inv-amount" min="0" step="0.01" inputmode="decimal" required></label>
+      <label class="money-field">Total TTC de la période (€) <small>avant déduction des mensualités</small> <input type="number" id="inv-amount" min="0" step="0.01" inputmode="decimal" required></label>
       <label class="money-field">kWh facturés <small>(facultatif)</small> <input type="number" id="inv-kwh" min="0" step="1" inputmode="numeric"></label>
     </div>
     ${switchField("Le montant comprend l'abonnement", true, { id: 'inv-sub' })}

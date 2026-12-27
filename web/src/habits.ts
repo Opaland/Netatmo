@@ -234,25 +234,19 @@ export interface AbsenceEdits {
 }
 export const NO_EDITS: AbsenceEdits = { dismissed: [], added: [], earlier: [] };
 
-/**
- * Standing consumption of the water heater: 10th percentile of its daily kWh outside
- * absences. What it uses beyond that during an absence was heated for nobody.
- */
-export function waterTalon(water: Map<string, number>, exclude: (day: string) => boolean, from: string, to: string): number | null {
-  const v = [...water.entries()]
-    .filter(([d, k]) => d >= from && d <= to && k > 0 && !exclude(d))
-    .map(([, k]) => k)
-    .sort((a, b) => a - b);
-  if (v.length < 20) return null;
-  return v[Math.floor(v.length * 0.1)];
-}
+/** Under this a day (kWh), the water heater was cut for the absence: it only shows its electronics. */
+export const WATER_CUT = 0.3;
 
 export interface AbsenceSummary {
   days: number;
   heat: number;
   heatExpected: number | null; // usual heating at that weather, from the signature
   water: number;
-  waterExcess: number | null; // kWh above the standing consumption
+  /**
+   * The water heater was cut: judged on the days read between the departure and the return (that
+   * day it warms its tank up again), or on all of them when there is none. Null: no reading.
+   */
+  waterCut: boolean | null;
 }
 
 export function summarizeAbsence(
@@ -260,22 +254,26 @@ export function summarizeAbsence(
   heat: Map<string, number>,
   water: Map<string, number>,
   expect: ((day: string) => number | null) | null,
-  talon: number | null,
 ): AbsenceSummary {
   let h = 0;
   let w = 0;
   let e = 0;
   let eDays = 0;
-  let excess = 0;
   let n = 0;
+  const read: number[] = [];
+  const inside: number[] = [];
   for (let d = p.from; d <= p.to; d = addDays(d, 1)) {
     n++;
     h += heat.get(d) ?? 0;
-    const wd = water.get(d) ?? 0;
-    w += wd;
-    if (talon !== null) excess += Math.max(0, wd - talon);
+    const k = water.get(d);
+    if (k !== undefined) {
+      w += k;
+      read.push(k);
+      if (d > p.from && d < p.to) inside.push(k);
+    }
     const x = expect?.(d) ?? null;
     if (x !== null) (e += x), eDays++;
   }
-  return { days: n, heat: h, heatExpected: eDays ? e : null, water: w, waterExcess: talon === null ? null : excess };
+  const judged = inside.length ? inside : read;
+  return { days: n, heat: h, heatExpected: eDays ? e : null, water: w, waterCut: judged.length ? judged.reduce((a, b) => a + b, 0) < WATER_CUT * judged.length : null };
 }
