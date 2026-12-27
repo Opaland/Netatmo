@@ -189,7 +189,7 @@ export function comparedYears(all: DayRecord[], from: string, to: string, years 
   const silent = withoutRooms(both.records, r.silent, ds!.roomMap);
   const gone = [...[...silent.whole].map(nameOf), ...[...silent.partial].map((id) => nameOf(id) + PARTLY)];
   const n = [...r.cut].filter((d) => d >= from && d <= to).length;
-  const enough = r.days >= MIN_COMPARED_DAYS;
+  const enough = !r.cut.size || r.days >= MIN_COMPARED_DAYS; // the first days of January are few, not missing
   const w = ds!.weather;
   return {
     records: enough ? r.records : [],

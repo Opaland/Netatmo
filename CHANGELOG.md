@@ -223,6 +223,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Des chiffres qui disent leur base** : le rapport donne la pente du chauffage en électricité seule et avec le
   bois (#1021) ; la facture dit pourquoi le comparateur d'offres arrive à quelques euros près (#1020) ; l'export
   CSV annonce la sélection qu'il suit, et permet de tout afficher (#1017).
+- **Comparateur d'offres et voiture électrique au-delà de 15 kVA** (#946) : l'écran dit que l'offre Base n'existe
+  pas à cette puissance, au lieu de rester vide ou d'invoquer des jours manquants ; la voiture électrique rappelle la
+  puissance simulée dans « Quelle offre ? », qui la concerne aussi.
 - **Vue simple** : l'évolution d'une pièce est celle des euros écrits au-dessus, comme sur sa page (#1012), et une
   pièce hors ligne n'est plus comparée (« 67 % de moins » pour un radiateur muet). La température demandée est
   écrite (#1018).

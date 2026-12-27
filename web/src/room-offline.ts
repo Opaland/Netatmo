@@ -251,7 +251,8 @@ export function lostRoomDays(records: DayRecord[], last: string, stopped: Pick<S
  * The records of [from, to] and of the same days a year earlier that have their pair: a room's day lost
  * on one side is taken out of the other, so that both sides count the same days.
  */
-export function pairedRecords(records: DayRecord[], from: string, to: string, lost: LostDays): DayRecord[] {
+export function pairedRecords(records: DayRecord[], from: string, to: string, known: LostDays): DayRecord[] {
+  const lost = lostFromStart(records, known, minusYears(from), minusYears(to));
   const drop = new Map<string, Set<string>>();
   for (const [room, days] of lost) {
     const out = new Set<string>();
@@ -323,19 +324,42 @@ export interface ReadOnBoth {
  * The one rule of a comparison of [from, to] with the same days `years` earlier when days are lost: a day
  * without a reading is unknown, never 0. Its twin in the collector: review.not_compared (#1024).
  */
-export function readOnBoth(records: DayRecord[], lost: LostDays, from: string, to: string, years = 1): ReadOnBoth {
+export function readOnBoth(records: DayRecord[], known: LostDays, from: string, to: string, years = 1): ReadOnBoth {
   const [pf, pt] = [minusYears(from, years), minusYears(to, years)];
+  const lost = lostFromStart(records, known, pf, pt);
   const silent = longLosses(records, lost, from, to, years);
   const kept = withoutRooms(records, silent).records;
   const [goneNow, goneBefore] = [lostDaysIn(kept, lost, from, to), lostDaysIn(kept, lost, pf, pt)];
-  const cut = new Set<string>();
+  const cut = new Set<string>(goneBefore); // a February 29th lost a year earlier has no pair: it goes alone
   let days = 0;
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const before = minusYears(d, years);
-    if (goneNow.has(d) || goneBefore.has(before)) cut.add(d).add(before);
-    else days++;
+    const pair = before.slice(5) === d.slice(5) ? before : null; // February 29th: no pair either
+    if (goneNow.has(d) || (pair && goneBefore.has(pair))) {
+      cut.add(d);
+      if (pair) cut.add(pair);
+    } else days++;
   }
   return { records: cut.size ? kept.filter((r) => !cut.has(r.day)) : kept, silent, cut, days };
+}
+
+/**
+ * The days lost, with those of [from, to] before the first reading of each room read in it: an archive
+ * started on 20 November has no first half of November, it did not use 0 kWh (lostRoomDays starts at
+ * the first reading, for the screens that say which days are missing).
+ */
+function lostFromStart(records: DayRecord[], lost: LostDays, from: string, to: string): LostDays {
+  const first = new Map<string, string>();
+  for (const r of rawRecords(records)) if (r.room !== WOOD_ROOM && !(first.get(r.room)! <= r.day)) first.set(r.room, r.day);
+  let out: Map<string, Set<string>> | null = null;
+  for (const [room, start] of first) {
+    if (start <= from || start > to) continue;
+    out ??= new Map(lost);
+    const days = new Set(lost.get(room));
+    for (let d = from; d < start; d = addDays(d, 1)) days.add(d);
+    out.set(room, days);
+  }
+  return out ?? lost;
 }
 
 /** « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or '' (one sentence for every verdict). */

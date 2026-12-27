@@ -120,6 +120,8 @@ def not_compared(store: Store, first: str, last: str) -> tuple[set[str], frozens
     now = days_between(first, last)
     sides = (now, days_between(pfirst, plast))
     seen = {r: ds for r, ds in daily.items() if r not in left and any(d in ds for side in sides for d in side)}
+    if not seen:  # no room to compare: no day is « missing » (the first year of an archive)
+        return left, frozenset()
     gone: set[str] = set()
     lost: dict[str, set[str]] = {}
     for side in sides:
@@ -133,8 +135,9 @@ def not_compared(store: Store, first: str, last: str) -> tuple[set[str], frozens
     for r, days in lost.items():
         if r not in left:
             gone |= days
-    pairs = [(d, _minus_year(d)) for d in now]
-    return left, frozenset(x for pair in pairs if gone & set(pair) for x in pair)
+    # February 29th has no pair: lost, it goes alone, and it never takes the 28th
+    pairs = [(d, p) if (p := _minus_year(d))[5:] == d[5:] else (d,) for d in now]
+    return left, frozenset({x for pair in pairs if gone & set(pair) for x in pair} | (gone & set(sides[1])))
 
 
 def days_between(first: str, last: str) -> list[str]:

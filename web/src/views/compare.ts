@@ -32,6 +32,7 @@ import { comparedYears } from './offline-rooms';
 import { incompleteParts } from '../room-offline';
 import {
   avgPrice,
+  contracts,
   costAvailable,
   costOf,
   esc,
@@ -53,6 +54,8 @@ import { html } from '../trusted';
 import { alertHtml, legend, tile } from '../components';
 import { countedHtml } from './counted';
 import { comparison } from './offer-comparison';
+import { noOffersText } from '../ev';
+import { periodAt } from '../offers';
 import { lazyCard } from '../lazy';
 import { tenant, tenantNote } from '../tenant';
 import { verdictWood, woodOver } from './wood-state';
@@ -327,7 +330,7 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
       if (both?.days) parts.push(both.days); // #1027: the days without a reading are out of both years
       if (both?.phrase) parts.unshift(both.phrase);
       const caveat = parts.length > 0;
-      if (caveat && d !== null) caveats.push(`Évolution de ${y} : ${parts.map((c) => c.replace(/^(\d{4}) : /, '$1 compte ')).join(', ')}`);
+      if (caveat && (d !== null || both?.days)) caveats.push(`Évolution de ${y} : ${parts.map((c) => c.replace(/^(\d{4}) : /, '$1 compte ')).join(', ')}`);
       const end = isCurrent ? last : `${y}-12-31`;
       const inc = incompleteParts(records, `${y}-01-01`, end, cats);
       const lost = inc.days > 0 || inc.unmeasured.length > 0;
@@ -428,11 +431,11 @@ let chipsOpen = false;
  * #366: winter against winter with the wood of the stove: the whole heating (electricity + wood)
  * in energy and in euros, so that heat moved to the stove does not read as a saving.
  */
-function woodSeasons2(records: DayRecord[], a: number, b: number): string {
+function woodSeasons2(records: DayRecord[], a: number, b: number, cut: Set<string>): string {
   const span = (y: number) => [`${y}-09-01`, `${y + 1}-08-31`] as const;
   // #1005: no wood of the days before the electricity is known (withWood's rule)
   const start = records.reduce((m, r) => (!m || r.day < m ? r.day : m), '');
-  const woodOf = ([f, t]: readonly [string, string]) => woodOver(start > f ? start : f, t);
+  const woodOf = ([f, t]: readonly [string, string]) => woodOver(start > f ? start : f, t, cut); // the days compared, as the electricity
   const wa = woodOf(span(a));
   const wb = woodOf(span(b));
   if (!wa || !wb || (wa.kwh < 1 && wb.kwh < 1)) return '';
@@ -479,7 +482,7 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
   const note = said ? ` <small class="muted">${esc(`${said[0].toUpperCase()}${said.slice(1)}`)}</small>` : '';
   const sum = (y: number) => total(records, ...span(y));
   const [ta, tb] = [sum(a), sum(b)];
-  if (!ta || !tb) return '';
+  if (!ta || !tb) return both.days ? `<p class="hint">${esc(`${seasonLabel(a)} et ${seasonLabel(b)} : ${both.days.replace('les deux années', 'les deux hivers')}.`)}</p>` : '';
   const raw = pctChange(ta, tb);
   let tbEq: number | null = null;
   let colder = '';
@@ -517,7 +520,7 @@ function seasonTiles(records: DayRecord[], picked: number[], current: number, cl
         ? `${esc(what)}<b>${signedPct(raw)} ${esc(vs)}</b>.`
         : '';
   // #348: the shared tiles of Accueil (#311): side by side when there is room, an amount never cut
-  return `<div class="kpis season-tiles">${tiles}</div><p>${sentence}${sentence ? note : ''}</p>${woodSeasons2(records, a, b)}`;
+  return `<div class="kpis season-tiles">${tiles}</div><p>${sentence}${sentence ? note : ''}</p>${woodSeasons2(records, a, b, both.cut)}`;
 }
 
 // ------------------------------------------------------------------ EDF offer comparator
@@ -550,10 +553,13 @@ function comparatorCard() {
   const { all, year, scope } = comparison();
   // #353: a simulated power without regulated tariffs on the period: the card stays, with its list
   // (it used to vanish with it, leaving no way back)
-  if (!all.hphc.days)
-    return state.simKva === null
-      ? ''
-      : `<section class="card"><h2>Quelle offre EDF aurait coûté le moins ?</h2>${powerControl()}<p class="hint">Aucun tarif réglementé connu à ${state.simKva} kVA sur la période : choisissez une autre puissance.</p></section>`;
+  // #946: nor without one: a contract above 15 kVA has no Base offer, and the page stayed empty
+  if (!all.hphc.days) {
+    const kva = state.simKva ?? periodAt(contracts(), lastDay())?.kva ?? 9;
+    const { offers, tempo } = ds!;
+    const why = noOffersText(kva, offers.get('edf-trv-base') ?? [], offers.get('edf-trv-hphc') ?? [], tempo.rows);
+    return `<section class="card"><h2>Quelle offre EDF aurait coûté le moins ?</h2>${powerControl()}<p class="hint" id="offers-none">${esc(why)} Choisissez une autre puissance.</p></section>`;
+  }
   // #1002: said over the last twelve months, as « Où sont les économies ? » and Outils; the years are in the chart
   const said = year.hphc.days ? year : all;
   const span = !year.hphc.days ? 'sur la période' : year.hphc.days >= 360 ? 'sur les 12 derniers mois' : `sur les ${year.hphc.days} jours chiffrables des 12 derniers mois`;

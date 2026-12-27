@@ -526,13 +526,17 @@ def compute_facts(
     prev_r, prev_c = sums(pfirst, plast)
     weather = {d: w for d, w in store.doc("weather").get("outdoor", {}).items() if d not in skip}
 
+    def enough(n: int, b: str) -> bool:  # #1024: of the days compared when some are out, as the app's 80 %
+        kept = int(b[8:]) - sum(1 for d in skip if d[:7] == b[:7])
+        return n > 20 or bool(skip) and n >= 0.8 * kept > 0
+
     def dju(a: str, b: str) -> float | None:
         vals = [degree_days(w[0], w[1]) for d, w in weather.items() if a <= d <= b]
-        return round(sum(vals)) if len(vals) > 20 else None
+        return round(sum(vals)) if enough(len(vals), b) else None
 
     def tmean(a: str, b: str) -> float | None:
         vals = [w[2] for d, w in weather.items() if a <= d <= b]
-        return round(sum(vals) / len(vals), 1) if len(vals) > 20 else None
+        return round(sum(vals) / len(vals), 1) if enough(len(vals), b) else None
 
     r1 = lambda v: round(v, 1)  # noqa: E731
     facts: dict = {
@@ -716,6 +720,7 @@ def analysis_facts(store: Store, month: str) -> dict:
         # #1024: the days without a reading left both months; the rooms compared on the others only
         block["jours_hors_comparaison"] = gone
         block["pieces"] = both["pieces"]
+        block.update({k: both[k] for k in ("dju", "dju_annee_precedente") if k in both})  # the cold of those days
     facts["comparaison_annee_precedente"] = block
     for row in facts["pieces"]:
         if gone or row["piece"] in named:

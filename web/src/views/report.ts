@@ -75,6 +75,8 @@ export function renderReport(view: HTMLElement) {
   const weather = both ? both.weather : ds!.weather;
   const w = weather ? djuBetween(weather, cmpFrom, cmpTo) : null;
   const wPrev = weather && win ? djuBetween(weather, win.prevFrom, win.prevTo) : null;
+  // the cold written is the one of the whole period, whatever the days compared
+  const cold = ds!.weather && win ? { now: djuBetween(ds!.weather, cmpFrom, cmpTo).dju, before: djuBetween(ds!.weather, win.prevFrom, win.prevTo).dju } : null;
   // #638: « à climat égal » by the one rule of Année par année and the anonymised report (null:
   // too mild a span, or no heating the year before: the line is left out, never « +∞ % »)
   const climate = w && wPrev ? perDjuChange(sum(onWeather(cmp, weather!), 'heating'), w.dju, sum(onWeather(prev, weather!), 'heating'), wPrev.dju) : null;
@@ -82,7 +84,7 @@ export function renderReport(view: HTMLElement) {
   const burnt = win && w && wPrev && climate !== null ? [woodOver(cmpFrom, cmpTo, both?.cut)?.kwh ?? 0, woodOver(win.prevFrom, win.prevTo, both?.cut)?.kwh ?? 0] : [0, 0];
   const withWood = Math.max(...burnt) >= 1 ? perDjuChange(sum(onWeather(cmp, weather!), 'heating') + burnt[0], w!.dju, sum(onWeather(prev, weather!), 'heating') + burnt[1], wPrev!.dju) : null;
   const deltas = roomDeltas(all, cmpFrom, cmpTo);
-  const changes = both?.cut.size ? roomDeltas(comparable, cmpFrom, cmpTo) : deltas; // #1027: on the days read
+  const changes = both ? roomDeltas(comparable, cmpFrom, cmpTo) : deltas; // #1027: on the days read
   const ranked = roomDeltas(all, from, end);
   const roomsSorted = activeRooms()
     .filter((r) => deltas.has(r.id))
@@ -134,7 +136,7 @@ export function renderReport(view: HTMLElement) {
           : ''
       }
       ${waterNone ? `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${fmtKwh(sum(yr, 'heating'))}</p><p class="kpi-sub">chauffage seul : chauffe-eau non mesuré en ${year}</p></article>` : `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${nf0.format((sum(yr, 'heating') / Math.max(tot, 1)) * 100)} % / ${nf0.format((sum(yr, 'water_heater') / Math.max(tot, 1)) * 100)} %</p><p class="kpi-sub">${fmtKwh(sum(yr, 'heating'))} · ${fmtKwh(sum(yr, 'water_heater'))}</p></article>`}
-      ${w && wPrev ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (degrés-jours)</p><p class="kpi-value">${nf0.format(w.dju)}</p><p class="kpi-sub">${delta(w.dju, wPrev.dju, "de froid vs l'hiver précédent")}</p></article>` : ''}
+      ${cold ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (degrés-jours)</p><p class="kpi-value">${nf0.format(cold.now)}</p><p class="kpi-sub">${delta(cold.now, cold.before, "de froid vs l'hiver précédent")}</p></article>` : ''}
     </div>
     <h3>Faits marquants</h3>
     <ul class="facts">

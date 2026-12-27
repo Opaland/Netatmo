@@ -6,10 +6,10 @@ import { KVA_STEPS, compareOffers, daySplits, offPeakShares } from '../analysis'
 import { datasetDoc, ds, state } from '../app';
 import { lastCurveDay } from '../curve';
 import { loadCurve } from '../data';
-import { EV_DEFAULT, type EvInput, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, parseEvInput } from '../ev';
+import { EV_DEFAULT, type EvInput, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, noOffersText, parseEvInput } from '../ev';
 import { periodAt } from '../offers';
 import { tenant } from '../tenant';
-import { contracts, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
+import { contracts, esc, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
 import { html } from '../trusted';
 import '../simulators.css';
 import { lsKey } from '../scope';
@@ -96,6 +96,9 @@ export function mountEv(view: HTMLElement) {
   const hphc = d.offers.get('edf-trv-hphc') ?? [];
   const without = compareOffers(splits, kvaAt, base, hphc, d.tempo.rows, d.tempo.days);
 
+  // #946: the power chosen in « Quelle offre ? » holds here too: never without a word
+  const simulated = state.simKva === null ? '' : `<p class="hint" id="ev-sim-kva">Puissance simulée : <strong>${state.simKva} kVA</strong>, choisie dans <a class="link" href="#outils-offres">Quelle offre ?</a></p>`;
+
   const read = (): EvInput => ({ kwhWeek: Number(kwhEl.value.replace(',', '.')), powerKw: Number(powerEl.value), startHour: Number(startEl.value) });
   const show = () => {
     const v = read();
@@ -126,14 +129,16 @@ export function mountEv(view: HTMLElement) {
     const bWithout = best(without);
     const days = withEv.hphc.days;
     if (!days) {
-      zone.innerHTML = html('<p class="hint muted">Pas assez de jours chiffrables sur les 12 derniers mois (tarifs ou couleurs Tempo manquants).</p>');
+      // #946: the days do not depend on the charge typed, but on the power: no Base offer above 15 kVA
+      zone.innerHTML = html(`<p class="hint">${esc(noOffersText(kvaAt(last), base, hphc, d.tempo.rows))}</p>${simulated}`);
+      peakZone.innerHTML = html('');
       return;
     }
     const endMin = Math.round((v.startHour + plan.hours) * 60) % 1440;
     const hcPct = (plan.hc / plan.kwhDay) * 100;
     const evKwh = plan.kwhDay * days;
     const bestCost = tot(withEv, bWith) - tot(without, bWith);
-    zone.innerHTML = html`<p class="hint">≈ <strong>${nf0.format(kmPerYear(v.kwhWeek, REF_KWH_100))} km par an</strong> pour une voiture à ${REF_KWH_100} kWh/100 km. Chaque jour : ${nf1.format(plan.kwhDay)} kWh en ${duration(plan.hours)}, de ${hh(v.startHour)} à ${hh(Math.floor(endMin / 60))} ${String(endMin % 60).padStart(2, '0')}, dont <strong>${nf0.format(hcPct)} %</strong> en heures creuses.</p>
+    zone.innerHTML = html`${simulated}<p class="hint">≈ <strong>${nf0.format(kmPerYear(v.kwhWeek, REF_KWH_100))} km par an</strong> pour une voiture à ${REF_KWH_100} kWh/100 km. Chaque jour : ${nf1.format(plan.kwhDay)} kWh en ${duration(plan.hours)}, de ${hh(v.startHour)} à ${hh(Math.floor(endMin / 60))} ${String(endMin % 60).padStart(2, '0')}, dont <strong>${nf0.format(hcPct)} %</strong> en heures creuses.</p>
     <p class="hint muted">${offPeakSentence(hc)}.</p>
     <div class="verdict">
       <span class="verdict-icon" aria-hidden="true">${icon(bWith === bWithout ? 'equal' : 'swap', 'inline')}</span>

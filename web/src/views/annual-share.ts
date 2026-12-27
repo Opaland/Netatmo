@@ -72,6 +72,8 @@ function anonData(choice: number | 'lease'): AnonReport {
   const w = weather ? djuBetween(weather, from, to) : null;
   const wPrev = weather && !isLease ? djuBetween(weather, `${year - 1}-01-01`, minusYears(to)) : null;
   const heatOf = (f: string, t: string) => sum(onWeather((both?.records ?? all).filter((r) => r.day >= f && r.day <= t), weather!), 'heating');
+  const cold = d.weather ? djuBetween(d.weather, from, to) : null;
+  const coldPrev = d.weather && !isLease ? djuBetween(d.weather, `${year - 1}-01-01`, minusYears(to)) : null;
   const byDay = new Map<string, number>();
   for (const r of yr) byDay.set(r.day, (byDay.get(r.day) ?? 0) + r.kwh);
   const peak = [...byDay].reduce<{ day: string; kwh: number } | null>((b, [day, kwh]) => (!b || kwh > b.kwh ? { day, kwh } : b), null);
@@ -88,12 +90,12 @@ function anonData(choice: number | 'lease'): AnonReport {
     total: sum(yr),
     prevTotal: sum(prev),
     compared: cmp,
-    comparedNote: both ? [both.names.length ? 'hors pièces mesurées une seule des deux années' : '', both.days].filter(Boolean).join(' · ') : '',
+    comparedNote: both ? [both.names.length ? 'hors pièces sans assez de relevés les deux années' : '', both.days].filter(Boolean).join(' · ') : '',
     heating: heatNow,
     water: sum(yr, 'water_heater'),
     cost: costOf(all, from, to, true),
-    dju: w && w.days ? w.dju : null,
-    djuPrev: wPrev && wPrev.days ? wPrev.dju : null,
+    dju: cold && cold.days ? cold.dju : null, // the cold of the whole period, whatever the days compared
+    djuPrev: coldPrev && coldPrev.days ? coldPrev.dju : null,
     climateChange: w && wPrev ? perDjuChange(heatOf(from, to), w.dju, heatOf(minusYears(from), minusYears(to)), wPrev.dju) : null,
     peak,
     rooms: activeRooms()

@@ -151,6 +151,31 @@ def test_a_room_switched_off_on_purpose_loses_no_day(tmp_path):
     assert not_compared(store, JAN[0], JAN[-1]) == (set(), frozenset())
 
 
+def test_the_first_year_of_an_archive_misses_no_day(tmp_path):
+    store = home(tmp_path, water_before=True)
+    for rid in ("100", "200"):
+        store.doc("2023")["daily"].pop(rid, None)
+    assert not_compared(store, JAN[0], JAN[-1]) == ({"100", "200"}, frozenset())
+    assert "jours_hors_comparaison" not in analysis_facts(store, "2024-01")["comparaison_annee_precedente"]
+
+
+def test_half_a_month_compared_keeps_its_climate(tmp_path):
+    facts = analysis_facts(lose(home(tmp_path, water_before=True), JAN[5:19]), "2024-01")
+    cmp = facts["comparaison_annee_precedente"]
+    assert cmp["jours_hors_comparaison"] == 14 and cmp["evolution_a_climat_egal_pct"] == 0
+    assert cmp["dju"] == cmp["dju_annee_precedente"] == 17 * 13
+
+
+def test_a_february_29th_lost_goes_alone(tmp_path):
+    store = Store(tmp_path, "pw")
+    for year, n in (("2023", 28), ("2024", 28)):
+        for i in range(1, n + 1):
+            store.merge("100", f"{year}-02-{i:02d}", 10000.0)
+    store.merge("100", "2024-03-01", 10000.0)
+    store.save({"id": "x", "name": "x"}, [{"id": "100", "name": "Salon", "category": HEATING}], {})
+    assert not_compared(store, "2024-02-01", "2024-02-29") == (set(), frozenset({"2024-02-29"}))
+
+
 def test_the_limits_are_those_of_the_app():
     web = Path(__file__).parent.parent / "web" / "src"
     for file, name, value in (

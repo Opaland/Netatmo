@@ -597,4 +597,14 @@ describe('#1027: two years on the days read in both (readOnBoth, the twin of rev
     const short = both({ b: days('2025-03-01', 10) });
     expect([short.silent.size, short.days, short.now === short.before]).toEqual([0, 355, true]);
   });
+  it('the days before the archive are not days at 0 kWh', () => {
+    // started on 20 November 2024: 42 days on each side, never 365 against 42
+    const r = both({ a: days('2024-01-01', 324), b: days('2024-01-01', 324) });
+    expect([r.days, r.silent.size, r.now === r.before]).toEqual([42, 0, true]);
+  });
+  it('February 29th has no pair: lost, it goes alone', () => {
+    const records = make({ a: ['2024-02-29'], b: ['2024-02-29'] });
+    const r = readOnBoth(records, lostRoomDays(records, '2025-12-31', []), '2025-01-01', '2025-12-31');
+    expect([[...r.cut], r.days]).toEqual([['2024-02-29'], 365]);
+  });
 });

@@ -575,6 +575,13 @@ try {
       await page.selectOption('[data-set=simKva]', { index: 1 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
       check((await page.inputValue('[data-market="weekHp"]')) === '0,2222', '#798 : le prix tapé est perdu quand on change la puissance');
+      // #946: no Base offer above 15 kVA: said here and on the electric car, where the power simulated holds too
+      await page.selectOption('[data-set=simKva]', '18');
+      check(/18 kVA : aucun tarif réglementé Base/.test(await page.locator('#offers-none').innerText()), '#946 : l’offre absente à 18 kVA n’est pas nommée');
+      await go(page, 'outils-voiture');
+      await page.waitForSelector('#ev-sim-kva', { timeout: 15000 });
+      check(/18 kVA : aucun tarif réglementé Base/.test(await page.locator('#ev-result').innerText()), '#946 : voiture électrique, la puissance simulée sans tarif n’est pas dite');
+      await go(page, 'outils-offres');
       await page.selectOption('[data-set=simKva]', { index: 0 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
       await type({ weekHp: '0,23' });
