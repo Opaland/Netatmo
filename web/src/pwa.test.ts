@@ -342,3 +342,19 @@ describe('manifeste (#357)', () => {
     expect(MANIFEST.theme_color).toBe(THEME_COLOR);
   });
 });
+
+describe('#800 la pastille de l’icône s’efface à l’ouverture', () => {
+  it('clears the badge where the system has one, and never fails where it has none', async () => {
+    const { clearBadge } = await import('./pwa');
+    const clearAppBadge = vi.fn(async () => undefined);
+    clearBadge({ clearAppBadge });
+    expect(clearAppBadge).toHaveBeenCalledTimes(1);
+    expect(() => clearBadge({})).not.toThrow();
+    expect(() => clearBadge({ clearAppBadge: () => Promise.reject(new Error('refusé')) })).not.toThrow();
+  });
+  it('the generated worker loads the push handlers', async () => {
+    const fsName = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL, enc: 'utf8') => string };
+    expect(readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')).toContain("importScripts: ['sw-push.js']");
+  });
+});

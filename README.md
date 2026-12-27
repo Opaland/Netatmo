@@ -17,6 +17,9 @@ Ce que l'application mobile ne fait pas, et que celle-ci fait :
   fourchette, d'après la température annoncée et la signature du logement (Accueil, « Cette semaine ») ;
 - **où sont les économies** : les gains déjà calculés (offre la moins chère, puissance souscrite trop
   haute, 1 °C de moins) classés par euros par an, dans l'onglet Outils ;
+- la **facture entière du logement** (compteur Linky, abonnement compris) projetée sur la période de
+  facturation, la **régularisation attendue** d'après votre mensualité et un **budget annuel** qui
+  prévient, sur l'Accueil, quand l'année part au-dessus (Outils → Facture du logement et mensualités) ;
 - la **puissance maximale appelée** (Linky) face à la puissance souscrite ;
 - l'historique complet de la **station météo Netatmo** (tous les modules : température, humidité, CO₂) ;
 - la **signature énergétique** du logement (kWh par jour selon la température extérieure), et selon
@@ -505,6 +508,15 @@ chiffrées sur l'appareil et disent combien de soirs la détection a vus juste. 
 réparti sur ces soirs plutôt que sur les degrés-jours (les jours où la détection ne peut pas juger gardent les degrés-jours).
 Rien de tout cela n'entre dans le journal public.
 
+**Vitesse de refroidissement des pièces.** *Historique → Le logement face au froid* classe les pièces
+de celle qui perd sa chaleur le plus vite à celle qui la perd le moins vite : les degrés perdus par
+heure, radiateur arrêté, ramenés à 10 °C d'écart avec dehors (`web/src/cooling.ts`). L'appli lit les
+relevés à la demi-heure des douze derniers mois, les nuits où le radiateur ne consomme rien au moins
+quatre heures ; elle écarte les fenêtres ouvertes, les soirs de poêle et les nuits trop douces, prend
+la médiane des nuits et dit « pas assez de nuits » sous dix nuits. C'est un classement des pièces
+entre elles, pas un diagnostic : la chaleur des pièces voisines, une pièce non chauffée à côté et le
+soleil de l'après-midi le déplacent, et « Comment c'est calculé » l'écrit. Seuils réglés sur la démo.
+
 **Radiateur arrêté ou retiré.** Une pièce chauffée autrement dont les radiateurs sont coupés ou
 démontés se déclare dans ⚙ Paramètres → Mon logement → *Radiateurs arrêtés volontairement*, avec une
 date et un motif (poêle, radiateurs retirés, autre chauffage, pièce inoccupée, autre). À partir de cette
@@ -593,6 +605,28 @@ notes ; un soir sans relevé ni note est laissé de côté. Installation pas à 
 
 Si la collecte nocturne échoue (mot de passe changé, serveur indisponible…), une *issue* GitHub
 s'ouvre et GitHub vous prévient par e-mail. Elle se ferme toute seule à la prochaine collecte réussie.
+
+**Sur le téléphone aussi (#800, facultatif).** Chaque appareil peut recevoir ces alertes en
+**notification**, avec une pastille sur l'icône de l'appli : ⚙ Paramètres → Objectifs et alertes →
+« Notifications sur cet appareil » → *Activer* (jeton GitHub connecté dans ⚙ Sources de données, comme
+pour les autres réglages partagés), puis « Envoyer une notification d'essai ». Les issues et leurs
+e-mails continuent. Sept alertes, chacune désactivable par appareil : collecte en échec, jeton à
+renouveler, IA bloquée, froid prolongé, jour inhabituel, veille en hausse, appareil injoignable ou pile
+faible. Le texte ne donne **ni valeur ni nom** : il mène à l'écran qui les montre.
+
+- **iPhone et iPad** : seulement dans l'appli installée sur l'écran d'accueil (iOS 16.4 ou plus).
+- L'abonnement de chaque appareil est scellé dans son navigateur et gardé dans un **secret** du dépôt
+  (`PUSH_SUBSCRIPTION_1` à `PUSH_SUBSCRIPTION_6`, six appareils au plus), avec la clé qui signe ses
+  messages, faite sur l'appareil et gardée nulle part ailleurs. Rien à créer à la main.
+- Le message part de la collecte vers le service de notification du navigateur (Google, Apple, Mozilla
+  ou Microsoft), **chiffré pour l'appareil** : ce service en voit l'heure et la taille, la même pour
+  toutes les alertes, jamais le texte.
+- Pour un proche sans jeton : le propriétaire saisit le sien sur ce téléphone le temps d'activer (il
+  n'y est pas gardé). Un téléphone perdu se retire depuis le même écran.
+- Après « Recharger l'application » (⚙ Aide), l'écran affiche « à réactiver » : activer de nouveau.
+- Sans appareil abonné, rien ne change. Une notification arrive avec la collecte de la nuit, donc
+  jusqu'à 24 h après les faits : ce n'est pas un dispositif de sécurité. Architecture, limites et ce qui
+  reste à vérifier sur de vrais appareils : [docs/etudes/web-push.md](docs/etudes/web-push.md).
 
 ### Alerte jour inhabituel (#725)
 

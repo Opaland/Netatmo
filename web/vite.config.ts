@@ -38,6 +38,9 @@ export default defineConfig({
         // worker yet, i.e. the first visit: it makes that page work offline without a reload. A
         // page already controlled switches worker when the waiting one is activated anyway.
         clientsClaim: true,
+        // #800: the push and notification-click handlers (public/sw-push.js, tested by
+        // src/sw-push.test.ts), loaded into the generated worker; precached like the rest.
+        importScripts: ['sw-push.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Encrypted data: try the network first (fresh nightly data), fall back to cache offline.
         // S-7.12: requests are conditional (cache: 'no-cache' → ETag, 304 when unchanged), the

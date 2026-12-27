@@ -39,6 +39,7 @@ const ROWS = [
   ['État des données', 'etat'],
   ['État des données, « Année par année » et l’audit ouverts (sans rapport)', 'etat', openEtatFolds],
   ['Air et confort', 'confort'],
+  ['Air et confort › Fenêtres ouvertes et radiateurs', 'confort-fenetres'], // #498: its longest sub-page
   ['Usages', 'usages'],
   ['Outils', 'outils'],
   ['Rapport (sans surface)', 'rapport'],

@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   APP_SECRETS,
   GROUPS,
+  deletePushSecret,
+  runPushTrial,
   HOUSEHOLD_SECRETS,
   expiryInfo,
   listSecrets,
@@ -135,6 +137,44 @@ describe('settings', () => {
     await expect(listSecrets('o/r')).rejects.toThrow(/droits insuffisants/);
     await runCollect('o/r', true);
     expect(JSON.parse(calls[1].body!)).toEqual({ ref: 'main', inputs: { backfill: true } });
+  });
+
+  describe('#800: a device’s push subscription is a secret of its own', () => {
+    it('is sealed into its slot, removed from it, and tried by a workflow; no other name passes', async () => {
+      await sodium.ready;
+      const pair = sodium.crypto_box_keypair();
+      const calls: { method: string; url: string; body: string }[] = [];
+      let gone = false;
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        calls.push({ method, url, body: String(init?.body ?? '') });
+        if (url.endsWith('/public-key')) return new Response(JSON.stringify({ key: sodium.to_base64(pair.publicKey, sodium.base64_variants.ORIGINAL), key_id: 'k1' }));
+        if (method === 'DELETE' && gone) return new Response('', { status: 404 });
+        if (method === 'DELETE') gone = true;
+        return new Response(null, { status: 204 });
+      });
+      setToken('github_pat_test');
+      const value = '{"endpoint":"https://fcm.googleapis.com/fcm/send/fictif-1","keys":{"p256dh":"fictif","auth":"fictif"},"vapid":"cle-fictive"}';
+      await putSecret('o/r', 'PUSH_SUBSCRIPTION_3', value);
+      const put = calls.find((c) => c.method === 'PUT')!;
+      expect(put.url).toBe('https://api.github.com/repos/o/r/actions/secrets/PUSH_SUBSCRIPTION_3');
+      expect(calls.some((c) => c.body.includes('fictif') || c.body.includes('cle-fictive'))).toBe(false);
+      const sealed = sodium.from_base64(JSON.parse(put.body).encrypted_value, sodium.base64_variants.ORIGINAL);
+      expect(sodium.to_string(sodium.crypto_box_seal_open(sealed, pair.publicKey, pair.privateKey))).toBe(value);
+      for (const name of ['PUSH_SUBSCRIPTION_0', 'PUSH_SUBSCRIPTION_7', 'PUSH_SUBSCRIPTION_', 'VAPID_PRIVATE_KEY']) await expect(putSecret('o/r', name, value), name).rejects.toThrow(/ne peut pas/);
+
+      expect(await deletePushSecret('o/r', 'PUSH_SUBSCRIPTION_3')).toBe(true);
+      expect(calls.at(-1)).toMatchObject({ method: 'DELETE', url: 'https://api.github.com/repos/o/r/actions/secrets/PUSH_SUBSCRIPTION_3' });
+      expect(await deletePushSecret('o/r', 'PUSH_SUBSCRIPTION_3')).toBe(false); // already gone
+      const before = calls.length;
+      for (const name of ['INTUIS_PASSWORD', 'DATA_PASSPHRASE', 'WOOD_JSON', 'PUSH_SUBSCRIPTION_7']) await expect(deletePushSecret('o/r', name), name).rejects.toThrow(/ne peut pas/);
+      expect(calls.length).toBe(before); // refused before any call
+
+      await runPushTrial('o/r', 3);
+      expect(calls.at(-1)).toMatchObject({ method: 'POST', url: 'https://api.github.com/repos/o/r/actions/workflows/notification-essai.yml/dispatches' });
+      expect(JSON.parse(calls.at(-1)!.body)).toEqual({ ref: 'main', inputs: { emplacement: '3' } });
+      for (const bad of [0, 7, 1.5, Number.NaN]) await expect(runPushTrial('o/r', bad), String(bad)).rejects.toThrow(/ne peut pas/);
+    });
   });
 
   describe('#459: no household setting is ever written in clear', () => {

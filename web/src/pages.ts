@@ -58,11 +58,13 @@ function stack(view: HTMLElement, head: string, parts: ((el: HTMLElement) => voi
 
 // ------------------------------------------------------------------ comfort (lazy, S-7.10)
 const comfortView = lazyView(() => import('./views/comfort'));
-function renderComfort(view: HTMLElement) {
+function renderComfort(view: HTMLElement, route: Route) {
+  const sub = route.page === 'confort-detail' ? route.sub : null;
+  const key = routeKey(route);
   comfortView.draw(
     view,
     (m) => {
-      if (state.view === 'confort') m.renderComfort(view);
+      if (state.view === key) m.renderComfort(view, sub);
     },
     'Air et confort',
   );
@@ -177,7 +179,7 @@ function historyLinks(): string {
       sub: {
         annees: 'total, chauffage et coût par année',
         changements: 'pièce par pièce, contre l’an dernier',
-        froid: weather ? 'le chauffage selon le froid dehors' : 'avec la météo (prochaine collecte)',
+        froid: weather ? 'le chauffage selon le froid dehors, les pièces qui se refroidissent le plus vite' : 'avec la météo (prochaine collecte)',
         jours: weather ? 'quand le chauffage dévie de la météo' : 'avec la météo (prochaine collecte)',
         calendrier: 'chaque jour de l’année, les absences et leurs corrections',
         volets: 'les soirs notés, et ce qu’ils ont changé',
@@ -200,7 +202,7 @@ function renderHistoryDetail(view: HTMLElement, route: Route) {
     case 'changements':
       return stack(view, head, [(el) => rooms.renderRooms(el, records, 'changes')]);
     case 'froid':
-      return stack(view, head, [(el) => drawAnalyse(el, records, 'signature')]);
+      return stack(view, head, [(el) => drawAnalyse(el, records, 'signature'), renderCoolingPart]);
     case 'jours':
       return stack(view, head, [(el) => drawAnalyse(el, records, 'jours', route.day)]); // #725: the day of an alert
     case 'calendrier':
@@ -212,6 +214,12 @@ function renderHistoryDetail(view: HTMLElement, route: Route) {
     case 'flambees':
       return stack(view, '', [renderFiresPart]);
   }
+}
+
+// #804: « Vitesse de refroidissement des pièces », loaded on demand with its half hours
+const coolingView = lazyView(() => import('./views/cooling'));
+function renderCoolingPart(el: HTMLElement) {
+  coolingView.draw(el, (m) => m.renderCooling(el), 'Vitesse de refroidissement des pièces');
 }
 
 // #469: « Flambées du poêle », loaded on demand
@@ -301,6 +309,12 @@ function drawTool(view: HTMLElement, t: Tool) {
     void lazyCard(() => import('./views/hotwater'), (m) => m.mountHotWater(document.getElementById('hw-zone')!), { zone: 'hw-zone', what: 'Chauffe-eau thermodynamique' });
     return;
   }
+  if (t === 'mensualites') {
+    // #802, #801: the whole bill of the home, the regularisation expected and the budget: lazy chunk
+    view.innerHTML = html`<div id="bill-zone" aria-busy="true">${waiting('de la facture du logement')}</div>`;
+    void lazyCard(() => import('./views/bill'), (m) => m.mountBill(document.getElementById('bill-zone')), { zone: 'bill-zone', what: 'Facture du logement' });
+    return;
+  }
   if (t === 'plannings') {
     // #211: half hours of the rooms, loaded with the module (S-7.10)
     view.innerHTML = html`<div id="plannings-zone" aria-busy="true">${waiting('des relevés à la demi-heure')}</div>`;
@@ -311,6 +325,12 @@ function drawTool(view: HTMLElement, t: Tool) {
     // the gains of the other screens ranked by euros: lazy chunk (the comparison, the simulation)
     view.innerHTML = html`<div id="gestes-zone" aria-busy="true">${waiting('des économies possibles')}</div>`;
     void lazyCard(() => import('./views/gestes'), (m) => m.mountGestes(document.getElementById('gestes-zone')), { zone: 'gestes-zone', what: 'Où sont les économies ?' });
+    return;
+  }
+  if (t === 'gestes') {
+    // #808: the household's dated actions and their measured effect: lazy chunk
+    view.innerHTML = html`<div id="acts-zone" aria-busy="true">${waiting('de vos gestes')}</div>`;
+    void lazyCard(() => import('./views/mes-gestes'), (m) => m.mountActs(document.getElementById('acts-zone')), { zone: 'acts-zone', what: 'Mes gestes' });
     return;
   }
   if (t === 'questions') {
@@ -471,7 +491,7 @@ function renderSettingsPage(view: HTMLElement, route: Route) {
       return stack(view, head, [
         (el) =>
           (el.innerHTML = html(`<section class="card"><div class="card-head"><h2>Pièces</h2>${scopeTag('foyer')}</div>
-          <p class="hint muted">Noms et catégories viennent d'Intuis (collecte). Liaison d'une pièce au module de la station : dans <a href="#confort">Air et confort</a>.</p>
+          <p class="hint muted">Noms et catégories viennent d'Intuis (collecte). Liaison d'une pièce au module de la station : dans <a href="#confort-sondes">Air et confort → Radiateur et station</a>.</p>
           ${list(activeRooms().map((r) => ({ title: r.name, sub: CATEGORY_LABEL[r.category], color: roomColor(r.id), href: `#${routeKey({ page: 'piece', room: r.id })}` })))}</section>`)),
         // #202: the plan of the house, drawn here, read in Pièces (secret FLOOR_PLAN_JSON), lazy
         (el) => void lazyCard(() => import('./views/plan-edit'), (m) => m.mountPlanEditor(el, settings.currentRepo), { zone: el, what: 'Plan de la maison' }),
@@ -556,6 +576,7 @@ export const PAGES: Record<Route['page'], Page> = {
   pieces: { render: renderPieces, handlers: [h(undefined, rooms.handleChange)] },
   piece: { render: renderPiece, handlers: [pieceHandlers] },
   confort: { render: renderComfort, handlers: [comfortHandlers] },
+  'confort-detail': { render: renderComfort, handlers: [comfortHandlers] }, // #498 (D29)
   'chauffe-eau': { render: (v) => drawAnalyse(v, filtered(), 'chauffe-eau'), needsData: true },
   historique: { render: renderHistorique, handlers: [h(undefined, overview.handleChange), compareHandlers] },
   'historique-detail': { render: renderHistoryDetail, handlers: [compareHandlers, analyseHandlers, h(undefined, rooms.handleChange)] },
