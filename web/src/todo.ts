@@ -49,15 +49,20 @@ export function offlineItem(rooms: { name: string; since: string; href: string }
   };
 }
 
-/** The tokens to renew as one item; `lines` are their sentences (« Linky : expire le 12 nov. »). */
+/**
+ * The tokens to renew as one item; `lines` are their sentences (« Linky : expire le 12 nov. »).
+ * #910: one source says its sentence, several say their names only (the detail is on the page
+ * the row leads to).
+ */
 export function renewItem(lines: string[], href: string): TodoItem | null {
   if (!lines.length) return null;
+  const said = lines.length > 1 ? namesList(lines.map((l) => l.split(' : ')[0])) : lines[0];
   return {
     key: 'renew',
     rank: TODO_RANK.renew,
     state: 'warn',
     title: lines.length > 1 ? `Renouveler ${lines.length} jetons` : 'Renouveler un jeton',
-    sub: `${lines.join(' ; ')}.`,
+    sub: said.endsWith('.') ? said : `${said}.`,
     href,
   };
 }

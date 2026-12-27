@@ -11,6 +11,8 @@ export interface StripDay {
   heating: number;
   /** Hot water, same unit. */
   water: number;
+  /** #901: no reading that day (a missed collection): marked, so that it does not read as a day at zero. */
+  missing?: boolean;
 }
 
 export interface StripModel {
@@ -60,7 +62,14 @@ export function stripSvg(m: StripModel, labelHtml: string, id = 'month-strip'): 
     const yw = y(d.heating + d.water);
     if (d.heating > 0) parts.push(`<rect class="h" x="${f(x)}" y="${f(yh)}" width="${f(bw)}" height="${f(H - yh)}" rx="2"/>`);
     // a hairline of paper between the two, when both are there
-    if (d.water > 0) parts.push(`<rect class="w" x="${f(x)}" y="${f(yw)}" width="${f(bw)}" height="${f(Math.max(1, yh - yw - (d.heating > 0 ? 1.5 : 0)))}" rx="2"/>`);
+    // #905: the true height, no floor of one unit (a tiny amount drew a line bitten out of the
+    // heating under it); the hairline is taken only from a box that can spare it, and an amount
+    // under a third of a unit (a quarter of a pixel) draws nothing
+    const full = yh - yw;
+    const hw = full - (d.heating > 0 && full > 4 ? 1.5 : 0);
+    if (d.water > 0 && full >= 0.3) parts.push(`<rect class="w" x="${f(x)}" y="${f(yw)}" width="${f(bw)}" height="${f(hw)}" rx="2"/>`);
+    // #901: a short mark above the baseline where a day has no reading
+    if (d.missing) parts.push(`<rect class="m" x="${f(x)}" y="${f(H - 5)}" width="${f(bw)}" height="2" rx="1"/>`);
   }
   if (m.restPerDay !== null) {
     const yr = y(m.restPerDay);

@@ -515,6 +515,148 @@ try {
   // #387: État des données, a verdict per source and the detail folded, holds in 4 screens
   progress('état des données');
   {
+    // #938, #939, #940, #943, #944, #945: native leftovers and fields stuck to their neighbours
+    {
+      const m = async (key, f) => {
+        await go(page, key);
+        await ready(page);
+        return page.evaluate(f);
+      };
+      const accent = await m('outils-consigne', () => getComputedStyle(document.querySelector('#sp-range')).accentColor);
+      check(accent !== 'auto', `#938 : le curseur de la consigne garde la couleur native (accent-color ${accent})`);
+      const fs = await m('outils-teletravail', () => getComputedStyle(document.querySelector('fieldset.days-pick')).borderTopStyle);
+      check(fs !== 'groove', `#940 : le groupe des jours de télétravail garde le bord natif (${fs})`);
+      for (const key of ['outils-thermodynamique', 'outils-solaire', 'outils-voiture']) {
+        const hs = await m(key, () => [...document.querySelectorAll('.sim-form')].flatMap((f) => [...f.querySelectorAll('input:not([type=checkbox], [type=radio]), select')].map((e) => Math.round(e.getBoundingClientRect().height))));
+        check(hs.length > 1 && new Set(hs).size === 1, `#945 : ${key}, des champs de hauteurs différentes sur le même formulaire (${[...new Set(hs)].join(', ')} px)`);
+      }
+      const chips = await m('outils-questions', () => {
+        const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+        const page = getComputedStyle(document.body).backgroundColor;
+        return [...document.querySelectorAll('.question-list button')].map((e) => { const s = getComputedStyle(e); return { edge: ratio(s.borderTopColor, page), radius: parseFloat(s.borderTopLeftRadius), h: e.getBoundingClientRect().height }; });
+      });
+      check(chips.length > 0 && chips.every((c) => c.edge >= 3), `#939 : le contour d'une question type est à ${Math.min(...chips.map((c) => c.edge)).toFixed(2)}:1 de la page (3:1 attendu)`);
+      check(chips.every((c) => c.radius <= 16), `#939 : une question type garde l'arrondi de pilule (${Math.max(...chips.map((c) => c.radius))} px), son texte sur plusieurs lignes touche la courbe`);
+      const power = await m('outils-offres', () => {
+        const sel = document.querySelector('select[data-set=simKva]');
+        const r = document.createRange();
+        r.selectNodeContents(sel.parentElement.firstChild);
+        const t = r.getBoundingClientRect();
+        const b = sel.getBoundingClientRect();
+        return Math.round(b.top >= t.bottom - 1 ? b.top - t.bottom : b.left - t.right);
+      });
+      check(power >= 4, `#943 : ${power} px entre le libellé « Puissance » et son sélecteur`);
+      await go(page, 'outils-facture');
+      await ready(page);
+      await page.click('#inv-add');
+      await page.waitForFunction(() => document.querySelector('#inv-msg')?.textContent.trim());
+      const gap = await page.evaluate(() => {
+        const b = document.querySelector('#inv-add').getBoundingClientRect();
+        // each line of the message: under the button (or beside it), never against it
+        return Math.min(...[...document.querySelector('#inv-msg').getClientRects()].map((m) => Math.round(m.top >= b.bottom - 1 ? m.top - b.bottom : m.left - b.right)));
+      });
+      check(gap >= 8, `#944 : ${gap} px entre le bouton « Comparer cette facture » et son message d'erreur`);
+    }
+    // #912, #911: « Masquer jusqu'au prochain tarif » removes its own alert: the focus goes to the
+    // title of the screen (it fell on body), and the zone of the alert stays for a later fill
+    {
+      await go(page, 'outils-offres');
+      await ready(page);
+      const before = await page.evaluate(() => Object.keys(localStorage));
+      // the alert lasts 180 days after a new price grid: without it, said by name (not a timeout)
+      const shown = await page.locator('#grid-seen').count();
+      check(shown === 1, '#912 : pas d’alerte de nouveau tarif dans la démonstration (grille de plus de 180 jours ?) : le contrôle n’éprouve rien');
+      if (shown) await page.click('#grid-seen');
+      await ready(page);
+      const after = await page.evaluate(() => ({ focus: document.activeElement?.id || document.activeElement?.tagName, zone: !!document.getElementById('grid-zone'), alert: !!document.getElementById('grid-seen') }));
+      check(!after.alert, '#912 : l’alerte du nouveau tarif reste après « Masquer »');
+      check(after.focus === 'page-title', `#912 : après « Masquer jusqu'au prochain tarif », le focus est sur « ${after.focus} », pas sur le titre de l'écran`);
+      check(after.zone, '#911 : la zone du nouveau tarif a disparu après son remplissage');
+      // the choice is not kept for the checks that follow
+      await page.evaluate((keys) => Object.keys(localStorage).filter((k) => !keys.includes(k)).forEach((k) => localStorage.removeItem(k)), before);
+      await go(page, 'accueil');
+      await go(page, 'outils-offres');
+      await ready(page);
+      check((await page.locator('#grid-seen').count()) === 1, '#912 : l’alerte du nouveau tarif ne revient pas une fois le choix effacé (le contrôle a laissé une trace)');
+    }
+    // #942, #903: on paper. A sticky header or first column keeps no screen grey on the white
+    // sheet, and the keys of a legend, which are backgrounds, are printed with their colour
+    {
+      // the tab bar is not printed: each screen is reached first, then seen as paper
+      const paper = async (key) => {
+        await page.emulateMedia({ media: 'screen' });
+        await go(page, key);
+        await ready(page);
+        await page.emulateMedia({ media: 'print' });
+      };
+      try {
+        await paper('pieces');
+        const cells = await page.evaluate(() => {
+          const paper = getComputedStyle(document.body).backgroundColor;
+          return [...document.querySelectorAll('#view .table-wrap :is(th, td:first-child)')].filter((c) => !['rgba(0, 0, 0, 0)', paper].includes(getComputedStyle(c).backgroundColor)).length;
+        });
+        check(cells === 0, `#942 : à l'impression, ${cells} cellule(s) de tableau gardent un fond d'écran sur le papier`);
+        await paper('accueil');
+        const keys = await page.evaluate(() => [...document.querySelectorAll('#view .legend i')].map((i) => getComputedStyle(i).printColorAdjust));
+        check(keys.length > 0 && keys.every((k) => k === 'exact'), `#903 : à l'impression, les clés de légende ne gardent pas leur couleur (print-color-adjust : ${[...new Set(keys)].join(', ') || 'aucune clé'})`);
+        const strip = await page.evaluate(() => getComputedStyle(document.querySelector('.month-strip-block')).breakInside);
+        check(strip === 'avoid', `#903 : le mois en bandes peut être coupé entre deux feuilles (break-inside : ${strip})`);
+      } finally {
+        await page.emulateMedia({ media: 'screen' });
+      }
+    }
+    // #919: the focus ring of a row of a list is whole: no side cut by the frame that clips the list
+    {
+      await go(page, 'pieces');
+      await ready(page);
+      // by the keyboard: a ring is drawn for a focus that came from it only
+      const rows = page.locator('#view .list a.row');
+      await rows.first().focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      const cut = [];
+      let seen = 0;
+      for (let i = 0, n = await rows.count(); i < n; i++) {
+        const r = await page.evaluate(() => {
+          const row = document.activeElement;
+          if (!row?.matches('.list a.row')) return null;
+          const s = getComputedStyle(row);
+          if (s.outlineStyle === 'none') return { ring: false, text: row.textContent.trim().slice(0, 30) };
+          const grow = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+          const r = row.getBoundingClientRect();
+          for (let p = row.parentElement; p && p.id !== 'view'; p = p.parentElement) {
+            if (getComputedStyle(p).overflow === 'visible') continue;
+            const b = p.getBoundingClientRect();
+            return { ring: true, cut: r.left - grow < b.left - 0.5 || r.right + grow > b.right + 0.5 || r.top - grow < b.top - 0.5 || r.bottom + grow > b.bottom + 0.5, text: row.textContent.trim().slice(0, 30) };
+          }
+          return { ring: true, cut: false };
+        });
+        if (!r) break;
+        seen++;
+        if (!r.ring || r.cut) cut.push(r.text);
+        await page.keyboard.press('Tab');
+      }
+      check(seen > 3, `#919 : ${seen} ligne(s) de liste atteinte(s) au clavier sur Pièces`);
+      check(cut.length === 0, `#919 : l'anneau de focus de ${cut.length} ligne(s) de liste est rogné par le cadre de la liste, ou absent (${cut.slice(0, 2).join(' ; ')})`);
+    }
+    // #926, #932: one marker says « this opens » (the chevron of the sprite, never the native
+    // triangle beside it), and a group of choices keeps no native groove
+    {
+      const marks = async (key, sel) => {
+        await go(page, key);
+        await ready(page);
+        return page.evaluate((sel) => [...document.querySelectorAll(sel)].map((s) => ({ native: getComputedStyle(s).listStyleType !== 'none', chevron: getComputedStyle(s, '::before').maskImage !== 'none' })), sel);
+      };
+      for (const [key, sel, what] of [['confort', '#view details.method > summary', '« Méthode » (#926)'], ['etat', '#view .incident-month > summary', 'un mois du journal des incidents (#932)']]) {
+        const m = await marks(key, sel);
+        check(m.length > 0 && m.every((x) => !x.native && x.chevron), `${what} : ${m.length} repli(s), dont ${m.filter((x) => x.native || !x.chevron).length} avec le triangle natif ou sans le chevron`);
+      }
+      await go(page, 'confort');
+      await ready(page);
+      const groove = await page.evaluate(() => [...document.querySelectorAll('#view fieldset.lower-rooms')].map((f) => getComputedStyle(f).borderTopStyle));
+      check(groove.length > 0 && groove.every((g) => g !== 'groove'), `#926 : le groupe « Pièces chauffées du niveau inférieur » garde le bord natif (${groove.join(', ') || 'groupe absent'})`);
+    }
     // #887: two pages were titled « Chauffe-eau »: the row of Pièces, which shows a cost, leads to
     // the page that has it (the room's), and the page of the hours has its own title and a way back
     await go(page, 'pieces');
