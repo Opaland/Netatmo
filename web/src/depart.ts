@@ -1,6 +1,6 @@
 // « Je pars quelques jours »: what an absence to come saves, before leaving. Pure rules: the slope of
-// the season's energy signature, the weather of the same dates in the past years, and the ordinary
-// use of the water heater. Everything here is an estimate, given as a range.
+// the season's energy signature, the weather of the same dates in the past years, and the losses of
+// a common water tank. Everything here is an estimate, given as a range.
 import { addDays, minusYears } from './aggregate';
 import type { Fit, Weather } from './analysis';
 
@@ -15,10 +15,7 @@ export const MAX_AWAY = 120;
 const YEARS = 10;
 /** A past year counts when nearly all its days have a temperature. */
 const MIN_COVER = 0.8;
-/**
- * Days that save nothing: the walls cool down slowly, and what they lost is given back on return;
- * the tank of the water heater too is heated once.
- */
+/** Days that save nothing: the walls cool down slowly, and what they lost is given back on return. */
 export const LOST_DAYS = 1;
 
 /** Nights away between two days, or null when the dates cannot be used. */
@@ -67,25 +64,25 @@ export function heatSaved(past: number[][], fit: Pick<Fit, 'slope' | 'balance'>,
   return { kwh: mean(each), low: Math.min(...each), high: Math.max(...each), years: past.length, temp: mean(past.map(mean)) };
 }
 
-/** kWh saved by cutting the water heater: its ordinary days, less the one that warms the tank up again. Null: not enough days. */
-export function waterSaved(water: Map<string, number>, last: string, nights: number, days = 60): number | null {
-  const v: number[] = [];
-  for (let i = 0; i < days; i++) {
-    const k = water.get(addDays(last, -i));
-    if (k !== undefined && k > 0) v.push(k);
-  }
-  if (v.length < 14) return null;
-  v.sort((a, b) => a - b);
-  return v[Math.floor(v.length / 2)] * Math.max(0, nights - LOST_DAYS);
+/** A 200 l tank kept at 60 °C: what it loses a day, and what warms it up again from cold (kWh). */
+export const TANK_LOSS_DAY = 1.5;
+export const TANK_HEAT = 9.3;
+
+/**
+ * kWh saved by cutting the water heater: with nobody drawing hot water, only the losses of the tank
+ * are avoided, less the heat it gave up while cooling, which the return pays back.
+ */
+export function tankSaved(nights: number): number {
+  return Math.max(0, TANK_LOSS_DAY * nights - TANK_HEAT * (1 - Math.exp((-nights * TANK_LOSS_DAY) / TANK_HEAT)));
 }
 
-/** The temperature asked of the rooms while the home is lived in: the mean of the setpoints of [from, to]. */
-export function usualSetpoint(temps: Map<string, Map<string, [number, number | null]>>, rooms: Set<string>, from: string, to: string): number | null {
+/** The temperature asked of the rooms while the home is lived in: the mean of the setpoints over the days of [from, to] that `heated` keeps (in summer they are left low). */
+export function usualSetpoint(temps: Map<string, Map<string, [number, number | null]>>, rooms: Set<string>, from: string, to: string, heated: (day: string) => boolean): number | null {
   let s = 0;
   let n = 0;
   for (const [room, days] of temps) {
     if (!rooms.has(room)) continue;
-    for (const [d, [, asked]] of days) if (d >= from && d <= to && asked !== null) (s += asked), n++;
+    for (const [d, [, asked]] of days) if (d >= from && d <= to && asked !== null && heated(d)) (s += asked), n++;
   }
   return n >= 30 ? s / n : null;
 }

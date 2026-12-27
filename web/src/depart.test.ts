@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from './aggregate';
 import type { Weather } from './analysis';
-import { heatSaved, nightsAway, pastWeather, usualSetpoint, waterSaved } from './depart';
+import { heatSaved, nightsAway, pastWeather, tankSaved, usualSetpoint } from './depart';
 
 const fill = (w: Weather, from: string, n: number, t: number) => {
   for (let i = 0; i < n; i++) w.set(addDays(from, i), [t - 3, t + 3, t]);
@@ -43,17 +43,18 @@ describe('« Je pars » : chauffage évité', () => {
 });
 
 describe('« Je pars » : eau chaude et température habituelle', () => {
-  it('prend la journée ordinaire du chauffe-eau, moins une remise en chauffe', () => {
-    const water = new Map<string, number>();
-    for (let i = 0; i < 30; i++) water.set(addDays('2026-12-26', -i), i === 3 ? 40 : 5);
-    expect(waterSaved(water, '2026-12-26', 7)).toBe(30);
-    expect(waterSaved(water, '2026-12-26', 1)).toBe(0);
-    expect(waterSaved(new Map([['2026-12-26', 5]]), '2026-12-26', 7)).toBeNull();
+  it('ballon coupé : ses pertes seulement, moins la remise en chauffe', () => {
+    expect(tankSaved(7)).toBeCloseTo(4.2, 1);
+    expect(tankSaved(1)).toBeLessThan(0.2);
+    expect(tankSaved(60)).toBeCloseTo(60 * 1.5 - 9.3, 1); // cold for long: every loss but one full tank
   });
   it('moyenne les températures demandées des radiateurs, pas celles des autres pièces', () => {
     const room = (t: number | null) => new Map(Array.from({ length: 40 }, (_, i) => [addDays('2026-01-01', i), [20, t]] as [string, [number, number | null]]));
     const temps = new Map([['a', room(18)], ['b', room(20)], ['c', room(5)], ['d', room(null)]]);
-    expect(usualSetpoint(temps, new Set(['a', 'b', 'd']), '2026-01-01', '2026-12-31')).toBe(19);
-    expect(usualSetpoint(temps, new Set(['d']), '2026-01-01', '2026-12-31')).toBeNull();
+    expect(usualSetpoint(temps, new Set(['a', 'b', 'd']), '2026-01-01', '2026-12-31', () => true)).toBe(19);
+    // the days without heating (a low setpoint left all summer) do not count
+    const summer = new Map([['a', new Map([...room(19), ...Array.from({ length: 90 }, (_, i) => [addDays('2026-06-01', i), [24, 7]] as [string, [number, number | null]])])]]);
+    expect(usualSetpoint(summer, new Set(['a']), '2026-01-01', '2026-12-31', (d) => d < '2026-05-01')).toBe(19);
+    expect(usualSetpoint(temps, new Set(['d']), '2026-01-01', '2026-12-31', () => true)).toBeNull();
   });
 });

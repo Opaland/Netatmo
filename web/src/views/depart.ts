@@ -3,18 +3,20 @@
 // never kept nor sent, an empty home is nobody's business.
 import { addDays } from '../aggregate';
 import { signaturePoints } from '../analysis';
-import { activeRooms, ds } from '../app';
+import { ds } from '../app';
 import { referenceSeason } from '../checks';
 import { alertHtml } from '../components';
-import { DEFAULT_LEFT, DEFAULT_USUAL, LEFT_TEMPS, LOST_DAYS, MAX_AWAY, heatSaved, nightsAway, pastWeather, usualSetpoint, waterSaved } from '../depart';
+import { DEFAULT_LEFT, DEFAULT_USUAL, LEFT_TEMPS, LOST_DAYS, MAX_AWAY, TANK_LOSS_DAY, heatSaved, nightsAway, pastWeather, tankSaved, usualSetpoint } from '../depart';
 import { dayShort, fmt1, localDay } from '../glossary';
 import '../simulators.css';
 import { html } from '../trusted';
-import { avgPrice, esc, fmtEur, filtered, fmtKwh, lastDay } from '../ui';
-import { offlineNow } from './offline-rooms';
+import { avgPrice, esc, fmtEur, fmtKwh, lastDay } from '../ui';
+import { offlineNow, stoppedIn, stoppedShown } from './offline-rooms';
 import { heatingPrice } from './setpoint';
 import { currentHcHp } from './waterheater';
 
+/** Below this outdoor mean (°C), the home is heated: its setpoints are the ones one lives with. */
+const COLD_DAY = 12;
 const LEFT_LABEL: Record<number, string> = { 7: '7 °C, hors-gel', 12: '12 °C', 14: '14 °C', 16: '16 °C', 17: '17 °C' };
 
 const line = (what: string, value: string, note: string) => `<div><dt>${what}<small class="muted">${note}</small></dt><dd class="num">${value}</dd></div>`;
@@ -23,16 +25,18 @@ const range = (a: number, b: number, f: (v: number) => string) => (f(a) === f(b)
 export function mountDepart(zone: HTMLElement | null) {
   if (!zone?.isConnected) return;
   const d = ds!;
-  const records = filtered();
+  // the whole home leaves, whatever the filter of the other screens
+  const records = d.records;
   const last = lastDay();
   const ref = d.weather ? referenceSeason(signaturePoints(records, d.weather), last) : null;
-  const heating = new Set(activeRooms().filter((r) => r.category === 'heating').map((r) => r.id));
-  const usual = (ref && usualSetpoint(d.temps, heating, ref.from, ref.to)) ?? null;
-  const water = new Map<string, number>();
-  for (const r of records) if (r.cat === 'water_heater') water.set(r.day, (water.get(r.day) ?? 0) + r.kwh);
+  const still = stoppedShown();
+  const heating = new Set(records.filter((r) => r.cat === 'heating' && !still.has(r.room)).map((r) => r.room));
+  const usual = (ref && usualSetpoint(d.temps, heating, ref.from, ref.to, (day) => (d.weather!.get(day)?.[2] ?? 99) < COLD_DAY)) ?? null;
+  const tank = records.some((r) => r.cat === 'water_heater');
   const today = localDay();
   const start = addDays(today, 1);
   const off = offlineNow();
+  const stopped = [...new Set(stoppedIn(last, last).map((o) => o.name))];
   zone.removeAttribute('aria-busy');
   zone.innerHTML = html(`<section class="card" id="depart-card" aria-labelledby="depart-title">
     <div class="card-head"><h2 id="depart-title">Je pars quelques jours</h2></div>
@@ -46,14 +50,15 @@ export function mountDepart(zone: HTMLElement | null) {
     <ol class="dep-steps">
       <li>Passer les radiateurs en mode absence dans l’application du fabricant, avec la date du retour si elle la demande. Sinon, compter quelques heures pour que les pièces remontent.</li>
       ${off.length ? `<li><strong>À régler sur place</strong>, hors ligne : ${esc(off.map((o) => o.name).join(', '))}. L’ordre donné à distance n’y arrivera pas.</li>` : ''}
-      ${water.size ? '<li>Couper le chauffe-eau au tableau électrique. Au retour, le laisser chauffer un cycle complet avant la première douche.</li>' : ''}
-      <li>Par temps de gel, garder au moins le hors-gel dans les pièces où passe l’eau.</li>
+      ${stopped.length ? `<li id="dep-frost"><strong>Radiateur arrêté</strong> : ${esc(stopped.join(', '))}. Rien n’y protège du gel en votre absence : le remettre en hors-gel ou, s’il risque de geler, couper l’eau et purger.</li>` : ''}
+      <li>Par temps de gel, garder au moins le hors-gel dans toutes les pièces où passe l’eau.</li>
+      ${tank ? '<li>Couper le chauffe-eau au tableau électrique, sauf s’il est dans un local qui peut geler. Au retour, le laisser chauffer un cycle complet (au moins 55 °C) avant la première douche.</li>' : ''}
     </ol>
     <p class="hint muted">Ces dates restent sur cet écran : elles ne sont ni enregistrées ni envoyées.</p>
     <details class="table-details"><summary>Comment c'est calculé</summary>
       <p class="hint"><strong>Chauffage</strong> : la signature énergétique de la dernière saison donne les kWh de plus par degré de froid. Elle est appliquée à la météo des mêmes dates les années passées, avec la température habituelle${usual === null ? `, supposée de ${DEFAULT_USUAL} °C faute de relevé` : ` (${fmt1(usual)} °C demandés en moyenne)`}, puis avec celle que vous laissez. La fourchette va de l’année la plus douce à la plus froide.</p>
-      <p class="hint"><strong>Chauffe-eau</strong> : sa journée médiane des 60 derniers jours.</p>
-      <p class="hint muted">Dans les deux cas, ${LOST_DAYS} jour est retiré : les murs mettent du temps à refroidir, puis il faut les réchauffer, comme le ballon. Le soleil, le vent et un poêle ne sont pas comptés.</p>
+      <p class="hint"><strong>Chauffe-eau</strong> : personne ne tire d’eau chaude, le couper n’évite donc que les pertes du ballon. Hypothèse : 200 litres, ${fmt1(TANK_LOSS_DAY)} kWh perdus par jour, moins ce qu’il faut pour le réchauffer au retour. L’eau chaude que vous n’utilisez pas pendant l’absence n’est pas comptée comme une économie.</p>
+      <p class="hint muted">Pour le chauffage, ${LOST_DAYS} jour est retiré : les murs mettent du temps à refroidir, puis il faut les réchauffer. Le soleil, le vent et un poêle ne sont pas comptés.</p>
     </details>
   </section>`);
   const from = zone.querySelector<HTMLInputElement>('#dep-from')!;
@@ -64,20 +69,21 @@ export function mountDepart(zone: HTMLElement | null) {
   const waterPrice = currentHcHp()?.hc ?? avgPrice();
   const show = () => {
     const nights = nightsAway(from.value, to.value);
-    if (nights === null) {
-      result.innerHTML = html(alertHtml('info', `Choisissez un retour après le départ, dans les ${MAX_AWAY} jours.`));
+    if (nights === null || from.value < today) {
+      result.innerHTML = html(alertHtml('info', from.value < today ? 'Choisissez un départ à venir.' : `Choisissez un retour après le départ, dans les ${MAX_AWAY} jours.`));
       return;
     }
     const heat = ref ? heatSaved(pastWeather(d.weather!, from.value, nights), ref.fit, usual ?? DEFAULT_USUAL, Number(left.value), nights) : null;
-    const tank = water.size ? waterSaved(water, last, nights) : null;
+    const cut = tank ? tankSaved(nights) : null;
     const eur = (kwh: number, price: number | null) => (price === null ? null : kwh * price);
-    const sum = (h: number) => ({ kwh: h + (tank ?? 0), eur: heatPrice === null || (tank !== null && waterPrice === null) ? null : h * heatPrice + (tank ?? 0) * (waterPrice ?? 0) });
+    const sum = (h: number) => ({ kwh: h + (cut ?? 0), eur: heatPrice === null || (cut !== null && waterPrice === null) ? null : h * heatPrice + (cut ?? 0) * (waterPrice ?? 0) });
     const low = sum(heat?.low ?? 0);
     const high = sum(heat?.high ?? 0);
-    const worth = high.kwh >= 1;
+    const worth = high.eur === null ? high.kwh >= 1 : high.eur >= 1;
     const total = low.eur !== null && high.eur !== null ? range(low.eur, high.eur, fmtEur) : range(low.kwh, high.kwh, fmtKwh);
     const money = (kwh: number, price: number | null) => {
       const e = eur(kwh, price);
+      if (kwh < 0.5) return 'presque rien';
       return `≈ ${fmtKwh(Math.round(kwh))}${e === null ? '' : `, ${e < 1 ? 'moins de 1 €' : fmtEur(e)}`}`;
     };
     result.innerHTML = html(`<p class="bill-lead">${
@@ -88,15 +94,18 @@ export function mountDepart(zone: HTMLElement | null) {
           ? line(
               `Chauffage laissé à ${esc(left.value)} °C`,
               money(heat.kwh, heatPrice),
-              `${heat.years > 1 ? `météo de ces dates sur ${heat.years} ans` : 'météo de ces dates l’an dernier'}, ${fmt1(heat.temp)} °C dehors en moyenne`,
+              `${heat.years > 1 ? `météo de ces dates sur ${heat.years} ans` : 'météo de ces dates sur une seule année passée'}, ${fmt1(heat.temp)} °C dehors en moyenne`,
             )
           : line('Chauffage', '—', 'non estimé : il faut la météo de ces dates et une saison de chauffe')
-      }${tank === null ? '' : line('Chauffe-eau coupé', money(tank, waterPrice), 'moins la remise en chauffe du ballon')}</dl>`);
+      }${cut === null ? '' : line('Chauffe-eau coupé', money(cut, waterPrice), 'pertes d’un ballon de 200 litres, moins sa remise en chauffe')}</dl>`);
   };
   // the return follows a departure pushed after it: the dates never cross under the finger
   from.addEventListener('change', () => {
-    if (from.value && to.value <= from.value) to.value = addDays(from.value, 7);
-    if (from.value) to.min = addDays(from.value, 1);
+    // a year being typed (« 20261 ») is not a date yet
+    if (/^\d{4}-/.test(from.value)) {
+      if (to.value <= from.value) to.value = addDays(from.value, 7);
+      to.min = addDays(from.value, 1);
+    }
     show();
   });
   to.addEventListener('change', show);

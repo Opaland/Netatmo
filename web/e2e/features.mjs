@@ -742,6 +742,7 @@ try {
     check(long > week, `« Je pars » : trois semaines (${long} €) ne rapportent pas plus qu'une (${week} €)`);
     await page.locator('#dep-to').fill(later(-2));
     check(/retour après le départ/.test(await page.locator('#dep-result').innerText()), '« Je pars » : un retour avant le départ n’est pas dit');
+    check(/Radiateur arrêté\s: \S/.test(await page.locator('#dep-frost').innerText()), '« Je pars » : la pièce au poêle, sans radiateur, n’est pas signalée pour le gel');
     check(/hors ligne\s: \S/.test(await page.locator('.dep-steps').innerText()), '« Je pars » : la pièce hors ligne n’est pas nommée');
     const after = await kept();
     check(after === before && !after.includes(later(21)), '« Je pars » : des dates d’absence sont écrites sur l’appareil');
