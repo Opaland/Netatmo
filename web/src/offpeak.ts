@@ -8,6 +8,11 @@
 // afternoon) from a day it notifies; every computation takes, for each day, the ranges in force
 // that day (`rangesOn`, `shareOn`). Read: a change of placement is detected in the half hours of
 // the radiators (`periodsFromR30`); typed: a range may carry « à compter du » a day.
+// #797 (D142): the ranges may differ in summer (1 April → 31 October) and in winter (1 November →
+// 31 March), as the second phase of the CRE reform places them. A typed range may carry a season;
+// the ranges typed for the season of a day win over those read that day (the radiators are off in
+// summer: the half hours tell nothing then). Every computation asks for the ranges of a day
+// through `periodOfDay` (`rangesOfDay`, `shareOn`). Without a typed season, nothing changes.
 // Pure functions, no DOM, no app state: unit-tested in offpeak.test.ts, fuzzed in fuzz.test.ts.
 import { addDays } from './aggregate';
 import { dayLong } from './glossary';
@@ -19,9 +24,25 @@ export interface HcRange {
   to: number;
 }
 
-/** A range typed in ⚙ Mon contrat: « à compter du » `since` (YYYY-MM-DD), else from the start. */
+/** #797: summer is 1 April → 31 October, winter 1 November → 31 March (fixed dates, D142). */
+export type Season = 'summer' | 'winter';
+const SEASONS: readonly Season[] = ['summer', 'winter'];
+/**
+ * #797: the season of a day « YYYY-MM-DD », read in its text (no Date: no time zone, and a
+ * daylight saving day is a day like another).
+ */
+export function seasonOf(day: string): Season {
+  const md = day.slice(5, 10);
+  return md >= '04-01' && md <= '10-31' ? 'summer' : 'winter';
+}
+
+/**
+ * A range typed in ⚙ Mon contrat: « à compter du » `since` (YYYY-MM-DD), else from the start;
+ * #797: in `season` only, else all year.
+ */
 export interface TypedRange extends HcRange {
   since?: string;
+  season?: Season;
 }
 
 /** The ranges in force from `since` (YYYY-MM-DD) on; null: from the start of what is known. */
@@ -37,6 +58,12 @@ export interface OffPeakPeriod extends HcPeriod {
   share: number[];
 }
 
+/** #797: a period of the typed ranges of one season. */
+export interface SeasonalPeriod extends OffPeakPeriod {
+  /** Typed with a season (not « all year » only): wins over the half hours read. */
+  declared: boolean;
+}
+
 export interface OffPeak {
   /** The ranges in force now (those of the last period). */
   ranges: HcRange[];
@@ -45,6 +72,12 @@ export interface OffPeak {
   source: HcSource;
   /** #441: every period, oldest first; the first one also covers the days before its `since`. */
   periods: OffPeakPeriod[];
+  /**
+   * #797: only when a typed range carries a season: the typed ranges of each season, dated as
+   * `periods`. `ranges`, `share` and `periods` are then what applies without them (read, else
+   * typed, else assumed): ask `periodOfDay` for a day.
+   */
+  seasonal?: Record<Season, SeasonalPeriod[]>;
 }
 
 const DAY = 1440;
@@ -249,6 +282,7 @@ function isDay(v: unknown): v is string {
  * MAX_RANGES; anything else is dropped. « HH:MM » strings are accepted too (the form). #441: a
  * range may carry `since`, a real day « YYYY-MM-DD »; with an invalid one the range is dropped
  * (it would else apply from the start); a range without it, saved before #441, stays valid.
+ * #797: a range may carry `season`, « summer » or « winter »; any other value drops the range.
  */
 export function parseHcRanges(raw: unknown): TypedRange[] {
   if (!Array.isArray(raw)) return [];
@@ -267,19 +301,27 @@ export function parseHcRanges(raw: unknown): TypedRange[] {
     const to = Object.hasOwn(o, 'to') ? minute(o.to) : null;
     if (from === null || to === null || from === to) continue;
     const since = Object.hasOwn(o, 'since') ? o.since : undefined;
-    if (since === undefined || since === null || since === '') out.push({ from, to });
-    else if (isDay(since)) out.push({ from, to, since });
+    const season = Object.hasOwn(o, 'season') ? o.season : undefined;
+    const dated = !(since === undefined || since === null || since === '');
+    const seasoned = !(season === undefined || season === null || season === '');
+    // an invalid day or season drops the range: it would else apply from the start, or all year
+    if (dated && !isDay(since)) continue;
+    if (seasoned && !SEASONS.includes(season as Season)) continue;
+    out.push({ from, to, ...(dated ? { since: since as string } : {}), ...(seasoned ? { season: season as Season } : {}) });
   }
   return out;
 }
 
 /**
  * #441: typed ranges grouped into periods: those without a day from the start, those « à compter
- * du » a day from that day on (every range of a new contract carries its day).
+ * du » a day from that day on (every range of a new contract carries its day). #797: with
+ * `season`, the ranges in force in that season only.
  */
-export function periodsOfTyped(typed: readonly TypedRange[]): HcPeriod[] {
+export function periodsOfTyped(typed: readonly TypedRange[], season?: Season): HcPeriod[] {
   const by = new Map<string | null, HcRange[]>();
-  for (const { from, to, since } of typed) {
+  for (const { from, to, since, season: s } of typed) {
+    // #797: for one season, its ranges and those of all year; a day without any is not a period
+    if (season && s && s !== season) continue;
     const k = since ?? null;
     (by.get(k) ?? by.set(k, []).get(k)!).push({ from, to });
   }
@@ -299,14 +341,59 @@ export function periodOn<P extends HcPeriod>(periods: readonly P[], day: string)
 }
 /** #441: the ranges in force on `day` (periodOn); empty without periods. */
 export const rangesOn = (periods: readonly HcPeriod[], day: string): HcRange[] => periodOn(periods, day)?.ranges ?? [];
+
+/** The last period started on or before `day`; unlike periodOn, none before the first dated one. */
+function startedOn<P extends HcPeriod>(periods: readonly P[], day: string): P | undefined {
+  let at: P | undefined;
+  for (const p of periods) if (p.since === null || p.since <= day) at = p;
+  return at;
+}
+
+/**
+ * #797: the period in force on `day`, season included: the one every computation of a day takes.
+ * With half hours read, the typed ranges win on the days whose season was typed (`declared`),
+ * from their « à compter du » day; else the periods read. Without, the typed ranges of the
+ * season of the day (those of the other season when none was typed for this one).
+ */
+export function periodOfDay(o: OffPeak, day: string): OffPeakPeriod | undefined {
+  const list = o.seasonal?.[seasonOf(day)];
+  if (list?.length) {
+    if (o.source !== 'releves') return periodOn(list, day);
+    const t = startedOn(list, day);
+    if (t?.declared) return t;
+  }
+  return periodOn(o.periods, day);
+}
+/** #797: the ranges in force on `day`, season included. */
+export const rangesOfDay = (o: OffPeak, day: string): HcRange[] => periodOfDay(o, day)?.ranges ?? o.ranges;
 /** #441: share (0..1) of each half hour that is off-peak on `day` (solar simulator, car charge). */
-export const shareOn = (o: OffPeak, day: string): number[] => periodOn(o.periods, day)?.share ?? o.share;
+export const shareOn = (o: OffPeak, day: string): number[] => periodOfDay(o, day)?.share ?? o.share;
+
+/** #797: the typed ranges of each season, dated; undefined when no range carries a season. */
+function seasonalOf(typed: readonly TypedRange[] | null | undefined): Record<Season, SeasonalPeriod[]> | undefined {
+  if (!typed?.some((r) => r.season)) return undefined;
+  // a group (the ranges « à compter du » the same day) is declared when one of its ranges has a season
+  const declared = new Set(typed.filter((r) => r.season).map((r) => r.since ?? null));
+  const of = (season: Season) =>
+    periodsOfTyped(typed, season).map((p) => ({ since: p.since, ranges: p.ranges, share: slotShares(p.ranges), declared: declared.has(p.since) }));
+  return { summer: of('summer'), winter: of('winter') };
+}
+
+/**
+ * #797: for the views that read the half hours themselves (schedules, band of a room): the
+ * ranges typed for the season of `day`, in force that day; null when none (the half hours decide).
+ */
+export function declaredRangesOn(typed: readonly TypedRange[] | null | undefined, day: string): HcRange[] | null {
+  const t = startedOn(seasonalOf(typed)?.[seasonOf(day)] ?? [], day);
+  return t?.declared ? t.ranges : null;
+}
 
 const isPeriods = (x: readonly (HcRange | HcPeriod)[]): x is readonly HcPeriod[] => x.some((p) => Object.hasOwn(p, 'ranges'));
 
 /**
  * The ranges to use: read in the data, else typed, else 22 h → 6 h. Each may be dated (#441):
- * periods read, typed ranges « à compter du » a day; plain ranges make one period.
+ * periods read, typed ranges « à compter du » a day; plain ranges make one period. #797: typed
+ * ranges with a season add `seasonal`; without one the result is what it was.
  */
 export function resolveOffPeak(read: readonly (HcRange | HcPeriod)[] | null | undefined, typed: readonly TypedRange[] | null | undefined): OffPeak {
   const pick = (periods: readonly HcPeriod[], source: HcSource): OffPeak => {
@@ -315,6 +402,13 @@ export function resolveOffPeak(read: readonly (HcRange | HcPeriod)[] | null | un
     return { ranges: last.ranges, share: last.share, source, periods: ps };
   };
   const readPeriods = read?.length ? (isPeriods(read) ? read.filter((p) => p.ranges.length) : [{ since: null, ranges: read as HcRange[] }]) : [];
+  const seasonal = seasonalOf(typed);
+  if (seasonal) {
+    // #797: without half hours read, the winter ranges are the base (those of summer when no
+    // winter range was typed: rather than no off-peak hour at all)
+    const base = readPeriods.length ? pick(readPeriods, 'releves') : pick(seasonal.winter.length ? seasonal.winter : seasonal.summer, 'saisies');
+    return { ...base, seasonal };
+  }
   if (readPeriods.length) return pick(readPeriods, 'releves');
   if (typed?.length) return pick(periodsOfTyped(typed), 'saisies');
   return pick([{ since: null, ranges: [...FALLBACK_RANGES] }], 'supposees');
@@ -354,5 +448,39 @@ export function periodsText(periods: readonly HcPeriod[]): string {
     .join(' ; ');
 }
 
-/** « Heures creuses lues dans vos relevés : 2 h 15 → 7 h 45, 13 h 15 → 15 h 45 » (#441: dated). */
-export const offPeakSentence = (o: OffPeak) => `Heures creuses ${SOURCE_TEXT[o.source]} : ${o.periods?.length ? periodsText(o.periods) : rangesText(o.ranges)}`;
+/** #797: the bounds of each season, said as on the screen. */
+export const SEASON_TEXT: Record<Season, { bounds: string; name: string }> = {
+  summer: { bounds: 'du 1er avril au 31 octobre', name: 'été' },
+  winter: { bounds: 'du 1er novembre au 31 mars', name: 'hiver' },
+};
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * « Heures creuses lues dans vos relevés : 2 h 15 → 7 h 45, 13 h 15 → 15 h 45 » (#441: dated).
+ * #797: with a typed season, one sentence per season and where its ranges come from.
+ */
+export function offPeakSentence(o: OffPeak): string {
+  const base = `${SOURCE_TEXT[o.source]} : ${o.periods?.length ? periodsText(o.periods) : rangesText(o.ranges)}`;
+  if (!o.seasonal) return `Heures creuses ${base}`;
+  const of = (season: Season) => {
+    const list = o.seasonal![season];
+    const typed = list.length > 0 && (o.source !== 'releves' || list[list.length - 1].declared);
+    return `${capital(SEASON_TEXT[season].bounds)}, ${typed ? `${SOURCE_TEXT.saisies} : ${periodsText(list)}` : base}`;
+  };
+  return `Heures creuses selon la saison. ${of('summer')}. ${of('winter')}`;
+}
+
+/**
+ * What is typed, said in ⚙ Mon contrat. Without a season: the dated periods (#441). #797: with
+ * one, each range with its season, grouped by « à compter du » day.
+ */
+export function typedText(typed: readonly TypedRange[]): string {
+  if (!typed.some((r) => r.season)) return periodsText(periodsOfTyped(typed));
+  const days = [...new Set(typed.map((r) => r.since ?? null))].sort((a, b) => (a === b ? 0 : a === null ? -1 : b === null ? 1 : a < b ? -1 : 1));
+  return days
+    .map((d) => {
+      const ranges = typed.filter((r) => (r.since ?? null) === d).map((r) => `${rangesText([r])}${r.season ? ` (${SEASON_TEXT[r.season].name})` : ''}`);
+      return `${d ? `à compter du ${dayLong(d)} : ` : ''}${ranges.join(', ')}`;
+    })
+    .join(' ; ');
+}

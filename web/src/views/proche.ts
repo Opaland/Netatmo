@@ -21,6 +21,7 @@ import {
   plainEur,
   plainNum,
   roomFeel,
+  saysEuros,
   term,
   verdictSentences,
   verdictTitle,
@@ -58,9 +59,10 @@ function verdictCard(from: string, to: string): string {
   const v = sc.v;
   if (!v || !sc.m) return '';
   const eur = sc.m.unit === '€' ? writtenGap(sc.m) : null;
-  const sentences = verdictSentences({ ...v, eur, wood: sc.wood }, from, '{kwh}');
-  // the euros say it all; without prices, the two figures in kWh
-  const shown = eur !== null && Math.round(Math.abs(eur)) >= 1 ? [sentences[sentences.length - 1]] : sentences.slice(0, 2);
+  const plain = { ...v, eur, wood: sc.wood };
+  const sentences = verdictSentences(plain, from, '{kwh}');
+  // the euros say it all; without them (no prices, or « comme d'habitude », #879), the two figures in kWh
+  const shown = saysEuros(plain) ? [sentences[sentences.length - 1]] : sentences.slice(0, 2);
   const mark = icon(({ low: 'down', normal: 'equal', high: 'up' } as const)[v.level], 'inline');
   return `<section class="card proche-verdict verdict-${v.level}">
     <span class="mark" aria-hidden="true">${mark}</span>
