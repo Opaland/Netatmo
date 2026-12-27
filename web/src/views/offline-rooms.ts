@@ -10,6 +10,7 @@ import {
   type OfflineEstimate,
   type OfflineRun,
   type StoppedRoom,
+  applyCut,
   applyStopped,
   type CompletedDays,
   completedDays,
@@ -31,8 +32,10 @@ import {
   readOnBoth,
   withoutIdleStops,
 } from '../room-offline';
+import { cutRooms } from '../panel';
 import { lsKey } from '../scope';
 import { fmtKwh } from '../ui';
+import { currentPanel } from './panel-state';
 
 // ------------------------------------------------------------------ stopped on purpose (foyer)
 const LS = lsKey('stopped-draft');
@@ -77,11 +80,12 @@ const memo = new WeakMap<Dataset, { key: string; info: OfflineInfo }>();
 export function offlineInfo(): OfflineInfo {
   const d = ds!;
   const stopped = stoppedRooms();
-  const key = JSON.stringify(stopped);
+  const r = rawDataset() ?? d;
+  const cut = cutRooms(currentPanel(), r.meta.rooms);
+  const key = JSON.stringify([stopped, [...cut]]);
   const hit = memo.get(d);
   if (hit?.key === key) return hit.info;
-  const r = rawDataset() ?? d;
-  const runs = applyStopped(offlineRuns(withoutIdleStops(r.records, stopped), r.meta.rooms, r.meta.last_day ?? ''), stopped);
+  const runs = applyCut(applyStopped(offlineRuns(withoutIdleStops(r.records, stopped), r.meta.rooms, r.meta.last_day ?? ''), stopped), cut);
   const estimate = estimateOffline(r.records, runs, r.linky, r.weather);
   const info = { runs: displayRuns(runs, d.roomMap), estimate: displayEstimate(estimate, d.roomMap), lost: lostRoomDays(r.records, r.meta.last_day ?? '', stopped), raw: { runs, estimate } };
   memo.set(d, { key, info });
@@ -101,7 +105,7 @@ export const offlineEstimate = (room: string, from: string, to: string) => estim
 export function offlineLine(room: string, from: string, to: string): string {
   const run = offlineRun(room, from, to);
   if (!run) return '';
-  if (run.stopped) return `${offlineText(run)} · pas de données attendues`;
+  if (run.stopped || run.cut) return `${offlineText(run)} · pas de données attendues`;
   const est = offlineEstimate(room, from, to);
   return `${offlineText(run)}${est !== null ? ` · ≈ ${fmtKwh(est)} estimés d’après le compteur` : ' · plus mesurée'}`;
 }
@@ -124,11 +128,17 @@ export function comparableRecords(records: DayRecord[], from: string, to: string
   return { records: w.records, left: [...named(w.whole), ...named(w.partial, PARTLY)] };
 }
 
+/** #1054: names shown of the rooms cut at the panel right now. */
+export function cutNow(): Set<string> {
+  const names = new Map(activeRooms().map((r) => [r.id, r.name]));
+  return new Set(offlineInfo().runs.filter((r) => r.cut && names.has(r.room)).map((r) => names.get(r.room)!));
+}
+
 /** Rooms shown out of reach right now (ongoing run, not switched off on purpose): the alerts. */
 export function offlineNow(): { id: string; name: string; run: OfflineRun }[] {
   const names = new Map(activeRooms().map((r) => [r.id, r.name]));
   return offlineInfo()
-    .runs.filter((r) => r.ongoing && !r.stopped && names.has(r.room))
+    .runs.filter((r) => r.ongoing && !r.stopped && !r.cut && names.has(r.room))
     .map((run) => ({ id: run.room, name: names.get(run.room)!, run }));
 }
 

@@ -5,7 +5,7 @@ import { WITH_SUBSCRIPTION } from './synthese';
 import { MONTHS_LONG } from './aggregate';
 import { plural } from './glossary';
 import { powerDays } from './meter';
-import { type DaySplit, type OfferCost, type TempoRow, type TrveRow, compareOffers } from './analysis';
+import { type DaySplit, type OfferCost, type TempoRow, type TrveRow, NO_BASE_TEXT, comparedOffers, compareOffers } from './analysis';
 
 const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -44,7 +44,7 @@ export function offersForYear(year: number, input: OffersInput): OffersYear | nu
   const splits = input.splits.filter((s) => s.day.startsWith(`${year}-`));
   const costs = compareOffers(splits, input.kvaAt, input.base, input.hphc, input.tempo, input.tempoDays);
   if (!costs.hphc.days) return null;
-  const best = (['base', 'hphc', 'tempo'] as const).reduce((a, b) => (offerTotal(costs[b]) < offerTotal(costs[a]) ? b : a));
+  const best = comparedOffers(costs).reduce<OfferKey>((a, b) => (offerTotal(costs[b]) < offerTotal(costs[a]) ? b : a), 'hphc');
   return { year, days: costs.hphc.days, costs, best, scope: input.scope };
 }
 
@@ -63,13 +63,14 @@ export function offersSectionHtml(o: OffersYear | null): string {
     }</p>
     ${tableHtml(
       ['Offre', 'Énergie', 'Abonnement', 'Total'],
-      (['base', 'hphc', 'tempo'] as const).map((k) => [
+      comparedOffers(o.costs).map((k) => [
         k === o.best ? `<strong>${OFFER_NAMES[k]}</strong>` : OFFER_NAMES[k],
         eur(o.costs[k].energy),
         eur(o.costs[k].subscription),
         k === o.best ? `<strong>${eur(offerTotal(o.costs[k]))}</strong>` : eur(offerTotal(o.costs[k])),
       ]),
     )}
+    ${o.costs.base.days ? '' : `<p class="hint muted">${NO_BASE_TEXT}</p>`}
     <p class="hint muted">Tarifs réglementés EDF (CRE, open data) jour par jour, abonnement compris, à la puissance du contrat. Périmètre : ${
       o.scope === 'logement' ? 'tout le logement (compteur Linky)' : 'radiateurs et chauffe-eau seulement'
     }. Tempo : couleur réelle de chaque jour, sans changement d'habitudes.</p>

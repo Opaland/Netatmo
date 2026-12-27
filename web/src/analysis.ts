@@ -724,6 +724,14 @@ export interface OfferCost {
   days: number; // days actually priced
 }
 
+/** #1035: above this power (kVA) EDF's regulated Base tariff is not offered. */
+export const BASE_MAX_KVA = 15;
+export const NO_BASE_TEXT = `Base n’est pas comparée : ce tarif n’est pas proposé au-delà de ${BASE_MAX_KVA} kVA.`;
+
+const OFFER_KEYS = ['base', 'hphc', 'tempo'] as const;
+/** The offers that compareOffers priced: an offer left out has zero days, never a total of 0 €. */
+export const comparedOffers = (costs: Record<(typeof OFFER_KEYS)[number], OfferCost>) => OFFER_KEYS.filter((k) => costs[k].days > 0);
+
 export function compareOffers(
   splits: DaySplit[],
   kvaAt: (day: string) => number,
@@ -743,17 +751,24 @@ export function compareOffers(
     const h = rowAt(hphc, kva, s.day);
     const t = rowAt(tempo, kva, s.day);
     const colour = tempoDays.get(s.day) as 1 | 2 | 3 | undefined;
-    // Only days where all three offers can be priced, so totals stay comparable.
-    if (!b || !h || !t || !colour) continue;
-    out.base.energy += (s.hc + s.hp) * b.hp;
-    out.base.subscription += dayShareOfYear(b.fixedYear, s.day);
+    // Only days where every offer proposed at this power can be priced, so totals stay comparable.
+    // #1035: above 15 kVA without a Base grid, the other two are compared without it.
+    const baseOffered = kva <= BASE_MAX_KVA || base.some((r) => r.kva === kva);
+    if ((baseOffered && !b) || !h || !t || !colour) continue;
+    if (b) {
+      out.base.energy += (s.hc + s.hp) * b.hp;
+      out.base.subscription += dayShareOfYear(b.fixedYear, s.day);
+      out.base.days++;
+    }
     out.hphc.energy += s.hc * h.hc + s.hp * h.hp;
     out.hphc.subscription += dayShareOfYear(h.fixedYear, s.day);
     const [thc, thp] = t.prices[colour];
     out.tempo.energy += s.hc * thc + s.hp * thp;
     out.tempo.subscription += dayShareOfYear(t.fixedYear, s.day);
-    out.base.days++, out.hphc.days++, out.tempo.days++;
+    out.hphc.days++, out.tempo.days++;
   }
+  // a Base total over fewer days than the two others would look cheaper than it is
+  if (out.base.days < out.hphc.days) out.base = { energy: 0, subscription: 0, days: 0 };
   return out;
 }
 

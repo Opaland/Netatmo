@@ -140,6 +140,8 @@ export interface DevicesInfo {
   offline?: Map<string, Set<string>>;
   /** Modules not answering at the last collection, with the first day of the run. */
   offlineNow?: { room?: string; since: string; type?: string }[];
+  /** #1054: rooms cut at the electrical panel (panel.ts cutRooms): their silence is expected. */
+  cut?: ReadonlySet<string>;
   /** Days the Intuis gateway restarted (power cut). */
   boots?: string[];
   /** Days a water heater was set up (« mise en service »). */
@@ -422,7 +424,9 @@ function intuis(input: QualityInput, kind: 'heating' | 'water'): SourceQuality |
       const now = offlineNow.find((m) => m.room === room);
       const offDays = off ? days(from, to).filter((d) => off.has(d)).length : 0;
       const cause = ongoing
-        ? now
+        ? input.devices?.cut?.has(room)
+          ? `pièce muette depuis le ${dayShort(from, true)} : circuit noté coupé au tableau électrique`
+          : now
           ? `pièce muette depuis le ${dayShort(from, true)} : module injoignable (il ne répond plus à la passerelle)`
           : `plus aucune donnée depuis le ${dayShort(from, true)} : radiateur injoignable, débranché ou retiré ?`
         : offDays

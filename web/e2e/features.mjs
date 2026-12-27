@@ -511,7 +511,7 @@ try {
       }
       // #946: a power simulated in Offres follows the user to the car: said there, and named when it has no tariff
       // (12 kVA is the contract of the demo: nothing to say)
-      for (const [kva, want] of [['15', 'Puissance souscrite simulée : 15 kVA'], ['18', 'Comparaison impossible à 18 kVA'], ['12', null], ['', null]]) {
+      for (const [kva, want] of [['15', 'Puissance souscrite simulée : 15 kVA'], ['18', 'Base n’est pas comparée'], ['12', null], ['', null]]) {
         await m('outils-offres', () => 0);
         await page.locator('[data-set=simKva]').selectOption(kva);
         const said = await m('outils-voiture', () => document.querySelector('#ev-result').innerText.replace(/\s+/g, ' '));
@@ -590,12 +590,16 @@ try {
       await page.selectOption('[data-set=simKva]', { index: 1 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
       check((await page.inputValue('[data-market="weekHp"]')) === '0,2222', '#798 : le prix tapé est perdu quand on change la puissance');
-      // #946: no Base offer above 15 kVA: said here and on the electric car, where the power simulated holds too
+      // #946, #1035: no Base offer above 15 kVA: the two others are compared, and it is said, here and on
+      // the electric car, where the power simulated holds too
       await page.selectOption('[data-set=simKva]', '18');
-      check(/18\skVA\s: aucun tarif réglementé Base/.test(await page.locator('#offers-none').innerText()), '#946 : l’offre absente à 18 kVA n’est pas nommée');
+      await ready(page);
+      const offers18 = await page.evaluate(() => ({ note: document.querySelector('#offers-nobase')?.innerText ?? '', head: [...document.querySelectorAll('#offers-table th')].map((e) => e.textContent) }));
+      check(/Base n’est pas comparée/.test(offers18.note), `#1035 : à 18 kVA, l’absence de Base n’est pas dite (${offers18.note})`);
+      check(offers18.head.length === 3 && !offers18.head.includes('Base'), `#1035 : à 18 kVA, le tableau des années garde Base (${offers18.head})`);
       await go(page, 'outils-voiture');
-      await page.waitForSelector('#ev-sim-kva', { timeout: 15000 });
-      check(/18\skVA\s: aucun tarif réglementé Base/.test(await page.locator('#ev-result').innerText()), '#946 : voiture électrique, la puissance simulée sans tarif n’est pas dite');
+      await page.waitForSelector('#ev-nobase', { timeout: 15000 });
+      check(!/(^|\n)Base\b/.test(await page.locator('#ev-result table').innerText()), '#1035 : voiture, Base reste dans le tableau à 18 kVA');
       await go(page, 'outils-offres');
       await page.selectOption('[data-set=simKva]', { index: 0 });
       await page.waitForSelector('#market-form', { timeout: 15000 });

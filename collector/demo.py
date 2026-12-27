@@ -246,6 +246,40 @@ def _plan_device(pid: str, kind: str, ref: str, x: int, y: int) -> dict:
     return {"id": pid, "kind": kind, "ref": ref, "x": x, "y": y}
 
 
+def _breaker(label: str, amps: int, use: str, room: str = "", off: bool = False) -> dict:
+    return {"label": label, "amps": amps, "use": use, "room": room, "off": off}
+
+
+# #1054: the electrical panel of the demo house (meta.electric_panel, secret ELECTRIC_PANEL_JSON),
+# fictitious: one radiator circuit per heated room, all on (only a spare breaker is noted off).
+ELECTRIC_PANEL = {
+    "boards": [
+        {
+            "name": "Entrée",
+            "rows": [
+                {
+                    "rcd": "AC",
+                    "breakers": [
+                        _breaker(f"Radiateur {name.lower()}", 16, "radiateur", rid)
+                        for rid, name, category, _w, _t in ROOMS
+                        if category == HEATING
+                    ],
+                },
+                {
+                    "rcd": "A",
+                    "breakers": [
+                        _breaker("Chauffe-eau", 20, "chauffe-eau", "r-ce"),
+                        _breaker("Plaques", 32, "cuisson", "r-cuisine"),
+                        _breaker("Lave-linge", 20, "electromenager"),
+                        _breaker("Réserve", 16, "reserve", off=True),
+                    ],
+                },
+            ],
+        }
+    ]
+}
+
+
 # #202: the plan of the demo house (meta.floor_plan, secret FLOOR_PLAN_JSON), fictitious: rectangles
 # on a grid of 50 cm, the two default levels and the optional cellar (station module « Cave »).
 FLOOR_PLAN = {
@@ -1249,6 +1283,7 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
         "stopped_rooms": STOPPED,
         "wood": WOOD,
         "floor_plan": FLOOR_PLAN,  # #202
+        "electric_panel": ELECTRIC_PANEL,  # #1054
         "stove_fires": stove_fires_of(store, today),  # #469
     }
     store.replace(

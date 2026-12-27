@@ -2,7 +2,7 @@
 // quality card. #214 modules not answering, #215 station batteries, #216 firmware, #218
 // anticipation / lowering, #219 time of the Linky peak, #276 gateway restarts and Wi-Fi,
 // #278 contract and Tempo colour seen by Intuis, #279 Shelly channels (names and roles).
-import { ds } from '../app';
+import { ds, rawDataset } from '../app';
 import { loadMeross, loadRoomState } from '../data';
 import { offlineModules, splitStopped, restarts, roomStateHours, stationHealth, typeLabel, wifiSummary } from '../devices';
 import { ROLE_LABEL, type ShellyRole, readShellyPrefs, writeShellyPrefs } from '../shelly-prefs';
@@ -11,6 +11,8 @@ import { esc, lastDay, longDate, table } from '../ui';
 import { html } from '../trusted';
 import { devicesQualityHtml, f1, intuisContractLine, plural, roomLabel } from './devices-quality';
 import { stoppedRooms } from './offline-rooms';
+import { currentPanel } from './panel-state';
+import { cutRooms } from '../panel';
 import { stoppedOn } from '../room-offline';
 import { alertHtml } from '../components';
 import { GEAR, icon } from '../icons';
@@ -35,7 +37,15 @@ export function mountDevices(el: HTMLElement | null) {
   const parts: string[] = [];
   // #214
   // #346: a radiator switched off on purpose (⚙ Mon logement) is silent as expected, not « injoignable »
-  const { off, stopped } = splitStopped(offlineModules(doc), stoppedRooms(), last);
+  const { off: silent, stopped } = splitStopped(offlineModules(doc), stoppedRooms(), last);
+  // #1054: a module whose room is cut at the panel is silent as expected too
+  const cut = cutRooms(currentPanel(), (rawDataset() ?? d).meta.rooms);
+  const off = silent.filter((m) => !cut.has(m.room ?? ''));
+  for (const m of silent.filter((x) => cut.has(x.room ?? ''))) {
+    parts.push(
+      `<p class="hint">${esc(typeLabel(m.type).charAt(0).toUpperCase() + typeLabel(m.type).slice(1))} coupé au tableau : ${esc(roomLabel(m.room))}. Il ne répond plus et c'est attendu ; réglage dans <a class="link" href="#parametres-logement">Mon logement</a>.</p>`,
+    );
+  }
   for (const m of stopped) {
     parts.push(
       `<p class="hint">${esc(typeLabel(m.type).charAt(0).toUpperCase() + typeLabel(m.type).slice(1))} arrêté volontairement : ${esc(roomLabel(m.room))}, depuis le ${esc(longDate(m.stop.from))}${
@@ -54,7 +64,7 @@ export function mountDevices(el: HTMLElement | null) {
         off.length > 1 ? `${off.length} modules Intuis ne répondent plus` : 'Un module Intuis ne répond plus',
       ),
     );
-  } else if (doc?.reach && !stopped.length) parts.push(`<p class="hint muted">${icon('check', 'inline')} Tous les radiateurs, relais et le chauffe-eau répondaient lors de la dernière collecte.</p>`);
+  } else if (doc?.reach && !stopped.length && !silent.length) parts.push(`<p class="hint muted">${icon('check', 'inline')} Tous les radiateurs, relais et le chauffe-eau répondaient lors de la dernière collecte.</p>`);
   // #276
   const boots = restarts(doc, addDays(last, -30));
   const wifi = wifiSummary(doc, addDays(last, -30), last);

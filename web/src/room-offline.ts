@@ -31,7 +31,13 @@ export interface OfflineRun {
   ongoing: boolean;
   /** Switched off on purpose (⚙ Mon logement), not out of reach. */
   stopped?: StoppedRoom;
+  /** #1054: its circuit is noted off at the electrical panel (⚙ Mon logement): not « hors ligne ». */
+  cut?: boolean;
 }
+
+/** #1054: the ongoing runs of the rooms cut at the panel (panel.ts cutRooms); a run over keeps its cause unknown. */
+export const applyCut = (runs: OfflineRun[], cut: ReadonlySet<string>): OfflineRun[] =>
+  cut.size ? runs.map((r) => (r.ongoing && !r.stopped && cut.has(r.room) ? { ...r, cut: true } : r)) : runs;
 
 // ------------------------------------------------------------------ stopped on purpose
 // The keys are checked by the collector as well (collector/devices.py STOPPED_REASONS): one list,
@@ -225,8 +231,8 @@ export const lastReadingAfterStop = (run: Pick<OfflineRun, 'from' | 'stopped'>):
  * « hors ligne depuis le 14 oct. 2025 », « hors ligne du 4 au 17 nov. 2024 »; a room switched off
  * on purpose: « arrêté depuis le 14 oct. 2025 (poêle) », from the day declared (#461).
  */
-export function offlineText(run: Pick<OfflineRun, 'from' | 'to' | 'ongoing' | 'stopped'>, withYear = true): string {
-  const what = run.stopped ? 'arrêté' : 'hors ligne';
+export function offlineText(run: Pick<OfflineRun, 'from' | 'to' | 'ongoing' | 'stopped' | 'cut'>, withYear = true): string {
+  const what = run.stopped ? 'arrêté' : run.cut ? 'coupée au tableau' : 'hors ligne';
   const why = run.stopped && stopShort(run.stopped) ? ` (${stopShort(run.stopped)})` : '';
   const from = runStart(run);
   if (run.ongoing) return `${what} depuis le ${dayShort(from, withYear)}${why}`;
@@ -643,7 +649,7 @@ const MIN_REF_DAYS = 30;
  */
 export function estimateOffline(records: DayRecord[], runs: OfflineRun[], linky: Map<string, number>, weather: Weather | null): OfflineEstimate {
   const out: OfflineEstimate = { days: new Map(), baseline: null };
-  runs = runs.filter((r) => !r.stopped); // a stove uses next to no electricity: nothing to estimate
+  runs = runs.filter((r) => !r.stopped && !r.cut); // a stove, or a circuit off (#1054), uses next to no electricity: nothing to estimate
   if (!runs.length || !linky.size) return out;
   const measured = new Map<string, number>();
   for (const r of records) measured.set(r.day, (measured.get(r.day) ?? 0) + r.kwh);

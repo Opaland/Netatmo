@@ -83,6 +83,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 - **Un interrupteur Meross sans compteur ne masque plus des prises muettes** (V3) : seule une prise qui
   rend son historique remet le décompte des nuits à zéro.
+- **Les « 3 nuits » sans prise Meross se suivent vraiment** (#871) : une nuit sans relevé des prises (connexion
+  à Meross en échec, collecte non partie) remet le décompte à zéro ; il additionnait jusqu'ici des nuits muettes
+  séparées par ces trous.
+- **Deux textes internes remis d'accord avec le code** (#871) : le seuil d'un mois « à climat égal » (20 degrés-jours
+  depuis D102, encore dit 5 à côté du seuil de la semaine et dans les décisions D90 et D126) et un renvoi du
+  collecteur vers une fonction de l'application qui n'existe plus. Aucun calcul ne change.
 - **Une prise Meross muette plusieurs mois n'est plus comptée deux fois** (#871) : l'appareil permanent qu'elle
   mesure restait dans la veille en plus de sa ligne. Le coût annuel d'une prise ajoutée récemment part de son
   premier jour, et non du début de la période.
@@ -126,6 +132,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Votre tableau électrique, et « coupée au tableau »** (#1054, première tranche de #349, D189) : ⚙ Mon
+  logement → *Tableau électrique* note les disjoncteurs, la pièce que chacun alimente et ceux qui restent
+  coupés ; chiffré et partagé comme les autres réglages du foyer. Une pièce coupée exprès n'est plus dite
+  « hors ligne » et ne déclenche plus d'alerte. Vérifié sur la démo (données fictives) seulement.
 - **« Je pars quelques jours »** (Outils, et sous les absences passées). Deux dates et la température laissée :
   l'appli estime ce que rapportent le chauffage baissé et le chauffe-eau coupé, sur la météo des mêmes dates les
   années passées, puis dit quoi faire avant de fermer la porte, radiateurs hors ligne compris. Les dates ne sont
@@ -285,6 +295,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Au-dessus de 15 kVA, les offres sont de nouveau comparées** (#1035) : le tarif réglementé Base n'existe pas
+  à ces puissances, et la comparaison, faite sur les seuls jours que les trois offres savent chiffrer, restait
+  vide. Heures creuses et Tempo sont comparées entre elles, et l'appli dit que Base n'est pas proposée
+  (comparateur, voiture électrique, offre de marché, rapport). Jusqu'à 15 kVA, rien ne change.
 - **Une appli qui ne reçoit plus rien ne rassure plus.** Dans la vue Proche, collecte arrêtée depuis des
   semaines, l'Accueil affichait encore « vous consommez comme d'habitude » et « Il fait bon ». Il dit maintenant le
   dernier jour reçu, qu'il ne sait rien d'aujourd'hui, et qui appeler ; une pièce muette dit aussi qui prévenir.
