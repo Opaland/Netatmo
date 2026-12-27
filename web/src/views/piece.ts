@@ -772,8 +772,9 @@ function radiatorCard(id: string, ids: string[], rs: RoomState | null | undefine
     const o = offsetStats(ds!.temps.get(id), st.daily[k], r.from, r.to);
     if (o) rows.push(listRow({ title: 'Sonde du radiateur − station', sub: `${plural(o.n, 'jour')} de chauffe`, value: `${signed(o.mean)}\u00a0°C` }));
   }
-  rows.push(`<li id="piece-surface"><div class="row"><span></span><span><span class="t">Surface</span><span class="s" role="status">…</span></span><span></span><span></span></div></li>`);
-  return `<section class="card" id="piece-radiator"><div class="card-head"><h2>Radiateur</h2></div>${countedNote(esc(scopeTitle(r)))}<ul class="list">${rows.join('')}</ul></section>`;
+  // #920: what is read lies flat, the one row that opens something keeps its outline (D139)
+  const surface = `<li id="piece-surface"><div class="row"><span></span><span><span class="t">Surface</span><span class="s" role="status">…</span></span><span></span><span></span></div></li>`;
+  return `<section class="card" id="piece-radiator"><div class="card-head"><h2>Radiateur</h2></div>${countedNote(esc(scopeTitle(r)))}${rows.length ? `<ul class="list facts-list">${rows.join('')}</ul>` : ''}<ul class="list">${surface}</ul></section>`;
 }
 
 // ------------------------------------------------------------------ events

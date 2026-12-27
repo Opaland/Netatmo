@@ -320,7 +320,11 @@ function drawDay(zone: HTMLElement, v: Loaded) {
   const el = zone.querySelector<HTMLElement>('#curve-day-chart');
   if (!el || !pickedDay) return;
   paintDay(el, v, pickedDay);
-  const note = dayNote(curveVsDay(v.curve, tz(), pickedDay, ds!.linky.get(pickedDay)));
+  // #958: a day without a reading says so, instead of an axis with nothing on it
+  const none = !dayCurve(v.curve, tz(), pickedDay).values.some((x) => x !== null);
+  zone.querySelector('#curve-day-empty')?.toggleAttribute('hidden', !none);
+  for (const x of [el, zone.querySelector('[data-chart-settings="curve-day-chart"]'), zone.querySelector('[data-values-of="curve-day-chart"]')]) x?.toggleAttribute('hidden', none);
+  const note = none ? '' : dayNote(curveVsDay(v.curve, tz(), pickedDay, ds!.linky.get(pickedDay)));
   // #568: the day total is said once, in the visible text under the chart (not again in the label)
   const total = zone.querySelector<HTMLElement>('#curve-day-total');
   if (total) total.textContent = note;
