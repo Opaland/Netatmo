@@ -40,6 +40,7 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
       row('consigne', '≈ −7 % de chauffage par degré, recalculé sur votre saison'),
       ...(t ? [] : [row('voiture', 'recharge, offre, dépassement de puissance')]),
       row('pac', 'économie estimée selon le COP'),
+      row('depart', 'ce que rapportent le chauffage baissé et le chauffe-eau coupé, et quoi faire avant'),
       row('teletravail', 'coût d’une journée au bureau chauffé'),
       ...(t ? [] : [row('solaire', 'production, autoconsommation, pilotage ou batterie, sur votre courbe Linky')]),
       row('thermodynamique', 'face à une consigne plus basse ou une chauffe en heures creuses, sur votre eau chaude réelle'),

@@ -19,7 +19,7 @@ const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu
 const SCREENS = ['accueil', 'pieces', 'piece', 'historique', 'usages', 'outils', 'confort', 'chauffe-eau', 'etat', 'rapport', 'aide', 'parametres'];
 // direction D (D139): the screens under Outils, Historique and Usages are flat too; their lists
 // are measured as well
-const SUB_SCREENS = ['outils-economies', 'outils-offres', 'outils-consigne', 'outils-voiture', 'outils-pac', 'outils-teletravail', 'outils-solaire', 'outils-thermodynamique', 'outils-facture', 'outils-plannings', 'outils-expliquer', 'outils-analyse', 'outils-questions', 'outils-exports',
+const SUB_SCREENS = ['outils-economies', 'outils-offres', 'outils-consigne', 'outils-voiture', 'outils-pac', 'outils-teletravail', 'outils-depart', 'outils-solaire', 'outils-thermodynamique', 'outils-facture', 'outils-plannings', 'outils-expliquer', 'outils-analyse', 'outils-questions', 'outils-exports',
   'historique-annees', 'historique-changements', 'historique-froid', 'historique-jours', 'historique-calendrier', 'historique-volets', 'historique-flambees', 'historique-station',
   'usages-flux', 'usages-journee', 'usages-veille', 'usages-autres', 'usages-electromenager', 'usages-heures-creuses', 'journee', 'journee-2026-11-07', 'chauffe-eau', 'aide',
   'parametres-contrat', 'parametres-logement', 'parametres-sources', 'parametres-objectifs', 'parametres-affichage', 'parametres-foyer', 'parametres-securite', 'parametres-apropos', 'parametres-aide', 'rapport'];

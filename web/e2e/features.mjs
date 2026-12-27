@@ -104,6 +104,7 @@ const DESTINATIONS = {
   'outils-economies': ['ol.gestes #geste-offre .geste-eur', '#geste-consigne a[href="#outils-consigne"]', 'a[href="#usages-veille"] .s', 'text:par an'],
   'outils-gestes': ['#acts-form #act-save', '#acts-list li.act [data-act-edit]', 'text:Comment c’est calculé'], // #808
   'outils-teletravail': ['#telework-card'],
+  'outils-depart': ['#depart-card #dep-total', '#depart-card .bill-lines', '.dep-steps', '.sim-note'],
   'outils-facture': ['#invoice-card #inv-add'],
   'historique-volets': ['#shutters-card', '#shutters-card .card-period', '#shutters-card .counted', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
   'outils-analyse': ['#insight-card .insight-usage'],
@@ -866,7 +867,7 @@ try {
     await p.click('#demo');
     await ready(p, 60000);
     await p.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
-    for (const tool of ['solaire', 'voiture', 'pac', 'thermodynamique', 'consigne', 'teletravail', 'offres']) {
+    for (const tool of ['solaire', 'voiture', 'pac', 'thermodynamique', 'consigne', 'teletravail', 'depart', 'offres']) {
       await go(p, `outils-${tool}`);
       let over = 0;
       for (let i = 0; i < 20; i++) {

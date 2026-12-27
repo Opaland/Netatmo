@@ -31,6 +31,7 @@ export const TOOLS = {
   thermodynamique: 'Un chauffe-eau thermodynamique',
   consigne: 'Demander 1\u00a0°C de moins aux radiateurs',
   teletravail: 'Une journée de télétravail',
+  depart: 'Je pars quelques jours',
   facture: 'Ma facture', // the bill expected, the monthly payments, the budget and the check of a real invoice
   plannings: 'Mes plannings',
   analyse: 'Analyse IA du mois',
