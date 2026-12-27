@@ -3264,6 +3264,15 @@ input[type='range'] {
 .flow-meter {
   fill: var(--text);
 }
+/* large text, or a very narrow phone: the drawing leaves its place to the words */
+#flow-card {
+  container-type: inline-size;
+}
+@container (max-width: 19em) {
+  .flow {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+}
 #view #flow-card .flow > .list {
   display: grid;
   grid-auto-rows: 1fr;

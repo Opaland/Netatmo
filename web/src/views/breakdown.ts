@@ -178,14 +178,19 @@ function summary(b: Breakdown): string {
   )}</strong> d'autres usages, soit ≈ ${nf0.format((b.rest * 1000) / (b.days.length * 24))} W en moyenne, décomposés ci-dessous.`;
 }
 
+/** How the plugs measured for part of the period are counted (this card and « Où va l'électricité »). */
+export function plugRules(plugs: Plug[]): string {
+  const has = (meross: boolean) => plugs.some((p) => (p.brand === 'meross') === meross);
+  return `${has(false) ? ' ; une prise Shelly mesurée moins longtemps compte à sa moyenne les autres jours' : ''}${
+    has(true) ? ' ; une prise Meross compte ses seuls jours mesurés (un jour sans relevé n’est pas estimé)' : ''
+  }`;
+}
+
 /** #301: what the card counts, on the days of the tab's period that the meter covers. */
 function counted(b: Breakdown, plugs: Plug[]): string {
   const cov = coverage(b.days, range.from, range.to);
-  const has = (meross: boolean) => plugs.some((p) => (p.brand === 'meross') === meross);
   return countedNote(
-    `le compteur moins les radiateurs et le chauffe-eau, ${cov ? esc(coveredText(cov)) : ''}${
-      has(false) ? ' ; une prise Shelly mesurée moins longtemps compte à sa moyenne les autres jours' : ''
-    }${has(true) ? ' ; une prise Meross compte ses seuls jours mesurés (un jour sans relevé n’est pas estimé)' : ''} ; les appareils saisis, à leur rythme.`,
+    `le compteur moins les radiateurs et le chauffe-eau, ${cov ? esc(coveredText(cov)) : ''}${plugRules(plugs)} ; les appareils saisis, à leur rythme.`,
   );
 }
 

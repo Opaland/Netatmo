@@ -4,12 +4,12 @@
 // so there is no table to unfold and no chart library to load. Loaded on demand.
 import { ds } from '../app';
 import { color, countedNote, list, waiting } from '../components';
-import { type Flow, type FlowKind, ROW, flowChart, ribbons } from '../flow';
+import { type Flow, type FlowKind, ROW, flowChart, flowSentence, measuredNote, pct, ribbons } from '../flow';
 import type { HomeRange } from '../home';
 import { coverage, coveredText, periodShort } from '../meter';
 import { html } from '../trusted';
 import { activeRooms, esc, fmtKwh, nf0 } from '../ui';
-import { noSplit, periodSplit } from './breakdown';
+import { noSplit, periodSplit, plugRules } from './breakdown';
 
 const COLOR: Record<FlowKind, string> = {
   heating: '--usage-heating',
@@ -23,22 +23,7 @@ function href(f: Flow): string | undefined {
   if (f.kind === 'heating') return f.merged || f.key === 'gone' ? '#pieces' : `#piece-${encodeURIComponent(f.key)}`;
   if (f.kind === 'water') return '#chauffe-eau';
   if (f.kind === 'standby') return '#usages-veille';
-  return f.part?.brand === 'meross' ? '#usages-electromenager' : '#usages-autres';
-}
-
-const pct = (v: number) => (v > 0 && v < 1 ? 'moins de 1\u00a0%' : `${nf0.format(v)}\u00a0%`);
-
-function sentence(flows: Flow[]): string {
-  const of = (...k: FlowKind[]) => flows.filter((f) => k.includes(f.kind)).reduce((s, f) => s + f.pct, 0);
-  const known: [string, number][] = [
-    ['au chauffage', of('heating')],
-    ['à l’eau chaude', of('water')],
-    ['aux appareils suivis', of('appliance')],
-    ['à la veille', of('standby')],
-  ];
-  const said = known.filter(([, v]) => v > 0).map(([n, v]) => `${pct(v)} ${n}`);
-  const other = of('other');
-  return `${said.join(', ')}.${other > 0 ? ` Le reste, ${pct(other)}, n’est attribué à aucun appareil : cuisson, éclairage, petits usages.` : ''}`;
+  return f.kind === 'appliance' && f.parts?.every((p) => p.brand === 'meross') ? '#usages-electromenager' : '#usages-autres';
 }
 
 export function renderFlow(card: HTMLElement, r: HomeRange) {
@@ -51,10 +36,14 @@ export function renderFlow(card: HTMLElement, r: HomeRange) {
   }
   card.removeAttribute('aria-busy');
   if (typeof split === 'string') {
-    card.innerHTML = html(`${head}<p class="hint muted">${noSplit(split)}</p>`);
+    card.innerHTML = html(`${head}<p class="hint muted">${noSplit(split)}</p>${split === 'short' && r.period !== '12m' ? '<button type="button" class="btn" data-set="meter" data-value="12m">Voir 12 mois</button>' : ''}`);
     return;
   }
-  const { b } = split;
+  const { b, plugs } = split;
+  if (b.linky <= 0) {
+    card.innerHTML = html(`${head}<p class="hint muted">Pas de relevé du compteur sur la période.</p>`);
+    return;
+  }
   const days = new Set(b.days);
   const heat = new Map<string, number>();
   for (const x of ds.records) if (x.cat === 'heating' && days.has(x.day)) heat.set(x.room, (heat.get(x.room) ?? 0) + x.kwh);
@@ -65,18 +54,25 @@ export function renderFlow(card: HTMLElement, r: HomeRange) {
   const { bar, paths } = ribbons(c.flows);
   const height = c.flows.length * ROW;
   const cov = coverage(b.days, r.from, r.to);
+  // the standby is a row only for what the permanent appliances do not already count: said when there is none
+  const standby =
+    b.talonWatts === null
+      ? ''
+      : c.flows.some((f) => f.kind === 'standby')
+        ? ' ; veille : ce qui reste du niveau bas des nuits une fois les appareils permanents retirés'
+        : ` ; veille : ${nf0.format(b.talonWatts)} W la nuit, déjà comptés dans les appareils permanents`;
   card.innerHTML = html(`${head}
     <p class="meter-total" id="flow-total"><strong class="num">${esc(fmtKwh(c.total))}</strong> relevés par le compteur.</p>
-    <p class="hint" id="flow-say">${esc(sentence(c.flows))}</p>
+    <p class="hint" id="flow-say">${esc(flowSentence(c.flows, b.talonWatts !== null))}</p>
     <div class="flow">
-      <svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${paths
+      <svg viewBox="-8 0 108 ${height}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${paths
         .map((d, i) => `<path d="${d}" style="fill:${color(COLOR[c.flows[i].kind])}"/>`)
-        .join('')}<rect class="flow-meter" x="0" y="${bar.y}" width="5" height="${bar.h}"/></svg>
+        .join('')}<rect class="flow-meter" x="-8" y="${bar.y}" width="6" height="${bar.h}"/></svg>
       ${list(
-        c.flows.map((f) => ({ title: f.name, sub: `${fmtKwh(f.kwh)} · ${pct(f.pct)}`, href: href(f) })),
+        c.flows.map((f) => ({ title: f.name, sub: [fmtKwh(f.kwh), pct(f.pct), measuredNote(f, b.days.length)].filter(Boolean).join(' · '), href: href(f) })),
         'Où va l’électricité du compteur',
       )}
     </div>
-    ${c.over > 0.05 ? `<p class="hint" id="flow-over"><strong>Écart</strong> : les relevés des appareils dépassent le compteur de ${esc(fmtKwh(c.over))}. Les parts sont calculées sur leur somme.</p>` : ''}
-    ${countedNote(`tout le logement${cov ? `, ${esc(coveredText(cov))}` : ''}. Chauffage et eau chaude : relevés Intuis ; appareils : prises mesurées et postes saisis ; veille : ce qui reste du niveau bas des nuits une fois les appareils permanents retirés.`)}`);
+    ${c.over > 0.05 ? `<p class="hint" id="flow-over"><strong>Écart</strong> : chauffage, eau chaude et appareils font ${esc(fmtKwh(c.over))} de plus que le compteur, et les parts sont calculées sur leur somme. Vérifiez les postes saisis et les prises estimées dans <a class="link" href="#usages-autres">Autres usages en détail</a>.</p>` : ''}
+    ${countedNote(`tout le logement${cov ? `, ${esc(coveredText(cov))}` : ''}. Chauffage et eau chaude : relevés Intuis ; appareils : prises et postes saisis${plugRules(plugs)}${standby}.`)}`);
 }

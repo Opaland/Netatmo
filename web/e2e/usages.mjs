@@ -226,6 +226,11 @@ try {
       await page.screenshot({ path: `${OUT}/${SHOT}usages-texte200-${key}.png`, fullPage: true });
     }
     await audit(page, '360 px, texte 200 %/usages-autres');
+    await go(page, 'usages-flux');
+    await page.waitForSelector('.flow .row', { timeout: 15000 });
+    await audit(page, '360 px, texte 200 %/usages-flux');
+    const drawn = await page.evaluate(() => document.querySelector('.flow > svg').getBoundingClientRect().width);
+    check(drawn <= 44, `#807 : à 200 %, le dessin garde ${drawn} px de large`);
     await ctx.close();
   }
 
