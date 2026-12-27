@@ -219,6 +219,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   reste passe en « Veille » ou « Non attribué ».
 - **La page Électroménager dit pourquoi un jour à 0 Wh manque** (V2) : Meross rend aussi 0 pour une prise
   débranchée ou hors ligne, la collecte ne le garde pas.
+- **Le bandeau hors ligne ne clignote plus** (#664, D97) : il reste le même d'une vue à l'autre, et n'est
+  réécrit (et annoncé aux lecteurs d'écran) que si son texte change.
 - **« Mes gestes » : une hausse de tarif ne passe plus pour un effet du geste.** Le chauffe-eau se
   mesurait en euros au prix de chaque jour : un geste noté fin janvier aurait paru coûteux dès la
   hausse du 1er février. Les jours d'avant et d'après sont maintenant comptés au prix du jour du
