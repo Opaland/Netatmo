@@ -2415,6 +2415,11 @@ fieldset.secrets input,
   gap: var(--space-2);
   align-items: end;
 }
+/* The labels are words of the app, never data: they go to the next line whole. With the inherited
+   `anywhere`, WebKit 27.2 cut the last letter of a label at 200 % though the line had room (#874). */
+.absence-add > .money-field {
+  overflow-wrap: normal;
+}
 .absence-list {
   list-style: none;
   margin: var(--space-2) 0 var(--space-3);
