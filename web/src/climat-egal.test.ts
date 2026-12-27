@@ -91,6 +91,16 @@ describe('onWeather, la règle du collecteur (#841)', () => {
     expect(of(without('b', '2025-01-10').filter((r) => !(r.day >= '2025-01-08' && r.day <= '2025-01-14')))).toBeCloseTo(full, 6); // and a cut of the whole home
     expect(of(without('b', '2025-01-01').filter((r) => !(r.room === 'b' && r.day > '2025-01-05')))).toBeLessThan(full * 0.8); // under a week: as measured
   });
+  it('un chauffe-eau relevé depuis peu : ses jours suivis seulement, rien d’estimé sous sept jours', () => {
+    const w: Weather = new Map();
+    for (let d = '2024-10-01'; d <= '2025-01-31'; d = addDays(d, 1)) w.set(d, [0, 10, 5]);
+    const water = (f: string, t: string) => room(f, t).map((r) => ({ ...r, room: 'eau', cat: 'water_heater' as const, kwh: 6 }));
+    const heat = room('2024-10-01', '2025-01-31');
+    const nov = (rs: DayRecord[]) => climateMonthly([...heat, ...rs], w, '2025-01-31', lostRoomDays([...heat, ...rs], '2025-01-31')).get(2024)![10]!;
+    const alone = nov([]);
+    expect(nov([...water('2024-11-30', '2025-01-31')]) - alone).toBeCloseTo(6, 6);
+    expect(nov([...water('2024-11-11', '2024-11-14'), ...water('2024-11-25', '2025-01-31')]) - alone).toBeCloseTo(180, 6);
+  });
   it('mois par mois : des jours sans température ne gonflent pas le mois corrigé', () => {
     const full = climateMonthly(records, weather(), '2025-01-31');
     const holes = climateMonthly(records, weather(nine('2024')), '2025-01-31');

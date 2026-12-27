@@ -7,6 +7,9 @@ describe('firstSentence (#314: the row of the monthly analysis in Outils)', () =
     expect(firstSentence('- [Lien](x) court')).toBe('Lien court');
     expect(firstSentence('')).toBe('');
   });
+  it('cuts between two words', () => {
+    expect(firstSentence('Le chauffage a baissé alors que le mois a été froid.', 36)).toBe('Le chauffage a baissé alors que le…');
+  });
   it('cuts a long sentence', () => {
     const s = firstSentence('a'.repeat(200), 20);
     expect(s).toHaveLength(20);

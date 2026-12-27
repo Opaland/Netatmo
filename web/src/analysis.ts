@@ -134,6 +134,8 @@ export function atColdOf(records: DayRecord[], weather: Weather, newer: readonly
 /** The records of a month where a room lost some days, raised to the days it was not read (#1033). */
 function ownDays(records: DayRecord[], weather: Weather, last: string, lost: LostDays): DayRecord[] {
   const raw = rawRecords(records);
+  const has = new Map<string, Set<string>>();
+  for (const r of raw) if (lost.has(r.room)) (has.get(r.room) ?? has.set(r.room, new Set()).get(r.room)!).add(r.day);
   const heated = new Set(raw.filter((r) => r.cat === 'heating').map((r) => r.day)); // read by one radiator at least
   const factors = new Map<string, number>();
   const factor = (r: DayRecord): number => {
@@ -144,10 +146,12 @@ function ownDays(records: DayRecord[], weather: Weather, last: string, lost: Los
     const gone = lost.get(r.room);
     let [read, all, days] = [0, 0, 0]; // degree days of a radiator, days of a water heater
     for (let d = `${month}-01`; d.startsWith(month) && d <= last; d = addDays(d, 1)) {
+      const seen = has.get(r.room)!.has(d);
+      if (!seen && !gone?.has(d)) continue; // before its first day, or switched off on purpose
       if (r.cat === 'heating' && !heated.has(d)) continue; // nobody read: climateMonthly leaves its cold out
       const w = r.cat === 'heating' ? (weather.has(d) ? dju(weather.get(d)!) : 0) : 1;
       all += w;
-      if (!gone?.has(d)) (read += w), days++;
+      if (seen) (read += w), days++;
     }
     const f = days >= 7 && read > 0 ? all / read : 1;
     factors.set(key, f);
@@ -207,7 +211,7 @@ export function climateMonthly(measuredRecords: DayRecord[], weather: Weather, l
         const hw = measured.get(y)?.[m] ?? 0;
         const hc = h === null ? 0 : dj > 5 && nm > 5 ? (hw * nm) / dj : h;
         const late = firstOther.startsWith(`${y}-${String(m + 1).padStart(2, '0')}`) ? Number(firstOther.slice(8)) - 1 : 0;
-        return hc + ((o ?? 0) * days) / (days - late);
+        return hc + (o ?? 0) * (days - late >= 7 ? days / (days - late) : 1);
       }),
     );
   }

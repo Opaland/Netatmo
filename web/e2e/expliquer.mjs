@@ -162,7 +162,7 @@ try {
     check(want.every((w, i) => steps[i]?.startsWith(w)), `${name} : parts de l'écart (${steps.map((s) => s.split('\n')[0]).join(' | ')})`);
     // #366: the stove's wood, out of the meter: its own line, never in the parts that add up
     const wood = await page.locator('#explain-wood').innerText();
-    check(/Poêle \(bois\)[\s\S]*≈ [\d\s ]+\skWh de chaleur et ≈ \d+\s€ en janv\. 2026/.test(wood) && /Chauffage électricité \+ bois/.test(wood), `${name} : ligne « poêle » absente (« ${wood.slice(0, 200)} »)`);
+    check(/Poêle \(bois\)[\s\S]*≈\s[\d\s ]+\skWh de chaleur et ≈\s\d+\s€ en janv\. 2026/.test(wood) && /Chauffage électricité \+ bois/.test(wood), `${name} : ligne « poêle » absente (« ${wood.slice(0, 200)} »)`);
     check(!steps.some((s) => /bois/.test(s.split('\n')[0])), `${name} : le bois compté dans les parts de l'écart`);
     const scope = await page.locator('#view .periodbar .scope').innerText();
     check(/^Compté\s: tout le logement \(compteur Linky\), du 1er janv\. au 31 janv\. 2026, comparé aux mêmes jours de janvier 2025$/.test(scope), `${name} : ligne « Compté : » (« ${scope} »)`);
@@ -197,7 +197,7 @@ try {
       check(head === text, `${name} : hiver contre hiver, le titre replié n'est pas en couleur de texte (${head} au lieu de ${text})`);
       if (await fold.count()) await fold.locator('summary').click();
       const seasons = (await fold.count()) ? await fold.innerText() : '';
-      check(/2025–2026\s: ≈ [\d\s ]+\skWh dont [\d\s ]+\skWh de bois, ≈ [\d\s ]+\s€/.test(seasons) && /en énergie, [−+]\d+\s% en euros/.test(seasons), `${name} : hiver contre hiver sans le bois (« ${seasons.slice(0, 200)} »)`);
+      check(/2025–2026\s: ≈\s[\d\s ]+\skWh dont [\d\s ]+\skWh de bois, ≈\s[\d\s ]+\s€/.test(seasons) && /en énergie, [−+]\d+\s% en euros/.test(seasons), `${name} : hiver contre hiver sans le bois (« ${seasons.slice(0, 200)} »)`);
       check((await wide(page)) <= 1, `${name} : défilement horizontal sur Historique (${await wide(page)} px)`);
     }
 
@@ -215,7 +215,7 @@ try {
       check(/\d+ soirs de flambée sur \d+ soirs où la détection peut juger/.test(text), `${name} : flambées, compte des soirs absent (« ${text.slice(0, 160)} »)`);
       check(/Confiance\s: à établir/.test(text), `${name} : flambées, confiance non dite`);
       check(/2 pièces témoins · (nette|à peine marquée)/.test(text), `${name} : flambées, pièces témoins ou netteté absentes`);
-      check(/à partir de \d+\sh( 30)? · ≈ \d+\sh/.test(text), `${name} : flambées, heure et durée absentes`);
+      check(/à partir de \d+\sh( 30)? · ≈\s\d+\sh/.test(text), `${name} : flambées, heure et durée absentes`);
       check(!/Chambre|Cuisine/.test(text), `${name} : flambées, un nom de pièce affiché`);
       await audit(page, `${name}/flambees`, enhanced);
       check((await wide(page)) <= 1, `${name} : défilement horizontal sur Flambées (${await wide(page)} px)`);
@@ -241,7 +241,7 @@ try {
       check((await pick.count()) === 1 && (await pick.innerText()) === 'Électricité + bois', `${name} : la signature n'est pas en électricité + bois par défaut`);
       const wk = await page.locator('#iso-wk').innerText();
       // #499: the words of the grid first, the W/°C in detail
-      const m = /^Logement (très bien|bien|moyennement|mal) isolé, à titre indicatif \(pertes ≈ ([\d\s  ]+)\sW\/°C, électricité \+ bois, hiver 2025–2026\)\. Électricité seule\s: ([\d\s  ]+)\sW\/°C\./.exec(wk);
+      const m = /^Logement (très bien|bien|moyennement|mal) isolé, à titre indicatif \(pertes ≈\s([\d\s  ]+)\sW\/°C, électricité \+ bois, hiver 2025–2026\)\. Électricité seule\s: ([\d\s  ]+)\sW\/°C\./.exec(wk);
       const num = (v) => Number(v.replace(/\s/g, ''));
       check(!!m && num(m[2]) > num(m[3]), `${name} : verdict d'isolation sans le bois, ou pas plus fort qu'électricité seule (« ${wk} »)`);
       const isoHint = await page.locator('#sig-isolation').innerText();

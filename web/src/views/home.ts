@@ -409,8 +409,8 @@ function woodRow(records: DayRecord[], r: HomeRange, euros: boolean) {
   const elec = euros ? costOf(heat, r.from, r.to) : null;
   const sub =
     elec !== null
-      ? `chauffage ≈ ${fmtEur(elec + wood.eur)} : bois ${Math.round((wood.eur / (elec + wood.eur)) * 100)} %`
-      : `chauffage ≈ ${fmtKwh(total(heat, r.from, r.to) + wood.kwh)} : bois ${Math.round((wood.kwh / (total(heat, r.from, r.to) + wood.kwh)) * 100)} %`;
+      ? `${Math.round((wood.eur / (elec + wood.eur)) * 100)} % des ${fmtEur(elec + wood.eur)} de chauffage`
+      : `${Math.round((wood.kwh / (total(heat, r.from, r.to) + wood.kwh)) * 100)} % des ${fmtKwh(total(heat, r.from, r.to) + wood.kwh)} de chauffage`;
   // #731 (D114): the stove is no room, so no colour square: its name says its usage (proposed, to confirm).
   // #754: a reading link opens a reading page (the evenings of the stove), never a setting
   return [{ title: stoveName(), sub, value: `≈ ${euros ? fmtEur(wood.eur) : fmtKwh(wood.kwh)}`, href: `#${routeKey({ page: 'historique-detail', sub: 'flambees' })}` }];

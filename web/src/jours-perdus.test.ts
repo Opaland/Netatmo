@@ -254,6 +254,16 @@ describe('« Pourquoi ce mois » : la cause dite est la bonne', () => {
     expect(runs(off)).toEqual([expect.objectContaining({ room: 'chambre', from: '2025-10-01', to: LAST, ongoing: true, stopped: stopped[0] })]);
     expect(runs(off.map((r) => (r.room === 'chambre' && r.day >= '2026-02-20' ? { ...r, kwh: 5 } : r)))).toEqual([]);
   });
+  it('rallumé depuis longtemps, deux jours doux n’en refont pas un radiateur arrêté', () => {
+    const stopped = [{ room: 'chambre', from: '2025-02-01' }] as StoppedRoom[];
+    const rs = records().map((r) => (r.room === 'chambre' && ((r.day >= '2025-02-01' && r.day < '2025-10-01') || r.day >= '2026-02-27') ? { ...r, kwh: 0 } : r));
+    expect(withoutIdleStops(rs, stopped)).toHaveLength(rs.length);
+  });
+  it('autant de kWh, un coût plus haut : ni la météo ni les usages', () => {
+    const said = answer('why', '2026-02', input(records(), { cost: (f: string) => (f > '2026' ? 124 : 112), price: () => null })).lines.join(' ');
+    expect(said).toMatch(/Autant de kWh que l’an dernier : l’écart vient du prix/);
+    expect(said).not.toMatch(/surtout de la météo|surtout des usages/);
+  });
   it('sans écart, aucune cause', () => {
     const said = answer('why', '2026-02', input(records())).lines.join(' ');
     expect(said).toMatch(/à peu près autant que l’an dernier/);

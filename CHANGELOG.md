@@ -246,6 +246,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **L'objectif d'une pièce et les mois « à climat égal » suivent la règle des jours sans relevé** (#998, D171) : un mois
   perdu annonçait « Objectif atteint ». Quand le radiateur est arrêté volontairement, l'objectif le dit au lieu
   de féliciter ; « Chauffage par degré-jour » ne compte plus le froid des jours sans relevé.
+- **Le rapport imprimé ou en PDF a ses douze mois** : le tableau de la puissance maximale s'arrêtait à octobre, sans
+  rien dire. Ses tuiles disent ce qu'elles comptent (chauffage et eau chaude), et le tableau « Par pièce » montre les
+  kWh des jours comparés : une hausse visible n'y porte plus « −5 % ».
+- **Baisser sa puissance souscrite se juge sur douze mois** : l'écran Usages le suggérait après huit jours doux.
 - **Un seul appareil qui perd des jours ne fait plus baisser son mois « à climat égal »** (#1033) : ses jours sans
   relevé sont estimés d'après ses autres jours du mois et le froid de chacun. À moins de sept jours relevés, rien
   n'est estimé, et la note de la carte le dit.

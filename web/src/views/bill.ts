@@ -106,9 +106,9 @@ function planCard(now: BillNow): string {
     <p class="bill-lead"><b class="num" id="bill-due">${esc(`${text[0].toUpperCase()}${text.slice(1)}`)}</b>${range ? `, ${esc(range)}` : ''}.</p>
     ${lines(`
       ${row('Facture prévue', `≈ ${fmtEur(p.total)}`, `${esc(periodLabel(p.period))}, abonnement compris`)}
-      ${row('Mensualités versées', fmtEur(r.paid), `${plan.count} × ${fmtEur(plan.monthly)}`)}
+      ${row('Mensualités de la période', fmtEur(r.paid), `${plan.count} × ${fmtEur(plan.monthly)}`)}
       ${row('Régularisation attendue', `<strong>${r.due > 0 ? '+' : r.due < 0 ? '−' : ''}${fmtEur(Math.abs(r.due))}</strong>`, r.due > 0 ? 'à payer' : r.due < 0 ? 'remboursés' : '')}
-      ${row('Mensualité qui tomberait juste', `<strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong>`, `sur ${plan.count} mensualités`)}`)}
+      ${row('Mensualité qui tomberait juste', `<strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong>`, `dès la première des ${plan.count}`)}`)}
     <p class="hint muted">${r.settled ? 'Votre mensualité suit la facture prévue.' : r.due > 0 ? 'Demander une mensualité plus haute à votre fournisseur évite une facture de régularisation lourde ; rien ne l’y oblige.' : 'Demander une mensualité plus basse à votre fournisseur évite d’avancer cet argent.'} L’appli ne fait aucune démarche.</p>
     <p class="card-foot"><a class="link" href="${SETTINGS}">Changer ma mensualité</a></p>
   </section>`;

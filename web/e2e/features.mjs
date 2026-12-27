@@ -635,6 +635,10 @@ try {
           return [...document.querySelectorAll('#view .table-wrap :is(th, td:first-child)')].filter((c) => !['rgba(0, 0, 0, 0)', paper].includes(getComputedStyle(c).backgroundColor)).length;
         });
         check(cells === 0, `#942 : à l'impression, ${cells} cellule(s) de tableau gardent un fond d'écran sur le papier`);
+        await paper('rapport');
+        await page.waitForSelector('#report-pmax table', { state: 'attached', timeout: 15000 });
+        const cut = await page.evaluate(() => [...document.querySelectorAll('#view .table-wrap')].filter((t) => [...t.querySelectorAll('tr')].at(-1).getBoundingClientRect().bottom > t.getBoundingClientRect().bottom + 1).map((t) => t.previousElementSibling?.textContent?.slice(0, 40)));
+        check(cut.length === 0, `à l'impression, des lignes de tableau manquent sur le papier (${cut.join(' | ')})`);
         await paper('accueil');
         const keys = await page.evaluate(() => [...document.querySelectorAll('#view .legend i')].map((i) => getComputedStyle(i).printColorAdjust));
         check(keys.length > 0 && keys.every((k) => k === 'exact'), `#903 : à l'impression, les clés de légende ne gardent pas leur couleur (print-color-adjust : ${[...new Set(keys)].join(', ') || 'aucune clé'})`);
@@ -831,7 +835,7 @@ try {
     const amount = (t) => (/(\d[\d\s\u00a0\u202f]*)\s?€/.exec(t ?? '')?.[1] ?? '').replace(/[\s\u00a0\u202f]/g, '');
     const verdict = (await p.locator('.verdict').innerText()).replace(/\s+/g, ' ');
     const spentYear = amount(/(\d[\d\s\u00a0\u202f]*\s?€) d.électricité/.exec(verdict)?.[1]);
-    const endYear = amount(/fin d.année ≈ (\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
+    const endYear = amount(/fin d.année ≈\s(\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
     // D165: the tile of the period shown says its change on last year, never the amount a second time;
     // the amount of the tile is read with another period
     const yearTile = await p.locator('.home-tiles .kpi').nth(1).innerText();
@@ -1322,7 +1326,7 @@ try {
   await checkViolations(page, 'parametres-logement');
   await go(page, 'historique-froid');
   const isoM2 = await page.locator('#iso-m2').innerText();
-  check(/Chauffage des 12 derniers mois ≈ \d+\skWh\/m², électricité \+ bois, sur \d+\sm²\s: (très bien|bien|moyennement|mal) isolé\./.test(isoM2), `isolation : kWh/m² électricité + bois absent (« ${isoM2} »)`);
+  check(/Chauffage des 12 derniers mois ≈\s\d+\skWh\/m², électricité \+ bois, sur \d+\sm²\s: (très bien|bien|moyennement|mal) isolé\./.test(isoM2), `isolation : kWh/m² électricité + bois absent (« ${isoM2} »)`);
   // #127: with the surfaces, the report situates the home in kWh/m²/an against the DPE thresholds
   await go(page, 'rapport');
   const dpe = (await page.locator('#report-dpe').innerText().catch(() => '')).replace(/\s+/g, ' ');

@@ -90,7 +90,7 @@ try {
   const tileSub = await text(page, '#home-bill .kpi-sub');
   check(/dont novembre, au 8\s: \d+\s€/.test(tileSub), `Accueil : le mois en cours manque à la tuile (« ${tileSub} »)`);
   const tileLine = await text(page, '#home-bill a');
-  check(/^Régularisation\s: ≈ \d[\d ]* € à payer en mars$/.test(tileLine), `Accueil : régularisation attendue de la démo (« ${tileLine} »)`);
+  check(/^Régularisation\s: ≈\s\d[\d ]* € à payer en mars$/.test(tileLine), `Accueil : régularisation attendue de la démo (« ${tileLine} »)`);
   check((await page.locator('#year-end').count()) === 0, 'Accueil : « Fin d’année estimée » à côté de la facture du logement (une seule tuile de projection)');
   check((await page.locator('#view .kpi .t-tile', { hasText: 'Facture du logement' }).count()) === 1, 'Accueil : plus d’une tuile « Facture du logement »');
   check((await page.locator('#budget-card').count()) === 0, 'Accueil : la carte Budget y est encore (elle est sur la page de la facture)');
@@ -117,7 +117,7 @@ try {
   check(/Mensualités versées 11 × 180\s€ 1\s980\s€/.test(paid), `mensualités versées de la démo (« ${paid} »)`);
   const budget = await text(page, '#budget-card');
   check(/facture du logement, abonnement compris/.test(budget) && /de marge/.test(budget), `Budget : périmètre ou marge absents (« ${budget} »)`);
-  const yearEnd = euros(/fin d'année ≈ (\d[\d ]* €)/.exec(budget)?.[1] ?? '');
+  const yearEnd = euros(/fin d'année ≈\s(\d[\d ]* €)/.exec(budget)?.[1] ?? '');
   check(!!yearEnd, `Budget : fin d'année illisible (« ${budget} »)`);
   for (const v of await seriousAxe(page)) errors.push(`Facture du logement : axe ${v.id} → ${v.targets.join(' | ')}`);
 
@@ -139,7 +139,7 @@ try {
   // a payment above the bill: a refund
   await goto(page, 'parametres-objectifs');
   await type(page, '#plan-monthly', '250');
-  check(/≈ \d[\d ]* € remboursés en mars/.test(await text(page, '#plan-result')), `250 € par mois : un remboursement attendu (« ${await text(page, '#plan-result')} »)`);
+  check(/≈\s\d[\d ]* € remboursés en mars/.test(await text(page, '#plan-result')), `250 € par mois : un remboursement attendu (« ${await text(page, '#plan-result')} »)`);
   // another month: another period
   await page.locator('#plan-month').selectOption('7');
   await frames(page);
@@ -171,7 +171,7 @@ try {
   await goto(page, 'accueil');
   check((await painted(page, row)) === 'peint', `budget dépassé : ligne « À faire » non peinte (${await painted(page, row)})`);
   const todo = await text(page, row);
-  check(/Budget 2026 dépassé en projection/.test(todo) && /Facture du logement, abonnement compris\s: ≈ \d[\d ]* € prévus pour un budget de \d[\d ]* €\./.test(todo), `ligne « À faire » du budget (« ${todo} »)`);
+  check(/Budget 2026 dépassé en projection/.test(todo) && /Facture du logement, abonnement compris\s: ≈\s\d[\d ]* € prévus pour un budget de \d[\d ]* €\./.test(todo), `ligne « À faire » du budget (« ${todo} »)`);
   check((await page.locator(row).count()) === 1, 'budget dépassé : plus d’une ligne');
   for (const v of await seriousAxe(page)) errors.push(`Accueil, budget dépassé : axe ${v.id} → ${v.targets.join(' | ')}`);
   await page.locator(row).click();

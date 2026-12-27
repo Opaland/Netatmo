@@ -79,7 +79,7 @@ try {
   check(/Nouveau calcul le 16 novembre 2026, sur 21 jours/.test(result), `geste du 26 oct. : la date du prochain calcul n’est pas dite → ${result.slice(0, 500)}`);
   // an effect is announced only beyond the noise, and then with its weight
   if (/Pas d’effet mesurable/.test(result)) check(!/de moins|de plus/.test(result), `« pas d’effet mesurable » suivi d’un gain → ${result.slice(0, 300)}`);
-  else check(/Soit ≈ .+ (de moins|de plus)/.test(result), `effet annoncé sans son poids → ${result.slice(0, 300)}`);
+  else check(/Soit ≈\s.+ (de moins|de plus)/.test(result), `effet annoncé sans son poids → ${result.slice(0, 300)}`);
 
   // 4. An action of today: « Résultat le », and ONE line on the Accueil
   const today = await localDay();

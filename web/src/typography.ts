@@ -14,6 +14,7 @@ export const frenchText = (t: string) =>
   t
     .replace(/ (?=[?!;])/g, THIN)
     .replace(/ (?=[:»%])/g, FULL)
+    .replace(/≈ (?=\d)/g, `≈${FULL}`)
     .replace(/« /g, `«${FULL}`)
     .replace(/(\d) (?=\d{3}(?!\d))/g, `$1${THIN}`)
     .replace(/(\d) h (?=\d{2}(?!\d))/g, `$1${FULL}h${FULL}`)

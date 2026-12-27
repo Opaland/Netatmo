@@ -120,14 +120,23 @@ export function applyStopped(runs: OfflineRun[], stopped: StoppedRoom[], minDays
   return out;
 }
 
+const HEATED_AGAIN = 7;
 /**
  * A radiator switched off on purpose may still send its days, at 0: from its last heated day on they
- * are no reading, so that every screen says the same stop. One heated again since keeps its days.
+ * are no reading, so that every screen says the same stop. One heated again since (HEATED_AGAIN days or
+ * more: the declaration was forgotten) keeps its days, or two mild days would say « arrêté » again.
  */
 export function withoutIdleStops(records: DayRecord[], stopped: StoppedRoom[]): DayRecord[] {
   if (!stopped.length) return records;
   const idle = new Map(stopped.map((s) => [s.room, addDays(s.from, -1)])); // the last day kept
-  for (const r of records) if (r.kwh > 0 && r.day > (idle.get(r.room) ?? '9')) idle.set(r.room, r.day);
+  const heated = new Map<string, number>();
+  for (const r of records) {
+    const s = stopped.find((x) => x.room === r.room);
+    if (!s || r.kwh <= 0 || r.day < s.from) continue;
+    heated.set(r.room, (heated.get(r.room) ?? 0) + 1);
+    if (r.day > idle.get(r.room)!) idle.set(r.room, r.day);
+  }
+  for (const [room, n] of heated) if (n >= HEATED_AGAIN) idle.delete(room);
   return records.filter((r) => r.day <= (idle.get(r.room) ?? '9'));
 }
 

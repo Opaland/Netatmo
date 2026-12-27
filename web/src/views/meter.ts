@@ -5,7 +5,7 @@
 // Main page: « Part des usages », « Puissance maximale » (subscribed vs used, peaks, load
 // shedding), then the detail pages: « Journée type », « Veille », « Autres usages en détail »,
 // « Heures pleines / creuses ». Figures in meter.ts (pure, tested).
-import { type DayRecord, bucketLabel } from '../aggregate';
+import { type DayRecord, addDays, bucketLabel, minusYears } from '../aggregate';
 import { tariffSplit } from '../analysis';
 import { ds, state } from '../app';
 import { barChart, cssVar } from '../charts';
@@ -25,6 +25,7 @@ import {
   powerBuckets,
   powerDays,
   powerDaysText,
+  powerAdvice,
   powerVerdict,
   usageBuckets,
   usageShare,
@@ -151,6 +152,9 @@ function powerCard(r: HomeRange): string {
   if (!peak || !cov) return `${start}<p class="hint muted">Pas de puissance relevée sur la période.</p></section>`;
   const kva = periodAt(contracts(), r.to)?.kva ?? null;
   const v = kva ? powerVerdict(peak.max, kva) : null;
+  // eight mild days say nothing of the subscription: a lower power is only spoken of on twelve months
+  const year = peakOf(ds!.pmax, addDays(minusYears(r.to), 1), r.to);
+  const advice = v && kva && year ? powerAdvice(v, powerVerdict(year.max, kva), fmtKva(year.max)) : '';
   const fig = `<p class="meter-big"><span class="big num">${esc(fmtKva(peak.max))}</span> <span class="muted">${kva ? `pour ${kva} ${term('kva')} souscrits` : 'au plus fort'}</span></p>`;
   const g =
     kva && v
@@ -163,7 +167,7 @@ function powerCard(r: HomeRange): string {
         })
       : '';
   return `${start}${fig}${g}
-    <p id="power-verdict">${v ? `${esc(v.text)} ` : ''}Au plus fort le ${esc(longDate(peak.day))}.</p>
+    <p id="power-verdict">${advice ? `${esc(advice)} ` : ''}Au plus fort le ${esc(longDate(peak.day))}.</p>
     ${(() => {
       // #219, #751: the time of the peak, here rather than in ⚙ Sources de données
       const t = peakTimeText(ds!.pmax, ds!.pmaxAt, r.from, r.to);
@@ -211,7 +215,7 @@ function drawPower(r: HomeRange) {
       line.innerHTML = html(
         n
           ? `<strong>${n} jour${n > 1 ? 's' : ''} avec au moins un ${term('delestage')}</strong> : un radiateur ou plus coupé un moment pour rester sous ce seuil. Détail par pièce dans « Voir les valeurs ».`
-          : `Aucun radiateur coupé pour rester sous ce seuil (${term('delestage')}) sur la période.`,
+          : `Aucun radiateur coupé pour rester sous ce seuil <span class="term-wrap">(${term('delestage')})</span> sur la période.`,
       );
       line.hidden = false;
     },

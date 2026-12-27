@@ -1478,6 +1478,10 @@ button.link {
     linear-gradient(to left, var(--surface-card) 30%, transparent) right center / 24px 100% no-repeat local,
     radial-gradient(farthest-side at 100% 50%, var(--scroll-shadow), transparent) right center / 10px 100% no-repeat scroll;
 }
+/* the report is read and printed whole: a year cut after October said nothing of it */
+#view[data-page='rapport'] .table-wrap {
+  max-height: none;
+}
 table {
   border-collapse: separate;
   border-spacing: 0;
@@ -2256,6 +2260,13 @@ fieldset.secrets input,
 .legend .term {
   padding-block: var(--space-1);
   margin-block: calc(-1 * var(--space-1));
+}
+/* « ( » stays with the word it opens (lexicon.ts wrap) */
+.term-wrap {
+  white-space: nowrap;
+}
+.term-wrap :is(.term, .term-def) {
+  white-space: normal;
 }
 .term[aria-expanded='true'] {
   text-decoration-style: solid;
@@ -4023,6 +4034,11 @@ body:not(.simple-nav) #view[data-flat] p.verdict-sub {
   display: none;
 }
 @media print {
+  /* nothing scrolls on paper: every row is printed */
+  .table-wrap {
+    max-height: none !important;
+    overflow: visible !important;
+  }
   /* on paper a table is ink on white, whatever the theme (the dark one printed black headers),
      and the flat page keeps a margin of its own */
   #view :is(th, td) {
@@ -4139,5 +4155,12 @@ body:not(.simple-nav) #view[data-flat] p.verdict-sub {
   body:not(.simple-nav) .todo,
   body:not(.simple-nav) #view:not([data-page='accueil']) :is(.list, .day-table, .sim-form, .sim-choices, .absence-list, .glossary, .source-quality) {
     max-width: 48rem;
+  }
+}
+
+/* the report's table of offers fits a phone: its last column is the total */
+@media (max-width: 599px) {
+  #view[data-page='rapport'] :is(th, td) {
+    padding-inline: var(--space-1);
   }
 }
