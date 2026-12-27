@@ -64,8 +64,8 @@ function describe(s: Sensor, c: ColdConfig): string {
     : `${r.streak ? `sous le seuil depuis ${r.streak} jour${r.streak > 1 ? 's' : ''}, ` : ''}${last}`;
 }
 
-// ------------------------------------------------------------------ Accueil: a row of « À faire »
-export function addColdTodo() {
+// ------------------------------------------------------------------ Confort: the row of « À faire » (D140)
+export function mountColdTodo() {
   if (!ds) return;
   const c = shared();
   if (!c) return;

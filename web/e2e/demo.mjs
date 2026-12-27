@@ -119,7 +119,7 @@ const gridFaults = (page, { wide, pairs = 0 }) =>
       const gap = parseFloat(cs.columnGap) || 0;
       const half = (full - gap) / 2;
       const near = (a, b) => Math.abs(a - b) <= 1.5;
-      const blocks = [...view.querySelectorAll(':scope > :is(section, .card, .part, .list, .alerts, .periodbar)')]
+      const blocks = [...view.querySelectorAll(':scope > :is(section, .card, .part, .list, .periodbar)')]
         .filter((el) => !['absolute', 'fixed'].includes(getComputedStyle(el).position))
         .map((el) => ({ name: el.id || el.classList[0] || el.tagName.toLowerCase(), list: el.matches('.list'), r: el.getBoundingClientRect() }))
         .filter(({ r }) => r.width > 0 && r.height > 0);

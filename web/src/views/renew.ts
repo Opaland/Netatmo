@@ -1,7 +1,7 @@
-// #750: « jeton à renouveler », one alert for État des données and ⚙ Sources de
-// données (the Accueil says it in « À faire »). Which sources: `toRenew` (freshness.ts, the collector's rule); from the alert to the
+// #750: « jeton à renouveler », one alert for État des données and ⚙ Sources de données (the
+// Accueil says it as a row of « À faire », D140). Which sources: `toRenew` (freshness.ts, the collector's rule); from the alert to the
 // field to fill: the link to ⚙ Sources, then « Aller au champ », which shows the field and gives
-// it the focus (3 gestures at most from the pill, 1 from the Accueil card to the page).
+// it the focus (3 gestures at most from the pill).
 import { type TokenState, daysLeft, toRenew } from '../freshness';
 import { alertHtml } from '../components';
 import { dayShort } from '../glossary';

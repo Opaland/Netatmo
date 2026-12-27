@@ -68,6 +68,13 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Volets : le point manquant après « 4 soirs notés »** (#957).
+- **Un seul marqueur pour « ça s'ouvre »** (#926, #932, en partie). Les mois du journal des incidents et « Méthode » (fenêtres ouvertes) prennent le chevron des autres replis au lieu du triangle natif ; le groupe « Pièces chauffées du niveau inférieur » perd le bord natif ; le bouton « Afficher le détail des chambres » n'est plus collé au tableau qui le précède.
+- **Au clavier, l'anneau de focus d'une ligne de liste est entier** (#919). Le cadre de la liste en rognait trois côtés sur quatre (liste de Pièces, « Pour aller plus loin ») : l'anneau est dessiné dans la ligne.
+- **Impression** (#942, #903). Les en-têtes et la première colonne d'un tableau ne gardent plus le gris de l'écran sur le papier blanc ; les clés de légende et les pastilles de couleur s'impriment avec leur couleur ; le mois en bandes n'est plus coupé entre deux feuilles.
+- **Finitions du mois en bandes** (#900, #901, #902, #905). Un jour sans relevé a un repère sous sa colonne et il est dit en toutes lettres, au lieu de passer pour un jour à zéro ; « Comment c'est calculé » dit que la ligne en tirets est une moyenne par jour ; la clé de légende d'une ligne en tirets montre deux tirets ; une eau chaude minuscule ne dessine plus un trait mordant sur le chauffage.
+- **Finitions de « À faire » et du nouveau tarif** (#908, #910, #911, #912). Avec plusieurs jetons à renouveler, la ligne ne dit plus que leurs noms (« Analyse IA et Linky ») au lieu de trois phrases sur quatre lignes, et un seul jeton ne finit plus par deux points ; après « Masquer jusqu'au prochain tarif », le focus va au titre de l'écran ; la zone du nouveau tarif est remplie au lieu d'être remplacée ; le code resté de l'ancienne alerte de l'Accueil est retiré.
+- **Finitions des formulaires d'Outils** (#938, #939, #940, #943, #944, #945). Le curseur de la consigne prend la couleur du système ; le groupe des jours de télétravail perd le bord natif du navigateur ; une question type sur plusieurs lignes n'a plus l'arrondi d'une pilule, et son contour est à 3:1 ; les champs d'un simulateur ont tous 44 px de haut ; le libellé « Puissance » des offres et le message d'erreur d'une facture ne touchent plus leur voisin.
 - **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
 - **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
 - **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.
@@ -179,15 +186,9 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 - **Contrat et prix : chaque période a un titre et ses champs une étiquette** (« Depuis le »,
   « Puissance », « Offre »), la croix est à côté du nom de la période qu'elle retire (#964) ; sur un
   téléphone, le contrat partagé se lit en fiches au lieu de défiler de côté (#965).
-- **« À faire » dit aussi le plus grand gain** (D166, #913), dernière ligne de la liste ; à plusieurs
-  jetons, leurs noms seulement (#910).
-- **Mois en bandes** : un jour sans relevé est marqué et dit (#901), la ligne en tirets est expliquée
-  comme une moyenne (#900), sa clé montre deux tirets (#902).
-- Petits défauts : curseur à l'encre (#938), questions lisibles sur plusieurs lignes (#939), jours de
-  télétravail (#940), libellé « Puissance » (#943), message d'une facture (#944), champs de même hauteur
-  (#945), focus après « Masquer jusqu'au prochain tarif » (#912).
+- **« À faire » dit aussi le plus grand gain** (D166, #913), dernière ligne de la liste.
 - **Accueil : le montant du mois est écrit une fois**, dans le verdict ; la tuile dit l'écart avec l'an
-  dernier (D165). Journal des incidents : le même chevron que les autres replis (#932).
+  dernier (D165).
 - **Une date tapée chiffre à chiffre est la date enregistrée** : la page se redessinait à chaque chiffre
   et ramenait au mois (15/11/2023 devenait 01/03/2023) ; la période déplacée garde le focus (#981).
 - **« Aller au contenu »**, premier arrêt du clavier (#983).

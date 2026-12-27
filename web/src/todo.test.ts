@@ -45,7 +45,9 @@ describe('« À faire » (D140)', () => {
     expect(renewItem(['Linky : expire le 12 nov.'], '#s')!.title).toBe('Renouveler un jeton');
     const two = renewItem(['Analyse IA : refusé par la source', 'Linky : expire le 12 nov. (date estimée)'], '#s')!;
     expect(two.title).toBe('Renouveler 2 jetons');
+    // #910: beyond one source, the names only (three sentences ran over four lines at 360 px)
     expect(two.sub).toBe('Analyse IA et Linky.');
+    expect(renewItem(['Linky : expire le 12 nov.'], '#s')!.sub).toBe('Linky : expire le 12 nov.');
   });
 
   it('names are joined as a sentence', () => {

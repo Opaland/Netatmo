@@ -19,7 +19,7 @@ describe('the alert « jeton à renouveler » (#750)', () => {
     expect(renewLine('meross', { auth_expired: true }, today)).toBe('Prises Meross : refusé par la source');
   });
 
-  it('links to the page from État, to the field on the page', () => {
+  it('links to the page from État des données, to the field on the page', () => {
     expect(renewAlert({ intuis: sources.intuis }, today, 'etat')).toBe('');
     const home = renewAlert(sources, today, 'etat');
     expect(home).toContain('2 jetons à renouveler');
