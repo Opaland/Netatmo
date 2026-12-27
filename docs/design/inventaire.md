@@ -13,7 +13,8 @@ Méthode : lecture de `style.css` (≈ 1 300 lignes, une seule feuille), des gab
 
 Les captures sont produites par le test de bout en bout (`cd web && npm run build && npm run e2e`)
 dans `web/e2e/screenshots/`, et publiées par la CI comme artefact **`captures-demo`** de chaque
-exécution du job `e2e` (gardé 7 jours). Toutes partent des données de démonstration.
+exécution du job `e2e` (gardé 30 jours). Depuis le 27/12/2026 (D149) elles ne sont plus versionnées :
+l'artefact, ou un run local, les donne. Toutes partent des données de démonstration.
 
 | Contexte | Appareil | Vues capturées (`<contexte>-<vue>.png`) |
 |---|---|---|

@@ -13,6 +13,8 @@ web/*.tsbuildinfo
 web/dist/
 # #583 : captures faites dans une autre police que celle de la CI (e2e/captures.mjs)
 web/e2e/screenshots-poste/
+# D149: the reference captures are no longer versioned (artifact « captures-demo » of the CI)
+web/e2e/screenshots/
 e2e/screenshots/
 web/reports/
 web/.stryker-tmp/

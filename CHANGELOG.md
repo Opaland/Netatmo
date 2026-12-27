@@ -11,6 +11,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **Une PR repoussée n'occupe plus la CI avec ses anciens commits** : `ci.yml` annule les exécutions
+  des commits remplacés d'une même PR (`concurrency`), jamais celles de `main` ; un test tient la règle
+  (`tests/test_ci_concurrence.py`). La file du 27/12 comptait seize exécutions, dont plusieurs périmées.
 - **La prévision d'Open-Meteo est gardée chaque nuit** (#799), dans l'appel que la collecte faisait déjà
   (aucun appel de plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit : elle nourrit
   « Les jours qui viennent » de l'application.
@@ -21,6 +24,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   lancements : aucun depuis 32 heures, elle relance la collecte ; aucun depuis 56 heures, elle ouvre
   une issue, fermée toute seule à la collecte suivante. Elle ne lit que des états et des dates, sans
   aucun secret. Planifiée par le même GitHub, elle réduit le risque sans le supprimer.
+
+- **Les captures de référence ne sont plus dans git** (D149). Elles faisaient les deux tiers de la
+  croissance du dépôt (170 des 246 Mo des 50 derniers commits) sans qu'aucun contrôle les compare. La CI
+  les publie toujours en artefacts, gardés 30 jours au lieu de 7 ; `tests/test_captures_hors_git.py`
+  refuse une capture commitée. Le poids déjà pris par l'historique reste : le récupérer demande une
+  réécriture, non faite.
 
 #### Bugs corrigés
 
@@ -42,6 +51,29 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les
   autres usages, dont le coût est mesuré mais pas le gain, sont listés à part. Aucune règle de calcul
   nouvelle : chaque montant vient de la fonction de son écran, lié depuis sa ligne.
+- **La facture entière du logement, les mensualités et l'alerte de budget** (#802, #801 ; D150 à D153,
+  décidées par délégation du propriétaire le 26/12/2026). L'Accueil jugeait le chauffage et l'eau chaude,
+  hors abonnement ; la facture du logement n'apparaissait que dans Outils et le Rapport.
+  - **Accueil** : la troisième tuile devient « Facture du logement, <période>, abonnement compris » :
+    la facture prévue, le mois en cours et la régularisation attendue ; elle mène à la nouvelle page
+    **Outils → « Facture du logement et mensualités »** (à ce jour, reste attendu, fourchette, détail
+    du calcul, budget). Sans compteur Linky ou sans année passée au compteur, la tuile reste « Fin
+    d'année estimée ». La carte « Budget » quitte l'Accueil pour cette page.
+  - **Mensualités** (⚙ Objectifs et alertes, gardées sur l'appareil) : montant, mois de la facture de
+    régularisation, 10, 11 ou 12 mensualités ; l'appli dit « ≈ N € à payer en mars » ou « remboursés »,
+    la fourchette, et la mensualité qui tomberait juste.
+  - **Budget** : il peut porter sur toute la facture, abonnement compris ; quand la projection le
+    dépasse de plus de 5 %, une ligne « Budget … dépassé en projection » entre dans « À faire » et y
+    reste jusqu'au retour sous le budget (pas de ligne qui clignote d'un jour à l'autre).
+  - **Aucune règle de calcul nouvelle** : la facture d'une période est le calcul de « Une facture »
+    (compteur Linky au prix de chaque jour du contrat, abonnement au prorata, jour sans relevé à la
+    moyenne des autres, jamais 0) ; les jours à venir sont la règle de « fin de période » de l'Accueil
+    (les mêmes jours des années passées, au rythme de la période). Sans compteur, sans prix, sous 7
+    jours relevés ou sans année de référence, l'appli le dit et n'estime rien.
+  - Limites : vu sur la démo seulement (mensualité et budget fictifs) ; la part en heures creuses du
+    logement est supposée égale à celle du chauffage et du chauffe-eau ; la fourchette ne couvre ni un
+    hiver hors norme ni un changement de prix non annoncé ; pas d'issue ni de notification (le budget
+    n'est connu que de l'appareil).
 - **Accueil → « Cette semaine » → « Les jours qui viennent »** (#799) : le chauffage attendu des sept
   jours suivants, en kWh et en euros au prix actuel, avec sa fourchette à 95 %, d'après la signature du
   logement et la température annoncée ; comparé aux sept jours écoulés quand ils sont tous relevés.
@@ -73,15 +105,32 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Le même mois ne reçoit plus deux verdicts** (#879, D148). À −5 %, l'Accueil titrait « 1 € de moins
+  que d'habitude » et la vue Proche « vous consommez comme d'habitude ». Un seul seuil, celui du verdict
+  (±10 %) : dans ce seuil le titre dit « Comme d'habitude », la phrase dessous garde les deux montants et
+  le pourcentage, et la vue Proche n'ajoute plus « cela fait environ 1 € de moins ».
 - **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
 - **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
 - **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.
 - **Contrat et prix : un prix saisi le dit** (#889). Changer un prix recalculait tous les coûts sans un mot ; le formulaire affiche maintenant « Enregistré : les coûts sont recalculés. », l'annonce aux lecteurs d'écran et propose « Annuler », qui remet le prix d'avant et rend le focus au champ.
 - **Accueil, période « Année » : un seul total à l'écran** (#886). Le verdict disait 838 € depuis le 1er janvier et ≈ 1 106 € en fin d'année, les tuiles 891 € et ≈ 1 171 € ; les tuiles de l'année prennent le périmètre du verdict (bois compris, pièces hors ligne écartées), dit dans leur libellé, comme celle du mois (#749).
 - **Vue foyer : les montants de l'Accueil ne changent plus** (#892). Une chambre hors ligne écartait tout le groupe « Chambres » du mois (22 € au lieu de 26 € sur la démo) ; le groupe garde maintenant ses autres chambres et le verdict dit « hors Chambres (en partie) ».
+- **WebKit (Safari) : plus d'erreur « ResizeObserver loop » quand un chargement se termine pendant un
+  redimensionnement** (#937). WebKit exécute les suites de chargement en attente au retour d'un
+  observateur de taille, à l'intérieur de sa boucle de livraison : la page s'y redessinait, et la
+  nouvelle barre d'onglets, observée là, était sautée (deux fois en CI ; une fois sur vingt en local,
+  sous charge). Les trois observateurs de l'appli (graphiques, barre d'onglets, plan) passent par un
+  seul (`web/src/resize-watch.ts`), qui n'observe que depuis une image d'animation et n'observe plus
+  rien pendant que la page change. Sans effet visible ; le parcours « cycle de vie » de WebKit ne
+  rougit plus `main` à tort.
 - **Au clavier, un long tableau ne reste plus caché sous la barre d'onglets** (#914, WCAG 2.4.11).
   Sur téléphone, un tableau lu en fiches, plus haut que l'écran, pouvait recevoir le focus alors
   qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.
+
+#### Enablers techniques
+
+- **Le balayage et le clavier dans un sixième job de la CI** (`e2e-balayage`, D95) : ils tournent en
+  parallèle du job `e2e` au lieu d'en allonger la durée ; la porte locale les joue toujours.
 
 ## v3.1 — décembre 2026 : prises Meross
 

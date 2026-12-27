@@ -301,6 +301,12 @@ function drawTool(view: HTMLElement, t: Tool) {
     void lazyCard(() => import('./views/hotwater'), (m) => m.mountHotWater(document.getElementById('hw-zone')!), { zone: 'hw-zone', what: 'Chauffe-eau thermodynamique' });
     return;
   }
+  if (t === 'mensualites') {
+    // #802, #801: the whole bill of the home, the regularisation expected and the budget: lazy chunk
+    view.innerHTML = html`<div id="bill-zone" aria-busy="true">${waiting('de la facture du logement')}</div>`;
+    void lazyCard(() => import('./views/bill'), (m) => m.mountBill(document.getElementById('bill-zone')), { zone: 'bill-zone', what: 'Facture du logement' });
+    return;
+  }
   if (t === 'plannings') {
     // #211: half hours of the rooms, loaded with the module (S-7.10)
     view.innerHTML = html`<div id="plannings-zone" aria-busy="true">${waiting('des relevés à la demi-heure')}</div>`;

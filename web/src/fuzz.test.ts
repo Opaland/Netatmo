@@ -33,6 +33,7 @@ import { BURNT_SEASONS, MAX_BURNT_STERES, MAX_PURCHASES, SPECIES, parseWood, woo
 import { HISTORY_PAGES, METER_PAGES, SETTINGS, TOOLS, parseRoute, routeKey } from './router';
 import { LOWER_KINDS, MAX_LOWER_MARKERS, MAX_LOWER_ROOMS, validLower } from './lower';
 import { MAX_GOAL, goalOf, validGoals } from './goal';
+import { MAX_MONTHLY, PLAN_COUNTS, billingPeriod, fairMonthly, regularisation, regularisationText, validBudgetScope, validPlan } from './bill';
 import { ROOM_ID } from './room-id';
 import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES, lockMinutes, lockNotice } from './session';
 import { readShellyPrefs } from './shelly-prefs';
@@ -208,6 +209,26 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
         assert(goalOf(g, k) === v, `relu ${k}`);
       }
       for (const k of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) assert(goalOf(g, k) === null || Object.hasOwn(g, k), `héritée ${k}`);
+    });
+  });
+
+  it('#802 mensualités : null ou un plan borné, dont la régularisation est un montant fini', () => {
+    fuzz('validPlan', (r) => {
+      const raw = r() < 0.4 ? anyValue(r) : { monthly: r() < 0.6 ? pick(r, NUMBERS) : anyValue(r), month: r() < 0.6 ? Math.floor(r() * 14) : anyValue(r), ...(r() < 0.5 ? { count: r() < 0.6 ? pick(r, PLAN_COUNTS) : anyValue(r) } : {}) };
+      const plan = validPlan(raw);
+      assert(validBudgetScope(raw) === 'heat' || raw === 'home', 'périmètre du budget');
+      if (plan === null) return;
+      assert(Object.keys(plan).sort().join() === 'count,month,monthly', 'champs');
+      assert(Number.isFinite(plan.monthly) && plan.monthly > 0 && plan.monthly < MAX_MONTHLY, `mensualité ${plan.monthly}`);
+      assert(Number.isInteger(plan.month) && plan.month >= 1 && plan.month <= 12, `mois ${plan.month}`);
+      assert(PLAN_COUNTS.some((c) => c === plan.count), `nombre ${plan.count}`);
+      // what the screens compute from it stays an amount and a real period
+      const reg = regularisation({ total: 1500, low: 1400, high: 1600 }, plan);
+      assert([reg.paid, reg.due, reg.low, reg.high].every(Number.isFinite), 'régularisation');
+      assert(!/NaN|undefined|Infinity/.test(regularisationText(reg, plan.month)), 'texte');
+      assert(Number.isInteger(fairMonthly(1500, plan.count)), 'mensualité juste');
+      const period = billingPeriod(plan.month, '2028-02-29');
+      assert(period.from <= '2028-02-29' && '2028-02-29' <= period.end && !Number.isNaN(Date.parse(period.end)), `période ${period.from} → ${period.end}`);
     });
   });
 
