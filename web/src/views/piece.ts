@@ -36,7 +36,7 @@ import {
 import { type Room30, tempDrops, unpack } from '../room30';
 import { html } from '../trusted';
 import { stateTone, tagClass } from '../tag';
-import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, roomColor } from '../ui';
+import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, roomColor, firstDay } from '../ui';
 import { ABSENCE_MODES, type RoomState, type StateCell, bits, modeLabel } from '../windows';
 import { lazyCard } from '../lazy';
 import { lastReadingAfterStop, offlineText } from '../room-offline';
@@ -66,7 +66,7 @@ onDatasetLoaded(() => {
  * is apart. The half hours are loaded for the last 40 days only: the time at the requested
  * temperature and the falls of temperature are said over the month, and only then.
  */
-export const piecesRange = (last: string): HomeRange => homeRange(screenPeriod('pieces', state.pieces), last);
+export const piecesRange = (last: string): HomeRange => homeRange(screenPeriod('pieces', state.pieces), last, firstDay());
 const HALF_HOURS = 40;
 
 /** A document, redrawing the page shown once it arrives; undefined while loading, null when absent. */

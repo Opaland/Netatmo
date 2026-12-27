@@ -256,6 +256,23 @@ export function signaturePoints(records: DayRecord[], weather: Weather): Map<str
   return out;
 }
 
+/**
+ * Heating days a season needs before the app draws a conclusion from it. fitSeason answers from ten
+ * points (the alert of the day after, collector/unusual.py, holds the same); ten days do not make a
+ * season's estimate, nor « le chauffage a suivi la météo ».
+ */
+export const MIN_SEASON_DAYS = 30;
+
+/**
+ * Heating days judged in the best measured season: a home followed for years is not told « too few
+ * days » each autumn, a home installed twelve days ago is.
+ */
+export function judgedDays(records: DayRecord[], weather: Weather, exclude: Set<string> = new Set()): number {
+  let n = 0;
+  for (const pts of signaturePoints(records, weather).values()) n = Math.max(n, fitSeason(pts.filter((p) => !exclude.has(p[2])))?.n ?? 0);
+  return n;
+}
+
 /** Fit only heating days (outdoor below 15 °C and some consumption). */
 export function fitSeason(points: [number, number, string][]): Fit | null {
   return linearFit(points.filter(([t, k]) => t < 15 && k > 0.2).map(([t, k]) => [t, k]));

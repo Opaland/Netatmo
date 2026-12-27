@@ -54,7 +54,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
 
   // #388: on Pièces, the period of the page (Mois · Saison · 12 mois · Année) against the same
   // days a year earlier, no year of its own; temperatures and cold days over the same days.
-  const r = homeRange(screenPeriod('pieces', state.pieces), last);
+  const r = homeRange(screenPeriod('pieces', state.pieces), last, firstDay());
   const pwin = rangeWindow(r.from, r.to, first);
   const pNow = totalsBy(records, r.from, r.to, (x) => x.room);
   const pCmp = pwin ? totalsBy(records, pwin.from, pwin.to, (x) => x.room) : pNow;
@@ -129,6 +129,12 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
     <div class="chart" id="rooms-waterfall" role="img" aria-label="Évolution par pièce"></div>
     ${countedHtml()}
   </section>`;
+  // no reading a year earlier: « 0 → 349 kWh » would make a rise of every room
+  if (part === 'changes' && !win) {
+    view.innerHTML = html(`<section class="card" id="changes-card"><h2>Pièce par pièce</h2>
+    <p>Pas encore de comparaison : les relevés commencent le ${esc(longDate(first))}. Il faut les mêmes jours un an plus tôt.</p></section>`);
+    return;
+  }
   view.innerHTML = html(part === 'list' ? listCard() : changesCard());
 
   if (part === 'changes') {
@@ -184,24 +190,25 @@ export function rangeWindow(from: string, to: string, first: string): YoyWindow 
 
 /** Average measured temperature and setpoint of a room over [from, to] (#388). */
 function rangeTemps(room: string, from: string, to: string): [number, number | null] | null {
-  const t = ds!.temps.get(room);
-  if (!t) return null;
   let s = 0, sp = 0, n = 0, nsp = 0;
-  for (const [d, [m, c]] of t) {
-    if (d < from || d > to) continue;
-    (s += m), n++;
-    if (c !== null) (sp += c), nsp++;
-  }
+  // the station when the room is linked, as the list above and the cold days beside it
+  for (const [d, m] of dayMeans(room).means) if (d >= from && d <= to && m !== null) (s += m), n++;
+  for (const [d, [, c]] of ds!.temps.get(room) ?? []) if (d >= from && d <= to && c !== null) (sp += c), nsp++;
   return n ? [s / n, nsp ? sp / nsp : null] : null;
+}
+
+/** The daily means of a room: the station if linked, else the radiator probe. */
+function dayMeans(room: string): { means: [string, number | null][]; source: 'station' | 'radiator' } {
+  const st = ds!.station;
+  const heating = activeRooms().filter((r) => r.category === 'heating');
+  const k = st ? effectiveMapping(heating, st.modules, state.roomModuleMap).get(room) : undefined;
+  if (k && st) return { means: Object.entries(st.daily[k] ?? {}).map(([d, v]) => [d, v[2]]), source: 'station' };
+  return { means: [...(ds!.temps.get(room) ?? [])].map(([d, v]) => [d, v[0]]), source: 'radiator' };
 }
 
 /** S-11.3, #388: days of [from, to] whose mean is below `thr`, station if linked (same rule as Confort). */
 function coldDays(room: string, from: string, to: string, thr: number): { under: number; n: number; source: 'station' | 'radiator' } | null {
-  const st = ds!.station;
-  const heating = activeRooms().filter((r) => r.category === 'heating');
-  const k = st ? effectiveMapping(heating, st.modules, state.roomModuleMap).get(room) : undefined;
-  const means: [string, number | null][] =
-    k && st ? Object.entries(st.daily[k] ?? {}).map(([d, v]) => [d, v[2]]) : [...(ds!.temps.get(room) ?? [])].map(([d, v]) => [d, v[0]]);
+  const { means, source } = dayMeans(room);
   let under = 0;
   let n = 0;
   for (const [d, v] of means) {
@@ -209,7 +216,7 @@ function coldDays(room: string, from: string, to: string, thr: number): { under:
     n++;
     if (v < thr) under++;
   }
-  return n ? { under, n, source: k ? 'station' : 'radiator' } : null;
+  return n ? { under, n, source } : null;
 }
 
 // ------------------------------------------------------------------ events

@@ -36,7 +36,7 @@ import { fmt1, usageLabel } from '../glossary';
 import type { MeterPage, Route } from '../router';
 import { tenant, tenantNote } from '../tenant';
 import { html } from '../trusted';
-import { activeRooms, avgPrice, catColor, chartValues, contracts, esc, fmtKwh, lastDay, longDate, nf0, table, tableToggle, tariffColor, tariffNames } from '../ui';
+import { activeRooms, avgPrice, catColor, chartValues, contracts, esc, fmtKwh, lastDay, longDate, nf0, table, tableToggle, tariffColor, tariffNames, firstDay } from '../ui';
 import { analyseView } from './lazy-views';
 import { GEAR } from '../icons';
 
@@ -48,7 +48,7 @@ const head = (id: string, title: string, sub: string) =>
 
 /** The period of the tab, as a range of days ending on the last day of the data. */
 export function meterRange(): HomeRange {
-  return homeRange(screenPeriod('usages', state.meter), lastDay());
+  return homeRange(screenPeriod('usages', state.meter), lastDay(), firstDay());
 }
 
 function meterBar(r: HomeRange, what = 'tout le logement, relevé par le compteur Linky'): string {

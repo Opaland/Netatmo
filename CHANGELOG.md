@@ -230,6 +230,16 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Une appli qui ne reçoit plus rien ne rassure plus.** Dans la vue Proche, collecte arrêtée depuis des
+  semaines, l'Accueil affichait encore « vous consommez comme d'habitude » et « Il fait bon ». Il dit maintenant le
+  dernier jour reçu, qu'il ne sait rien d'aujourd'hui, et qui appeler ; une pièce muette dit aussi qui prévenir.
+- **Douze jours de relevés ne font plus une conclusion.** Après une installation récente, l'appli dit « relevé
+  du 15 au 26 (12 jours sur 31) » et non « du 1er au 26 » ; ne compare plus les pièces à une année jamais relevée ;
+  n'estime plus de simulation (consigne, pompe à chaleur) avec moins de 30 jours de chauffage dans une saison.
+- **« Aucun jour inhabituel » ne parle que des jours jugés** : la semaine dit combien le sont, sur sept.
+- **Pièces : une seule température par pièce.** Le tableau lisait la sonde du radiateur quand la liste au-dessus
+  lisait la station.
+- **Le nouveau tarif dit ce qu'il compte** : le chauffage et l'eau chaude, pas toute la consommation du logement.
 - **La mensualité conseillée était fausse en cours de période.** L'appli disait « 194 € tomberait juste » alors
   que huit mensualités à 180 € étaient déjà parties : il aurait manqué de l'argent à la régularisation. Elle dit
   maintenant combien verser pour solder cette période sur les mensualités qui restent, et combien pour la

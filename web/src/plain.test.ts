@@ -130,7 +130,7 @@ describe('figures shared with the Accueil (#400)', () => {
   });
   it('a room left out, in short plain sentences', () => {
     const s = leftSentence('Chambre enfant', '2026-11-05');
-    expect(s).toBe("Chambre enfant ne répond plus depuis le 5 novembre : cette pièce n'est pas comptée.");
+    expect(s).toBe("Chambre enfant ne répond plus depuis le 5 novembre : cette pièce n'est pas comptée. Prévenez la personne qui a installé l'appli.");
     expect(leftSentence('Bureau', null)).toBe("Bureau n'est pas comptée : cette pièce ne répondait pas l'an dernier.");
     for (const n of sentenceLengths(s)) expect(n).toBeLessThanOrEqual(15);
   });

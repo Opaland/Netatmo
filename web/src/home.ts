@@ -23,6 +23,8 @@ export interface HomeRange {
   to: string;
   /** Last day of the period once over (= `to` for the sliding 12 months). */
   end: string;
+  /** First day of the data when it falls inside the period: the days before were never read. */
+  since: string | null;
   /** Months of the chart (« 2026-01 »…), the future ones included (empty bars). */
   months: string[];
   /** First and last day of the chart. */
@@ -30,8 +32,8 @@ export interface HomeRange {
   chartTo: string;
 }
 
-/** The days of a period, on the last day of the data. */
-export function homeRange(period: HomePeriod, last: string): HomeRange {
+/** The days of a period, on the last day of the data. `first`: the first day of the data. */
+export function homeRange(period: HomePeriod, last: string, first = ''): HomeRange {
   const twelve = (): [string, string] => [addDays(minusYears(last), 1), last];
   let from: string;
   let end: string;
@@ -55,7 +57,7 @@ export function homeRange(period: HomePeriod, last: string): HomeRange {
     end = last;
     chart = twelve();
   }
-  return { period, from, to: last, end, months: bucketKeys(chart[0], chart[1], 'month'), chartFrom: chart[0], chartTo: chart[1] };
+  return { period, from, to: last, end, since: first > from && first <= last ? first : null, months: bucketKeys(chart[0], chart[1], 'month'), chartFrom: chart[0], chartTo: chart[1] };
 }
 
 /** « novembre » for the month, « la saison » … : what the verdict's figures cover, in a sentence. */
@@ -75,20 +77,21 @@ export function periodPhrase(r: HomeRange): string {
 
 /** Title of the scope line: « Novembre 2026, du 1er au 8 (8 jours sur 30) ». */
 export function scopeTitle(r: HomeRange): string {
-  const elapsed = daysBetween(r.from, r.to);
+  // twelve days read are not « 26 jours sur 31 »: the days before the first reading are not counted
+  const elapsed = daysBetween(r.since ?? r.from, r.to);
   const length = daysBetween(r.from, r.end);
   const days = r.to < r.end ? ` (${elapsed} jour${elapsed > 1 ? 's' : ''} sur ${length})` : '';
   switch (r.period) {
     case 'month': {
       const m = MONTHS_LONG[Number(r.to.slice(5, 7)) - 1];
-      return `${m[0].toUpperCase()}${m.slice(1)} ${r.to.slice(0, 4)}, du 1er au ${ord(r.to)}${days}`;
+      return `${m[0].toUpperCase()}${m.slice(1)} ${r.to.slice(0, 4)}, ${r.since ? `relevé du ${ord(r.since)}` : 'du 1er'} au ${ord(r.to)}${days}`;
     }
     case 'season':
-      return `${PERIOD.season} ${seasonLabel(Number(r.from.slice(0, 4)))}, du 1er sept. au ${dayShort(r.to)}${days}`;
+      return `${PERIOD.season} ${seasonLabel(Number(r.from.slice(0, 4)))}, ${r.since ? `relevée du ${dayShort(r.since)}` : 'du 1er sept.'} au ${dayShort(r.to)}${days}`;
     case 'year':
-      return `Année ${r.to.slice(0, 4)}, du 1er janv. au ${dayShort(r.to)}${days}`;
+      return `Année ${r.to.slice(0, 4)}, ${r.since ? `relevée du ${dayShort(r.since)}` : 'du 1er janv.'} au ${dayShort(r.to)}${days}`;
     default:
-      return `${PERIOD['12m']}, du ${dayShort(r.from, true)} au ${dayShort(r.to, true)}`;
+      return `${PERIOD['12m']}, ${r.since ? 'relevés ' : ''}du ${dayShort(r.since ?? r.from, true)} au ${dayShort(r.to, true)}`;
   }
 }
 

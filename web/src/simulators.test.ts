@@ -188,5 +188,7 @@ describe('#946: no day can be priced at this power', () => {
     expect(noOffersText(18, rows(6, 9, 15), rows(9, 18), rows(9, 18))).toBe('Comparaison impossible à 18 kVA : aucun tarif réglementé Base à cette puissance.');
     expect(noOffersText(3, rows(3), rows(6), rows(6))).toBe('Comparaison impossible à 3 kVA : aucun tarif réglementé Heures creuses ni Tempo à cette puissance.');
     expect(noOffersText(9, rows(9), rows(9), rows(9))).toMatch(/^Pas assez de jours chiffrables/);
+    expect(noOffersText(9, rows(9), rows(9), rows(9), 12)).toBe('Pas encore de comparaison : 12 jours de relevés, il en faut au moins 30.');
+    expect(noOffersText(3, rows(3), rows(6), rows(6), 12)).toMatch(/^Comparaison impossible/);
   });
 });

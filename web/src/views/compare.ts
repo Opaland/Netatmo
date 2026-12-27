@@ -1,4 +1,5 @@
 // Compare ("Comparer"): years side by side, annual totals and the EDF offer comparator.
+import { daysBetween } from '../periods';
 import {
   type Category,
   CATEGORY_LABEL,
@@ -564,8 +565,8 @@ function comparatorCard() {
   if (!all.hphc.days) {
     const kva = state.simKva ?? periodAt(contracts(), lastDay())?.kva ?? 9;
     const { offers, tempo } = ds!;
-    const why = noOffersText(kva, offers.get('edf-trv-base') ?? [], offers.get('edf-trv-hphc') ?? [], tempo.rows);
-    return `<section class="card"><h2>Quelle offre EDF aurait coûté le moins ?</h2>${powerControl()}<p class="hint" id="offers-none">${esc(why)} Choisissez une autre puissance.</p></section>`;
+    const why = noOffersText(kva, offers.get('edf-trv-base') ?? [], offers.get('edf-trv-hphc') ?? [], tempo.rows, daysBetween(firstDay(), lastDay()));
+    return `<section class="card"><h2>Quelle offre EDF aurait coûté le moins ?</h2>${powerControl()}<p class="hint" id="offers-none">${esc(why)}${why.startsWith('Comparaison impossible') ? ' Choisissez une autre puissance.' : ''}</p></section>`;
   }
   // #1002: said over the last twelve months, as « Où sont les économies ? » and Outils; the years are in the chart
   const said = year.hphc.days ? year : all;

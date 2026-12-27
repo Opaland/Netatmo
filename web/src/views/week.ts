@@ -1,6 +1,7 @@
 // #726: the card « Cette semaine » of the Accueil, loaded on demand (lazyCard) so that the first
 // screen keeps its budget (CONTRIBUTING.md § 2). Folded to one line (a <summary>): the Accueil holds in
 // three iPhone screens (#311, e2e/hauteurs-limites.mjs) with too little room for an open card.
+import { daysBetween } from '../periods';
 import { type DayRecord, pctChange } from '../aggregate';
 import { shownExpected, shownGap } from '../analysis';
 import { ds } from '../app';
@@ -59,6 +60,17 @@ export function aheadHtml(f: WeekForecast | NoForecast, price: number | null, ma
 
 const gap = (v: number) => `${v > 0 ? '+' : '−'}${fmtKwh(Math.abs(v))}`;
 
+/** « Aucun jour inhabituel » holds for the days judged only: the others are said. */
+function noneUnusual(w: WeekSummary): string {
+  if (!w.judged) return 'Jours inhabituels : aucun jour relevé en entier cette semaine, rien à juger.';
+  if (!w.enough) return 'Jours inhabituels : trop peu de jours de chauffage relevés pour juger.';
+  const days = daysBetween(w.from, w.to);
+  if (w.judged >= days) return 'Aucun jour inhabituel.';
+  return w.judged > 1
+    ? `Aucun jour inhabituel parmi les ${w.judged} jours jugés sur ${days} : les autres ne sont pas relevés en entier.`
+    : `Un seul jour jugé sur ${days}, il n’est pas inhabituel : les autres ne sont pas relevés en entier.`;
+}
+
 export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => string = (id) => id): string {
   const span = spanText(w.from, w.to);
   const vs = `vs les mêmes jours de ${w.beforeTo.slice(0, 4)}, à climat égal`;
@@ -75,7 +87,7 @@ export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => str
                 )} attendus (${esc(gap(shownGap(a)))})</li>`,
             )
             .join('')}</ul>`
-        : '<p class="week-unusual-none">Aucun jour inhabituel.</p>';
+        : `<p class="week-unusual-none">${noneUnusual(w)}</p>`;
   return `<details class="card fold week-fold" id="week-card">
     <summary><h2>Cette semaine</h2> <span class="fold-sub">${esc(span)}</span></summary>
     <p class="week-figures"><b class="num">${esc(fmtKwh(w.kwh))}</b>${w.eur !== null ? ` · ${esc(`≈ ${fmtEur(w.eur)}`)} au prix du contrat, hors abonnement` : ''}</p>

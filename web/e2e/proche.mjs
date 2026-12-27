@@ -151,6 +151,12 @@ try {
       await p.click('[data-onb-finish]');
       await page(p, 'accueil');
       check((await p.locator('.tabs a').count()) === 3, 'un proche : la vue simple n’a pas 3 onglets');
+      // the demo files, read as real ones, stopped weeks ago: nothing says that all is well today
+      const home = await p.locator('#view').innerText();
+      check(/L'appli ne reçoit plus rien/.test(home) && /Appelez la personne/.test(home), `données arrêtées : rien ne le dit (« ${home.slice(0, 200)} »)`);
+      check(!/comme d'habitude|Il fait bon/.test(home), `données arrêtées : l’Accueil rassure quand même (« ${home.slice(0, 300)} »)`);
+      check((await p.locator('.alert a').getAttribute('href')) === '#aide', 'données arrêtées : le bandeau ne mène pas à « Qui appeler ? »');
+      await screens(p, 'arretee');
       const ls = await p.evaluate(() => ({ ...localStorage }));
       check(JSON.parse(ls['intuis-history:onboarding'] ?? '{}').done === true, 'premier lancement : non retenu');
       check(!Object.values(ls).some((v) => v.includes('"demo"') && v.includes('pass')), 'stockage : phrase de passe écrite');
