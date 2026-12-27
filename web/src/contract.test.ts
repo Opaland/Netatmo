@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { OFFERS } from './offers';
 import { contractJson, resolveContract, sameContract, validContract } from './contract';
 
 const shared = [
@@ -46,5 +47,14 @@ describe('shared contract (S-12.1)', () => {
     expect(JSON.parse(contractJson(messy))).toEqual(shared);
     expect(sameContract(messy, shared)).toBe(true);
     expect(sameContract(local, shared)).toBe(false);
+  });
+});
+
+describe('#855, #860 : le numéro d’une offre est écrit dans les contrats des foyers', () => {
+  it('une offre publiée ne change jamais de numéro : ses périodes seraient retirées sans rien dire', () => {
+    // a new offer is added to this list; a line is never edited nor removed (rename the label instead)
+    const published = ['edf-trv-hphc', 'edf-trv-base'];
+    expect(OFFERS.map((o) => o.id)).toEqual(expect.arrayContaining(published));
+    expect(OFFERS.filter((o) => !published.includes(o.id)).map((o) => o.id)).toEqual([]);
   });
 });

@@ -2503,12 +2503,15 @@ fieldset.secrets input,
 .lower-rooms legend {
   padding: 0;
 }
-/* #926: the same for the rooms of the lower level */
+/* #926: the same for the rooms of the lower level, a group of switches */
 .lower-rooms {
   border: 0;
   padding: 0;
   min-width: 0;
-  margin: var(--space-2) 0;
+  margin: 0 0 var(--space-3);
+}
+.lower-rooms > legend {
+  font-weight: 600;
 }
 .days-pick {
   border: 0;
@@ -3568,6 +3571,8 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
   border-radius: var(--radius-lg);
 }
 
+/* ---------------------------------------------------------------- end of direction D, Accueil */
+
 /* direction D (D139), « le mois en bandes » (month-strip.ts): one column a day under the verdict */
 .month-strip-block {
   display: grid;
@@ -3767,6 +3772,10 @@ body:not(.simple-nav) #view[data-page='etat'] > #etat-bilan > .card:not(.fold) >
   border-top: 1px solid var(--border);
 }
 
+/* #926: Air et confort. The button that shows the bedrooms keeps its distance from the table above it */
+body:not(.simple-nav) #windows-card > .btn {
+  margin-top: var(--space-3);
+}
 /* The screens of Outils. A list sits deeper in its section (under the form): in the column too.
    Rows that open something keep the outline of a list; rows that only say a result are lines of
    the page. Written so that a browser without :has() keeps the outline everywhere */
@@ -3999,23 +4008,7 @@ body:not(.simple-nav) #view[data-flat] :is(p.hint:not(.chart-caption), p.card-su
 body:not(.simple-nav) #view[data-flat] p.verdict-sub {
   color: var(--text);
 }
-/* ------------------------------------------ end of direction D: what follows is for every view */
-/* #926: Air et confort. The rooms of the lower level are a group of switches, not a framed form
-   (the browser's default fieldset border); the button that shows the bedrooms keeps its distance
-   from the table above it. */
-.lower-rooms {
-  min-inline-size: 0;
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  border: 0;
-}
-.lower-rooms > legend {
-  padding: 0;
-  font-weight: 600;
-}
-#windows-card > .btn {
-  margin-top: var(--space-3);
-}
+/* ---------------------------------------------------------------- end of direction D, the other screens */
 /* the card that could not be drawn has the rule of the one it stands for: not the end of the section above */
 #view[data-flat] :not(.card, .fold) > .lazy-failed {
   margin: 0;

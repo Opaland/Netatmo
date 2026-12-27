@@ -511,7 +511,11 @@ def test_the_quota_counts_the_step_that_holds_the_key(tmp_path):
 def test_the_review_job_waits_for_the_quota_and_the_quota_has_no_secret():
     lines = _lines("revue-agents.yml")
     revue = [line.strip() for line in _job(lines, "revue")]
-    assert "needs: quota" in revue
+    assert "needs: [quota, captures]" in revue
+    # the captures may be skipped, but a refused quota or « Cancel » must stop it
+    condition = next(line for line in revue if line.startswith("if: "))
+    assert condition.startswith("if: ${{ !cancelled() && needs.quota.result == 'success' && ")
+    assert not any("always()" in line for line in lines if line.strip().startswith("if:"))
     quota = _job(lines, "quota")
     head, _steps_ = _steps(quota)
     perms = [p.strip() for k, line in enumerate(head) if line.strip() == "permissions:" for p in _block(head, k)]

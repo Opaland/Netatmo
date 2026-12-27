@@ -18,6 +18,8 @@ concurrency:
 jobs:
   collector:
     runs-on: ubuntu-latest
+    # #673: a few minutes in a normal run; without a bound, a hung download holds a runner for 6 h
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -28,14 +30,16 @@ jobs:
       # S-1.16 #265: the lock used by the collection workflows must install with its hashes;
       # the tests then run against those exact versions (plus the dev tools).
       - run: pip install --require-hashes -r requirements-lock.txt
-      # #759: the modules only the tests need, in a lock of their own: no collection installs them
+      # #759, #841: the tools and the modules only the tests need, in a lock of their own: no collection
+      # installs them, and the collector itself then brings no dependency (pip still fetches setuptools to build it)
       - run: pip install --require-hashes -r requirements-test.txt
-      - run: pip install -e ".[dev]"
+      - run: pip install --no-deps -e .
       - run: ruff check . && ruff format --check .
       - run: pytest -q
 
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web

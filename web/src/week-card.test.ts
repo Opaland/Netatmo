@@ -18,6 +18,7 @@ const week = (expected: number): WeekSummary => ({
   eur: null,
   climate: 4,
   noClimate: null,
+  leftOut: new Map(),
   unusual: [{ day: '2026-11-05', kwh: 4, expected, z: 3.1 }],
 });
 
@@ -76,9 +77,16 @@ describe('Cette semaine : les jours qui viennent (#799)', () => {
     expect(aheadHtml('sans-meteo', 0.2, null)).toBe('');
   });
   it('la carte porte le bloc dans son pli', () => {
-    const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, climate: 4, noClimate: null, unusual: [] } as WeekSummary;
+    const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, climate: 4, noClimate: null, unusual: [], leftOut: new Map() } as WeekSummary;
     expect(weekHtml(w, '<p id="week-ahead">x</p>')).toMatch(/<p id="week-ahead">x<\/p>\s*<\/details>/);
     expect(weekHtml(w)).not.toMatch(/week-ahead/);
+  });
+  it('#782 : les pièces hors de la comparaison sont nommées, seulement s’il y a une comparaison', () => {
+    const w = { ...week(2), leftOut: new Map([['r-b', '2026-02-01']]) };
+    const name = (id: string) => (id === 'r-b' ? 'Bureau' : id);
+    expect(text(weekHtml(w, '', name))).toMatch(/Comparaison hors Bureau \(ajouté le 1er févr\. 2026\)\./);
+    expect(weekHtml({ ...w, climate: null, noClimate: 'trop-doux' }, '', name)).not.toMatch(/week-left-out/);
+    expect(weekHtml(week(2), '', name)).not.toMatch(/week-left-out/);
   });
 });
 

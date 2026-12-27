@@ -10,7 +10,8 @@ name: Revue par agents
 # - the agent may read files, run read-only git commands (diff, log, show) and write files
 #   in the runner's checkout (only revue-constats.json is kept): no other shell command, no
 #   network tool, no push (read-only token, credentials not persisted), no GitHub API;
-# - issues are opened by a second job, without the model and without the API key, by a
+# - nothing is installed in that job: the screenshots of a design review come from a job without the key;
+# - issues are opened by a last job, without the model and without the API key, by a
 #   fixed script that validates every field (scripts/revue_issues.py), and only when asked.
 # The repository is public: the run log is public too. The data in data/ is encrypted and
 # the findings describe code, never personal data.
@@ -79,8 +80,45 @@ jobs:
             exit 1
           fi
 
-  revue:
+  # #841: npm runs the install scripts of every development dependency: on a machine of its own, that never
+  # gets the key. The images are all that passes to the agent's job.
+  captures:
     needs: quota
+    if: inputs.revue == 'design'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10 # #673, as in ci.yml
+        working-directory: web
+      - run: |
+          npm run build
+          npm run e2e
+        working-directory: web
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: captures-design
+          path: web/e2e/screenshots/*.png
+          if-no-files-found: error
+          retention-days: 1
+
+  revue:
+    needs: [quota, captures]
+    # `captures` is skipped for a review of the code or of the promises: a skipped need would skip this
+    # job. `!cancelled()`, never `always()`: « Cancel » must stop the paid step
+    if: ${{ !cancelled() && needs.quota.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.captures.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -104,20 +142,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Captures de la démo
         if: inputs.revue == 'design'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Captures de la démo (revue design)
-        if: inputs.revue == 'design'
-        working-directory: web
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-          npm run build
-          npm run e2e
+          name: captures-design
+          path: web/e2e/screenshots
       - name: Consigne
         id: consigne
         run: |
@@ -152,8 +182,10 @@ jobs:
 
   issues:
     needs: revue
-    if: inputs.creer_issues
+    # the skipped `captures`, two jobs up, would skip this one too; a cancelled run opens nothing
+    if: ${{ !cancelled() && needs.revue.result == 'success' && inputs.creer_issues }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
