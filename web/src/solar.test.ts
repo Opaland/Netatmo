@@ -1,5 +1,6 @@
 // #204 (location) and #356 (solar simulator): pure computations of solar.ts.
 import { describe, expect, it } from 'vitest';
+import { addDays } from './aggregate';
 import fixture from './__fixtures__/home-location.json';
 import {
   type HourProfile,
@@ -226,6 +227,35 @@ describe('#356 fenêtre de simulation', () => {
     expect(w.days[2].shiftable).toBe(1234);
     expect(w.days[2].prod[24]).toBe(250); // 12:00 local in winter = 11:00 UTC
   });
+  it('six semaines d’hiver perdues au compteur ne donnent pas plus de soleil à l’année', () => {
+    // sun by month, kWh a day per kWc: low in January, high in June
+    const sunny = Object.fromEntries(Array.from({ length: 366 }, (_, i) => {
+      const day = addDays('2024-01-01', i).slice(5);
+      return [day, Array.from({ length: 24 }, (_, h) => (h === 11 ? 3000 - 2200 * Math.cos((i / 366) * 2 * Math.PI) : 0))];
+    }));
+    const year = (lost: (day: string) => boolean, first = '2025-12-21') => {
+      const curve = new Map<string, number>();
+      for (let i = 0; i < 48; i++) curve.set(`2026-12-20T${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`, 200);
+      const daily = new Map<string, number>();
+      for (let d = first; d <= '2026-12-19'; d = addDays(d, 1)) if (!lost(d)) daily.set(d, d < '2026-04-01' || d > '2026-10-31' ? 40 : 10);
+      const w = simWindow(curve, daily, TZ, sunny, () => 0)!;
+      const sum = (f: (d: SimDay) => number) => (w.days.reduce((s, d) => s + f(d), 0) * 365) / w.days.length;
+      return { w, prod: sum((d) => d.prod.reduce((a, b) => a + b, 0)), used: sum((d) => d.wh.reduce((a, b) => a + b, 0)) };
+    };
+    const whole = year(() => false);
+    const holed = year((d) => d >= '2026-01-05' && d <= '2026-02-15');
+    expect(holed.w.days).toHaveLength(365);
+    expect(holed.w.estimatedDays).toBe(42);
+    expect(whole.w.estimatedDays).toBe(0);
+    expect(holed.prod).toBeCloseTo(whole.prod, 6);
+    expect(holed.used).toBeCloseTo(whole.used, 6);
+    // a hole across the start of the window: its first edge is read before it
+    const across = year((d) => d >= '2025-12-10' && d <= '2026-01-20', '2025-11-01');
+    expect(across.w.days).toHaveLength(365);
+    expect(across.prod).toBeCloseTo(whole.prod, 6);
+    // a whole season lost: its edges say nothing of its middle, it stays out
+    expect(year((d) => d >= '2026-01-05' && d <= '2026-05-15').w.estimatedDays).toBe(0);
+  });
   it('sans aucune journée de courbe entière : rien à simuler', () => {
     expect(simWindow(new Map(), new Map([['2026-01-01', 10]]), TZ, p, () => 0)).toBeNull();
   });
@@ -238,6 +268,7 @@ describe('#356 tableau complet et hypothèses', () => {
     to: '2026-06-15',
     curveDays: 1,
     rebuiltDays: 0,
+    estimatedDays: 0,
   };
   it('les hypothèses non saisies laissent les scénarios qui en dépendent vides, et le dit', () => {
     const rows = runAll(w, { ...NO_INPUTS }, nightSlot);

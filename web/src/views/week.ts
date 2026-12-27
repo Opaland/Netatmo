@@ -10,7 +10,7 @@ import { type NoForecast, NO_FORECAST_TEXT, type ThreadDay, type WeekForecast, r
 import { fmt1 } from '../glossary';
 import { html } from '../trusted';
 import { costAvailable, costOf, esc, fmtEur, fmtKwh, lastDay, longDate, nf0, table, tableToggle } from '../ui';
-import { NO_CLIMATE_TEXT, type WeekSummary, spanText, weekSummary } from '../week';
+import { NO_CLIMATE_TEXT, WEEK_NOISE, type WeekSummary, spanText, weekSummary } from '../week';
 import { unmeasuredPhrase } from '../room-offline';
 import { roomNameShown, stoppedShown } from './offline-rooms';
 import { judgedOut } from './quality';
@@ -51,10 +51,10 @@ export function aheadHtml(f: WeekForecast | NoForecast, price: number | null, ma
   return `<div class="week-ahead" id="week-ahead">
     <h3>Les jours qui viennent <span class="fold-sub">${esc(spanText(f.from, f.to))}</span></h3>
     <p class="week-figures"><b class="num">≈\u00a0${esc(fmtKwh(f.kwh))}</b> de chauffage attendus${eur}</p>
-    <p>Entre ${esc(fmtKwh(f.low))} et ${esc(fmtKwh(f.high))} (fourchette à 95\u00a0%).${versus}</p>
+    <p>Entre ${esc(fmtKwh(f.low))} et ${esc(fmtKwh(f.high))}, neuf fois sur dix.${versus}</p>
     <p class="hint muted">Chauffage seul, d’après ce que le logement consomme selon la température dehors (saison ${esc(f.season.replace('-', '–'))}) et la prévision Open-Meteo${
       made ? ` relevée le ${esc(longDate(made))}` : ''
-    }. La fourchette vient des écarts passés du logement à température connue : l’erreur de la météo annoncée s’y ajoute.</p>
+    }. La fourchette compte les écarts passés du logement et une météo annoncée à un degré près environ.</p>
   </div>`;
 }
 
@@ -76,7 +76,7 @@ function noneUnusual(w: WeekSummary): string {
 export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => string = (id) => id): string {
   const span = spanText(w.from, w.to);
   const vs = `vs les mêmes jours de ${w.beforeTo.slice(0, 4)}, à climat égal`;
-  const climate = w.climate !== null ? comparison(w.climate, vs) : `<span class="delta neutral">${esc(NO_CLIMATE_TEXT[w.noClimate!])}</span>`;
+  const climate = w.climate !== null ? comparison(w.climate, vs, { neutral: Math.abs(Math.round(w.climate)) < WEEK_NOISE }) : `<span class="delta neutral">${esc(NO_CLIMATE_TEXT[w.noClimate!])}</span>`;
   const unusual =
     w.noClimate === 'sans-meteo'
       ? '<p class="hint muted">Jours inhabituels : température extérieure non relevée, ils ne peuvent pas être jugés.</p>'
@@ -96,7 +96,7 @@ export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => str
     <p class="week-climate">${climate}</p>
     ${w.climate !== null && w.leftOut.size ? `<p class="hint muted" id="week-left-out">Comparaison ${esc(unmeasuredPhrase(w.leftOut, nameOf))}.</p>` : ''}
     ${unusual}
-    <p class="hint muted">Les 7 derniers jours complets des données. « À climat égal » : le chauffage par degré-jour, comparé aux mêmes dates de l’an dernier. Un jour inhabituel s’écarte nettement de ce qu’annonçait la température dehors, la règle de l’alerte du lendemain et de l’Historique.</p>
+    <p class="hint muted">Les 7 derniers jours complets des données. « À climat égal » : le chauffage par degré-jour, comparé aux mêmes dates de l’an dernier ; sur une seule semaine, un écart de moins de ${WEEK_NOISE}\u00a0% arrive souvent sans que rien n’ait changé. Un jour inhabituel s’écarte nettement de ce qu’annonçait la température dehors, la règle de l’alerte du lendemain et de l’Historique.</p>
     ${ahead}
   </details>`;
 }

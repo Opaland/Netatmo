@@ -414,6 +414,93 @@ export function withLostDays(records: DayRecord[], lost: LostDays, from: string,
   return out;
 }
 
+/**
+ * The days a before / after per degree day leaves out: one of the rooms counted is lost, the home seems to
+ * heat less. A room still read on or after `mark` (the date compared) is out of reach whenever it is
+ * silent, today included; one whose last reading is before `mark` was taken away: only its holes count, the
+ * radiator replaced by the works is what is compared. `lost`: lostRoomDays, which a declared stop empties.
+ */
+export function holeDays(records: DayRecord[], lost: LostDays, mark: string | null): Set<string> {
+  const last = new Map<string, string>();
+  for (const r of rawRecords(records)) if (r.day > (last.get(r.room) ?? '')) last.set(r.room, r.day);
+  const out = new Set<string>();
+  for (const [room, end] of last) for (const d of lost.get(room) ?? []) if (d < end || (mark !== null && end >= mark)) out.add(d);
+  return out;
+}
+
+/** « 45 jours écartés : une pièce y manquait de relevé », or ''. */
+export const holeText = (days: number) => (days ? `${days} jour${days > 1 ? 's' : ''} écarté${days > 1 ? 's' : ''} : le relevé d’une pièce y manque` : '');
+
+/** Share of estimated kWh above which a total « of the year » grades nothing. */
+export const MAX_ESTIMATED = 1 / 3;
+
+/** Longest hole its neighbours can stand for, in days: past a season, they say another season (as solar.ts). */
+export const MAX_HOLE = 92;
+
+export interface CompletedDays {
+  /** The records, each lost day of a room read in the period added at the mean of its nearest readings. */
+  records: DayRecord[];
+  /** The days of [from, to] on which at least one room is lost: estimated, or left out when its hole is too long. */
+  dates: Set<string>;
+  /** Too much is estimated, or a hole is too long to be: the total grades nothing. */
+  tooMany: boolean;
+}
+
+/** The days of `lost` that belong to a run longer than MAX_HOLE. */
+function inLongHoles(lost: Set<string>): Set<string> {
+  const out = new Set<string>();
+  let run: string[] = [];
+  for (const day of [...lost].sort()) {
+    if (run.length && addDays(run[run.length - 1], 1) !== day) run = [];
+    run.push(day);
+    if (run.length > MAX_HOLE) for (const d of run.length === MAX_HOLE + 1 ? run : [day]) out.add(d);
+  }
+  return out;
+}
+
+/**
+ * [from, to] whole, for a figure that is a TOTAL set against a grid (kWh/m² a year): six winter weeks lost
+ * would give the home a better letter. A room not read at all in the period is not invented, nor is a hole
+ * longer than MAX_HOLE: a bedroom silent since March would heat all summer as in March.
+ * `roomMap`: raw room → room shown (grouped bedrooms).
+ */
+export function completedDays(records: DayRecord[], lost: LostDays, from: string, to: string, roomMap?: Map<string, string>): CompletedDays {
+  const inside = (r: { day: string }) => r.day >= from && r.day <= to;
+  const read = new Set(rawRecords(records).filter(inside).map((r) => r.room));
+  const dates = new Set<string>();
+  const short: LostDays = new Map();
+  let long = false;
+  for (const [room, days] of lost) {
+    if (!read.has(room)) continue;
+    const within = new Set([...days].filter((day) => inside({ day }))); // eleven days of a hole of a year: eleven days
+    const skip = inLongHoles(within);
+    const fill = new Set<string>();
+    for (const day of within) {
+      dates.add(day);
+      if (skip.has(day)) long = true;
+      else fill.add(day);
+    }
+    if (fill.size) short.set(room, fill);
+  }
+  const added = withLostDays(records, short, from, to).slice(records.length);
+  if (!added.length) return { records, dates, tooMany: long };
+  const kwh = (rs: DayRecord[]) => rs.reduce((s, r) => s + r.kwh, 0);
+  const estimated = kwh(added);
+  return {
+    records: [...records, ...added.map((r) => ({ ...r, room: roomMap?.get(r.room) ?? r.room }))],
+    dates,
+    tooMany: long || estimated > MAX_ESTIMATED * (estimated + kwh(records.filter((r) => r.room !== WOOD_ROOM && inside(r)))),
+  };
+}
+
+/** « 45 jours sans relevé, estimés d’après les jours voisins » (« trop pour les estimer tous »), or ''. */
+export function completedText({ dates, tooMany }: Pick<CompletedDays, 'dates' | 'tooMany'>): string {
+  const n = dates.size;
+  if (!n) return '';
+  const s = n > 1 ? 's' : '';
+  return `${n} jour${s} sans relevé, ${tooMany ? 'trop pour un total sûr' : `estimé${s} d’après les jours voisins`}`;
+}
+
 /** « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or '' (one sentence for every verdict). */
 export const lostText = (days: number) => (days ? `${days} jour${days > 1 ? 's' : ''} sans relevé\u00a0: l’attendu ne compte que les jours relevés` : '');
 

@@ -28,6 +28,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   mois sans aucun relevé répondait « −100 % » : elle dit maintenant qu'aucun jour n'a été relevé. Un
   test tire 120 logements égaux, à +20 % et à −20 %, avec des trous au hasard : chaque écran doit dire
   exactement cet écart.
+- **L'Accueil s'affiche presque deux fois plus vite** : les règles des jours perdus relisaient quatre ans de
+  jours à chaque carte. Mesuré sur la démonstration, processeur ralenti six fois : 717 ms la veille,
+  1 150 ms avec ces règles, 610 ms maintenant. Le calcul est fait une fois pour toutes les cartes.
 - **Jours perdus : l'application et le collecteur écartent la même chose, et un test le tient** (#1027, #1024).
   La règle est écrite deux fois ; un commentaire disait « jumelle ». Quinze mille archives tirées au hasard,
   comparées des deux côtés, ont montré quatre écarts, tous autour d'une pièce **arrêtée exprès** : ajoutée
@@ -131,6 +134,23 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   consommation et jour le plus gourmand (mesurés), pertes et chaleur du poêle (estimées), puissance moyenne à
   −7 °C (hypothèse, dite comme telle). Le poêle à bois n'est plus oublié : gardé, ou remplacé et à quel prix.
   La part de chaque pièce est celle mesurée, au lieu de « la moitié (pièces de vie) ».
+- **Une panne du compteur ne fausse plus la facture prévue** (#1046, D184) : un jour sans relevé Linky compte comme les
+  mêmes jours d'une année passée, au rythme des jours relevés, et non plus à la moyenne de l'année. Sur un logement
+  fictif identique d'une année à l'autre, 45 jours perdus en hiver annonçaient 1 551 € au lieu de 1 958 €, et un
+  rythme de −23 % inexistant ; l'écart est maintenant de 3 €.
+- **Une panne en hiver n'améliore plus la note du logement** (#1047, D185) : les repères en kWh/m² par an (rapport,
+  isolation, travaux) comptent chaque jour perdu d'après ses voisins et le disent ; au-delà d'un tiers des kWh
+  estimés, plus de note.
+- **Le simulateur solaire ne gagne plus de soleil quand le compteur a une panne** (#1048) : un jour perdu est
+  rebâti d'après ses voisins et dit. Six semaines d'hiver perdues annonçaient 8,5 % de production en trop.
+- **Avant / après travaux et niveau inférieur** (#1049) : un jour où une pièce n'a pas de relevé est écarté, et
+  l'écran le dit ; il passait pour une économie des travaux.
+- **Cette semaine** (#1051, D188) : sous 25 %, l'écart « à climat égal » d'une seule semaine n'est plus coloré en gain ni
+  en hausse ; sans que rien ne change, il atteint souvent 10 %.
+- **Prévision à sept jours : une fourchette qui tient parole** (#1050, D187) : dite « à 95 % », elle ne contenait le
+  chauffage réel que 4 à 9 fois sur 10 ; plus large, elle le contient neuf fois sur dix, et un test mesure ce taux.
+- **« Mes gestes » dit son risque d'erreur** : sur 400 logements fictifs où rien n'a changé, un effet est annoncé à tort
+  dans 8 % des cas ; une baisse de 15 % est vue dans 94 % des logements réguliers, 40 % des irréguliers. Un test le tient.
 - **Un seul écran pour la facture** (#1023, D174) : « Ma facture » réunit la prévision, les mensualités, le budget et la
   vérification d'une facture reçue. L'ancienne adresse y mène.
 - **La facture entière du mois est prévue** (#1019) : la tuile « Facture du logement » de l'Accueil dit ce qui est

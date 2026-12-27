@@ -7,9 +7,10 @@
 // without a reading at the average of the others, the subscription prorated per day), and the
 // rest of the period is the one of the Accueil (home.ts, referenceRests: the same days of the
 // previous years, at the pace of this one).
+import { pairedPace } from './meter-gaps';
 import { addDays, dayShareOfYear, minusYears } from './aggregate';
 import { MONTHS_LONG, monthShort, withUnit } from './glossary';
-import { paceRatio, referenceRests } from './home';
+import { referenceRests } from './home';
 import { type InvoiceData, periodDays, reconcile, tolerance } from './invoice';
 
 // ------------------------------------------------------------------ preferences read back
@@ -93,9 +94,11 @@ export interface BillSoFar {
   to: string;
   days: number;
   measuredDays: number;
-  /** Days without a reading, counted at the average of the others (« incomplet », never 0). */
+  /** Days without a reading, estimated (« incomplet », never 0): see meter-gaps.ts. */
   missingDays: number;
-  /** kWh of the meter, the days without a reading included at the average. */
+  /** How they are counted, in words. */
+  missingWords: string;
+  /** kWh of the meter, the days without a reading included. */
   kwh: number;
   energy: number;
   subscription: number;
@@ -115,7 +118,7 @@ export function billSoFar(from: string, to: string, d: InvoiceData): BillSoFar |
   if (r.linkyDays < BILL_MIN_DAYS) return 'too-few-days';
   if (r.linkyDays / r.days < BILL_MIN_COVERAGE) return 'too-many-missing';
   if (r.energy === null || r.subscription === null || r.appTotal === null || r.avgPrice === null) return 'no-price';
-  return { from, to, days: r.days, measuredDays: r.linkyDays, missingDays: r.missingDays, kwh: r.appKwh, energy: r.energy, subscription: r.subscription, total: r.appTotal, avgPrice: r.avgPrice };
+  return { from, to, days: r.days, measuredDays: r.linkyDays, missingDays: r.missingDays, missingWords: r.missingWords, kwh: r.appKwh, energy: r.energy, subscription: r.subscription, total: r.appTotal, avgPrice: r.avgPrice };
 }
 
 // ------------------------------------------------------------------ the projection
@@ -171,8 +174,8 @@ export function projectBill(period: BillPeriod, last: string, d: InvoiceData, pa
   const refs = referenceRests((f, t) => meterSum(d.linky, f, t), last, period.end, first);
   if (!refs.length) return 'no-reference';
   // the pace: this period against the same days a year earlier, once it is long enough to say
-  const before = soFar.days >= PACE_MIN_DAYS && minusYears(period.from) >= first ? meterSum(d.linky, minusYears(period.from), minusYears(last)) : null;
-  const ratio = pace ?? (before ? paceRatio(soFar.kwh / before) : 1);
+  // (on the days read both years: a winter month lost on one side is no change of pace)
+  const ratio = pace ?? (minusYears(period.from) >= first ? pairedPace((day) => d.linky.get(day), period.from, last, PACE_MIN_DAYS) : null) ?? 1;
   // the days to come: the price announced for each (a new tariff counts for its days), and their subscription
   const s = Math.min(1, Math.max(0, d.offShare));
   let price = 0;

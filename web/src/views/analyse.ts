@@ -242,7 +242,7 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
     const judged = sigWithWood || !sigWood ? sigs : seasonSignatures(signatureDays(both, ds!.weather, ds!.station ?? null, null, exclude)).slice(-3);
     const alone = sigWood ? (sigWithWood ? seasonSignatures(signatureDays(records, ds!.weather, ds!.station ?? null, null, exclude)).slice(-3) : sigs) : null;
     document.getElementById('sig-isolation')!.innerHTML = html(isolationBlock(whole, judged, alone, cur, PROVISIONAL_DAYS));
-    if (whole) fillPerM2(records, sigWood, judgedOut(records, addDays(minusYears(last), 1), last).size);
+    if (whole) fillPerM2(records, sigWood, judgedOut(records, addDays(minusYears(last), 1), last));
     // S-3.12 (#221): the wind and the rain, on the same days
     document.getElementById('sig-wind-zone')!.innerHTML = html(windBlock(days, ds!.wind, ds!.rain, cur));
   }

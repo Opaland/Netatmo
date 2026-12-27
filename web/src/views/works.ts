@@ -31,6 +31,8 @@ import {
   worksMonthly,
 } from '../works';
 import { GEAR } from '../icons';
+import { completedText, holeDays, holeText } from '../room-offline';
+import { completedYear, offlineInfo } from './offline-rooms';
 
 const NOTE = 'works';
 let works: HomeWorks | null = null;
@@ -128,7 +130,12 @@ function compare() {
   // (#471: worksHeat → withWood, the one split of verdictWood); a stove lit between the two sides no longer
   // makes « après » look better insulated than it is
   const { heat, wood } = worksHeat(lastRecords, verdictWood(state.cat, state.rooms));
-  return { m, m2, surf, rooms, wood, r: beforeAfter(heat, ds!.weather, m.day, firstDay(), lastDay(), m2) };
+  // a room silent a few weeks made « après » (or « avant ») heat less than it did
+  const holes = [...holeDays(lastRecords.filter((r) => r.cat === 'heating'), offlineInfo().lost, m.day)].filter((d) => heat.delete(d));
+  const r = beforeAfter(heat, ds!.weather, m.day, firstDay(), lastDay(), m2);
+  const from = r.before?.from ?? minusYears(m.day);
+  const to = r.after?.to ?? lastDay();
+  return { m, m2, surf, rooms, wood, holes: holes.filter((d) => d >= from && d <= to).length, r };
 }
 
 function sideRow(name: string, s: Side | null, m2: number | null): (string | number)[] {
@@ -150,13 +157,14 @@ function card(): string {
   const last = lastDay();
   const from12 = addDays(minusYears(last), 1);
   const shown = shownSurfaces();
-  const perRoom = perRoomM2(lastRecords, shown, from12, last);
+  const done = completedYear(lastRecords.filter((r) => r.cat === 'heating'), from12, last);
+  const perRoom = perRoomM2(done.records, shown, from12, last);
   const surf = surfaceOf(shown, rooms.map((r) => r.id));
   // #460: the stove's wood counted with the electricity (one split: verdictWood); its rooms say
   // « chauffée au bois », never 0 kWh/m²
   const wood = verdictWood(state.cat, state.rooms);
   const stove = new Set(stoveRooms().map((id) => ds!.roomMap?.get(id) ?? id));
-  const home = homePerM2(lastRecords, shown, rooms.map((r) => r.id), [...stove], wood, from12, last);
+  const home = homePerM2(done.records, shown, rooms.map((r) => r.id), [...stove], wood, from12, last);
   // #488: the monthly chart counts the wood as the before / after does (worksMonthly), and says so
   const monthlyTitle = `Chauffage${worksMonthly(lastRecords, wood).wood ? ' électricité + bois' : ''} par mois`;
   const perRoomRows = rooms.filter((r) => perRoom.has(r.id) || (stove.has(r.id) && shown[r.id] > 0));
@@ -179,7 +187,7 @@ function card(): string {
               c!.r.change !== null
                 ? `À climat égal (par degré-jour), le chauffage${c!.wood ? ' (électricité + bois)' : ''} a évolué de <strong>${pct(c!.r.change)}</strong> après « ${esc(markerName(c!.m))} » du ${longDate(c!.m.day)}.`
                 : `Comparaison avant / après « ${esc(markerName(c!.m))} » du ${longDate(c!.m.day)} : il faut au moins ${MIN_SIDE_DAYS} jours de chauffe de chaque côté.`
-            }</p>
+            }${c!.holes ? ` <span class="muted">${esc(holeText(c!.holes))}.</span>` : ''}</p>
     <div class="chart tall" id="works-sig-chart" role="img" aria-label="Signature énergétique avant et après les travaux"></div>
     ${table(['Période', 'Jours', 'Pente', 'Chauffage', 'Par m²', 'Par degré-jour'], [sideRow('Avant', c!.r.before, c!.m2), sideRow('Après', c!.r.after, c!.m2)])}
     ${c!.m2 === null ? `<p class="hint muted">Renseignez la surface de ${rooms.length > 1 ? 'toutes les pièces chauffées' : 'la pièce'} (ci-dessous) pour avoir les kWh/m²${surf.known ? ` (${surf.known}/${rooms.length} renseignées)` : ''}.</p>` : ''}`
@@ -213,7 +221,7 @@ function card(): string {
         .join('')}</div>
       ${
         home && perRoomRows.length
-          ? `<p id="works-home-m2">12 derniers mois : <strong>${num1(home.perM2)} kWh/m²</strong> de chauffage${home.wood ? ' électricité + bois' : ''} sur les pièces renseignées.</p>
+          ? `<p id="works-home-m2">12 derniers mois : <strong>${num1(home.perM2)} kWh/m²</strong> de chauffage${home.wood ? ' électricité + bois' : ''} sur les pièces renseignées${done.dates.size ? ` (${esc(completedText(done))})` : ''}.</p>
         ${table(
           ['Pièce', 'Surface', 'Chauffage 12 mois', 'Par m²'],
           perRoomRows.map((r) => {

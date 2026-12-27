@@ -74,10 +74,10 @@ function focusStart() {
   start.focus();
 }
 
-/** The stop reached by the last Tab: { end } when the walk is over, else { what, kinds }. */
-function focusStop({ minPx, minContrast }) {
+/** The stop reached by the last Tab: { end } when the walk is over, else { what, kinds }. `again`: the same stop, measured once more. */
+function focusStop({ minPx, minContrast, again = false }) {
   const el = document.activeElement;
-  if (!el || el === document.body || el.id === 'e2e-focus-start' || window.__e2eSeen.has(el)) return { end: true };
+  if (!el || el === document.body || el.id === 'e2e-focus-start' || (!again && window.__e2eSeen.has(el))) return { end: true };
   window.__e2eSeen.add(el);
   const what = (() => {
     const tag = el.tagName.toLowerCase();
@@ -154,7 +154,11 @@ function focusStop({ minPx, minContrast }) {
   const shown = lines
     .map((r) => ({ left: Math.max(r.left, 0), top: Math.max(r.top, 0), right: Math.min(r.right, innerWidth), bottom: Math.min(r.bottom, innerHeight) }))
     .filter((r) => r.right > r.left && r.bottom > r.top);
-  if (!shown.some((r) => paints((r.left + r.right) / 2, (r.top + r.bottom) / 2))) kinds.push('focus-masque');
+  if (!shown.some((r) => paints((r.left + r.right) / 2, (r.top + r.bottom) / 2))) {
+    kinds.push('focus-masque');
+    const b = el.getBoundingClientRect();
+    notes.push(`masqué : boîte ${Math.round(b.top)} à ${Math.round(b.bottom)} px, écran ${innerHeight} px, dessus ${document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)?.id || '?'}`);
+  }
   const wrap = el.closest('.table-wrap');
   if (wrap && wrap !== el && lines.length) {
     const r = lines[0];
@@ -194,8 +198,15 @@ async function walk(page) {
   const stops = [];
   for (let i = 0; i < MAX_STOPS; i++) {
     await page.keyboard.press('Tab');
-    const s = await page.evaluate(focusStop, { minPx: RING_MIN_PX, minContrast: RING_MIN_CONTRAST });
+    const probe = { minPx: RING_MIN_PX, minContrast: RING_MIN_CONTRAST };
+    let s = await page.evaluate(focusStop, probe);
     if (s.end) return stops;
+    if (s.kinds.includes('focus-masque')) {
+      // the browser may still be scrolling to the element Tab reached (WebKit, seen once in 7 606 stops):
+      // what is really covered still is two frames later, and only that is a finding
+      await frames(page);
+      s = await page.evaluate(focusStop, { ...probe, again: true });
+    }
     stops.push(s);
   }
   stops.push({ what: `plus de ${MAX_STOPS} arrêts`, kinds: ['focus-sans-fin'] });

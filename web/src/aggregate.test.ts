@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   type DayRecord,
   type Meta,
+  addDays,
   aggregate,
   measuredValues,
   bucketKeys,
@@ -25,6 +26,14 @@ import yearFiles from './__fixtures__/year-files.json';
 const rec = (day: string, kwh: number, room = 'a', cat: DayRecord['cat'] = 'heating'): DayRecord => ({ day, room, cat, kwh });
 
 describe('dates', () => {
+  it('addDays : son raccourci sans Date donne le même jour, bissextile et fins de mois compris', () => {
+    const DAY = 86_400_000;
+    const text = (t: number) => new Date(t).toISOString().slice(0, 10);
+    const wrong: string[] = [];
+    for (let t = Date.UTC(2023, 11, 1); t < Date.UTC(2025, 3, 1); t += DAY)
+      for (const n of [-366, -28, -7, -1, 0, 1, 6, 28, 365]) if (addDays(text(t), n) !== text(t + n * DAY)) wrong.push(`${text(t)} ${n}`);
+    expect(wrong).toEqual([]);
+  });
   it('weeks start on Monday', () => {
     expect(weekStart('2025-01-05')).toBe('2024-12-30'); // Sunday
     expect(weekStart('2025-01-06')).toBe('2025-01-06');

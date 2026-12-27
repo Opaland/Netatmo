@@ -24,6 +24,13 @@ export const WEEK_KIND: WeekKind = 'glissante';
  */
 export const WEEK_MIN_DJU = 5;
 
+/**
+ * D188: under this gap, in %, one week against another says nothing by itself: homes where nothing changed
+ * stay under it at least three times in four, nine in ten in January (week-bruit.test.ts). Written, but coloured neither as a saving
+ * nor as a rise.
+ */
+export const WEEK_NOISE = 25;
+
 /** The seven days of the card, and the seven that end on the same date a year before. */
 export interface WeekSpan {
   from: string;

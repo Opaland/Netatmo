@@ -122,6 +122,9 @@ const toDate = (day: string) => new Date(`${day}T00:00:00Z`);
 const fmt = (d: Date) => d.toISOString().slice(0, 10);
 
 export function addDays(day: string, n: number): string {
+  // most steps stay between the 1st and the 28th: no Date, the walks over years of days are quick
+  const d28 = Number(day.slice(8)) + n;
+  if (day.length === 10 && d28 >= 1 && d28 <= 28 && Number.isInteger(d28)) return `${day.slice(0, 8)}${d28 < 10 ? '0' : ''}${d28}`;
   const d = toDate(day);
   d.setUTCDate(d.getUTCDate() + n);
   return fmt(d);

@@ -58,7 +58,7 @@ describe('Cette semaine : les jours qui viennent (#799)', () => {
     const t = text(aheadHtml(ahead(null), 0.2, '2026-11-09'));
     expect(t).toMatch(/Les jours qui viennent du 9 au 15 nov\./);
     expect(t).toMatch(/≈ 210 kWh de chauffage attendus · ≈ 42 € au prix actuel/);
-    expect(t).toMatch(/Entre 180 kWh et 240 kWh \(fourchette à 95 %\)\. 4,0 °C annoncés en moyenne dehors\./);
+    expect(t).toMatch(/Entre 180 kWh et 240 kWh, neuf fois sur dix\. 4,0 °C annoncés en moyenne dehors\./);
     expect(t).toMatch(/saison 2026–2027/);
     expect(t).toMatch(/relevée le 9 novembre 2026/);
   });
@@ -150,5 +150,16 @@ describe('Le plus grand gain dans « À faire » (D166)', () => {
     expect(two.sub).toBe('Demander 1 °C de moins aux radiateurs, et 1 autre piste.');
     expect(two.href).toBe('#outils-economies');
     expect(gainsItem([])).toBeNull();
+  });
+});
+
+describe('un écart d’une semaine dans le bruit n’est ni un gain ni une hausse (#1051, D188)', () => {
+  const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, noClimate: null, unusual: [], leftOut: new Map(), judged: 7, enough: true, heating: true };
+  const delta = (climate: number) => /class="delta (\w+)"/.exec(weekHtml({ ...w, climate } as WeekSummary))![1];
+  it('sous le seuil : écrit, sans couleur ; au-delà : hausse ou baisse', () => {
+    expect([-24, 24].map(delta)).toEqual(['neutral', 'neutral']);
+    expect([-26, 26].map(delta)).toEqual(['down', 'up']);
+    expect(weekHtml({ ...w, climate: -24 } as WeekSummary)).toMatch(/−24/);
+    expect(weekHtml({ ...w, climate: -24 } as WeekSummary)).toMatch(/un écart de moins de 25\u00a0% arrive souvent sans que rien n’ait changé/);
   });
 });

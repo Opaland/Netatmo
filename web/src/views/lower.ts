@@ -16,6 +16,8 @@ import { switchField } from '../components';
 import { esc, firstDay, lastDay, longDate, pct, stationMapping, table } from '../ui';
 import { fmt1 } from '../glossary';
 import { HEATING_DAY_BELOW, MIN_SIDE_DAYS } from '../works';
+import { holeDays, holeText } from '../room-offline';
+import { offlineInfo } from './offline-rooms';
 import {
   LOWER_KINDS,
   type LowerDay,
@@ -111,10 +113,16 @@ function roomModule(p: LowerPrefs): string | null {
   return null;
 }
 
-function data(p: LowerPrefs): { days: LowerDay[]; cut: number | null; nights: boolean; roomMod: string | null; radiator: string | null; probe: string | null } {
+/** The change compared: the one picked, else the last. */
+const compared = (p: LowerPrefs): LowerMarker | null => p.markers.find((k) => k.day === chosen) ?? p.markers[p.markers.length - 1] ?? null;
+
+function data(p: LowerPrefs): { days: LowerDay[]; cut: number | null; nights: boolean; roomMod: string | null; radiator: string | null; probe: string | null; holes: string[] } {
   const set = new Set(p.rooms);
   const heat = new Map<string, number>();
-  for (const r of rawRecords(ds!.records)) if (r.cat === 'heating' && set.has(r.room)) heat.set(r.day, (heat.get(r.day) ?? 0) + r.kwh);
+  const mine = rawRecords(ds!.records).filter((r) => r.cat === 'heating' && set.has(r.room));
+  for (const r of mine) heat.set(r.day, (heat.get(r.day) ?? 0) + r.kwh);
+  // a room silent between two readings: the level did not heat less that day
+  const holes = [...holeDays(mine, offlineInfo().lost, compared(p)?.day ?? null)].filter((d) => heat.delete(d));
   const perRoom = p.rooms.map((id) => {
     const m = new Map<string, (number | null)[]>();
     for (const [day, d30] of half?.get(id) ?? []) {
@@ -136,7 +144,7 @@ function data(p: LowerPrefs): { days: LowerDay[]; cut: number | null; nights: bo
   const radiator = roomMod ? null : (p.rooms.find((r) => ds!.temps.get(r)?.size) ?? null);
   const room = roomMod ? meanOf(roomMod) : new Map([...(radiator ? ds!.temps.get(radiator)! : [])].map(([day, v]) => [day, v[0]]));
   const days = lowerDays({ heat, night, weather: ds!.weather ?? new Map(), sun: ds!.sun ?? new Map(), room, probe: meanOf(probe) });
-  return { days, cut: sunCut(days), nights: night.size > 0, roomMod, radiator, probe };
+  return { days, cut: sunCut(days), nights: night.size > 0, roomMod, radiator, probe, holes };
 }
 
 function sideCells(s: LowerSide, probe: boolean): string[] {
@@ -171,9 +179,10 @@ function card(): string {
     return `<section class="card" id="lower-card">${top}${setup}<p class="hint muted">La comparaison à froid égal a besoin de la température extérieure (prochaine collecte).</p></section>`;
   const x = data(p);
   const probe = !!x.probe;
-  const m = p.markers.find((k) => k.day === chosen) ?? p.markers[p.markers.length - 1] ?? null;
+  const m = compared(p);
   const ba = m ? lowerBeforeAfter(x.days, x.cut, m.day, firstDay(), lastDay()) : null;
   const seasons = lowerSeasons(x.days, x.cut).filter((s) => s.side.days || s.side.nights);
+  const cut = ba ? x.holes.filter((d) => d >= ba.before.from && d <= ba.after.to).length : x.holes.length;
   const verdict = !m
     ? `<p>Ajoutez la date d'un changement (joints de la porte de garage, rideau…) pour comparer avant et après, à froid égal. En attendant, la consommation des radiateurs du niveau inférieur d'un hiver à l'autre :</p>`
     : `<p>${
@@ -189,7 +198,7 @@ function card(): string {
     : seasons.map((s) => [`Hiver ${s.season.replace('-', '–')} <small class="muted">${kept(s.side)}</small>`, ...sideCells(s.side, probe)]);
   return `<section class="card" id="lower-card">${top}
     ${setup}
-    ${verdict}
+    ${verdict}${cut ? `<p class="hint muted">${esc(holeText(cut))}.</p>` : ''}
     ${rows.length ? table(head(probe), rows) : '<p class="hint muted">Pas encore de jour de chauffe pour ces pièces.</p>'}
     ${markersHtml(p)}
     ${persisted ? '' : '<p class="hint muted">Ces saisies dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}

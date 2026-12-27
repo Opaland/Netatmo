@@ -103,11 +103,39 @@ export function runError(f: ForecastFit, n: number): number {
   return daily * Math.sqrt(n);
 }
 
+/** What the mean announced for a week misses the measured one by, in °C (one standard deviation): an
+ * assumption, said on the screen; the archive does not keep past forecasts to measure it. */
+export const ANNOUNCED_ERROR = 1;
+
+/**
+ * The half range of the heating expected over `n` days, `perDay` kWh a day at `mean` °C announced: 1.96
+ * times what these err by together —
+ * - the home itself: runError, and more on days colder than those it was read on (a habit is a share of the kWh);
+ * - the line: read on N days, it is less sure away from their mean temperature, and N days that follow
+ *   each other say less than N (`alike`);
+ * - the weather announced: ANNOUNCED_ERROR, times what the home burns per degree.
+ * With the first alone, « 95 % » held the truth 54 to 89 times in 100 on fictitious homes, and 39 to 79 once
+ * the weather was one degree off (forecast-justesse.test.ts).
+ */
+export function weekMargin(f: ForecastFit, n: number, mean: number, perDay: number): number {
+  const N = f.points.length;
+  const avgT = f.points.reduce((s, p) => s + p[0], 0) / N;
+  const avgK = f.points.reduce((s, p) => s + p[1], 0) / N;
+  const spread = f.points.reduce((s, p) => s + (p[0] - avgT) ** 2, 0);
+  const daily2 = f.points.reduce((s, [t, k]) => s + (k - expectedKwh(f.fit, t)) ** 2, 0) / Math.max(1, N - 2);
+  const colder = avgK > 0 ? Math.max(1, perDay / avgK) : 1;
+  const home = runError(f, n) * colder;
+  const alike = daily2 > 0 ? Math.max(1, runError(f, n) ** 2 / (n * daily2)) : 1;
+  const line = n * Math.sqrt(daily2 * alike * (1 / N + (spread > 0 ? (mean - avgT) ** 2 / spread : 0)));
+  const weather = n * f.fit.slope * ANNOUNCED_ERROR;
+  return 1.96 * Math.hypot(home, line, weather);
+}
+
 export interface WeekForecast {
   from: string;
   to: string;
   days: { day: string; mean: number; kwh: number }[];
-  /** Heating expected over the days, and its range at 95 % (temperature taken as announced). */
+  /** Heating expected over the days, and its range (weekMargin). */
   kwh: number;
   low: number;
   high: number;
@@ -128,7 +156,8 @@ export function weekForecast(records: DayRecord[], weather: Weather | null, fore
   if (!f) return 'sans-signature';
   const days = ahead.map(([day, mean]) => ({ day, mean, kwh: expectedKwh(f.fit, mean) }));
   const kwh = days.reduce((s, d) => s + d.kwh, 0);
-  const margin = 1.96 * runError(f, days.length);
+  const mean = days.reduce((s, d) => s + d.mean, 0) / days.length;
+  const margin = weekMargin(f, days.length, mean, kwh / days.length);
   return {
     from: days[0].day,
     to: days[days.length - 1].day,
@@ -136,7 +165,7 @@ export function weekForecast(records: DayRecord[], weather: Weather | null, fore
     kwh,
     low: Math.max(0, kwh - margin),
     high: kwh + margin,
-    mean: days.reduce((s, d) => s + d.mean, 0) / days.length,
+    mean,
     season: f.season,
     past: pastDays(records, weather, exclude, last, days.length),
   };

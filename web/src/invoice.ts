@@ -9,6 +9,7 @@
 // missing, and a residual (taxes rounded by the supplier, subscription billed in advance
 // by month, another price than the regulated one). Heating and water heater are only a
 // part of the invoice: their share is given apart.
+import { missedMeter, missedWords } from './meter-gaps';
 import { addDays, dayShareOfYear } from './aggregate';
 import type { PriceAt } from './analysis';
 
@@ -86,6 +87,7 @@ export interface Reconciliation {
   linkyDays: number;
   missingDays: number;
   missingKwh: number; // estimated for the missing days
+  missingWords: string; // how: as a year earlier, or at the average of the others
   appKwh: number; // metered + estimated
   avgPrice: number | null; // €/kWh TTC over the period
   energy: number | null; // € TTC, app
@@ -128,10 +130,11 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
   let unpricedWaterKwh = 0;
   const share = (day: string) => Math.min(1, Math.max(0, d.offAt?.(day) ?? d.offShare));
   const hasLinky = d.linky.size > 0;
+  // Without a Linky meter, only the radiators and the water heater can be priced.
+  const readOn = (day: string) => (hasLinky ? d.linky.get(day) : d.heat.has(day) || d.water.has(day) ? (d.heat.get(day) ?? 0) + (d.water.get(day) ?? 0) : undefined);
   for (let day = inv.from; day <= inv.to; day = addDays(day, 1)) {
     const p = d.priceAt(day);
-    // Without a Linky meter, only the radiators and the water heater can be priced.
-    const k = hasLinky ? d.linky.get(day) : d.heat.has(day) || d.water.has(day) ? (d.heat.get(day) ?? 0) + (d.water.get(day) ?? 0) : undefined;
+    const k = readOn(day);
     heatKwh += d.heat.get(day) ?? 0;
     waterKwh += d.water.get(day) ?? 0;
     if (p) {
@@ -150,8 +153,9 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
       priced += k;
     } else unpricedDays++;
   }
-  const missingDays = days - linkyDays;
-  const missingKwh = linkyDays ? (linkyKwh / linkyDays) * missingDays : 0;
+  const missed = missedMeter(readOn, inv.from, inv.to);
+  const missingDays = missed.days;
+  const missingKwh = missed.kwh;
   const avgPrice = priced > 0 ? energy / priced : null;
   const tol = tolerance(inv.amount);
   // The cost given by the app leaves out the days without a price: their kWh count at the average
@@ -166,6 +170,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
     linkyDays,
     missingDays,
     missingKwh,
+    missingWords: missedWords(missed),
     appKwh: linkyKwh + missingKwh,
     heatKwh,
     waterKwh,
@@ -231,7 +236,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
     lines.push({
       kind: 'missing',
       eur: null,
-      text: `${missingDays} jour${missingDays > 1 ? 's' : ''} sans relevé${hasLinky ? ' Linky' : ''} dans la période, comptés à la moyenne des autres jours (${kwh(missingKwh)}, ${eur(missingKwh * avgPrice)}).`,
+      text: `${missingDays} jour${missingDays > 1 ? 's' : ''} sans relevé${hasLinky ? ' Linky' : ''} dans la période, ${missedWords(missed)} (${kwh(missingKwh)}, ${eur(missingKwh * avgPrice)}).`,
     });
   }
   if (unpricedDays > 0) {
