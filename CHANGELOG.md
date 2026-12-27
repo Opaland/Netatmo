@@ -22,6 +22,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   une issue, fermée toute seule à la collecte suivante. Elle ne lit que des états et des dates, sans
   aucun secret. Planifiée par le même GitHub, elle réduit le risque sans le supprimer.
 
+- **Les captures de référence ne sont plus dans git** (D149). Elles faisaient les deux tiers de la
+  croissance du dépôt (170 des 246 Mo des 50 derniers commits) sans qu'aucun contrôle les compare. La CI
+  les publie toujours en artefacts, gardés 30 jours au lieu de 7 ; `tests/test_captures_hors_git.py`
+  refuse une capture commitée. Le poids déjà pris par l'historique reste : le récupérer demande une
+  réécriture, non faite.
+
 #### Bugs corrigés
 
 - **Le coût envoyé à l'analyse IA est celui de l'application** (#689, D101). Pour un jour sans détail
