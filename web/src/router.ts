@@ -57,6 +57,7 @@ export type SettingsPage = keyof typeof SETTINGS;
 
 /** The detail pages of the Usages tab (« #usages-veille »), in the order of its list. */
 export const METER_PAGES = {
+  flux: 'Où va l\'électricité', // #807
   journee: 'Journée type',
   veille: 'Veille',
   autres: 'Autres usages en détail',

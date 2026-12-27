@@ -55,6 +55,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Usages → « Où va l'électricité »** (#807, D168) : une seule image, du compteur Linky à chaque pièce
+  chauffée, à l'eau chaude, aux appareils suivis, à la veille et à ce que rien n'explique. L'épaisseur
+  d'un ruban est la part du compteur, chaque ligne mène à son écran, et les kWh sont ceux de
+  « Autres usages en détail ».
 - **Usages → « Puissance maximale » compte les jours proches de la puissance souscrite** (#806, D164,
   choix fait par délégation, à confirmer) : « 12 jours sur 365 à 90 % ou plus de la puissance
   souscrite, dont 1 au-dessus », chaque jour face à la puissance de son contrat, sur la période de

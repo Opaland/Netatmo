@@ -223,6 +223,7 @@ function rows(r: HomeRange): string {
   const hp = hasTariffs() ? offPeakShare(tariffSplit(ds!.records.filter((x) => x.day >= r.from && x.day <= r.to), ds!.tariffs), offPeakCol()) : null;
   return list(
     [
+      { title: "Où va l'électricité", sub: 'du compteur aux pièces et aux appareils', href: '#usages-flux' },
       { title: 'Journée type', sub: hasCurve() ? 'courbe par demi-heure, semaine et week-end' : 'radiateurs et chauffe-eau, heure par heure', href: '#usages-journee' },
       ...(hasCurve() ? [{ title: 'Veille', sub: 'ce que le logement consomme en permanence', href: '#usages-veille' }] : []),
       { title: 'Autres usages en détail', sub: 'prises mesurées, appareils saisis, veille', href: '#usages-autres' },
@@ -253,6 +254,10 @@ function renderDetail(zone: HTMLElement, sub: MeterPage, r: HomeRange) {
       analyseView.draw(hourly, (m) => m.renderAnalyse(hourly, ds!.records, 'compteur', null, [r.from, r.to]), 'Journée type');
       return;
     }
+    case 'flux':
+      zone.innerHTML = html(`<section class="card" id="flow-card" aria-labelledby="flow-title" aria-busy="true">${waiting()}</section>`);
+      void lazyCard(() => import('./flow'), (m) => zone.isConnected && m.renderFlow(document.getElementById('flow-card')!, r), { zone, what: "Où va l'électricité" });
+      return;
     case 'veille':
       if (!hasCurve()) {
         zone.innerHTML = html(`<section class="card"><p class="hint muted">La veille se calcule avec la courbe de charge du compteur : à activer dans ${GEAR}Sources de données.</p></section>`);

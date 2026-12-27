@@ -3244,6 +3244,45 @@ input[type='range'] {
   font-weight: 600;
   color: var(--text);
 }
+/* #807 « Où va l'électricité »: the ribbons stretch to the height of the list, whose rows share it
+   equally, so that each one ends in the middle of its row whatever the size of the text */
+.flow {
+  display: grid;
+  grid-template-columns: minmax(64px, 26%) minmax(0, 1fr);
+  max-width: 768px;
+  margin: var(--space-4) 0;
+}
+/* `contain`: the proportions of the drawing never set the height, the list does */
+.flow > svg {
+  contain: size;
+  width: 100%;
+  height: 100%;
+}
+.flow > svg path {
+  forced-color-adjust: none;
+}
+.flow-meter {
+  fill: var(--text);
+}
+#view #flow-card .flow > .list {
+  display: grid;
+  grid-auto-rows: 1fr;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+.flow > .list > li {
+  display: grid;
+}
+.flow .row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.flow .row > span:is(:first-child, .v):empty {
+  display: none;
+}
+.flow .row > .chev {
+  grid-area: 1 / 2;
+}
 /* « Autres usages en détail »: with little room (large text), the kWh go under the name */
 #bd-parts {
   container-type: inline-size;

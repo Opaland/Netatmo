@@ -29,7 +29,7 @@ const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
 const t0 = Date.now();
 const progress = (s) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] usages ${s}`);
-const PAGES = ['usages', 'usages-journee', 'usages-veille', 'usages-autres', 'usages-heures-creuses'];
+const PAGES = ['usages', 'usages-flux', 'usages-journee', 'usages-veille', 'usages-autres', 'usages-heures-creuses'];
 
 async function waitForServer() {
   for (let i = 0; i < 50; i++) {
@@ -110,6 +110,28 @@ try {
     check(/60 nuits sur 365/.test(await page.locator('#standby-card .counted').innerText()), 'Veille : la courbe (60 jours) n’est pas dite sur 12 mois');
     // #348: « Autres usages en détail » gives the same standby as the Veille page, and why its row differs
     const standby = (await page.locator('#standby-card .meter-big .big').innerText()).replace(/\s/g, ' ').trim();
+    // #807: every kWh of the meter goes to a row; each ribbon ends at the middle of its row; the rows are links
+    await go(page, 'usages-flux');
+    await page.waitForSelector('.flow .row', { timeout: 15000 });
+    const flow = await page.evaluate(() => {
+      const num = (s) => Number(s.replace(/[\s\u202f\u00a0]/g, '').replace(',', '.').replace(/kWh.*/, ''));
+      const rows = [...document.querySelectorAll('.flow .row')];
+      const box = document.querySelector('.flow > svg').getBoundingClientRect();
+      const n = rows.length;
+      return {
+        total: num(document.querySelector('#flow-total strong').innerText),
+        sum: rows.reduce((s, r) => s + num(r.querySelector('.s').innerText), 0),
+        links: rows.filter((r) => r.matches('a[href^="#"]')).length,
+        n,
+        off: Math.max(...rows.map((r, i) => Math.abs(box.top + (box.height * (i + 0.5)) / n - (r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2)))),
+        tall: Math.max(...rows.map((r) => r.getBoundingClientRect().height)),
+        paths: document.querySelectorAll('.flow path').length,
+      };
+    });
+    check(Math.abs(flow.sum - flow.total) <= flow.n * 0.5, `#807 : les destinations font ${flow.sum} kWh pour ${flow.total} au compteur`);
+    check(flow.n >= 5 && flow.links === flow.n && flow.paths === flow.n, `#807 : ${flow.n} lignes, ${flow.links} liens, ${flow.paths} rubans`);
+    check(flow.off < 2, `#807 : un ruban finit à ${flow.off} px du milieu de sa ligne`);
+    check(flow.tall < 120, `#807 : une ligne fait ${flow.tall} px de haut`);
     await go(page, 'usages-autres');
     await page.waitForSelector('#bd-parts .row', { timeout: 15000 });
     const veilleRow = (await page.locator('#bd-parts .row', { hasText: 'Veille' }).innerText()).replace(/\s/g, ' ');
@@ -181,6 +203,7 @@ try {
     for (const key of PAGES) {
       progress(`360 px, texte 200 % : ${key}`);
       await go(page, key);
+      if (key === 'usages-flux') await page.waitForSelector('.flow .row', { timeout: 15000 });
       if (key === 'usages-autres') await page.waitForSelector('#bd-parts .row', { timeout: 15000 });
       const out = await page.evaluate(() => {
         const found = [];

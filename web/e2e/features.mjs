@@ -99,6 +99,7 @@ const DESTINATIONS = {
   usages: ['#linky-chart canvas', '#pmax-chart canvas', '#offload-zone table', '#share-card .counted', '#power-card .counted', '#peak-time', 'a[href="#usages-veille"]', 'a[href="#usages-heures-creuses"]'],
   'usages-journee': ['#curve-typical canvas', '#curve-day-chart canvas', '#hour-grid canvas', '#curve-card .counted'],
   'usages-veille': ['#standby-card .counted', 'text:en permanence'],
+  'usages-flux': ['.flow .row[href^="#piece-"]', '.flow .row[href="#chauffe-eau"]', '#flow-card .counted'],
   'usages-autres': ['#bd-parts .row', '#breakdown-card .counted'],
   'usages-heures-creuses': ['#offpeak-chart canvas', '#offpeak-card .counted', 'text:Heures pleines / creuses'],
   // #498 (D29): the summary and its list, then one sub-page per card of the former single page
