@@ -58,7 +58,7 @@ describe('le bilan lu tel que le collecteur l’écrit', () => {
 
   it('le rapport d’une année montre la saison qui s’y termine, puis l’année', () => {
     expect(reviewPeriodsFor(2026)).toEqual(['saison-2025-2026', 'annee-2026']);
-    expect(reviewTitle('saison-2025-2026')).toBe('Bilan de la saison de chauffe 2025-2026');
+    expect(reviewTitle('saison-2025-2026')).toBe('Bilan de l’hiver 2025-2026, d’octobre à avril');
     expect(reviewTitle('annee-2025')).toBe('Bilan de l’année 2025');
   });
 });
@@ -126,7 +126,7 @@ describe('l’intertitre des pistes dit leur nombre et leur unité (#828)', () =
 describe('la carte', () => {
   const card = reviewNoteHtml(NOTE as never);
   it('étiquetée, « Les chiffres font foi », chiffres et pistes, ce qui a été envoyé', () => {
-    expect(card).toContain('Bilan de la saison de chauffe 2025-2026');
+    expect(card).toContain('Bilan de l’hiver 2025-2026, d’octobre à avril');
     expect(card).toContain('rédigée par l&#39;IA');
     expect(card).toContain('Les chiffres font foi');
     expect(card).toContain('Trois pistes, classées par euros économisés');

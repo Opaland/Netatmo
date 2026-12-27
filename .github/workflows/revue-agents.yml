@@ -7,9 +7,10 @@ name: Revue par agents
 # - manual trigger only (workflow_dispatch: people with write access to the repository);
 # - the agent job can only READ the repository (contents: read) and has a single secret,
 #   ANTHROPIC_API_KEY, given to the action step alone; no Intuis / Netatmo / data key here;
-# - the agent may read files, run read-only git commands (diff, log, show) and write files
-#   in the runner's checkout (only revue-constats.json is kept): no other shell command, no
-#   network tool, no push (read-only token, credentials not persisted), no GitHub API;
+# - the agent may read files, run read-only git commands (diff, log, show) and write one file,
+#   revue-constats.json (#841: an Edit rule bounds every tool that writes; « Write » alone let it
+#   write .git/config or a hook, so run a command): no other shell command, no network tool, no push
+#   (read-only token, credentials not persisted), no GitHub API;
 # - issues are opened by a second job, without the model and without the API key, by a
 #   fixed script that validates every field (scripts/revue_issues.py), and only when asked.
 # The repository is public: the run log is public too. The data in data/ is encrypted and
@@ -141,7 +142,7 @@ jobs:
           prompt: ${{ steps.consigne.outputs.prompt }}
           claude_args: >-
             --max-turns 80
-            --allowedTools "Read,Glob,Grep,Write,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
+            --allowedTools "Read,Glob,Grep,Edit(revue-constats.json),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
       - name: Constats valides
         run: python3 -I "$RUNNER_TEMP/revue_issues.py" revue-constats.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

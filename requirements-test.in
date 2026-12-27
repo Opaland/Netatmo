@@ -1,4 +1,5 @@
-# Optional: modules that only the tests of the collector need (#759), installed by ci.yml before `pytest`.
+# Optional: the tools and modules that only the tests of the collector need (#759, #841), installed by
+# ci.yml and sources.yml: a new ruff or pytest comes in a commit, never by itself.
 # No workflow that handles a secret or data installs this file. Keep in sync with pyproject.toml (extra "dev").
 # Constrained by requirements-lock.txt so that both files install together with --require-hashes.
 # Regenerate with (Python 3.12, the version of the workflows):
@@ -6,3 +7,5 @@
 -c requirements-lock.txt
 pyyaml>=6
 jsonschema>=4
+pytest>=8
+ruff>=0.6

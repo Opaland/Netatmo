@@ -1,7 +1,7 @@
 // #722: the reviews of the heating season and of the year written by the AI, in the Rapport annuel, on
 // the fixture « bilan-redige » (collector/fixtures.py: the reviews of the latest finished season and
 // year, written by the collector's own path, facts of collector/review.py, a text made of their numbers):
-// - the report of the season's last year shows « Bilan de la saison de chauffe », the report of the
+// - the report of the season's last year shows « Bilan de l’hiver …, d’octobre à avril », the report of the
 //   year before the year's own review; each card, its tag « rédigée par l'IA », the text, the computed
 //   figures, the three ways to save in their rank and their hypothesis, « Les chiffres font foi » are
 //   PAINTED at 360 px with text at 200 % in DejaVu Sans (the worst case, A6); axe clean, no scroll in width;

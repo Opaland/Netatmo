@@ -201,6 +201,7 @@ version met à jour son état sans la reposer. Une ligne qu'aucun § 10 ne pose 
 | D163 | La **mise en page au bureau** : que devient l'écran large ? | un téléphone étiré : cinq onglets en haut qui disparaissent au défilement, des lignes de 1 068 px (#955) | garder ; un rail à gauche dès 1 280 px, toujours visible, et 768 px au plus pour les listes et les formulaires, les tableaux et les graphiques gardant toute la largeur ; le rail et deux colonnes partout (plus dense, l'ordre de lecture des réglages se perd) | [#980](https://github.com/Opaland/Netatmo/issues/980) · audit design et UX du 26/12/2026 | en place, à confirmer (choix fait par délégation du propriétaire, le 27/12/2026 : le rail et la largeur de lecture ; la vue simple garde ses onglets en haut) |
 | D165 | La **tuile de la période affichée** sur l'Accueil : que dit-elle, quand le verdict donne déjà le montant ? | le même montant et le même écart à l'attendu, écrits deux fois (« 26 € », « −5 % » sur la démo) | garder ; l'écart avec l'an dernier seul, sur le même périmètre, le montant restant au verdict ; retirer la tuile | [#986](https://github.com/Opaland/Netatmo/issues/986) · audit design et UX du 26/12/2026 | en place, à confirmer (choix fait par délégation du propriétaire, le 27/12/2026 : l'écart seul, à l'encre : le signe dit le sens) |
 | D166 | Où dire **le plus grand gain** sur l'Accueil ? | une ligne à part, « À gagner par an », entre deux autres listes à chevrons (#913) | garder ; la dernière ligne de « À faire » ; la retirer de l'Accueil | [#991](https://github.com/Opaland/Netatmo/issues/991) · audit design et UX du 26/12/2026 | en place, à confirmer (choix fait par délégation du propriétaire, le 27/12/2026 : dans « À faire ») |
+| D167 | Comment nommer la période du **bilan d'hiver** écrit par l'IA ? | « Bilan de la saison de chauffe 2025-2026 » pour octobre à avril, quand les écrans disent « saison de chauffe » pour le 1er septembre au 31 août | garder ; aligner les deux périodes ; la nommer « hiver, d'octobre à avril » | [#828](https://github.com/Opaland/Netatmo/issues/828) · revue de code du 09/12/2026 | en place, à confirmer (choix fait par délégation du propriétaire, le 27/12/2026 : « hiver 2025-2026, d'octobre à avril ») |
 
 ## 5. Installation, copie locale, pont et IA
 
@@ -261,12 +262,12 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D113, D114, D117, D118 :
 | 1. Sécurité, confidentialité, compte GitHub | D9, D10, D11, D17, D18, D19, D20, D30, D32, D33, D35, D36, D36 bis, D39, D42, D76, D77, D85, D93, D106 |
 | 2. Données | D37, D37 bis, D37 ter, D54, D55, D56, D60, D61, D67, D68, D70, D71, D78, D107, D108, D109 |
 | 3. Calculs | D4, D5, D6, D7, D8, D12, D13, D14, D15, D21, D22, D23, D24, D26, D27, D28, D72, D73, D75, D88, D89, D90, D98, D101, D102, D103, D104, D119, D120, D124, D111, D128 |
-| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123, D126, D127, D132, D115, D135, D136, D137, D138, D139, D140, D141, D163, D165, D166 |
+| 4. Écrans et design | D1, D2, D3, D25, D29, D44, D45, D46, D47, D48, D49, D50, D52, D57, D58, D59, D63, D65, D66, D74, D79, D81, D82, D83, D97, D99, D100, D105, D113, D114, D117, D118, D122, D123, D126, D127, D132, D115, D135, D136, D137, D138, D139, D140, D141, D163, D165, D166, D167 |
 | 5. Installation, pont, IA | D38, D40, D41, D51, D121, D133, D134 |
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96, D149 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (141 lignes : les 109 numéros, les trois sous-décisions et vingt-neuf décisions posées par une
+**Bilan au relevé** (142 lignes : les 109 numéros, les trois sous-décisions et trente décisions posées par une
 issue) : ouvertes 32 ; en place,
-à confirmer 90 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 11 (D105 à
+à confirmer 91 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 11 (D105 à
 D109, D113 et D114, le 02/12/2026 ; D93, D95, D101 et D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.

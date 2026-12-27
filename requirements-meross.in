@@ -1,5 +1,6 @@
-# Optional: only the Meross diagnostic (#700) installs this file, in a step of its own without any
-# secret (#265), together with requirements-lock.txt. The collection never imports meross_iot.
+# Optional: installed by the nightly collection when Meross is configured (#701, D107), in the job that
+# holds the secrets (collector/meross_cloud.py imports meross_iot), and by the diagnostic (#700), in a job
+# of its own without any other secret (#265). Always together with requirements-lock.txt.
 # Decision D107 (keep the library, or rewrite the useful subset) may replace this file later.
 # Constrained by requirements-lock.txt so that both files install together with --require-hashes.
 # Regenerate with (Python 3.12, the version of the workflows):

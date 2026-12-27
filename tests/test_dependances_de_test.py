@@ -131,12 +131,21 @@ def test_the_ci_installs_the_test_lock_with_its_hashes_and_dev_names_the_same_mo
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     runs = re.findall(r"^\s*- run: (.+)$", ci, re.M)  # active steps only: a commented one is not installed
     locked = runs.index("pip install --require-hashes -r requirements-test.txt")
-    assert locked < runs.index('pip install -e ".[dev]"') < runs.index("pytest -q")
+    # #841: the extra « dev » is not installed there: it has no hash and no upper bound
+    assert locked < runs.index("pip install --no-deps -e .") < runs.index("pytest -q")
+    assert not [r for r in runs if r.startswith("pip install") and "--require-hashes" not in r and "--no-deps" not in r]
     asked = (ROOT / "requirements-test.in").read_text(encoding="utf-8").splitlines()
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     dev = project["optional-dependencies"]["dev"]
     wanted = [line for line in asked if line and not line.startswith(("#", "-"))]
-    assert wanted and set(wanted) <= set(dev)
+    assert {"pytest>=8", "ruff>=0.6"} <= set(wanted) <= set(dev)
     # asked but not locked = installed by the "dev" extra without a hash: the lock was not regenerated
     locked_names = {n.lower() for n in _pins("requirements-test.txt")}
     assert {re.match(r"[A-Za-z0-9._-]+", w)[0].lower() for w in wanted} <= locked_names
+
+
+def test_no_job_with_a_write_token_installs_a_package_without_its_hash():
+    """#841: sources.yml can write issues; `pip install pytest` alone took the version of the day."""
+    text = (ROOT / ".github" / "workflows" / "sources.yml").read_text(encoding="utf-8")
+    installs = re.findall(r"^\s*- run: (pip install .+)$", text, re.M)
+    assert installs and all("--require-hashes" in i for i in installs), installs

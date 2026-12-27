@@ -661,6 +661,14 @@ def review_rules(text: str) -> list[str]:
     tools = re.search(r'--allowedTools "([^"]*)"', action)
     if not tools or any(t.strip() == "Bash" or t.strip().startswith("Bash(*") for t in tools.group(1).split(",")):
         bad.append("l'agent a un terminal sans limite")
+    # #841: one file to write, named: an Edit rule bounds every tool that writes
+    writers = (
+        [t.strip() for t in tools.group(1).split(",") if re.match(r"(Write|Edit|MultiEdit|NotebookEdit)\b", t.strip())]
+        if tools
+        else []
+    )
+    if writers != ["Edit(revue-constats.json)"]:
+        bad.append(f"l'agent peut écrire autre chose que ses constats : {writers}")
     return bad
 
 
@@ -699,6 +707,9 @@ def _broken(old: str, new: str) -> str:
         ("--max-turns 80", "--max-turns 500"),
         ("            --max-turns 80\n", ""),
         ('--allowedTools "Read,', '--allowedTools "Bash,Read,'),
+        # any file of the checkout to write
+        ("Edit(revue-constats.json)", "Write"),
+        ("Edit(revue-constats.json)", "Edit(revue-constats.json),Write"),
     ],
 )
 def test_each_rule_of_the_review_workflow_is_seen_red(old, new):
