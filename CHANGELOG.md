@@ -205,6 +205,16 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Enablers techniques
 
+- **Outils de l'application à jour** (remplace #874) : Playwright 1.66 (WebKit 27.2), Vite 8.4,
+  TypeScript 7.1, Vitest 5.1.2, axe 4.14.1, et le correctif de `cross-spawn` (outil de développement,
+  faille propre à Windows). `hash-wasm` et `libsodium-wrappers`, qui voient la phrase de passe et
+  scellent les secrets, restent à leur version : la première sort après deux ans avec un second
+  mainteneur, la seconde a cinq jours. Dependabot les propose désormais à part, et attend quatorze
+  jours avant de proposer une version npm.
+- **Un libellé de formulaire ne perd plus sa dernière lettre** dans WebKit 27.2 avec le texte à 200 %
+  (Mon logement, « Nature », « Précision ») : ces libellés passent à la ligne en entier.
+- **Un champ de date garde son anneau de focus au clavier** dans WebKit 27.2, qui place le focus dans le
+  jour, le mois ou l'année et non plus sur le champ.
 - **Le balayage et le clavier dans un sixième job de la CI** (`e2e-balayage`, D95) : ils tournent en
   parallèle du job `e2e` au lieu d'en allonger la durée ; la porte locale les joue toujours.
 

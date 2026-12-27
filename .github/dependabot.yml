@@ -10,9 +10,17 @@ updates:
     schedule:
       interval: weekly
     labels: ["dette"]
+    # A version just published is left to others first (security fixes are not delayed by this).
+    cooldown:
+      default-days: 14
+    # The libraries that see the passphrase or seal the repository's secrets come in a PR of their
+    # own: read one by one (D33), they no longer hold back the tools, nor pass in among them.
     groups:
+      chiffrement:
+        patterns: ["hash-wasm", "libsodium*"]
       web:
         patterns: ["*"]
+        exclude-patterns: ["hash-wasm", "libsodium*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
