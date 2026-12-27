@@ -171,7 +171,9 @@ def test_rekey_replaces_nothing_when_the_new_files_do_not_read_back(tmp_path, mo
     _folder(data)
     before = {p.name: p.read_text() for p in data.iterdir()}
     real = rk.encrypt_json
-    monkeypatch.setattr(rk, "encrypt_json", lambda obj, *a: real({**obj, "abîmé": 1} if "daily" in obj else obj, *a))
+    monkeypatch.setattr(
+        rk, "encrypt_json", lambda obj, *a, **k: real({**obj, "abîmé": 1} if "daily" in obj else obj, *a, **k)
+    )
     with pytest.raises(RekeyError, match="rien n'a été remplacé"):
         rekey(data, PASS, PASS, Kdf.argon2id(), tmp_path / "copie")
     assert {p.name: p.read_text() for p in data.iterdir()} == before

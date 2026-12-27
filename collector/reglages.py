@@ -84,6 +84,14 @@ def write_device_file(lines: list[str]) -> None:
         Path(path).write_text("".join(f"- {line}\n" for line in lines), encoding="utf-8")
 
 
+def write_refused_file(names: list[str]) -> None:
+    """#855: the documents set aside by `Store.save` (names only), for the issue « La collecte échoue »:
+    the night is kept, but a document refused every night must not stay a line of the log."""
+    path = os.environ.get("REFUSED_FILE")
+    if path:
+        Path(path).write_text(", ".join(names), encoding="utf-8")
+
+
 def _warn(msg: str) -> None:
     # "::warning::" shows up as an annotation on the GitHub Actions run (public log: redacted).
     msg = redact.redact(msg)

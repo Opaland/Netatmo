@@ -10,11 +10,13 @@ import { hideUnreadableNotes, showUnreadableNotes } from '../sealed-notes';
 import { bindReveal, hideSecrets, revealButton } from '../reveal';
 import { alertHtml, formMsg, loadingText, switchField } from '../components';
 import { lazyAction } from '../lazy';
+import { APP_TITLE } from '../router';
 
 /** `notice`: an information, not an error (S-7.9: key erased by the browser, data intact). */
 export function renderLock(message = '', hasRealData = true, notice = '') {
   hideUnreadableNotes(); // #139: said again at the next unlock if still there
   disposeAll(app);
+  document.title = APP_TITLE; // D100: locked, the tab no longer says which view was open
   // #524: HTTP outside localhost: nothing can be decrypted here, said before anything is typed
   const insecure = insecureContext();
   const off = insecure ? ' disabled' : '';

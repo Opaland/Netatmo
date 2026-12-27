@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -100,6 +101,11 @@ def slot_of(ts: int, tz: ZoneInfo) -> tuple[str, int]:
     return t.strftime("%Y-%m-%d"), t.hour * 2 + t.minute // 30
 
 
+def _finite(c: Columns) -> list[float | None]:
+    """#855: a value that is not a number is a half hour not measured: it must not stop the night."""
+    return [v if v is None or math.isfinite(v) else None for v in c]
+
+
 def to_days(
     energy: list[tuple[int, Columns]],
     temps: list[tuple[int, Columns]],
@@ -117,7 +123,7 @@ def to_days(
 
     for ts, c in energy:
         day, i = slot_of(ts, tz)
-        cols = (list(c) + [None, None, None])[:3]
+        cols = (_finite(c) + [None, None, None])[:3]
         if legacy:  # several families describe the same energy: the largest one
             vals = [v for v in cols if v is not None]
             hp, hc = (max(vals) if vals else None), None
@@ -132,7 +138,7 @@ def to_days(
                 d[k][i] = (d[k][i] or 0.0) + v
     for ts, c in temps:
         day, i = slot_of(ts, tz)
-        for k, v in zip((2, 3), (list(c) + [None, None])[:2], strict=True):
+        for k, v in zip((2, 3), (_finite(c) + [None, None])[:2], strict=True):
             if v is None:
                 continue
             d = cell(day)

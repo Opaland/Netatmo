@@ -41,6 +41,8 @@ permissions:
 jobs:
   rekey:
     runs-on: ubuntu-latest
+    # #673: nothing is replaced in data/ before the new files are checked (collector/rekey.py): stopped, the data stay as they were
+    timeout-minutes: 30
     concurrency:
       group: volets
       cancel-in-progress: false
