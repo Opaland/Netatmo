@@ -432,6 +432,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.
 - **Une heure hors ligne la nuit du changement d'heure d'automne n'est plus dite « environ 2 h »**
   (revue de code du 23/12, #871 L17).
+- **« Expliquer un mois » : un jour perdu par une pièce à côté d'une coupure générale ne compte plus 0** (#871
+  L20) : les deux jours sortent des deux mois.
 
 #### Enablers techniques
 

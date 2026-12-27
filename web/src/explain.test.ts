@@ -6,7 +6,7 @@ import { type DayRecord, addDays } from './aggregate';
 import type { Weather } from './analysis';
 import { demoDataset } from './__fixtures__/demo';
 import { type ExplainInput, explainMonth, explainSentence, explainWood, explainableMonths, kwhSigned, stepNote } from './explain';
-import { applyStopped, estimateOffline, offlineRuns, parseStopped } from './room-offline';
+import { applyStopped, estimateOffline, lostRoomDays, offlineRuns, parseStopped } from './room-offline';
 
 const ROOMS = [
   { id: 'a', name: 'Salon', category: 'heating' },
@@ -254,5 +254,30 @@ describe('février bissextile', () => {
     expect(e.weather).not.toBeNull();
     expect(step(e, 'meteo')).toBeCloseTo(e.now - e.ref, 6);
     expect(step(e, 'pieces')).toBeCloseTo(0, 6);
+  });
+});
+
+// #871 L20: a day one room lost, next to a day nobody was read, was taken for a run of two: the room
+// counted 0 that day instead of the day leaving both months.
+describe('#871 L20 : un jour perdu par une pièce, collé à une coupure générale', () => {
+  const without = (general: string, alone: string) => {
+    const i = input();
+    i.records = i.records.filter((r) => r.day !== general && !(r.day === alone && r.room === 'b'));
+    i.lost = lostRoomDays(i.records, i.last);
+    return explainMonth(i)!;
+  };
+  it.each([
+    ['après', '2026-01-10', '2026-01-11'],
+    ['avant', '2026-01-11', '2026-01-10'],
+  ])('juste %s : les deux jours sortent des deux mois', (_, general, alone) => {
+    const e = without(general, alone);
+    expect(e.cuts.map((c) => c.day)).toEqual([general, alone].sort());
+    expect(e.rooms.find((r) => r.id === 'b')!.rest).toBeCloseTo(0, 6);
+  });
+  it('les jours perdus de part et d’autre de la coupure font une série, comme pour les pièces hors ligne', () => {
+    const i = input();
+    i.records = i.records.filter((r) => r.day !== '2026-01-10' && !(r.room === 'b' && ['2026-01-09', '2026-01-11'].includes(r.day)));
+    i.lost = lostRoomDays(i.records, i.last);
+    expect(explainMonth(i)!.cuts.map((c) => c.day)).toEqual(['2026-01-10']);
   });
 });

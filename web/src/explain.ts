@@ -10,7 +10,7 @@
 //   autres usages the meter minus heating and hot water (cooking, lights, appliances).
 // With the Linky meter the total is the whole home; without it, radiators and water heater only.
 // Pure functions, no DOM (explain.test.ts).
-import { type DayRecord, addDays, minusYears, pairOf, pctChange, rawRecords } from './aggregate';
+import { type DayRecord, WOOD_ROOM, addDays, minusYears, pairOf, pctChange, rawRecords } from './aggregate';
 import { type LostDays, type Weather, dju, tooFewDays } from './analysis';
 import { daysBetween } from './periods';
 import { ADEME_PER_DEGREE } from './checks';
@@ -170,7 +170,15 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   // it leaves both months for everybody rather than count 0
   const single = (d: string) => !unread.has(d) && ((d >= from && d <= to) || (d >= refFrom && d <= refTo));
   const read = new Set(rawRecords(i.records.filter((r) => (r.day >= from && r.day <= to) || (r.day >= refFrom && r.day <= refTo))).map((r) => r.room));
-  for (const [room, lost] of i.lost ?? []) if (read.has(room)) for (const d of lost) if (single(d) && !lost.has(addDays(d, -1)) && !lost.has(addDays(d, 1))) unread.add(d);
+  // #871 L20: two days in a row are a run among the days somebody was read (offlineRuns): a day nobody was
+  // read is stepped over, or the day a room lost next to a general cut would count 0 for that room
+  const anyRead = new Set(rawRecords(i.records).filter((r) => r.room !== WOOD_ROOM).map((r) => r.day));
+  const inRun = (lost: Set<string>, d: string, step: 1 | -1) => {
+    let n = addDays(d, step);
+    while (n <= i.last && lost.has(n) && !anyRead.has(n)) n = addDays(n, step);
+    return lost.has(n);
+  };
+  for (const [room, lost] of i.lost ?? []) if (read.has(room)) for (const d of lost) if (single(d) && !inRun(lost, d, -1) && !inRun(lost, d, 1)) unread.add(d);
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const ref = pairOf(d) ?? d; // a 29 February goes alone
     const kind = i.cuts?.get(d) ?? i.cuts?.get(ref);
