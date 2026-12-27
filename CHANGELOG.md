@@ -183,6 +183,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **L'eau chaude et le chauffage se distinguent en noir et blanc** (#904, D170) : les deux couleurs avaient
+  la même clarté. L'eau chaude passe à un bleu d'encre (bleu pâle en thème sombre) ; un test tient
+  l'écart dans chaque thème.
+- **Finitions d'« Air et confort » et de « Historique »** (#926) : une carte qui n'a pas pu se charger a son
+  filet, et la liste « Année » dit « Choisir » au lieu d'être vide quand la période n'est pas une année.
 - **Une date de contrat laissée incomplète ne change plus rien** (#990) : « 05/12/02 » gardait le jour et
   le mois tapés avec l'ancienne année, sans un mot. La période reprend sa date d'avant, et c'est dit. La
   frappe n'est plus coupée non plus quand le téléphone passe en thème sombre.

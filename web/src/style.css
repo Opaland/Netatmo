@@ -4031,6 +4031,12 @@ body:not(.simple-nav) #view[data-flat] p.verdict-sub {
 #windows-card > .btn {
   margin-top: var(--space-3);
 }
+/* the card that could not be drawn has the rule of the one it stands for: not the end of the section above */
+#view[data-flat] :not(.card, .fold) > .lazy-failed {
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
 .chart-settings[hidden] {
   display: none;
 }

@@ -1154,7 +1154,7 @@ try {
       return { text: s.selectedOptions[0]?.text ?? '', painted: hit === s || s.contains(hit), latest: [...s.options].map((o) => o.value).find(Boolean) };
     });
     check(shown.painted, '#834 : la liste « Année » n’est pas peinte une fois « Filtres » ouvert');
-    check(!/\d{4}/.test(shown.text), `#834 : sur 12 mois, la liste « Année » montre « ${shown.text} » comme choisie`);
+    check(shown.text === 'Choisir', `#834, #926 : sur 12 mois, la liste « Année » montre « ${shown.text} » comme choisie`);
     await list.selectOption(shown.latest);
     await ready(page);
     const chosen = await page.locator(`#explore-card [data-set=period][data-value="${shown.latest}"]`).getAttribute('aria-checked');

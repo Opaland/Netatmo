@@ -29,7 +29,7 @@
   --usage-heating: var(--orange-10); /* step 10: 3:1 on white (step 9 is 2.97) */
   --usage-heating-text: var(--orange-11);
   --usage-heating-soft: var(--orange-3);
-  --usage-water: var(--blue-9);
+  --usage-water: var(--blue-11b);
   --usage-water-text: var(--blue-11);
   --usage-water-soft: var(--blue-3);
   /* #742: « Autres usages » 3:1 on the cards (sand 8 was 1.9); « Veille », its neighbour, one step
@@ -109,7 +109,7 @@
     --usage-heating: var(--orange-d9);
     --usage-heating-text: var(--orange-d11);
     --usage-heating-soft: var(--orange-d3);
-    --usage-water: var(--blue-d9);
+    --usage-water: var(--blue-d11b);
     --usage-water-text: var(--blue-d11);
     --usage-water-soft: var(--blue-d3);
     --usage-other: var(--sand-d9);
@@ -173,7 +173,7 @@
   --usage-heating: var(--orange-d9);
   --usage-heating-text: var(--orange-d11);
   --usage-heating-soft: var(--orange-d3);
-  --usage-water: var(--blue-d9);
+  --usage-water: var(--blue-d11b);
   --usage-water-text: var(--blue-d11);
   --usage-water-soft: var(--blue-d3);
   --usage-other: var(--sand-d9);
@@ -231,7 +231,7 @@
     --focus: var(--iris-12);
     --usage-heating: #c2410c;
     --usage-heating-text: var(--orange-12);
-    --usage-water: var(--blue-11);
+    --usage-water: #003a94;
     --usage-water-text: var(--blue-12);
     --usage-other: #8d8b84;
     --year-0: var(--iris-12);
@@ -272,7 +272,7 @@
     --focus: var(--iris-d12);
     --usage-heating: #f6894f;
     --usage-heating-text: var(--orange-d12);
-    --usage-water: #7ab3f2;
+    --usage-water: #007ee6;
     --usage-water-text: var(--blue-d12);
     --usage-other: #77766f;
     --year-0: var(--iris-d12);
@@ -316,7 +316,7 @@
     --focus: var(--iris-d12);
     --usage-heating: #f6894f;
     --usage-heating-text: var(--orange-d12);
-    --usage-water: #7ab3f2;
+    --usage-water: #007ee6;
     --usage-water-text: var(--blue-d12);
     --usage-other: #77766f;
     --year-0: var(--iris-d12);
