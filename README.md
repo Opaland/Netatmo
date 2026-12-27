@@ -471,7 +471,8 @@ CRE en [open data](https://www.data.gouv.fr/datasets/historique-des-tarifs-regle
 mis à jour à chaque déploiement). Pour ajouter un autre fournisseur, il suffit d'un fichier de tarifs
 au même format dans `web/public/tarifs/` et d'une ligne dans `web/src/offers.ts`. Le comparateur
 (onglet Comparer) recalcule Base, heures creuses et Tempo sur les mêmes jours, avec la couleur Tempo
-réelle de chaque jour ([api-couleur-tempo.fr](https://www.api-couleur-tempo.fr)). Avant
+réelle de chaque jour ([api-couleur-tempo.fr](https://www.api-couleur-tempo.fr)). Au-dessus de 15 kVA,
+où le tarif Base n'est pas proposé, seules les heures creuses et Tempo sont comparées. Avant
 l'activation des tarifs dans l'application Intuis (2025), la répartition heures pleines / creuses
 n'existe pas : elle est estimée pour chaque pièce à partir de sa répartition mesurée depuis. Vous
 pouvez aussi saisir vos propres prix. Ces réglages restent sur votre appareil.

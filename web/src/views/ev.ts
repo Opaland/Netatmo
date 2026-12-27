@@ -2,7 +2,7 @@
 // Cost per offer (Base, HP/HC, Tempo) with and without the charge over the last 12 months, and,
 // with the Linky 30-min curve, the half hours where the subscribed power would be exceeded.
 import { addDays, bucketKeys, minusYears } from '../aggregate';
-import { KVA_STEPS, compareOffers, daySplits, offPeakShares } from '../analysis';
+import { KVA_STEPS, compareOffers, comparedOffers, NO_BASE_TEXT, daySplits, offPeakShares } from '../analysis';
 import { datasetDoc, ds, state } from '../app';
 import { lastCurveDay } from '../curve';
 import { loadCurve } from '../data';
@@ -125,10 +125,11 @@ export function mountEv(view: HTMLElement) {
     }
     save(v);
     const withEv = compareOffers(addCharge(splits, planOn ?? plan), kvaAt, base, hphc, d.tempo.rows, d.tempo.days);
-    const keys = ['base', 'hphc', 'tempo'] as const;
+    // #1035: the same days with and without the car, so the same offers
+    const keys = comparedOffers(withEv);
     const names = { base: 'Base', hphc: 'Heures creuses', tempo: 'Tempo' };
-    const tot = (r: typeof without, k: (typeof keys)[number]) => r[k].energy + r[k].subscription;
-    const best = (r: typeof without) => keys.reduce((a, b) => (tot(r, b) < tot(r, a) ? b : a));
+    const tot = (r: typeof without, k: 'base' | 'hphc' | 'tempo') => r[k].energy + r[k].subscription;
+    const best = (r: typeof without) => keys.reduce((a, b) => (tot(r, b) < tot(r, a) ? b : a), 'hphc');
     const bWith = best(withEv);
     const bWithout = best(without);
     const days = withEv.hphc.days;
@@ -160,6 +161,7 @@ export function mountEv(view: HTMLElement) {
         `+${fmtEur(tot(withEv, k) - tot(without, k))}`,
       ]),
     )}
+    ${withEv.base.days ? '' : html`<p class="hint" id="ev-nobase">${NO_BASE_TEXT}</p>`}
     ${simulated(splits.map((s) => s.day)) ? html`<p class="hint">Puissance souscrite simulée : ${state.simKva} kVA (choisie dans <a href="#outils-offres">Quelle offre coûte le moins ?</a>), pas celle de votre contrat.</p>` : ''}
     <p class="hint muted">Abonnement compris, ${days} jours chiffrés entre le ${longDate(splits[0]?.day ?? from)} et le ${longDate(last)}, ${
       d.linky.size ? 'tout le logement (Linky)' : 'radiateurs et chauffe-eau seulement (sans Linky, « sans voiture » ne couvre pas tout le logement ; la différence reste juste)'
