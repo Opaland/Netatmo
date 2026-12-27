@@ -1,0 +1,254 @@
+// #802, #801: the whole bill of the home, the monthly payments and the budget alert, on the demo.
+// Checked, as a person would do it (the fields are typed, the links touched):
+// - Accueil (iPhone 13): ONE tile « Facture du logement, <période>, abonnement compris » in place of
+//   « Fin d'année estimée », painted, with the regularisation the demo's payments lead to; no
+//   budget card on the Accueil any more, and the Accueil still holds in its three screens (#311);
+// - the tile leads to Outils → « Facture du logement et mensualités », which says the same total and
+//   the same regularisation, whose lines add up (energy + subscription = billed so far), and the
+//   budget with its scope;
+// - ⚙ Objectifs et alertes: a payment typed changes the regularisation at once (to pay, then
+//   refunded), the same amount on the three screens; emptied, the tile asks the question and the
+//   bill is told over the calendar year; a payment typed before its month is kept in the field;
+// - a budget under the projection puts ONE row « Budget … dépassé en projection » in « À faire »,
+//   which opens the page of the bill; the row stays while the projection is above the budget
+//   (hysteresis), is not there on a device that never saw the alert within the margin, and leaves
+//   once the budget is above the projection;
+// - with twelve days of data (fixture quelques-jours): a reason in words, never a bill of 0 €;
+// - axe on the three screens; at 360 px with text at 200 % (DejaVu Sans, the CI's font) nothing
+//   sticks out of the window.
+// Run after `npm run build`: node e2e/facture.mjs   (port E2E_PORT; the fixtures are made if absent)
+import { chromium, devices } from 'playwright';
+import { measureHeight } from './hauteurs-limites.mjs';
+import { dataFixtures, frames, goto, openDemo, ready, seriousAxe, startPreview } from './lib.mjs';
+
+const errors = [];
+const check = (ok, msg) => ok || errors.push(msg);
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4203));
+const browser = await chromium.launch();
+const IPHONE = { ...devices['iPhone 13'], deviceScaleFactor: 1 };
+
+/** A page of a new device (empty storage), on the demo or one of its fixtures. */
+async function device(opts = IPHONE, fixture = null, what = 'démo') {
+  const context = await browser.newContext({ ...opts, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  page.on('console', (m) => m.type() === 'error' && errors.push(`console (${what}) : ${m.text()}`));
+  page.on('pageerror', (e) => errors.push(`erreur de page (${what}) : ${e.message}`));
+  await openDemo(page, base, fixture);
+  return page;
+}
+
+/** Is the element painted where it is (its centre, once scrolled into view, hits it)? Polled (A3). */
+async function painted(page, css) {
+  let state = '?';
+  for (let i = 0; i < 20 && state !== 'peint'; i++) {
+    if (i) await frames(page);
+    state = await page.evaluate((css) => {
+      const el = document.querySelector(css);
+      if (!el) return 'absent';
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getClientRects()[0] ?? el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return 'vide';
+      const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2);
+      return hit && (hit === el || el.contains(hit)) ? 'peint' : `recouvert par ${hit?.tagName ?? 'rien'}`;
+    }, css);
+  }
+  return state;
+}
+
+const text = async (page, css) => ((await page.locator(css).count()) ? (await page.locator(css).first().innerText()).replace(/[\s\u00a0\u202f]+/g, ' ').trim() : '');
+/** The first amount of a text, in euros (« ≈ 2 115 € » → 2115). */
+const euros = (s) => {
+  const m = /(\d[\d ]*)\s?€/.exec(s);
+  return m ? Number(m[1].replace(/ /g, '')) : null;
+};
+/** Type a value in a field as a person does: typed, then left (the `change` the app listens to). */
+async function type(page, css, value) {
+  await page.locator(css).fill(value);
+  await page.locator(css).blur();
+  await frames(page);
+  await ready(page);
+}
+const sticksOut = (page, css) =>
+  page.evaluate(
+    (css) =>
+      [...document.querySelectorAll(css)]
+        .filter((el) => el.getClientRects().length && el.getBoundingClientRect().right > window.innerWidth + 0.5)
+        .map((el) => `${el.tagName.toLowerCase()}.${el.className} (+${Math.round(el.getBoundingClientRect().right - window.innerWidth)} px)`)
+        .slice(0, 3),
+    css,
+  );
+
+try {
+  // ---------------------------------------------------------------- 1. the tile of the Accueil
+  const page = await device();
+  await goto(page, 'accueil');
+  check((await painted(page, '#home-bill .kpi-value')) === 'peint', `Accueil : tuile « Facture du logement » non peinte (${await painted(page, '#home-bill .kpi-value')})`);
+  const label = await text(page, '#home-bill .t-tile');
+  check(/^Facture du logement, mars 2026 à févr\. 2027, abonnement compris$/.test(label), `Accueil : le libellé de la tuile ne dit pas sa période et son périmètre (« ${label} »)`);
+  const tileTotal = euros(await text(page, '#home-bill .kpi-value'));
+  check(!!tileTotal && tileTotal > 500, `Accueil : montant de la facture prévue (« ${await text(page, '#home-bill .kpi-value')} »)`);
+  const tileSub = await text(page, '#home-bill .kpi-sub');
+  check(/dont novembre, au 8 : \d+ €/.test(tileSub), `Accueil : le mois en cours manque à la tuile (« ${tileSub} »)`);
+  const tileLine = await text(page, '#home-bill a');
+  check(/^Régularisation : ≈ \d[\d ]* € à payer en mars$/.test(tileLine), `Accueil : régularisation attendue de la démo (« ${tileLine} »)`);
+  check((await page.locator('#year-end').count()) === 0, 'Accueil : « Fin d’année estimée » à côté de la facture du logement (une seule tuile de projection)');
+  check((await page.locator('#view .kpi .t-tile', { hasText: 'Facture du logement' }).count()) === 1, 'Accueil : plus d’une tuile « Facture du logement »');
+  check((await page.locator('#budget-card').count()) === 0, 'Accueil : la carte Budget y est encore (elle est sur la page de la facture)');
+  check((await page.locator('#todo a[href="#outils-mensualites"]').count()) === 0, 'Accueil : ligne « Budget dépassé » alors que le budget de la démo tient');
+  const h = await measureHeight(page, 'accueil', 'iphone');
+  check(h.ok, h.message);
+  for (const v of await seriousAxe(page)) errors.push(`Accueil : axe ${v.id} → ${v.targets.join(' | ')}`);
+
+  // ---------------------------------------------------------------- 2. the tile leads to the detail
+  await page.locator('#home-bill a').click();
+  await ready(page);
+  check((await page.evaluate(() => location.hash)) === '#outils-mensualites', `la tuile ne mène pas à la facture (${await page.evaluate(() => location.hash)})`);
+  for (const css of ['#bill-total', '#bill-due', '#budget-card .delta']) check((await painted(page, css)) === 'peint', `Facture du logement : ${css} non peint (${await painted(page, css)})`);
+  check(euros(await text(page, '#bill-total')) === tileTotal, `la page dit ${await text(page, '#bill-total')} et la tuile ${tileTotal} €`);
+  const due = await text(page, '#bill-due');
+  check(tileLine.toLowerCase().endsWith(due.toLowerCase()), `régularisation : la page dit « ${due} », la tuile « ${tileLine} »`);
+  const lines = await page.locator('#bill-card .bill-lines > div').evaluateAll((rows) => rows.map((r) => [r.querySelector('dt').firstChild.textContent.trim(), r.querySelector('dd').textContent.replace(/[\s\u00a0\u202f]+/g, ' ')]));
+  const amount = (name) => euros(lines.find(([k]) => k.startsWith(name))?.[1] ?? '');
+  const [energy, sub, billed, rest, planned] = ['Énergie', 'Abonnement', 'Facturé', 'Reste attendu', 'Facture prévue'].map(amount);
+  check([energy, sub, billed, rest, planned].every((v) => v !== null && v > 0), `Facture du logement : une ligne manque ou vaut 0 (${JSON.stringify(lines)})`);
+  check(Math.abs(energy + sub - billed) <= 1, `énergie ${energy} € + abonnement ${sub} € ≠ facturé ${billed} €`);
+  check(Math.abs(billed + rest - planned) <= 1 && planned === tileTotal, `facturé ${billed} € + reste ${rest} € ≠ facture prévue ${planned} € (tuile : ${tileTotal} €)`);
+  const paid = await text(page, '#bill-plan .bill-lines');
+  check(/Mensualités versées 11 × 180 € 1 980 €/.test(paid), `mensualités versées de la démo (« ${paid} »)`);
+  const budget = await text(page, '#budget-card');
+  check(/facture du logement, abonnement compris/.test(budget) && /de marge/.test(budget), `Budget : périmètre ou marge absents (« ${budget} »)`);
+  const yearEnd = euros(/fin d'année ≈ (\d[\d ]* €)/.exec(budget)?.[1] ?? '');
+  check(!!yearEnd, `Budget : fin d'année illisible (« ${budget} »)`);
+  for (const v of await seriousAxe(page)) errors.push(`Facture du logement : axe ${v.id} → ${v.targets.join(' | ')}`);
+
+  // ---------------------------------------------------------------- 3. typing a monthly payment
+  await page.locator('#bill-plan a', { hasText: 'Changer ma mensualité' }).click();
+  await ready(page);
+  check((await page.evaluate(() => location.hash)) === '#parametres-objectifs', '« Changer ma mensualité » ne mène pas à ⚙ Objectifs et alertes');
+  check((await painted(page, '#plan-monthly')) === 'peint', 'Objectifs : champ « Mensualité » non peint');
+  for (const v of await seriousAxe(page)) errors.push(`Objectifs : axe ${v.id} → ${v.targets.join(' | ')}`);
+  await type(page, '#plan-monthly', '150');
+  const said = await text(page, '#plan-result');
+  const expected = tileTotal - 150 * 11;
+  check(/à payer en mars/.test(said) && Math.abs(euros(said) - expected) <= 1, `150 € par mois : attendu ≈ ${expected} € à payer en mars, lu « ${said} »`);
+  check(/La mensualité qui tomberait juste : \d+ €/.test(said) && Math.abs(euros(/juste : (\d[\d ]* €)/.exec(said)[1]) - Math.ceil(tileTotal / 11)) <= 1, `mensualité juste attendue ≈ ${Math.ceil(tileTotal / 11)} € (« ${said} »)`);
+  await goto(page, 'accueil');
+  check(euros(await text(page, '#home-bill a')) === euros(said), `Accueil : « ${await text(page, '#home-bill a')} » après la saisie, Objectifs disait « ${said} »`);
+  await goto(page, 'outils-mensualites');
+  check(euros(await text(page, '#bill-due')) === euros(said), `Facture du logement : « ${await text(page, '#bill-due')} » après la saisie`);
+  // a payment above the bill: a refund
+  await goto(page, 'parametres-objectifs');
+  await type(page, '#plan-monthly', '250');
+  check(/≈ \d[\d ]* € remboursés en mars/.test(await text(page, '#plan-result')), `250 € par mois : un remboursement attendu (« ${await text(page, '#plan-result')} »)`);
+  // another month: another period
+  await page.locator('#plan-month').selectOption('7');
+  await frames(page);
+  await ready(page);
+  check(/en juillet/.test(await text(page, '#plan-result')) && /juil\. 2026 à juin 2027/.test(await text(page, '#plan-card')), `régularisation en juillet : période attendue « juil. 2026 à juin 2027 » (« ${await text(page, '#plan-card')} »)`);
+  // emptied: no plan, the tile asks the question, the bill is the calendar year's
+  await type(page, '#plan-monthly', '');
+  check((await page.locator('#plan-result').count()) === 0, `mensualité effacée : une régularisation reste affichée (« ${await text(page, '#plan-result')} »)`);
+  await goto(page, 'accueil');
+  check((await text(page, '#home-bill a')) === 'Ma mensualité est-elle la bonne ?' && /^Facture du logement, 2026, abonnement compris$/.test(await text(page, '#home-bill .t-tile')), `sans mensualité : tuile « ${await text(page, '#home-bill .t-tile')} » / « ${await text(page, '#home-bill a')} »`);
+  check(euros(await text(page, '#home-bill .kpi-value')) === yearEnd, `sans mensualité : la tuile dit ${await text(page, '#home-bill .kpi-value')}, le budget de l'année ${yearEnd} €`);
+  // a payment typed before its month stays in the field, and says nothing yet
+  await goto(page, 'parametres-objectifs');
+  await type(page, '#plan-monthly', '200');
+  check((await page.locator('#plan-monthly').inputValue()) === '200' && (await page.locator('#plan-result').count()) === 0, 'mensualité saisie avant le mois : le champ est vidé, ou une régularisation est dite sans mois');
+  await page.locator('#plan-month').selectOption('3');
+  await frames(page);
+  await ready(page);
+  check(/en mars/.test(await text(page, '#plan-result')), `mois choisi après la mensualité : « ${await text(page, '#plan-result')} »`);
+
+  // ---------------------------------------------------------------- 4. the budget alert
+  const row = '#todo a[href="#outils-mensualites"]';
+  const setBudget = async (p, value) => {
+    await goto(p, 'parametres-objectifs');
+    await type(p, '#budget-input', String(value));
+  };
+  await setBudget(page, yearEnd - 600);
+  check(/Facture du logement, abonnement compris\./.test(await text(page, '#money-card')) && /au-dessus du budget/.test(await text(page, '#money-card')), `budget sous la projection : Objectifs ne le dit pas (« ${await text(page, '#money-card')} »)`);
+  await goto(page, 'accueil');
+  check((await painted(page, row)) === 'peint', `budget dépassé : ligne « À faire » non peinte (${await painted(page, row)})`);
+  const todo = await text(page, row);
+  check(/Budget 2026 dépassé en projection/.test(todo) && /Facture du logement, abonnement compris : ≈ \d[\d ]* € prévus pour un budget de \d[\d ]* €\./.test(todo), `ligne « À faire » du budget (« ${todo} »)`);
+  check((await page.locator(row).count()) === 1, 'budget dépassé : plus d’une ligne');
+  for (const v of await seriousAxe(page)) errors.push(`Accueil, budget dépassé : axe ${v.id} → ${v.targets.join(' | ')}`);
+  await page.locator(row).click();
+  await ready(page);
+  check(/au-dessus du budget/.test(await text(page, '#budget-card')), `la ligne mène à un budget qui ne dit pas le dépassement (« ${await text(page, '#budget-card')} »)`);
+  // within the margin (3 % above the budget): the alert that was on stays…
+  const near = Math.round(yearEnd / 1.03);
+  await goto(page, 'accueil'); // the alert is known on this device
+  await page.evaluate((near) => {
+    // the budget moved without its field (the field starts the alert afresh): as a projection that came down would
+    const key = Object.keys(localStorage).find((k) => k.endsWith(':budget'));
+    localStorage.setItem(key, String(near));
+  }, near);
+  await page.reload();
+  await page.getByRole('button', { name: /données de démonstration/ }).click();
+  await ready(page, 60000);
+  await goto(page, 'accueil');
+  check((await page.locator(row).count()) === 1, `projection 3 % au-dessus du budget, alerte déjà allumée : la ligne a disparu (hystérésis)`);
+  // … and does not start on a device that never saw it
+  const other = await device();
+  await setBudget(other, near);
+  await goto(other, 'accueil');
+  check((await other.locator(row).count()) === 0, 'projection 3 % au-dessus du budget, jamais alertée : la ligne apparaît sous la marge');
+  await other.context().close();
+  // back under the budget: the row leaves
+  await setBudget(page, yearEnd + 100);
+  await goto(page, 'accueil');
+  check((await page.locator(row).count()) === 0, 'budget au-dessus de la projection : la ligne reste');
+  // the first budget, on heating and hot water, still says its scope
+  await goto(page, 'parametres-objectifs');
+  await page.locator('#budget-scope').selectOption('heat');
+  await frames(page);
+  await ready(page);
+  check(/Chauffage et eau chaude, hors abonnement\./.test(await text(page, '#money-card')), `budget sur le chauffage : périmètre non dit (« ${await text(page, '#money-card')} »)`);
+  await page.context().close();
+
+  // ---------------------------------------------------------------- 5. nothing invented
+  const fixtures = dataFixtures();
+  check(fixtures.includes('quelques-jours'), 'fixture quelques-jours absente');
+  for (const fixture of ['quelques-jours'].filter((f) => fixtures.includes(f))) {
+    const p = await device(IPHONE, fixture, fixture);
+    await goto(p, 'outils-mensualites');
+    const card = await text(p, '#bill-card');
+    check((await p.locator('#bill-total').count()) === 0 && (await p.locator('#bill-card .alert').count()) === 1, `${fixture} : une facture prévue est affichée, ou aucune raison n’est dite (« ${card} »)`);
+    check(!/(^|[^\d])0 €/.test(await text(p, '#view')), `${fixture} : un montant de 0 € sur la page de la facture (« ${await text(p, '#view')} »)`);
+    await goto(p, 'accueil');
+    check((await p.locator('#home-bill').count()) === 0, `${fixture} : tuile « Facture du logement » sans facture`);
+    await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- 6. 360 px, text at 200 %
+  const small = await device({ viewport: { width: 360, height: 800 }, hasTouch: true }, null, '360 px, 200 %');
+  await small.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
+  for (const [hash, css] of [
+    ['accueil', '#home-bill, #home-bill *'],
+    ['outils-mensualites', '#bill-card, #bill-card *, #bill-plan, #bill-plan *, #budget-card, #budget-card *'],
+    ['parametres-objectifs', '#plan-card, #plan-card *, #money-card, #money-card *'],
+  ]) {
+    await goto(small, hash);
+    await small.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
+    let out = ['?'];
+    for (let i = 0; i < 20 && out.length; i++) {
+      if (i) await frames(small);
+      out = await sticksOut(small, css);
+    }
+    check(!out.length, `${hash}, 360 px, texte 200 % : dépasse de l’écran : ${out.join(', ')}`);
+    check((await small.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, `${hash}, 360 px, texte 200 % : la page défile de côté`);
+  }
+  await small.context().close();
+} finally {
+  await browser.close();
+  stop();
+}
+
+if (errors.length) {
+  console.error(`✗ e2e:facture : ${errors.length} défaut(s)`);
+  for (const e of errors) console.error(`  - ${e}`);
+  process.exit(1);
+}
+console.log('✓ e2e:facture : tuile de l’Accueil, page de la facture, mensualité saisie, alerte de budget et son hystérésis, rien d’inventé sur douze jours, 360 px à 200 %');

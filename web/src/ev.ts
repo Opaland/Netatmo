@@ -5,7 +5,7 @@
 // #441: dated: each day of the year compared is charged with the ranges in force that day.
 import type { DaySplit } from './analysis';
 import { type Curve, SLOTS, watts } from './curve';
-import { FALLBACK_RANGES, type OffPeak, periodOn, slotShares } from './offpeak';
+import { FALLBACK_RANGES, type OffPeak, periodOfDay, slotShares } from './offpeak';
 
 export interface EvInput {
   kwhWeek: number; // energy taken from the grid per week (charging losses included)
@@ -73,10 +73,12 @@ export function evPlan({ kwhWeek, powerKw, startHour }: EvInput, offPeak: readon
 export function evPlanOn(input: EvInput, o: OffPeak): ((day: string) => EvPlan) | null {
   const now = evPlan(input, o.share);
   if (!now) return null;
-  const plans = new Map(o.periods.map((p) => [p, evPlan(input, p.share) ?? now]));
+  // #797: the period of the day, season included (one plan per period met)
+  const plans = new Map<object, EvPlan>();
   return (day) => {
-    const p = periodOn(o.periods, day);
-    return (p && plans.get(p)) ?? now;
+    const p = periodOfDay(o, day);
+    if (!p) return now;
+    return plans.get(p) ?? plans.set(p, evPlan(input, p.share) ?? now).get(p)!;
   };
 }
 

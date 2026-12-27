@@ -17,6 +17,9 @@ Ce que l'application mobile ne fait pas, et que celle-ci fait :
   fourchette, d'après la température annoncée et la signature du logement (Accueil, « Cette semaine ») ;
 - **où sont les économies** : les gains déjà calculés (offre la moins chère, puissance souscrite trop
   haute, 1 °C de moins) classés par euros par an, dans l'onglet Outils ;
+- la **facture entière du logement** (compteur Linky, abonnement compris) projetée sur la période de
+  facturation, la **régularisation attendue** d'après votre mensualité et un **budget annuel** qui
+  prévient, sur l'Accueil, quand l'année part au-dessus (Outils → Facture du logement et mensualités) ;
 - la **puissance maximale appelée** (Linky) face à la puissance souscrite ;
 - l'historique complet de la **station météo Netatmo** (tous les modules : température, humidité, CO₂) ;
 - la **signature énergétique** du logement (kWh par jour selon la température extérieure), et selon
@@ -504,6 +507,15 @@ estimée, pièces témoins, netteté) et pose la question « poêle allumé ce s
 chiffrées sur l'appareil et disent combien de soirs la détection a vus juste. Le bois du poêle est alors
 réparti sur ces soirs plutôt que sur les degrés-jours (les jours où la détection ne peut pas juger gardent les degrés-jours).
 Rien de tout cela n'entre dans le journal public.
+
+**Vitesse de refroidissement des pièces.** *Historique → Le logement face au froid* classe les pièces
+de celle qui perd sa chaleur le plus vite à celle qui la perd le moins vite : les degrés perdus par
+heure, radiateur arrêté, ramenés à 10 °C d'écart avec dehors (`web/src/cooling.ts`). L'appli lit les
+relevés à la demi-heure des douze derniers mois, les nuits où le radiateur ne consomme rien au moins
+quatre heures ; elle écarte les fenêtres ouvertes, les soirs de poêle et les nuits trop douces, prend
+la médiane des nuits et dit « pas assez de nuits » sous dix nuits. C'est un classement des pièces
+entre elles, pas un diagnostic : la chaleur des pièces voisines, une pièce non chauffée à côté et le
+soleil de l'après-midi le déplacent, et « Comment c'est calculé » l'écrit. Seuils réglés sur la démo.
 
 **Radiateur arrêté ou retiré.** Une pièce chauffée autrement dont les radiateurs sont coupés ou
 démontés se déclare dans ⚙ Paramètres → Mon logement → *Radiateurs arrêtés volontairement*, avec une

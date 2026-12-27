@@ -121,10 +121,11 @@ const DESTINATIONS = {
   'outils-solaire': ['#solar-card #solar-profile strong', '#solar-result h3', '#solar-result .list .row', '.sim-note', 'text:amiante', 'text:Hypothèses de ce résultat', 'text:pilotage avant la batterie'],
   // #453: the water heater's year, the three options (COP offered as an assumption), legionella under 55 °C not shown by default
   'outils-thermodynamique': ['#hw-card #hw-result .list .row', '.sim-note', 'text:Hypothèses de ce résultat', 'text:Un chauffe-eau thermodynamique', 'text:proposé, non saisi', 'text:de moins par an'], // #499: a saving, not a negative cost
-  outils: ['a[href="#etat"] .swatch', 'a[href="#outils-economies"] .s', 'a[href="#outils-offres"] .s', 'a[href="#parametres-securite"]', 'text:Sauvegarde chiffrée'],
+  outils: ['a[href="#etat"] .swatch', 'a[href="#outils-economies"] .s', 'a[href="#outils-gestes"] .s', 'a[href="#outils-offres"] .s', 'a[href="#parametres-securite"]', 'text:Sauvegarde chiffrée'],
   'outils-consigne': ['#setpoint-card #sp-result', '.sim-note', 'text:Simulation'],
   // the gains of the other screens ranked by euros: the demo has an offer cheaper than its contract and a signature
   'outils-economies': ['ol.gestes #geste-offre .geste-eur', '#geste-consigne a[href="#outils-consigne"]', 'a[href="#usages-veille"] .s', 'text:par an'],
+  'outils-gestes': ['#acts-form #act-save', '#acts-list li.act [data-act-edit]', 'text:Comment c’est calculé'], // #808
   'outils-teletravail': ['#telework-card'],
   'outils-facture': ['#invoice-card #inv-add'],
   'historique-volets': ['#shutters-card', '#shutters-card .card-period', '#shutters-card .counted', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
@@ -652,9 +653,12 @@ try {
     const spentYear = amount(/(\d[\d\s\u00a0\u202f]*\s?€) d.électricité/.exec(verdict)?.[1]);
     const endYear = amount(/fin d.année ≈ (\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
     const ytdTile = amount(await p.locator('.home-tiles .kpi-value').nth(1).innerText());
-    const endTile = amount(await p.locator('#year-end .kpi-value').innerText());
     check(!!spentYear && spentYear === ytdTile, `#886 : depuis le 1er janvier, le verdict dit ${spentYear || '?'} € et la tuile ${ytdTile || '?'} €`);
-    check(!!endYear && endYear === endTile, `#886 : fin d'année, le verdict dit ${endYear || '?'} € et la tuile ${endTile || '?'} €`);
+    // #802 (D150): the third tile is the whole bill of the home, another scope, said in its label; the
+    // year-end estimate of heating and hot water is then the verdict's alone (one total per scope)
+    const billLabel = (await p.locator('#home-bill .t-tile').count()) ? await p.locator('#home-bill .t-tile').innerText() : '';
+    check(!!endYear && (await p.locator('#year-end').count()) === 0, `#886 : fin d'année écrite deux fois (verdict ${endYear || '?'} €, et une tuile « Fin d'année estimée » à côté de la facture du logement)`);
+    check(/^Facture du logement, .*abonnement compris$/.test(billLabel), `#802 : la tuile de la facture ne dit pas son périmètre dans son libellé (« ${billLabel} »)`);
     await c.close();
   }
 

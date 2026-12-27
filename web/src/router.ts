@@ -23,6 +23,7 @@ export const TABS: [Tab, string][] = [
  */
 export const TOOLS = {
   economies: 'Où sont les économies ?',
+  gestes: 'Mes gestes', // #808 (D145): what the household changed, and what it measured after
   offres: 'Quelle offre coûte le moins ?',
   voiture: 'Une voiture électrique',
   pac: 'Une pompe à chaleur',
@@ -30,6 +31,7 @@ export const TOOLS = {
   thermodynamique: 'Un chauffe-eau thermodynamique',
   consigne: 'Demander 1\u00a0°C de moins aux radiateurs',
   teletravail: 'Une journée de télétravail',
+  mensualites: 'Facture du logement et mensualités',
   facture: 'Une facture',
   plannings: 'Mes plannings',
   analyse: 'Analyse IA du mois',

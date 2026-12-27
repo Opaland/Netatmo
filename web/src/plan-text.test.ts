@@ -3,50 +3,42 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./ui', () => ({ esc: (s: string) => s })); // ui.ts reaches the document at import
-const { freeSpan, watchPlanText, watchedPlans } = await import('./plan-text');
 
-class FakeObserver {
-  static all: FakeObserver[] = [];
-  disconnected = false;
-  constructor(readonly cb: () => void) {
-    FakeObserver.all.push(this);
-  }
-  observe() {}
-  disconnect() {
-    this.disconnected = true;
-  }
-}
+// the one observer of the app (resize-watch.ts, #937), replaced by what it was asked
+const sizes = { watched: new Map<unknown, () => void>() };
+vi.mock('./resize-watch', () => ({
+  watchSize: (el: unknown, handler: () => void) => void sizes.watched.set(el, handler),
+  unwatchSize: (el: unknown) => void sizes.watched.delete(el),
+}));
 
 const drawing = () => ({ isConnected: true, getScreenCTM: () => null, querySelectorAll: () => [] }) as unknown as SVGSVGElement & { isConnected: boolean };
 
-afterEach(() => {
-  FakeObserver.all = [];
-  vi.unstubAllGlobals();
-});
+afterEach(() => sizes.watched.clear());
+
+const { freeSpan, watchPlanText, watchedPlans } = await import('./plan-text');
 
 describe('watchPlanText (#550)', () => {
   it('stops watching a drawing that left the document', () => {
-    vi.stubGlobal('ResizeObserver', FakeObserver);
     const before = watchedPlans();
     const first = drawing();
     watchPlanText(first);
-    watchPlanText(first); // the same drawing: one observer
-    expect(FakeObserver.all).toHaveLength(1);
+    watchPlanText(first); // the same drawing: watched once
+    expect([...sizes.watched.keys()]).toEqual([first]);
     expect(watchedPlans()).toBe(before + 1);
 
-    // a render replaced the drawing: the observer of the old one is told (size 0), and disconnects
+    // a render replaced the drawing: the old one is reported (size 0), and is watched no more
     Object.assign(first, { isConnected: false });
-    FakeObserver.all[0].cb();
-    expect(FakeObserver.all[0].disconnected).toBe(true);
+    sizes.watched.get(first)!();
+    expect(sizes.watched.size).toBe(0);
     expect(watchedPlans()).toBe(before);
 
-    // not told: the next drawing watched forgets it all the same
+    // not reported: the next drawing watched forgets it all the same
     const second = drawing();
     watchPlanText(second);
     Object.assign(second, { isConnected: false });
-    watchPlanText(drawing());
-    expect(FakeObserver.all[1].disconnected).toBe(true);
-    expect(FakeObserver.all[2].disconnected).toBe(false);
+    const third = drawing();
+    watchPlanText(third);
+    expect([...sizes.watched.keys()]).toEqual([third]);
     expect(watchedPlans()).toBe(before + 1);
   });
 });

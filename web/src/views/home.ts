@@ -48,6 +48,8 @@ import { todoSection } from './todo';
 import { offlineItem, renewItem } from '../todo';
 import type { SourceStatus } from '../settings';
 import { GEAR, icon } from '../icons';
+import { billTile } from '../bill';
+import { BILL_HREF, billNow } from './bill-state';
 
 const ord = (day: string) => (Number(day.slice(8, 10)) === 1 ? '1er' : String(Number(day.slice(8, 10))));
 const END_LABEL = { month: 'fin du mois', season: 'fin de saison', year: "fin d'année", '12m': '' } as const;
@@ -73,6 +75,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   <div id="cold-zone"></div>
   ${ds!.meta.has_day_notes ? '<div id="day-note-zone"></div>' : ''}
   <div id="gains-zone"></div>
+  <div id="acts-home"></div>
   ${countedCard(records, r)}
   <section class="card" id="thread-card" aria-labelledby="thread-title" aria-busy="true"><div class="card-head"><h2 id="thread-title">Le chauffage, jour après jour</h2></div></section>
   ${ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : ''}`;
@@ -84,6 +87,8 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   // #884 (direction D, the adviser first): the largest gain the app already computes, one line under
   // the week, leading to « Où sont les économies ? »; nothing when no gain is known
   void lazyCard(() => import('./gestes'), (m) => m.fillGains(document.getElementById('gains-zone')), { zone: 'gains-zone', what: 'Ce qui vaut le coup' });
+  // #808: one line at most, when a noted action has a new result or one to come
+  void lazyCard(() => import('./mes-gestes'), (m) => m.fillActsHome(document.getElementById('acts-home')), { zone: 'acts-home', what: 'Mes gestes' });
   // the annual budget (gauge, set in ⚙ Objectifs) and the new regulated tariff (an alert), on demand (S-7.10)
   void lazyCard(() => import('./budget'), (m) => m.fillHome(), { zone: 'budget-zone', what: 'Budget et nouveau tarif' });
   // S-12.5: prolonged cold in a room followed, in « À faire » (D140)
@@ -262,6 +267,11 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
       : prevFull
         ? comparison(prev.unit === yr.unit ? pctChange(end, prev.value) : pctChange(p!.projected, prev.kwh), `vs ${year - 1} entière`)
         : '';
+  // #802 (D150): the third tile is the whole bill of the home (the Linky meter, subscription included)
+  // over the period billed, with the regularisation the monthly payments lead to; it opens its page.
+  // Without the meter or a year before, the tile stays the year-end estimate of heating and hot water.
+  const now = billNow();
+  const bill = typeof now.projection === 'string' ? null : billTile(now.projection, now.month, now.plan);
   return `<section class="kpis home-tiles">
     ${tile({
       // #383: the scope in the label (beside the amount, no extra line: #311)
@@ -276,9 +286,11 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
       sub: versus(yearFrom, last, ys.wood ? wood : null),
     })}
     ${
-      end === null
-        ? ''
-        : tile({ label: PERIOD.projection, value: `≈ ${fmtMoney(end, yr.unit)}`, sub: `${endSub}<span class="budget-line" id="budget-line"></span>`, id: 'year-end' })
+      bill
+        ? tile({ label: bill.label, value: bill.value, sub: `${bill.month ? `${esc(bill.month)}<br>` : ''}<a class="link" href="${BILL_HREF}">${esc(bill.line)}</a>`, id: 'home-bill' })
+        : end === null
+          ? ''
+          : tile({ label: PERIOD.projection, value: `≈ ${fmtMoney(end, yr.unit)}`, sub: `${endSub}<span class="budget-line" id="budget-line"></span>`, id: 'year-end' })
     }
     <div class="week-zone" id="week-zone"></div>
   </section>`;

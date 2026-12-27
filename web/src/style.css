@@ -915,6 +915,37 @@ button.icon-btn {
 .geste-eur .num {
   font-size: var(--font-xl);
 }
+/* #808: « Mes gestes », the result of an action and its two buttons */
+.act-result {
+  margin: var(--space-2) 0;
+}
+.act-result .num {
+  font-size: var(--font-xl);
+}
+.act-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+.act-actions {
+  margin: var(--space-2) 0 0;
+}
+.act-actions .link {
+  min-height: var(--target-min);
+}
+.act-actions [hidden] {
+  display: none;
+}
+#acts-undo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+#acts-undo .link {
+  min-height: var(--target-min);
+}
 /* #318 / #336: État des données, year by year and source by source */
 .year-verdict {
   padding: var(--space-3) 0;
@@ -2336,6 +2367,38 @@ fieldset.secrets input,
   min-width: 0;
   box-sizing: border-box;
 }
+/* #802: the amount a card of « Facture du logement et mensualités » leads with */
+.bill-lead {
+  margin: 0 0 var(--space-3);
+}
+.bill-lead .num {
+  font-size: var(--font-lg);
+}
+.bill-lines {
+  margin: var(--space-3) 0;
+}
+.bill-lines > div {
+  display: flex;
+  /* text at 200 %: the amount goes under its line rather than out of the card */
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.bill-lines dt small {
+  display: block;
+  font-weight: 400;
+}
+.bill-lines dt {
+  flex: 1 1 10ch;
+  min-width: 0;
+}
+.bill-lines dd {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
+}
 .money-h {
   margin-top: var(--space-4);
   font-size: var(--font-md);
@@ -2825,7 +2888,8 @@ code.hash {
 .home-tiles .kpi-sub {
   line-height: 1.45;
 }
-#gains-zone .list {
+#gains-zone .list,
+#acts-home .list {
   margin-bottom: var(--space-4);
 }
 /* #884 (direction D): the thread of days. One bar a day on one axis, plain when measured, hatched
@@ -3273,7 +3337,7 @@ code.hash {
    the screen. The other screens keep their cards until their own turn, and so does the simple view
    (`body.simple-nav`), which renders in the same #view[data-page='accueil']. */
 body:not(.simple-nav) #view[data-page='accueil'] > :is(.verdict, .card:not(.fold)),
-body:not(.simple-nav) #view[data-page='accueil'] > :is(#budget-zone, #day-note-zone) > .card:not(.fold) {
+body:not(.simple-nav) #view[data-page='accueil'] > #day-note-zone > .card:not(.fold) {
   padding: 0;
   border: 0;
   border-radius: 0;

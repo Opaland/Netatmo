@@ -1381,6 +1381,89 @@ try {
     }
     await ctx.close();
   }
+  // #937: « ResizeObserver loop completed with undelivered notifications » made the life cycle
+  // above fail once in twenty in WebKit. WebKit runs the microtasks left pending when a callback
+  // of a resize observer returns, inside the loop that delivers the observations: a load settled
+  // just then re-rendered the page there, and the new tab bar, observed in the loop, was skipped.
+  // That moment is held here instead of waited for (docs/APPRENTISSAGES.md A13): the page's
+  // ResizeObserver is wrapped so that the test runs code of its own right after a callback
+  // returns, in both engines. Twice: the page is rendered again there (the failure of the CI),
+  // then elements that are watched are resized there. Seen red on `main` in both engines.
+  {
+    progress('observateurs : la page rendue, puis redimensionnée, au retour d’un observateur de taille (#937)');
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+    await ctx.addInitScript(() => {
+      window.__resizeLoops = [];
+      window.addEventListener('error', (e) => /ResizeObserver loop/.test(e.message) && window.__resizeLoops.push(e.message));
+      const Native = window.ResizeObserver;
+      window.ResizeObserver = class extends Native {
+        constructor(callback) {
+          super((entries, observer) => {
+            callback(entries, observer);
+            const then = window.__afterResizeCallback;
+            window.__afterResizeCallback = null;
+            then?.();
+          });
+        }
+      };
+    });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`observateurs: ${e.message}`));
+    page.on('console', (m) => m.type() === 'error' && errors.push(`observateurs: ${m.text()}`));
+    const twoFrames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    const loops = () => page.evaluate(() => window.__resizeLoops.length);
+    try {
+      await openDemo(page);
+      await go(page, 'parametres-affichage');
+      // 1. a render right after a callback: the household view toggled there, as the load that
+      // settled did. The toggle is clicked twice (here, then in the page), and ends as it began.
+      const before = await page.isChecked('[data-toggle=household]');
+      await page.evaluate(() => {
+        window.__afterResizeCallback = () => {
+          const bar = document.querySelector('.tabs');
+          document.querySelector('[data-toggle=household]').click();
+          window.__renderedInLoop = document.querySelector('.tabs') !== bar;
+        };
+      });
+      await page.click('[data-toggle=household]');
+      await page.waitForFunction(() => window.__renderedInLoop !== undefined, null, { timeout: 10000 });
+      await ready(page);
+      await twoFrames();
+      check(await page.evaluate(() => window.__renderedInLoop), 'observateurs : la bascule n’a pas rendu la page au retour de l’observateur (le test ne prouve rien)');
+      check((await page.isChecked('[data-toggle=household]')) === before, 'observateurs : la vue foyer n’est pas revenue à son état après deux bascules');
+      check((await loops()) === 0, 'observateurs : une observation sautée quand la page est rendue au retour d’un observateur (#937)');
+      // 2. watched elements resized right after a callback: the tab bar and a chart, when the
+      // window narrows. Nothing is skipped, and the height kept free under the page follows the
+      // bar's new height (a change made while nothing is observed is not lost).
+      await go(page, 'usages-journee');
+      await page.waitForSelector('#curve-day-chart canvas', { timeout: 20000 });
+      await page.waitForSelector('#curve-typical canvas', { timeout: 20000 });
+      await ready(page);
+      await twoFrames();
+      await page.evaluate(() => {
+        window.__afterResizeCallback = () => {
+          document.querySelector('.tabs').style.height = '71px';
+          document.querySelector('#curve-typical').style.height = '333px';
+          window.__resizedInLoop = true;
+        };
+      });
+      await page.setViewportSize({ width: 900, height: 900 }); // narrower than the page's content at 1 280 px
+      await page.waitForFunction(() => window.__resizedInLoop === true, null, { timeout: 10000 });
+      await twoFrames();
+      await twoFrames();
+      check((await loops()) === 0, 'observateurs : une observation sautée quand un élément suivi est redimensionné au retour d’un observateur (#937)');
+      const kept = await page.evaluate(() => [
+        document.documentElement.style.getPropertyValue('--tabbar-h'),
+        Math.round(document.querySelector('.tabs').getBoundingClientRect().height),
+        document.querySelector('#curve-typical canvas').getBoundingClientRect().height,
+      ]);
+      check(kept[0] === '71px' && kept[1] === 71, `observateurs : la hauteur gardée sous la page (${kept[0]}) ne suit pas la barre d’onglets (${kept[1]} px)`);
+      check(kept[2] === 333, `observateurs : le graphique (${kept[2]} px) n’a pas suivi son élément (333 px)`);
+    } catch (err) {
+      errors.push(`observateurs : ${err}`);
+    }
+    await ctx.close();
+  }
   // #249: a lazy card that cannot load offline says so and offers to try again (never vanishes).
   // Twice: in the browser of the run, the message is read and audited (axe, CSP); in a browser of
   // its own and without the audit, « Réessayer » once online must bring the card back (#605).
