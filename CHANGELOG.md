@@ -68,6 +68,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un jour sans relevé d'une prise n'est plus jamais estimé** (V1), Shelly comme Meross : « Autres usages
+  en détail » ne compte que les jours mesurés et la ligne dit « N jours sur M, incomplet ». Jusqu'ici, une
+  prise Shelly comptait sa moyenne les jours manquants : ses kWh baissent quand des jours manquent, et le
+  reste passe en « Veille » ou « Non attribué ».
 - **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
 - **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
 - **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.
