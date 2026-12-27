@@ -2,6 +2,7 @@
 // page « Ma facture », ⚙ Objectifs et alertes, the budget): the meter,
 // the prices of the contract and the preferences of this device given to the pure rules of
 // bill.ts. One place, so that two screens never give two bills.
+import { addDays, minusYears } from '../aggregate';
 import { ds } from '../app';
 import {
   type BillGap,
@@ -58,6 +59,25 @@ export function meterPricing(): Pick<InvoiceData, 'priceAt' | 'offShare' | 'offA
     if (kwh > 0) off.set(s.day, s.hc / kwh), (hc += s.hc), (all += kwh);
   }
   return { priceAt: dayPrices(), offShare: all > 0 ? hc / all : 0.3, offAt: (day) => off.get(day) };
+}
+
+/**
+ * The energy of the meter over [from, to] (the days of `skip` left out), in euros, at the prices of
+ * those days, or with `yearBefore` at the prices of the same days a year earlier: the difference is
+ * what the price alone changed. Null when a day has no reading or no price.
+ */
+export function meterEnergy(from: string, to: string, skip: Set<string>, yearBefore = false): number | null {
+  const { linky, priceAt, offAt, offShare } = billInputs();
+  let sum = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    if (skip.has(d)) continue;
+    const kwh = linky.get(d);
+    const p = priceAt(yearBefore ? minusYears(d) : d);
+    if (kwh === undefined || !p) return null;
+    const off = offAt?.(d) ?? offShare;
+    sum += kwh * (off * p.hc + (1 - off) * p.hp);
+  }
+  return sum;
 }
 
 /**

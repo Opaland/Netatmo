@@ -336,7 +336,8 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
       const cost = costOf(records, from, end, true); // #1004: no subscription for the days before the data
       // #464: the cold of the year from the first day of data, « au moins » when days are missing
       const heatRecs = records.filter((r) => r.cat === 'heating');
-      const w = ds!.weather ? yearCold(ds!.weather, y, from, end, (has) => total(heatRecs.filter((r) => has(r.day)), from, end)) : null;
+      const heatDays = new Set(heatRecs.map((r) => r.day));
+      const w = ds!.weather ? yearCold(ds!.weather, y, from, end, (has) => total(heatRecs.filter((r) => has(r.day)), from, end), (d) => heatDays.has(d)) : null;
       if (w?.caveat) caveats.push(w.caveat);
       return [
         `<span class="swatch" style="background:${yearColor(y)}"></span>${y}${isCurrent ? ` <small class="muted">en cours, au ${shortDate(last)}</small>` : since}`,

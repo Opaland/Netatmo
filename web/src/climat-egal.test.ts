@@ -103,7 +103,7 @@ describe('à climat égal et écart en % : une seule règle (#638, #677)', () =>
   // division by a degree-day total is listed here, each one keeping the days with a temperature
   // only (aggregate.ts, dju.ts yearCold, works.ts `side` skips the others). A guard of names: a
   // total called otherwise escapes it.
-  const byDju = /[^\s()]+\)* \/ (?:\w+[.!]+)*(?:dju|\w*Dju|deg|\w*Deg|dj|da|db)\b(?!\.length)/g;
+  const byDju = /[^\s()]+\)* \/ (?:\w+[.!]+)*(?:dju|\w*Dju|deg|\w*Deg|dj|da|db|cold)\b(?!\.length)/g;
   it.skipIf(sources().some(([, text]) => text.includes('stryMutAct_')))('aucune division par des degrés-jours écrite à la main ailleurs', () => {
     const found = sources().flatMap(([f, text]) =>
       text
@@ -116,7 +116,7 @@ describe('à climat égal et écart en % : une seule règle (#638, #677)', () =>
       'aggregate.ts: now / nowDju',
       'aggregate.ts: weather)) / dju', // kwhPerDju
       'analysis.ts: nm) / dj', // climateMonthly: hw, the days with a temperature
-      'dju.ts: heat / s.dju',
+      'dju.ts: heat / cold', // yearCold: the days with a temperature and a reading
       'lower.ts: kwh / deg', // lowerDays keeps the days with a temperature only
       'lower.ts: nKwh / nDeg',
       'works.ts: 1000) / deg',

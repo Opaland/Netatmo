@@ -1,12 +1,12 @@
 // Printable annual report ("Rapport annuel").
-import { type Category, type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, onWeather, pctChange, perDjuChange } from '../aggregate';
-import { djuBetween, fitSeason, roomDeltas, signaturePoints } from '../analysis';
+import { type Category, type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, pctChange } from '../aggregate';
+import { climateChange, djuBetween, fitSeason, roomDeltas, signaturePoints } from '../analysis';
 import { djuMethodText } from '../dju';
 import { ds, setState, state } from '../app';
 import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
-import { measuredOnBoth, stoppedIn } from './offline-rooms';
+import { measuredOnBoth, stoppedIn, stoppedSince } from './offline-rooms';
 import { offlineText, runStart, unmeasuredIn } from '../room-offline';
 import { WITH_SUBSCRIPTION } from '../synthese';
 import { bucketMarks, monthKeys, monthsCovered, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
@@ -38,11 +38,14 @@ import { lazyAction, lazyCard } from '../lazy';
 
 /**
  * #1006: radiators switched off on purpose on either side of the comparison (a stove…): their part
- * of the change is another heating, not the household's effort.
+ * of the fall is that, not the household's effort. Nothing to say of a rise: a radiator switched off
+ * makes none.
  */
-function stoppedNote(from: string, to: string): string {
+function stoppedNote(from: string, to: string, change: number): string {
+  if (change >= 0) return '';
   const off = [...new Map([...stoppedIn(minusYears(from), minusYears(to)), ...stoppedIn(from, to)].map((s) => [s.id, s])).values()].filter((s) => runStart(s.run) > minusYears(from)); // off all along: no change
-  return off.length ? ` Une partie vient d’un autre mode de chauffage, pas des réglages : ${esc(off.map((s) => `${s.name}, radiateur ${offlineText(s.run)}`).join(' ; '))}.` : '';
+  const why = off.every((s) => s.run.stopped?.reason === 'poele') ? 'd’un autre mode de chauffage' : 'de radiateurs arrêtés volontairement';
+  return off.length ? ` Une partie vient ${why}, pas des réglages : ${esc(off.map((s) => `${s.name}, radiateur ${offlineText(s.run)}`).join(' ; '))}.` : '';
 }
 
 export function renderReport(view: HTMLElement) {
@@ -82,7 +85,8 @@ export function renderReport(view: HTMLElement) {
   const wPrev = ds!.weather && win ? djuBetween(ds!.weather, win.prevFrom, win.prevTo) : null;
   // #638: « à climat égal » by the one rule of Année par année and the anonymised report (null:
   // too mild a span, or no heating the year before: the line is left out, never « +∞ % »)
-  const climate = w && wPrev ? perDjuChange(sum(onWeather(cmp, ds!.weather!), 'heating'), w.dju, sum(onWeather(prev, ds!.weather!), 'heating'), wPrev.dju) : null;
+  const equal = w && wPrev ? climateChange(comparable, ds!.weather!, cmpFrom, cmpTo, stoppedSince()) : null;
+  const climate = equal?.change ?? null;
   const deltas = roomDeltas(all, cmpFrom, cmpTo);
   const ranked = roomDeltas(all, from, end);
   const roomsSorted = activeRooms()
@@ -137,7 +141,7 @@ export function renderReport(view: HTMLElement) {
       <li>Empreinte carbone : <strong>≈ ${fmtCo2(tot * co2Factor())}</strong> (${fmtKwh(tot)} × ${fmtFactor(co2Factor())}, ${co2Factor() === CO2_DEFAULT ? esc(CO2_SOURCE) : 'facteur choisi par le foyer'}).</li>
       ${peak.d ? `<li>Jour le plus consommateur : <strong>${longDate(peak.d)}</strong> (${fmtKwh(peak.v)}).</li>` : ''}
       ${roomsSorted[0] ? `<li>Pièce la plus consommatrice : <strong>${esc(roomsSorted[0].name)}</strong> (${fmtKwh(ranked.get(roomsSorted[0].id)?.now ?? 0)}).</li>` : ''}
-      ${climate !== null ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${caveat ? ` (${esc(caveat)})` : ''}.${stoppedNote(cmpFrom, cmpTo)}</li>` : ''}
+      ${climate !== null ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${equal!.kept < equal!.total ? `, sur les ${equal!.kept} jours relevés les deux années` : ''}.${stoppedNote(cmpFrom, cmpTo, climate)}</li>` : ''}
       ${fit ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${(-fit.slope).toFixed(2).replace('.', ',')} kWh</strong> de plus par jour pour chaque degré en moins dehors${stove ? ', radiateurs seuls, sans le bois du poêle' : ''}.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>

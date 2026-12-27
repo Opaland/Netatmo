@@ -20,7 +20,7 @@ export interface StripModel {
   days: number;
   /** One entry per day elapsed, in order (a day without a reading is 0, never skipped). */
   spent: StripDay[];
-  /** Expected at this date, per day elapsed (null: no reference). */
+  /** Expected at this date, per day read (null: no reference). */
   expectedPerDay: number | null;
   /** What each day to come would cost for the month to end at the projection (null: none). */
   restPerDay: number | null;
@@ -35,7 +35,9 @@ export interface StripModel {
 export function stripModel(spent: StripDay[], days: number, expected: number | null, end: number | null): StripModel {
   const elapsed = spent.length;
   const total = spent.reduce((a, d) => a + d.heating + d.water, 0);
-  const expectedPerDay = expected !== null && elapsed > 0 ? expected / elapsed : null;
+  // D172: nothing is expected of a day lost, so the average is over the days read
+  const read = spent.filter((d) => !d.missing).length;
+  const expectedPerDay = expected !== null && read > 0 ? expected / read : null;
   const left = days - elapsed;
   const restPerDay = end !== null && left > 0 ? Math.max(0, end - total) / left : null;
   const max = Math.max(...spent.map((d) => d.heating + d.water), expectedPerDay ?? 0, restPerDay ?? 0);

@@ -77,7 +77,7 @@ describe('period of Accueil', () => {
 });
 
 describe('verdict in euros (#302: one named reference)', () => {
-  const v = { level: 'normal' as const, pct: -7, actual: 170, expected: 184, climate: true, lost: 0 };
+  const v = { level: 'normal' as const, pct: -7, actual: 170, expected: 184, climate: true, lost: 0, gaps: new Map() };
   it('prices the expected kWh at the price paid', () => {
     const m = moneyVerdict(v, 32);
     expect(m.unit).toBe('€');
@@ -230,11 +230,11 @@ describe('verdict words: one scope, figures that add up (#383)', () => {
   });
   it('no room left out, in euros and in kWh, above and under the reference', () => {
     for (const v of [
-      { level: 'normal' as const, pct: -7.6, actual: 170, expected: 184, climate: true, lost: 0 },
-      { level: 'high' as const, pct: 21.5, actual: 243, expected: 200, climate: false, lost: 0 },
-      { level: 'normal' as const, pct: 0.2, actual: 184.3, expected: 184, climate: true, lost: 0 },
-      { level: 'low' as const, pct: -16.6, actual: 24.6, expected: 29.5, climate: true, lost: 0 },
-      { level: 'low' as const, pct: -17.6, actual: 24.4, expected: 29.6, climate: true, lost: 0 }, // 24 and 30 written: 6, not 5.2 rounded
+      { level: 'normal' as const, pct: -7.6, actual: 170, expected: 184, climate: true, lost: 0, gaps: new Map() },
+      { level: 'high' as const, pct: 21.5, actual: 243, expected: 200, climate: false, lost: 0, gaps: new Map() },
+      { level: 'normal' as const, pct: 0.2, actual: 184.3, expected: 184, climate: true, lost: 0, gaps: new Map() },
+      { level: 'low' as const, pct: -16.6, actual: 24.6, expected: 29.5, climate: true, lost: 0, gaps: new Map() },
+      { level: 'low' as const, pct: -17.6, actual: 24.4, expected: 29.6, climate: true, lost: 0, gaps: new Map() }, // 24 and 30 written: 6, not 5.2 rounded
     ]) {
       for (const cost of [null, v.actual * PRICE, v.actual * 0.31]) written(moneyVerdict(v, cost), []);
     }

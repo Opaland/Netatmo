@@ -2,7 +2,6 @@
 // Fills the placeholder #invoice-zone left by overview.ts. The invoices typed here stay on
 // this device, encrypted with the data key (local-store.ts), and are never sent anywhere.
 import { type DayRecord, minusYears } from '../aggregate';
-import { priceEffect } from '../explain';
 import { ds, onDatasetLoaded } from '../app';
 import { type Invoice, type Reconciliation, invoiceKey, reconcile, validInvoice } from '../invoice';
 import { loadNote, saveNote } from '../local-store';
@@ -46,7 +45,9 @@ function draw() {
   el.outerHTML = html(card());
 }
 
-function compute(inv: Invoice): Reconciliation {
+/** `yearBefore`: the same kWh at the prices of the same days a year earlier. */
+function compute(inv: Invoice, yearBefore = false): Reconciliation {
+  const pricing = meterPricing(); // one rule with the bill of the home (#802)
   const heat = new Map<string, number>();
   const water = new Map<string, number>();
   const heatRecs: DayRecord[] = [];
@@ -61,7 +62,8 @@ function compute(inv: Invoice): Reconciliation {
     linky: ds!.linky,
     heat,
     water,
-    ...meterPricing(), // one rule with the bill of the home (#802)
+    ...pricing,
+    ...(yearBefore ? { priceAt: (day: string) => pricing.priceAt(minusYears(day)) } : {}),
     heatCost: costOf(heatRecs, inv.from, inv.to),
     waterCost: costOf(waterRecs, inv.from, inv.to),
   });
@@ -102,7 +104,9 @@ function result(inv: Invoice): string {
 function yearBefore(inv: Invoice, r: Reconciliation): string {
   const before = compute({ ...inv, from: minusYears(inv.from), to: minusYears(inv.to) });
   if (r.missingDays || before.missingDays || r.energy === null || !before.energy) return '';
-  const price = priceEffect(r.energy, r.appKwh, before.energy, before.appKwh);
+  const same = compute(inv, true).energy;
+  if (same === null) return '';
+  const price = r.energy - same;
   const used = r.energy - before.energy - price;
   return `<h3 class="money-h">Les mêmes jours, un an plus tôt</h3>
     <p id="inv-year">Hors abonnement, d’après l’appli : ${eur2(before.energy)} pour ${fmtKwh(before.appKwh)}, contre ${eur2(r.energy)} pour ${fmtKwh(r.appKwh)} cette fois, soit <strong>${signed(r.energy - before.energy)}</strong> : la consommation ${signed(used)}, le prix du kWh ${signed(price)}. <a class="link" href="#outils-expliquer">Expliquer un mois</a></p>`;
