@@ -100,6 +100,26 @@ try {
   // the line takes the place of the largest gain in « À faire »: the Accueil has no room for one more
   // row (#311)
   check((await page.locator('#todo a[href="#outils-economies"]').count()) === 0, 'Accueil : le plus grand gain reste dans « À faire » à côté de la ligne du geste');
+  // on a slow network the gain is there first: the focus on it goes to its neighbour, not to the page
+  // (a context of its own: the service worker of the other one answers in place of the network)
+  const apart = await browser.newContext({ serviceWorkers: 'block', storageState: await page.context().storageState(), viewport: page.viewportSize() });
+  const slow = await apart.newPage();
+  let held = 0;
+  await slow.route(/mes-gestes-[^/]*\.js/, async (r) => {
+    const res = await r.fetch();
+    // (two chunks have this name: the other one is the data, which the gain needs too)
+    if (!(await res.text()).includes('résultat le')) return r.fulfill({ response: res });
+    held++;
+    await slow.waitForSelector('#todo a[href="#outils-economies"]', { timeout: 15000 });
+    await slow.focus('#todo a[href="#outils-economies"]');
+    await r.fulfill({ response: res });
+  });
+  await openDemo(slow, base);
+  await slow.waitForSelector('#acts-home a', { timeout: 20000 });
+  await ready(slow);
+  const kept = await slow.evaluate(() => [!document.querySelector('#todo a[href="#outils-economies"]'), !!document.activeElement.closest('#todo, #acts-home')]);
+  check(held > 0 && kept[0] && kept[1], `Accueil : gain retiré sous le focus → ${JSON.stringify([held, ...kept])}`);
+  await apart.close();
   const height = await page.evaluate(() => [document.documentElement.scrollHeight, 3 * window.screen.height]);
   console.log(`Accueil avec la ligne « Mes gestes » : ${height[0]} px (3 écrans : ${height[1]} px)`);
   await home.first().click();

@@ -2380,7 +2380,6 @@ fieldset.secrets input,
   .plan-fold > summary::before,
   .rooms-picker > summary::before,
   .incident-month > summary::before,
-  details.method > summary::before,
   .source-quality > summary::before {
     forced-color-adjust: none;
     background: CanvasText;
