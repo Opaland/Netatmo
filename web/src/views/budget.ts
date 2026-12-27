@@ -28,8 +28,8 @@ import {
 import { contracts, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
 import { html } from '../trusted';
 import { TODO_RANK, type TodoItem, budgetItem } from '../todo';
-import { BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, budgetAlert, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText } from '../bill';
-import { MONTHS_LONG } from '../glossary';
+import { BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, budgetAlert, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText, settleMonthly } from '../bill';
+import { MONTHS_LONG, dayShort } from '../glossary';
 import { BILL_HREF, billBudget, billNow, billPlan, yearBill } from './bill-state';
 import { addTodo } from './todo';
 import { onCard } from '../events';
@@ -164,8 +164,9 @@ function planCard(): string {
     const r = regularisation(p, plan);
     const range = rangeText(r.low, r.high);
     const text = regularisationText(r, plan.month);
-    said = `<p id="plan-result">Régularisation attendue : <strong>${esc(text)}</strong>${range ? ` (${esc(range)})` : ''}. La mensualité qui tomberait juste : <strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong>.</p>
-    <p class="hint muted">${plan.count} mensualités de ${fmtEur(plan.monthly)} couvrent ${fmtEur(r.paid)} ; la facture du logement prévue de ${esc(periodLabel(p.period))}, abonnement compris, est d’environ ${fmtEur(p.total)}.</p>`;
+    const settle = settleMonthly(p, plan, lastDay());
+    said = `<p id="plan-result">Régularisation attendue : <strong>${esc(text)}</strong>${range ? ` (${esc(range)})` : ''}. ${settle ? `Pour solder d’ici là : <strong>${fmtEur(settle.monthly)}</strong> par mois sur ${settle.left > 1 ? `les ${settle.left} mensualités qui restent (une par mois)` : 'la mensualité qui reste'}. ` : ''}Pour la période suivante, à facture égale : <strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong> par mois.</p>
+    <p class="hint muted">${plan.paid && r.paid !== plan.monthly * plan.count ? `Ce qui est déjà versé et les mensualités de ${fmtEur(plan.monthly)} qui suivent couvrent` : `${plan.count} mensualités de ${fmtEur(plan.monthly)} couvrent`} ${fmtEur(r.paid)} ; la facture du logement prévue de ${esc(periodLabel(p.period))}, abonnement compris, est d’environ ${fmtEur(p.total)}.</p>`;
   }
   const months = MONTHS_LONG.map((m, i) => `<option value="${i + 1}"${(plan?.month ?? 0) === i + 1 ? ' selected' : ''}>${m}</option>`).join('');
   const counts = PLAN_COUNTS.map((c) => `<option value="${c}"${(plan?.count ?? DEFAULT_COUNT) === c ? ' selected' : ''}>${c}</option>`).join('');
@@ -178,6 +179,8 @@ function planCard(): string {
       <select id="plan-month">${plan ? '' : '<option value="" selected>à choisir</option>'}${months}</select></label>
     <label class="money-field">Mensualités par an
       <select id="plan-count">${counts}</select></label>
+    ${plan ? `<label class="money-field">Déjà versé depuis le ${esc(dayShort(now.period.from, true))} (€) <small>facultatif, si la mensualité a changé depuis</small>
+      <input type="number" id="plan-paid" inputmode="decimal" min="0" max="${MAX_MONTHLY * 12 - 1}" step="1" value="${plan.paid && plan.paid.on >= now.period.from ? plan.paid.eur : ''}"></label>` : ''}
     <p class="card-foot"><a class="link" href="${BILL_HREF}">Voir la facture du logement en détail</a></p>
     <details class="table-details"><summary>Comment c'est calculé</summary>
       <p class="hint">La période va du 1<sup>er</sup> du mois de régularisation à la veille de son retour. Régularisation = facture du logement prévue sur cette période (compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les années passées) − mensualités versées. La fourchette va de « comme les années passées » à « au rythme de cette année ». Votre fournisseur peut compter autrement (relevé estimé, dates décalées, services en plus) : c’est un ordre de grandeur, pas sa facture. Gardé sur cet appareil seulement.</p>
@@ -315,7 +318,11 @@ function savePlan(): boolean {
   }
   const month = Number(field('plan-month'));
   if (!month) return false;
-  writePref(LS_PLAN, JSON.stringify({ monthly: Math.round(monthly * 100) / 100, month, count: Number(field('plan-count')) || DEFAULT_COUNT }));
+  // what is already paid is dated: the payments after that day are the new ones; untouched, it keeps its day
+  const typed = field('plan-paid').replace(',', '.');
+  const known = billPlan()?.paid;
+  const paid = typed === '' || !(Number(typed) >= 0) ? null : known?.eur === Number(typed) ? known : { eur: Math.round(Number(typed) * 100) / 100, on: lastDay() };
+  writePref(LS_PLAN, JSON.stringify({ monthly: Math.round(monthly * 100) / 100, month, count: Number(field('plan-count')) || DEFAULT_COUNT, ...(paid ? { paid } : {}) }));
   return true;
 }
 
@@ -339,7 +346,7 @@ onCard({
       rerender();
       return true;
     }
-    if (t.id === 'plan-monthly' || t.id === 'plan-month' || t.id === 'plan-count') {
+    if (t.id === 'plan-monthly' || t.id === 'plan-month' || t.id === 'plan-count' || t.id === 'plan-paid') {
       // a payment typed before its month is kept in the field: nothing is redrawn until both are known
       if (savePlan()) rerender();
       return true;

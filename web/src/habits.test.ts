@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type DayRecord, addDays } from './aggregate';
 import type { Weather } from './analysis';
-import { absencePeriods, dayKind, dayTypeCost, lowDays, mergeAbsences, summarizeAbsence, teleworkPlan, waterTalon, withModeAbsences } from './habits';
+import { absencePeriods, dayKind, dayTypeCost, lowDays, mergeAbsences, summarizeAbsence, teleworkPlan, withModeAbsences } from './habits';
 
 const days = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
 const rec = (day: string, room: string, cat: 'heating' | 'water_heater', kwh: number) => ({ day, room, cat, kwh }) as DayRecord;
@@ -117,14 +117,11 @@ describe('S-4.10 absences', () => {
     ]);
   });
 
-  it('measures the water heater above its standing consumption', () => {
+  it('counts the whole of what the water heater used during an absence', () => {
     const water = new Map(recs.filter((r) => r.cat === 'water_heater').map((r) => [r.day, r.kwh]));
     const heat = new Map(recs.filter((r) => r.cat === 'heating').map((r) => [r.day, r.kwh]));
-    expect(waterTalon(water, (d) => away.has(d), '2025-01-01', '2025-01-31')).toBe(4);
-    // talon of 2 kWh: 0.5 kWh too much per day over 4 days
-    const s = summarizeAbsence({ from: '2025-01-15', to: '2025-01-18' }, heat, water, () => 20, 2);
-    expect(s).toEqual({ days: 4, heat: 4, heatExpected: 80, water: 10, waterExcess: 2 });
-    expect(waterTalon(new Map([['2025-01-01', 3]]), () => false, '2025-01-01', '2025-01-31')).toBeNull();
+    const s = summarizeAbsence({ from: '2025-01-15', to: '2025-01-18' }, heat, water, () => 20);
+    expect(s).toEqual({ days: 4, heat: 4, heatExpected: 80, water: 10 });
   });
 });
 

@@ -3,7 +3,7 @@
 // included), its projection with a range, the regularisation the monthly payments lead to, and
 // the annual budget. The rules are in bill.ts; the inputs (payment, month, budget) are typed in
 // ⚙ Objectifs et alertes.
-import { type BillProjection, type BillSoFar, fairMonthly, gapText, monthText, periodLabel, rangeText, regularisation, regularisationText } from '../bill';
+import { type BillProjection, type BillSoFar, fairMonthly, gapText, monthText, periodLabel, paymentsLeft, rangeText, regularisation, regularisationText, settleMonthly, whyDue } from '../bill';
 import { alertHtml, gauge, howDetails } from '../components';
 import { MONTHS_LONG, dayShort } from '../glossary';
 import { GEAR } from '../icons';
@@ -102,13 +102,20 @@ function planCard(now: BillNow): string {
   const r = regularisation(p, plan);
   const range = rangeText(r.low, r.high);
   const text = regularisationText(r, plan.month);
+  const why = whyDue(r, p.total, now.before);
+  const settle = settleMonthly(p, plan, lastDay());
+  const month = MONTHS_LONG[plan.month - 1];
+  const said = plan.paid && plan.paid.on >= p.period.from && plan.paid.on <= p.period.end ? plan.paid : null;
+  const paidNote = said ? `${fmtEur(said.eur)} versés au ${dayShort(said.on)}, puis ${paymentsLeft(plan, p.period, said.on)} × ${fmtEur(plan.monthly)}` : `${plan.count} × ${fmtEur(plan.monthly)}`;
   return `<section class="card" id="bill-plan" aria-labelledby="plan-title">${head}
     <p class="bill-lead"><b class="num" id="bill-due">${esc(`${text[0].toUpperCase()}${text.slice(1)}`)}</b>${range ? `, ${esc(range)}` : ''}.</p>
+    ${why ? `<p class="hint" id="bill-why">${esc(why)}</p>` : ''}
     ${lines(`
       ${row('Facture prévue', `≈ ${fmtEur(p.total)}`, `${esc(periodLabel(p.period))}, abonnement compris`)}
-      ${row('Mensualités de la période', fmtEur(r.paid), `${plan.count} × ${fmtEur(plan.monthly)}`)}
+      ${row('Mensualités de la période', fmtEur(r.paid), esc(paidNote))}
       ${row('Régularisation attendue', `<strong>${r.due > 0 ? '+' : r.due < 0 ? '−' : ''}${fmtEur(Math.abs(r.due))}</strong>`, r.due > 0 ? 'à payer' : r.due < 0 ? 'remboursés' : '')}
-      ${row('Mensualité qui tomberait juste', `<strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong>`, `dès la première des ${plan.count}`)}`)}
+      ${settle ? row(`Pour solder d’ici ${esc(month)}`, `<strong>${fmtEur(settle.monthly)}</strong> par mois`, settle.left > 1 ? `sur les ${settle.left} mensualités qui restent, une par mois` : 'sur la mensualité qui reste') : ''}
+      ${row('Pour la période suivante', `<strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong> par mois`, `${plan.count} mensualités, à facture égale`)}`)}
     <p class="hint muted">${r.settled ? 'Votre mensualité suit la facture prévue.' : r.due > 0 ? 'Demander une mensualité plus haute à votre fournisseur évite une facture de régularisation lourde ; rien ne l’y oblige.' : 'Demander une mensualité plus basse à votre fournisseur évite d’avancer cet argent.'} L’appli ne fait aucune démarche.</p>
     <p class="card-foot"><a class="link" href="${SETTINGS}">Changer ma mensualité</a></p>
   </section>`;

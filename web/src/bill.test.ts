@@ -26,6 +26,9 @@ import {
   regularisationText,
   validBudgetScope,
   validPlan,
+  paidOver,
+  settleMonthly,
+  whyDue,
 } from './bill';
 import type { InvoiceData } from './invoice';
 
@@ -209,6 +212,32 @@ describe('regularisation (#802)', () => {
   it('gives the payment that would fall right, rounded up to the euro', () => {
     expect(fairMonthly(1500, 11)).toBe(137);
     expect(fairMonthly(1320, 12)).toBe(110);
+  });
+  const period = { from: '2026-03-01', end: '2027-02-28' };
+  it('gives the payment that settles the period under way, on the payments left', () => {
+    // 11 × 110 € for 1 500 €: 290 € short; at the end of September five payments are left
+    expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2026-09-30')).toEqual({ monthly: 168, left: 5 });
+    expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2027-01-05')).toEqual({ monthly: 400, left: 1 });
+    // the last month: nothing left to change; settled already: nothing to say; paid too much: never under 0
+    expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2027-02-10')).toBeNull();
+    expect(settleMonthly({ total: 1500, period }, { monthly: 136, month: 3, count: 11 }, '2026-09-30')).toBeNull();
+    expect(settleMonthly({ total: 1500, period }, { monthly: 250, month: 3, count: 11 }, '2026-12-30')).toEqual({ monthly: 0, left: 2 });
+  });
+  it('counts what is said to be paid, then the payments since', () => {
+    const plan = { monthly: 200, month: 3, count: 11, paid: { eur: 700, on: '2026-09-30' } };
+    expect(paidOver(plan, period)).toBe(1700);
+    expect(regularisation({ ...p, period }, plan).due).toBe(-200);
+    // said on another period: it says nothing about this one
+    expect(paidOver({ ...plan, paid: { eur: 700, on: '2025-09-30' } }, period)).toBe(2200);
+    expect(validPlan({ monthly: 200, month: 3, count: 11, paid: { eur: -5, on: '2026-09-30' } })).toEqual({ monthly: 200, month: 3, count: 11 });
+  });
+  it('says whether the bill or the payments explain what is due', () => {
+    const r = regularisation(p, { monthly: 110, month: 3, count: 11 });
+    expect(plain(whyDue(r, 1500, 1200))).toContain('monte de 25 % face à la période précédente (1 200 € d’après l’appli)');
+    expect(whyDue(r, 1500, 1490)).toContain('mensualités trop basses');
+    expect(whyDue(r, 1500, 1800)).toContain('baisse de 17');
+    expect(whyDue(r, 1500, null)).toBe('');
+    expect(whyDue({ ...r, due: -100 }, 1500, 1200)).toBe('');
   });
   it('writes the range in the order of the amounts', () => {
     expect(plain(rangeText(190, 440))).toBe('entre 190 € et 440 € à payer');

@@ -211,7 +211,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
               `La facture compte ${kwh(diff)} de moins que les radiateurs et le chauffe-eau (−${eur(e)}) : relevé estimé ou dates de relevé décalées.`
           : inv.estimated
           ? `Relevé estimé : la facture compte ${kwh(diff)} ${diff > 0 ? 'de plus' : 'de moins'} que le compteur Linky (${diff > 0 ? '+' : '−'}${eur(e)}). Ils seront régularisés sur la prochaine facture relevée.`
-          : `La facture compte ${kwh(diff)} ${diff > 0 ? 'de plus' : 'de moins'} que le compteur Linky (${diff > 0 ? '+' : '−'}${eur(e)}) : dates de relevé décalées d'un jour ou deux, ou index estimé non signalé.`,
+          : `La facture compte ${kwh(diff)} ${diff > 0 ? 'de plus' : 'de moins'} que le compteur Linky (${diff > 0 ? '+' : '−'}${eur(e)}) : ${Math.abs(diff) <= (2.5 * base.appKwh) / days ? "dates de relevé décalées d'un jour ou deux" : 'bien plus qu’une date de relevé décalée, vérifiez la période recopiée'}, ou index estimé non signalé.`,
       });
     } else {
       lines.push({ kind: 'kwh', eur: 0, text: `Mêmes kWh que le compteur Linky (${kwh(inv.kwh)}).` });

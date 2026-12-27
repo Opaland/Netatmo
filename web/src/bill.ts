@@ -21,6 +21,8 @@ export interface BillPlan {
   month: number;
   /** Payments a year: the regularisation invoice often takes the place of the twelfth. */
   count: number;
+  /** What was already paid on the period on a given day, when the payment changed since: said, never guessed. */
+  paid?: { eur: number; on: string };
 }
 export const PLAN_COUNTS = [10, 11, 12] as const;
 export const DEFAULT_COUNT = 11;
@@ -36,7 +38,9 @@ export function validPlan(v: unknown): BillPlan | null {
   if (typeof monthly !== 'number' || !Number.isFinite(monthly) || monthly <= 0 || monthly >= MAX_MONTHLY) return null;
   if (typeof month !== 'number' || !Number.isInteger(month) || month < 1 || month > 12) return null;
   if (!PLAN_COUNTS.some((c) => c === count)) return null;
-  return { monthly, month, count: count as number };
+  const p = (o.paid && typeof o.paid === 'object' ? o.paid : {}) as Record<string, unknown>;
+  const said = typeof p.eur === 'number' && p.eur >= 0 && p.eur < MAX_MONTHLY * 12 && typeof p.on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.on) && !Number.isNaN(Date.parse(p.on));
+  return { monthly, month, count: count as number, ...(said ? { paid: { eur: p.eur as number, on: p.on as string } } : {}) };
 }
 
 /** What the annual budget counts: the heating and the hot water without the subscription (the first budget), or the whole bill. */
@@ -211,8 +215,38 @@ export interface Regularisation {
   settled: boolean;
 }
 
-export function regularisation(p: { total: number; low: number; high: number }, plan: BillPlan): Regularisation {
-  const paid = plan.monthly * plan.count;
+/** Payments still to come after the month of `day`, up to the end of the period (that month's is taken as paid). */
+export function paymentsLeft(plan: BillPlan, period: BillPeriod, day: string): number {
+  const rank = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+  return Math.min(plan.count, Math.max(0, rank(period.end) - rank(day)));
+}
+
+/** What is paid over the period: every payment of the plan, or what was said to be paid and the payments since. */
+export function paidOver(plan: BillPlan, period?: BillPeriod): number {
+  const { paid } = plan;
+  if (!paid || !period || paid.on < period.from || paid.on > period.end) return plan.monthly * plan.count;
+  return paid.eur + paymentsLeft(plan, period, paid.on) * plan.monthly;
+}
+
+/** The payment that would settle THIS period from now on, and how many are left; null when none is, or when nothing is to settle. */
+export function settleMonthly(p: { total: number; period: BillPeriod }, plan: BillPlan, last: string): { monthly: number; left: number } | null {
+  const left = paymentsLeft(plan, p.period, last);
+  const paid = paidOver(plan, p.period);
+  if (!left || Math.abs(p.total - paid) <= tolerance(p.total)) return null;
+  return { monthly: Math.max(0, Math.ceil((p.total - paid) / left + plan.monthly - 1e-9)), left };
+}
+
+/** Why there is something to pay: the bill against the one of the twelve months before. Empty when it says nothing. */
+export function whyDue(r: Regularisation, total: number, before: number | null): string {
+  if (r.settled || r.due <= 0 || !before) return '';
+  const pct = (100 * (total - before)) / before;
+  const was = `la période précédente (${eur(before)} d’après l’appli)`;
+  if (pct >= 3) return `La facture prévue monte de ${nf0.format(pct)} % face à ${was}, et les mensualités n’ont pas suivi.`;
+  return `La facture prévue ${pct <= -3 ? `baisse de ${nf0.format(-pct)} %` : 'est au même niveau'} face à ${was} : ce reste à payer vient de mensualités trop basses, pas d’une hausse.`;
+}
+
+export function regularisation(p: { total: number; low: number; high: number; period?: BillPeriod }, plan: BillPlan): Regularisation {
+  const paid = paidOver(plan, p.period);
   const due = p.total - paid;
   return { paid, due, low: p.low - paid, high: p.high - paid, settled: Math.abs(due) <= tolerance(p.total) };
 }

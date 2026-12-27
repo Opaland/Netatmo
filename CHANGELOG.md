@@ -92,6 +92,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Pompe à chaleur : ce qu'un installateur demande d'abord.** En bas de l'estimation, un bloc à lui montrer :
+  consommation et jour le plus gourmand (mesurés), pertes et chaleur du poêle (estimées), puissance moyenne à
+  −7 °C (hypothèse, dite comme telle). Le poêle à bois n'est plus oublié : gardé, ou remplacé et à quel prix.
+  La part de chaque pièce est celle mesurée, au lieu de « la moitié (pièces de vie) ».
 - **Un seul écran pour la facture** (#1023, D174) : « Ma facture » réunit la prévision, les mensualités, le budget et la
   vérification d'une facture reçue. L'ancienne adresse y mène.
 - **La facture entière du mois est prévue** (#1019) : la tuile « Facture du logement » de l'Accueil dit ce qui est
@@ -226,6 +230,21 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **La mensualité conseillée était fausse en cours de période.** L'appli disait « 194 € tomberait juste » alors
+  que huit mensualités à 180 € étaient déjà parties : il aurait manqué de l'argent à la régularisation. Elle dit
+  maintenant combien verser pour solder cette période sur les mensualités qui restent, et combien pour la
+  suivante. Si la mensualité a changé en route, « Déjà versé » se saisit dans Objectifs et alertes.
+- **Régularisation : d'où elle vient.** Une phrase compare la facture prévue à la période précédente : hausse, ou
+  mensualités trop basses.
+- **Le chauffe-eau d'une absence n'est plus « presque gratuit ».** Il était comparé à un « talon » tiré de jours où
+  le logement était occupé ; toute sa consommation d'une absence est maintenant comptée, ou il est dit coupé.
+- **Vérifier une facture : le solde saisi à la place du total.** Un montant sous la moitié du calcul fait poser la
+  question, au lieu d'une explication par le prix ; « un relevé décalé d'un jour ou deux » ne justifie plus
+  un écart d'un mois.
+- **Une température demandée plus basse de 3 °C** n'accuse plus à tort la signature : la tolérance suit les
+  degrés demandés, et la signature n'est mise en cause que si elle est vraiment peu fiable.
+- **Page d'une pièce** : « −15 % » précise qu'il s'agit d'euros quand les kWh sont écrits juste à côté.
+- **Démonstration** : l'exemple d'analyse IA ne contredit plus « Expliquer un mois » ; un test l'en empêche.
 - **La facture du mois reste prévue malgré un trou du compteur** (#1025) : un seul jour Linky manquant l'an
   dernier, ou un trou en janvier, la faisait disparaître sans un mot. « Ma facture » la donne même quand
   l'année ne peut pas être prévue.
