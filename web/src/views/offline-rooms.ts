@@ -4,6 +4,7 @@
 // no alert, no estimate, and its fall stays in the comparisons as a change of heating.
 import { type DayRecord, minusYears } from '../aggregate';
 import { activeRooms, ds, rawDataset } from '../app';
+import type { LostDays, Weather } from '../analysis';
 import type { Dataset } from '../data';
 import {
   type OfflineEstimate,
@@ -14,6 +15,7 @@ import {
   displayRuns,
   estimateOffline,
   estimatedIn,
+  lostRoomDays,
   notComparable,
   offlineRuns,
   offlineText,
@@ -23,6 +25,8 @@ import {
   unmeasuredPhrase,
   unmeasuredReasons,
   withoutRooms,
+  MIN_COMPARED_DAYS,
+  readOnBoth,
 } from '../room-offline';
 import { lsKey } from '../scope';
 import { fmtKwh } from '../ui';
@@ -58,6 +62,8 @@ export interface OfflineInfo {
   /** Runs with the display ids. */
   runs: OfflineRun[];
   estimate: OfflineEstimate;
+  /** #1000: the days without a reading of each raw room. */
+  lost: LostDays;
   /** Raw runs and estimate. */
   raw: { runs: OfflineRun[]; estimate: OfflineEstimate };
 }
@@ -74,7 +80,7 @@ export function offlineInfo(): OfflineInfo {
   const r = rawDataset() ?? d;
   const runs = applyStopped(offlineRuns(r.records, r.meta.rooms, r.meta.last_day ?? ''), stopped);
   const estimate = estimateOffline(r.records, runs, r.linky, r.weather);
-  const info = { runs: displayRuns(runs, d.roomMap), estimate: displayEstimate(estimate, d.roomMap), raw: { runs, estimate } };
+  const info = { runs: displayRuns(runs, d.roomMap), estimate: displayEstimate(estimate, d.roomMap), lost: lostRoomDays(r.records, r.meta.last_day ?? '', stopped), raw: { runs, estimate } };
   memo.set(d, { key, info });
   return info;
 }
@@ -100,17 +106,17 @@ export const PARTLY = ' (en partie)';
 export const leftName = (name: string) => (name.endsWith(PARTLY) ? name.slice(0, -PARTLY.length) : name);
 
 /** The records of [from, to] and its year-ago window without the rooms offline in either (#346). */
-export function comparableRecords(records: DayRecord[], from: string, to: string, years = 1): { records: DayRecord[]; left: string[]; out: Set<string> } {
+export function comparableRecords(records: DayRecord[], from: string, to: string, years = 1): { records: DayRecord[]; left: string[] } {
   const out = new Set<string>();
   // #892: the raw runs, so that a bedroom offline leaves the group « Chambres » of the household
   // view its other bedrooms (the group was dropped whole: 22 € for 26 € on the demo)
   const runs = offlineInfo().raw.runs;
   for (let k = 1; k <= years; k++) for (const r of notComparable(runs, minusYears(from, k - 1), minusYears(to, k - 1))) out.add(r);
-  if (!out.size) return { records, left: [], out };
+  if (!out.size) return { records, left: [] };
   const names = new Map(activeRooms().map((r) => [r.id, r.name]));
   const w = withoutRooms(records, out, ds!.roomMap);
   const named = (ids: Set<string>, suffix = '') => [...ids].filter((id) => names.has(id)).map((id) => names.get(id)! + suffix);
-  return { records: w.records, left: [...named(w.whole), ...named(w.partial, PARTLY)], out };
+  return { records: w.records, left: [...named(w.whole), ...named(w.partial, PARTLY)] };
 }
 
 /** Rooms shown out of reach right now (ongoing run, not switched off on purpose): the alerts. */
@@ -132,22 +138,10 @@ export function stoppedIn(from: string, to: string): { id: string; name: string;
 /** Ids shown of the rooms switched off on purpose: they stay in every comparison (#346). */
 export const stoppedShown = (): Set<string> => new Set(stoppedRooms().map((s) => ds!.roomMap?.get(s.room) ?? s.room));
 
-/** D172: the raw rooms switched off on purpose, with the day declared (measured-days.ts). */
-export const stoppedSince = (): Map<string, string> => new Map(stoppedRooms().map((s) => [s.room, s.from]));
-
 /** The name shown of a room, from its display id. */
 export function roomNameShown(): (id: string) => string {
   const name = new Map(activeRooms().map((r) => [r.id, r.name]));
   return (id) => name.get(id) ?? id;
-}
-
-/** The names shown of raw rooms, a grouped bedroom under the name of its group (never its own), « en partie » when others of the group stay. */
-export function roomNamesOf(raw: Iterable<string>): string {
-  const out = new Set(raw);
-  const shown = (r: string) => ds!.roomMap?.get(r) ?? r;
-  const partial = new Set([...(ds!.roomMap ?? [])].filter(([r]) => !out.has(r)).map(([, id]) => id));
-  const nameOf = roomNameShown();
-  return [...new Set([...out].map(shown))].map((id) => nameOf(id) + (partial.has(id) ? PARTLY : '')).join(', ');
 }
 
 /** The rooms of `reasons` out of `records`, their names and the sentence that says so (#570). */
@@ -173,3 +167,37 @@ export const measuredOnBoth = (records: DayRecord[], from: string, to: string, p
 
 /** #570: the same over every reference window of a verdict of [from, to] (referenceUnmeasured). */
 export const referenceLeftOut = (records: DayRecord[], from: string, to: string) => leftOutOf(records, referenceUnmeasured(records, from, to, stoppedShown()));
+
+export interface ComparedYears extends ReturnType<typeof leftOutOf> {
+  /** The weather of the days compared. */
+  weather: Weather | null;
+  /** The days, of either side, left out of both. */
+  cut: Set<string>;
+  /** « comparaison sur les 326 jours relevés les deux années », or ''. */
+  days: string;
+}
+
+/**
+ * #1027: [from, to] against the same days `years` earlier, for the yearly report, « Année par année » and
+ * the seasons: without the rooms measured on one side only (measuredOnBoth), nor those silent for long, on
+ * the days read on both sides (readOnBoth). Nothing left to compare under MIN_COMPARED_DAYS.
+ */
+export function comparedYears(all: DayRecord[], from: string, to: string, years = 1): ComparedYears {
+  const both = measuredOnBoth(all, from, to, minusYears(from, years), minusYears(to, years));
+  const r = readOnBoth(both.records, offlineInfo().lost, from, to, years);
+  const nameOf = roomNameShown();
+  const silent = withoutRooms(both.records, r.silent, ds!.roomMap);
+  const gone = [...[...silent.whole].map(nameOf), ...[...silent.partial].map((id) => nameOf(id) + PARTLY)];
+  const n = [...r.cut].filter((d) => d >= from && d <= to).length;
+  const enough = !r.cut.size || r.days >= MIN_COMPARED_DAYS; // the first days of January are few, not missing
+  const w = ds!.weather;
+  return {
+    records: enough ? r.records : [],
+    ids: new Set([...both.ids, ...silent.whole]),
+    names: [...both.names, ...gone].sort((a, b) => a.localeCompare(b, 'fr')),
+    phrase: [both.phrase, gone.length ? `hors ${gone.join(', ')} : trop de jours sans relevé` : ''].filter(Boolean).join(' · '),
+    weather: w && r.cut.size ? new Map([...w].filter(([d]) => !r.cut.has(d))) : (w ?? null),
+    cut: r.cut,
+    days: !n ? '' : enough ? `comparaison sur les ${r.days} jours relevés les deux années` : 'trop peu de jours relevés les deux années pour comparer',
+  };
+}

@@ -34,6 +34,15 @@ describe('market offer (#798)', () => {
     expect(marketCost(splits, { ...OFFER, holidays: false }).energy).toBeCloseTo(5 + 5 + 1.5);
   });
 
+  it('#1014: a slip is said, the offer still taken', () => {
+    expect(marketDoubts(OFFER, 15)).toEqual([]);
+    expect(marketDoubts({ ...OFFER, monthly: 60 }, 15)).toEqual([]); // dear, not absurd
+    expect(marketDoubts({ ...OFFER, monthly: 190 }, 15)).toEqual([expect.stringMatching(/montant d’une année/)]);
+    expect(marketDoubts({ ...OFFER, monthly: 190 }, null)).toEqual([]); // nothing to compare it with
+    for (const o of [{ week: [0.2, 0.3] }, { weekend: [0.05, 0.1] }] as Partial<MarketOffer>[]) expect(marketDoubts({ ...OFFER, ...o }, 15)).toEqual([expect.stringMatching(/inversés/)]);
+    expect(marketDoubts({ ...OFFER, week: [0.2, 0.2], weekend: [0.1, 0.1] }, 15)).toEqual([]); // a single price
+  });
+
   it('no day: no share made up', () => {
     expect(marketCost([], OFFER)).toEqual({ energy: 0, subscription: 0, days: 0, cheap: 0 });
   });
@@ -69,15 +78,5 @@ describe('market offer (#798)', () => {
   it('a note read back keeps the limits of the form', () => {
     expect(readMarketOffer(JSON.parse(JSON.stringify(OFFER)))).toEqual(OFFER);
     for (const bad of [null, 'x', [], {}, { ...OFFER, week: [25, 25] }, { ...OFFER, weekend: [0.1, null] }, { ...OFFER, monthly: '10' }, { ...OFFER, name: 3 }]) expect(readMarketOffer(bad)).toBeNull();
-  });
-});
-
-describe('#1014: a slip in the prices typed is said, not refused', () => {
-  const offer: MarketOffer = { name: 'x', week: [0.25, 0.2], weekend: [0.18, 0.18], holidays: true, monthly: 16.5 };
-  it('a subscription of a year, off-peak hours dearer than peak ones', () => {
-    expect(marketDoubts(offer)).toEqual([]);
-    expect(marketDoubts({ ...offer, monthly: 198 }).join()).toMatch(/celui d’une année/);
-    expect(marketDoubts({ ...offer, week: [0.2, 0.25] }).join()).toMatch(/inversés/);
-    expect(marketDoubts({ ...offer, weekend: [0.15, 0.18] }).join()).toMatch(/inversés/);
   });
 });

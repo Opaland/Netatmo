@@ -23,6 +23,7 @@ import {
   expectedLabel,
   homeRange,
   periodPhrase,
+  missedKwh,
   restOfPeriod,
   scopeTitle,
   leftOut,
@@ -38,9 +39,8 @@ import { projectedCost } from '../synthese';
 import { html } from '../trusted';
 import { avgPrice, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, roomColor } from '../ui';
 import { yoyGapNote } from './quality';
-import { leftName, offlineEstimate, offlineLine, offlineNow, offlineRun, stoppedIn, stoppedSince } from './offline-rooms';
-import { pairedYears } from '../measured-days';
-import { offlineText, runStart } from '../room-offline';
+import { leftName, offlineEstimate, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
+import { offlineText, runStart, unreadDays } from '../room-offline';
 import { type Scope, fmtMoney, homeScope, money, spentIn, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
 import { WOOD_ROOM, woodSpread } from '../wood';
@@ -108,15 +108,18 @@ function projection(records: DayRecord[], r: HomeRange, v: Verdict | null, spent
   if (r.period === 'year') {
     const p = projectYear(records, r.to);
     if (!p) return null;
-    return spent.unit === '€' ? projectedCost(spent.value, p.ytd, p.projected, price) : p.projected;
+    const projected = p.projected * (1 + missedKwh(v) / p.ytd);
+    return spent.unit === '€' ? projectedCost(spent.value, p.ytd, projected, price) : projected;
   }
-  const rest = restOfPeriod(records, r.to, r.end, firstDay(), v ? v.actual / v.expected : 1);
-  if (rest === null) return null;
+  const toCome = restOfPeriod(records, r.to, r.end, firstDay(), v ? v.actual / v.expected : 1);
+  if (toCome === null) return null;
+  const rest = toCome + missedKwh(v);
   return spent.value + (spent.unit === '€' ? (price === null ? 0 : rest * price) : rest);
 }
 
 /** #337: « Pourquoi ? » under the verdict, to the explanation of the month shown. */
 function explainLink(r: HomeRange): string {
+  if (r.period !== 'month') return ''; // #1000: it explains a month; under a year it answered for the last month only
   const ym = r.to.slice(0, 7);
   const before = `${Number(ym.slice(0, 4)) - 1}${ym.slice(4)}`;
   // #346: a radiator switched off for a stove: the fall comes from it, said in the link (#311: inline, the screen holds in three)
@@ -142,7 +145,7 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
     return `<section class="verdict" aria-labelledby="verdict-title">
     <span class="verdict-icon" aria-hidden="true">·</span>
     <div><h2 class="verdict-title" id="verdict-title">${esc(amount)} ${esc(periodPhrase(r))}</h2>
-    <p class="verdict-sub">${what}. ${sc.few ? `Trop peu de jours relevés pour comparer aux années passées (${esc(sc.few)}).` : 'Pas encore d’année précédente sur ces dates : la comparaison viendra avec un an de données.'}${offlineNote(left)}</p></div>
+    <p class="verdict-sub">${what}. Pas encore d'année précédente sur ces dates : la comparaison viendra avec un an de données.${offlineNote(left)}</p></div>
   </section>`;
   }
   const m = sc.m;
@@ -172,7 +175,7 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
     <span class="verdict-icon" aria-hidden="true">${mark}</span>
     <div>
       <h2 class="verdict-title" id="verdict-title">${esc(w.headline)}</h2>
-      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}${sc.lost ? `, ${esc(sc.lost)}` : ''}, pour ${esc(w.expected)}.${offlineNote(left)}${gapsNote(v, left)}${r.period === 'month' ? explainLink(r) : ''}</p>
+      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${sc.lost ? ` ${esc(sc.lost)}.` : ''}${offlineNote(left)}${explainLink(r)}</p>
       ${body}
       ${howDetails(
         'Comment c’est calculé',
@@ -211,7 +214,9 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
     const burnt = wood?.get(d);
     spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w) + (burnt ? burnt[unit === '€' ? 1 : 0] : 0), water: w, missing: !read.has(d) });
   }
-  const model = stripModel(spent, Number(r.end.slice(8, 10)), expected, end);
+  // the days without a reading are in the projection, not in the days to come
+  const missed = missedKwh(sc.v) * (unit === '€' && sc.elec.kwh > 0 ? sc.elec.value / sc.elec.kwh : 1);
+  const model = stripModel(spent, Number(r.end.slice(8, 10)), expected, end === null ? null : end - missed);
   const some = (k: 'heating' | 'water') => spent.some((x) => x[k] > 0);
   const perDay = (v: number) => (unit === '€' ? `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : fmtKwh(v));
   const top = spent.reduce((a, x) => (x.heating + x.water > a.heating + a.water ? x : a), spent[0]);
@@ -335,26 +340,27 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
   // #346: a room offline counts with its share estimated from the meter, never as 0 or a fall
   const measuredOf = (id: string, f: string, t: string) => (euros ? (costOf(byRoom.get(id)!, f, t) ?? 0) : total(byRoom.get(id)!, f, t));
   const valueOf = (id: string, f: string, t: string) => measuredOf(id, f, t) + (offlineEstimate(id, f, t) ?? 0) * (euros ? price : 1);
+  // #1001: the days nobody was read leave both sides of a change (the amount stays what was measured)
+  const [pf, pt] = [minusYears(r.from), minusYears(r.to)];
+  const gone = [...unreadDays(ds!.records, pf, pt)];
+  const goneNow = [...unreadDays(ds!.records, r.from, r.to)];
+  const cut = new Set([...gone, ...goneNow, ...goneNow.map((d) => minusYears(d))]);
+  for (let d = r.from; gone.length && d <= r.to; d = addDays(d, 1)) if (cut.has(minusYears(d))) cut.add(d);
+  const comparedOf = (id: string, f: string, t: string) => {
+    const mine = byRoom.get(id)!.filter((x) => !cut.has(x.day));
+    return (euros ? (costOf(mine, f, t) ?? 0) : total(mine, f, t)) + (offlineEstimate(id, f, t) ?? 0) * (euros ? price : 1);
+  };
   const rows = countedRows(
     rooms.map((x) => x.id),
     valueOf,
     r.from,
     r.to,
     (id) => byRoom.get(id)!.reduce((a, x) => (x.day < a ? x.day : a), r.to),
+    cut.size ? comparedOf : undefined,
   );
   // a room out of reach is said, never dropped; one switched off on purpose is said under the verdict
   const silent = rooms.filter((x) => offlineRun(x.id, r.from, r.to) && !offlineRun(x.id, r.from, r.to)!.stopped && !rows.some((y) => y.id === x.id));
   if (!rows.length && !silent.length) return '';
-  // D172: the change of a room on the days it was read on both sides, as the change of the whole
-  const paired = pairedYears(records, r.from, r.to, stoppedSince());
-  const changeOf = new Map(
-    rows.map((x) => {
-      if (x.change === null || offlineEstimate(x.id, r.from, r.to) !== null) return [x.id, x.change];
-      const own = paired.filter((y) => y.room === x.id);
-      const side = (f: string, t: string) => (euros ? (costOf(own, f, t) ?? 0) : total(own, f, t));
-      return [x.id, pctChange(side(r.from, r.to), side(minusYears(r.from), minusYears(r.to)))];
-    }),
-  );
   const vs = vsLabel(r.from, r.to);
   const off = (id: string) => offlineRun(id, r.from, r.to) ?? offlineRun(id, minusYears(r.from), minusYears(r.to));
   const cat = new Map(rooms.map((x) => [x.id, x]));
@@ -370,7 +376,7 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
           const est = run ? offlineEstimate(x.id, r.from, r.to) : null; // « ≈ » before the value: estimated
           return {
             title: room.name,
-            sub: run ? offlineText(run, runStart(run).slice(0, 4) !== r.to.slice(0, 4)) : changeText(changeOf.get(x.id) ?? null, vs), // #311: short, one line
+            sub: run ? offlineText(run, runStart(run).slice(0, 4) !== r.to.slice(0, 4)) : changeText(x.change, vs), // #311: short, one line
             value: `${est !== null ? '≈ ' : ''}${euros ? fmtEur(x.value) : fmtKwh(x.value)}`,
             color: roomColor(x.id), // #731 (D114): the colour says the room, as in Pièces
             share: x.share,
@@ -433,31 +439,15 @@ function scopeHtml(left: string[]): string {
 }
 
 /**
- * D172: a room back in reach whose days without reading are neither counted nor expected (two or
- * more): said, or the amount reads as the whole home's. One still out of reach is offlineNote's.
- */
-function gapsNote(v: Verdict, named: string[]): string {
-  const now = new Set([...offlineNow().map((o) => o.name), ...named.map(leftName)]);
-  const days = new Map<string, number>();
-  for (const [id, n] of v.gaps) {
-    const shown = ds!.roomMap?.get(id) ?? id;
-    const name = activeRooms().find((x) => x.id === shown)?.name;
-    if (name && n > 1 && !now.has(name)) days.set(name, Math.max(n, days.get(name) ?? 0));
-  }
-  if (!days.size) return '';
-  return ` ${esc([...days].map(([name, n]) => `${name} : ${n} jours sans relevé`).join(', '))}, ni comptés ni attendus.`;
-}
-
-/**
  * #346: a room out of reach for 48 h or more that the verdict does not already name (the rooms
- * it leaves out are said in its sentence). D140: what to do is a row of « À faire ».
+ * it leaves out are said in its sentence; this one is counted on the days it was read, #1000). D140: what to do is a row of « À faire ».
  */
 function offlineNote(named: string[] = []): string {
   return offlineNow()
     .filter((o) => !named.map(leftName).includes(o.name))
     .map(
       (o) =>
-        ` <span class="verdict-warn">${WARN}<b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>, ses jours sans relevé ne comptent pas.</span>`,
+        ` <span class="verdict-warn">${WARN}<b>${esc(`${o.name} hors ligne depuis le ${dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4))}`)}</b>.</span>`,
     )
     .join('');
 }

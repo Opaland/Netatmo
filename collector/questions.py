@@ -35,9 +35,8 @@ from .insights import (
     linky_split,
     pseudonyms,
     restore_names,
-    year_compared,
 )
-from .review import pct_change, saving_hypothesis, saving_track
+from .review import MIN_COMPARED_DAYS, not_compared, pct_change, saving_hypothesis, saving_track
 from .storage import Store
 
 log = logging.getLogger(__name__)
@@ -72,9 +71,8 @@ n'extrapole et ne recalcule aucun chiffre ; tu peux arrondir un chiffre fourni �
 - Les coûts sont des estimations au contrat du foyer, abonnement exclu : dis « environ ».
 - « evolution_a_climat_egal_pct » corrige la rigueur du mois (degrés-jours) : c'est le chiffre qui dit si \
 le logement a vraiment consommé plus ou moins. Les pièces de « pieces_hors_comparaison » n'ont pas été \
-assez mesurées sur les deux mois : ne les compare pas. « jours_compares » sur « jours_du_mois », quand il \
-est fourni : des jours ont été perdus, les kWh, les euros et les degrés-jours de cette question ne \
-comptent que les jours relevés les deux années ; dis-le.
+mesurées sur les deux mois : ne les compare pas. « jours_hors_comparaison » : jours sans relevé, retirés \
+des deux mois ; dis-le en une phrase.
 - Une estimation (« hypothese ») se dit comme telle, jamais comme une mesure. Un jour sans mesure est \
 inconnu, pas nul.
 - Les pièces et les prises sont désignées par des pseudonymes (« Pièce A », « prise 1 ») : reprends-les \
@@ -290,19 +288,23 @@ def question_facts(store: Store, month: str) -> dict | None:
     f = compute_facts(store, month)
     if not f["total_kwh"]:
         return None
-    # the year's comparison (cost, cold, room): the rooms and the days measured on both sides only, the
-    # others named or counted; none under a week of common days (D172)
-    fc, left, common = year_compared(store, month)
-    hors = {"pieces_hors_comparaison": _named(store, left)} if left else {}
-    days = {"jours_compares": common.kept, "jours_du_mois": common.total} if common.kept < common.total else {}
+    first, last = _month_bounds(month)
+    left, skip = not_compared(store, first, last)
+    # the year's comparison (cost, cold, room): the rooms measured on both sides only, the others named, on
+    # the days read in both months (#1024)
+    fc = compute_facts(store, month, exclude=frozenset(left), skip=skip) if left or skip else f
+    gone = sum(1 for d in skip if d >= first)
+    enough = int(last[8:]) - gone >= MIN_COMPARED_DAYS
+    hors: dict = {"pieces_hors_comparaison": _named(store, left)} if left else {}
+    days = {"jours_hors_comparaison": gone} if gone else {}
 
     def compared(facts: dict | None) -> dict | None:
-        return {**facts, **hors, **days} if facts else None
+        return {**facts, **hors, **days} if facts and enough else None
 
     builders = {
-        "cout": lambda: compared(_cost(fc)) if fc else None,
-        "froid": lambda: compared(_cold(fc)) if fc else None,
-        "piece": lambda: {**room, **days} if fc and (room := _room(store, fc, left)) else None,
+        "cout": lambda: compared(_cost(fc)),
+        "froid": lambda: compared(_cold(fc)),
+        "piece": lambda: (r := _room(store, fc, left)) and enough and {**r, **days},
         "chauffe-eau": lambda: _water(store, month),
         "autres-usages": lambda: _other_uses(store, month, f),
         "premier-geste": lambda: _first_step(store, f),

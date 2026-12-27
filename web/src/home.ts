@@ -4,11 +4,10 @@
 // period, the rooms that counted and the monthly series of the chart (with the outdoor
 // temperature). The view (views/home.ts) only lays them out.
 import { type DayRecord, addDays, bucketKeys, minusYears, pctChange } from './aggregate';
-import { type Verdict, type Weather, verdict } from './analysis';
+import { type LostDays, type Verdict, type Weather, verdict } from './analysis';
 import { MONTHS_LONG, MONTHS_SHORT, PERIOD, andList, dayShort, seasonLabel, signedPct, withUnit } from './glossary';
 import { daysBetween } from './periods';
-import { WOOD_ROOM, woodIn } from './wood';
-import type { StoppedSince } from './measured-days';
+import { woodIn } from './wood';
 import { withWood } from './isolation';
 import type { HomePeriod } from './period-default';
 // #736: the choices and the default of the period live in period-default.ts (one place)
@@ -159,13 +158,12 @@ export function heatVerdict(
   weather: Weather | null,
   cost: number | null,
   daily: Map<string, [number, number]> | null,
-  stopped: StoppedSince = new Map(),
+  lost?: LostDays,
 ): HeatVerdict {
   const first = records.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
   const wood = daily ? woodIn(daily, from, to) : null;
   const counted = withWood(records, daily); // #460: the one rule of the wood as day records
-  // D172: the wood is known every day (an empty date), unlike a device that can be out of reach
-  const v = verdict(counted, from, to, weather, first, new Map([...stopped, [WOOD_ROOM, '']]));
+  const v = verdict(counted, from, to, weather, first, lost);
   const m = v ? moneyVerdict(v, cost === null ? null : cost + (wood?.eur ?? 0)) : null;
   return { v, m, wood, records: counted };
 }
@@ -260,6 +258,9 @@ export function referenceRests(sumOf: (from: string, to: string) => number | nul
 /** The pace of this period against the expected one, kept between ½ and 2 (1 when unknown). */
 export const paceRatio = (ratio: number): number => Math.min(2, Math.max(0.5, Number.isFinite(ratio) && ratio > 0 ? ratio : 1));
 
+/** #1001: kWh used on the days without a reading, at the pace of the days read: no total holds them, a projection must. */
+export const missedKwh = (v: Pick<Verdict, 'actual' | 'expected' | 'missing'> | null): number => (v?.missing ?? 0) * (v ? paceRatio(v.actual / v.expected) : 1);
+
 /**
  * kWh still to come from the day after `to` to `end`, as in the previous years (up to four,
  * each entirely measured), times `ratio` (this period vs expected, kept between ½ and 2).
@@ -285,18 +286,19 @@ export interface Counted {
 /**
  * Lines of « Ce qui a compté », largest first: their value over [from, to] (euros or kWh),
  * their share and their change vs the same days a year earlier (null when the line, first read
- * on `firstOf(id)`, does not cover them all).
+ * on `firstOf(id)`, does not cover them all). `comparedOf`: the values the change is taken on, when
+ * days are missing on one side (#1001).
  */
-export function countedRows(ids: string[], valueOf: (id: string, from: string, to: string) => number, from: string, to: string, firstOf?: (id: string) => string): Counted[] {
+export function countedRows(ids: string[], valueOf: (id: string, from: string, to: string) => number, from: string, to: string, firstOf?: (id: string) => string, comparedOf = valueOf): Counted[] {
   // a year earlier the line was not read yet on `from` (collection started since, radiator added
   // since): no change, rather than the whole period against a part of it (the verdict wants a
   // reference covered too, #240)
   const covered = (id: string) => !firstOf || firstOf(id) <= minusYears(from);
-  const rows = ids.map((id) => ({ id, value: valueOf(id, from, to), before: valueOf(id, minusYears(from), minusYears(to)) })).filter((r) => r.value > 0);
+  const rows = ids.map((id) => ({ id, value: valueOf(id, from, to), now: comparedOf(id, from, to), before: comparedOf(id, minusYears(from), minusYears(to)) })).filter((r) => r.value > 0);
   const sum = rows.reduce((s, r) => s + r.value, 0);
   return rows
     .sort((a, b) => b.value - a.value)
-    .map((r) => ({ id: r.id, value: r.value, share: sum ? (r.value / sum) * 100 : 0, change: covered(r.id) ? pctChange(r.value, r.before) : null }));
+    .map((r) => ({ id: r.id, value: r.value, share: sum ? (r.value / sum) * 100 : 0, change: covered(r.id) ? pctChange(r.now, r.before) : null }));
 }
 
 /** « −19 % vs 2025 à date » (text, for a list row). */

@@ -122,29 +122,26 @@ def test_each_question_gets_the_facts_the_code_computes(tmp_path):
     assert list(got) == [qid for qid, _label in QUESTIONS]  # the six, in the app's order
     assert [q["question"] for q in facts["questions"]] == [label for _qid, label in QUESTIONS]
 
-    # the Bureau, added since, is measured on one side only: out of the year's comparison, named (the
-    # review's rule, `unmeasured_reasons`), for the cost and the cold as for the room
+    # the Bureau, added since, is measured on one side only, and the Garage lost 10 days of 30 (#1024): out
+    # of the year's comparison, named (`review.not_compared`), for the cost and the cold as for the room
     cost = got["cout"]
-    # D172: on the 20 days the water heater was read, on both sides; its 10 lost days read as a saving
-    assert (cost["jours_compares"], cost["jours_du_mois"]) == (20, 30)
-    assert cost["total_kwh"] == (12 + 4 + 15 + 3.5) * 20
-    assert cost["total_kwh_annee_precedente"] == (10 + 5 + 15 + 4) * 20
-    assert cost["pieces_hors_comparaison"] == ["Pièce C"]
+    assert cost["total_kwh"] == round(12 * 30 + 4 * 30 + 15 * 30, 1)
+    assert cost["total_kwh_annee_precedente"] == (10 + 5 + 15) * 30
+    assert cost["pieces_hors_comparaison"] == ["Pièce C", "Pièce D"] and "jours_hors_comparaison" not in cost
     assert cost["ecart_eur"] == cost["cout_energie_estime_eur"] - cost["cout_energie_estime_eur_annee_precedente"]
 
     cold = got["froid"]
-    assert cold["dju"] == 12 * 20 and cold["dju_annee_precedente"] == 13 * 20
-    assert cold["chauffage_kwh"] == (12 + 4 + 15) * 20 and cold["pieces_hors_comparaison"] == ["Pièce C"]
+    assert cold["dju"] == 12 * 30 and cold["dju_annee_precedente"] == 13 * 30
+    assert cold["chauffage_kwh"] == (12 + 4 + 15) * 30 and cold["pieces_hors_comparaison"] == ["Pièce C", "Pièce D"]
     assert cold["evolution_a_climat_egal_pct"] == round(((12 + 4 + 15) / 12) / ((10 + 5 + 15) / 13) * 100 - 100)
     assert cold["evolution_a_climat_egal_pct"] == cost["evolution_a_climat_egal_pct"]
 
-    # the Salon moved the most (+40 kWh, against −20 for the Chambre); the Bureau, added since, is never
+    # the Salon moved the most (+60 kWh, against −30 for the Chambre); the Bureau, added since, is never
     # compared and is named; the Cuisine (switched off on purpose) stays in, unchanged
     room = got["piece"]
-    assert room["piece"] == "Pièce A" and room["evolution_kwh"] == 40.0 and room["evolution_pct"] == 20
-    assert room["kwh"] == 240.0 and room["kwh_annee_precedente"] == 200.0 and room["consigne_moyenne_c"] == 20.5
+    assert room["piece"] == "Pièce A" and room["evolution_kwh"] == 60.0 and room["evolution_pct"] == 20
+    assert room["kwh"] == 360.0 and room["kwh_annee_precedente"] == 300.0 and room["consigne_moyenne_c"] == 20.5
     assert room["pieces_hors_comparaison"] == ["Pièce C"] and room["pieces_comparees"] == 3
-    assert (room["jours_compares"], room["jours_du_mois"]) == (20, 30)
 
     # per MEASURED day: 3,5 kWh on 20 days against 4 on 30 (A22: the 10 lost days are not 0)
     water = got["chauffe-eau"]

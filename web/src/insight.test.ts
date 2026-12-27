@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstSentence, iaBudgetLine, iaBudgetState, loadVotes, pseudonymLegend, saveVote, usageLine, usefulRate } from './insight';
+import { insightTitle, firstSentence, iaBudgetLine, iaBudgetState, loadVotes, pseudonymLegend, saveVote, usageLine, usefulRate } from './insight';
 
 describe('firstSentence (#314: the row of the monthly analysis in Outils)', () => {
   it('skips the title and the markdown marks', () => {
@@ -92,5 +92,11 @@ describe('#729 budget of the calls to Claude (meta.ia_budget)', () => {
     expect(iaBudgetState([1, 2], now)).toBeNull();
     const s = iaBudgetState({ months: { '2026-12': { cost_usd: -3 } }, limits: { month_usd: 'deux' } }, now)!;
     expect(iaBudgetLine(s)).toBe('dépense estimée du mois 0,00 $ · 0 appel aujourd’hui · disjoncteur armé');
+  });
+
+  it('#1013: le titre dit le mois commenté', () => {
+    expect(insightTitle('2026-11')).toBe('Analyse de novembre 2026');
+    expect(insightTitle('2026-08')).toBe('Analyse d’août 2026');
+    for (const p of ['exemple', '2026-13', '']) expect(insightTitle(p)).toBe('Analyse du mois');
   });
 });

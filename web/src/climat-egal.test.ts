@@ -5,9 +5,9 @@ import { type DayRecord, MIN_DJU_SPAN, addDays, onWeather, perDjuChange, ratioCh
 import vector from './__fixtures__/climat-egal.json';
 import { unmeasuredReasons } from './room-offline';
 import { describe, expect, it } from 'vitest';
-import { commonDays } from './measured-days';
 import { markerWindow } from './works';
-import { type Weather, atColdOf, climateChange, climateMonthly, verdict } from './analysis';
+import { type Weather, atColdOf, climateMonthly, verdict } from './analysis';
+import { lostRoomDays } from './room-offline';
 
 const fsName = 'node:fs';
 const { readFileSync, readdirSync } = (await import(/* @vite-ignore */ fsName)) as {
@@ -24,30 +24,6 @@ function sources(): [string, string][] {
       if (f.endsWith('.ts') && !f.endsWith('.test.ts')) out.push([dir + f, readFileSync(new URL(dir + f, src), 'utf8')]);
   return out;
 }
-
-describe('commonDays, la règle du collecteur (D172)', () => {
-  it('le 29 février de l’année d’avant n’est le jour d’aucun jour : il sort, avec son froid', () => {
-    const records: DayRecord[] = [];
-    for (const y of [2024, 2025]) for (let d = `${y}-02-01`; d <= `${y}-03-31`; d = addDays(d, 1)) records.push({ day: d, room: 'a', cat: 'heating', kwh: 10 });
-    const weather: Weather = new Map(records.map((r) => [r.day, r.day === '2024-02-29' ? [-20, -10, -15] : [0, 10, 5]]));
-    expect(commonDays(records, '2025-02-01', '2025-03-31').skip).toEqual(new Set(['2024-02-29']));
-    expect(climateChange(records, weather, '2025-02-01', '2025-03-31')!.change).toBeCloseTo(0, 9);
-  });
-  it('deux hivers choisis à deux ans d’écart', () => {
-    const records = ['2023-01-01', '2023-01-02', '2025-01-02', '2025-01-03'].map((day): DayRecord => ({ day, room: 'a', cat: 'heating', kwh: 1 }));
-    const got = commonDays(records, '2025-01-01', '2025-01-03', undefined, 2);
-    expect([got.kept, got.total, got.records.map((r) => r.day)]).toEqual([1, 3, ['2023-01-02', '2025-01-02']]);
-  });
-  it.each(vector.common_days)('$name', (c) => {
-    const records = Object.entries(c.read as unknown as Record<string, string[]>).flatMap(([room, days]) => days.map((day): DayRecord => ({ day, room, cat: 'heating', kwh: 1 })));
-    const got = commonDays(records, c.from, c.to, new Map(Object.entries(c.stopped as unknown as Record<string, string>)));
-    const days = [...new Set(Object.values(c.read as unknown as Record<string, string[]>).flat())].filter((d) => !got.skip.has(d)).sort();
-    expect(days.filter((d) => d >= c.from && d <= c.to)).toEqual(c.now);
-    expect(days.filter((d) => d < c.from)).toEqual(c.before);
-    expect([got.kept, got.total]).toEqual([c.now.length, c.total]);
-    expect(Object.keys(c.read).filter((r) => !got.out.has(r))).toEqual(c.rooms);
-  });
-});
 
 describe('onWeather, la règle du collecteur (#841)', () => {
   it.each(vector.heat_on_weather)('$name', (c) => {
@@ -88,6 +64,17 @@ describe('onWeather, la règle du collecteur (#841)', () => {
     expect(got).toBeCloseTo(310, 9);
   });
 
+  // #1000: 10 kWh and 13 degree days every day, 15 days lost: nothing changed
+  it('mois par mois : des jours perdus ne sont pas une économie, trop peu de jours ne disent rien', () => {
+    const lost = (n: number) => records.filter((r) => !(r.day >= '2025-01-10' && r.day < addDays('2025-01-10', n)));
+    const of = (rs: DayRecord[], stopped: { room: string; from: string }[] = []) => climateMonthly(rs, weather(), '2025-02-10', lostRoomDays(rs, '2025-02-10', stopped)).get(2025)![0];
+    const full = of(records)!;
+    expect(of(lost(15))).toBeCloseTo(full, 9);
+    expect(of(records.filter((r) => r.day < '2025-01-01' || r.day <= '2025-01-04'))).toBeNull();
+    // switched off on purpose on 17 January: its silence is a real 0, the cold of these days counts
+    const off = records.filter((r) => r.day < '2025-01-17' || r.day >= '2025-02-01');
+    expect(of(off, [{ room: records[0].room, from: '2025-01-17' }])!).toBeLessThan(full * 0.6);
+  });
   it('mois par mois : des jours sans température ne gonflent pas le mois corrigé', () => {
     const full = climateMonthly(records, weather(), '2025-01-31');
     const holes = climateMonthly(records, weather(nine('2024')), '2025-01-31');
@@ -105,22 +92,6 @@ describe('onWeather, la règle du collecteur (#841)', () => {
     expect(climateMonthly(rec, w, '2025-12-03').get(2025)![11]).toBeCloseTo(30, 9);
     for (let d = '2025-12-04'; d <= '2025-12-06'; d = addDays(d, 1)) w.set(d, [0, 10, 5]);
     expect(climateMonthly(rec, w, '2025-12-03').get(2025)![11]).toBeCloseTo(30, 9);
-  });
-
-  // D172: 10 kWh and 13 degree days every day, 15 days lost: nothing changed
-  it('mois par mois : des jours perdus ne sont pas une économie, trop peu de jours ne disent rien', () => {
-    const lost = (n: number) => records.filter((r) => !(r.day >= '2025-01-10' && r.day < addDays('2025-01-10', n)));
-    const full = climateMonthly(records, weather(), '2025-02-10').get(2025)![0]!;
-    expect(climateMonthly(lost(15), weather(), '2025-02-10').get(2025)![0]).toBeCloseTo(full, 9);
-    const four = records.filter((r) => r.day < '2025-01-01' || r.day <= '2025-01-04');
-    expect(climateMonthly(four, weather(), '2025-02-10').get(2025)![0]).toBeNull();
-  });
-
-  it('mois par mois : un radiateur arrêté volontairement est un vrai 0, pas un jour perdu', () => {
-    const room = records[0].room;
-    const cut = records.filter((r) => r.day <= '2025-01-10');
-    const full = climateMonthly(records, weather(), '2025-01-31').get(2025)![0]!;
-    expect(climateMonthly(cut, weather(), '2025-01-31', new Map([[room, '2025-01-11']])).get(2025)![0]).toBeCloseTo((full * 10) / 31, 6);
   });
 
   it('chaque écran qui divise par des degrés-jours passe par onWeather ou compare jour à jour', () => {
@@ -144,7 +115,7 @@ describe('à climat égal et écart en % : une seule règle (#638, #677)', () =>
   // division by a degree-day total is listed here, each one keeping the days with a temperature
   // only (aggregate.ts, dju.ts yearCold, works.ts `side` skips the others). A guard of names: a
   // total called otherwise escapes it.
-  const byDju = /[^\s()]+\)* \/ (?:\w+[.!]+)*(?:dju|\w*Dju|deg|\w*Deg|dj|da|db|cold)\b(?!\.length)/g;
+  const byDju = /[^\s()]+\)* \/ (?:\w+[.!]+)*(?:dju|\w*Dju|deg|\w*Deg|dj|da|db)\b(?!\.length)/g;
   it.skipIf(sources().some(([, text]) => text.includes('stryMutAct_')))('aucune division par des degrés-jours écrite à la main ailleurs', () => {
     const found = sources().flatMap(([f, text]) =>
       text
@@ -157,7 +128,7 @@ describe('à climat égal et écart en % : une seule règle (#638, #677)', () =>
       'aggregate.ts: now / nowDju',
       'aggregate.ts: weather)) / dju', // kwhPerDju
       'analysis.ts: nm) / dj', // climateMonthly: hw, the days with a temperature
-      'dju.ts: heat / cold', // yearCold: the days with a temperature and a reading
+      'dju.ts: heat / deg',
       'lower.ts: kwh / deg', // lowerDays keeps the days with a temperature only
       'lower.ts: nKwh / nDeg',
       'works.ts: 1000) / deg',

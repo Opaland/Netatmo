@@ -40,7 +40,7 @@ import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCo
 import { ABSENCE_MODES, type RoomState, type StateCell, bits, modeLabel } from '../windows';
 import { lazyCard } from '../lazy';
 import { lastReadingAfterStop, offlineText } from '../room-offline';
-import { offlineEstimate, offlineLine, offlineRun, stoppedSince } from './offline-rooms';
+import { offlineEstimate, offlineInfo, offlineLine, offlineRun } from './offline-rooms';
 import { MATCH_DAYS, type ModuleMatch, declinedPairs, linkRoom, pairKey, trackingModules } from '../module-match';
 import { roomPerM2Text } from '../isolation';
 import { stoveRooms, woodDays, woodSettings } from './wood-state';
@@ -420,13 +420,13 @@ function goalCard(id: string, mine: DayRecord[], last: string): string {
   const counted = countedNote('chauffage de la pièce par degré-jour, saison de chauffe en cours face aux mêmes jours de l’hiver dernier');
   if (goal === null) return `<section class="card" id="piece-goal">${head}${choices}${counted}</section>`;
   const w = ds!.weather;
-  const p = w ? goalProgress(mine, id, w, last, goal, stoppedSince()) : null;
+  const p = w ? goalProgress(mine, id, w, last, goal, offlineInfo().lost) : null;
   if (!p) {
     const why = w ? 'Pas encore assez de froid cette saison, pas de chauffage relevé l’hiver dernier, ou trop peu de jours relevés les deux hivers : la progression viendra avec les jours froids.' : 'Disponible dès que la collecte a récupéré la météo.';
     return `<section class="card" id="piece-goal">${head}${choices}<p class="hint muted">${esc(why)}</p>${counted}</section>`;
   }
   const done = Math.min(1, p.share);
-  const since = stoppedSince().get(id);
+  const since = offlineInfo().runs.find((r) => r.room === id && r.stopped && r.ongoing)?.stopped?.from;
   return `<section class="card" id="piece-goal">${head}${choices}
     <p id="goal-progress"><strong>${esc(goalSentence(p, since && since <= last ? dayShort(since, true) : ''))}</strong></p>
     ${gauge({ label: `${Math.round(done * 100)} % de l’objectif de ${signedPct(-goal)}`, value: done, max: 1, scale: ['0', signedPct(-goal)] })}

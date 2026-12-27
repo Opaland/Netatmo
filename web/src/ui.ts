@@ -196,7 +196,7 @@ export function priceAt(day: string) {
   const c = periodAt(contracts(), day);
   return c ? trveAt(ds!.offers.get(c.offer) ?? [], c.kva, day) : null;
 }
-const useTrve = () => priceMode() === 'trve' && ds!.offers.size > 0;
+export const useTrve = () => priceMode() === 'trve' && ds!.offers.size > 0;
 /** Manual prices; a tenant's average price applies to every kWh (S-12.6). */
 const manualPrices = () => (tenant().on ? { ...state.prices, t1: null, t2: null } : state.prices);
 export const costAvailable = () => useTrve() || hasPrices(manualPrices());

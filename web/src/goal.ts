@@ -4,8 +4,8 @@
 // earlier: a colder winter asks for more kWh and gives more degree days, so the ratio stays fair.
 // Pure functions, no DOM (goal.test.ts); the card is in views/piece.ts.
 import { type DayRecord, addDays, minusYears, perDjuChange, seasonOf } from './aggregate';
-import { type Weather, dju } from './analysis';
-import { type StoppedSince, commonDays, tooFewDays } from './measured-days';
+import { type LostDays, type Weather, dju } from './analysis';
+import { MIN_COMPARED_DAYS, readOnBoth } from './room-offline';
 import { ADEME_PER_DEGREE } from './checks';
 import { signedPct } from './glossary';
 import { ROOM_ID as ID } from './room-id';
@@ -49,7 +49,7 @@ export interface GoalProgress {
   ref: { kwh: number; dju: number };
   /** Change of the kWh per degree day, %. */
   change: number;
-  /** Bedrooms of a group read too few days, left out of both sides (D172). */
+  /** Bedrooms of a group read too few days, left out of both sides. */
   out: number;
   /** Part of the goal already done (0 when nothing yet; above 1 when beyond). */
   share: number;
@@ -59,15 +59,15 @@ export interface GoalProgress {
  * The way to a goal of `room`: its kWh per degree day of the current heating season to `last`,
  * against the same days a year earlier, on the days with an outdoor temperature both years. Null
  * without enough cold on either side (MIN_DJU_SPAN), without heating a year earlier or with too few days
- * read on both sides. `stopped`: the rooms switched off on purpose, whose silence is a real 0 (D172).
+ * read on both sides. `lost`: the days without a reading of each raw room (offlineInfo().lost).
  */
-export function goalProgress(records: DayRecord[], room: string, weather: Weather, last: string, goal: number, stopped?: StoppedSince): GoalProgress | null {
+export function goalProgress(records: DayRecord[], room: string, weather: Weather, last: string, goal: number, lost: LostDays = new Map()): GoalProgress | null {
   const from = `${seasonOf(last).slice(0, 4)}-09-01`;
   const refFrom = minusYears(from);
   const refTo = minusYears(last);
-  // D172: a day lost on either side is out of both, its cold with its kWh: it read « Objectif atteint »
-  const common = commonDays(records.filter((r) => r.room === room), from, last, stopped);
-  if (tooFewDays(common.kept, common.total)) return null;
+  // a day lost on either side is out of both, its cold with its kWh: it read « Objectif atteint »
+  const common = readOnBoth(records.filter((r) => r.room === room), lost, from, last);
+  if (common.cut.size && common.days < MIN_COMPARED_DAYS) return null;
   const kept = new Set<string>();
   const now = { kwh: 0, dju: 0 };
   const ref = { kwh: 0, dju: 0 };
@@ -77,7 +77,7 @@ export function goalProgress(records: DayRecord[], room: string, weather: Weathe
     if (d.endsWith('-02-29')) continue;
     const a = weather.get(d);
     const b = weather.get(minusYears(d));
-    if (!a || !b || common.skip.has(d)) continue;
+    if (!a || !b || common.cut.has(d)) continue;
     kept.add(d);
     kept.add(minusYears(d));
     now.dju += dju(a);
@@ -90,7 +90,7 @@ export function goalProgress(records: DayRecord[], room: string, weather: Weathe
   }
   const change = perDjuChange(now.kwh, now.dju, ref.kwh, ref.dju);
   if (change === null) return null;
-  return { goal, from, to: last, refFrom, refTo, days: kept.size / 2, now, ref, change, out: common.out.size, share: Math.max(0, -change / goal) };
+  return { goal, from, to: last, refFrom, refTo, days: kept.size / 2, now, ref, change, out: common.silent.size, share: Math.max(0, -change / goal) };
 }
 
 const pct0 = (v: number) => `${Math.round(v * 100)} %`;

@@ -31,7 +31,7 @@ function setup(stopped: Partial<StoppedRoom>[], purchases: unknown[], roomMap?: 
   h.ds = { source: 'demo', key: null, meta: { rooms: ROOMS, wood: { purchases, burnt }, last_day: '2026-11-08' }, weather: null, roomMap };
 }
 
-describe('winter against winter (D172)', () => {
+describe('winter against winter (#1005, #1027)', () => {
   it('the wood of the days lost for the radiators is left out with them', () => {
     setup([], [PURCHASE]);
     const span = ['2025-09-01', '2026-08-31'] as const;

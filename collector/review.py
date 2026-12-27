@@ -25,20 +25,18 @@ review a night (`MAX_CALLS_IA`). Logs carry counts only, never a fact nor the te
 from __future__ import annotations
 
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from . import claude
 from .insights import (
     MONTHS,
     _energy_cost,
     _minus_year,
-    _month_bounds,
     _plugs,
     alias_names,
     pseudonyms,
     restore_names,
 )
-from .measured_days import common_days, stopped_since, too_few_days
 from .storage import Store
 from .weather import degree_days, heat_on_weather
 
@@ -99,15 +97,52 @@ def unmeasured_reasons(
     return out
 
 
-def left_out_rooms(store: Store, month: str) -> set[str]:
-    """The rooms measured on one side only of the year's comparison of `month` (the app's rule,
-    `unmeasured_reasons`; a radiator switched off on purpose stays, #346): never compared. One rule for
-    the analysis of the month (#839) and the questions (#727)."""
+LOST_SHARE = 0.1  # web/src/room-offline.ts LOST_SHARE: a room silent for more of a period is not compared
+MIN_COMPARED_DAYS = 7  # web/src/room-offline.ts MIN_COMPARED_DAYS: fewer days in common, no comparison
+
+
+def _stopped(store: Store) -> dict[str, str]:
+    """The rooms switched off on purpose (#346) -> the day declared."""
+    rows = store.meta.get("stopped_rooms") or []
+    return {str(s.get("room")): str(s.get("from") or "") for s in rows if isinstance(s, dict)}
+
+
+def not_compared(store: Store, first: str, last: str) -> tuple[set[str], frozenset[str]]:
+    """What leaves the comparison of [first, last] with the same days a year before (#1024, the app's rule:
+    a day without a reading is unknown, never 0). The rooms: those measured on one side only
+    (`unmeasured_reasons`; a radiator switched off on purpose stays, #346) and those silent on their own for
+    more than LOST_SHARE of either side. The days: those another room misses, taken out of BOTH years."""
     rooms = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") != "ignore"}
-    first, last = _month_bounds(month)
-    daily = {rid: list(days) for rid, days in store.daily().items() if rid in rooms}
-    keep = {str(s.get("room")) for s in store.meta.get("stopped_rooms") or [] if isinstance(s, dict)}
-    return set(unmeasured_reasons(daily, first, last, _minus_year(first), _minus_year(last), keep))
+    daily = {rid: set(days) for rid, days in store.daily().items() if rid in rooms and days}
+    stops = _stopped(store)
+    pfirst, plast = _minus_year(first), _minus_year(last)
+    left = set(unmeasured_reasons({r: list(ds) for r, ds in daily.items()}, first, last, pfirst, plast, set(stops)))
+    now = days_between(first, last)
+    sides = (now, days_between(pfirst, plast))
+    seen = {r: ds for r, ds in daily.items() if r not in left and any(d in ds for side in sides for d in side)}
+    if not seen:  # no room to compare: no day is « missing » (the first year of an archive)
+        return left, frozenset()
+    gone: set[str] = set()
+    lost: dict[str, set[str]] = {}
+    for side in sides:
+        nobody = {d for d in side if not any(d in ds for ds in seen.values())}
+        gone |= nobody
+        for r, ds in seen.items():
+            mine = {d for d in side if d not in ds and d not in nobody and not ("" < stops.get(r, "") <= d)}
+            if len(mine) > LOST_SHARE * len(side):
+                left.add(r)
+            lost.setdefault(r, set()).update(mine)
+    for r, days in lost.items():
+        if r not in left:
+            gone |= days
+    # February 29th has no pair: lost, it goes alone, and it never takes the 28th
+    pairs = [(d, p) if (p := _minus_year(d))[5:] == d[5:] else (d,) for d in now]
+    return left, frozenset({x for pair in pairs if gone & set(pair) for x in pair} | (gone & set(sides[1])))
+
+
+def days_between(first: str, last: str) -> list[str]:
+    a, b = date.fromisoformat(first), date.fromisoformat(last)
+    return [(a + timedelta(days=i)).isoformat() for i in range((b - a).days + 1)]
 
 
 # The three headings the review asks, in order: the prompt and the demo's example text (demo.review_notes)
@@ -127,11 +162,8 @@ Règles impératives :
 chiffre ; tu peux arrondir un chiffre fourni à l'entier.
 - « evolution_a_climat_egal_pct » corrige la rigueur de l'hiver (degrés-jours) : c'est le chiffre qui \
 dit si le logement a vraiment consommé plus ou moins. Les pièces de « pieces_hors_comparaison » \
-n'ont pas été assez mesurées sur les deux périodes : ne les compare pas. « jours_compares » sur \
-« jours_de_la_periode », quand il est fourni : des jours ont été perdus, les chiffres et les degrés-jours \
-de « comparaison » ne portent que sur les jours relevés les deux années ; dis-le, et ne les compare pas aux \
-totaux de la période. Si « jours_compares » y est sans aucun kWh, dis que trop de jours manquent pour \
-comparer ; sans « jours_compares » ni kWh, ne compare pas les deux périodes.
+n'ont pas été mesurées sur les deux périodes : ne les compare pas. « jours_hors_comparaison » : jours \
+sans relevé, retirés des deux périodes ; dis-le en une phrase.
 - Les pistes sont celles de « pistes » (trois au plus), dans l'ordre de leur rang ; reprends \
 pour chacune ses kWh, et ses euros quand ils sont donnés, et dis que c'est une estimation par la règle indiquée dans \
 « hypothese », pas une mesure. N'en propose pas d'autre.
@@ -268,49 +300,39 @@ def review_facts(store: Store, key: str) -> dict | None:
         facts["chauffe_eau_kwh"] = r1(sum(now[r] for r in water))
 
     # « à climat égal »: the rooms measured on both sides only, by the app's rules
-    keep = {str(s.get("room")) for s in meta.get("stopped_rooms") or [] if isinstance(s, dict)}
-    left_out = unmeasured_reasons({rid: list(days) for rid, days in daily.items()}, first, last, pfirst, plast, keep)
+    left_out, skip = not_compared(store, first, last)
+    keep = set(_stopped(store))
     both = [rid for rid in rooms if rid not in left_out]
-    cmp_now = sum(now[r] for r in both)
+    gone = sum(1 for d in skip if d >= first)
+    # #1024: the days without a reading leave both sides, their degree days too
+    daily = {rid: {d: wh for d, wh in days.items() if d not in skip} for rid, days in daily.items()}
+    cmp_now = sum(kwh(r, first, last) for r in both)
     cmp_prev = sum(kwh(r, pfirst, plast) for r in both)
-    if cmp_prev > 0:
-        # D172: the days read on both sides, for the kWh as for the cold (the app's climateChange)
-        stopped = stopped_since(meta)
-        heated = {r: daily[r] for r in both if rooms[r]["category"] == "heating" and r in daily}
-        common = common_days(heated, first, last, stopped)
-        few = too_few_days(common.kept, common.total)
-        every = common_days({r: daily[r] for r in both if r in daily}, first, last, stopped)
-        cmp: dict = {}
-        # a day or a room lost on one side: the raw totals do not compare, they are not given
-        if every.kept == every.total and not every.out:
-            cmp["total_kwh"], cmp["total_kwh_periode_precedente"] = r1(cmp_now), r1(cmp_prev)
-            cmp["evolution_pct"] = round(pct_change(cmp_now, cmp_prev))
-        if common.kept < common.total:
-            cmp["jours_compares"], cmp["jours_de_la_periode"] = common.kept, common.total
+    if cmp_prev > 0 and len(days_between(first, last)) - gone >= MIN_COMPARED_DAYS:
+        cmp: dict = {"total_kwh": r1(cmp_now), "total_kwh_periode_precedente": r1(cmp_prev)}
+        cmp["evolution_pct"] = round(pct_change(cmp_now, cmp_prev))
+        h_now = sum(kwh(r, first, last) for r in both if rooms[r]["category"] == "heating")
+        h_prev = sum(kwh(r, pfirst, plast) for r in both if rooms[r]["category"] == "heating")
+        cmp["chauffage_kwh"], cmp["chauffage_kwh_periode_precedente"] = r1(h_now), r1(h_prev)
+        weather = {d: w for d, w in store.doc("weather").get("outdoor", {}).items() if d not in skip}
 
-        def over(days: set[str]) -> float:
-            return sum(wh for r in common.rooms for d, wh in heated[r].items() if d in days) / 1000
+        def dju(a: str, b: str) -> float:
+            return sum(degree_days(w[0], w[1]) for d, w in weather.items() if a <= d <= b and w)
 
-        h_prev = over(common.before)
-        if not few and h_prev:
-            cmp["chauffage_kwh"], cmp["chauffage_kwh_periode_precedente"] = r1(over(common.now)), r1(h_prev)
-        weather = store.doc("weather").get("outdoor", {})
-
-        def dju(days: set[str]) -> float:
-            return sum(degree_days(w[0], w[1]) for d, w in weather.items() if d in days and w)
-
-        d_now, d_prev = dju(common.now), dju(common.before)
-        w_now = heat_on_weather(heated, common.rooms, {d: weather.get(d) for d in common.now}, first, last)
-        w_prev = heat_on_weather(heated, common.rooms, {d: weather.get(d) for d in common.before}, pfirst, plast)
-        change = None if few else per_dju_change(w_now, d_now, w_prev, d_prev)
+        d_now, d_prev = dju(first, last), dju(pfirst, plast)
+        heating = [r for r in both if rooms[r]["category"] == "heating"]
+        w_now = heat_on_weather(daily, heating, weather, first, last)
+        w_prev = heat_on_weather(daily, heating, weather, pfirst, plast)
+        change = per_dju_change(w_now, d_now, w_prev, d_prev)
         if change is not None:
             cmp["dju"], cmp["dju_periode_precedente"] = round(d_now), round(d_prev)
             cmp["chauffage_kwh_par_dju"] = round(w_now / d_now, 2)
             cmp["chauffage_kwh_par_dju_periode_precedente"] = round(w_prev / d_prev, 2)
             cmp["evolution_a_climat_egal_pct"] = round(change)
-        out = set(left_out) | every.out | common.out  # read on half of the days or fewer: named too
-        if out:
-            cmp["pieces_hors_comparaison"] = sorted(room_alias[r] for r in out if r in room_alias)
+        if left_out:
+            cmp["pieces_hors_comparaison"] = sorted(room_alias[r] for r in left_out if r in room_alias)
+        if gone:
+            cmp["jours_hors_comparaison"] = gone
         facts["comparaison"] = cmp
 
     # the rooms, the most consuming first, with their mean setpoint over the period

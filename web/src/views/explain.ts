@@ -6,22 +6,18 @@ import { pctChange } from '../aggregate';
 import { activeRooms, ds } from '../app';
 import { alert, howDetails, list, countedText } from '../components';
 import { type Explanation, STEP_LABEL, type Step, explainMonth, explainWood, explainSentence, explainableMonths, kwhSigned, skippedDays, stepNote } from '../explain';
-import { dayShort, monthLong, monthShort, plural, rangeLabel, signedPct } from '../glossary';
+import { dayShort, monthLong, monthShort, rangeLabel, signedPct } from '../glossary';
 import { offlineText } from '../room-offline';
 import { routeKey } from '../router';
 import { html } from '../trusted';
-import { avgPrice, costAvailable, costOf, esc, fmtKwh, lastDay, priceChange, roomColor, table, tableToggle } from '../ui';
+import { avgPrice, costAvailable, esc, fmtKwh, lastDay, offCol, priceAt, roomColor, table, tableToggle, useTrve } from '../ui';
+import { priceChange, priceSentence } from '../price-change';
 import { offlineInfo, stoppedShown } from './offline-rooms';
 import { stoveName, woodDays, woodSettings } from './wood-state';
 import { woodSpread } from '../wood';
 import { cutDays } from './quality';
-import { meterEnergy } from './bill-state';
 import { GEAR, icon } from '../icons';
 
-const priceGapOf = (now: number | null, before: number | null) => (now === null || before === null ? null : now - before);
-const eurSigned = (v: number) => kwhSigned(v).replace('kWh', '€');
-/** « de janvier 2026 », « d’octobre 2025 ». */
-const ofMonth = (day: string) => monthLong(day).replace(/^(?=[ao])/, 'd’').replace(/^(?!d’)/, 'de ');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The month asked (address), else the last one that can be explained. */
@@ -57,28 +53,26 @@ export function renderExplain(view: HTMLElement, asked?: string) {
     .map((m) => `<option value="${m}"${m === month ? ' selected' : ''}>${esc(cap(monthLong(m)))}</option>`)
     .join('')}</select></label>`;
   if (!e) {
-    view.innerHTML = html(`<div class="periodbar">${select}</div><section class="card"><p class="hint">Pas assez de jours relevés à la fois ce mois-là et un an plus tôt pour comparer.</p></section>`);
+    view.innerHTML = html(`<div class="periodbar">${select}</div><section class="card"><p class="hint">Pas de données le même mois de l’an dernier.</p></section>`);
     return;
   }
-  // the kWh at last year's prices, then what the prices alone changed: the two add up to the bill.
-  // The same meter and the same prices as the invoice check and the bill (views/bill-state.ts)
+  const price = costAvailable() ? avgPrice(d.records) : null;
+  // #999: the price of the kWh, on the days and the kWh counted (the meter's: at the mix of the rooms')
   const skip = skippedDays(e);
-  const recs = d.records.filter((r) => r.cat !== 'ignore' && r.day >= e.from && r.day <= e.to && !skip.has(r.day));
-  const spent = e.basis === 'linky' ? meterEnergy(e.from, e.to, skip) : costOf(recs, e.from, e.to);
-  const change = e.basis === 'linky' ? priceGapOf(spent, meterEnergy(e.from, e.to, skip, true)) : priceChange(recs, e.from, e.to);
-  const priceGap = change ?? 0;
-  const price = spent !== null && change !== null && e.now > 0 ? (spent - change) / e.now : costAvailable() ? avgPrice(d.records) : null;
+  const change = useTrve() ? priceChange(d.records.filter((r) => !skip.has(r.day)), e.from, e.to, d.tariffs, priceAt, offCol()) : null;
+  const priced = d.records.reduce((s, r) => s + (r.day >= e.from && r.day <= e.to && !skip.has(r.day) ? r.kwh : 0), 0);
+  const priceSaid = priceSentence(change, priced > 0 ? e.now / priced : 1);
   // #423: the wood on the same days as the electricity (the cuts left out of both)
   const w = woodSettings().purchases.length ? explainWood(woodDays(), e) : null;
   const wood = w && (w.now.kwh >= 1 || w.ref.kwh >= 1) ? w : null;
-  const counted = countedText(`${e.basis === 'linky' ? 'tout le logement (compteur Linky)' : 'radiateurs et chauffe-eau (sans compteur Linky)'}, ${rangeLabel(e.from, e.to)}, comparé aux mêmes jours ${ofMonth(e.refFrom)}${cutScope(e, !!wood)}`);
+  const counted = countedText(`${e.basis === 'linky' ? 'tout le logement (compteur Linky)' : 'radiateurs et chauffe-eau (sans compteur Linky)'}, ${rangeLabel(e.from, e.to)}, comparé aux mêmes jours de ${monthLong(e.refFrom)}${cutScope(e, !!wood)}`);
   const up = e.delta >= 0;
   const head = Math.abs(e.pct) < 3 ? 'Comme l’an dernier' : `${kwhSigned(e.delta)} vs ${monthShort(e.refFrom)}`;
   view.innerHTML = html(`<div class="periodbar">${select}<p class="scope" aria-live="polite">${esc(counted)}</p></div>
   <section class="verdict verdict-${Math.abs(e.pct) < 3 ? 'normal' : up ? 'high' : 'low'}" aria-labelledby="explain-title">
     <span class="verdict-icon" aria-hidden="true">${icon(Math.abs(e.pct) < 3 ? 'equal' : up ? 'up' : 'down', 'inline')}</span>
     <div><h2 class="verdict-title" id="explain-title">${esc(cap(monthLong(month)))} : ${esc(head)}</h2>
-    <p class="verdict-sub" id="explain-sentence">${esc(explainSentence(e, price, priceGap))}</p></div>
+    <p class="verdict-sub" id="explain-sentence">${esc(explainSentence(e, price))}</p>${priceSaid ? `<p class="verdict-sub" id="explain-price">${esc(priceSaid)}</p>` : ''}</div>
   </section>
   ${offlineBlock(e)}${stoppedBlock(e)}
   <section class="card" id="explain-steps" aria-labelledby="explain-steps-title">
@@ -86,15 +80,13 @@ export function renderExplain(view: HTMLElement, asked?: string) {
     <p class="card-sub">Chaque barre part de 0 : à droite ce qui a fait monter la consommation, à gauche ce qui l’a fait baisser. Les barres s’additionnent : ${esc(fmtKwh(e.ref))} ${esc(kwhSigned(e.delta).replace(/^([+−])/, '$1 '))} = ${esc(fmtKwh(e.now))}.</p>
     ${cascade(e)}
     ${list(e.steps.map((s) => stepRow(e, s)), 'Écart par cause')}
-    ${Math.abs(priceGap) >= 1 ? `<p id="explain-price"><strong>Prix du kWh : ${esc(eurSigned(priceGap))}</strong> sur la facture : ${esc(fmtKwh(e.now))} aux prix de ces jours, au lieu de ceux des mêmes jours un an plus tôt. Il s’ajoute aux parts ci-dessus, qui ne parlent que des kWh.</p>` : ''}
     ${tableToggle(
       table(
         ['Cause', 'kWh', ...(price ? ['≈ €'] : [])],
         [
           [esc(monthShort(e.refFrom)), Math.round(e.ref), ...(price ? [Math.round(e.ref * price)] : [])],
           ...e.steps.map((s) => [esc(s.label + (s.estimated ? ' (estimée)' : '')), esc(kwhSigned(s.kwh).replace(' kWh', '')), ...(price ? [esc(kwhSigned(s.kwh * price).replace(' kWh', ''))] : [])]),
-          ...(price && Math.abs(priceGap) >= 1 ? [['Prix du kWh', '—', esc(eurSigned(priceGap).replace(' €', ''))]] : []),
-          [esc(monthShort(e.from)), Math.round(e.now), ...(price ? [Math.round(e.now * price + priceGap)] : [])],
+          [esc(monthShort(e.from)), Math.round(e.now), ...(price ? [Math.round(e.now * price)] : [])],
         ],
       ),
     )}
@@ -116,7 +108,7 @@ export function cutScope(e: Explanation, wood = false): string {
   const what = (c: Explanation['cuts'][number]) =>
     `le ${dayShort(c.day)} (coupure ${c.kind === 'power' ? 'de courant' : 'Internet'}${c.on === 'ref' ? ` en ${c.ref.slice(0, 4)}` : ''})`;
   const lost = e.cuts.filter((c) => c.kind === 'lost').length;
-  const list = [...e.cuts.filter((c) => c.kind !== 'lost').map(what), ...(lost ? [`${plural(lost, 'jour perdu', 'jours perdus')} (aucun relevé des appareils)`] : [])];
+  const list = [...e.cuts.filter((c) => c.kind !== 'lost').map(what), ...(lost ? [lost > 1 ? `les ${lost} jours où rien n’a été relevé` : 'le jour où rien n’a été relevé'] : [])];
   const joined = list.length > 1 ? `${list.slice(0, -1).join(', ')} ni ${list[list.length - 1]}` : list[0];
   return `, sans ${joined} : ${e.cuts.length > 1 ? 'jours retirés' : 'jour retiré'} des deux mois${wood ? ', bois du poêle compris' : ''}`;
 }
@@ -266,6 +258,7 @@ function howText(e: Explanation): string {
     <li><strong>${STEP_LABEL.horsligne}</strong> : les pièces sans relevé pendant au moins 48 h. Leur part est estimée chaque jour : compteur Linky − pièces mesurées − autres usages habituels (ajustés au froid sur l’année d’avant), marquée « estimée ».</li>
     <li><strong>${STEP_LABEL.eau}</strong> : le chauffe-eau, mesuré par Intuis.</li>
     <li><strong>${STEP_LABEL.autres}</strong> : ${e.basis === 'linky' ? 'compteur Linky − chauffage − eau chaude (cuisine, éclairage, appareils, veille)' : 'non comptés sans compteur Linky'}.</li>
+    <li><strong>Prix du kWh</strong> : les kWh du mois au prix de chaque jour, puis au prix du même jour un an plus tôt, selon votre contrat d’alors. À part des barres, qui comptent des kWh ; l’abonnement n’y est pas.</li>
   </ul>
   <p class="hint muted">Les parts s’additionnent exactement à l’écart. Comparé jour pour jour : ${esc(dayShort(e.from))} – ${esc(dayShort(e.to, true))} contre ${esc(dayShort(e.refFrom))} – ${esc(dayShort(e.refTo, true))}.</p>`;
 }

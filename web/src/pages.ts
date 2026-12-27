@@ -245,12 +245,14 @@ function activeSources(): number {
 const renderOutils = (view: HTMLElement) => outils.renderOutils(view, dataStatus(), activeSources());
 
 function renderExports(view: HTMLElement) {
+  const what = currentSelection(); // #1017: the first file follows it, the others hold everything
   view.innerHTML = html`<section class="card">
     <div class="card-head"><h2>Exporter mes données</h2></div>
     <p class="hint" id="export-scope">${currentSelection() ? `L’export en CSV suit votre sélection : ${esc(currentSelection())}. Les exports longs contiennent tout.` : 'Chaque export contient toutes les pièces et tout l’historique.'}</p>
     <p class="hint muted">Préparés sur cet appareil, à partir des données déchiffrées ; rien n'est envoyé.</p>
+    ${what ? `${filterChip()}<p class="hint" id="export-scope">« Exporter en CSV (sélection) » ne contient que cela ; les autres fichiers contiennent tout.</p>` : ''}
     <div class="actions">
-      <button type="button" class="btn secondary" id="export" aria-describedby="export-scope">Exporter en CSV</button>
+      <button type="button" class="btn secondary" id="export">Exporter en CSV${what ? ' (sélection)' : ''}</button>
       <button type="button" class="btn secondary" data-export-long="csv" title="Format long documenté (docs/export-long.md), tout l'historique">Export long (CSV)</button>
       <button type="button" class="btn secondary" data-export-long="json" title="Même contenu en JSON, conforme au schéma docs/export-long.schema.json">Export long (JSON)</button>
       <button type="button" class="btn secondary" data-research title="Horaire, pièces pseudonymisées, dates décalées, licence au choix (docs/export-recherche.md)">Export recherche (anonymisé)</button>

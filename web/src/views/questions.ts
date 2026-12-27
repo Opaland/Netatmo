@@ -4,11 +4,11 @@ import { datasetDoc, ds, onLock, rawDataset } from '../app';
 import { type Dataset, loadRoom30, loadRoomState } from '../data';
 import { BEDROOMS_ID } from '../household';
 import { QUESTIONS, type QuestionId, answer, answerableMonths, defaultMonth, monthLabel } from '../questions';
-import { activeRooms, costAvailable, costOf, esc, lastDay, priceChange } from '../ui';
-import { verdictWood } from './wood-state';
+import { activeRooms, costAvailable, costOf, esc, lastDay, offCol, priceAt, useTrve } from '../ui';
 import { html } from '../trusted';
 import { loadingText } from '../components';
-import { stoppedShown, stoppedSince } from './offline-rooms';
+import { priceChange } from '../price-change';
+import { offlineInfo, stoppedShown } from './offline-rooms';
 import { type Drops, type RoomState, bedroomGrouping } from '../windows';
 
 let month: string | null = null;
@@ -32,7 +32,8 @@ export function mountQuestions(el: HTMLElement | null) {
     el.innerHTML = html('<h2>Questions types</h2><p class="hint muted">Je ne peux pas répondre : aucune consommation relevée pour l’instant.</p>');
     return;
   }
-  const names = new Map(activeRooms().map((r) => [r.id, r.name]));
+  // the bedrooms of a group too: one of them can be named alone (longLosses)
+  const names = new Map([...(rawDataset() ?? ds).meta.rooms, ...activeRooms()].map((r) => [r.id, r.name]));
   const records = ds.records.filter((r) => r.cat !== 'ignore');
   let roomState: RoomState | null = null;
   if (question === 'cold' && ds.meta.has_roomstate) roomState = states.get(ds, () => el.isConnected && mountQuestions(el)) ?? null;
@@ -48,7 +49,7 @@ export function mountQuestions(el: HTMLElement | null) {
       .finally(() => el.isConnected && (rawDataset() ?? ds) === forDs && mountQuestions(el));
   }
   const waiting = question === 'cold' && ds.meta.has_roomstate && states.status(ds) === 'loading';
-  const roomName = (id: string) => (id === BEDROOMS_ID ? 'Chambres (regroupées)' : (names.get(id) ?? raw.meta.rooms.find((r) => r.id === id)?.name ?? 'pièce inconnue'));
+  const roomName = (id: string) => (id === BEDROOMS_ID ? 'Chambres (regroupées)' : (names.get(id) ?? 'pièce inconnue'));
   const res = waiting
     ? { ok: true, lines: [loadingText('des relevés de l’état des pièces')] }
     : question
@@ -56,16 +57,15 @@ export function mountQuestions(el: HTMLElement | null) {
         records,
         weather: ds.weather,
         lastDay: last,
-        cost: costAvailable() ? (from, to, of) => costOf(of, from, to) : null,
-        priceChange: (from, to, of) => priceChange(of, from, to),
-        wood: !!verdictWood('all', null),
+        cost: costAvailable() ? (from, to) => costOf(records, from, to) : null,
+        price: useTrve() ? (from, to) => priceChange(records, from, to, ds!.tariffs, priceAt, offCol()) : null,
         roomName,
         temps: (rawDataset() ?? ds).temps, // #241: raw rooms, never a household-view mean
         roomState,
         groupOf: bedroomGrouping((rawDataset() ?? ds).meta.rooms, false),
         drops: drops?.ds === raw ? (drops.value ?? undefined) : undefined,
         stopped: stoppedShown(),
-        stoppedSince: stoppedSince(),
+        lost: offlineInfo().lost,
       })
     : null;
   el.innerHTML = html`<div class="card-head"><h2>Questions types <small class="muted">réponses calculées, sans IA</small></h2>

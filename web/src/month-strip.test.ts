@@ -111,10 +111,3 @@ describe('le mois en bandes (D139)', () => {
     expect(marks[0]).toBeLessThan(22);
   });
 });
-
-describe('D172: the average expected is over the days read', () => {
-  it('a day lost expects nothing', () => {
-    const day = (n: number, missing = false) => ({ day: n, heating: missing ? 0 : 3, water: 0, missing });
-    expect(stripModel([day(1), day(2, true), day(3, true), day(4)], 30, 6, null).expectedPerDay).toBe(3);
-  });
-});

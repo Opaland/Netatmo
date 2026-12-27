@@ -6,10 +6,10 @@ import { KVA_STEPS, compareOffers, daySplits, offPeakShares } from '../analysis'
 import { datasetDoc, ds, state } from '../app';
 import { lastCurveDay } from '../curve';
 import { loadCurve } from '../data';
-import { EV_DEFAULT, type EvInput, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, parseEvInput } from '../ev';
+import { EV_DEFAULT, type EvInput, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, noOffersText, parseEvInput } from '../ev';
 import { periodAt, simulatedOver } from '../offers';
 import { tenant } from '../tenant';
-import { contracts, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
+import { contracts, esc, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
 import { html } from '../trusted';
 import '../simulators.css';
 import { lsKey } from '../scope';
@@ -99,6 +99,9 @@ export function mountEv(view: HTMLElement) {
   const hphc = d.offers.get('edf-trv-hphc') ?? [];
   const without = compareOffers(splits, kvaAt, base, hphc, d.tempo.rows, d.tempo.days);
 
+  // #946: the power chosen in « Quelle offre ? » holds here too: never without a word
+  const simulatedAt = state.simKva === null ? '' : `<p class="hint" id="ev-sim-kva">Puissance simulée : <strong>${state.simKva} kVA</strong>, choisie dans <a class="link" href="#outils-offres">Quelle offre ?</a></p>`;
+
   const read = (): EvInput => ({ kwhWeek: Number(kwhEl.value.replace(',', '.')), powerKw: Number(powerEl.value), startHour: Number(startEl.value) });
   const show = () => {
     const v = read();
@@ -129,12 +132,8 @@ export function mountEv(view: HTMLElement) {
     const bWithout = best(without);
     const days = withEv.hphc.days;
     if (!days) {
-      // #946: a power simulated in Offres follows the user here; without a tariff at that power, no day has a price
-      zone.innerHTML = html(
-        state.simKva
-          ? `<p class="hint">Aucun tarif réglementé connu à ${state.simKva} kVA, la puissance simulée dans <a href="#outils-offres">Quelle offre coûte le moins ?</a> Choisissez-y une autre puissance, ou celle de votre contrat.</p>`
-          : '<p class="hint muted">Pas assez de jours chiffrables sur les 12 derniers mois (tarifs ou couleurs Tempo manquants).</p>',
-      );
+      // #946: the days do not depend on the charge typed, but on the power: no Base offer above 15 kVA
+      zone.innerHTML = html(`<p class="hint">${esc(noOffersText(kvaAt(last), base, hphc, d.tempo.rows))}</p>${simulatedAt}`);
       peakZone.innerHTML = html('');
       return;
     }

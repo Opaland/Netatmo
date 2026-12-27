@@ -28,6 +28,8 @@ export interface RoomState {
 }
 
 export const ABSENCE_MODES = ['away', 'hg', 'frost_guard'];
+/** #1007: a day at most this far (°C) under the temperature asked for held it. */
+export const HELD = 0.5;
 export const MODE_LABEL: Record<string, string> = { away: 'absence', hg: 'hors-gel', frost_guard: 'hors-gel', manual: 'manuel', off: 'arrêt' };
 export const modeLabel = (m: string) => MODE_LABEL[m] ?? m.replace(/_/g, ' ');
 
@@ -350,9 +352,6 @@ export function peakVsOffload(rs: RoomState, pmax: Map<string, number>, from: st
   return { withShed: na ? a / na : null, without: nb ? b / nb : null, nWith: na, nWithout: nb };
 }
 
-/** #1007: a day's mean this close under the temperature asked for (°C) is that temperature, held. */
-export const AT_SETPOINT = 0.5;
-
 export interface ColdReasons {
   cold: number; // room-days below the threshold
   window: number; // … with the window open at least `minOpen` hours
@@ -366,8 +365,8 @@ export interface ColdReasons {
 
 /**
  * "Pourquoi cette pièce était froide ?" (S-13.3, questions.ts): days whose mean temperature
- * (radiator probe) was below `threshold`, sorted by first explanation found: a low setpoint
- * that was held, window open, absence mode, a low setpoint missed, nothing. `temps` are the RAW rooms (never a household-view mean, which
+ * (radiator probe) was below `threshold`, sorted by first explanation found: a low temperature asked
+ * for and held (#1007), window open, absence mode, low setpoint, nothing. `temps` are the RAW rooms (never a household-view mean, which
  * would hide a cold bedroom, #241). `groupOf` merges the bedrooms (S-13.5): a group counts
  * calendar days, not room-days; a day is cold when one of its rooms is, and it is explained
  * by the coldest room of the group that day.
@@ -404,8 +403,8 @@ export function coldReasons(
       const day = [all[room]?.[d]].filter((c): c is StateCell => !!c);
       const open = day.reduce((sum, c) => sum + (c.open_window_h ?? 0), 0);
       const away = Math.max(0, ...day.map((c) => ABSENCE_MODES.reduce((sum, m) => sum + (c.mode_h?.[m] ?? 0), 0)));
-      // #1007: warm enough for what was asked: the setpoint first, a window open that day changed nothing
-      if (away < 12 && setpoint !== null && setpoint < threshold && mean >= setpoint - AT_SETPOINT) r.lowSetpoint++;
+      // #1007: the temperature asked for is under the threshold and was held: that is why, whatever a window did
+      if (setpoint !== null && setpoint < threshold && mean >= setpoint - HELD) away >= 12 ? r.away++ : r.lowSetpoint++;
       else if (open >= minOpen) {
         r.window++;
         r.openHours += open;

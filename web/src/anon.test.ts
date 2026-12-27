@@ -57,12 +57,6 @@ describe('anonymised report', () => {
     for (const r of rooms) expect(html).not.toContain(r.id);
   });
 
-  it('D172: says the days the change counts when some were lost, and a room left out by number only', () => {
-    const line = (climateDays: AnonReport['climateDays']) => /À climat égal.*?\./.exec(anonReportHtml({ ...report, climateDays }).replace(/<[^>]+>/g, ''))![0];
-    expect(line({ kept: 365, total: 365, out: 0 })).toBe(line(null));
-    expect(line({ kept: 340, total: 365, out: 1 })).toMatch(/par rapport à 2024, sur les 340 jours relevés les deux années, sans 1 pièce trop peu relevée\.$/);
-  });
-
   it('contains no name, id or coordinate of the real home', () => {
     const secrets = ['Villa Les Mimosas', '5f1e2d3c4b5a69788796a5b4', 'Chambre de Léa', 'Bureau de Paul', 'Chauffe-eau', ...rooms.map((r) => r.id)];
     expect(leaks(text, secrets)).toEqual([]);
@@ -84,6 +78,13 @@ describe('anonymised report', () => {
     expect(leaks('Pièce A : Chambre de Léa', ['Chambre de Léa', 'Léa', 'Chauffe-eau', 'A'])).toEqual(['Chambre de Léa', 'Léa']);
     expect(leaks('Salonnière', ['Salon'])).toEqual([]);
     expect(leaks('(ID 2871340912)', ['2871340912'])).toEqual(['2871340912']);
+  });
+
+  it('#1027: the change on the days read in both years, and why, not the one of the totals written', () => {
+    const html = anonReportHtml({ ...report, total: 1000, prevTotal: 500, compared: { now: 450, before: 500 }, comparedNote: 'comparaison sur les 180 jours relevés les deux années' });
+    expect(html).toContain('−10 %');
+    expect(html).not.toContain('+100 %');
+    expect(html).toContain('Évolution : comparaison sur les 180 jours relevés les deux années.');
   });
 });
 

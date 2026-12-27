@@ -13,9 +13,9 @@ import { frames, goto, openDemo, ready, startPreview } from './lib.mjs';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = 'trous-reels';
-if (!existsSync(join(WEB, 'dist/demo-fixtures', FIXTURE, 'meta.enc.json'))) {
-  execFileSync('python3', ['-m', 'collector', 'fixtures', '-o', join(WEB, 'dist/demo-fixtures'), FIXTURE], { cwd: join(WEB, '..'), stdio: 'inherit' });
-}
+for (const f of [FIXTURE, 'trou-41-jours'])
+  if (!existsSync(join(WEB, 'dist/demo-fixtures', f, 'meta.enc.json')))
+    execFileSync('python3', ['-m', 'collector', 'fixtures', '-o', join(WEB, 'dist/demo-fixtures'), f], { cwd: join(WEB, '..'), stdio: 'inherit' });
 const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
 const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4197));
@@ -51,10 +51,11 @@ try {
   const y25 = await row(2025);
   check(!/\+4\d\s?%/.test(y25.at(-1)), `Année par année : évolution 2025 « ${y25.at(-1)} » (la hausse d'un chauffe-eau non mesuré)`);
   const years = await text('#years-card');
-  check(/Évolution de 2025\s: hors Bureau \(ajouté le 20 oct\. 2025\) et Chauffe-eau \(sans relevé sur l’une des périodes comparées\)/.test(years), 'Année par année : 2025 ne nomme pas ce qui est laissé hors de l’évolution (ajouté, sans relevé)');
+  check(/Évolution de 2025 : hors Bureau \(ajouté le 20 oct\. 2025\) et Chauffe-eau \(sans relevé sur l’une des périodes comparées\)/.test(years), 'Année par année : 2025 ne nomme pas ce qui est laissé hors de l’évolution (ajouté, sans relevé)');
   // #580: one count of missing days for 2024 (45, the change's), the water heater named, not counted 366 days
-  check(/Total de 2024 incomplet\s: sans le chauffe-eau \(non mesuré\), et 45 jours manquants pour le chauffage/.test(years), `Année par année : le total 2024 ne dit pas ce qu’il compte (${years.match(/Total de 2024[^\n]*/)?.[0]})`);
-  check(/2024 compte 45 jours estimés ou manquants/.test(years), 'Année par année : l’évolution de 2025 ne compte plus 45 jours pour 2024');
+  check(/Total de 2024 incomplet : sans le chauffe-eau \(non mesuré\), et 45 jours manquants pour le chauffage/.test(years), `Année par année : le total 2024 ne dit pas ce qu’il compte (${years.match(/Total de 2024[^\n]*/)?.[0]})`);
+  // #1027: the 45 days lost in 2024 leave both years, and it is said
+  check(/Évolution de 2025 : [^\n]*comparaison sur les 3\d\d jours relevés les deux années/.test(years), `Année par année : les jours comparés de 2025 ne sont pas dits (${years.match(/Évolution de 2025[^\n]*/)?.[0]})`);
   check(!/366 jours manquants/.test(years), 'Année par année : « 366 jours manquants » pour une année dont le chauffe-eau est déjà « non mesuré »');
 
   // Rapport annuel 2025 and 2024
@@ -104,8 +105,7 @@ try {
 
   // Hiver contre hiver: the days missing of each winter are said under the change
   const winter = await text('.season-tiles + p');
-  check(/sur les \d+ jours relevés les deux hivers/i.test(winter), `Hiver contre hiver : les jours comparés ne sont pas dits (${winter})`); // D172
-  check(/2024–2025\s: \d+ jours estimés ou manquants/.test(winter), `Hiver contre hiver : les manques de 2024–2025 ne sont pas dits (${winter})`);
+  check(/comparaison sur les \d+ jours relevés les deux hivers/.test(winter), `Hiver contre hiver : les manques de 2024–2025 ne sont pas dits (${winter})`);
   // #580: the note follows a sentence ended by a period: it starts with a capital
   check(/\. Hors Bureau \(ajouté le 20 oct\. 2025\)/.test(winter), `Hiver contre hiver : la note ne commence pas par une majuscule (${winter})`);
 
@@ -114,8 +114,8 @@ try {
   await pick('select[data-explain-month]', '2025-01');
   const ex = await text();
   check(!/^Eau chaude\t/m.test(ex), 'Expliquer janvier 2025 : une part « Eau chaude » pour un chauffe-eau sans relevé en janvier 2024');
-  check(/Chauffe-eau\s: hors ligne du 4 oct\. 2023 au 11 janv\. 2025/.test(ex), 'Expliquer janvier 2025 : le chauffe-eau n’est pas dit avec la fin de son trou');
-  check(!/Salon\s: hors ligne/.test(ex), 'Expliquer janvier 2025 : un trou de novembre 2024 (entre les deux mois) est cité');
+  check(/Chauffe-eau : hors ligne du 4 oct\. 2023 au 11 janv\. 2025/.test(ex), 'Expliquer janvier 2025 : le chauffe-eau n’est pas dit avec la fin de son trou');
+  check(!/Salon : hors ligne/.test(ex), 'Expliquer janvier 2025 : un trou de novembre 2024 (entre les deux mois) est cité');
 
   // Historique by room: the kitchen switched off on purpose (June 2025) uses 0, it is no missing measure
   await goto(page, 'historique');
@@ -149,9 +149,24 @@ try {
   await frames(page);
   await ready(page);
   const ce = await text('#piece-conso');
-  check(/2025\s: \d+ jours manquants/.test(ce), `Pièce Chauffe-eau : les jours manquants de 2025 ne sont pas dits (${ce.split('\n').slice(0, 4).join(' / ')})`);
+  check(/2025 : \d+ jours manquants/.test(ce), `Pièce Chauffe-eau : les jours manquants de 2025 ne sont pas dits (${ce.split('\n').slice(0, 4).join(' / ')})`);
 } catch (err) {
   errors.push(`trous : ${err.stack ?? err}`);
+
+  // #1000, #1001: 41 days lost by every room are no saving, in either view, and the screen says how many
+  const gap = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await openDemo(gap, base, 'trou-41-jours', 'accueil');
+  for (const period of ['month', 'season', '12m', 'year']) {
+    await gap.locator(`[data-set="home"][data-value="${period}"]`).click();
+    await frames(gap);
+    await ready(gap);
+    const t = await gap.locator('.verdict').innerText();
+    const p = Number(/\(([−+]?)\s?(\d+)\s?%\)/.exec(t)?.[2] ?? NaN);
+    check(p < 10, `trou-41-jours, ${period} : ${p} % d’écart, la panne passe pour une économie`);
+    check(/\d+ jours sans relevé\s: l’attendu ne compte que les jours relevés/.test(t), `trou-41-jours, ${period} : les jours sans relevé ne sont pas dits`);
+    check(/Pourquoi \?/.test(t) === (period === 'month'), `trou-41-jours, ${period} : « Pourquoi ? » n’explique qu’un mois`);
+  }
+  await gap.close();
 } finally {
   await browser.close();
   stop();

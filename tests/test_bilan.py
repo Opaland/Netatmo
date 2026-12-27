@@ -20,9 +20,7 @@ from claude_factice import FauxClaude, refus, reponse
 from collector import claude, review
 from collector.budget import DEFAULT_CAPS, METER
 from collector.insights import analysis_facts, nightly
-from collector.measured_days import common_days
 from collector.model import HEATING, WATER_HEATER
-from collector.questions import question_facts
 from collector.review import (
     LOWER_BY_C,
     MAX_TRACKS,
@@ -65,120 +63,12 @@ def test_climate_equal_change_as_the_app(case):
     assert (got is None) if case["expected"] is None else got == pytest.approx(case["expected"], abs=1e-5)
 
 
-@pytest.mark.parametrize("case", VECTOR["common_days"], ids=lambda c: c["name"])
-def test_days_read_on_both_sides_as_the_app(case):
-    daily = {room: dict.fromkeys(days, 1.0) for room, days in case["read"].items()}
-    got = common_days(daily, case["from"], case["to"], case["stopped"])
-    assert (sorted(got.now), sorted(got.before)) == (case["now"], case["before"])
-    assert (got.rooms, got.kept, got.total) == (case["rooms"], len(case["now"]), case["total"])
-
-
 @pytest.mark.parametrize("case", VECTOR["unmeasured"], ids=lambda c: c["name"])
 def test_rooms_left_out_as_the_app(case):
     got = unmeasured_reasons(
         case["days"], case["from"], case["to"], case["prev_from"], case["prev_to"], set(case["keep"])
     )
     assert got == case["expected"]
-
-
-def lose(store: Store, lost: set[str]) -> None:
-    """Take the readings of those days out of every device, their weather kept."""
-    for year in {d[:4] for d in lost}:
-        for days in store.doc(year)["daily"].values():
-            for d in lost & set(days):
-                del days[d]
-
-
-def test_a_day_lost_is_not_a_change_of_the_heating(tmp_path):
-    """D172: 60 days lost the year before kept their cold: « +8 % » read far higher, a rise that was not."""
-    whole = review_facts(home(tmp_path / "a"), SEASON)["comparaison"]
-    assert "jours_compares" not in whole
-    store = home(tmp_path / "b")
-    lost = set(PREV[40:100])
-    lose(store, lost)
-    cut = review_facts(store, SEASON)["comparaison"]
-    assert cut["evolution_a_climat_egal_pct"] == whole["evolution_a_climat_egal_pct"] == 8
-    assert (cut["jours_compares"], cut["jours_de_la_periode"]) == (152, 212)
-    assert "evolution_pct" not in cut and "total_kwh" not in cut  # raw totals with days lost: not given
-    assert (cut["chauffage_kwh"], cut["chauffage_kwh_periode_precedente"]) == (19 * 152, 19 * 152)
-    lose(store, set(PREV[5:]))
-    few = review_facts(store, SEASON)["comparaison"]
-    assert set(few) == {"jours_compares", "jours_de_la_periode", "pieces_hors_comparaison"}
-    assert few["jours_compares"] == 5
-
-
-def test_a_room_read_too_few_days_is_left_out_and_named(tmp_path):
-    """D172: the Salon lost 130 days of the winter before: out of the comparison, and said so."""
-    store = home(tmp_path)
-    for year in ("2024", "2025"):
-        days = store.doc(year)["daily"]["100"]
-        for d in PREV[40:170]:
-            days.pop(d, None)
-    cmp = review_facts(store, SEASON)["comparaison"]
-    assert "Pièce A" in cmp["pieces_hors_comparaison"] and "evolution_pct" not in cmp
-    assert cmp["chauffage_kwh"] == (6 + 4) * 212
-
-
-def test_a_room_read_at_zero_both_years_hides_no_total(tmp_path):
-    """D172: a radiator read every day and never on loses no day: the raw totals still compare."""
-    store = home(tmp_path)
-    for d in [*PREV, *NOW]:
-        store.merge("300", d, 0.0)
-    for d in PREV:
-        store.merge("400", d, 0.0)
-    cmp = review_facts(store, SEASON)["comparaison"]
-    assert "evolution_pct" in cmp and "total_kwh" in cmp and "jours_compares" not in cmp
-
-
-def test_the_cost_compared_counts_the_common_days(tmp_path):
-    """D172: the euros of the month and of the year before on the same days as the kWh."""
-    store = home(tmp_path)
-    full = analysis_facts(store, "2026-01")["comparaison_annee_precedente"]
-    days = store.doc("2025")["daily"]
-    for room in ("100", "200", "500", "600"):
-        for d in [d for d in PREV if d.startswith("2025-01")][:10]:
-            days[room].pop(d, None)
-    cut = analysis_facts(store, "2026-01")["comparaison_annee_precedente"]
-    assert cut["jours_compares"] == 21
-    for key in ("cout_energie_estime_eur", "cout_energie_estime_eur_annee_precedente"):
-        assert cut[key] == pytest.approx(full[key] * 21 / 31, rel=0.02)
-
-
-def test_a_radiator_switched_off_on_purpose_keeps_its_days(tmp_path):
-    """#346, D172: the Cuisine off since 1 January and read no more: its silence is a real 0."""
-    store = home(tmp_path)
-    store.meta["stopped_rooms"][0]["from"] = "2026-01-01"
-    for d in list(store.doc("2026")["daily"]["500"]):
-        del store.doc("2026")["daily"]["500"][d]
-    cmp = review_facts(store, SEASON)["comparaison"]
-    assert "jours_compares" not in cmp and cmp["chauffage_kwh"] == 15 * 212 + 4 * 92
-    month = analysis_facts(store, "2026-01")["comparaison_annee_precedente"]
-    assert "jours_compares" not in month and month["chauffage_kwh"] == 15 * 31
-
-
-def test_a_day_lost_in_the_month_analysed_either(tmp_path):
-    """D172: the same rule in the facts of the analysis of the month, and nothing under a week."""
-    whole = analysis_facts(home(tmp_path / "a"), "2026-01")["comparaison_annee_precedente"]
-    store = home(tmp_path / "b")
-    lose(store, set(_span("2026-01-05", "2026-01-15")))
-    facts = analysis_facts(store, "2026-01")
-    cut = facts["comparaison_annee_precedente"]
-    assert cut["evolution_a_climat_egal_pct"] == whole["evolution_a_climat_egal_pct"]
-    assert "jours_compares" not in whole
-    assert (cut["jours_compares"], cut["jours_du_mois"]) == (20, 31)
-    # every number compared, on the same 20 days: rooms, totals, cold; none left beside it on the whole month
-    room = next(p for p in cut["pieces"] if p["piece"] == "Pièce A")
-    assert (room["kwh"], room["kwh_annee_precedente"], room["evolution_kwh"]) == (180.0, 200.0, -20.0)
-    assert (cut["chauffage_kwh"], cut["chauffage_kwh_annee_precedente"]) == (380.0, 380.0)
-    assert (cut["dju"], cut["dju_annee_precedente"]) == (240, 260)
-    assert not [k for k in facts if k.endswith("_annee_precedente") and k.startswith(("total", "chauff", "cout"))]
-    assert not [p for p in facts["pieces"] if "kwh_annee_precedente" in p]
-    lose(store, set(_span("2026-01-04", "2026-01-31")))
-    few = analysis_facts(store, "2026-01")
-    block = few["comparaison_annee_precedente"]
-    assert set(block) == {"jours_compares", "jours_du_mois", "pieces_hors_comparaison"} and block["jours_compares"] == 3
-    asked = {q["id"] for q in question_facts(store, "2026-01")["questions"]}
-    assert not asked & {"cout", "froid", "piece"}  # nothing to compare with: not asked
 
 
 # ------------------------------------------------------------------ when (proposed, to be confirmed)
@@ -255,6 +145,68 @@ def home(tmp_path, *, contract=CONTRACT) -> Store:
 
 def NOV_ON(days: list[str]) -> list[str]:  # noqa: N802 - reads as the sentence it stands for
     return [d for d in days if d >= "2025-11-15"]
+
+
+# ------------------------------------------------------------------ days lost (D171)
+def lose(store: Store, lost: set[str], rooms: tuple[str, ...] = ()) -> None:
+    """Take the readings of those days out of every device (or of `rooms`), their weather kept."""
+    for year in {d[:4] for d in lost}:
+        for room, days in store.doc(year)["daily"].items():
+            for d in lost & set(days):
+                if not rooms or room in rooms:
+                    del days[d]
+
+
+def test_days_lost_are_not_a_change_of_the_heating(tmp_path):
+    """60 days lost the year before kept their cold: « +8 % » read far higher."""
+    whole = review_facts(home(tmp_path / "a"), SEASON)["comparaison"]
+    store = home(tmp_path / "b")
+    lose(store, set(PREV[40:100]))
+    cut = review_facts(store, SEASON)["comparaison"]
+    assert cut["evolution_a_climat_egal_pct"] == whole["evolution_a_climat_egal_pct"] == 8
+    assert (whole.get("jours_hors_comparaison"), cut["jours_hors_comparaison"]) == (None, 60)
+    assert (cut["chauffage_kwh"], cut["chauffage_kwh_periode_precedente"]) == (19 * 152, 19 * 152)
+
+
+def test_a_radiator_switched_off_on_purpose_keeps_its_days(tmp_path):
+    """#346: the Cuisine off since 1 January and read no more: its silence is a real 0."""
+    store = home(tmp_path)
+    store.meta["stopped_rooms"][0]["from"] = "2026-01-01"
+    lose(store, {d for d in NOW if d >= "2026-01-01"}, ("500",))
+    cmp = review_facts(store, SEASON)["comparaison"]
+    assert "jours_hors_comparaison" not in cmp and cmp["chauffage_kwh"] == 15 * 212 + 4 * 92
+    month = analysis_facts(store, "2026-01")["comparaison_annee_precedente"]
+    assert "jours_hors_comparaison" not in month and month["chauffage_kwh"] == 15 * 31
+
+
+def test_a_radiator_read_at_zero_both_years_loses_no_day(tmp_path):
+    store = home(tmp_path)
+    for d in [*PREV, *NOW]:
+        store.merge("300", d, 0.0)
+    cmp = review_facts(store, SEASON)["comparaison"]
+    assert "evolution_pct" in cmp and "jours_hors_comparaison" not in cmp
+
+
+def test_the_month_analysed_counts_the_same_days_on_both_sides(tmp_path):
+    """The kWh, the cold and the euros, and nothing compared under a week."""
+    whole = analysis_facts(home(tmp_path / "a"), "2026-01")["comparaison_annee_precedente"]
+    store = home(tmp_path / "b")
+    lose(store, set(_span("2026-01-05", "2026-01-15")))
+    facts = analysis_facts(store, "2026-01")
+    cut = facts["comparaison_annee_precedente"]
+    assert cut["evolution_a_climat_egal_pct"] == whole["evolution_a_climat_egal_pct"]
+    assert cut["jours_hors_comparaison"] == 11
+    room = next(p for p in cut["pieces"] if p["piece"] == "Pièce A")
+    assert (room["kwh"], room["kwh_annee_precedente"], room["evolution_kwh"]) == (180.0, 200.0, -20.0)
+    assert (cut["dju"], cut["dju_annee_precedente"]) == (240, 260)
+    for key in ("cout_energie_estime_eur", "cout_energie_estime_eur_annee_precedente"):
+        assert cut[key] == pytest.approx(whole[key] * 20 / 31, rel=0.02)
+    assert not [p for p in facts["pieces"] if "kwh_annee_precedente" in p]
+    lose(store, set(_span("2026-01-04", "2026-01-31")))
+    few = analysis_facts(store, "2026-01")["comparaison_annee_precedente"]
+    assert few["jours_hors_comparaison"] == 28 and not [
+        k for k in few if k.endswith("_pct") or k.endswith("_annee_precedente")
+    ]
 
 
 def test_climate_equal_with_the_rooms_measured_on_both_sides(tmp_path):

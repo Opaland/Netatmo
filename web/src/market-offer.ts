@@ -69,17 +69,6 @@ export function marketGap(offer: number, hphc: number): { word: 'moins' | 'plus'
   return { word: Math.abs(gap) < 1 ? 'autant' : gap > 0 ? 'moins' : 'plus', eur: Math.abs(gap) };
 }
 
-/** A subscription above this many € a month is taken for a yearly one (36 kVA, the largest at home: ≈ 50 €). */
-export const MONTHLY_DOUBT = 60;
-
-/** #1014: what looks like a slip in the prices typed: said beside the result, never refused. */
-export function marketDoubts(o: MarketOffer): string[] {
-  const out: string[] = [];
-  if (o.monthly > MONTHLY_DOUBT) out.push('L’abonnement saisi semble être celui d’une année : l’appli attend le prix d’un mois.');
-  if (o.week[1] > o.week[0] || o.weekend[1] > o.weekend[0]) out.push('Les heures creuses saisies coûtent plus cher que les heures pleines : les deux prix sont peut-être inversés.');
-  return out;
-}
-
 /** The fields of the form, as typed. An off-peak price left empty is the peak one (single price). */
 export interface MarketForm {
   name: string;
@@ -108,6 +97,17 @@ export function parseMarketForm(f: MarketForm): MarketOffer | string {
   if (![...week, ...weekend].every(price)) return 'Prix du kWh attendu en euros TTC, entre 0 et 2 (par exemple 0,21).';
   if (!Number.isFinite(monthly) || monthly < 0 || monthly > MAX_MONTHLY) return 'Abonnement attendu en euros TTC par mois, entre 0 et 200.';
   return { name: f.name.trim().slice(0, 40) || 'Offre saisie', week, weekend, holidays: f.holidays, monthly: Math.round(monthly * 100) / 100 };
+}
+
+/**
+ * #1014: what the form takes and a slip explains better: said next to the result, never refused (an
+ * offer may be dear). `regulated`: the subscription of the regulated tariff, € per month.
+ */
+export function marketDoubts(o: MarketOffer, regulated: number | null): string[] {
+  const out: string[] = [];
+  if (regulated && o.monthly > 4 * regulated) out.push('L’abonnement saisi vaut plus de quatre fois celui du tarif réglementé : est-ce le montant d’une année ? Il est attendu par mois.');
+  if (o.week[1] > o.week[0] || o.weekend[1] > o.weekend[0]) out.push('Les heures creuses saisies sont plus chères que les heures pleines : les deux prix sont peut-être inversés.');
+  return out;
 }
 
 /** The note kept on the device, read back: same limits as the form; null when it is not an offer. */

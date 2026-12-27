@@ -79,15 +79,18 @@ try {
   const card = `#review-annee-${YEAR}`;
   check((await page.locator(card).count()) === 1, `${FIXTURE} : bilan de l’année ${YEAR} absent de son rapport`);
   const facts = await text('.report ul.facts');
-  const reportClimate = signedAfter(facts, 'À climat égal, le chauffage a évolué de');
-  const cardClimate = signedAfter(await text(`${card} .review-figures`), 'À climat égal\u00a0:');
+  // #1006: « électrique » when the stove burnt wood, the electricity's change first
+  const reportClimate = signedAfter(facts.replace('le chauffage électrique', 'le chauffage'), 'À climat égal, le chauffage a évolué de');
+  const cardClimate = signedAfter(await text(`${card} .review-figures`), 'À climat égal :');
   check(reportClimate !== null && reportClimate === cardClimate, `${FIXTURE} : à climat égal, rapport ${reportClimate} %, bilan ${cardClimate} % (une seule règle)`);
+  // #1027: the days without a reading of the year before are out of both years, and it is said
+  check(/\d+ jours relevés les deux années/.test(await text('#report-days-read')), `${FIXTURE} : jours comparés non dits sous le tableau`);
   const tracks = await page.locator(`${card} .review-tracks li`).allInnerTexts();
   check(tracks.length === 3, `${FIXTURE} : ${tracks.length} piste(s), attendu 3`);
   const euros = tracks.map((t) => Number((/environ (\d+)\s€/.exec(t) ?? [])[1]));
   check(euros.every((e, i) => Number.isFinite(e) && (i === 0 || euros[i - 1] >= e)), `${FIXTURE} : pistes non classées par euros (${tracks.join(' | ')})`);
   check(!/Pièce [A-Z]\b|prise \d/.test(await text(card)), `${FIXTURE} : un pseudonyme reste dans la carte, au lieu du nom`);
-  check(/7\s% de chauffage en moins par degré/.test(await text(`${card} .review-hypothesis`)), `${FIXTURE} : l’hypothèse des pistes n’est pas dite`);
+  check(/7 % de chauffage en moins par degré/.test(await text(`${card} .review-hypothesis`)), `${FIXTURE} : l’hypothèse des pistes n’est pas dite`);
 
   // 3. at 360 px with text at 200 % in DejaVu Sans: each part painted, axe, no scroll in width
   await page.setViewportSize({ width: 360, height: 780 });

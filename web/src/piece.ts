@@ -4,7 +4,7 @@
 import type { Slot } from './components';
 import { fmt1, hourMin } from './glossary';
 import { type Room30, SLOTS, unpack } from './room30';
-import { ABSENCE_MODES, AT_SETPOINT, type StateCell, modeLabel } from './windows';
+import { ABSENCE_MODES, HELD, type StateCell, modeLabel } from './windows';
 
 // ------------------------------------------------------------------ « maintenant »
 export interface Reading {
@@ -188,7 +188,7 @@ export function coldDays(
     if (hours >= 1) reasons.push({ kind: 'mode', mode, hours: r1(hours) });
     if (setpoint !== null && setpoint < threshold && !reasons.some((r) => r.kind === 'mode')) {
       // #1007: held, it is the first reason; missed, it comes after what kept the room under it
-      if (temp >= setpoint - AT_SETPOINT) reasons.unshift({ kind: 'setpoint', value: setpoint });
+      if (temp >= setpoint - HELD) reasons.unshift({ kind: 'setpoint', value: setpoint });
       else reasons.push({ kind: 'setpoint', value: setpoint });
     }
     if (!reasons.length) reasons.push({ kind: c && c.length ? 'none' : 'nodata' });

@@ -34,9 +34,8 @@ export interface StripModel {
  */
 export function stripModel(spent: StripDay[], days: number, expected: number | null, end: number | null): StripModel {
   const elapsed = spent.length;
+  const read = spent.filter((d) => !d.missing).length; // #1001: the expected is that of the days read
   const total = spent.reduce((a, d) => a + d.heating + d.water, 0);
-  // D172: nothing is expected of a day lost, so the average is over the days read
-  const read = spent.filter((d) => !d.missing).length;
   const expectedPerDay = expected !== null && read > 0 ? expected / read : null;
   const left = days - elapsed;
   const restPerDay = end !== null && left > 0 ? Math.max(0, end - total) / left : null;

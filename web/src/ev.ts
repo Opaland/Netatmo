@@ -93,6 +93,21 @@ export function addCharge(splits: DaySplit[], plan: EvPlan | ((day: string) => E
   });
 }
 
+/** #946: why no day can be priced at this power: the offers the regulated tariffs do not have there. */
+export function noOffersText(kva: number, base: readonly { kva: number }[], hphc: readonly { kva: number }[], tempo: readonly { kva: number }[]): string {
+  const none = (
+    [
+      ['Base', base],
+      ['Heures creuses', hphc],
+      ['Tempo', tempo],
+    ] as const
+  )
+    .filter(([, rows]) => !rows.some((r) => r.kva === kva))
+    .map(([name]) => name);
+  if (!none.length) return 'Pas assez de jours chiffrables sur les 12 derniers mois (tarifs ou couleurs Tempo manquants).';
+  return `Comparaison impossible à ${kva} kVA : aucun tarif réglementé ${none.join(' ni ')} à cette puissance.`;
+}
+
 export interface PeakResult {
   slots: number; // half hours above the subscribed power once the charge is added
   days: number; // days with at least one such half hour

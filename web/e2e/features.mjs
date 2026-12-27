@@ -5,9 +5,8 @@
 // - S-6.2: a works marker gives the signature before / after and kWh/m² (Analyse);
 // - S-6.6: the research export is anonymised (no name, no real date) and carries its licence.
 // Run after `npm run build`: node e2e/features.mjs   (E2E_BROWSER=webkit|chromium, port E2E_PORT)
-import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { axeAudit, axeKept } from './lib.mjs';
+import { axeAudit, axeKept, startPreview } from './lib.mjs';
 import { argon2Folder } from './argon2-data.mjs';
 import { displayOptions, measureHeight } from './hauteurs-limites.mjs';
 import { chromium, devices, webkit } from 'playwright';
@@ -15,31 +14,8 @@ import { capturesOut } from './captures.mjs';
 import { relay, unservedRequests } from './relais.mjs';
 
 const BROWSER = process.env.E2E_BROWSER === 'webkit' ? 'webkit' : 'chromium';
-const PORT = Number(process.env.E2E_PORT ?? 4181);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
-const busy = await fetch(`http://localhost:${PORT}/`).then(
-  () => true,
-  () => false,
-);
-if (busy) {
-  console.error(`E2E : le port ${PORT} est déjà utilisé, définir E2E_PORT.`);
-  process.exit(1);
-}
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-let serverExited = false;
-server.on('exit', () => (serverExited = true));
-const base = `http://localhost:${PORT}/`;
-
-async function waitForServer() {
-  for (let i = 0; i < 50; i++) {
-    if (serverExited) throw new Error(`port ${PORT} déjà utilisé (choisir E2E_PORT=…)`);
-    try {
-      if ((await fetch(base)).ok) return;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error('preview server did not start');
-}
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4181));
 
 const errors = [];
 const check = (ok, msg) => ok || errors.push(`${BROWSER}: ${msg}`);
@@ -208,7 +184,6 @@ function previousMonth(max) {
 }
 
 try {
-  await waitForServer();
   const engine = BROWSER === 'webkit' ? webkit : chromium;
   const browser = await engine.launch();
   const iphone = displayOptions('iphone', devices);
@@ -535,7 +510,7 @@ try {
       }
       // #946: a power simulated in Offres follows the user to the car: said there, and named when it has no tariff
       // (12 kVA is the contract of the demo: nothing to say)
-      for (const [kva, want] of [['15', 'Puissance souscrite simulée : 15 kVA'], ['18', 'Aucun tarif réglementé connu à 18 kVA'], ['12', null], ['', null]]) {
+      for (const [kva, want] of [['15', 'Puissance souscrite simulée : 15 kVA'], ['18', 'Comparaison impossible à 18 kVA'], ['12', null], ['', null]]) {
         await m('outils-offres', () => 0);
         await page.locator('[data-set=simKva]').selectOption(kva);
         const said = await m('outils-voiture', () => document.querySelector('#ev-result').innerText.replace(/\s+/g, ' '));
@@ -614,6 +589,13 @@ try {
       await page.selectOption('[data-set=simKva]', { index: 1 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
       check((await page.inputValue('[data-market="weekHp"]')) === '0,2222', '#798 : le prix tapé est perdu quand on change la puissance');
+      // #946: no Base offer above 15 kVA: said here and on the electric car, where the power simulated holds too
+      await page.selectOption('[data-set=simKva]', '18');
+      check(/18 kVA : aucun tarif réglementé Base/.test(await page.locator('#offers-none').innerText()), '#946 : l’offre absente à 18 kVA n’est pas nommée');
+      await go(page, 'outils-voiture');
+      await page.waitForSelector('#ev-sim-kva', { timeout: 15000 });
+      check(/18 kVA : aucun tarif réglementé Base/.test(await page.locator('#ev-result').innerText()), '#946 : voiture électrique, la puissance simulée sans tarif n’est pas dite');
+      await go(page, 'outils-offres');
       await page.selectOption('[data-set=simKva]', { index: 0 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
       await type({ weekHp: '0,23' });
@@ -1417,7 +1399,15 @@ try {
 
   // S-6.6: research export
   progress('export recherche');
+  // #1017: the CSV that follows the selection says it, and « Tout afficher » leaves it
+  await go(page, 'historique');
+  await page.click('#explore-card [data-set=cat][data-value=heating]');
   await go(page, 'outils-exports');
+  check(/ne contient que cela/.test(await page.locator('#export-scope').innerText()), 'export : sélection en cours non annoncée');
+  check(/\(sélection\)/.test(await page.locator('#export').innerText()), 'export : bouton sans « (sélection) »');
+  await page.click('[data-filter-reset]');
+  await ready(page);
+  check((await page.locator('#export-scope').count()) === 0, 'export : sélection encore annoncée après « Tout afficher »');
   await page.click('[data-research]');
   await page.waitForSelector('#research-dialog[open] #research-go');
   await page.click('#research-go');
@@ -1449,7 +1439,7 @@ try {
 } catch (err) {
   errors.push(`${BROWSER}: ${String(err)}`);
 } finally {
-  server.kill();
+  stop();
 }
 errors.push(...unservedRequests());
 if (errors.length) console.error(errors.join('\n'));

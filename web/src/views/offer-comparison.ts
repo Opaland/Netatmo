@@ -7,7 +7,6 @@ import { ds, state } from '../app';
 import { periodAt } from '../offers';
 import { tenant } from '../tenant';
 import { addDays, minusYears } from '../aggregate';
-import { plural } from '../glossary';
 import { contracts, fmtEur, lastDay } from '../ui';
 
 // #256: the comparator card and its chart both need it; the year chips do not change it.
@@ -30,6 +29,7 @@ function computeComparison() {
     y,
     r: compareOffers(splits.filter((s) => s.day.startsWith(String(y))), kvaAt, base, hphc, ds!.tempo.rows, ds!.tempo.days),
   }));
+  const all = compareOffers(splits, kvaAt, base, hphc, ds!.tempo.rows, ds!.tempo.days);
   // « Où sont les économies ? »: the twelve months that end on the last day, the year a contract runs
   const last = lastDay();
   const from = addDays(minusYears(last), 1);
@@ -40,16 +40,14 @@ function computeComparison() {
   // #798: for an offer typed by hand, priced on the very same days. At the power of the contract, never
   // the one simulated: the subscription typed is the contract's
   const market = () => ({ year: priced(lastYear, contractKva), days: comparableDays(lastYear, (s) => priced(s, contractKva)) });
-  // the same months at the power picked in Offres
-  const shown = state.simKva === null ? year : priced(lastYear);
-  return { perYear, shown, year, market, scope: linky ? 'logement' : 'chauffage' };
+  return { perYear, all, year, market, scope: linky ? 'logement' : 'chauffage' };
 }
 
-/** #314: one-line summary of the comparator for its row in Outils (the last twelve months, #1002). */
+/** #314: one-line summary of the comparator for its row in Outils, on the twelve months of its card (#1002). */
 export function offersLine(): string {
   if (tenant().on || !ds!.offers.size || !ds!.tempo.rows.length) return '';
-  const { year } = comparison();
-  if (!year.hphc.days) return '';
-  const eur = (k: 'base' | 'hphc' | 'tempo') => fmtEur(year[k].energy + year[k].subscription);
-  return `${year.hphc.days >= 360 ? '12 derniers mois' : plural(year.hphc.days, 'jour')} : Base ${eur('base')} · Heures creuses ${eur('hphc')} · Tempo ${eur('tempo')}`;
+  const r = comparison().year;
+  if (!r.hphc.days) return '';
+  const eur = (k: 'base' | 'hphc' | 'tempo') => fmtEur(r[k].energy + r[k].subscription);
+  return `12 derniers mois${r.hphc.days < 360 ? ` (${r.hphc.days} j)` : ''} : Base ${eur('base')} · Heures creuses ${eur('hphc')} · Tempo ${eur('tempo')}`;
 }

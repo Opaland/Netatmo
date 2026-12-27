@@ -72,12 +72,6 @@ export function incompleteText(unmeasured: string[], days: number, measured: str
   return without ? `${without}, et ${missing} pour ${andList(measured.map(the))}` : missing;
 }
 
-/**
- * D172: what the figures of a period with days lost cover, « sur 19 jours relevés (12 jours
- * perdus) », or '' when every day was read: the same days are left out of what was expected.
- */
-export const lostText = (lost: number, total: number) => (lost > 0 ? `sur ${plural(total - lost, 'jour relevé', 'jours relevés')} (${plural(lost, 'jour perdu', 'jours perdus')})` : '');
-
 export interface BucketMark {
   /** Days of the bucket inside the period shown and the data (0: none). */
   covered: number;

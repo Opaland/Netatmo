@@ -42,16 +42,16 @@ export interface YearCold {
  * #464: one year of the « Totaux par année » table. Before, a year with up to 65 days without
  * temperature showed its short total as the cold of the year, and divided the heating of the
  * WHOLE year by it. Now the total says what is missing and the ratio keeps the same days.
- * `heatOn(days)`: the heating kWh of the given days. `read` (D172): the days a radiator was read; the
+ * `heatOn(days)`: the heating kWh of the given days. `read` (#1000): the days a radiator was read; the
  * cold of a lost day is no part of the ratio, it would read as a saving.
  */
 export function yearCold(weather: Weather, year: number, from: string, to: string, heatOn: (has: (day: string) => boolean) => number, read: (day: string) => boolean = () => true): YearCold {
   const s = djuSpan(weather, from, to);
   if (!s.days) return { cell: '—', perDju: '—', caveat: null };
   const both: Weather = new Map([...weather].filter(([d]) => read(d)));
-  const cold = djuBetween(both, from, to).dju;
+  const deg = djuBetween(both, from, to).dju;
   const heat = heatOn((d) => both.has(d));
-  const perDju = cold > MIN_DJU_SPAN ? (heat / cold).toFixed(2).replace('.', ',') : '—';
+  const perDju = deg > MIN_DJU_SPAN ? (heat / deg).toFixed(2).replace('.', ',') : '—';
   if (!s.missing) return { cell: Math.round(s.dju), perDju, caveat: null };
   const n = s.missing;
   return {

@@ -11,6 +11,8 @@ export interface AnonRoomInput {
   category: Category;
   now: number; // kWh over the year
   before: number; // kWh over the same days of the previous year
+  /** #1027: both on the days read in both years (null: a room not compared). */
+  compared?: { now: number; before: number } | null;
 }
 
 /** Heating rooms become « Pièce A, B… » by decreasing consumption; water heaters « Chauffe-eau (1, 2…) ». */
@@ -32,14 +34,16 @@ export interface AnonReport {
   to: string;
   total: number;
   prevTotal: number;
+  /** #1027: the two totals on the days and rooms read in both years (null: a lease, or no year before). */
+  compared?: { now: number; before: number } | null;
+  /** Why they are not the totals written, or ''. */
+  comparedNote?: string;
   heating: number;
   water: number;
   cost: number | null;
   dju: number | null;
   djuPrev: number | null;
   climateChange: number | null; // % change of heating kWh per degree-day vs N-1
-  /** D172: what the change counts when days were lost: the days read both years, and rooms left out (a number, never a name). */
-  climateDays?: { kept: number; total: number; out: number } | null;
   peak: { day: string; kwh: number } | null;
   rooms: AnonRoomInput[];
   estimated: boolean;
@@ -50,13 +54,6 @@ export interface AnonReport {
   lease?: boolean;
   /** S-12.6: a lease period can be chosen in the selector. */
   leaseChoice?: boolean;
-}
-
-/** « , sur les 340 jours relevés les deux années, sans 1 pièce trop peu relevée ». */
-function climateScope(c: AnonReport['climateDays']): string {
-  if (!c) return '';
-  const days = c.kept < c.total ? `, sur les ${c.kept} jours relevés les deux années` : '';
-  return `${days}${c.out ? `, sans ${c.out} pièce${c.out > 1 ? 's' : ''} trop peu relevée${c.out > 1 ? 's' : ''}` : ''}`;
 }
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -100,7 +97,7 @@ export function anonReportHtml(r: AnonReport): string {
       lease ? ', <strong>période du bail uniquement</strong> : aucun jour avant ou après n\'est compté.' : `, comparée aux mêmes jours de ${r.year - 1}.`
     }</p>
     <div class="kpis">
-      <article class="kpi"><p class="t-tile">Consommation</p><p class="kpi-value">${kwh(r.total)}</p>${lease ? '' : `<p class="kpi-sub">${change(r.total, r.prevTotal)} vs ${r.year - 1}</p>`}</article>
+      <article class="kpi"><p class="t-tile">Consommation</p><p class="kpi-value">${kwh(r.total)}</p>${lease ? '' : `<p class="kpi-sub">${r.compared ? change(r.compared.now, r.compared.before) : change(r.total, r.prevTotal)} vs ${r.year - 1}${r.comparedNote ? ` <small class="muted">${r.comparedNote}</small>` : ''}</p>`}</article>
       ${r.cost !== null ? `<article class="kpi"><p class="t-tile">Coût estimé (abonnement inclus)</p><p class="kpi-value">${nf0.format(r.cost)} €</p></article>` : ''}
       <article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${share(r.heating)} % / ${share(r.water)} %</p><p class="kpi-sub">${kwh(r.heating)} · ${kwh(r.water)}</p></article>
       ${r.dju !== null ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (DJU, base ${DJU_BASE} °C)</p><p class="kpi-value">${nf0.format(r.dju)}</p>${r.djuPrev && !lease ? `<p class="kpi-sub">${change(r.dju, r.djuPrev)} vs ${r.year - 1}</p>` : ''}</article>` : ''}
@@ -109,7 +106,7 @@ export function anonReportHtml(r: AnonReport): string {
     <ul class="facts">
       ${r.peak ? `<li>Jour le plus consommateur : <strong>${longDate(r.peak.day)}</strong> (${kwh(r.peak.kwh)}).</li>` : ''}
       ${top ? `<li>Pièce la plus consommatrice : <strong>${names.get(top.id)}</strong> (${kwh(top.now)}).</li>` : ''}
-      ${r.climateChange !== null && !lease ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(r.climateChange)}</strong> par degré-jour par rapport à ${r.year - 1}${climateScope(r.climateDays)}.</li>` : ''}
+      ${r.climateChange !== null && !lease ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(r.climateChange)}</strong> par degré-jour par rapport à ${r.year - 1}.</li>` : ''}
       ${r.estimated ? `<li class="muted">Certains jours de ${lease ? 'la période' : r.year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
     <h3>Mois par mois</h3>
@@ -121,10 +118,11 @@ export function anonReportHtml(r: AnonReport): string {
       .map(
         (x) =>
           `<tr><td>${names.get(x.id)}</td><td class="num">${nf0.format(x.now)}</td>${
-            lease ? `<td class="num">${share(x.now)} %</td>` : `<td class="num">${nf0.format(x.before)}</td><td class="num">${change(x.now, x.before)}</td>`
+            lease ? `<td class="num">${share(x.now)} %</td>` : `<td class="num">${nf0.format(x.before)}</td><td class="num">${x.compared === null ? '—' : x.compared ? change(x.compared.now, x.compared.before) : change(x.now, x.before)}</td>`
           }</tr>`,
       )
       .join('')}</tbody></table></div>
+    ${r.comparedNote ? `<p class="hint muted">Évolution : ${r.comparedNote}. Les kWh du tableau sont tous ceux mesurés.</p>` : ''}
     ${r.extras}
     <p class="hint muted">Document anonymisé généré le ${longDate(r.generated)} par l'application Historique énergie (sources : ${r.sources}). Pièces désignées par des pseudonymes ; aucune adresse, coordonnée, identifiant ni donnée horaire.</p>
   </section>`;

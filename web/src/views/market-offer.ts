@@ -59,13 +59,14 @@ function result(o: MarketOffer): string {
     ['Tempo', total(year.tempo)],
   ];
   rows.sort((a, b) => a[1] - b[1]);
+  const doubts = marketDoubts(o, (year.hphc.subscription / days.length) * (365.25 / 12));
   return `<p id="market-result">${span}, ${verdict}.</p>
-    ${marketDoubts(o).map((d) => alertHtml('info', esc(d))).join('')}
+    ${doubts.length ? alertHtml('warn', doubts.map(esc).join('<br>'), { id: 'market-doubts' }) : ''}
     ${table(['Offre', 'Coût, abonnement compris'], rows.map(([name, eur]) => [esc(name), fmtEur(eur)]))}
     ${countedNote(
       `${scope === 'logement' ? 'tout le logement' : 'les radiateurs et le chauffe-eau seulement'}, ${days.length} jours, vos habitudes telles quelles. ${nf0.format(mine.cheap * 100)} % de votre consommation tombe ${
         o.holidays ? 'un week-end ou un jour férié' : 'un week-end'
-      }. Les prix saisis sont appliqués à toute la période ; les tarifs réglementés, ceux en vigueur chaque jour. Tarifs réglementés à la puissance de votre contrat, sur ces 12 mois seulement : la carte du dessus couvre toute la période. Heures creuses supposées aux mêmes heures que les vôtres${
+      }. Les prix saisis sont appliqués à toute la période ; les tarifs réglementés, ceux en vigueur chaque jour. Tarifs réglementés à la puissance de votre contrat, sur les mêmes jours. Heures creuses supposées aux mêmes heures que les vôtres${
         scope === 'logement' ? ', et vos autres usages répartis sur la journée (8 h sur 24 en heures creuses)' : ''
       }.`,
     )}`;

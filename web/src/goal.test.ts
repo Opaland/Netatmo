@@ -2,9 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { type DayRecord, addDays, minusYears } from './aggregate';
 import type { Weather } from './analysis';
-import { GOAL_CHOICES, MAX_GOAL, goalOf, goalProgress, goalSentence, validGoals, withGoal } from './goal';
+import { GOAL_CHOICES, MAX_GOAL, goalOf, goalProgress as progress, goalSentence, validGoals, withGoal } from './goal';
+import { lostRoomDays } from './room-offline';
 
 const LAST = '2026-01-31';
+/** As the card does (views/piece.ts): with the days each room lost. */
+const goalProgress = (records: DayRecord[], room: string, weather: Weather, last: string, goal: number, stopped: { room: string; from: string }[] = []) => progress(records, room, weather, last, goal, lostRoomDays(records, last, stopped));
 /** Two seasons, Sept to `LAST`: each day `t` °C (so 18 − t degree days), `perDju` kWh per degree day. */
 function seasons(tNow: number, tRef: number, perNow: number, perRef: number): { records: DayRecord[]; weather: Weather } {
   const records: DayRecord[] = [];
@@ -21,16 +24,16 @@ function seasons(tNow: number, tRef: number, perNow: number, perRef: number): { 
 }
 
 describe('objectif de pièce à climat égal (#152)', () => {
-  it('un mois perdu n’est pas un objectif atteint (D172)', () => {
+  it('un mois perdu n’est pas un objectif atteint', () => {
     const { records, weather } = seasons(6, 6, 1, 1);
     const p = goalProgress(records.filter((r) => !r.day.startsWith('2025-11')), 'r-ch', weather, LAST, 10)!;
     expect(p.change).toBeCloseTo(0, 9);
     expect(p.days).toBe(153 - 30);
   });
-  it('un radiateur arrêté volontairement garde ses jours, un vrai 0 (D172)', () => {
+  it('un radiateur arrêté volontairement garde ses jours, un vrai 0', () => {
     const { records, weather } = seasons(6, 6, 1, 1);
     const cut = records.filter((r) => r.room !== 'r-ch' || r.day < '2025-11-11');
-    const p = goalProgress(cut, 'r-ch', weather, LAST, 10, new Map([['r-ch', '2025-11-11']]))!;
+    const p = goalProgress(cut, 'r-ch', weather, LAST, 10, [{ room: 'r-ch', from: '2025-11-11' }])!;
     expect(p.change).toBeCloseTo((71 / 153 - 1) * 100, 6);
     expect(goalSentence(p, '11 nov. 2025')).toMatch(/arrêté depuis le 11 nov\. 2025/);
     expect(goalSentence(p, '11 nov. 2025')).not.toMatch(/Bravo/);

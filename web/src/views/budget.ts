@@ -2,6 +2,8 @@
 // and the effect of a new regulated tariff (S-2.11). Filled into placeholders left by
 // views/home.ts; every figure carries its method.
 import { addDays, dayOfYear, daysInYear, minusYears, total } from '../aggregate';
+import { missedKwh } from '../home';
+import { homeScope } from './verdict-scope';
 import { energyCostTrve, offPeakShares, projectYear } from '../analysis';
 import { ds, rerender } from '../app';
 import { periodAt } from '../offers';
@@ -24,7 +26,7 @@ import {
   readPref,
   writePref,
 } from '../money';
-import { contracts, costAvailable, costOf, esc, fmtEur, firstDay, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
+import { contracts, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
 import { html } from '../trusted';
 import { TODO_RANK, type TodoItem, budgetItem } from '../todo';
 import { BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, budgetAlert, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText } from '../bill';
@@ -68,8 +70,10 @@ function yearBudget() {
   const spent = costOf(all, from, last);
   if (spent === null) return null;
   const p = projectYear(all, last);
+  // #1001: the days without a reading were used too, as in the year-end tile
+  const missed = p ? 1 + missedKwh(homeScope(all, from, last).v) / p.ytd : 1;
   const days = daysInYear(last);
-  return { year, scope, ...budgetStatus(budget, spent, total(all, from, last), p ? p.projected : null, dayOfYear(last) + 1, days) }; // #244: the last day is paid, so it counts
+  return { year, scope, ...budgetStatus(budget, spent, total(all, from, last), p ? p.projected * missed : null, dayOfYear(last) + 1, days) }; // #244: the last day is paid, so it counts
 }
 type YearBudget = NonNullable<ReturnType<typeof yearBudget>>;
 
@@ -262,6 +266,7 @@ function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
   const g = newGrid(rows, c.kva, last);
   if (!g || readPref(LS_GRID_SEEN) === g.next.from) return null;
   const from = addDays(minusYears(last), 1);
+  if (firstDay() > from) return null; // #1003: « par an » needs a year of data
   const recs = ds!.records.filter((r) => r.day >= from && r.day <= last);
   const off = offCol();
   const shares = offPeakShares(ds!.tariffs, off);
@@ -275,22 +280,20 @@ function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
   const when = `${future ? 'à partir du' : 'depuis le'} ${longDate(g.next.from)}`;
   // direction D (D140): on the Accueil, one row of « À faire »; the whole alert (how
   // it is computed, « Masquer ») is on the screen the row opens
-  // #1003: an amount « par an » needs the year it prices: twelve days said « +7 € par an »
-  const known = firstDay() <= from;
   if (where === 'accueil')
     return {
       key: 'tariff',
       rank: TODO_RANK.tariff,
       state: 'info',
       // a rise is a reason to compare; a fall is only worth knowing
-      title: known && imp.total > 0 ? 'Comparer les offres' : 'Nouveau tarif réglementé',
-      sub: `Nouveau tarif réglementé ${when}${known ? `\u00a0: ${signedEur(imp.total)} par an` : ''}.`,
+      title: imp.total > 0 ? 'Comparer les offres' : 'Nouveau tarif réglementé',
+      sub: `Nouveau tarif réglementé ${when}\u00a0: ${signedEur(imp.total)} par an.`,
       href: '#outils-offres',
     };
-  const action = `${known ? '' : '<p>Son effet sur votre facture sera chiffré avec un an de données.</p>'}${!known ? '' : `<p><strong>${signedEur(imp.total)} par an</strong>${imp.pct !== null ? ` (${pct(imp.pct)})` : ''} pour votre consommation.</p>
+  const action = `<p><strong>${signedEur(imp.total)} par an</strong>${imp.pct !== null ? ` (${pct(imp.pct)})` : ''} pour votre consommation.</p>
     <details class="table-details"><summary>Comment c'est calculé</summary>
       <p class="hint">Dont ${signedEur(imp.energy)} d'énergie et ${signedEur(imp.subscription)} d'abonnement. Les mêmes ${fmtKwh(kwh)} (chauffage + chauffe-eau, du ${longDate(from)} au ${longDate(last)}, avec leur répartition heures pleines / creuses) sont chiffrés à l'ancienne grille (${priceLine(g.prev)}, abonnement ${fmtEur(g.prev.fixedYear)} par an) puis à la nouvelle (${priceLine(g.next)}, abonnement ${fmtEur(g.next.fixedYear)} par an), pour ${c.kva} kVA. Source : grille publiée par la CRE (open data EDF). Le reste du logement n'est pas compté.</p>
-    </details>`}
+    </details>
     <p class="alert-actions"><button type="button" class="link grid-seen" id="grid-seen">Masquer jusqu'au prochain tarif</button></p>`;
   return `<div id="grid-card">${alert('info', `Nouveau tarif réglementé ${when}`, '', action)}</div>`;
 }

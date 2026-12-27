@@ -2,11 +2,11 @@
 // what was sent (pseudonyms only, S-5.7), model / tokens / cost folded under « Détails » and a useful
 // vote (S-5.8). #753: the rooms and schedules the text cites are links built by the app.
 import { activeRooms, ds } from '../app';
-import { type Vote, loadVotes, pseudonymLegend, saveVote, usageLine, sentFacts, votable } from '../insight';
+import { type Vote, loadVotes, pseudonymLegend, saveVote, usageLine, sentFacts, votable, insightTitle } from '../insight';
 import { insightTargets, linkSplitter } from '../insight-links';
 import { type LinkSplit, renderMarkdown } from '../markdown';
 import { esc, longDate } from '../ui';
-import { localDateTime, monthLong } from '../glossary';
+import { localDateTime } from '../glossary';
 import { html } from '../trusted';
 import { icon, type IconName } from '../icons';
 
@@ -19,9 +19,6 @@ export function summaryOf(md: string): string {
   return [title ? `**${title}**` : '', two ?? ''].filter(Boolean).join('\n\n');
 }
 
-/** #1013: the month the text is about: « Analyse du mois : octobre 2026 » (the demo's example has none). */
-const monthOf = (period: string) => (votable(period) ? `\u00a0: ${monthLong(period)}` : '');
-
 /** #753: the words of the analysis to link: this home's rooms (as shown) and the pseudonyms sent. */
 function linksOf(pseudonyms: Record<string, string> | undefined): LinkSplit {
   return linkSplitter(insightTargets(activeRooms(), pseudonyms));
@@ -31,9 +28,10 @@ export function mountInsight(el: HTMLElement | null, summary = false) {
   const ins = ds?.insights;
   if (!el || !ins) return;
   const links = linksOf(ins.pseudonyms);
+  const title = insightTitle(ins.period); // #1013
   if (summary) {
     el.removeAttribute('aria-busy');
-    el.innerHTML = html`<div class="card-head"><h2>Analyse du mois${monthOf(ins.period)}</h2><span class="tag">rédigée par l'IA</span></div>
+    el.innerHTML = html`<div class="card-head"><h2>${esc(title)}</h2><span class="tag">rédigée par l'IA</span></div>
     <div class="md">${renderMarkdown(summaryOf(ins.markdown), 3, links)}</div>
     <p class="card-foot"><a class="link" href="#outils-analyse">Lire l'analyse complète</a></p>`;
     return;
@@ -43,7 +41,7 @@ export function mountInsight(el: HTMLElement | null, summary = false) {
   const btn = (v: Vote, label: string, mark: IconName) =>
     `<button type="button" class="chip" data-insight-vote="${v}" aria-pressed="${vote === v}">${icon(mark, 'inline')}&nbsp;${label}</button>`;
   el.removeAttribute('aria-busy');
-  el.innerHTML = html`<div class="card-head"><h2>Analyse du mois${monthOf(ins.period)} <small class="muted">rédigée par l'IA</small></h2></div>
+  el.innerHTML = html`<div class="card-head"><h2>${esc(title)} <small class="muted">rédigée par l'IA</small></h2></div>
     <div class="md">${renderMarkdown(ins.markdown, 3, links)}</div>
     <p class="hint muted">Générée le ${esc(ins.generated.length > 10 ? localDateTime(ins.generated) : longDate(ins.generated))} à partir des chiffres calculés par l'application${
       ins.verified === false ? ' — <strong>attention : certains nombres du texte n\'ont pas pu être vérifiés</strong>' : ''

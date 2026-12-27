@@ -8,23 +8,12 @@
 // - 360 px phone, text at 200 %: no horizontal scroll, nothing sticks out;
 // - axe-core clean in light, dark and high contrast (7:1), light and dark.
 // Run after `npm run build`: node e2e/plannings.mjs   (port E2E_PORT, captures: e2e/captures.mjs)
-import { spawn } from 'node:child_process';
-import { axeAudit, axeKept } from './lib.mjs';
+import { axeAudit, axeKept, startPreview } from './lib.mjs';
 import { chromium, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
 
-const PORT = Number(process.env.E2E_PORT ?? 4187);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
-const busy = await fetch(`http://localhost:${PORT}/`).then(
-  () => true,
-  () => false,
-);
-if (busy) {
-  console.error(`E2E : le port ${PORT} est déjà utilisé, définir E2E_PORT.`);
-  process.exit(1);
-}
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-const base = `http://localhost:${PORT}/`;
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4187));
 const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
 const t0 = Date.now();
@@ -32,15 +21,6 @@ const progress = (s) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s]
 const PAGES = ['outils-plannings', 'historique-calendrier', 'parametres-contrat'];
 const WAIT = { 'outils-plannings': '#plannings-summary', 'historique-calendrier': '#absence-card', 'parametres-contrat': '#hc-card #hc-now', 'outils-voiture': '#ev-card #ev-result table' };
 
-async function waitForServer() {
-  for (let i = 0; i < 50; i++) {
-    try {
-      if ((await fetch(base)).ok) return;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error('preview server did not start');
-}
 const ready = (page) => page.waitForSelector('#view[data-ready]', { state: 'attached', timeout: 30000 });
 async function go(page, key) {
   const tab = page.locator(`.tabs [data-view="${key}"]`);
@@ -64,7 +44,6 @@ async function audit(page, where, enhanced = false) {
 const text = async (page, sel) => (await page.locator(sel).first().innerText()).replace(/\s+/g, ' ');
 
 try {
-  await waitForServer();
   const browser = await (BROWSER === 'webkit' ? webkit : chromium).launch();
 
   {
@@ -257,7 +236,7 @@ try {
 } catch (err) {
   errors.push(`plannings: ${err}`);
 } finally {
-  server.kill();
+  stop();
 }
 if (errors.length) {
   console.error(`${errors.length} problème(s) :\n- ${errors.join('\n- ')}`);

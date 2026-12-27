@@ -95,7 +95,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
           `<span class="cell-name"><a class="link" href="#piece-${esc(encodeURIComponent(x.id))}" data-room-link="${esc(x.id)}"><span class="swatch" style="background:${roomColor(x.id)}"></span>${esc(x.name)}</a> <small class="muted">${CATEGORY_LABEL[x.category]}</small></span>`,
           v,
           pSum ? `${nf0.format((v / pSum) * 100)}\u00a0%` : '—',
-          pwin ? b : '—', // #1016: no reading a year before is not 0
+          pBefore.has(x.id) ? b : '—', // #1016: never « 0 » for a year not collected
           run ? `<small>${esc(offlineText(run))}</small>` : d === null ? '—' : pct(d),
           ...(hasTemps
             ? [
@@ -159,7 +159,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
         data: pSorted.map((x) => Math.round(pNow.get(x.id) ?? 0)),
         colors: pSorted.map((x) => roomColor(x.id)),
       },
-      ...(pwin ? [{ name: 'Un an plus tôt', color: cssVar('--usage-other'), data: pSorted.map((x) => Math.round(pBefore.get(x.id) ?? 0)) }] : []),
+      ...(pBefore.size ? [{ name: 'Un an plus tôt', color: cssVar('--usage-other'), data: pSorted.map((x) => Math.round(pBefore.get(x.id) ?? 0)) }] : []),
     ],
     price: avgPrice(),
     onClick: (i) => (location.hash = `#piece-${encodeURIComponent(pSorted[i].id)}`),

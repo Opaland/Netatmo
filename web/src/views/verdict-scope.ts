@@ -8,11 +8,8 @@ import { ds } from '../app';
 import { type MoneyVerdict, heatVerdict } from '../home';
 import { costAvailable, costOf, fmtEur, fmtKwh } from '../ui';
 import { woodIn } from '../wood';
-import { daysBetween, lostText } from '../periods';
-import { plural } from '../glossary';
-import { lostDays, pairedYears, tooFewDays } from '../measured-days';
-import { comparableRecords, referenceLeftOut, stoppedSince } from './offline-rooms';
-import { stoveRooms } from './wood-state';
+import { lostDaysIn, lostText, pairedRecords } from '../room-offline';
+import { comparableRecords, offlineInfo, referenceLeftOut } from './offline-rooms';
 
 export interface Money {
   value: number;
@@ -44,21 +41,14 @@ export function spentIn(records: DayRecord[], from: string, to: string, wood: Ma
 
 export function yoy(all: DayRecord[], from: string, to: string, wood: Map<string, [number, number]> | null = null): number | null {
   if (!all.some((r) => r.day <= minusYears(to))) return null;
-  const cmp = comparableRecords(all, from, to); // #346: a room no longer measured is not « en baisse »
-  if (!woodCounts(cmp.out)) wood = null;
-  const records = pairedYears(cmp.records, from, to, stoppedSince()); // D172: on the days read on both sides
+  // #346: a room no longer measured is not « en baisse »; #1000: a day lost on one side leaves the other
+  const records = pairedRecords(comparableRecords(all, from, to).records, from, to, offlineInfo().lost);
   const first = all.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
   const side = (f: string, t: string) => spentIn(records, f, t, wood, first);
   const now = side(from, to);
   const before = side(minusYears(from), minusYears(to));
   return now.unit === before.unit ? pctChange(now.value, before.value) : pctChange(now.kwh, before.kwh);
 }
-
-/**
- * D172: the stove's wood goes with its room: left out of a comparison (`out`, raw ids), its wood
- * is too, or the heat of that room would count on one side of its own absence only.
- */
-const woodCounts = (out: Set<string>) => !out.size || stoveRooms().some((id) => !out.has(id));
 
 export interface Scope {
   /** The records counted: without the rooms left out (#433: with the wood as day records when it counts). */
@@ -77,10 +67,8 @@ export interface Scope {
   m: MoneyVerdict | null;
   /** #570: the rooms not measured on both sides of a reference (left out of every figure), named. */
   unmeasured: { names: string[]; phrase: string };
-  /** D172: « sur 12 jours relevés (18 perdus) » when days of the period have no reading at all, or ''. */
+  /** #1001: « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or ''. */
   lost: string;
-  /** D172: « 1 jour relevé sur 26 » when too little was read to compare (then no verdict), or ''. */
-  few: string;
 }
 
 /**
@@ -89,17 +77,13 @@ export interface Scope {
  */
 export function homeScope(all: DayRecord[], from: string, to: string, wood: Map<string, [number, number]> | null = null): Scope {
   const off = comparableRecords(all, from, to);
-  if (!woodCounts(off.out)) wood = null;
   // #570: a room without readings on one side of a reference year (the water heater missing all
   // year, a radiator added since) is left out of both sides and named, never the reference year
   const both = referenceLeftOut(off.records, from, to);
   const cmp = { records: both.records, left: off.left };
   const elec = money(cmp.records, from, to);
-  const h = heatVerdict(cmp.records, from, to, ds!.weather, elec.unit === '€' ? elec.value : null, wood, stoppedSince());
+  const h = heatVerdict(cmp.records, from, to, ds!.weather, elec.unit === '€' ? elec.value : null, wood, offlineInfo().lost);
   const w = h.wood;
-  const days = daysBetween(from, to);
-  const read = days - lostDays(cmp.records, from, to);
-  const few = !h.v && tooFewDays(read, days) ? `${plural(read, 'jour relevé', 'jours relevés')} sur ${days}` : '';
   const spent = w ? { value: elec.value + (elec.unit === '€' ? w.eur : w.kwh), unit: elec.unit, kwh: elec.kwh + w.kwh } : elec;
-  return { records: h.records, left: cmp.left, spent, elec, wood: !!w, v: h.v, m: h.m, unmeasured: { names: both.names, phrase: both.phrase }, lost: lostText(h.v?.lost ?? 0, days), few };
+  return { records: h.records, left: cmp.left, spent, elec, wood: !!w, v: h.v, m: h.m, unmeasured: { names: both.names, phrase: both.phrase }, lost: h.v ? lostText(lostDaysIn(cmp.records, offlineInfo().lost, from, to).size) : '' };
 }
