@@ -73,6 +73,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   répondait pas à la connexion, les identifiants partaient vers le serveur de secours d'Intuis. Le repli
   ne part plus que depuis le serveur par défaut ; une variable vide vaut le serveur par défaut.
 
+- **Des prises Meross qui ne répondent plus se voient** (V3) : après trois nuits de suite sans aucune
+  prise qui réponde, la source est dite en échec (jusqu'ici, réussie). Une nuit avec une réponse remet le
+  compte à zéro.
+
 ### Application
 
 #### Nouveautés : fonctionnalités
@@ -213,6 +217,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   en détail » ne compte que les jours mesurés et la ligne dit « N jours sur M, incomplet ». Jusqu'ici, une
   prise Shelly comptait sa moyenne les jours manquants : ses kWh baissent quand des jours manquent, et le
   reste passe en « Veille » ou « Non attribué ».
+- **La page Électroménager dit pourquoi un jour à 0 Wh manque** (V2) : Meross rend aussi 0 pour une prise
+  débranchée ou hors ligne, la collecte ne le garde pas.
 - **« Mes gestes » : une hausse de tarif ne passe plus pour un effet du geste.** Le chauffe-eau se
   mesurait en euros au prix de chaque jour : un geste noté fin janvier aurait paru coûteux dès la
   hausse du 1er février. Les jours d'avant et d'après sont maintenant comptés au prix du jour du

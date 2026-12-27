@@ -512,3 +512,42 @@ def test_the_demo_plugs_are_written_by_the_collection_with_a_gap_never_0(tmp_pat
     st = store.meta["sources"]["meross"]
     assert st["ok"].startswith(today.isoformat()) and st["since"] == days[0] and "error" not in st
     assert st["note"].startswith("3 prises, 3 en ligne, 2 avec historique") and "7 à 0 Wh non gardés" in st["note"]
+
+
+def test_a_night_no_plug_answers_fails_the_source_from_the_third(tmp_path, monkeypatch):
+    """V3 (owner, 26/12/2026): three nights in a row, not three runs; one answering plug starts over."""
+    import collector.__main__ as main
+
+    sources = main.Sources(None)
+    store = Store(tmp_path, "pw")
+    settings = Settings(meross_email=EMAIL, meross_password=PASSWORD)
+
+    def night(day: str, **counts) -> str:
+        sources.now = f"{day}T03:00:00+00:00"
+        monkeypatch.setattr(meross, "collect", lambda *a, **k: meross.Counts(**counts))
+        return main._meross(settings, store, TZ, sources)
+
+    silent = {"plugs": 2, "online": 1, "failed": 1}
+    night("2026-12-01", **silent)
+    night("2026-12-01", **silent)  # a second run of the same night
+    night("2026-12-02", **silent)
+    assert "error" not in sources.state["meross"]
+    row = night("2026-12-03", plugs=2)
+    assert row == "| Prises Meross | échec : aucune prise ne répond depuis 3 nuits |"
+    assert sources.state["meross"]["message"] == "Meross : aucune prise ne répond depuis 3 nuits"
+    assert sources.state["meross"]["error"] > sources.state["meross"]["ok"]
+    assert "4 nuits" in night("2026-12-04", plugs=2)
+    night("2026-12-05", plugs=2, online=1, with_history=1)
+    night("2026-12-06", **silent)
+    assert sources.state["meross"]["ok"].startswith("2026-12-06")
+
+
+def test_an_account_without_any_plug_is_not_a_silent_night(tmp_path, monkeypatch):
+    import collector.__main__ as main
+
+    sources = main.Sources(None)
+    monkeypatch.setattr(meross, "collect", lambda *a, **k: meross.Counts())
+    for day in (1, 2, 3, 4):
+        sources.now = f"2026-12-0{day}T03:00:00+00:00"
+        main._meross(Settings(meross_email=EMAIL, meross_password=PASSWORD), Store(tmp_path, "pw"), TZ, sources)
+    assert "error" not in sources.state["meross"]
