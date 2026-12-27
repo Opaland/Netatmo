@@ -192,6 +192,8 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 - **Une date tapée chiffre à chiffre est la date enregistrée** : la page se redessinait à chaque chiffre
   et ramenait au mois (15/11/2023 devenait 01/03/2023) ; la période déplacée garde le focus (#981).
 - **« Aller au contenu »**, premier arrêt du clavier (#983).
+- **Voiture électrique : la puissance souscrite simulée est dite.** Choisie dans « Quelle offre coûte le
+  moins ? », elle changeait les montants sans un mot, et à 18 kVA l'écran accusait les relevés (#946).
 - **Impression** : un graphique tient dans la feuille au lieu d'être coupé (#984) ; en thème sombre, la
   page s'imprime en clair, par le bouton ou par le menu du navigateur (#966) ; les commandes d'écran ne
   sortent plus (#967), les pastilles de légende et le nom de la pièce sortent.

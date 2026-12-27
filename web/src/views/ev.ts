@@ -73,7 +73,7 @@ export function mountEv(view: HTMLElement) {
     <div id="ev-result" class="sim-result" aria-live="polite"></div>
     <div id="ev-peak" class="sim-result"></div>
     <details class="table-details"><summary>Comment c'est calculé</summary>
-      <p class="hint">Chaque jour, la voiture se recharge de l'énergie de la semaine divisée par 7, à puissance constante, à partir de l'heure choisie (au-delà de minuit si besoin). Les heures creuses sont celles dites sous le résultat : lues dans vos relevés à la demi-heure, sinon saisies dans ${GEAR}Mon contrat, sinon supposées de 22 h à 6 h ; une demi-heure coupée par une borne compte au prorata de ses minutes. Cette énergie est ajoutée aux heures creuses ou pleines de chaque jour des 12 derniers mois, puis les trois offres sont recalculées comme le comparateur ci-dessus : tarifs réglementés en vigueur chaque jour (CRE), abonnement compris, couleur Tempo réelle du jour où la recharge commence, puissance de votre contrat (ou celle simulée ci-dessus).</p>
+      <p class="hint">Chaque jour, la voiture se recharge de l'énergie de la semaine divisée par 7, à puissance constante, à partir de l'heure choisie (au-delà de minuit si besoin). Les heures creuses sont celles dites sous le résultat : lues dans vos relevés à la demi-heure, sinon saisies dans ${GEAR}Mon contrat, sinon supposées de 22 h à 6 h ; une demi-heure coupée par une borne compte au prorata de ses minutes. Cette énergie est ajoutée aux heures creuses ou pleines de chaque jour des 12 derniers mois, puis les trois offres sont recalculées comme dans « Quelle offre coûte le moins ? » : tarifs réglementés en vigueur chaque jour (CRE), abonnement compris, couleur Tempo réelle du jour où la recharge commence, puissance de votre contrat (ou celle simulée dans « Quelle offre coûte le moins ? »).</p>
       <p class="hint">Dépassements : à chaque demi-heure de la courbe de charge Linky, on ajoute la puissance de la recharge et on compare à la puissance souscrite (kVA assimilés à des kW). La courbe est une moyenne sur 30 minutes : un appel bref plus fort n'y apparaît pas, la marge réelle est donc plus faible.</p>
       <p class="hint muted">Hypothèses : recharge tous les jours à la même heure, pertes de charge comprises dans l'énergie saisie (environ 10 %), aucun changement d'habitude les jours rouges Tempo, pas d'offre spéciale véhicule électrique (heures super creuses). La conversion en kilomètres suppose ${REF_KWH_100} kWh/100 km.</p>
     </details>
@@ -125,7 +125,13 @@ export function mountEv(view: HTMLElement) {
     const bWithout = best(without);
     const days = withEv.hphc.days;
     if (!days) {
-      zone.innerHTML = html('<p class="hint muted">Pas assez de jours chiffrables sur les 12 derniers mois (tarifs ou couleurs Tempo manquants).</p>');
+      // #946: a power simulated in Offres follows the user here; without a tariff at that power, no day has a price
+      zone.innerHTML = html(
+        state.simKva
+          ? `<p class="hint">Aucun tarif réglementé connu à ${state.simKva} kVA, la puissance simulée dans <a href="#outils-offres">Quelle offre coûte le moins ?</a> Choisissez-y une autre puissance, ou celle de votre contrat.</p>`
+          : '<p class="hint muted">Pas assez de jours chiffrables sur les 12 derniers mois (tarifs ou couleurs Tempo manquants).</p>',
+      );
+      peakZone.innerHTML = html('');
       return;
     }
     const endMin = Math.round((v.startHour + plan.hours) * 60) % 1440;
@@ -150,6 +156,7 @@ export function mountEv(view: HTMLElement) {
         `+${fmtEur(tot(withEv, k) - tot(without, k))}`,
       ]),
     )}
+    ${state.simKva ? html`<p class="hint">Puissance souscrite simulée : ${state.simKva} kVA (choisie dans <a href="#outils-offres">Quelle offre coûte le moins ?</a>), pas celle de votre contrat.</p>` : ''}
     <p class="hint muted">Abonnement compris, ${days} jours chiffrés entre le ${longDate(splits[0]?.day ?? from)} et le ${longDate(last)}, ${
       d.linky.size ? 'tout le logement (Linky)' : 'radiateurs et chauffe-eau seulement (sans Linky, « sans voiture » ne couvre pas tout le logement ; la différence reste juste)'
     }.</p>`;

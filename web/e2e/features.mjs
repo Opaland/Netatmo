@@ -520,6 +520,13 @@ try {
         const hs = await m(key, () => [...document.querySelectorAll('.sim-form')].flatMap((f) => [...f.querySelectorAll('input:not([type=checkbox], [type=radio]), select')].map((e) => Math.round(e.getBoundingClientRect().height))));
         check(hs.length > 1 && new Set(hs).size === 1, `#945 : ${key}, des champs de hauteurs différentes sur le même formulaire (${[...new Set(hs)].join(', ')} px)`);
       }
+      // #946: a power simulated in Offres follows the user to the car: said there, and named when it has no tariff
+      for (const [kva, want] of [['15', 'Puissance souscrite simulée : 15 kVA'], ['18', 'Aucun tarif réglementé connu à 18 kVA'], ['', null]]) {
+        await m('outils-offres', () => 0);
+        await page.locator('[data-set=simKva]').selectOption(kva);
+        const said = await m('outils-voiture', () => document.querySelector('#ev-result').innerText.replace(/\s+/g, ' '));
+        check(want ? said.includes(want) : /Avec la voiture/.test(said) && !/simulée/.test(said), `#946 : voiture, puissance simulée « ${kva} » : ${said.slice(-200)}`);
+      }
       const chips = await m('outils-questions', () => {
         const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
         const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
