@@ -248,7 +248,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
   <section class="card" id="plug-names-card" hidden></section>
   ${statusLink}
   <section class="card"><div class="card-head"><h2>Home Assistant, liaison des pièces</h2></div>
-    <p class="hint muted">L'état des capteurs Home Assistant importés et l'accord fenêtre / radiateur se lisent dans <a href="#confort">Pièces → Air et confort</a>, comme la liaison entre pièces et modules de la station.</p></section>`,
+    <p class="hint muted">L'état des capteurs Home Assistant importés et l'accord fenêtre / radiateur se lisent dans <a href="#confort-capteurs">Pièces → Air et confort → Capteurs Home Assistant</a> ; la liaison entre pièces et modules de la station, dans <a href="#confort-sondes">Radiateur et station</a>.</p></section>`,
     etat: `${statusFold}<details class="card fold" id="devices-fold"><summary><h2>État des appareils</h2> <span class="fold-sub">modules, piles, passerelle</span></summary><div id="devices-card" data-reading hidden></div></details>`,
     contrat: `${tenant().on ? tenantNote('Le contrat partagé est masqué') : contractSection()}${demo || hasToken() ? '' : '<p class="hint muted">Pour partager le contrat, connectez-vous à GitHub dans <a href="#parametres-sources">Sources de données</a>.</p>'}${msg}`,
     foyer: `${inviteCard}

@@ -108,6 +108,9 @@ export interface Drop {
   fall: number; // °C lost
 }
 
+/** °C lost in one hour at most that only an open window (or a door to the outside) explains: read here and by cooling.ts (#804). */
+export const SHARP_FALL = 1.5;
+
 /** Whether the setpoint went down between the half hours `from` and `to` (a setback, not a window). */
 function setpointDown(sp: (number | null)[], from: number, to: number): boolean {
   for (let k = Math.max(1, from + 1); k <= to; k++) if (sp[k] !== null && sp[k - 1] !== null && sp[k]! < sp[k - 1]!) return true;
@@ -119,7 +122,7 @@ function setpointDown(sp: (number | null)[], from: number, to: number): boolean 
  * `minFall` °C in one hour at most (two half hours) while the setpoint did not go down in the two
  * hours before. A night setback lowers the setpoint, so it is not counted. room -> day -> largest fall.
  */
-export function tempDrops(r30: Room30, from: string, to: string, minFall = 1.5): Map<string, Map<string, Drop>> {
+export function tempDrops(r30: Room30, from: string, to: string, minFall = SHARP_FALL): Map<string, Map<string, Drop>> {
   const out = new Map<string, Map<string, Drop>>();
   for (const [room, days] of r30) {
     for (const [d, cols] of days) {

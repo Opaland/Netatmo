@@ -25,14 +25,16 @@ import { INSTALL_HASH, inviteUrl } from './invite';
 import { validInvoice } from './invoice';
 import { loadNote } from './local-store';
 import { declinedPairs } from './module-match';
-import { MAX_RANGES, parseHcRanges, periodsOfTyped, resolveOffPeak, shareOn, slotShares } from './offpeak';
+import { MAX_RANGES, declaredRangesOn, offPeakSentence, parseHcRanges, periodOfDay, periodOn, periodsOfTyped, rangesOfDay, resolveOffPeak, shareOn, slotShares, typedText } from './offpeak';
 import { agreePlurals } from './glossary';
 import { parseFlags } from './onboarding';
 import { STOP_REASONS, parseStopped } from './room-offline';
 import { BURNT_SEASONS, MAX_BURNT_STERES, MAX_PURCHASES, SPECIES, parseWood, woodSeasons } from './wood';
-import { HISTORY_PAGES, METER_PAGES, SETTINGS, TOOLS, parseRoute, routeKey } from './router';
+import { COMFORT_PAGES, HISTORY_PAGES, METER_PAGES, SETTINGS, TOOLS, parseRoute, routeKey } from './router';
 import { LOWER_KINDS, MAX_LOWER_MARKERS, MAX_LOWER_ROOMS, validLower } from './lower';
+import { ACT_KINDS, MAX_ACTS, MAX_ACT_NOTE, parseActs, sortActs } from './mes-gestes';
 import { MAX_GOAL, goalOf, validGoals } from './goal';
+import { MAX_MONTHLY, PLAN_COUNTS, billingPeriod, fairMonthly, regularisation, regularisationText, validBudgetScope, validPlan } from './bill';
 import { ROOM_ID } from './room-id';
 import { DEFAULT_LOCK_MINUTES, LOCK_CHOICES, lockMinutes, lockNotice } from './session';
 import { readShellyPrefs } from './shelly-prefs';
@@ -200,6 +202,29 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
     });
   });
 
+  it('#808 mes gestes : vrais jours, nature connue, identifiants sûrs et uniques, précision bornée, relus à l’identique', () => {
+    fuzz('parseActs', (r) => {
+      const act = () =>
+        r() < 0.4
+          ? anyValue(r)
+          : { id: pick(r, ['g1', 'g2', 'g3', 'g1', '__proto__', 'constructor', 'G 1', '', anyValue(r)]), day: pick(r, [...STRINGS, '2026-01-12', '2024-02-29']), kind: pick(r, [...Object.keys(ACT_KINDS), anyValue(r)]), note: anyValue(r), seen: anyValue(r) };
+      const raw = r() < 0.3 ? anyValue(r) : Array.from({ length: Math.floor(r() * 6) }, act);
+      const list = parseActs(raw);
+      assert(list.length <= MAX_ACTS, 'trop de gestes');
+      for (const a of list) {
+        assert(realDay(a.day), `jour ${a.day}`);
+        assert(Object.hasOwn(ACT_KINDS, a.kind), `nature ${a.kind}`);
+        assert(isStr(a.id) && /^[a-z0-9]{1,12}$/.test(a.id), `identifiant ${a.id}`);
+        assert(isStr(a.note) && a.note.length <= MAX_ACT_NOTE && a.note === a.note.trim(), 'précision');
+        assert(typeof a.seen === 'boolean', 'vu');
+      }
+      assert(new Set(list.map((a) => a.id)).size === list.length, 'identifiant en double');
+      assert(JSON.stringify(sortActs(list)) === JSON.stringify(list), 'ordre');
+      assert(JSON.stringify(parseActs(JSON.parse(JSON.stringify(list)))) === JSON.stringify(list), 'relu différemment');
+      notPolluted();
+    });
+  });
+
   it('#152 objectifs de pièce : clés sûres et propres, pourcentages entiers de 1 à MAX_GOAL', () => {
     fuzz('validGoals', (r) => {
       const raw = r() < 0.4 ? anyValue(r) : Object.fromEntries(Array.from({ length: Math.floor(r() * 5) }, () => [r() < 0.5 ? pick(r, KEYS) : 'r-ch', r() < 0.5 ? pick(r, NUMBERS) : anyValue(r)]));
@@ -211,6 +236,26 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
         assert(goalOf(g, k) === v, `relu ${k}`);
       }
       for (const k of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) assert(goalOf(g, k) === null || Object.hasOwn(g, k), `héritée ${k}`);
+    });
+  });
+
+  it('#802 mensualités : null ou un plan borné, dont la régularisation est un montant fini', () => {
+    fuzz('validPlan', (r) => {
+      const raw = r() < 0.4 ? anyValue(r) : { monthly: r() < 0.6 ? pick(r, NUMBERS) : anyValue(r), month: r() < 0.6 ? Math.floor(r() * 14) : anyValue(r), ...(r() < 0.5 ? { count: r() < 0.6 ? pick(r, PLAN_COUNTS) : anyValue(r) } : {}) };
+      const plan = validPlan(raw);
+      assert(validBudgetScope(raw) === 'heat' || raw === 'home', 'périmètre du budget');
+      if (plan === null) return;
+      assert(Object.keys(plan).sort().join() === 'count,month,monthly', 'champs');
+      assert(Number.isFinite(plan.monthly) && plan.monthly > 0 && plan.monthly < MAX_MONTHLY, `mensualité ${plan.monthly}`);
+      assert(Number.isInteger(plan.month) && plan.month >= 1 && plan.month <= 12, `mois ${plan.month}`);
+      assert(PLAN_COUNTS.some((c) => c === plan.count), `nombre ${plan.count}`);
+      // what the screens compute from it stays an amount and a real period
+      const reg = regularisation({ total: 1500, low: 1400, high: 1600 }, plan);
+      assert([reg.paid, reg.due, reg.low, reg.high].every(Number.isFinite), 'régularisation');
+      assert(!/NaN|undefined|Infinity/.test(regularisationText(reg, plan.month)), 'texte');
+      assert(Number.isInteger(fairMonthly(1500, plan.count)), 'mensualité juste');
+      const period = billingPeriod(plan.month, '2028-02-29');
+      assert(period.from <= '2028-02-29' && '2028-02-29' <= period.end && !Number.isNaN(Date.parse(period.end)), `période ${period.from} → ${period.end}`);
     });
   });
 
@@ -245,20 +290,30 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
     });
   });
 
-  it('#428 #441 heures creuses saisies : des minutes entières bornées, début ≠ fin, une vraie date ou aucune, 8 plages au plus', () => {
+  it('#428 #441 #797 heures creuses saisies : des minutes entières bornées, début ≠ fin, une vraie date ou aucune, une saison connue ou aucune, 8 plages au plus', () => {
     const m = (r: Rng) => (r() < 0.5 ? pick(r, [...NUMBERS, 0, 135, 465, 1439, 1440, 795]) : pick(r, ['02:15', '07:45', '23:59', '24:00', '7:45', '13:15', '13:60', ...STRINGS]));
     // #441: « à compter du », a real day or nothing (2026-02-30 and 2026-1-5 are among STRINGS)
     const since = (r: Rng) => (r() < 0.5 ? pick(r, ['2026-03-01', '2025-12-28', '2024-02-29', '2025-02-29', '', null, undefined]) : anyValue(r));
+    // #797: « saison », summer, winter or nothing; anything else drops the range
+    const season = (r: Rng) => (r() < 0.7 ? pick(r, ['summer', 'winter', 'summer', 'winter', '', null, undefined, 'ete', 'Summer']) : anyValue(r));
+    const one = (r: Rng) => {
+      const k = r();
+      if (k < 0.3) return { from: m(r), to: m(r) };
+      if (k < 0.55) return { from: m(r), to: m(r), since: since(r) };
+      if (k < 0.8) return { from: m(r), to: m(r), season: season(r) };
+      return { from: m(r), to: m(r), since: since(r), season: season(r) };
+    };
     fuzz('parseHcRanges', (r) => {
       const raw =
         r() < 0.4
           ? anyValue(r)
-          : Array.from({ length: Math.floor(r() * 11) }, () => (r() < 0.7 ? (r() < 0.5 ? { from: m(r), to: m(r) } : { from: m(r), to: m(r), since: since(r) }) : anyValue(r)));
+          : Array.from({ length: Math.floor(r() * 11) }, () => (r() < 0.7 ? one(r) : anyValue(r)));
       const v = parseHcRanges(raw);
       assert(Array.isArray(v) && v.length <= MAX_RANGES, `longueur ${v.length}`);
       for (const x of v) {
         const keys = Object.keys(x).join();
-        assert(keys === 'from,to' || keys === 'from,to,since', `clés ${keys}`);
+        assert(['from,to', 'from,to,since', 'from,to,season', 'from,to,since,season'].includes(keys), `clés ${keys}`);
+        if (x.season !== undefined) assert(x.season === 'summer' || x.season === 'winter', `saison ${String(x.season)}`);
         for (const k of [x.from, x.to]) assert(Number.isInteger(k) && k >= 0 && k < 1440, `minute ${k}`);
         assert(x.from !== x.to, 'début = fin');
         if (x.since !== undefined) {
@@ -272,8 +327,30 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
       const ps = periodsOfTyped(v);
       assert(ps.reduce((s, p) => s + p.ranges.length, 0) === v.length, 'plages perdues');
       for (let k = 1; k < ps.length; k++) assert(ps[k].since !== null && (ps[k - 1].since === null || ps[k - 1].since! < ps[k].since!), 'ordre des périodes');
-      const o = resolveOffPeak(null, v);
-      for (const day of ['1990-01-01', '2026-03-01', '2099-12-31']) assert(shareOn(o, day).length === 48, 'parts du jour');
+      // #797: per season, a range of the other season only is left out, no other is lost
+      const seasoned = v.some((x) => x.season);
+      for (const s of ['summer', 'winter'] as const) {
+        const kept = periodsOfTyped(v, s).reduce((n, p) => n + p.ranges.length, 0);
+        assert(kept === v.filter((x) => !x.season || x.season === s).length, `plages de la saison ${s}`);
+      }
+      for (const read of [null, [{ from: 60, to: 420 }]]) {
+        const o = resolveOffPeak(read, v);
+        assert(!!o.seasonal === seasoned, 'saisons annoncées sans saison saisie, ou l’inverse');
+        assert(Object.keys(o).join() === (seasoned ? 'ranges,share,source,periods,seasonal' : 'ranges,share,source,periods'), 'clés du résultat');
+        for (const day of ['1990-01-01', '2027-03-31', '2027-04-01', '2027-10-31', '2099-12-31']) {
+          const share = shareOn(o, day);
+          assert(share.length === 48 && share.every((f) => f >= 0 && f <= 1), 'parts du jour');
+          const ranges = rangesOfDay(o, day);
+          // a day always has off-peak hours, and its shares are those of its ranges
+          assert(ranges.length > 0 && share === periodOfDay(o, day)!.share && ranges === periodOfDay(o, day)!.ranges, `plages du jour ${day}`);
+          // without a typed season, the season of the day changes nothing: the period in force, as before #797
+          if (!seasoned) assert(ranges === periodOn(o.periods, day)!.ranges, `sans saison, la période du jour ${day}`);
+          const declared = declaredRangesOn(v, day);
+          assert(declared === null || (seasoned && declared.length > 0), 'plages de saison sans saison saisie');
+          if (declared && read) assert(JSON.stringify(declared) === JSON.stringify(ranges), 'les plages de saison passent avant les relevés');
+        }
+        assert(typeof offPeakSentence(o) === 'string' && typeof typedText(v) === 'string', 'texte');
+      }
       notPolluted();
     });
   });
@@ -747,11 +824,11 @@ describe('#800 fuzz : notifications (préférence relue, abonnement du navigateu
 });
 
 describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
-  const ROUTE_WORDS = ['', '#', '#/', 'accueil', 'pieces', 'historique', 'compteur', 'usages', 'outils', 'parametres', 'piece-', 'outils-', 'parametres-', 'compteur-', 'usages-', 'absences', 'volets', 'bienvenue', 'bienvenue-', 'expliquer-', '2026-01', '2026-13', 'constructor', '__proto__', 'toString', 'hasOwnProperty', '%', '%20', '%E2%82%AC', '\ud83d', '😀', ...Object.keys(TOOLS), ...Object.keys(SETTINGS), ...Object.keys(METER_PAGES), 'historique-', ...Object.keys(HISTORY_PAGES), 'jours-', 'journee', 'journee-', '2026-12-02', '2026-02-31', '2024-02-29', '2026-02-29', '-', '1', '5'];
+  const ROUTE_WORDS = ['', '#', '#/', 'accueil', 'pieces', 'historique', 'compteur', 'usages', 'outils', 'parametres', 'piece-', 'outils-', 'parametres-', 'compteur-', 'usages-', 'absences', 'volets', 'bienvenue', 'bienvenue-', 'expliquer-', '2026-01', '2026-13', 'constructor', '__proto__', 'toString', 'hasOwnProperty', '%', '%20', '%E2%82%AC', '\ud83d', '😀', ...Object.keys(TOOLS), ...Object.keys(SETTINGS), ...Object.keys(METER_PAGES), 'historique-', ...Object.keys(HISTORY_PAGES), 'confort', 'confort-', ...Object.keys(COMFORT_PAGES), 'jours-', 'journee', 'journee-', '2026-12-02', '2026-02-31', '2024-02-29', '2026-02-29', '-', '1', '5'];
 
   it('routes : null, ou une route connue que routeKey redonne à l\'identique', () => {
     fuzz('parseRoute', (r, n) => {
-      const fixed = ['journee-2026-02-31', 'piece-\ud83d', 'piece-a%ED%A0%BD', 'parametres-constructor', 'outils-toString', 'compteur-__proto__', 'piece-%'];
+      const fixed = ['journee-2026-02-31', 'piece-\ud83d', 'piece-a%ED%A0%BD', 'parametres-constructor', 'outils-toString', 'compteur-__proto__', 'piece-%', 'confort-constructor', 'confort-__proto__', 'confort-sondes'];
       const hash = n < fixed.length ? fixed[n] : r() < 0.15 ? randomString(r) : Array.from({ length: 1 + Math.floor(r() * 4) }, () => pick(r, ROUTE_WORDS)).join('');
       const route = parseRoute(hash);
       if (route === null) return;
@@ -759,6 +836,7 @@ describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
       if (route.page === 'parametres' && route.section !== null) assert(Object.hasOwn(SETTINGS, route.section), `section ${route.section}`);
       if (route.page === 'usages-detail') assert(Object.hasOwn(METER_PAGES, route.sub), `page ${route.sub}`);
       if (route.page === 'historique-detail') assert(Object.hasOwn(HISTORY_PAGES, route.sub), `page ${route.sub}`);
+      if (route.page === 'confort-detail') assert(Object.hasOwn(COMFORT_PAGES, route.sub), `page ${route.sub}`); // #498
       if (route.page === 'historique-detail' && route.day !== undefined) assert(route.sub === 'jours' && new Date(`${route.day}T00:00:00Z`).toISOString().slice(0, 10) === route.day, `jour ${route.day}`);
       if (route.page === 'journee' && route.day !== undefined) assert(new Date(`${route.day}T00:00:00Z`).toISOString().slice(0, 10) === route.day, `journée ${route.day}`); // #771
       const key = routeKey(route); // must not throw (half a UTF-16 pair: encodeURIComponent throws)

@@ -74,7 +74,10 @@ describe('S-7.13 mode simple en langage clair', () => {
     expect(s).toContain('Ce calcul tient compte du froid de ce mois.');
     expect(s.at(-1)).toBe('Cela fait environ 25\u00a0€ de moins.');
     // under one euro: no money sentence
-    expect(verdictSentences({ level: 'normal', actual: 900, expected: 900, climate: false, eur: 0.2 }, '2026-11-01')).toHaveLength(2);
+    expect(verdictSentences({ level: 'low', actual: 900, expected: 900, climate: false, eur: 0.2 }, '2026-11-01')).toHaveLength(2);
+    // #879: « comme d'habitude » is not followed by an amount of difference (one threshold, the verdict's)
+    const usual = verdictSentences({ level: 'normal', actual: 950, expected: 1000, climate: false, eur: -12 }, '2026-11-01');
+    expect(usual.join(' ')).not.toMatch(/Cela fait environ/);
   });
 
   it('un terme se touche : bouton avec sa définition d\'une phrase', () => {
@@ -138,8 +141,8 @@ describe('figures shared with the Accueil (#400)', () => {
 // #433: the vue Proche counts the stove's wood as the Accueil does, and says so
 describe('verdict sentences with the stove’s wood (#433)', () => {
   it('names the wood in the amount and in the euros', () => {
-    const s = verdictSentences({ level: 'normal', actual: 160, expected: 158, climate: true, eur: 2, wood: true }, '2026-11-01');
-    expect(s[0]).toBe("Depuis le 1er novembre : 160\u00a0kWh d'électricité et de bois.");
+    const s = verdictSentences({ level: 'high', actual: 180, expected: 158, climate: true, eur: 2, wood: true }, '2026-11-01');
+    expect(s[0]).toBe("Depuis le 1er novembre : 180\u00a0kWh d'électricité et de bois.");
     expect(s.at(-1)).toMatch(/^Cela fait environ 2\s€ de plus, bois compris\.$/);
     expect(verdictSentences({ level: 'normal', actual: 160, expected: 158, climate: true, eur: 2 }, '2026-11-01')[0]).toMatch(/consommés\.$/);
   });

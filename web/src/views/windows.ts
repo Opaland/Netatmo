@@ -2,6 +2,7 @@
 // heating and load shedding per room, from the hourly room-state snapshots (S-13.3 to S-13.6).
 import { addDays, bucketLabel } from '../aggregate';
 import { datasetDoc, ds, onDatasetLoaded, rerender, state } from '../app';
+import { onComfort } from '../router';
 import { barChart } from '../charts';
 import { isBedroom } from '../comfort';
 import { loadRoom30, loadRoomState } from '../data';
@@ -55,7 +56,7 @@ function ensureDrops(last: string) {
   Promise.all([loadRoom30(ds!, from), import('../room30')])
     .then(([r30, m]) => {
       drops = m.tempDrops(r30, from, last);
-      if (state.view === 'confort') rerender();
+      if (onComfort(state.view)) rerender();
     })
     .catch(() => {
       drops = null; // the snapshots alone, as before
@@ -68,7 +69,7 @@ function ensureDrops(last: string) {
 const h1 = (v: number) => `${f1(v)} h`;
 
 function ensure() {
-  doc = stateDoc.get(ds, () => state.view === 'confort' && rerender()) ?? null;
+  doc = stateDoc.get(ds, () => onComfort(state.view) && rerender()) ?? null;
   failed = stateDoc.status(ds) === 'failed';
 }
 
@@ -137,7 +138,7 @@ export function windowsCard(showBedrooms: boolean): string {
     ${signatureBlock(rs)}
     ${absencesBlock(rs)}
     ${offloadBlock(rs, last)}
-    <details class="method"><summary>Méthode</summary>
+    <details class="table-details"><summary>Méthode</summary>
       <p class="hint">Chaque heure, un workflow GitHub demande l'état courant des pièces à Intuis (<code>homestatus</code> : fenêtre ouverte détectée par le radiateur, boost, mode de consigne, chauffe, délestage). Le relevé est chiffré et gardé trois jours hors du dépôt ; chaque nuit, la collecte le transforme en <strong>heures par pièce et par jour</strong> et l'efface de fait (expiration). Un relevé manqué (GitHub retarde parfois ses tâches horaires) est compensé au prorata : 2 relevés « fenêtre ouverte » sur 22 reçus font 2,2 h. Rien n'est gardé heure par heure et la présence n'est pas conservée.</p>
       <p class="hint">« Fenêtre ouverte » est la détection du radiateur (chute rapide de température), pas un capteur sur la fenêtre. « Pendant le boost » : énergie du jour de la pièce × part des heures de chauffe passées en boost (estimation). Valeurs relevées : ${
         Object.entries(rs.values ?? {})

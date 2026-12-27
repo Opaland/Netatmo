@@ -66,7 +66,10 @@ ci-dessous sont des **propositions** : le propriétaire tranche (AGENTS.md §1).
 3. **Notification sur le téléphone** (#800) : Web Push envoyé par la collecte nocturne, sans serveur ;
    c'est la fonction qui manque le plus à l'évidence et elle tient dans l'architecture.
 4. **Budget tout compris et mensualités** (#802, #801) : aujourd'hui annuel, chauffage et eau chaude
-   seulement, gardé sur un seul téléphone.
+   seulement, gardé sur un seul téléphone. *Livré le 26/12/2026 (D150 à D153, par délégation) : la
+   tuile « Facture du logement » de l'Accueil, la page Outils → « Facture du logement et
+   mensualités », la régularisation attendue et l'alerte de budget dans « À faire » ; le budget et la
+   mensualité restent gardés sur un seul téléphone.*
 5. **Couleur Tempo du lendemain** (#723) : utile si « Où sont les économies ? » conclut pour Tempo sur
    les vraies données.
 6. **Alléger** : Air et confort éclaté (#498), les sept simulateurs relégués derrière « Par où
