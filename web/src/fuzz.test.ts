@@ -25,6 +25,7 @@ import { INSTALL_HASH, inviteUrl } from './invite';
 import { validInvoice } from './invoice';
 import { loadNote } from './local-store';
 import { declinedPairs } from './module-match';
+import { parseMarketForm, readMarketOffer } from './market-offer';
 import { MAX_RANGES, declaredRangesOn, offPeakSentence, parseHcRanges, periodOfDay, periodOn, periodsOfTyped, rangesOfDay, resolveOffPeak, shareOn, slotShares, typedText } from './offpeak';
 import { agreePlurals } from './glossary';
 import { parseFlags } from './onboarding';
@@ -825,6 +826,24 @@ describe('#800 fuzz : notifications (préférence relue, abonnement du navigateu
 
 describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
   const ROUTE_WORDS = ['', '#', '#/', 'accueil', 'pieces', 'historique', 'compteur', 'usages', 'outils', 'parametres', 'piece-', 'outils-', 'parametres-', 'compteur-', 'usages-', 'absences', 'volets', 'bienvenue', 'bienvenue-', 'expliquer-', '2026-01', '2026-13', 'constructor', '__proto__', 'toString', 'hasOwnProperty', '%', '%20', '%E2%82%AC', '\ud83d', '😀', ...Object.keys(TOOLS), ...Object.keys(SETTINGS), ...Object.keys(METER_PAGES), 'historique-', ...Object.keys(HISTORY_PAGES), 'confort', 'confort-', ...Object.keys(COMFORT_PAGES), 'jours-', 'journee', 'journee-', '2026-12-02', '2026-02-31', '2024-02-29', '2026-02-29', '-', '1', '5'];
+
+  it('offre de marché (#798) : null, ou des prix dans les bornes que la relecture redonne', () => {
+    fuzz('readMarketOffer', (r) => {
+      const price = () => (r() < 0.7 ? r() * 0.5 : anyValue(r));
+      const raw = r() < 0.3 ? anyValue(r) : { name: randomString(r), week: [price(), price()], weekend: [price(), price()], holidays: r() < 0.5, monthly: r() < 0.7 ? r() * 40 : anyValue(r) };
+      const o = readMarketOffer(raw);
+      if (o === null) return;
+      for (const p of [...o.week, ...o.weekend]) assert(Number.isFinite(p) && p > 0 && p <= 2, `prix ${p}`);
+      assert(Number.isFinite(o.monthly) && o.monthly >= 0 && o.monthly <= 200, `abonnement ${o.monthly}`);
+      assert(o.name.length > 0 && o.name.length <= 40, `nom de ${o.name.length} caractères`);
+      assert(JSON.stringify(readMarketOffer(JSON.parse(JSON.stringify(o)))) === JSON.stringify(o), 'relecture différente');
+    });
+    fuzz('parseMarketForm', (r) => {
+      const s = () => (r() < 0.5 ? pick(r, ['0,21', '0.2', '21', '', '-1', '1e-3', 'NaN', 'Infinity']) : randomString(r));
+      const o = parseMarketForm({ name: s(), weekHp: s(), weekHc: s(), weekendHp: s(), weekendHc: s(), holidays: true, monthly: s() });
+      assert(typeof o === 'string' ? o.length > 0 : readMarketOffer(o) !== null, 'offre acceptée puis refusée à la relecture');
+    });
+  });
 
   it('routes : null, ou une route connue que routeKey redonne à l\'identique', () => {
     fuzz('parseRoute', (r, n) => {

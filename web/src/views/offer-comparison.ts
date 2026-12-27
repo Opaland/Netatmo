@@ -1,7 +1,7 @@
 // #555: the EDF offer comparison, shared by its card (views/compare.ts, loaded with Historique and
 // the tools) and its one-line summary in Outils (first screen), so that Outils does not pull the
 // whole compare view into the first screen.
-import { compareOffers, daySplits, offPeakShares } from '../analysis';
+import { type DaySplit, compareOffers, daySplits, offPeakShares } from '../analysis';
 import { ds, state } from '../app';
 import { periodAt } from '../offers';
 import { tenant } from '../tenant';
@@ -32,8 +32,12 @@ function computeComparison() {
   // « Où sont les économies ? »: the twelve months that end on the last day, the year a contract runs
   const last = lastDay();
   const from = addDays(minusYears(last), 1);
-  const year = compareOffers(splits.filter((s) => s.day >= from && s.day <= last), kvaAt, base, hphc, ds!.tempo.rows, ds!.tempo.days);
-  return { perYear, all, year, scope: linky ? 'logement' : 'chauffage' };
+  const priced = (s: DaySplit[]) => compareOffers(s, kvaAt, base, hphc, ds!.tempo.rows, ds!.tempo.days);
+  const lastYear = splits.filter((s) => s.day >= from && s.day <= last);
+  const year = priced(lastYear);
+  // #798: the days behind `year`, for an offer typed by hand to be priced on the very same ones
+  const yearDays = () => lastYear.filter((s) => priced([s]).hphc.days > 0);
+  return { perYear, all, year, yearDays, scope: linky ? 'logement' : 'chauffage' };
 }
 
 /** #314: one-line summary of the comparator for its row in Outils (last full year, else the latest). */

@@ -12,7 +12,8 @@ Ce que l'application mobile ne fait pas, et que celle-ci fait :
 - un **verdict** du mois en euros (« conforme / plus élevé / plus économe que d'habitude ») et une
   **projection** de fin d'année ;
 - le **coût réel** au tarif EDF en vigueur chaque jour, selon **votre contrat période par période**
-  (offre, puissance souscrite), et un **comparateur Base / heures creuses / Tempo** ;
+  (offre, puissance souscrite), et un **comparateur Base / heures creuses / Tempo**,
+  plus une offre de marché dont on recopie les prix ;
 - une **prévision des sept jours qui viennent** : le chauffage attendu en kWh et en euros, avec sa
   fourchette, d'après la température annoncée et la signature du logement (Accueil, « Cette semaine ») ;
 - **où sont les économies** : les gains déjà calculés (offre la moins chère, puissance souscrite trop

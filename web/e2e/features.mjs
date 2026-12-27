@@ -114,7 +114,7 @@ const DESTINATIONS = {
   'chauffe-eau': ['#wh-month-chart canvas', '#contactor-line:not([hidden])'],
   etat: ['#quality', '.status-list', '#devices-card a[href="#parametres-sources"]', '#quality-years .year-verdict', '#incidents .incident-list li', 'text:h sans Internet', 'text:coupure de courant', '#quality-sources [data-source=heating] .gaps li', '#quality-sources [data-source=station]', '#quality-fine [data-source=linky30]', '#quality-fine [data-source=room30]', 'text:Année par année'],
   rapport: ['.report .kpis', '#report-offers table'],
-  'outils-offres': ['#offers-chart canvas'],
+  'outils-offres': ['#offers-chart canvas', '#market-card h2'],
   'outils-voiture': ['#ev-card #ev-result table'],
   'outils-pac': ['#hp-card #hp-result table'],
   // #356: production profile, result per size (prices of the contract offered), amiante, hypotheses
@@ -579,6 +579,30 @@ try {
       await go(page, 'outils-offres');
       await ready(page);
       check((await page.locator('#grid-seen').count()) === 1, '#912 : l’alerte du nouveau tarif ne revient pas une fois le choix effacé (le contrôle a laissé une trace)');
+    }
+    // #798: an offer typed by hand is refused in cents, priced once right, kept encrypted, then erased
+    {
+      await go(page, 'outils-offres');
+      await page.waitForSelector('#market-form summary', { timeout: 15000 });
+      await page.click('#market-form summary');
+      const type = async (o) => {
+        for (const [k, v] of Object.entries(o)) await page.fill(`[data-market="${k}"]`, v);
+        await page.click('#market-save');
+      };
+      await type({ name: 'Fictive', weekHp: '23', weekendHp: '0,16', monthly: '16' });
+      check(/entre 0 et 2/.test(await page.locator('#market-card [role=status]').innerText()), '#798 : un prix en centimes n’est pas refusé');
+      check((await page.inputValue('[data-market="weekHp"]')) === '23', '#798 : la saisie refusée est perdue');
+      check((await page.locator('#market-result').count()) === 0, '#798 : un résultat est donné pour une saisie refusée');
+      await type({ weekHp: '0,23' });
+      await page.waitForSelector('#market-result', { timeout: 15000 });
+      const dear = await page.locator('#market-result').innerText();
+      check(/aurait coûté .*(moins|plus|autant)/.test(dear), `#798 : ${dear}`);
+      check((await page.locator('#market-card table tbody tr').count()) === 4, '#798 : les quatre offres ne sont pas dans le tableau');
+      const note = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('offre-marche')).map((k) => localStorage.getItem(k)));
+      check(note.length === 1 && !/Fictive|0\.23/.test(note[0]), '#798 : l’offre n’est pas chiffrée sur l’appareil');
+      await page.click('#market-form summary');
+      await page.click('#market-clear');
+      await page.waitForFunction(() => !document.getElementById('market-result') && !Object.keys(localStorage).some((k) => k.includes('offre-marche')), null, { timeout: 15000 }).catch(() => check(false, '#798 : l’offre effacée reste'));
     }
     // #942, #903: on paper. A sticky header or first column keeps no screen grey on the white
     // sheet, and the keys of a legend, which are backgrounds, are printed with their colour

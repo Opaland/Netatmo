@@ -72,6 +72,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Une offre de marché dans « Quelle offre ? »** (#798, D169) : recopiez les prix d'une offre « week-end »
+  (semaine, week-end et jours fériés, heures pleines et creuses, abonnement) ; l'appli dit ce qu'elle aurait
+  coûté sur vos 12 derniers mois, à côté de Base, Heures creuses et Tempo, sur les mêmes jours. Les prix
+  restent chiffrés sur l'appareil. Les offres à jours très chers (sobriété, pointe) ne sont pas simulées.
 - **Usages → « Puissance maximale » compte les jours proches de la puissance souscrite** (#806, D164,
   choix fait par délégation, à confirmer) : « 12 jours sur 365 à 90 % ou plus de la puissance
   souscrite, dont 1 au-dessus », chaque jour face à la puissance de son contrat, sur la période de
