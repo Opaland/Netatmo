@@ -81,23 +81,26 @@ export function mountDepart(zone: HTMLElement | null) {
     const high = sum(heat?.high ?? 0);
     const worth = high.eur === null ? high.kwh >= 1 : high.eur >= 1;
     const total = low.eur !== null && high.eur !== null ? range(low.eur, high.eur, fmtEur) : range(low.kwh, high.kwh, fmtKwh);
-    const money = (kwh: number, price: number | null) => {
+    // the amount alone on the right: « ≈ 4 kWh, moins de 1 € » did not fit a phone with the text at 200 %
+    const saving = (what: string, kwh: number, price: number | null, note: string) => {
       const e = eur(kwh, price);
-      if (kwh < 0.5) return 'presque rien';
-      return `≈ ${fmtKwh(Math.round(kwh))}${e === null ? '' : `, ${e < 1 ? 'moins de 1 €' : fmtEur(e)}`}`;
+      const few = kwh < 0.5;
+      const value = few ? '≈ 0' : e === null ? `≈ ${fmtKwh(Math.round(kwh))}` : e < 1 ? '< 1 €' : `≈ ${fmtEur(e)}`;
+      return line(what, value, `${few || e === null ? '' : `≈ ${fmtKwh(Math.round(kwh))} ; `}${note}`);
     };
     result.innerHTML = html(`<p class="bill-lead">${
       worth ? `<b class="num" id="dep-total">${total}</b> d’économie` : '<b id="dep-total">Presque rien à gagner</b>'
     } du ${esc(dayShort(from.value))} au ${esc(dayShort(to.value))} (${nights} nuit${nights > 1 ? 's' : ''}).</p>
       <dl class="bill-lines">${
         heat
-          ? line(
+          ? saving(
               `Chauffage laissé à ${esc(left.value)} °C`,
-              money(heat.kwh, heatPrice),
+              heat.kwh,
+              heatPrice,
               `${heat.years > 1 ? `météo de ces dates sur ${heat.years} ans` : 'météo de ces dates sur une seule année passée'}, ${fmt1(heat.temp)} °C dehors en moyenne`,
             )
           : line('Chauffage', '—', 'non estimé : il faut la météo de ces dates et une saison de chauffe')
-      }${cut === null ? '' : line('Chauffe-eau coupé', money(cut, waterPrice), 'pertes d’un ballon de 200 litres, moins sa remise en chauffe')}</dl>`);
+      }${cut === null ? '' : saving('Chauffe-eau coupé', cut, waterPrice, 'pertes d’un ballon de 200 litres, moins sa remise en chauffe')}</dl>`);
   };
   // the return follows a departure pushed after it: the dates never cross under the finger
   from.addEventListener('change', () => {
