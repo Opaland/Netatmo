@@ -3468,11 +3468,12 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
 /* ---------------------------------------------------------------- direction D, the other screens (D139)
    The same rule as the Accueil, one screen after the other (#896, point 3): the information lies
    flat, a hairline parts two sections, and an outline is kept for what is touched (a list of rows,
-   a fold, a control). Pièces, the page of a room, Historique, Usages, Air et confort, État des données; the simple
+   a fold, a control). Pièces, the page of a room, Historique, Usages, Air et confort, État des données, the screens of Outils; the simple
    view keeps its cards. */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > .card:not(.fold),
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > .part > .card:not(.fold),
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > #etat-bilan > .card:not(.fold) {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > .card:not(.fold),
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > .part > .card:not(.fold),
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > #etat-bilan > .card:not(.fold),
+body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .card:not(.fold) {
   padding: var(--space-5) 0 0;
   border: 0;
   border-top: 1px solid var(--border);
@@ -3482,50 +3483,53 @@ body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [
   margin-bottom: var(--space-5);
 }
 /* the first block of the screen needs no line above it */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > .card:not(.fold):first-child,
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > .part:first-of-type > .card:not(.fold):first-child {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > .card:not(.fold):first-child,
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > .part:first-of-type > .card:not(.fold):first-child {
   padding-top: 0;
   border-top: 0;
 }
 /* under the « Liste | Plan » control the line would read as its underline */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > #pieces-plan > .card:not(.fold) {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > #pieces-plan > .card:not(.fold) {
   padding-top: var(--space-3);
   border-top: 0;
 }
 /* a list of rows is touched: it keeps its outline, and stays inside the column (in a card it ran
    to the edges of the card, which is the edge of the screen here) */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > .card:not(.fold) > .list,
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > .part > .card:not(.fold) > .list,
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > .list {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > .card:not(.fold) > .list,
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > .part > .card:not(.fold) > .list,
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > .list {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
 }
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > .card:not(.fold) > .list,
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) > .part > .card:not(.fold) > .list {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > .card:not(.fold) > .list,
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) > .part > .card:not(.fold) > .list,
+body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .card:not(.fold) > .list {
   margin: var(--space-3) 0 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
 }
 /* one line a section: the « Compté » note comes without its own */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) .card:not(.fold) > .counted {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) .card:not(.fold) > .counted {
   padding-top: 0;
   border-top: 0;
 }
 /* a table lies on the page too: its sticky header and first column take the page's colour */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) .card:not(.fold) .table-wrap {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) .card:not(.fold) .table-wrap {
   background:
     linear-gradient(to left, var(--surface-page) 30%, transparent) right center / 24px 100% no-repeat local,
     radial-gradient(farthest-side at 100% 50%, var(--scroll-shadow), transparent) right center / 10px 100% no-repeat scroll;
 }
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) .card:not(.fold) :is(th, .table-wrap :is(th, td):first-child) {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) .card:not(.fold) :is(th, .table-wrap :is(th, td):first-child) {
   background: var(--surface-page);
 }
 /* the tiles are lines of the page, not one more outlined object (nothing there is touched) */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis:not(.home-tiles) {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis:not(.home-tiles) {
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis > .kpi {
+body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis > .kpi {
   padding: var(--space-3) 0;
   border: 0;
   border-top: 1px solid var(--border);
@@ -3535,10 +3539,10 @@ body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [
 }
 /* side by side, the tiles share one line, not three with a gutter between them */
 @media (min-width: 481px) {
-  body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis:not(.home-tiles) {
+  body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis:not(.home-tiles) {
     border-top: 1px solid var(--border);
   }
-  body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis > .kpi {
+  body:not(.simple-nav) #view:is([data-page^='piece'], [data-page='historique'], [data-page='usages'], [data-page='confort'], [data-page='etat'], [data-page^='outils-']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis > .kpi {
     border-top: 0;
   }
 }
@@ -3579,4 +3583,94 @@ body:not(.simple-nav) #view[data-page='etat'] > #etat-bilan > details.card.fold 
 body:not(.simple-nav) #view[data-page='etat'] > #etat-bilan > .card:not(.fold) > #quality-fine > p:first-child {
   padding-top: var(--space-2);
   border-top: 1px solid var(--border);
+}
+/* The screens of Outils. A list sits deeper in its section (under the form): in the column too.
+   Rows that open something keep the outline of a list; rows that only say a result are lines of
+   the page. Written so that a browser without :has() keeps the outline everywhere */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list {
+  margin-inline: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list:not(:has(a.row, button.row)) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+/* a result line starts and ends where the text around it does: the empty cells of the row (no
+   swatch, no chevron) keep no gutter */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list:not(:has(a.row, button.row)) .row {
+  padding-inline: 0;
+  column-gap: 0;
+}
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list:not(:has(a.row, button.row)) .row > :first-child:not(:empty) {
+  margin-right: var(--space-3);
+}
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list:not(:has(a.row, button.row)) .row > .v {
+  padding-left: var(--space-3);
+}
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .list + .alert {
+  margin-top: var(--space-3);
+}
+/* the estimate of a simulation, and the verdict of « Expliquer un mois », are sentences of the
+   page: the round icon carries the state, not a box */
+body:not(.simple-nav) #view[data-page^='outils-'] > .verdict,
+body:not(.simple-nav) #view[data-page^='outils-'] .card:not(.fold) > .verdict,
+body:not(.simple-nav) #view[data-page^='outils-'] .card:not(.fold) > :is(.sim-result, #sp-result) > .verdict {
+  padding: 0;
+  margin-top: var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+/* no line right under the title of the page or the « Simulation » note (it read as its underline) */
+body:not(.simple-nav) #view[data-page^='outils-'] > div[id]:first-child > .card:not(.fold):first-child,
+body:not(.simple-nav) #view[data-page^='outils-'] > .sim-note + .card:not(.fold),
+body:not(.simple-nav) #view[data-page^='outils-'] > .sim-note + div[id] > .card:not(.fold):first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+/* « Où sont les économies ? »: the numbered gains are sections too, not cards */
+body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .gestes > .card {
+  padding: var(--space-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  margin-bottom: var(--space-5);
+}
+body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .gestes > .card:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+/* what is typed in or scrolled keeps a surface and a visible edge on the page */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .money-field input {
+  border-color: var(--border-strong);
+  background: var(--surface-card);
+}
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .facts-json {
+  border: 1px solid var(--border);
+}
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) input[type='range'] {
+  margin-inline: 0;
+}
+/* a long result is parted by its sub-titles */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .sim-result > h3:not(:first-child) {
+  margin-top: var(--space-5);
+}
+/* without the card's padding the form is 32 px wider: at text 200 % it found room for two columns
+   too narrow for a label (« thermodynamique » was cut). The column follows the text size */
+body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), #view > div[id] > .card:not(.fold)) .sim-form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+}
+/* The list of hypotheses. Without the card's padding its lines are 32 px longer, yet at text
+   200 % in a wide font « thermodynamique » is still wider than a line: it breaks between
+   syllables, with its hyphen, as the long words of the titles do (#397) — only in large text */
+@container (max-width: 17.5rem) {
+  body:not(.simple-nav) #view[data-page^='outils-'] .card:not(.fold) .sim-assumptions li {
+    hyphens: auto;
+    hyphenate-limit-chars: 12 5 5;
+  }
 }
