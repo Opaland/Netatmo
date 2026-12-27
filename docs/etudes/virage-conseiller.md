@@ -23,6 +23,20 @@ ci-dessous sont des **propositions** : le propriétaire tranche (AGENTS.md §1).
   2. **le produit** : de l'archive qui constate au conseiller qui dit quoi faire et ce qui vient (§ 2) ;
   3. **la méthode** : elle produit des questions plus vite qu'elles ne sont lues (§ 4).
 
+### Où en sont les trois virages (27/12/2026)
+
+Choix faits par délégation du propriétaire, chacun « à confirmer » dans
+[`decisions.md`](../bmad/decisions.md). Tout est vérifié sur la démo seulement.
+
+| Virage | Fait | Reste |
+|---|---|---|
+| **Produit** | heures creuses été / hiver (#797, D142) ; facture entière, mensualités et budget (#801, #802, D150 à D153) ; « Mes gestes », effet mesuré de chaque geste (#808, D145 à D147) ; notifications sur le téléphone (#800, D159 à D162) ; refroidissement de chaque pièce (#804, D154 à D156) ; Air et confort en sous-pages (#498, D29) ; jours proches de la puissance souscrite (#806, D164) | couleur Tempo du lendemain (#723) ; une seule explication du mois au lieu de trois ; ce que valent ces écrans sur les vraies données |
+| **Stockage** | les captures ne sont plus commitées (#951) | les données : 6,1 Mo réécrits chaque nuit, ≈ 1,3 Go par an (#988) : **accord du propriétaire nécessaire**, l'historique serait réécrit |
+| **Méthode** | la CI annule les exécutions des commits remplacés (#972) | la règle des 30 jours et la revue allégée du § 4, non appliquées |
+
+La suite conseillée n'est pas une fonction de plus : regarder ces écrans sur les vraies données, puis
+retirer ce qui ne sert pas.
+
 ## 2. Le produit : de l'archive au conseiller
 
 ### Ce qui a été vu
