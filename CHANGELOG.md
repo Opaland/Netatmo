@@ -201,12 +201,27 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **La hausse du prix du kWh est enfin nommée** (#999). « Pourquoi ce mois a-t-il coûté plus ? » et « Expliquer
+  un mois » disent ce que le prix seul a changé, pour les mêmes kWh, au contrat en vigueur chaque jour ; rien
+  n'est dit quand un jour n'a pas de prix connu, ou sous 1 € ou 1 %.
 - **Un jour sans relevé n'est plus ni une économie ni une hausse** (#998, #1000, #1001, D171). Sur l'Accueil et
   dans la vue simple, l'attendu ne compte que les jours relevés, et l'écran dit combien manquent : sur les
   données d'essai, 41 jours de panne affichaient −38 %, ils affichent −3 %. Deux semaines hors ligne ne
   retirent plus la pièce de « 12 mois », qui contredisait « Année ». « Pourquoi ce mois a-t-il coûté plus ? »
   compare les mêmes jours des deux années, ou dit qu'il y en a trop peu. « Pourquoi ? » n'apparaît que sous
   « Mois », le seul qu'il explique.
+- **Les estimations de fin de mois et d'année comptent les jours sans relevé** (#1001) : consommés eux aussi, ils
+  valaient zéro, et une panne de six semaines annonçait une année 19 % moins chère. La ligne « attendu par
+  jour » de la bande du mois, « Ce qui a compté » et « Expliquer un mois » suivent la même règle. Une pièce
+  longtemps muette sort des réponses aux questions types, nommée, sans emporter les autres.
+- **Tempo : un seul gain partout**, sur les 12 derniers mois (#1002) ; la carte du comparateur le donnait sur
+  toute la période, la ligne d'Outils sur une année civile. Le détail par année reste dans le graphique.
+- **Le rapport annuel nomme le poêle** (#1006) : l'évolution à climat égal est aussi donnée avec le bois brûlé,
+  pour que la baisse de l'électricité ne passe pas pour un effort du foyer.
+- **« Pourquoi cette pièce était froide ? »** donne d'abord la température demandée quand elle est tenue (#1007),
+  avant la fenêtre ouverte.
+- **Offre de marché** : un abonnement annuel saisi comme mensuel, ou des heures creuses plus chères que les
+  heures pleines, sont signalés à côté du résultat, sans bloquer (#1014).
 - **Avec quelques jours de données, plus de chiffre annuel inventé** : pas de « +7 € par an » (#1003),
   l'abonnement compté depuis le premier jour relevé et non depuis janvier (347 € dans un écran, 76 € dans
   l'autre, #1004), pas de « 0 kWh » pour une année non collectée ni d'« hivers 2026–2027 à 2026–2027 » (#1016).

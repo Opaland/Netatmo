@@ -271,12 +271,38 @@ export function pairedRecords(records: DayRecord[], from: string, to: string, lo
   });
 }
 
-/** The days of [from, to] on which one of the rooms of `records` at least has no reading. */
+/** The days of [from, to] on which one of the rooms read in it at least has no reading (a room gone for good loses none). */
 export function lostDaysIn(records: DayRecord[], lost: LostDays, from: string, to: string): Set<string> {
-  const rooms = new Set(rawRecords(records).map((r) => r.room));
+  const rooms = new Set(rawRecords(records.filter((r) => r.day >= from && r.day <= to)).map((r) => r.room));
   const days = new Set<string>();
   for (const [room, gone] of lost) if (rooms.has(room)) for (const d of gone) if (d >= from && d <= to) days.add(d);
   return days;
+}
+
+/** The days of [from, to] on which no device was read (the collection stopped: no room is « offline » then). */
+export function unreadDays(records: DayRecord[], from: string, to: string): Set<string> {
+  const read = new Set<string>();
+  for (const r of records) if (r.room !== WOOD_ROOM && r.day >= from && r.day <= to) read.add(r.day);
+  const out = new Set<string>();
+  if (read.size) for (let d = from; d <= to; d = addDays(d, 1)) if (!read.has(d)) out.add(d);
+  return out;
+}
+
+/**
+ * The raw rooms read in [from, to] or a year earlier but silent, on their own, for more than LOST_SHARE
+ * of either (notComparable's rule, on `lost`): out of a comparison, and named. The days nobody was read
+ * are no fault of a room: they leave both sides.
+ */
+export function longLosses(records: DayRecord[], lost: LostDays, from: string, to: string): Set<string> {
+  const out = new Set<string>();
+  for (const [f, t] of [[from, to], [minusYears(from), minusYears(to)]]) {
+    const nobody = unreadDays(records, f, t);
+    const span = Math.round((Date.parse(t) - Date.parse(f)) / 86400000) + 1;
+    for (const [room, days] of lost) if ([...days].filter((d) => d >= f && d <= t && !nobody.has(d)).length > LOST_SHARE * span) out.add(room);
+  }
+  if (!out.size) return out;
+  const seen = new Set(rawRecords(records.filter((r) => (r.day >= from && r.day <= to) || (r.day >= minusYears(from) && r.day <= minusYears(to)))).map((r) => r.room));
+  return new Set([...out].filter((room) => seen.has(room)));
 }
 
 /** « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or '' (one sentence for every verdict). */

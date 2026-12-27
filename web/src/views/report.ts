@@ -7,6 +7,7 @@ import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
 import { measuredOnBoth } from './offline-rooms';
+import { woodOver } from './wood-state';
 import { unmeasuredIn } from '../room-offline';
 import { WITH_SUBSCRIPTION } from '../synthese';
 import { bucketMarks, monthKeys, monthsCovered, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
@@ -72,6 +73,9 @@ export function renderReport(view: HTMLElement) {
   // #638: « à climat égal » by the one rule of Année par année and the anonymised report (null:
   // too mild a span, or no heating the year before: the line is left out, never « +∞ % »)
   const climate = w && wPrev ? perDjuChange(sum(onWeather(cmp, ds!.weather!), 'heating'), w.dju, sum(onWeather(prev, ds!.weather!), 'heating'), wPrev.dju) : null;
+  // #1006: with the stove's wood, on the same days and by the same rule: its heat is no effort of the home
+  const burnt = win && w && wPrev && climate !== null ? [woodOver(cmpFrom, cmpTo)?.kwh ?? 0, woodOver(win.prevFrom, win.prevTo)?.kwh ?? 0] : [0, 0];
+  const withWood = Math.max(...burnt) >= 1 ? perDjuChange(sum(onWeather(cmp, ds!.weather!), 'heating') + burnt[0], w!.dju, sum(onWeather(prev, ds!.weather!), 'heating') + burnt[1], wPrev!.dju) : null;
   const deltas = roomDeltas(all, cmpFrom, cmpTo);
   const ranked = roomDeltas(all, from, end);
   const roomsSorted = activeRooms()
@@ -123,7 +127,7 @@ export function renderReport(view: HTMLElement) {
       <li>Empreinte carbone : <strong>≈ ${fmtCo2(tot * co2Factor())}</strong> (${fmtKwh(tot)} × ${fmtFactor(co2Factor())}, ${co2Factor() === CO2_DEFAULT ? esc(CO2_SOURCE) : 'facteur choisi par le foyer'}).</li>
       ${peak.d ? `<li>Jour le plus consommateur : <strong>${longDate(peak.d)}</strong> (${fmtKwh(peak.v)}).</li>` : ''}
       ${roomsSorted[0] ? `<li>Pièce la plus consommatrice : <strong>${esc(roomsSorted[0].name)}</strong> (${fmtKwh(ranked.get(roomsSorted[0].id)?.now ?? 0)}).</li>` : ''}
-      ${climate !== null ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${caveat ? ` (${esc(caveat)})` : ''}.</li>` : ''}
+      ${climate !== null ? `<li>À climat égal, le chauffage${withWood !== null ? ' électrique' : ''} a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${withWood !== null ? `, et de <strong>${pct(withWood)}</strong> avec le bois du poêle (${fmtKwh(burnt[0])}, contre ${fmtKwh(burnt[1])}), qui l’a en partie remplacé` : ''}${caveat ? ` (${esc(caveat)})` : ''}.</li>` : ''}
       ${fit ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${(-fit.slope).toFixed(2).replace('.', ',')} kWh</strong> de plus par jour pour chaque degré en moins dehors.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>

@@ -1,7 +1,7 @@
 // #798, on fictitious prices.
 import { describe, expect, it } from 'vitest';
 import { comparableDays, compareOffers } from './analysis';
-import { type MarketForm, type MarketOffer, easter, isHoliday, isWeekend, marketCost, marketGap, parseMarketForm, readMarketOffer } from './market-offer';
+import { type MarketForm, type MarketOffer, easter, isHoliday, isWeekend, marketCost, marketDoubts, marketGap, parseMarketForm, readMarketOffer } from './market-offer';
 
 const OFFER: MarketOffer = { name: 'Fictive', week: [0.3, 0.2], weekend: [0.1, 0.05], holidays: true, monthly: 10 };
 const FORM: MarketForm = { name: ' Week-end ', weekHp: '0,25', weekHc: '', weekendHp: '0.18', weekendHc: '0,15', holidays: true, monthly: '12,5' };
@@ -32,6 +32,15 @@ describe('market offer (#798)', () => {
     expect(r.days).toBe(3);
     // the holiday goes back to the price of the week
     expect(marketCost(splits, { ...OFFER, holidays: false }).energy).toBeCloseTo(5 + 5 + 1.5);
+  });
+
+  it('#1014: a slip is said, the offer still taken', () => {
+    expect(marketDoubts(OFFER, 15)).toEqual([]);
+    expect(marketDoubts({ ...OFFER, monthly: 60 }, 15)).toEqual([]); // dear, not absurd
+    expect(marketDoubts({ ...OFFER, monthly: 190 }, 15)).toEqual([expect.stringMatching(/montant d’une année/)]);
+    expect(marketDoubts({ ...OFFER, monthly: 190 }, null)).toEqual([]); // nothing to compare it with
+    for (const o of [{ week: [0.2, 0.3] }, { weekend: [0.05, 0.1] }] as Partial<MarketOffer>[]) expect(marketDoubts({ ...OFFER, ...o }, 15)).toEqual([expect.stringMatching(/inversés/)]);
+    expect(marketDoubts({ ...OFFER, week: [0.2, 0.2], weekend: [0.1, 0.1] }, 15)).toEqual([]); // a single price
   });
 
   it('no day: no share made up', () => {

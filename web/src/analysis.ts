@@ -243,6 +243,7 @@ export interface Verdict {
   actual: number;
   expected: number;
   climate: boolean; // expected corrected by degree days
+  missing?: number; // kWh the days without a reading would have used, as expected (0 or absent: none): in no figure above, needed by a projection
 }
 
 /**
@@ -266,14 +267,15 @@ export type LostDays = Map<string, Set<string>>;
  * What `records` were expected to use over [from, to], after the same dates of the reference windows;
  * null when none of them has a day measured. `gone`: the days these records miss (#1000, #1001). A day
  * lost now is out of every reference, a day lost in a reference is out of that reference, whose rate
- * (per degree day for the heating, per day for the rest) is taken on the days it has.
+ * (per degree day for the heating, per day for the rest) is taken on the days it has. A reference with
+ * less than a week (or half of a shorter period) says nothing: four days of a January made a « +82 % ».
  */
-function expectedOf(records: DayRecord[], from: string, to: string, refs: { f: string; t: string; k: number }[], weather: Weather | null, gone: Set<string>): { expected: number; climate: boolean } | null {
+function expectedOf(records: DayRecord[], from: string, to: string, refs: { f: string; t: string; k: number }[], weather: Weather | null, gone: Set<string>, cold: (f: string, t: string) => number): { expected: number; climate: boolean; missing: number } | null {
   const lostNow = [...gone].filter((d) => d >= from && d <= to);
   const nowDays = records.filter((r) => r.day >= from && r.day <= to);
   const coldOf = (f: string, t: string, skip: Set<string>) => {
     if (!weather) return 0;
-    let s = djuBetween(weather, f, t).dju;
+    let s = cold(f, t);
     for (const d of skip) if (d >= f && d <= t && weather.has(d)) s -= dju(weather.get(d)!);
     return s;
   };
@@ -282,21 +284,22 @@ function expectedOf(records: DayRecord[], from: string, to: string, refs: { f: s
     const skip = new Set([...paired, ...[...gone].filter((d) => d >= f && d <= t)]);
     const wanted = dayCount(f, t) - paired.size;
     const measured = dayCount(f, t) - skip.size;
-    if (measured <= 0) return [];
+    if (measured <= 0 || measured < Math.min(7, wanted / 2)) return [];
     const inRef = records.filter((r) => r.day >= f && r.day <= t && !skip.has(r.day));
     const heat = inRef.filter((r) => r.cat === 'heating');
     const kwh = (rs: DayRecord[]) => rs.reduce((s, r) => s + r.kwh, 0);
     const scale = wanted / measured; // 1 without a hole
-    return [{ total: kwh(inRef) * scale, other: (kwh(inRef) - kwh(heat)) * scale, heat, dju: coldOf(f, t, skip) }];
+    return [{ wanted, total: kwh(inRef) * scale, other: (kwh(inRef) - kwh(heat)) * scale, heat, dju: coldOf(f, t, skip) }];
   });
   if (!sums.length) return null;
   const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
   const now = coldOf(from, to, new Set(lostNow));
   const withDju = sums.filter((r) => r.dju > 5);
-  if (!weather || !(now > 0) || !withDju.length) return { expected: mean(sums.map((r) => r.total)), climate: false };
+  const lostDays = lostNow.length;
+  if (!weather || !(now > 0) || !withDju.length) return { expected: mean(sums.map((r) => r.total)), climate: false, missing: lostDays * mean(sums.map((r) => r.total / r.wanted)) };
   // #841: kWh per DJU over the days with a temperature, on both sides (heatAtPerDju)
   const perDju = mean(withDju.map((r) => kwhPerDju(r.heat, weather, r.dju)));
-  return { expected: heatAtPerDju(perDju, now, nowDays.filter((r) => r.cat === 'heating'), weather) + mean(withDju.map((r) => r.other)), climate: true };
+  return { expected: heatAtPerDju(perDju, now, nowDays.filter((r) => r.cat === 'heating'), weather) + mean(withDju.map((r) => r.other)), climate: true, missing: perDju * (coldOf(from, to, new Set()) - now) + lostDays * mean(withDju.map((r) => r.other / r.wanted)) };
 }
 
 const dayCount = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
@@ -325,23 +328,38 @@ export function verdict(
     .filter(({ f, t }) => sum(f, t) > 0);
   if (!refs.length || actual <= 0) return null;
   const spans = [{ f: from, t: to }, ...refs];
-  const holed = new Set([...lost].filter(([, days]) => [...days].some((d) => spans.some((w) => d >= w.f && d <= w.t))).map(([room]) => room));
-  // the rooms without a hole together, each of the others on its own days
-  const all = holed.size ? rawRecords(records) : records;
-  const parts = [all.filter((r) => !holed.has(r.room)), ...[...holed].map((room) => all.filter((r) => r.room === room))];
+  const inSpan = (d: string) => spans.some((w) => d >= w.f && d <= w.t);
+  const holed = new Set([...lost].filter(([, days]) => [...days].some(inSpan)).map(([room]) => room));
+  // the rooms without a hole together, each of the others on its own days (one pass: five years of rooms)
+  const parts = new Map<string, DayRecord[]>();
+  for (const r of holed.size ? rawRecords(records) : records) {
+    if (!inSpan(r.day)) continue;
+    const key = holed.has(r.room) ? r.room : '';
+    (parts.get(key) ?? parts.set(key, []).get(key)!).push(r);
+  }
   let expected = 0;
+  let missing = 0;
+  let compared = 0;
   let climate = !!weather;
-  parts.forEach((rs, i) => {
-    if (!rs.length) return;
-    const e = expectedOf(rs, from, to, refs, weather, i ? lost.get(rs[0].room)! : new Set());
-    if (!e) return;
+  const colds = new Map<string, number>(); // the same few windows for every room
+  const cold = (f: string, t: string) => colds.get(f + t) ?? colds.set(f + t, djuBetween(weather!, f, t).dju).get(f + t)!;
+  for (const [room, rs] of parts) {
+    const e = expectedOf(rs, from, to, refs, weather, room ? lost.get(room)! : new Set(), cold);
+    // nothing to compare this room with: it counts as expected, neither a saving nor a rise
+    if (!e) {
+      expected += rs.reduce((s, r) => s + (r.day >= from ? r.kwh : 0), 0);
+      continue;
+    }
+    compared++;
     expected += e.expected;
+    missing += e.missing;
     climate &&= e.climate;
-  });
+  }
+  if (!compared) return null;
   // #677: the one rule of a change in % (pctChange); null when the references have no day in common
   const p = pctChange(actual, expected);
   if (p === null) return null;
-  return { level: p > 10 ? 'high' : p < -10 ? 'low' : 'normal', pct: p, actual, expected, climate };
+  return { level: p > 10 ? 'high' : p < -10 ? 'low' : 'normal', pct: p, actual, expected, climate, ...(missing > 0 ? { missing } : {}) };
 }
 
 // ------------------------------------------------------------------ hourly profiles

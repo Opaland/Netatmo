@@ -258,6 +258,9 @@ export function referenceRests(sumOf: (from: string, to: string) => number | nul
 /** The pace of this period against the expected one, kept between ½ and 2 (1 when unknown). */
 export const paceRatio = (ratio: number): number => Math.min(2, Math.max(0.5, Number.isFinite(ratio) && ratio > 0 ? ratio : 1));
 
+/** #1001: kWh used on the days without a reading, at the pace of the days read: no total holds them, a projection must. */
+export const missedKwh = (v: Pick<Verdict, 'actual' | 'expected' | 'missing'> | null): number => (v?.missing ?? 0) * (v ? paceRatio(v.actual / v.expected) : 1);
+
 /**
  * kWh still to come from the day after `to` to `end`, as in the previous years (up to four,
  * each entirely measured), times `ratio` (this period vs expected, kept between ½ and 2).
@@ -283,18 +286,19 @@ export interface Counted {
 /**
  * Lines of « Ce qui a compté », largest first: their value over [from, to] (euros or kWh),
  * their share and their change vs the same days a year earlier (null when the line, first read
- * on `firstOf(id)`, does not cover them all).
+ * on `firstOf(id)`, does not cover them all). `comparedOf`: the values the change is taken on, when
+ * days are missing on one side (#1001).
  */
-export function countedRows(ids: string[], valueOf: (id: string, from: string, to: string) => number, from: string, to: string, firstOf?: (id: string) => string): Counted[] {
+export function countedRows(ids: string[], valueOf: (id: string, from: string, to: string) => number, from: string, to: string, firstOf?: (id: string) => string, comparedOf = valueOf): Counted[] {
   // a year earlier the line was not read yet on `from` (collection started since, radiator added
   // since): no change, rather than the whole period against a part of it (the verdict wants a
   // reference covered too, #240)
   const covered = (id: string) => !firstOf || firstOf(id) <= minusYears(from);
-  const rows = ids.map((id) => ({ id, value: valueOf(id, from, to), before: valueOf(id, minusYears(from), minusYears(to)) })).filter((r) => r.value > 0);
+  const rows = ids.map((id) => ({ id, value: valueOf(id, from, to), now: comparedOf(id, from, to), before: comparedOf(id, minusYears(from), minusYears(to)) })).filter((r) => r.value > 0);
   const sum = rows.reduce((s, r) => s + r.value, 0);
   return rows
     .sort((a, b) => b.value - a.value)
-    .map((r) => ({ id: r.id, value: r.value, share: sum ? (r.value / sum) * 100 : 0, change: covered(r.id) ? pctChange(r.value, r.before) : null }));
+    .map((r) => ({ id: r.id, value: r.value, share: sum ? (r.value / sum) * 100 : 0, change: covered(r.id) ? pctChange(r.now, r.before) : null }));
 }
 
 /** « −19 % vs 2025 à date » (text, for a list row). */

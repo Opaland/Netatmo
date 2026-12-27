@@ -2,6 +2,8 @@
 // and the effect of a new regulated tariff (S-2.11). Filled into placeholders left by
 // views/home.ts; every figure carries its method.
 import { addDays, dayOfYear, daysInYear, minusYears, total } from '../aggregate';
+import { missedKwh } from '../home';
+import { homeScope } from './verdict-scope';
 import { energyCostTrve, offPeakShares, projectYear } from '../analysis';
 import { ds, rerender } from '../app';
 import { periodAt } from '../offers';
@@ -68,8 +70,10 @@ function yearBudget() {
   const spent = costOf(all, from, last);
   if (spent === null) return null;
   const p = projectYear(all, last);
+  // #1001: the days without a reading were used too, as in the year-end tile
+  const missed = p ? 1 + missedKwh(homeScope(all, from, last).v) / p.ytd : 1;
   const days = daysInYear(last);
-  return { year, scope, ...budgetStatus(budget, spent, total(all, from, last), p ? p.projected : null, dayOfYear(last) + 1, days) }; // #244: the last day is paid, so it counts
+  return { year, scope, ...budgetStatus(budget, spent, total(all, from, last), p ? p.projected * missed : null, dayOfYear(last) + 1, days) }; // #244: the last day is paid, so it counts
 }
 type YearBudget = NonNullable<ReturnType<typeof yearBudget>>;
 

@@ -42,12 +42,11 @@ function computeComparison() {
   return { perYear, all, year, market, scope: linky ? 'logement' : 'chauffage' };
 }
 
-/** #314: one-line summary of the comparator for its row in Outils (last full year, else the latest). */
+/** #314: one-line summary of the comparator for its row in Outils, on the twelve months of its card (#1002). */
 export function offersLine(): string {
   if (tenant().on || !ds!.offers.size || !ds!.tempo.rows.length) return '';
-  const rows = comparison().perYear.filter((p) => p.r.hphc.days > 0);
-  const p = [...rows].reverse().find((x) => x.r.hphc.days >= 360) ?? rows[rows.length - 1];
-  if (!p) return '';
-  const eur = (k: 'base' | 'hphc' | 'tempo') => fmtEur(p.r[k].energy + p.r[k].subscription);
-  return `${p.y}${p.r.hphc.days < 360 ? ` (${p.r.hphc.days} j)` : ''} : Base ${eur('base')} · Heures creuses ${eur('hphc')} · Tempo ${eur('tempo')}`;
+  const r = comparison().year;
+  if (!r.hphc.days) return '';
+  const eur = (k: 'base' | 'hphc' | 'tempo') => fmtEur(r[k].energy + r[k].subscription);
+  return `12 derniers mois${r.hphc.days < 360 ? ` (${r.hphc.days} j)` : ''} : Base ${eur('base')} · Heures creuses ${eur('hphc')} · Tempo ${eur('tempo')}`;
 }

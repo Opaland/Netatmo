@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { type DayRecord, addDays, minusYears } from './aggregate';
 import { type Weather, verdict } from './analysis';
 import { answer } from './questions';
-import { type OfflineRun, lostDaysIn, lostRoomDays, lostText, notComparable, pairedRecords } from './room-offline';
+import { explainMonth } from './explain';
+import { countedRows, missedKwh, restOfPeriod } from './home';
+import { stripModel } from './month-strip';
+import { type OfflineRun, longLosses, lostDaysIn, lostRoomDays, lostText, notComparable, pairedRecords, unreadDays } from './room-offline';
 
 const LAST = '2026-02-28';
 /** 10 kWh a day in each room (heating), 4 of hot water, from 2024-01-01; `gone` says the days a room misses. */
@@ -109,5 +112,86 @@ describe('questions types (#998)', () => {
     const a = ask(records(between('2025-02-04', '2025-02-28')), 'why');
     expect(a.ok).toBe(false);
     expect(a.lines[0]).toMatch(/seulement 3 jours relevés/);
+  });
+});
+
+describe('relecture : une pièce muette ne vide pas la réponse de toute la maison', () => {
+  const FEB = ['2026-02-01', LAST] as const;
+  const ask = (q: 'why' | 'normal', rs: DayRecord[]) =>
+    answer(q, '2026-02', { records: rs, weather, lastDay: LAST, cost: null, roomName: (id: string) => id, lost: lostRoomDays(rs, LAST) });
+
+  it('une pièce disparue depuis plus d’un an n’est pas un trou', () => {
+    const rs = records((r, d) => r === 'chambre' && d >= '2024-07-01');
+    expect(longLosses(rs, lostRoomDays(rs, LAST), ...FEB)).toEqual(new Set());
+    const why = ask('why', rs);
+    expect(why.ok).toBe(true);
+    expect(why.lines[0]).toMatch(/392.kWh, contre 392.kWh/);
+    expect(ask('normal', rs).lines.join(' ')).not.toMatch(/jours sans relevé/);
+  });
+  it('une pièce hors ligne presque tout le mois sort, nommée, et les autres répondent', () => {
+    const rs = records((r, d) => r === 'chambre' && d >= '2026-02-05');
+    for (const q of ['why', 'normal'] as const) {
+      const a = ask(q, rs);
+      expect(a.ok, q).toBe(true);
+      expect(a.lines[0]).toBe('Hors chambre\u00a0: trop de jours sans relevé.');
+      expect(a.lines[1]).toMatch(/392.kWh/);
+    }
+  });
+  it('une chambre muette d’un groupe : la même réponse groupée ou non', () => {
+    const rs = records((r, d) => r === 'chambre' && d >= '2025-10-01');
+    const days = [...new Set(rs.map((r) => r.day))];
+    const grouped = days.flatMap((day) => {
+      const parts = rs.filter((r) => r.day === day && r.cat === 'heating');
+      return [{ day, room: 'groupe', cat: 'heating' as const, kwh: parts.reduce((n, p) => n + p.kwh, 0), parts }, ...rs.filter((r) => r.day === day && r.cat !== 'heating')];
+    });
+    const a = ask('why', grouped);
+    expect(a.lines.slice(0, 2).join(' ')).toMatch(/Hors chambre.*392.kWh, contre 392.kWh/);
+  });
+  it('une panne de toute la maison ne fait sortir aucune pièce', () => {
+    const rs = records(between('2026-02-03', '2026-02-12'));
+    expect(unreadDays(rs, ...FEB).size).toBe(10);
+    expect(longLosses(rs, lostRoomDays(rs, LAST), ...FEB)).toEqual(new Set());
+    expect(ask('why', rs).lines[0]).toMatch(/18 jours relevés/);
+  });
+});
+
+describe('relecture : les chiffres tirés du verdict', () => {
+  const gone = between('2026-02-06', '2026-02-15');
+  const to = '2026-02-20';
+  const rs = records(gone).filter((r) => r.day <= to);
+  const lost = lostRoomDays(rs, to);
+  const v = verdict(rs, '2026-02-01', to, weather, '2024-01-01', lost)!;
+
+  it('la ligne « attendu par jour » est celle des jours relevés', () => {
+    const strip = Array.from({ length: 20 }, (_, i) => ({ day: i + 1, heating: i > 4 && i < 15 ? 0 : 20, water: i > 4 && i < 15 ? 0 : 4, missing: i > 4 && i < 15 }));
+    expect(stripModel(strip, 28, v.expected, null).expectedPerDay).toBeCloseTo(24, 0);
+  });
+  it('la fin de mois compte ce que les jours sans relevé ont consommé', () => {
+    expect(v.missing).toBeCloseTo(240, 0);
+    expect(v.actual + missedKwh(v) + restOfPeriod(rs, to, LAST, '2024-01-01', v.actual / v.expected)!).toBeCloseTo(28 * 24, 0);
+    expect(verdict(records(), '2026-02-01', to, weather, '2024-01-01')).not.toHaveProperty('missing');
+    expect(missedKwh(null)).toBe(0);
+  });
+  it('quatre jours d’un mois de référence ne disent rien', () => {
+    const few = records(between('2025-02-05', '2025-02-28')).filter((r) => r.day >= '2025-01-01');
+    expect(verdict(few, '2026-02-01', LAST, null, '2025-01-01', lostRoomDays(few, LAST))).toBeNull();
+  });
+  it('une pièce sans jour commun compte comme attendue', () => {
+    const odd = records((r, d) => r === 'salon' && (d === '2026-02-01' || d === '2025-02-02'));
+    const two = verdict(odd, '2026-02-01', '2026-02-02', null, '2025-01-01', lostRoomDays(odd, LAST))!;
+    expect(two.pct).toBeCloseTo(0, 6);
+  });
+  it('« Ce qui a compté » : le montant mesuré, l’évolution sur les valeurs comparées', () => {
+    const [row] = countedRows(['salon'], (_, f) => (f > '2026' ? 100 : 200), '2026-02-01', to, undefined, (_, f) => (f > '2026' ? 100 : 100));
+    expect(row).toMatchObject({ value: 100, change: 0 });
+  });
+  it('« Expliquer un mois » retire des deux mois les jours où rien n’a été relevé', () => {
+    const e = explainMonth({
+      month: '2026-02', last: to, records: rs, weather, linky: new Map(), temps: new Map(), runs: [], estimate: { days: new Map(), baseline: null },
+      rooms: [{ id: 'salon', name: 'Salon', category: 'heating' }, { id: 'chambre', name: 'Chambre', category: 'heating' }, { id: 'eau', name: 'Eau', category: 'water_heater' }],
+    })!;
+    expect(e.cuts).toHaveLength(10);
+    expect(e.cuts[0]).toMatchObject({ day: '2026-02-06', kind: 'lost', on: 'now' });
+    expect([e.now, e.ref]).toEqual([240, 240]);
   });
 });

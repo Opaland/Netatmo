@@ -28,6 +28,8 @@ export interface RoomState {
 }
 
 export const ABSENCE_MODES = ['away', 'hg', 'frost_guard'];
+/** #1007: a day at most this far (°C) under the temperature asked for held it. */
+const HELD = 0.5;
 export const MODE_LABEL: Record<string, string> = { away: 'absence', hg: 'hors-gel', frost_guard: 'hors-gel', manual: 'manuel', off: 'arrêt' };
 export const modeLabel = (m: string) => MODE_LABEL[m] ?? m.replace(/_/g, ' ');
 
@@ -363,8 +365,8 @@ export interface ColdReasons {
 
 /**
  * "Pourquoi cette pièce était froide ?" (S-13.3, questions.ts): days whose mean temperature
- * (radiator probe) was below `threshold`, sorted by first explanation found: window open, absence
- * mode, low setpoint, nothing. `temps` are the RAW rooms (never a household-view mean, which
+ * (radiator probe) was below `threshold`, sorted by first explanation found: a low temperature asked
+ * for and held (#1007), window open, absence mode, low setpoint, nothing. `temps` are the RAW rooms (never a household-view mean, which
  * would hide a cold bedroom, #241). `groupOf` merges the bedrooms (S-13.5): a group counts
  * calendar days, not room-days; a day is cold when one of its rooms is, and it is explained
  * by the coldest room of the group that day.
@@ -396,12 +398,14 @@ export function coldReasons(
   for (const [key, days] of coldest) {
     const r: ColdReasons = { cold: 0, window: 0, openHours: 0, away: 0, lowSetpoint: 0, unexplained: 0, noData: 0, ...(drops ? { drop: 0 } : {}) };
     out.set(key, r);
-    for (const [d, { room, setpoint }] of days) {
+    for (const [d, { room, mean, setpoint }] of days) {
       r.cold++;
       const day = [all[room]?.[d]].filter((c): c is StateCell => !!c);
       const open = day.reduce((sum, c) => sum + (c.open_window_h ?? 0), 0);
       const away = Math.max(0, ...day.map((c) => ABSENCE_MODES.reduce((sum, m) => sum + (c.mode_h?.[m] ?? 0), 0)));
-      if (open >= minOpen) {
+      // #1007: the temperature asked for is under the threshold and was held: that is why, whatever a window did
+      if (setpoint !== null && setpoint < threshold && mean >= setpoint - HELD) away >= 12 ? r.away++ : r.lowSetpoint++;
+      else if (open >= minOpen) {
         r.window++;
         r.openHours += open;
       } else if (drops?.get(room)?.has(d) && away < 12) {

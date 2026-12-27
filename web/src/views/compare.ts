@@ -542,23 +542,26 @@ function powerControl(): string {
 function comparatorCard() {
   if (tenant().on) return tenantNote('Le comparateur d\'offres est masqué'); // S-12.6
   if (!ds!.offers.size || !ds!.tempo.rows.length) return '';
-  const { all, scope } = comparison();
+  const { all, year, scope } = comparison();
   // #353: a simulated power without regulated tariffs on the period: the card stays, with its list
   // (it used to vanish with it, leaving no way back)
   if (!all.hphc.days)
     return state.simKva === null
       ? ''
       : `<section class="card"><h2>Quelle offre EDF aurait coûté le moins ?</h2>${powerControl()}<p class="hint">Aucun tarif réglementé connu à ${state.simKva} kVA sur la période : choisissez une autre puissance.</p></section>`;
-  const tot = (k: 'base' | 'hphc' | 'tempo') => all[k].energy + all[k].subscription;
+  // #1002: said over the last twelve months, as « Où sont les économies ? » and Outils; the years are in the chart
+  const said = year.hphc.days ? year : all;
+  const span = !year.hphc.days ? 'sur la période' : year.hphc.days >= 360 ? 'sur les 12 derniers mois' : `sur les ${year.hphc.days} jours chiffrables des 12 derniers mois`;
+  const tot = (k: 'base' | 'hphc' | 'tempo') => said[k].energy + said[k].subscription;
   const best = (['base', 'hphc', 'tempo'] as const).reduce((a, b) => (tot(b) < tot(a) ? b : a));
   const names = { base: 'Base', hphc: 'Heures pleines / creuses', tempo: 'Tempo' };
   const diff = tot('hphc') - tot(best);
   return `<section class="card">
-    <h2>Quelle offre EDF aurait coûté le moins ? <small class="muted">tarifs réglementés, ${WITH_SUBSCRIPTION}, ${scope === 'logement' ? 'tout le logement' : 'radiateurs et chauffe-eau'}, ${all.hphc.days} jours</small></h2>
+    <h2>Quelle offre EDF aurait coûté le moins ? <small class="muted">tarifs réglementés, ${WITH_SUBSCRIPTION}, ${scope === 'logement' ? 'tout le logement' : 'radiateurs et chauffe-eau'}, ${said.hphc.days} jours</small></h2>
     <p class="period-total">${
       best === 'hphc'
-        ? 'Votre option <strong>heures pleines / creuses</strong> a été la moins chère.'
-        : `En <strong>${names[best]}</strong>, vous auriez payé <strong>${fmtEur(diff)}</strong> de moins qu'en heures pleines / creuses sur la période.`
+        ? `Votre option <strong>heures pleines / creuses</strong> a été la moins chère ${span}.`
+        : `En <strong>${names[best]}</strong>, vous auriez payé <strong>${fmtEur(diff)}</strong> de moins qu'en heures pleines / creuses ${span}.`
     }</p>
     ${powerControl()}
     ${simWarning()}
