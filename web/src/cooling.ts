@@ -184,7 +184,7 @@ export function coolingNights(days: Map<string, Day30>, outdoor: (night: string)
     const night = nightOf(run[start]);
     if (night < (opts.from ?? '') || night > (opts.to ?? '9999')) continue;
     let end = start;
-    while (end + 1 < run.length && inNight(run[end + 1].slot) && nightOf(run[end + 1]) === night) end++;
+    while (end + 1 < run.length && inNight(run[end + 1].slot)) end++; // a run has no hole: the next half hour out of the night ends it
     const points = run.slice(start, end + 1);
     const hours = points[points.length - 1].h - points[0].h;
     const skip = (why: SkipReason) => left.set(night, why);
