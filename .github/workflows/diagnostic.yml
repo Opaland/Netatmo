@@ -36,6 +36,8 @@ jobs:
     # Skipped when only « Prises Meross » is checked (#700: no Intuis call then).
     if: ${{ !inputs.meross || inputs.history || inputs.probe_history || inputs.inventory || inputs.qualite }}
     runs-on: ubuntu-latest
+    # #673: without a bound, a hung request holds the job for 6 h
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

@@ -26,6 +26,12 @@ const PLANNING_WORDS = ['planning', 'plannings', 'relance', 'relances'];
 /** The name a text gives a water heater whose room is named after its place (collector `room_name`). */
 const WATER_HEATER_NAME = 'Chauffe-eau';
 
+/**
+ * #855: names of rooms that are also everyday words (« l'entrée d'air », « pendant votre séjour »): cited
+ * only with a capital letter, as the prompt gives them. A sentence that starts with one still links.
+ */
+const EVERYDAY = new Set(['entrée', 'séjour']);
+
 /** One spelling for « Salle de bain », « salle  de BAIN »: the comparison of a word cited. */
 const keyOf = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -95,7 +101,7 @@ export function linkSplitter(targets: LinkTarget[]): (text: string) => Segment[]
     let last = 0;
     for (const m of text.matchAll(re)) {
       const h = href.get(keyOf(m[0]));
-      if (!h) continue;
+      if (!h || (EVERYDAY.has(keyOf(m[0])) && /^\p{Ll}/u.test(m[0]))) continue;
       if (m.index > last) out.push(text.slice(last, m.index));
       out.push({ text: m[0], href: h });
       last = m.index + m[0].length;

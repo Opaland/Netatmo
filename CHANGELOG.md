@@ -11,6 +11,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **Des fichiers cinq fois plus petits, première étape** (#988, D170). Un fichier chiffré ne se compresse plus :
+  le dépôt grossissait d'environ 1,3 Go par an, et chaque fichier changé se téléchargeait à sa taille entière. L'appli et le
+  collecteur savent maintenant lire des données compressées avant d'être chiffrées ; la démonstration l'est
+  déjà (5,5 Mo → 1,1 Mo). Les vraies données suivront dans une prochaine version, sans réécrire l'historique.
+- **Aucun job ne peut plus tourner six heures pour rien** (#673) : chaque job et chaque installation de
+  navigateur a une limite de temps, dans tous les workflows, et un test le vérifie.
 - **Une PR repoussée n'occupe plus la CI avec ses anciens commits** : `ci.yml` annule les exécutions
   des commits remplacés d'une même PR (`concurrency`), jamais celles de `main` ; un test tient la règle
   (`tests/test_ci_concurrence.py`). La file du 27/12 comptait seize exécutions, dont plusieurs périmées.
@@ -42,6 +48,19 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Aucun paquet ne s'installe plus à côté de la clé d'API** (#841) : dans la revue par agents, les captures
+  de la revue design (`npm ci`) sont prises par un job à part, sans la clé. Les outils de test (pytest,
+  ruff) ont une version et une empreinte, comme le reste.
+- **Une valeur illisible ne fait plus perdre la nuit** (#855). Une seule valeur infinie ou « pas un
+  nombre » arrêtait l'enregistrement au milieu : les documents suivants et le résumé des données étaient
+  perdus avec elle. Le document fautif garde sa dernière version lisible, les autres sont écrits, et
+  l'issue « La collecte quotidienne échoue » nomme le document (jamais la valeur) tant que cela dure. Dans
+  les demi-heures des radiateurs, une telle valeur compte comme une demi-heure non mesurée.
+- **Jour du passage à l'heure d'hiver** (#882) : une courbe Linky dont les heures n'ont pas de fuseau n'a plus
+  de faux pic à 1 h 30 ni de creux à 2 h 30. Vérifié sur un format supposé, pas sur une vraie réponse.
+- **Un seul écart pour un jour inhabituel** (#865) : dans les faits envoyés à l'analyse IA, le choix
+  des cinq jours suit l'écart affiché (attendu jamais sous 0) ; « n fois l'écart habituel » n'est plus
+  envoyé quand l'attendu brut est négatif, car il contredisait cet écart.
 - **Le coût envoyé à l'analyse IA est celui de l'application** (#689, D101). Pour un jour sans détail
   tarifaire, le collecteur prenait la part d'heures creuses de la pièce sur la seule année civile du
   mois ; il la prend désormais sur toutes les années chargées, comme l'application, et la colonne des
@@ -55,6 +74,13 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Une offre de marché dans « Quelle offre ? »** (#798, D169) : recopiez les prix d'une offre « week-end »
+  (semaine, week-end et jours fériés, heures pleines et creuses, abonnement) ; l'appli dit ce qu'elle aurait
+  coûté sur vos 12 derniers mois, à côté de Base, Heures creuses et Tempo, sur les mêmes jours. Les prix
+  restent chiffrés sur l'appareil. Les offres à jours très chers (sobriété, pointe) ne sont pas simulées.
+- **L'onglet du navigateur dit la vue ouverte** (#692, D100) : « Air et confort · Historique énergie ». Un
+  lecteur d'écran, l'historique du navigateur et le sélecteur d'onglets savent où l'on est. Le nom d'une pièce
+  n'y est jamais écrit, et le titre redevient neutre dès que l'appli est verrouillée.
 - **Usages → « Puissance maximale » compte les jours proches de la puissance souscrite** (#806, D164,
   choix fait par délégation, à confirmer) : « 12 jours sur 365 à 90 % ou plus de la puissance
   souscrite, dont 1 au-dessus », chaque jour face à la puissance de son contrat, sur la période de
@@ -170,6 +196,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **« Cette semaine » ne compare plus ce qui n'est pas comparable** (#782). Un radiateur ajouté depuis un an
+  faisait une hausse, un radiateur hors ligne une économie : ces pièces sortent des deux côtés et sont nommées.
+  Une semaine dont un jour manque n'est plus comparée, et la carte dit pourquoi.
+- **« L'entrée d'air » n'est plus un lien vers la pièce Entrée** dans l'analyse de l'IA (#855).
+- **Simulateur de chauffe-eau : un jour relevé à 0 kWh compte dans l'année** (#502, D28). Écarté, il était
+  remplacé par un jour moyen : un mois d'absence gonflait de 9 % l'année et l'économie de chaque piste.
 - **« Mes gestes » : une hausse de tarif ne passe plus pour un effet du geste.** Le chauffe-eau se
   mesurait en euros au prix de chaque jour : un geste noté fin janvier aurait paru coûteux dès la
   hausse du 1er février. Les jours d'avant et d'après sont maintenant comptés au prix du jour du

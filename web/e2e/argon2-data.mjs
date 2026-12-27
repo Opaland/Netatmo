@@ -27,7 +27,7 @@ export async function argon2Folder(demoDir, passphrase) {
     const pt = await subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, oldKey, unb64(env.ct));
     const iv = webcrypto.getRandomValues(new Uint8Array(12));
     const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, newKey, pt));
-    files.set(name, JSON.stringify({ v: 1, kdf: 'Argon2id', ...ARGON2, salt: b64(salt), iv: b64(iv), ct: b64(ct) }));
+    files.set(name, JSON.stringify({ v: env.v, kdf: 'Argon2id', ...ARGON2, salt: b64(salt), iv: b64(iv), ct: b64(ct) }));
   }
   const sealBefore = async (value) => {
     const iv = webcrypto.getRandomValues(new Uint8Array(12));

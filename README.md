@@ -12,7 +12,8 @@ Ce que l'application mobile ne fait pas, et que celle-ci fait :
 - un **verdict** du mois en euros (« conforme / plus élevé / plus économe que d'habitude ») et une
   **projection** de fin d'année ;
 - le **coût réel** au tarif EDF en vigueur chaque jour, selon **votre contrat période par période**
-  (offre, puissance souscrite), et un **comparateur Base / heures creuses / Tempo** ;
+  (offre, puissance souscrite), et un **comparateur Base / heures creuses / Tempo**,
+  plus une offre de marché dont on recopie les prix ;
 - une **prévision des sept jours qui viennent** : le chauffage attendu en kWh et en euros, avec sa
   fourchette, d'après la température annoncée et la signature du logement (Accueil, « Cette semaine ») ;
 - **où sont les économies** : les gains déjà calculés (offre la moins chère, puissance souscrite trop
@@ -721,8 +722,8 @@ période du bail, sans comparaison avec l'année d'avant.
   dans la limite de la puissance saisie), ou un chauffe-eau thermodynamique d'un COP saisi (2,5 est
   proposé comme hypothèse) ; kWh et euros économisés par an, retour sur le surcoût face à un chauffe-eau
   électrique neuf. Toutes les hypothèses sont saisies et rappelées sous le résultat. Les jours relevés à
-  0 kWh (chauffe-eau coupé, absence) sont écartés et l'année ramenée à 365 jours à partir des autres ;
-  le résultat le dit, avec leur nombre (#502).
+  0 kWh (chauffe-eau coupé, absence) comptent comme des jours de l'année ; le résultat le dit, avec
+  leur nombre (#502).
 - **Localisation de la maison** (⚙ Mon logement, #204) : commune ou coordonnées, à la précision
   choisie, et chaque toit (orientation, pente, puissance, pertes). Gardée **seulement chiffrée** (secret
   `HOME_LOCATION_JSON`, puis `solar.enc.json`) ; PVGIS la reçoit arrondie à environ 1 km ; jamais dans
@@ -886,15 +887,16 @@ est déjà vérifié).
   Argon2id (hash-wasm, WebAssembly, 11 Ko compressés) n'est chargé qu'à l'ouverture d'un dossier
   migré. Limite connue : le
   nom du fichier n'est pas lié au chiffré (pas de données associées GCM) ; quelqu'un qui peut écrire
-  dans le dépôt pourrait intervertir deux fichiers chiffrés. Le lier demande un format v2 et un rekey
-  complet (tant que les fichiers v1 restent lisibles, un ancien fichier pourrait remplacer un nouveau) :
+  dans le dépôt pourrait intervertir deux fichiers chiffrés. Le lier demande un nouveau format et un rekey
+  complet (tant que les fichiers d'avant restent lisibles, un ancien fichier pourrait remplacer un nouveau) :
   reporté à la prochaine évolution du format.
 - Taille des fichiers chiffrés (#138) : avant chiffrement, chaque document est complété par des espaces
   jusqu'à un palier (4 Ko jusqu'à 32 Ko, puis un huitième de la puissance de deux inférieure : 16 Ko
   vers 150 Ko, 128 Ko vers 1 Mo ; `padded_length` dans `collector/crypto.py`). La taille publiée ne
   suit donc plus l'activité du foyer jour après jour : un jour d'absence n'écrit pas un fichier plus
   petit. Le remplissage est dans le chiffré (invisible en clair) ; les fichiers d'avant se lisent
-  comme avant. Coût : environ 5 % de plus par collecte commitée.
+  comme avant. Coût : environ 5 % de plus par collecte commitée. Dans un fichier compressé avant d'être
+  chiffré (#988, version 2 de l'enveloppe), le remplissage est fait de zéros après le contenu compressé.
 - Exports CSV (application et `export-csv`) : une cellule texte (nom de pièce, de module) qui commence
   par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot est préfixée d'une apostrophe, pour qu'un
   tableur ne l'exécute pas comme une formule. Les colonnes numériques (températures négatives) sont

@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { COMFORT_PAGES, HISTORY_PAGES, METER_PAGES, SETTINGS, TABS, TOOLS, allowed, flatOf, movedAddress, onComfort, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
+import { APP_TITLE, COMFORT_PAGES, HISTORY_PAGES, METER_PAGES, SETTINGS, TABS, TOOLS, allowed, flatOf, movedAddress, onComfort, documentTitle, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
 import { fmt1 } from './glossary';
 import { dispatch, type Handlers } from './events';
+
+const fsName = 'node:fs';
+const { readFileSync } = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL, enc: 'utf8') => string };
 
 describe('router (#308)', () => {
   it('five tabs, in the order of the mock-ups; #754 (D117): « Compteur » became « Usages »', () => {
@@ -127,6 +130,13 @@ describe('router (#308)', () => {
     // the address of a page of Air et confort (the views redraw themselves only while one is shown)
     for (const k of ['confort', 'confort-co2', 'confort-niveau-inferieur']) expect(onComfort(k), k).toBe(true);
     for (const k of ['conforts', 'pieces', 'chauffe-eau', '', 'confort-inconnu', 'confort-constructor']) expect(onComfort(k), k).toBe(false);
+  });
+
+  it('D100 : le titre de l’onglet dit la vue, jamais le nom d’une pièce', () => {
+    expect(documentTitle({ page: 'confort' })).toBe('Air et confort · Historique énergie');
+    expect(documentTitle({ page: 'piece', room: 'Salon' })).toBe('Une pièce · Historique énergie');
+    // the page before the app starts, and the locked app, have the plain title
+    expect(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).toContain(`<title>${APP_TITLE}</title>`);
   });
 
   it('titles of the sub-pages', () => {

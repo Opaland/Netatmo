@@ -15,7 +15,7 @@ import { type Anchor, anchorNow, holdScroll, keepIfRedrawn, releaseScroll } from
 import { framedHtml, isFramed } from './frame';
 import { prefetchForOffline, unavailable, updateNetStatus } from './offline';
 import { PAGES, currentSelection, dataStatus, keptFilterHtml } from './pages';
-import { type Route, allowed, flatOf, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
+import { type Route, allowed, documentTitle, flatOf, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
 import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockMinutes, lockNotice, markIdleLock } from './session';
 import { isIos, keyLoss, lossMessage, readMark, writeMark } from './storage';
 import { type SwipeDir, onSwipe, step } from './swipe';
@@ -193,6 +193,7 @@ function render() {
 }
 
 function finishRender(route: Route, key: string, changed: boolean, focus: string | null, keepTab: string | null, keepY: Anchor | null) {
+  document.title = documentTitle(route); // D100
   followTabBar(app.querySelector('.tabs')); // #747: the page keeps the height of the bar free
   renderView(document.getElementById('view')!, route);
   shownRoute = key;

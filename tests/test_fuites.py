@@ -510,7 +510,7 @@ def test_decrypt_refuses_an_unbounded_iteration_count_without_deriving():
     with pytest.raises(DecryptError):
         decrypt_json({**env, "kdf": "scrypt"}, "pw")
     with pytest.raises(DecryptError):
-        decrypt_json({**env, "v": 2}, "pw")
+        decrypt_json({**env, "v": 3}, "pw")
     assert decrypt_json(env, "pw") == {"a": 1}
 
 

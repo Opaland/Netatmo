@@ -142,7 +142,10 @@ describe('--main and the red runs', () => {
 // #653: ci.yml bounded. Seen red with the `timeout-minutes` of one installation removed, and with
 // the one of the e2e-webkit job removed.
 const fsName = 'node:fs';
-const { readFileSync } = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL, enc: 'utf8') => string };
+const { readFileSync, readdirSync } = (await import(/* @vite-ignore */ fsName)) as {
+  readFileSync: (u: URL, enc: 'utf8') => string;
+  readdirSync: (u: URL) => string[];
+};
 const CI = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 
 describe('ci.yml bounded', () => {
@@ -159,5 +162,36 @@ describe('ci.yml bounded', () => {
     const jobs = [...CI.matchAll(/^ {2}(e2e[\w-]*):\s*\n((?: {4}.*\n|\s*\n)*)/gm)];
     expect(jobs.map((j) => j[1])).toEqual(['e2e', 'e2e-balayage', 'e2e-webkit', 'e2e-webkit-parcours']);
     for (const [, name, body] of jobs) expect(body, name).toMatch(/^ {4}timeout-minutes: \d+\s*$/m);
+  });
+});
+
+// #673 n° 2: the same rule for every workflow. Seen red before: seven jobs without a bound (GitHub's own
+// is 6 h) and four installations with only the one of their job.
+describe('every workflow bounded', () => {
+  const dir = new URL('../../.github/workflows/', import.meta.url);
+  const all = readdirSync(dir)
+    .filter((f) => f.endsWith('.yml'))
+    .map((f): [string, string] => [f, readFileSync(new URL(f, dir), 'utf8')]);
+
+  it('every job that runs on a machine has a timeout-minutes', () => {
+    const jobs = all.flatMap(([f, src]) =>
+      src
+        .slice(src.indexOf('\njobs:'))
+        .split(/^(?= {2}[\w-]+:\s*$)/m)
+        .slice(1)
+        .map((body): [string, string] => [`${f} ${body.trim().split(':')[0]}`, body]),
+    );
+    expect(jobs.length).toBeGreaterThan(20);
+    // a job that calls another workflow (`uses:`) has the bounds of that workflow
+    const free = jobs.filter(([, body]) => !/^ {4}uses:/m.test(body) && !/^ {4}timeout-minutes: \d+\s*$/m.test(body));
+    expect(free.map(([name]) => name)).toEqual([]);
+  });
+
+  it('every browser installation is a step of its own, with its own timeout-minutes', () => {
+    const lines = all.flatMap(([f, src]) => src.split('\n').map((l, i, a): [string, string, string] => [`${f} l. ${i + 1}`, l, a[i + 1] ?? '']));
+    const installs = lines.filter(([, l]) => /^\s*[^#\s].*playwright install\b/.test(l));
+    expect(installs.length).toBeGreaterThan(4);
+    const free = installs.filter(([, l, next]) => !/^\s+- run: npx playwright install\b/.test(l) || !/^\s+timeout-minutes: \d+/.test(next));
+    expect(free.map(([where]) => where)).toEqual([]);
   });
 });

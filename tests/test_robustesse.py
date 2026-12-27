@@ -2,12 +2,13 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import httpx
 import pytest
 
-from collector import schema
+from collector import daynote, schema
 from collector.api import IntuisClient
 from collector.budget import METER, CallCapReached, Meter, caps_from_env
 from collector.config import Settings
@@ -221,8 +222,6 @@ def test_linky_non_finite_values_are_never_archived(tmp_path):
 
 
 def test_encryption_refuses_a_non_finite_value_without_quoting_it():
-    import os
-
     from collector.crypto import encrypt_json
 
     for bad in (float("nan"), float("inf"), float("-inf")):
@@ -379,3 +378,103 @@ def test_diagnose_without_open_window():
 
     assert status_keys({"body": {"home": {"rooms": [{"id": "1"}]}}}) == {"rooms": ["id"], "modules": []}
     assert status_keys({}) == {"rooms": [], "modules": []}
+
+
+def test_a_document_that_cannot_be_written_never_loses_the_others(tmp_path, capsys):
+    """#855: one non-finite value made `Store.save` stop there: the documents after it and meta
+    were lost with it. The refused document keeps its version of the day before."""
+    store = Store(tmp_path, "pw")
+    store.put("linky", "daily", "2026-01-01", None, 100.0)
+    store.save({"name": "x"}, [])
+    store = Store(tmp_path, "pw")
+    store.put("linky", "daily", "2026-01-02", None, float("nan"))
+    store.put("2027", "daily", "100", "2027-01-01", float("inf"))  # a year whose file does not exist yet
+    store.put("shelly", "daily", "p0", "2026-01-02", 5.0)  # after "linky" in the order of the names
+    changed = store.save({"name": "x"}, [])
+    assert changed == ["shelly.enc.json", "meta.enc.json"]
+    out = capsys.readouterr().out
+    assert "2 documents non enregistrés (valeur non finie) : 2027, linky" in out
+    assert "nan" not in out.lower().replace("finie", "") and "inf" not in out.lower().replace("finie", "")
+    again = Store(tmp_path, "pw")
+    assert again.doc("linky")["daily"] == {"2026-01-01": 100.0}
+    assert again.doc("shelly")["daily"]["p0"] == {"2026-01-02": 5.0}
+    assert again.meta["years"] == [] and not (tmp_path / "2027.enc.json").exists()  # never a year without its file
+
+
+def test_only_a_non_finite_value_is_set_aside(tmp_path):
+    """#855: any other error of a document (a bug) still stops the save, loudly."""
+    store = Store(tmp_path, "pw")
+    store.put("linky", "daily", "2026-01-01", None, object())
+    with pytest.raises(TypeError):
+        store.save({"name": "x"}, [])
+
+
+def test_a_first_document_refused_leaves_no_trace_of_a_file(tmp_path, monkeypatch):
+    """#855: refused before its first writing, a document is not announced to the app; a whole year missing
+    asks the history again; the names reach the file of the failure issue."""
+    from collector.reglages import write_refused_file
+
+    store = Store(tmp_path, "pw")
+    store.put("linky", "daily", "2026-01-01", None, float("inf"))
+    store.put("2025", "daily", "100", "2025-01-01", float("nan"))
+    store.put("2026", "daily", "100", "2026-01-01", 1.0)
+    store.save({"name": "x"}, [], {"has_linky": True, "has_station": True})
+    meta = Store(tmp_path, "pw").meta
+    assert "has_linky" not in meta and meta["has_station"] is True
+    assert meta["years"] == [2026] and meta["backfill_pending"] is True
+    monkeypatch.setenv("REFUSED_FILE", str(tmp_path / "refused.txt"))
+    write_refused_file(store.refused)
+    assert (tmp_path / "refused.txt").read_text() == "2025, linky"
+    # once readable, nothing is refused any more: the issue can close
+    store.put("linky", "daily", "2026-01-01", None, 100.0)
+    store.save({"name": "x"}, [], {"has_linky": True})
+    write_refused_file(store.refused)
+    assert store.meta["has_linky"] is True and (tmp_path / "refused.txt").read_text() == ""
+
+
+def test_the_failure_issue_stays_open_while_a_document_is_refused():
+    text = (Path(__file__).parents[1] / ".github/workflows/collect.yml").read_text(encoding="utf-8")
+    opening = text.split("- name: Alerte en cas d'échec\n")[1].split("\n")[0]
+    closing = text.split("- name: Fermeture de l'alerte\n")[1].split("\n")[0]
+    assert opening.strip() == "if: failure() || steps.refus.outputs.noms != ''"
+    assert closing.strip().endswith("&& steps.refus.outputs.noms == ''")
+
+
+def test_a_half_hour_that_is_not_a_number_is_a_half_hour_not_measured():
+    """#855: `int(round(nan))` stopped the whole collection."""
+    from zoneinfo import ZoneInfo
+
+    from collector.room30 import to_days
+
+    t = 1767225600  # 2026-01-01 00:00 UTC
+    days = to_days(
+        [(t, [float("nan"), None, None]), (t + 1800, [100.0, None, None])], [(t, [float("inf"), 19.0])], ZoneInfo("UTC")
+    )
+    hp, _hc, temp, setpoint = days["2026-01-01"]
+    assert hp[:2] == [None, 100] and temp[0] is None and setpoint[0] == 19
+
+
+def test_the_unusual_days_kept_are_the_furthest_as_shown(tmp_path, monkeypatch):
+    """#865 L3: the five days sent to Claude are chosen on the gap their own numbers say."""
+    from collector import insights, unusual
+
+    days = [{"day": f"2026-01-0{n}", "kwh": 20.0 + n, "expected": 14.0, "z": 3.0} for n in range(1, 6)]
+    days.append({"day": "2026-01-06", "kwh": 4.0, "expected": -9.0, "z": 3.0})  # +13 raw, +4 as shown
+    monkeypatch.setattr(unusual, "store_anomalies", lambda store: days)
+    weather = {d["day"]: [0.0, 0.0, 0.0] for d in days}
+    kept = insights._unusual_days(Store(tmp_path, "pw"), weather, "2026-01-01", "2026-01-31")
+    assert len(kept) == 5 and all(d["chauffage_kwh"] > 20 for d in kept)
+
+
+@pytest.fixture(scope="module")
+def shell_max_day_notes():
+    """MAX_DAY_NOTES set as in a shell: before the fixtures of each test (a module one runs first)."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv(daynote.ENV_MAX, "0")
+        yield
+
+
+def test_the_shared_fixture_removes_the_local_max_day_notes(shell_max_day_notes):
+    """#865 L5: only the autouse fixture `_fresh_ia_budget` can have removed it here
+    (tests/test_jour_explique.py has one of its own, and calls `drop_ia_env` itself)."""
+    assert daynote.ENV_MAX not in os.environ
