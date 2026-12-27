@@ -213,6 +213,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   jours avant de proposer une version npm.
 - **Un libellé de formulaire ne perd plus sa dernière lettre** dans WebKit 27.2 avec le texte à 200 %
   (Mon logement, « Nature », « Précision ») : ces libellés passent à la ligne en entier.
+- **Un champ de date garde son anneau de focus au clavier** dans WebKit 27.2, qui place le focus dans le
+  jour, le mois ou l'année et non plus sur le champ.
 - **Le balayage et le clavier dans un sixième job de la CI** (`e2e-balayage`, D95) : ils tournent en
   parallèle du job `e2e` au lieu d'en allonger la durée ; la porte locale les joue toujours.
 
