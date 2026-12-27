@@ -197,7 +197,8 @@ export function handleClick(btn: HTMLElement): boolean {
     } else {
       const i = at;
       say(`Période ${i + 1} supprimée.`);
-      document.querySelector<HTMLElement>(n > 1 ? `[data-contract-del="${Math.min(i, n - 1)}"]` : '#contract-add')?.focus();
+      // the first period has no ✕: its date, when the one removed was the first
+      document.querySelector<HTMLElement>(i === 0 ? '[data-contract="0"][data-field="from"]' : n > 1 ? `[data-contract-del="${Math.min(i, n - 1)}"]` : '#contract-add')?.focus();
     }
     return true;
   }

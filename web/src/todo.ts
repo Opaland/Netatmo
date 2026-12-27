@@ -18,7 +18,7 @@ export interface TodoItem {
 }
 
 /** Ranks of the sources: a home that is cold, then data that stop, then money. */
-export const TODO_RANK = { cold: 1, offline: 2, renew: 3, tariff: 4 } as const;
+export const TODO_RANK = { cold: 1, offline: 2, renew: 3, tariff: 4, gains: 5 } as const;
 
 /** The items in the order of the list, one per key (the last given wins). */
 export function orderTodo(items: TodoItem[]): TodoItem[] {
@@ -55,7 +55,8 @@ export function renewItem(lines: string[], href: string): TodoItem | null {
     rank: TODO_RANK.renew,
     state: 'warn',
     title: lines.length > 1 ? `Renouveler ${lines.length} jetons` : 'Renouveler un jeton',
-    sub: `${lines.join(' ; ')}.`,
+    // #910: several sentences held four lines at 360 px: the names, the rest is on the page
+    sub: lines.length > 1 ? `${namesList(lines.map((l) => l.split('\u00a0:')[0].split(' :')[0]))}.` : `${lines[0]}.`,
     href,
   };
 }

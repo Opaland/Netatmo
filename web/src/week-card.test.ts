@@ -7,7 +7,7 @@ import type { WeekSummary } from './week';
 // app.ts reads #app when it loads; the card's text needs no page (as lazy.test.ts)
 vi.stubGlobal('document', { getElementById: () => null, querySelector: () => null, addEventListener: () => undefined, documentElement: { dataset: {} } });
 const { aheadHtml, threadHtml, weekHtml } = await import('./views/week');
-const { gainsHtml } = await import('./views/gestes');
+const { gainsItem } = await import('./views/gestes');
 
 const week = (expected: number): WeekSummary => ({
   from: '2026-11-02',
@@ -119,15 +119,15 @@ describe('Le fil des jours de l’Accueil (#884)', () => {
   });
 });
 
-describe('La ligne « À gagner par an » de l’Accueil (#884)', () => {
+describe('Le plus grand gain dans « À faire » (D166)', () => {
   const g = (id: 'offre' | 'consigne', eur: number, title: string) => ({ id, eur, title, detail: '', caution: '', href: '#x', link: '' });
   it('le plus grand gain, en euros par an, et combien de pistes ; rien sans gain', () => {
-    const one = text(gainsHtml([g('consigne', 108.4, 'Demander 1 °C de moins aux radiateurs')]));
-    expect(one).toMatch(/À gagner par an\s*Demander 1 °C de moins aux radiateurs\s*≈ 108 €›$/);
-    expect(one).not.toMatch(/piste/);
-    const two = gainsHtml([g('consigne', 108.4, 'Demander 1 °C de moins aux radiateurs'), g('offre', 92, 'Passer à l’offre Tempo')]);
-    expect(text(two)).toMatch(/Demander 1 °C de moins aux radiateurs · 2 pistes/);
-    expect(two).toMatch(/href="#outils-economies"/);
-    expect(gainsHtml([])).toBe('');
+    const one = gainsItem([g('consigne', 108.4, 'Demander 1 °C de moins aux radiateurs')])!;
+    expect(one.title.replace(/\s/g, ' ')).toBe('Gagner ≈ 108 € par an');
+    expect(one.sub).toBe('Demander 1 °C de moins aux radiateurs.');
+    const two = gainsItem([g('consigne', 108.4, 'Demander 1 °C de moins aux radiateurs'), g('offre', 92, 'Passer à l’offre Tempo')])!;
+    expect(two.sub).toBe('Demander 1 °C de moins aux radiateurs, et 1 autre piste.');
+    expect(two.href).toBe('#outils-economies');
+    expect(gainsItem([])).toBeNull();
   });
 });

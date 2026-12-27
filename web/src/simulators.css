@@ -14,6 +14,7 @@
   font-size: var(--font-sm);
   color: var(--text-muted);
   min-width: 0;
+  align-content: start; /* #945: the taller of two labels stretched the field of the other */
 }
 .sim-form input {
   padding: var(--space-2);

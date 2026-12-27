@@ -1104,7 +1104,8 @@ details.fold[open] > summary {
   cursor: pointer;
   list-style: none;
   min-height: var(--target-min);
-  padding: var(--space-2) 0;
+  padding: var(--space-2) 0 var(--space-2) calc(1em + var(--space-2));
+  text-indent: calc(-1em - var(--space-2)); /* the next lines under the words, not under the chevron */
   overflow-wrap: anywhere;
 }
 .incident-month > summary::before {
@@ -1360,6 +1361,7 @@ details.fold[open] > summary {
   border: 1px solid currentColor;
 }
 .legend i.line {
+  width: 22px; /* two dashes: one alone read as a plain line (#902) */
   height: 0;
   border-top: 2px dashed currentColor;
   border-radius: 0;
@@ -1905,6 +1907,9 @@ fieldset.prices {
 }
 /* S-5.8 / S-5.9: vote on the AI analysis, canned questions */
 .insight-vote,
+input[type='range'] {
+  accent-color: var(--accent); /* #938 */
+}
 .question-list {
   display: flex;
   flex-wrap: wrap;
@@ -1913,6 +1918,8 @@ fieldset.prices {
   margin: var(--space-2) 0;
 }
 .question-list button {
+  border-color: var(--border-strong);
+  border-radius: var(--radius-lg); /* a question may take three lines: a pill's curve met the text (#939) */
   text-align: left;
   white-space: normal;
 }
@@ -2410,6 +2417,9 @@ fieldset.secrets input,
   font-size: var(--font-md);
 }
 .days-pick {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong); /* #940: not the native groove */
+  border-radius: var(--radius-lg);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
@@ -2899,9 +2909,6 @@ code.hash {
 .home-tiles .kpi-sub {
   line-height: 1.45;
 }
-#gains-zone .list {
-  margin-bottom: var(--space-4);
-}
 /* #884 (direction D): the thread of days. One bar a day on one axis, plain when measured, hatched
    when expected; the line between the two is « today ». */
 .thread-heads {
@@ -2972,19 +2979,6 @@ code.hash {
   text-align: center;
   font-size: var(--font-xs);
   font-variant-numeric: tabular-nums;
-}
-/* the alerts of the screen, grouped; a zone with nothing to say takes no room */
-.alerts {
-  display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-.alerts .alert {
-  margin: 0;
-}
-.alerts > div:empty,
-.alerts:not(:has(.alert, .lazy-failed, .state)) {
-  display: none;
 }
 /* #750: from a token to renew to its page and its field */
 .alert .renew-go {
@@ -3431,6 +3425,11 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
   stroke-width: 2;
   stroke-dasharray: 5 4;
 }
+.month-strip .n {
+  stroke: var(--text-muted);
+  stroke-width: 2;
+  stroke-dasharray: 2 3;
+}
 .month-strip .b {
   stroke: var(--border-strong);
 }
@@ -3811,8 +3810,12 @@ body:not(.simple-nav) #view[data-page='parametres-sources'] .card div > h3 {
 }
 /* #896, point 2: a sentence to read is in the size of the text (16 px); 14 px stays for what is read
    at a glance: captions, tile labels, second lines of rows. The Accueil keeps its three screens. */
-body:not(.simple-nav) #view[data-flat] p.hint:not(.chart-caption) {
+body:not(.simple-nav) #view[data-flat] :is(p.hint:not(.chart-caption), p.card-sub, p.verdict-sub) {
   font-size: var(--font-md);
+}
+/* the answer of a screen is in ink, as on the Accueil */
+body:not(.simple-nav) #view[data-flat] p.verdict-sub {
+  color: var(--text);
 }
 /* ------------------------------------------ end of direction D: what follows is for every view */
 .chart-settings[hidden] {
@@ -3850,6 +3853,7 @@ body:not(.simple-nav) #view[data-flat] p.hint:not(.chart-caption) {
   .sched .lane,
   .sched .lane i,
   .fires-day,
+  .switch input,
   .month-strip,
   .thread-bars span {
     print-color-adjust: exact;
@@ -3857,8 +3861,12 @@ body:not(.simple-nav) #view[data-flat] p.hint:not(.chart-caption) {
   }
   /* #966: a chart drawn for the dark theme, on white paper: its light labels turned dark, its hues kept */
   [data-print-dark] .chart canvas,
-  [data-print-dark] .legend i:is([style*='#'], [style*='rgb']) {
+  [data-print-dark] :is(.legend i, .swatch):is([style*='#'], [style*='rgb'], [style*='--series-measure']) {
     filter: invert(1) hue-rotate(180deg);
+  }
+  /* its legend with it: the ink of a measure is a sand in the dark theme, a brown once inverted */
+  [data-print-dark] :is(.legend i, .swatch)[style*='--series-measure'] {
+    --series-measure: var(--brown-d11);
   }
   /* #984: a chart drawn for a wide screen is scaled to the sheet, not cut on its right */
   .chart > div,
@@ -3927,6 +3935,7 @@ body:not(.simple-nav) #view[data-flat] p.hint:not(.chart-caption) {
    (#955: a label on the left, its value 1 000 px away). The block, not the page: a table, a chart
    or the plan of the home keeps the whole width. The Accueil has its own columns. */
 @media screen and (min-width: 60rem) {
+  body:not(.simple-nav) .todo,
   body:not(.simple-nav) #view:not([data-page='accueil']) :is(.list, .day-table, .sim-form, .sim-choices, .absence-list, .glossary, .source-quality) {
     max-width: 48rem;
   }

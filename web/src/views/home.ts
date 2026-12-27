@@ -81,13 +81,13 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   // #884 (direction D): the thread of days, measured then expected, where the twelve months of
   // « Consommation et froid » were (two value axes; the months live in Historique)
   void lazyCard(() => import('./week'), (m) => m.fillThread(document.getElementById('thread-card'), records), { zone: 'thread-card', what: 'Le chauffage, jour après jour' });
-  // #884 (direction D, the adviser first): the largest gain the app already computes, one line under
-  // the week, leading to « Où sont les économies ? »; nothing when no gain is known
-  void lazyCard(() => import('./gestes'), (m) => m.fillGains(document.getElementById('gains-zone')), { zone: 'gains-zone', what: 'Ce qui vaut le coup' });
+  // #884 (direction D, the adviser first): the largest gain the app already computes, the last row
+  // of « À faire » (D166), leading to « Où sont les économies ? »; nothing when no gain is known
+  void lazyCard(() => import('./gestes'), (m) => m.addGains(), { zone: 'gains-zone', what: 'Ce qui vaut le coup' });
   // the annual budget (gauge, set in ⚙ Objectifs) and the new regulated tariff (an alert), on demand (S-7.10)
   void lazyCard(() => import('./budget'), (m) => m.fillHome(), { zone: 'budget-zone', what: 'Budget et nouveau tarif' });
   // S-12.5: prolonged cold in a room followed, in « À faire » (D140)
-  void lazyCard(() => import('./coldalert'), (m) => m.mountColdBanner(), { zone: 'cold-zone', what: 'Alerte froid prolongé' });
+  void lazyCard(() => import('./coldalert'), (m) => m.addColdTodo(), { zone: 'cold-zone', what: 'Alerte froid prolongé' });
   // #720: « Pourquoi ce jour-là ? », the day after an unusual day the AI explained
   if (ds!.meta.has_day_notes) void lazyCard(() => import('./daynote'), (m) => m.mountHomeNote(document.getElementById('day-note-zone'), last), { zone: 'day-note-zone', what: 'Pourquoi ce jour-là ?' });
   // S-5.7: the AI analysis in two sentences; the whole text, its archive and what was sent in Outils
@@ -176,7 +176,7 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
           sc.wood ? `Avec le poêle, le bois de vos achats (${GEAR}Mon logement), ${woodSpread()}, s’ajoute à l’électricité, cette année comme les années passées. ` : ''
         }${
           endTxt ? `La projection ajoute le reste de la période comme les années passées, au rythme constaté ; elle suppose un hiver normal. ` : ''
-        }${m.unit === '€' ? 'Prix du contrat en vigueur chaque jour, hors abonnement.' : ''}</p>`,
+        }${r.period === 'month' ? 'La ligne en tirets est la moyenne par jour : un jour plus froid que les autres la dépasse sans être un excès. ' : ''}${m.unit === '€' ? 'Prix du contrat en vigueur chaque jour, hors abonnement.' : ''}</p>`,
       )}
     </div>
   </section>`;
@@ -199,20 +199,22 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
     const all = money(elec, d, d).value;
     const w = money(water, d, d).value;
     const burnt = wood?.get(d);
-    spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w) + (burnt ? burnt[unit === '€' ? 1 : 0] : 0), water: w });
+    spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w) + (burnt ? burnt[unit === '€' ? 1 : 0] : 0), water: w, missing: !elec.some((x) => x.day === d) });
   }
   const model = stripModel(spent, Number(r.end.slice(8, 10)), expected, end);
   const some = (k: 'heating' | 'water') => spent.some((x) => x[k] > 0);
   const perDay = (v: number) => (unit === '€' ? `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : fmtKwh(v));
   const top = spent.reduce((a, x) => (x.heating + x.water > a.heating + a.water ? x : a), spent[0]);
+  const missing = spent.filter((x) => x.missing).map((x) => x.day);
   // the days are said, not only drawn: the average expected, and the dearest day
-  const said = `${label} ; environ ${perDay(model.expectedPerDay ?? 0)} attendus par jour, jour le plus haut : le ${top.day} (${perDay(top.heating + top.water)})`;
+  const said = `${label} ; environ ${perDay(model.expectedPerDay ?? 0)} attendus par jour, jour le plus haut : le ${top.day} (${perDay(top.heating + top.water)})${missing.length ? ` ; sans relevé : le ${missing.join(', le ')}` : ''}`;
   return `<div class="month-strip-block"><div>${stripSvg(model, esc(said))}${stripTicks(model)}</div>
   <div aria-hidden="true">${legend([
     ...(some('heating') ? [{ label: sc.wood ? `${CATEGORY.heating}, bois compris` : CATEGORY.heating, color: '--usage-heating' }] : []),
     ...(some('water') ? [{ label: CATEGORY.water, color: '--usage-water' }] : []),
     // #311: the screen holds in three: the legend says what the marks are worth, a day for the line
     { label: `attendu ≈ ${perDay(model.expectedPerDay ?? 0)}/jour`, color: '--text', kind: 'line' as const },
+    ...(missing.length ? [{ label: missing.length > 1 ? 'jours sans relevé' : 'jour sans relevé', color: '--text-muted', kind: 'line' as const }] : []),
     ...(model.restPerDay !== null && endTxt ? [{ label: endTxt, color: '--text-muted', kind: 'hatch' as const }] : []),
   ])}</div></div>`;
 }

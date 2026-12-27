@@ -179,6 +179,13 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 - **Contrat et prix : chaque période a un titre et ses champs une étiquette** (« Depuis le »,
   « Puissance », « Offre »), la croix est à côté du nom de la période qu'elle retire (#964) ; sur un
   téléphone, le contrat partagé se lit en fiches au lieu de défiler de côté (#965).
+- **« À faire » dit aussi le plus grand gain** (D166, #913), dernière ligne de la liste ; à plusieurs
+  jetons, leurs noms seulement (#910).
+- **Mois en bandes** : un jour sans relevé est marqué et dit (#901), la ligne en tirets est expliquée
+  comme une moyenne (#900), sa clé montre deux tirets (#902).
+- Petits défauts : curseur à l'encre (#938), questions lisibles sur plusieurs lignes (#939), jours de
+  télétravail (#940), libellé « Puissance » (#943), message d'une facture (#944), champs de même hauteur
+  (#945), focus après « Masquer jusqu'au prochain tarif » (#912).
 - **Accueil : le montant du mois est écrit une fois**, dans le verdict ; la tuile dit l'écart avec l'an
   dernier (D165). Journal des incidents : le même chevron que les autres replis (#932).
 - **Une date tapée chiffre à chiffre est la date enregistrée** : la page se redessinait à chaque chiffre

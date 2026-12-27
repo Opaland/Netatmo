@@ -11,12 +11,14 @@ export interface StripDay {
   heating: number;
   /** Hot water, same unit. */
   water: number;
+  /** #901: no reading that day: said, never shown as a day at 0. */
+  missing?: boolean;
 }
 
 export interface StripModel {
   /** Days of the month. */
   days: number;
-  /** One entry per day elapsed, in order (a day without a reading is 0, never skipped). */
+  /** One entry per day elapsed, in order (a day without a reading is 0 and `missing`, never skipped). */
   spent: StripDay[];
   /** Expected at this date, per day elapsed (null: no reference). */
   expectedPerDay: number | null;
@@ -56,11 +58,14 @@ export function stripSvg(m: StripModel, labelHtml: string, id = 'month-strip'): 
   const parts: string[] = [];
   for (const d of m.spent) {
     const x = (d.day - 1) * step + 1.5;
+    if (d.missing) parts.push(`<line class="n" x1="${f(x)}" x2="${f(x + bw)}" y1="${H - 5}" y2="${H - 5}"/>`);
     const yh = y(d.heating);
     const yw = y(d.heating + d.water);
     if (d.heating > 0) parts.push(`<rect class="h" x="${f(x)}" y="${f(yh)}" width="${f(bw)}" height="${f(H - yh)}" rx="2"/>`);
     // a hairline of paper between the two, when both are there
-    if (d.water > 0) parts.push(`<rect class="w" x="${f(x)}" y="${f(yw)}" width="${f(bw)}" height="${f(Math.max(1, yh - yw - (d.heating > 0 ? 1.5 : 0)))}" rx="2"/>`);
+    // #905: too little to be seen is not drawn (a floor of 1 bit into the heating)
+    const hw = yh - yw - (d.heating > 0 ? 1.5 : 0);
+    if (d.water > 0 && hw >= 0.5) parts.push(`<rect class="w" x="${f(x)}" y="${f(yw)}" width="${f(bw)}" height="${f(hw)}" rx="2"/>`);
   }
   if (m.restPerDay !== null) {
     const yr = y(m.restPerDay);

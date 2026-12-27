@@ -119,7 +119,8 @@ function card(): string {
     </div>
     ${switchField("Le montant comprend l'abonnement", true, { id: 'inv-sub' })}
     ${switchField('Index de fin estimé par le fournisseur', false, { id: 'inv-est' })}
-    <p><button type="button" class="primary small" id="inv-add">Comparer cette facture</button> <span class="hint" id="inv-msg" role="status"></span></p>
+    <p><button type="button" class="primary small" id="inv-add">Comparer cette facture</button></p>
+    <p class="hint inv-msg" id="inv-msg" role="status"></p>
     ${
       list.length
         ? `<ul class="absence-list">${list

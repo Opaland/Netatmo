@@ -53,11 +53,12 @@ export function renderDay(view: HTMLElement, day: string = lastDay()) {
   };
   pick.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') open();
-    else typing = /^[\d]$|^Arrow|^Backspace$|^Delete$/.test(e.key);
+    else if (e.key === 'Escape') pick.value = day;
+    else if (/^\d$|^Arrow|^Backspace$|^Delete$/.test(e.key) && !e.altKey) typing = true; // Alt+↓ opens the calendar
   });
   pick.addEventListener('pointerdown', () => (typing = false));
   pick.addEventListener('change', () => typing || open());
-  pick.addEventListener('blur', () => typing && open());
+  pick.addEventListener('blur', open); // left by Tab, or by a press elsewhere
   fillSplit(view, day);
   const zone = view.querySelector<HTMLElement>('#day-curve-zone');
   if (zone) void lazyCard(() => import('./linky'), (m) => zone.isConnected && m.renderDayCurve(zone, day), { zone, what: 'Courbe de la journée' });

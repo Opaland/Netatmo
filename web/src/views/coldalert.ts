@@ -64,8 +64,8 @@ function describe(s: Sensor, c: ColdConfig): string {
     : `${r.streak ? `sous le seuil depuis ${r.streak} jour${r.streak > 1 ? 's' : ''}, ` : ''}${last}`;
 }
 
-// ------------------------------------------------------------------ Confort: in-app alert
-export function mountColdBanner() {
+// ------------------------------------------------------------------ Accueil: a row of « À faire »
+export function addColdTodo() {
   if (!ds) return;
   const c = shared();
   if (!c) return;

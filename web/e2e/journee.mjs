@@ -169,6 +169,14 @@ try {
     await page.keyboard.press('Enter');
     await ready(page);
     check((await page.evaluate(() => location.hash)) === `#journee-${day}`, `date tapée ${day} : ${await page.evaluate(() => location.hash)}`);
+    // left by Tab, it opens its day too
+    const other = minus(last, 6);
+    await page.locator('#day-pick').click({ position: { x: 14, y: 20 } });
+    for (const d of other.slice(5, 7) + other.slice(8) + other.slice(0, 4)) await page.keyboard.press(d);
+    for (let i = 0; i < 2; i++) await page.keyboard.press('Tab');
+    await page.waitForTimeout(100);
+    await ready(page);
+    check((await page.evaluate(() => location.hash)) === `#journee-${other}`, `date tapée puis Tab : ${await page.evaluate(() => location.hash)}`);
   }
   await goto(page, `journee-${last}`);
   check((await page.locator('a[data-day-nav="next"]').count()) === 0, 'dernier jour : « Jour suivant » mène après les données');

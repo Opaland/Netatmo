@@ -1,5 +1,5 @@
-// #750: « jeton à renouveler », one alert for the Accueil, État des données and ⚙ Sources de
-// données. Which sources: `toRenew` (freshness.ts, the collector's rule); from the alert to the
+// #750: « jeton à renouveler », one alert for État des données and ⚙ Sources de
+// données (the Accueil says it in « À faire »). Which sources: `toRenew` (freshness.ts, the collector's rule); from the alert to the
 // field to fill: the link to ⚙ Sources, then « Aller au champ », which shows the field and gives
 // it the focus (3 gestures at most from the pill, 1 from the Accueil card to the page).
 import { type TokenState, daysLeft, toRenew } from '../freshness';
@@ -40,11 +40,11 @@ export function renewLine(name: string, s: Source, today: string): string {
 export const renewLines = (sources: Record<string, Source> | undefined, today: string): string[] => toRenew(sources, today).map((n) => renewLine(n, sources![n], today));
 
 /**
- * The alert. `where`: « accueil » and « etat » link to ⚙ Sources de données; « sources » (on that
+ * The alert. `where`: « etat » links to ⚙ Sources de données; « sources » (on that
  * page) offers « Aller au champ » for each source with a field; `heading` replaces the title
  * (État des données: the pill's words). Empty when nothing is to renew.
  */
-export function renewAlert(sources: Record<string, Source> | undefined, today: string, where: 'accueil' | 'etat' | 'sources', loggedIn = false, heading = ''): string {
+export function renewAlert(sources: Record<string, Source> | undefined, today: string, where: 'etat' | 'sources', loggedIn = false, heading = ''): string {
   const names = toRenew(sources, today);
   if (!names.length) return '';
   const title = heading || (names.length > 1 ? `${names.length} jetons à renouveler` : 'Jeton à renouveler');

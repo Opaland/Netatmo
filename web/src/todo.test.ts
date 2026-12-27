@@ -45,7 +45,7 @@ describe('« À faire » (D140)', () => {
     expect(renewItem(['Linky : expire le 12 nov.'], '#s')!.title).toBe('Renouveler un jeton');
     const two = renewItem(['Analyse IA : refusé par la source', 'Linky : expire le 12 nov. (date estimée)'], '#s')!;
     expect(two.title).toBe('Renouveler 2 jetons');
-    expect(two.sub).toBe('Analyse IA : refusé par la source ; Linky : expire le 12 nov. (date estimée).');
+    expect(two.sub).toBe('Analyse IA et Linky.');
   });
 
   it('names are joined as a sentence', () => {
