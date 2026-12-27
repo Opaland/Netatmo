@@ -29,7 +29,7 @@ export function pricesForm(labelledBy: string) {
   if (tenant().on) return tenantPricesForm(p.base, p.sub, labelledBy); // S-12.6
   const [n1, n2] = tariffNames();
   const input = (key: keyof Prices, label: string, ph: string) =>
-    `<label>${esc(label)}<input data-price="${key}" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="${ph}" value="${p[key] ?? ''}"></label>`;
+    `<label><span>${esc(label)}</span><input data-price="${key}" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="${ph}" value="${p[key] ?? ''}"></label>`;
   const kvas = [...new Set(ds!.trve.map((r) => r.kva))].sort((a, b) => a - b);
   const now = priceAt(lastDay());
   const fmt4 = (v: number) => v.toFixed(4).replace('.', ',');
@@ -40,9 +40,9 @@ export function pricesForm(labelledBy: string) {
       (c, i) => `<div class="contract-row" role="group" aria-labelledby="contract-${i}-title">
         <div class="contract-head"><p class="contract-title" id="contract-${i}-title">Période ${i + 1}</p>
         ${i > 0 ? `<button type="button" class="icon-btn contract-del" data-contract-del="${i}" aria-label="Supprimer la période ${i + 1}">${icon('close', 'inline')}</button>` : ''}</div>
-        <label>Depuis le<input type="date" data-contract="${i}" data-field="from" value="${c.from}"></label>
-        <label>Puissance<select data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}" ${k === c.kva ? 'selected' : ''}>${k} kVA</option>`).join('')}</select></label>
-        <label class="contract-offer">Offre<select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select></label>
+        <label><span>Depuis le</span><input type="date" data-contract="${i}" data-field="from" value="${c.from}"></label>
+        <label><span>Puissance</span><select data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}" ${k === c.kva ? 'selected' : ''}>${k} kVA</option>`).join('')}</select></label>
+        <label class="contract-offer"><span>Offre</span><select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select></label>
       </div>`,
     )
     .join('');

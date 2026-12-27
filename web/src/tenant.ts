@@ -65,7 +65,7 @@ export function tenantPricesForm(base: number | null, sub: number | null, labell
   // #746: named by the title of its card, as pricesForm
   return `<fieldset class="prices" aria-labelledby="${labelledBy}">
     <p class="hint muted"><span class="tag tag-info">locataire</span> Un prix moyen par ${term('kwh')}, abonnement compris ou non, tiré de vos factures.</p>
-    <label>Prix moyen du kWh (€/kWh)<input data-price="base" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="ex. 0,2516" value="${base ?? ''}"></label>
-    <label>Abonnement (€/mois, facultatif)<input data-price="sub" type="number" inputmode="decimal" step="0.01" min="0" placeholder="ex. 15,65" value="${sub ?? ''}"></label>
+    <label><span>Prix moyen du kWh (€/kWh)</span><input data-price="base" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="ex. 0,2516" value="${base ?? ''}"></label>
+    <label><span>Abonnement (€/mois, facultatif)</span><input data-price="sub" type="number" inputmode="decimal" step="0.01" min="0" placeholder="ex. 15,65" value="${sub ?? ''}"></label>
   </fieldset>`;
 }
