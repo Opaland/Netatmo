@@ -31,7 +31,8 @@ import {
   worksMonthly,
 } from '../works';
 import { GEAR } from '../icons';
-import { completedText } from '../room-offline';
+import { holeDays } from '../checks';
+import { completedText, holeText } from '../room-offline';
 import { completedYear } from './offline-rooms';
 
 const NOTE = 'works';
@@ -130,7 +131,12 @@ function compare() {
   // (#471: worksHeat → withWood, the one split of verdictWood); a stove lit between the two sides no longer
   // makes « après » look better insulated than it is
   const { heat, wood } = worksHeat(lastRecords, verdictWood(state.cat, state.rooms));
-  return { m, m2, surf, rooms, wood, r: beforeAfter(heat, ds!.weather, m.day, firstDay(), lastDay(), m2) };
+  // a room silent a few weeks made « après » (or « avant ») heat less than it did
+  const holes = [...holeDays(lastRecords.filter((r) => r.cat === 'heating'), lastDay())].filter((d) => heat.delete(d));
+  const r = beforeAfter(heat, ds!.weather, m.day, firstDay(), lastDay(), m2);
+  const from = r.before?.from ?? m.day;
+  const to = r.after?.to ?? m.day;
+  return { m, m2, surf, rooms, wood, holes: holes.filter((d) => d >= from && d <= to).length, r };
 }
 
 function sideRow(name: string, s: Side | null, m2: number | null): (string | number)[] {
@@ -182,7 +188,7 @@ function card(): string {
               c!.r.change !== null
                 ? `À climat égal (par degré-jour), le chauffage${c!.wood ? ' (électricité + bois)' : ''} a évolué de <strong>${pct(c!.r.change)}</strong> après « ${esc(markerName(c!.m))} » du ${longDate(c!.m.day)}.`
                 : `Comparaison avant / après « ${esc(markerName(c!.m))} » du ${longDate(c!.m.day)} : il faut au moins ${MIN_SIDE_DAYS} jours de chauffe de chaque côté.`
-            }</p>
+            }${c!.holes ? ` <span class="muted">${esc(holeText(c!.holes))}.</span>` : ''}</p>
     <div class="chart tall" id="works-sig-chart" role="img" aria-label="Signature énergétique avant et après les travaux"></div>
     ${table(['Période', 'Jours', 'Pente', 'Chauffage', 'Par m²', 'Par degré-jour'], [sideRow('Avant', c!.r.before, c!.m2), sideRow('Après', c!.r.after, c!.m2)])}
     ${c!.m2 === null ? `<p class="hint muted">Renseignez la surface de ${rooms.length > 1 ? 'toutes les pièces chauffées' : 'la pièce'} (ci-dessous) pour avoir les kWh/m²${surf.known ? ` (${surf.known}/${rooms.length} renseignées)` : ''}.</p>` : ''}`

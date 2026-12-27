@@ -267,3 +267,10 @@ export function uncertainDays(records: DayRecord[], estimated: Set<string>, from
   }
   return out;
 }
+
+/**
+ * The days a before / after per degree day leaves out: one of the rooms counted is silent between two
+ * readings, the home seems to heat less. A room gone for good, or new, has none: the radiator replaced
+ * by the works is what is compared. An estimated day stays: its month's total is right.
+ */
+export const holeDays = (records: DayRecord[], last: string): Set<string> => uncertainDays(records, new Set(), '0000-01-01', last);

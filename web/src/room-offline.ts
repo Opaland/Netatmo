@@ -414,6 +414,9 @@ export function withLostDays(records: DayRecord[], lost: LostDays, from: string,
   return out;
 }
 
+/** « 45 jours écartés : une pièce y manquait de relevé », or ''. */
+export const holeText = (days: number) => (days ? `${days} jour${days > 1 ? 's' : ''} écarté${days > 1 ? 's' : ''} : le relevé d’une pièce y manque` : '');
+
 /** Share of estimated kWh above which a total « of the year » grades nothing. */
 export const MAX_ESTIMATED = 1 / 3;
 

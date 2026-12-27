@@ -140,6 +140,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   estimés, plus de note.
 - **Le simulateur solaire ne gagne plus de soleil quand le compteur a une panne** (#1048) : un jour perdu est
   rebâti d'après ses voisins et dit. Six semaines d'hiver perdues annonçaient 8,5 % de production en trop.
+- **Avant / après travaux et niveau inférieur** (#1049) : un jour où une pièce n'a pas de relevé est écarté, et
+  l'écran le dit ; il passait pour une économie des travaux.
 - **Un seul écran pour la facture** (#1023, D174) : « Ma facture » réunit la prévision, les mensualités, le budget et la
   vérification d'une facture reçue. L'ancienne adresse y mène.
 - **La facture entière du mois est prévue** (#1019) : la tuile « Facture du logement » de l'Accueil dit ce qui est
