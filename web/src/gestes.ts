@@ -3,7 +3,7 @@
 // per year. No new rule of calculation: each figure comes from the function its own screen uses
 // (compareOffers, powerVerdict, simulateSetpoint); this module only turns them into yearly amounts
 // and orders them. Pure: the view (views/gestes.ts) gives it the figures.
-import { KVA_STEPS, type OfferCost } from './analysis';
+import { KVA_STEPS, type OfferCost, comparedOffers } from './analysis';
 import { powerVerdict } from './meter';
 
 /** Under this many euros a year, a gain is not worth a line (a rounding of the comparison). */
@@ -22,7 +22,7 @@ export interface OfferSaving {
 }
 
 /**
- * The cheapest of the three offers against the contract's, over the days all three can be priced
+ * The cheapest of the compared offers against the contract's, over the days they can all be priced
  * (compareOffers), brought to a year. Null: too few days, the contract's offer is the cheapest, or
  * the gain is under MIN_GESTE_EUR.
  */
@@ -30,7 +30,7 @@ export function offerSaving(costs: Record<OfferKey, OfferCost>, current: OfferKe
   const days = costs[current].days;
   if (days < MIN_GESTE_DAYS) return null;
   const totalOf = (k: OfferKey) => costs[k].energy + costs[k].subscription;
-  const best = (Object.keys(costs) as OfferKey[]).reduce((a, k) => (totalOf(k) < totalOf(a) ? k : a), current);
+  const best = comparedOffers(costs).reduce<OfferKey>((a, k) => (totalOf(k) < totalOf(a) ? k : a), current);
   const eur = ((totalOf(current) - totalOf(best)) * 365) / days;
   return best === current || eur < MIN_GESTE_EUR ? null : { best, eur, days };
 }

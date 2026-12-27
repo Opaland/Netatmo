@@ -285,6 +285,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Au-dessus de 15 kVA, les offres sont de nouveau comparées** (#1035) : le tarif réglementé Base n'existe pas
+  à ces puissances, et la comparaison, faite sur les seuls jours que les trois offres savent chiffrer, restait
+  vide. Heures creuses et Tempo sont comparées entre elles, et l'appli dit que Base n'est pas proposée
+  (comparateur, voiture électrique, offre de marché, rapport). Jusqu'à 15 kVA, rien ne change.
 - **Une appli qui ne reçoit plus rien ne rassure plus.** Dans la vue Proche, collecte arrêtée depuis des
   semaines, l'Accueil affichait encore « vous consommez comme d'habitude » et « Il fait bon ». Il dit maintenant le
   dernier jour reçu, qu'il ne sait rien d'aujourd'hui, et qui appeler ; une pièce muette dit aussi qui prévenir.
