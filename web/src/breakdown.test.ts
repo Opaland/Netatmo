@@ -118,6 +118,24 @@ describe('code review after #870: a Meross plug and the night base load', () => 
   it('an always-on one that lost a week stays permanent', () => {
     expect(run(year.filter((_d, i) => i < 10 || i >= 17)).plug.permanent).toBe(true);
   });
+  it('#871 L8: an always-on one offline for months stays permanent, its energy is not counted twice', () => {
+    const { b, plug, veille } = run(year.filter((_d, i) => i < 30 || i >= 250));
+    expect(plug.permanent).toBe(true);
+    expect(plug.kwh + veille.kwh).toBeCloseTo((100 * HOURS) / 1000);
+    expect(b.talonInParts).toBeGreaterThan(0);
+    // one outage only: an appliance used once a month, or two weeks apart, is not always on
+    expect(run(year.filter((_d, i) => i % 30 === 0)).plug.permanent).toBe(false);
+    expect(run(year.filter((_d, i) => i % 7 === 0 && (i < 60 || i > 200))).plug.permanent).toBe(false);
+  });
+  it('#871 L6: the yearly pace of a plug added recently is taken since its first day, not since the start of the period', () => {
+    const recent = year.filter((_d, i) => i >= 308 && (i - 308) % 7 === 0); // eight weeks, once a week
+    const { plug } = run(recent);
+    expect(plug.permanent).toBe(false);
+    expect(plug.kwh).toBeCloseTo(9.6);
+    expect(kwhPerYear(plug.watts)).toBeCloseTo((9.6 * 8760) / (56 * 24)); // about 63 kWh a year, not 10
+    // a single use on the last day is spread over four weeks, not taken as a daily one
+    expect(run(year.slice(363)).plug.watts).toBeCloseTo(1200 / (28 * 24));
+  });
   it('measured exactly half the days of its span is not « more than half »', () => {
     expect(run(year.slice(0, 11).filter((_d, i) => i % 2 === 0)).plug.permanent).toBe(true); // 6 of 11
     expect(run([0, 1, 2, 3, 4, 9].map((i) => year[i])).plug.permanent).toBe(true); // 6 of 10

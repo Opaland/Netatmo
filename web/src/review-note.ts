@@ -23,6 +23,14 @@ export function reviewTitle(period: string): string {
   return year ? `Bilan de l’année ${year[1]}` : 'Bilan';
 }
 
+/** [first, last] day of a period key (collector/review.py bounds: a season is October to April). */
+export function reviewBounds(period: string): [string, string] | null {
+  const season = /^saison-(\d{4})-(\d{4})$/.exec(period);
+  if (season) return [`${season[1]}-10-01`, `${season[2]}-04-30`];
+  const year = /^annee-(\d{4})$/.exec(period);
+  return year ? [`${year[1]}-01-01`, `${year[1]}-12-31`] : null;
+}
+
 type Row = Record<string, unknown>;
 const nf = (d: number) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: d });
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -39,6 +47,18 @@ export function withNames(text: string, names: Record<string, string> | undefine
   // whole words: « Pièce A » is never found inside « Pièce AA », so no order is needed
   for (const [alias, name] of Object.entries(names ?? {}).filter(([a, n]) => a && n)) text = text.replace(new RegExp(`(?<![\\p{L}\\d])${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'gu'), () => name);
   return text;
+}
+
+/**
+ * #1031: a review is written once and stays, while the report beside it is computed again each time. Since
+ * #1024 the facts of a review say how many days without a reading left the comparison; a review with a
+ * comparison and no such count, on a period that has some (`lostDays`), was written when they counted 0.
+ */
+export function oldRuleText(facts: unknown, lostDays: boolean): string {
+  const cmp = obj(obj(facts).comparaison);
+  return lostDays && num(cmp.evolution_pct) && !num(cmp.jours_hors_comparaison)
+    ? 'Texte écrit quand un jour sans relevé comptait encore pour zéro : son évolution peut différer de celle du Rapport, qui fait foi.'
+    : '';
 }
 
 /**
@@ -66,6 +86,9 @@ export function reviewFigures(
   if (out.length) figures.push(`Hors comparaison, non mesurés sur les deux périodes : ${out.map((p) => withNames(p, names)).join(', ')}`);
   // #1024: the days no room was read, out of both periods
   if (num(cmp.jours_hors_comparaison)) figures.push(`${cmp.jours_hors_comparaison} jour${cmp.jours_hors_comparaison > 1 ? 's' : ''} sans relevé, hors comparaison`);
+  // #1030: the radiators switched off on purpose, whose fall has a known cause
+  for (const r of rows(cmp.radiateurs_arretes_volontairement))
+    if (str(r.piece)) figures.push(`${withNames(str(r.piece), names)} : radiateur arrêté volontairement${str(r.depuis) ? ` depuis ${str(r.depuis)}` : ''}`);
   const kept = rows(f.pistes).filter((t) => str(t.piste) && num(t.kwh_economises));
   const tracks = kept.map((t) => {
       const setpoint = num(t.consigne_moyenne_c) && num(t.consigne_proposee_c) ? ` (de ${nf(1).format(t.consigne_moyenne_c)} à ${nf(1).format(t.consigne_proposee_c)} °C en moyenne)` : '';
@@ -89,15 +112,17 @@ export function tracksTitle(count: number, inEuros: boolean): string {
 }
 
 /** The card (a string: the sink wraps it with `html`). */
-export function reviewNoteHtml(note: ApplianceNote): string {
+export function reviewNoteHtml(note: ApplianceNote, lostDays = false): string {
   const id = `review-${note.period.replace(/[^\w-]/g, '')}`;
   const verified = note.verified === false ? ' <strong>Attention : certains nombres du texte n’ont pas pu être vérifiés.</strong>' : '';
   const { figures, tracks, tracksTitle: tracksHead, hypothesis } = reviewFigures(note.facts, note.pseudonyms);
   const f = obj(note.facts);
+  const oldRule = oldRuleText(note.facts, lostDays);
   const legend = pseudonymLegend(note.pseudonyms).filter(([a]) => a.startsWith('Pièce ') || a.startsWith('prise '));
   return `<section class="insight review-note" id="${id}" aria-labelledby="${id}-title">
     <div class="card-head"><h3 id="${id}-title">${esc(reviewTitle(note.period))}</h3><span class="tag">${esc(AI_TAG)}</span></div>
     ${str(f.periode) ? `<p class="card-sub">${esc(str(f.periode))}${str(f.periode_precedente) ? `, comparé à la même période un an avant` : ''}</p>` : ''}
+    ${oldRule ? `<p class="hint review-old-rule">${esc(oldRule)}</p>` : ''}
     <div class="md">${renderMarkdown(note.markdown, 4)}</div>
     ${figures.length ? `<h4 class="review-sub">Les chiffres calculés</h4><ul class="facts review-figures">${figures.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${

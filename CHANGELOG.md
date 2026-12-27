@@ -11,15 +11,40 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **L'IA sait qu'un radiateur a été arrêté exprès** (#1030, D182) : la pièce sous pseudonyme et la date partent
+  avec l'analyse du mois, le bilan et les questions « coût », « froid » et « pièce » ; jamais le motif. Le bilan
+  d'exemple de la démonstration dit les jours écartés et cette cause, comme les vrais (#1032).
+- **Un bilan écrit avant la règle des jours perdus le dit** (#1031), quand sa période a de tels jours : « son
+  évolution peut différer de celle du Rapport, qui fait foi ». Aucun texte n'est réécrit, donc aucun appel payant.
+- **Jours perdus : la même question a la même réponse sur chaque écran** (#1036). Une relecture indépendante a
+  trouvé huit écrans qui comptaient encore un trou comme une hausse ou une économie : la projection de
+  l'année et le budget (un février sans relevé l'an dernier : +34 %), « Pièce par pièce », « Quelle pièce a
+  le plus augmenté ? », « Mois le plus cher », le verdict d'une pièce ajoutée puis arrêtée exprès, celui du
+  bois seul, le 29 février perdu. L'Accueil et les questions n'ont plus qu'une règle pour écarter une pièce
+  muette (`longLosses`) ; un mois trop incomplet est nommé, hors classement ; un verdict demande que la
+  moitié au moins des kWh ait une année précédente (D183). Trois autres trouvés en balayant le reste :
+  la fiche d'une pièce (dix jours de panne lus comme −33 %), « Pourquoi ? » (un jour isolé compté 0) et
+  l'objectif d'une pièce (trois semaines hors ligne : « Objectif atteint »). Une question sur un
+  mois sans aucun relevé répondait « −100 % » : elle dit maintenant qu'aucun jour n'a été relevé. Un
+  test tire 120 logements égaux, à +20 % et à −20 %, avec des trous au hasard : chaque écran doit dire
+  exactement cet écart.
+- **Jours perdus : l'application et le collecteur écartent la même chose, et un test le tient** (#1027, #1024).
+  La règle est écrite deux fois ; un commentaire disait « jumelle ». Quinze mille archives tirées au hasard,
+  comparées des deux côtés, ont montré quatre écarts, tous autour d'une pièce **arrêtée exprès** : ajoutée
+  depuis un an, elle comptait 0 l'année d'avant ; muette quelques jours avant son arrêt, elle comptait 0 ces
+  jours-là ; côté collecteur, une année sans aucun relevé écartait tous les jours au lieu de la pièce ; et la
+  première année d'une archive écartait des jours alors que rien n'était comparé. Corrigés ; les cas sont dans
+  `web/src/__fixtures__/jours-perdus.json`, lus par les deux suites de tests.
 - **La porte locale joue plusieurs étapes à la fois** (`scripts/porte.mjs`) : les tests ensemble, puis les
   parcours e2e, chacun sur son port. La première étape rouge arrête les autres et reste nommée.
   `PORTE_PARALLELE=1` revient à une étape après l'autre. Une étape `run:` sous condition dans la CI est
   refusée, au lieu d'être jouée sans la condition (#865). Le parcours « notifications » ne perd plus une
   notification sur une machine chargée.
-- **Des fichiers cinq fois plus petits, première étape** (#988, D170). Un fichier chiffré ne se compresse plus :
+- **Des fichiers plusieurs fois plus petits** (#988, D170). Un fichier chiffré ne se compresse plus :
   le dépôt grossissait d'environ 1,3 Go par an, et chaque fichier changé se téléchargeait à sa taille entière. L'appli et le
   collecteur savent maintenant lire des données compressées avant d'être chiffrées ; la démonstration l'est
-  déjà (5,5 Mo → 1,1 Mo). Les vraies données suivront dans une prochaine version, sans réécrire l'historique.
+  déjà (5,5 Mo → 1,1 Mo). Les vraies données le sont à leur prochaine écriture, sans réécrire l'historique. Une
+  application restée ouverte depuis avant le 27/12/2026 demande à être mise à jour.
 - **Aucun job ne peut plus tourner six heures pour rien** (#673) : chaque job et chaque installation de
   navigateur a une limite de temps, dans tous les workflows, et un test le vérifie.
 - **Une PR repoussée n'occupe plus la CI avec ses anciens commits** : `ci.yml` annule les exécutions
@@ -53,6 +78,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Une prise Meross muette plusieurs mois n'est plus comptée deux fois** (#871) : l'appareil permanent qu'elle
+  mesure restait dans la veille en plus de sa ligne. Le coût annuel d'une prise ajoutée récemment part de son
+  premier jour, et non du début de la période.
 - **Un hiver troué n'est plus un hiver économe** (#1027) : le rapport annuel, le rapport anonymisé, « Totaux par
   année » et la comparaison de deux saisons ne comparent que les jours relevés les deux années, et le disent. Avec
   vingt-six jours perdus en février 2024, le rapport annonçait « +6 % à climat égal » là où la réponse est −10 %.

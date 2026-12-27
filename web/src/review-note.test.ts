@@ -3,7 +3,7 @@
 // to save under the rooms' real names, in their rank, their hypothesis said; nothing without a text.
 import { describe, expect, it } from 'vitest';
 import { type ReviewNotes, reviewNoteOf } from './data';
-import { reviewFigures, reviewNoteHtml, reviewPeriodsFor, reviewTitle, tracksTitle, withNames } from './review-note';
+import { oldRuleText, reviewBounds, reviewFigures, reviewNoteHtml, reviewPeriodsFor, reviewTitle, tracksTitle, withNames } from './review-note';
 
 // The shape of tests/test_bilan.py's home (made-up values).
 const HYPOTHESIS = 'règle simple : environ 7 % de chauffage en moins par degré de consigne en moins, sur la consommation de la pièce pendant la période ; non mesurée sur ce logement ; euros au prix moyen du kWh de la période, abonnement exclu';
@@ -61,6 +61,29 @@ describe('le bilan lu tel que le collecteur l’écrit', () => {
     expect(with_(9)).toContain('9 jours sans relevé, hors comparaison');
     expect(with_(1)).toContain('1 jour sans relevé, hors comparaison');
     expect(with_().join(' ')).not.toMatch(/sans relevé/);
+  });
+
+  it('#1030: un radiateur arrêté exprès est dit par son nom, avec sa date', () => {
+    const stopped = [{ piece: 'Pièce A', depuis: 'le 14 octobre 2025' }];
+    const { figures } = reviewFigures({ ...FACTS, comparaison: { ...FACTS.comparaison, radiateurs_arretes_volontairement: stopped } }, NAMES);
+    expect(figures).toContain('Salon de Zoé : radiateur arrêté volontairement depuis le 14 octobre 2025');
+    expect(reviewFigures(FACTS, NAMES).figures.join(' ')).not.toContain('arrêté');
+  });
+
+  it('#1031: un bilan écrit avant la règle des jours perdus le dit, et lui seul', () => {
+    const cmp = (more: object) => ({ ...FACTS, comparaison: { evolution_pct: -4, ...more } });
+    expect(oldRuleText(cmp({}), true)).toContain('Rapport, qui fait foi');
+    expect(oldRuleText(cmp({}), false)).toBe(''); // no day lost: the figure is the same
+    expect(oldRuleText(cmp({ jours_hors_comparaison: 9 }), true)).toBe(''); // written with the rule
+    expect(oldRuleText({ ...FACTS, comparaison: undefined }, true)).toBe(''); // nothing compared
+    expect(reviewNoteHtml({ ...NOTE, facts: cmp({}) }, true)).toContain('review-old-rule');
+    expect(reviewNoteHtml({ ...NOTE, facts: cmp({}) })).not.toContain('review-old-rule');
+  });
+
+  it('les bornes d’une période sont celles du collecteur (review.bounds)', () => {
+    expect(reviewBounds('saison-2025-2026')).toEqual(['2025-10-01', '2026-04-30']);
+    expect(reviewBounds('annee-2025')).toEqual(['2025-01-01', '2025-12-31']);
+    expect(reviewBounds('autre')).toBeNull();
   });
 
   it('le rapport d’une année montre la saison qui s’y termine, puis l’année', () => {

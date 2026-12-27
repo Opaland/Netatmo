@@ -15,20 +15,21 @@
  ],
  "unmeasured": [
   {
-   "name": "chauffe-eau sans relevé avant, radiateur ajouté depuis, pièce gardée, pièce hors des deux périodes",
+   "name": "chauffe-eau sans relevé avant, radiateur ajouté depuis, pièce arrêtée exprès gardée, sauf ajoutée depuis, pièce hors des deux périodes",
    "days": {
     "r-salon": ["2024-10-01", "2024-12-15", "2025-10-01", "2026-01-10"],
     "r-eau": ["2025-11-02", "2026-02-01"],
     "r-bureau": ["2024-11-20", "2025-11-03"],
-    "r-cuisine": ["2024-10-05"],
+    "r-cuisine": ["2024-10-01"],
+    "r-chambre": ["2024-11-22", "2025-10-15"],
     "r-cave": ["2023-02-01"]
    },
    "from": "2025-10-01",
    "to": "2026-04-30",
    "prev_from": "2024-10-01",
    "prev_to": "2025-04-30",
-   "keep": ["r-cuisine"],
-   "expected": { "r-eau": "2025-11-02", "r-bureau": "2024-11-20" }
+   "keep": ["r-cuisine", "r-chambre"],
+   "expected": { "r-eau": "2025-11-02", "r-bureau": "2024-11-20", "r-chambre": "2024-11-22" }
   },
   {
    "name": "les données commencent après le début de la période d'avant : une pièce lue dès le premier jour n'est pas « ajoutée »",

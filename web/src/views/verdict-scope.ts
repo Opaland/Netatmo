@@ -60,6 +60,13 @@ export function yoy(all: DayRecord[], from: string, to: string, wood: Map<string
   return now.unit === before.unit ? pctChange(now.value, before.value) : pctChange(now.kwh, before.kwh);
 }
 
+/** The change of one room (its own records) on the days read in both years: ten days nobody was read are no fall of 33 %. */
+export function roomChange(mine: DayRecord[], from: string, to: string): number | null {
+  const pair = pairedRecords(mine, from, to, offlineInfo().lost);
+  const [now, before] = [money(pair, from, to), money(pair, minusYears(from), minusYears(to))];
+  return before.kwh > 0 ? (before.value > 0 ? pctChange(now.value, before.value) : pctChange(now.kwh, before.kwh)) : null;
+}
+
 export interface Scope {
   /** The records counted: without the rooms left out (#433: with the wood as day records when it counts). */
   records: DayRecord[];
