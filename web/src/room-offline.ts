@@ -124,19 +124,20 @@ const HEATED_AGAIN = 7;
 /**
  * A radiator switched off on purpose may still send its days, at 0: from its last heated day on they
  * are no reading, so that every screen says the same stop. One heated again since (HEATED_AGAIN days or
- * more: the declaration was forgotten) keeps its days, or two mild days would say « arrêté » again.
+ * more after a pause as long: the declaration was forgotten) keeps its days, or two mild days would say « arrêté » again.
  */
 export function withoutIdleStops(records: DayRecord[], stopped: StoppedRoom[]): DayRecord[] {
   if (!stopped.length) return records;
   const idle = new Map(stopped.map((s) => [s.room, addDays(s.from, -1)])); // the last day kept
-  const heated = new Map<string, number>();
-  for (const r of records) {
-    const s = stopped.find((x) => x.room === r.room);
-    if (!s || r.kwh <= 0 || r.day < s.from) continue;
-    heated.set(r.room, (heated.get(r.room) ?? 0) + 1);
-    if (r.day > idle.get(r.room)!) idle.set(r.room, r.day);
+  for (const s of stopped) {
+    const days = [...new Set(records.filter((r) => r.room === s.room && r.kwh > 0 && r.day >= s.from).map((r) => r.day))].sort();
+    let again = 0; // heated days since a real pause: the day declared may be a week or two early
+    for (const d of days) {
+      if (again || d > addDays(idle.get(s.room)!, HEATED_AGAIN)) again++;
+      idle.set(s.room, d);
+    }
+    if (again >= HEATED_AGAIN) idle.delete(s.room);
   }
-  for (const [room, n] of heated) if (n >= HEATED_AGAIN) idle.delete(room);
   return records.filter((r) => r.day <= (idle.get(r.room) ?? '9'));
 }
 

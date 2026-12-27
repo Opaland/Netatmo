@@ -258,6 +258,9 @@ describe('« Pourquoi ce mois » : la cause dite est la bonne', () => {
     const stopped = [{ room: 'chambre', from: '2025-02-01' }] as StoppedRoom[];
     const rs = records().map((r) => (r.room === 'chambre' && ((r.day >= '2025-02-01' && r.day < '2025-10-01') || r.day >= '2026-02-27') ? { ...r, kwh: 0 } : r));
     expect(withoutIdleStops(rs, stopped)).toHaveLength(rs.length);
+    // the day declared was only approximate: heated ten days more, then never
+    const late = records().map((r) => (r.room === 'chambre' && r.day > '2025-10-11' ? { ...r, kwh: 0 } : r));
+    expect(withoutIdleStops(late, [{ room: 'chambre', from: '2025-10-01' }] as StoppedRoom[]).filter((r) => r.room === 'chambre').at(-1)!.day).toBe('2025-10-11');
   });
   it('autant de kWh, un coût plus haut : ni la météo ni les usages', () => {
     const said = answer('why', '2026-02', input(records(), { cost: (f: string) => (f > '2026' ? 124 : 112), price: () => null })).lines.join(' ');

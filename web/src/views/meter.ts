@@ -153,8 +153,10 @@ function powerCard(r: HomeRange): string {
   const kva = periodAt(contracts(), r.to)?.kva ?? null;
   const v = kva ? powerVerdict(peak.max, kva) : null;
   // eight mild days say nothing of the subscription: a lower power is only spoken of on twelve months
-  const year = peakOf(ds!.pmax, addDays(minusYears(r.to), 1), r.to);
-  const advice = v && kva && year ? powerAdvice(v, powerVerdict(year.max, kva), fmtKva(year.max)) : '';
+  const from12 = addDays(minusYears(r.to), 1);
+  const whole = (coverage(ds!.pmax.keys(), from12, r.to)?.n ?? 0) >= 330 && !contracts().some((c) => c.from > from12 && c.from <= r.to && c.kva !== kva) && periodAt(contracts(), from12)?.kva === kva;
+  const year = whole ? peakOf(ds!.pmax, from12, r.to) : null;
+  const advice = v && kva ? powerAdvice(v, year && powerVerdict(year.max, kva), year ? fmtKva(year.max) : '') : '';
   const fig = `<p class="meter-big"><span class="big num">${esc(fmtKva(peak.max))}</span> <span class="muted">${kva ? `pour ${kva} ${term('kva')} souscrits` : 'au plus fort'}</span></p>`;
   const g =
     kva && v

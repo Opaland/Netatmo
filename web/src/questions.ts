@@ -183,7 +183,7 @@ function why(month: string, first: string, end: string, input: QuestionInput): A
     // no cause for a gap that is not there, and the price before the others when it weighs more
     if (Math.abs(shown) < 3) lines.push('Au total, à peu près autant que l’an dernier.');
     else if (c !== null && cb && paid && Math.abs(paid) > Math.abs(c - cb - paid)) lines.push('L’écart vient surtout du prix du kWh.');
-    else if (Math.abs(p) < 3) lines.push('Autant de kWh que l’an dernier : l’écart vient du prix ou des heures de consommation.');
+    else if (Math.abs(p) < 3 && Math.abs(shown - p) >= Math.abs(p)) lines.push('Autant de kWh que l’an dernier : l’écart vient du prix ou des heures de consommation.');
     else if (movedKwh * gap > 0 && Math.abs(movedKwh) * 2 >= Math.abs(gap)) lines.push(`L’écart vient surtout ${moved.length > 1 ? 'de radiateurs arrêtés' : 'd’un radiateur arrêté'} volontairement : ${andList(moved.map((d) => `${roomName(d.id)} (${signedKwh(d.diff)})`))}.`);
     else if (usage === null) lines.push('Trop peu de chauffage pour séparer l’effet du froid de celui des usages.');
     else lines.push(Math.abs(climate) >= Math.abs(usage) ? 'L’écart vient surtout de la météo.' : 'L’écart vient surtout des usages (réglages, présence, aération).');

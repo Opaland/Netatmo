@@ -9,6 +9,7 @@ describe('firstSentence (#314: the row of the monthly analysis in Outils)', () =
   });
   it('cuts between two words', () => {
     expect(firstSentence('Le chauffage a baissé alors que le mois a été froid.', 36)).toBe('Le chauffage a baissé alors que le…');
+    expect(firstSentence('Le salon a consommé 1 234 kWh ce mois.', 25)).toBe('Le salon a consommé…');
   });
   it('cuts a long sentence', () => {
     const s = firstSentence('a'.repeat(200), 20);

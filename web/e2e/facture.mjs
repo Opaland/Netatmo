@@ -114,7 +114,7 @@ try {
   check(Math.abs(energy + sub - billed) <= 1, `énergie ${energy} € + abonnement ${sub} € ≠ facturé ${billed} €`);
   check(Math.abs(billed + rest - planned) <= 1 && planned === tileTotal, `facturé ${billed} € + reste ${rest} € ≠ facture prévue ${planned} € (tuile : ${tileTotal} €)`);
   const paid = await text(page, '#bill-plan .bill-lines');
-  check(/Mensualités versées 11 × 180\s€ 1\s980\s€/.test(paid), `mensualités versées de la démo (« ${paid} »)`);
+  check(/Mensualités de la période 11 × 180\s€ 1\s980\s€/.test(paid), `mensualités de la période de la démo (« ${paid} »)`);
   const budget = await text(page, '#budget-card');
   check(/facture du logement, abonnement compris/.test(budget) && /de marge/.test(budget), `Budget : périmètre ou marge absents (« ${budget} »)`);
   const yearEnd = euros(/fin d'année ≈\s(\d[\d ]* €)/.exec(budget)?.[1] ?? '');

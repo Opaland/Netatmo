@@ -6,7 +6,7 @@ import { ds, setState, state } from '../app';
 import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
-import { comparedYears, offlineInfo, stoppedIn } from './offline-rooms';
+import { comparedYears, offlineInfo } from './offline-rooms';
 import { verdictWood, woodOver } from './wood-state';
 import { withWood as addWood } from '../isolation';
 import { offlineText, runStart, unmeasuredIn } from '../room-offline';
@@ -42,12 +42,18 @@ import { lazyAction, lazyCard } from '../lazy';
  * makes none.
  */
 function stoppedNote(from: string, to: string, change: number, records: DayRecord[]): string {
-  // a room heated again since is no part of a fall; each raw room, a bedroom of a group on its own
-  const deltas = roomDeltas(rawRecords(records), from, to);
-  const down = offlineInfo().raw.runs.filter((x) => x.stopped && (deltas.get(x.room)?.now ?? 0) < (deltas.get(x.room)?.before ?? 0)).map((x) => ds!.roomMap?.get(x.room) ?? x.room);
-  const fell = (id: string) => down.includes(id);
   if (change >= 0) return '';
-  const off = [...new Map([...stoppedIn(minusYears(from), minusYears(to)), ...stoppedIn(from, to)].map((s) => [s.id, s])).values()].filter((s) => runStart(s.run) > minusYears(from) && fell(s.id)); // off all along: no change
+  // each raw room, a bedroom of a group on its own: one heated again since is no part of a fall
+  const deltas = roomDeltas(rawRecords(records), from, to);
+  const names = new Map(activeRooms().map((r) => [r.id, r.name]));
+  const shown = (room: string) => names.get(ds!.roomMap?.get(room) ?? room);
+  const touches = (x: { from: string; to: string }, f: string, t: string) => x.to >= f && x.from <= t;
+  const runs = offlineInfo().raw.runs.filter((x) => {
+    const d = deltas.get(x.room);
+    // off all along: no change
+    return x.stopped && shown(x.room) && d && d.now < d.before && runStart(x) > minusYears(from) && (touches(x, from, to) || touches(x, minusYears(from), minusYears(to)));
+  });
+  const off = [...new Map(runs.map((run) => [run.room, { name: shown(run.room)!, run }])).values()];
   const why = off.every((s) => s.run.stopped?.reason === 'poele') ? 'd’un autre mode de chauffage' : 'de radiateurs arrêtés volontairement';
   return off.length ? ` Une partie vient ${why}, pas des réglages : ${esc(off.map((s) => `${s.name}, radiateur ${offlineText(s.run)}`).join(' ; '))}.` : '';
 }
@@ -169,7 +175,7 @@ export function renderReport(view: HTMLElement) {
     <h3>Par pièce</h3>
     ${win ? '<div class="chart" id="report-waterfall" role="img" aria-label="Évolution par pièce"></div>' : ''}
     ${win?.label ? `<p class="hint muted">Comparaison sur la même période des deux années : ${esc(win.label)}.${doubts.includes('jour') ? ` ${esc(doubts)}.` : ''}</p>` : doubts ? `<p class="hint muted">${esc(doubts)} : l'évolution en est faussée.</p>` : ''}
-    ${both?.days ? `<p class="hint muted" id="report-days-read">Tableau et évolution : ${esc(both.days)}. Le total de l’année, en tête, compte tous les jours.</p>` : ''}
+    ${both?.days ? `<p class="hint muted" id="report-days-read">${both.records.length ? `Tableau et évolution : ${esc(both.days)}. Le total de l’année, en tête, compte tous les jours${both.ids.size ? ', comme les lignes sans évolution' : ''}.` : `Évolution : ${esc(both.days)}. Les kWh du tableau sont tous ceux mesurés.`}</p>` : ''}
     ${unmeasured ? `<p class="hint muted">Évolution ${esc(unmeasured)} : « non mesuré » n’est pas 0.</p>` : ''}
     ${table(
       ['Pièce', `${year} kWh`, `${year - 1} kWh`, 'Évolution'],

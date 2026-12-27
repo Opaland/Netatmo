@@ -104,7 +104,7 @@ export function firstSentence(md: string, max = 90): string {
       .find((l) => l && !l.startsWith('#') && !l.startsWith('|') && !l.startsWith('---')) ?? '';
   const plain = line.replace(/^[-*>]\s+/, '').replace(/[*_`]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
   const s = /^(.*?[.!?])(\s|$)/.exec(plain)?.[1] ?? plain;
-  return s.length > max ? `${(/^(.*)\s\S*$/.exec(s.slice(0, max))?.[1] ?? s.slice(0, max - 1)).replace(/[\s,;:]+$/, '')}…` : s;
+  return s.length > max ? `${(/^(.*[^\d\s]|.*\d(?=\s\D))\s.*$/.exec(s.slice(0, max))?.[1] ?? s.slice(0, max - 1)).replace(/[\s,;:]+$/, '')}…` : s;
 }
 
 /** #729: the budget guards of the calls to Claude, as the collection keeps them (meta.ia_budget, written

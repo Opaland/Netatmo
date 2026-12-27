@@ -167,9 +167,11 @@ export function powerVerdict(peak: number, kva: number): { used: number; level: 
   return { used, level: 'ok', text: 'Votre puissance est adaptée.' };
 }
 
-/** The sentence of the card: the one of the period, but a wide margin is judged on the twelve months that end with it. */
-export const powerAdvice = (period: { level: string; text: string }, year: { level: string; text: string }, yearPeak: string): string =>
-  period.level === 'wide' && year.level !== 'wide' ? `Loin de la limite sur cette période. Sur 12 mois, le plus haut est ${yearPeak} : ${year.level === 'ok' ? 'votre puissance est adaptée.' : 'vous êtes au plus près de votre puissance.'}` : period.text;
+/**
+ * The sentence of the card: the one of the period, but a wide margin is judged on the twelve
+ * months that end with it, all under the power subscribed now (null without them). */
+export const powerAdvice = (period: { level: string; text: string }, year: { level: string; text: string } | null, yearPeak: string): string =>
+  period.level !== 'wide' || year?.level === 'wide' ? period.text : !year ? 'Loin de la limite sur cette période.' : `Loin de la limite sur cette période. Sur 12 mois, le plus haut est ${yearPeak} : ${year.level === 'ok' ? 'votre puissance est adaptée.' : 'vous êtes au plus près de votre puissance.'}`;
 
 /** D164 (#806): a day is « near » the subscribed power from this share of it on. */
 export const NEAR_POWER = 0.9;
