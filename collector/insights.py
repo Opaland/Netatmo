@@ -21,6 +21,7 @@ harness's (`collector/claude.py`, function « analyse »); this module computes 
 from __future__ import annotations
 
 import csv
+import json
 import logging
 import re
 import unicodedata
@@ -38,6 +39,9 @@ log = logging.getLogger(__name__)
 
 TARIFFS_DIR = Path(__file__).resolve().parent.parent / "web" / "public" / "tarifs"
 OFFER_FILES = {"edf-trv-hphc": "Option_HPHC.csv", "edf-trv-base": "Option_Base.csv"}
+# D102: the threshold of a month « à climat égal », the same as the app (web/src/questions.ts)
+MONTH_MIN_DJU: float = json.loads(Path(__file__).with_name("climat.json").read_text())["month_min_dju"]
+
 MONTHS = [
     "janvier",
     "février",
@@ -255,6 +259,17 @@ def _price_at(contract: list[dict], day: str) -> tuple[float, float, float] | No
         if kva == period["kva"] and frm <= day and (to is None or day <= to):
             found = (fixed, hc, hp)
     return found
+
+
+def _per_dju_change(
+    now_kwh: float, now_dju: float, prev_kwh: float, prev_dju: float
+) -> tuple[float, float, float] | None:
+    """D102: heating per degree day of a month and of the same month a year before, and the change
+    in %; None when either month is too mild (climat.json, as the app) or the before has no heating."""
+    if not (now_dju > MONTH_MIN_DJU and prev_dju > MONTH_MIN_DJU and prev_kwh):
+        return None
+    a, b = now_kwh / now_dju, prev_kwh / prev_dju
+    return a, b, (a / b - 1) * 100
 
 
 def _energy_cost(store: Store, rooms: dict, contract: list[dict], first: str, last: str) -> float | None:
@@ -521,7 +536,7 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
 
     def dju(a: str, b: str) -> float | None:
         vals = [degree_days(w[0], w[1]) for d, w in weather.items() if a <= d <= b]
-        return round(sum(vals)) if len(vals) > 20 else None
+        return sum(vals) if len(vals) > 20 else None
 
     def tmean(a: str, b: str) -> float | None:
         vals = [w[2] for d, w in weather.items() if a <= d <= b]
@@ -551,18 +566,21 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
     }
     d_now, d_prev = dju(first, last), dju(pfirst, plast)
     if d_now is not None and d_prev is not None:
-        facts["dju"] = d_now
-        facts["dju_annee_precedente"] = d_prev
+        facts["dju"] = round(d_now)
+        facts["dju_annee_precedente"] = round(d_prev)
         facts["temperature_exterieure_moyenne"] = tmean(first, last)
         facts["temperature_exterieure_moyenne_annee_precedente"] = tmean(pfirst, plast)
-        if d_now > 20 and d_prev > 20 and prev_c.get("heating"):
-            heating = [rid for rid in rooms if rooms[rid]["category"] == "heating"]
-            a = heat_on_weather(daily, heating, weather, first, last) / d_now
-            b = heat_on_weather(daily, heating, weather, pfirst, plast) / d_prev
-            if b:  # #841: no heating on the days with a temperature the year before: nothing to say
-                facts["chauffage_kwh_par_dju"] = round(a, 2)
-                facts["chauffage_kwh_par_dju_annee_precedente"] = round(b, 2)
-                facts["evolution_a_climat_egal_pct"] = round((a / b - 1) * 100)
+        heating = [rid for rid in rooms if rooms[rid]["category"] == "heating"]
+        change = _per_dju_change(
+            heat_on_weather(daily, heating, weather, first, last),
+            d_now,
+            heat_on_weather(daily, heating, weather, pfirst, plast),
+            d_prev,
+        )
+        if change is not None:
+            facts["chauffage_kwh_par_dju"] = round(change[0], 2)
+            facts["chauffage_kwh_par_dju_annee_precedente"] = round(change[1], 2)
+            facts["evolution_a_climat_egal_pct"] = round(change[2])
     # Estimated cost under the shared contract (S-12.1), when there is one
     contract = meta.get("contract")
     if contract:

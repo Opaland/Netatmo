@@ -30,6 +30,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un mois se compare « à climat égal » au même seuil des deux côtés** (#690, D102) : au-dessus de
+  20 degrés-jours, dans les « Questions types » (5 jusqu'ici) comme dans les faits envoyés à l'analyse IA,
+  qui ne divisent plus par des degrés-jours arrondis. Un mois doux n'a plus de pourcentage « à climat égal ».
 - **Le coût envoyé à l'analyse IA est celui de l'application** (#689, D101). Pour un jour sans détail
   tarifaire, le collecteur prenait la part d'heures creuses de la pièce sur la seule année civile du
   mois ; il la prend désormais sur toutes les années chargées, comme l'application, et la colonne des
@@ -68,6 +71,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **L'abonnement saisi à la main suit la vraie longueur de l'année** (#690, D103), 365 ou 366 jours,
+  comme les abonnements réglementés (365,25 jusqu'ici) : quelques centimes changent.
+- **Une coupure qui traverse un changement d'heure n'est plus comptée deux fois** (#690, D104), et sa durée
+  est en heures réelles.
 - **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
 - **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
 - **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.

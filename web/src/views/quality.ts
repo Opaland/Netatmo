@@ -32,7 +32,7 @@ const cutMemo = new WeakMap<Dataset, Map<string, CutKind>>();
 export function cutDays(): Map<string, CutKind> {
   const d = ds!;
   let m = cutMemo.get(d);
-  if (!m) cutMemo.set(d, (m = cutCausesOf((rawDataset() ?? d).devices)));
+  if (!m) cutMemo.set(d, (m = cutCausesOf((rawDataset() ?? d).devices, d.meta?.home?.timezone)));
   return m;
 }
 /** The cut days of [from, to], sorted. */

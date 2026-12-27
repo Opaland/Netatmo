@@ -32,8 +32,15 @@ export function energyCost(records: DayRecord[], tariffs: TariffMap, p: Prices):
 
 export function subscriptionCost(from: string, to: string, p: Prices): number {
   if (!p.sub) return 0;
-  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1;
-  return (p.sub * 12 * days) / 365.25;
+  // D103: each day is its share of its own year (365 or 366 days), as the regulated subscriptions
+  let eur = 0;
+  for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
+    const a = from > `${y}-01-01` ? from : `${y}-01-01`;
+    const b = to < `${y}-12-31` ? to : `${y}-12-31`;
+    const days = (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000 + 1;
+    eur += days * dayShareOfYear(p.sub * 12, a);
+  }
+  return eur;
 }
 
 /** Which tariff column is "heures creuses": the one where the water heater runs most. */

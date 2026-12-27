@@ -17,7 +17,7 @@ ai = ["anthropic>=2.6"]
 packages = ["collector"]
 
 [tool.setuptools.package-data]
-collector = ["kdf.json"]  # #139: KDF bounds shared with the app
+collector = ["kdf.json", "climat.json"]  # #139, D102: values shared with the app
 
 [tool.ruff]
 line-length = 120
