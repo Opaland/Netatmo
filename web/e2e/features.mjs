@@ -5,9 +5,8 @@
 // - S-6.2: a works marker gives the signature before / after and kWh/m² (Analyse);
 // - S-6.6: the research export is anonymised (no name, no real date) and carries its licence.
 // Run after `npm run build`: node e2e/features.mjs   (E2E_BROWSER=webkit|chromium, port E2E_PORT)
-import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { axeAudit, axeKept } from './lib.mjs';
+import { axeAudit, axeKept, startPreview } from './lib.mjs';
 import { argon2Folder } from './argon2-data.mjs';
 import { displayOptions, measureHeight } from './hauteurs-limites.mjs';
 import { chromium, devices, webkit } from 'playwright';
@@ -15,31 +14,8 @@ import { capturesOut } from './captures.mjs';
 import { relay, unservedRequests } from './relais.mjs';
 
 const BROWSER = process.env.E2E_BROWSER === 'webkit' ? 'webkit' : 'chromium';
-const PORT = Number(process.env.E2E_PORT ?? 4181);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
-const busy = await fetch(`http://localhost:${PORT}/`).then(
-  () => true,
-  () => false,
-);
-if (busy) {
-  console.error(`E2E : le port ${PORT} est déjà utilisé, définir E2E_PORT.`);
-  process.exit(1);
-}
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-let serverExited = false;
-server.on('exit', () => (serverExited = true));
-const base = `http://localhost:${PORT}/`;
-
-async function waitForServer() {
-  for (let i = 0; i < 50; i++) {
-    if (serverExited) throw new Error(`port ${PORT} déjà utilisé (choisir E2E_PORT=…)`);
-    try {
-      if ((await fetch(base)).ok) return;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error('preview server did not start');
-}
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4181));
 
 const errors = [];
 const check = (ok, msg) => ok || errors.push(`${BROWSER}: ${msg}`);
@@ -207,7 +183,6 @@ function previousMonth(max) {
 }
 
 try {
-  await waitForServer();
   const engine = BROWSER === 'webkit' ? webkit : chromium;
   const browser = await engine.launch();
   const iphone = displayOptions('iphone', devices);
@@ -1268,7 +1243,7 @@ try {
 } catch (err) {
   errors.push(`${BROWSER}: ${String(err)}`);
 } finally {
-  server.kill();
+  stop();
 }
 errors.push(...unservedRequests());
 if (errors.length) console.error(errors.join('\n'));

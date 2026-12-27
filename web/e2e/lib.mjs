@@ -16,6 +16,8 @@ export async function startPreview(port) {
     () => false,
   );
   if (busy) throw new Error(`le port ${port} est déjà utilisé, définir E2E_PORT`);
+  // --bypass-lock: Vite (8.4) refuses a second preview of the project, a check against a forgotten one. Ours
+  // only read dist/, each on its own port: the gate runs several at once (scripts/porte.mjs)
   const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(port), '--strictPort', '--bypass-lock'], { stdio: 'ignore' });
   let exited = false;
   server.on('exit', () => (exited = true));

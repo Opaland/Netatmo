@@ -365,12 +365,18 @@ try {
     for (let i = 0; i < 50 && !registrations.has(scope); i++) await frames(page);
     check(registrations.has(scope), `le service worker de l’appli n’est pas enregistré (${scope})`);
     const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, hash: n.data?.hash })));
+    // Chromium's own record of what it displayed. Not a poll of getNotifications(): that call drops from
+    // the list a notification still being displayed, so asking at every frame lost one now and then on a
+    // busy machine, although the worker had shown it.
+    const displayed = [];
+    cdp.on('BackgroundService.backgroundServiceEventReceived', ({ backgroundServiceEvent: e }) => displayed.push(e.eventName));
+    await cdp.send('BackgroundService.startObserving', { service: 'notifications' });
+    await cdp.send('BackgroundService.setRecording', { shouldRecord: true, service: 'notifications' });
     const deliver = async (data, count) => {
       await cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId: registrations.get(scope), data });
-      // polled from here: the predicate is asynchronous (a promise is always « true » for a page-side wait)
       const until = Date.now() + 15000;
-      while ((await shown()).length < count && Date.now() < until) await frames(page);
-      if ((await shown()).length < count) errors.push(`push remis au worker : pas de notification n° ${count} affichée`);
+      while (displayed.length < count && Date.now() < until) await frames(page);
+      if (displayed.length < count) errors.push(`push remis au worker : pas de notification n° ${count} affichée`);
     };
     await deliver(JSON.stringify({ title: 'Veille en hausse', body: 'La consommation de veille du logement monte depuis plusieurs nuits.', url: '#usages-veille', tag: 'veille' }), 1);
     const first = (await shown())[0];

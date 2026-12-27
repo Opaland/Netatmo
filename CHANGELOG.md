@@ -11,6 +11,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **La porte locale joue plusieurs étapes à la fois** (`scripts/porte.mjs`) : les tests ensemble, puis les
+  parcours e2e, chacun sur son port. La première étape rouge arrête les autres et reste nommée.
+  `PORTE_PARALLELE=1` revient à une étape après l'autre. Une étape `run:` sous condition dans la CI est
+  refusée, au lieu d'être jouée sans la condition (#865). Le parcours « notifications » ne perd plus une
+  notification sur une machine chargée.
 - **Des fichiers cinq fois plus petits, première étape** (#988, D170). Un fichier chiffré ne se compresse plus :
   le dépôt grossissait d'environ 1,3 Go par an, et chaque fichier changé se téléchargeait à sa taille entière. L'appli et le
   collecteur savent maintenant lire des données compressées avant d'être chiffrées ; la démonstration l'est
