@@ -142,6 +142,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   rebâti d'après ses voisins et dit. Six semaines d'hiver perdues annonçaient 8,5 % de production en trop.
 - **Avant / après travaux et niveau inférieur** (#1049) : un jour où une pièce n'a pas de relevé est écarté, et
   l'écran le dit ; il passait pour une économie des travaux.
+- **Cette semaine** (#1051, D188) : sous 25 %, l'écart « à climat égal » d'une seule semaine n'est plus coloré en gain ni
+  en hausse ; sans que rien ne change, il atteint souvent 10 %.
 - **Prévision à sept jours : une fourchette qui tient parole** (#1050, D187) : dite « à 95 % », elle ne contenait le
   chauffage réel que 4 à 9 fois sur 10 ; plus large, elle le contient neuf fois sur dix, et un test mesure ce taux.
 - **« Mes gestes » dit son risque d'erreur** : sur 400 logements fictifs où rien n'a changé, un effet est annoncé à tort

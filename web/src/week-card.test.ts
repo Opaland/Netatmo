@@ -139,3 +139,14 @@ describe('Le plus grand gain dans « À faire » (D166)', () => {
     expect(gainsItem([])).toBeNull();
   });
 });
+
+describe('un écart d’une semaine dans le bruit n’est ni un gain ni une hausse (#1051, D188)', () => {
+  const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, noClimate: null, unusual: [], leftOut: new Map() };
+  const delta = (climate: number) => /class="delta (\w+)"/.exec(weekHtml({ ...w, climate } as WeekSummary))![1];
+  it('sous le seuil : écrit, sans couleur ; au-delà : hausse ou baisse', () => {
+    expect([-24, 24].map(delta)).toEqual(['neutral', 'neutral']);
+    expect([-26, 26].map(delta)).toEqual(['down', 'up']);
+    expect(weekHtml({ ...w, climate: -24 } as WeekSummary)).toMatch(/−24/);
+    expect(weekHtml({ ...w, climate: -24 } as WeekSummary)).toMatch(/un écart de moins de 25\u00a0% arrive souvent sans que rien n’ait changé/);
+  });
+});
