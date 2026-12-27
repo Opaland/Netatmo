@@ -732,14 +732,14 @@ try {
           table: !!wrap,
           over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           out: [...document.querySelectorAll('#prices-card :is(.contract-row *, .hint)')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth).length,
-          small: fields.filter((f) => parseFloat(getComputedStyle(f).fontSize) < 16).length,
+          small: fields.filter((f) => (f.matches('input') && parseFloat(getComputedStyle(f).fontSize) < 16) || getComputedStyle(f).color !== getComputedStyle(document.body).color).length,
           scrolls: wrap ? Math.max(0, wrap.scrollWidth - wrap.clientWidth, document.querySelector('#contract-share table').getBoundingClientRect().right - document.getElementById('view').getBoundingClientRect().right) : 0,
         };
       });
       check(seen.rows > 1 && seen.fields === seen.rows * 3 && seen.table, `#964 : périodes du contrat ou tableau partagé non mesurés (${JSON.stringify(seen)})`);
       check(!seen.unnamed && !seen.bare, `#964${at} : ${seen.unnamed} période(s) sans titre, ${seen.bare} champ(s) sans étiquette visible`);
       check(seen.over <= 0 && !seen.out, `#964${at} : l'écran Contrat déborde de ${seen.over} px, ${seen.out} élément(s) hors de l'écran`);
-      check(!seen.small, `#964${at} : ${seen.small} valeur(s) saisie(s) sous 16 px`);
+      check(!seen.small, `#964${at} : ${seen.small} valeur(s) saisie(s) sous 16 px ou en gris d'étiquette`);
       if (!big) {
         // the focus follows what is added and removed, never back to the top of the page
         const at2 = () => p.evaluate(() => document.activeElement?.dataset.contractDel ?? document.activeElement?.dataset.contract ?? document.activeElement?.id ?? '');
