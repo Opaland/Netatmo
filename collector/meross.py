@@ -138,6 +138,7 @@ class Counts:
     current: int = 0  # days of the answer not finished yet (the current day), not written
     zeros: int = 0  # days reported at 0 Wh, not written
     failed: int = 0  # online plugs whose abilities or history could not be read
+    unmetered: int = 0  # online devices without any consumption history (a switch)
     logout: str = ""
     format_error: FormatError | None = field(default=None, repr=False)
 
@@ -186,6 +187,8 @@ async def _plug(
     if wanted is None:
         if abilities is None:
             counts.failed += 1
+        else:
+            counts.unmetered += 1
         return
     namespace, answer_key = wanted
     try:

@@ -318,7 +318,7 @@ def test_a_plug_that_does_not_answer_leaves_its_days_absent(tmp_path):
     acc.answers[(UUIDS[0], ABILITY)] = ABILITY_NONE
     c = run(store, acc)
     assert store.doc("meross").get("daily", {}) == {}
-    assert c.failed == 1 and c.with_history == 0
+    assert c.failed == 1 and c.with_history == 0 and c.unmetered == 1
 
 
 @pytest.mark.parametrize("cap", [0, 1, 3])  # before the login, before the list, at the second ask
@@ -540,6 +540,22 @@ def test_a_night_no_plug_answers_fails_the_source_from_the_third(tmp_path, monke
     night("2026-12-05", plugs=2, online=1, with_history=1)
     night("2026-12-06", **silent)
     assert sources.state["meross"]["ok"].startswith("2026-12-06")
+
+
+def test_a_device_without_meter_does_not_hide_silent_plugs(tmp_path, monkeypatch):
+    """Two metering plugs offline and an online switch: nothing is measured. A switch alone is fine."""
+    import collector.__main__ as main
+
+    def message(**counts):
+        sources = main.Sources(None)
+        monkeypatch.setattr(meross, "collect", lambda *a, **k: meross.Counts(**counts))
+        for day in (1, 2, 3):
+            sources.now = f"2026-12-0{day}T03:00:00+00:00"
+            main._meross(Settings(meross_email=EMAIL, meross_password=PASSWORD), Store(tmp_path, "pw"), TZ, sources)
+        return sources.state["meross"].get("message", "")
+
+    assert "3 nuits" in message(plugs=3, online=1, unmetered=1)
+    assert message(plugs=1, online=1, unmetered=1) == ""
 
 
 def test_an_account_without_any_plug_is_not_a_silent_night(tmp_path, monkeypatch):

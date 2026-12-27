@@ -419,10 +419,11 @@ MEROSS_SILENT_NIGHTS = 3
 
 
 def _silent_nights(sources: Sources, counts) -> int:
-    """V3: nights in a row (days, not runs) when the account has plugs and none answers: offline, or
-    online and failing. Kept in the source's state; one answering plug starts over."""
+    """V3: nights in a row (days, not runs) when the account has plugs and none gives its history:
+    offline, or online and failing (a device without a meter does not count as an answer). Kept in
+    the source's state; one history read starts over."""
     st = sources.state.setdefault("meross", {})
-    if not counts.plugs or counts.online > counts.failed:
+    if counts.with_history or counts.plugs <= counts.unmetered:
         st.pop("silent", None)
         return 0
     nights, last = st.get("silent", [0, None])

@@ -48,9 +48,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un interrupteur Meross sans compteur ne masque plus des prises muettes** (V3) : seule une prise qui
+  rend son historique remet le décompte des nuits à zéro.
 - **Un mois se compare « à climat égal » au même seuil des deux côtés** (#690, D102) : au-dessus de
-  20 degrés-jours, dans les « Questions types » (5 jusqu'ici) comme dans les faits envoyés à l'analyse IA,
-  qui ne divisent plus par des degrés-jours arrondis. Un mois doux n'a plus de pourcentage « à climat égal ».
+  20 degrés-jours, dans « Pourquoi ? » des « Questions types » (5 jusqu'ici) comme dans les faits envoyés à
+  l'analyse IA, qui ne divisent plus par des degrés-jours arrondis. « Est-ce normal ? » et l'Accueil
+  gardent leur seuil de 5 degrés-jours.
 - **Aucun paquet ne s'installe plus à côté de la clé d'API** (#841) : dans la revue par agents, les captures
   de la revue design (`npm ci`) sont prises par un job à part, sans la clé. Les outils de test (pytest,
   ruff) ont une version et une empreinte, comme le reste.
