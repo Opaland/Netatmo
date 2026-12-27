@@ -48,8 +48,8 @@ est complété par des espaces jusqu'à un palier de taille avant chiffrement (#
 `collector/crypto.py`) : la taille publiée ne suit plus l'activité du foyer.
 Version 2 de l'enveloppe (#988, D170) : le même JSON, compressé (gzip) avant d'être chiffré, précédé de sa
 longueur sur 4 octets et complété par des zéros jusqu'au palier. Le collecteur et l'appli lisent les deux ; la
-démonstration est écrite en version 2, les vraies données encore en version 1 (`COMPRESS` dans
-`collector/storage.py`). Une écriture n'a lieu que si le texte clair change, ce qui évite un commit
+démonstration et, depuis le 27/12/2026, les vraies données sont écrites en version 2 (`COMPRESS` dans
+`collector/storage.py`) ; un fichier qui ne change pas reste en version 1. Une écriture n'a lieu que si le texte clair change, ce qui évite un commit
 par nuit sans nouveauté. Le journal des Actions est **public** : rien de personnel n'y est écrit
 (ADR-14).
 

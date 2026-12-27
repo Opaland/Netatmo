@@ -530,6 +530,16 @@ energy went to that column ») tranche la borne : chaque colonne compare mainten
 | `data-quality.ts:720` | `l === undefined` → `false` | équivalent | `!(l > 0)` est vrai pour `undefined` : le jour est écarté quand même |
 | `data-quality.ts:728` | `shares.length < 2` → `false` | équivalent | avec une seule année, la médiane des autres (aucune) est `NaN` et `usual > 0` est faux : rien n'est rendu non plus |
 
+**La règle des jours perdus (#998 à #1027, 27/12/2026).** `npx stryker run --mutate
+"src/room-offline.ts:224-362,src/analysis.ts:270-370"` (55 s) : `room-offline.ts` **79,2 % → 85,2 %**,
+`analysis.ts` **83,0 % → 90,9 %**. La cause des survivants utiles était commune : aucun test ne plaçait un
+jour perdu hors des deux périodes comparées, ni sur leurs bornes, ni une pièce muette du côté de l'année
+précédente. Les tests sont dans `web/src/jours-perdus-bornes.test.ts`. Restent 39 et 23 mutants, dont une
+partie lue comme équivalente : une borne reprise après un filtre qui l'a déjà appliquée (`expectedOf`, jours
+`skip`), une sortie anticipée qui n'évite que du calcul (`if (!drop.size) return records`). Les autres ne sont
+pas tranchés. Mesure prise avant les corrections de l'accord avec le collecteur (#1027) : à refaire à la
+revue de fin de version.
+
 ## 8. Fuzz à graine fixe des entrées non sûres (#359)
 
 `web/src/fuzz.test.ts` essaie chaque porte d'entrée sur 2 000 valeurs générées (graine fixe,

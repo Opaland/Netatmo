@@ -78,12 +78,13 @@ def unmeasured_reasons(
 ) -> dict[str, str | None]:
     """web/src/room-offline.ts unmeasuredReasons: the rooms measured on one side of the comparison and
     not on the other, each with its first reading when it was added since (else None). `days`: the days
-    of each room that have a reading. The rooms of `keep` (switched off on purpose, #346) stay."""
+    of each room that have a reading. The rooms of `keep` (switched off on purpose, #346) stay when they
+    have an earlier year: one added since has nothing to fall from, stopped or not."""
     data_first = min((d for ds in days.values() for d in ds), default="")
     start = pfirst if pfirst > data_first else data_first
     out: dict[str, str | None] = {}
     for room, ds in days.items():
-        if room in keep or not ds:
+        if not ds:
             continue
         now = any(first <= d <= last for d in ds)
         prev = any(pfirst <= d <= plast for d in ds)
@@ -92,7 +93,7 @@ def unmeasured_reasons(
         first_read = min(ds)
         if first_read > start:
             out[room] = first_read
-        elif not now or not prev:
+        elif (not now or not prev) and room not in keep:
             out[room] = None
     return out
 
@@ -120,16 +121,20 @@ def not_compared(store: Store, first: str, last: str) -> tuple[set[str], frozens
     now = days_between(first, last)
     sides = (now, days_between(pfirst, plast))
     seen = {r: ds for r, ds in daily.items() if r not in left and any(d in ds for side in sides for d in side)}
-    if not seen:  # no room to compare: no day is « missing » (the first year of an archive)
+    # no room to compare, or none read before the end of the earlier period (the first year of an archive):
+    # no comparison, so no day is « missing »
+    if not any(min(ds) <= plast for r, ds in daily.items() if r not in left) or not seen:
         return left, frozenset()
     gone: set[str] = set()
     lost: dict[str, set[str]] = {}
     for side in sides:
         nobody = {d for d in side if not any(d in ds for ds in seen.values())}
-        gone |= nobody
+        if len(nobody) == len(side):  # nothing at all on this side: each room's own absence, not a day of outage
+            nobody = set()
         for r, ds in seen.items():
-            mine = {d for d in side if d not in ds and d not in nobody and not ("" < stops.get(r, "") <= d)}
-            if len(mine) > LOST_SHARE * len(side):
+            # nothing is lost from the day a room was switched off on purpose
+            mine = {d for d in side if d not in ds and not ("" < stops.get(r, "") <= d)}
+            if len(mine - nobody) > LOST_SHARE * len(side):
                 left.add(r)
             lost.setdefault(r, set()).update(mine)
     for r, days in lost.items():
@@ -138,6 +143,19 @@ def not_compared(store: Store, first: str, last: str) -> tuple[set[str], frozens
     # February 29th has no pair: lost, it goes alone, and it never takes the 28th
     pairs = [(d, p) if (p := _minus_year(d))[5:] == d[5:] else (d,) for d in now]
     return left, frozenset({x for pair in pairs if gone & set(pair) for x in pair} | (gone & set(sides[1])))
+
+
+STOPPED_FACT = "radiateurs_arretes_volontairement"
+
+
+def stopped_facts(store: Store, first: str, last: str) -> dict:
+    """#1030: the radiators switched off on purpose between the start of the period a year before and `last`:
+    their fall is real (#346) and its cause is known, so the facts say it. The pseudonym and the day only:
+    neither the reason (« pièce inoccupée ») nor the free text of the home leaves for the AI."""
+    alias, _modules = pseudonyms(store)
+    since = _minus_year(first)
+    rows = sorted((d, alias[r]) for r, d in _stopped(store).items() if r in alias and since < d <= last)
+    return {STOPPED_FACT: [{"piece": room, "depuis": f"le {_long(d)}"} for d, room in rows]} if rows else {}
 
 
 def days_between(first: str, last: str) -> list[str]:
@@ -164,6 +182,8 @@ chiffre ; tu peux arrondir un chiffre fourni à l'entier.
 dit si le logement a vraiment consommé plus ou moins. Les pièces de « pieces_hors_comparaison » \
 n'ont pas été mesurées sur les deux périodes : ne les compare pas. « jours_hors_comparaison » : jours \
 sans relevé, retirés des deux périodes ; dis-le en une phrase.
+- « radiateurs_arretes_volontairement » : radiateurs que le foyer a arrêtés exprès, avec la date. Leur \
+baisse vient de là, pas d'un effort ni d'une panne : dis-le.
 - Les pistes sont celles de « pistes » (trois au plus), dans l'ordre de leur rang ; reprends \
 pour chacune ses kWh, et ses euros quand ils sont donnés, et dis que c'est une estimation par la règle indiquée dans \
 « hypothese », pas une mesure. N'en propose pas d'autre.
@@ -333,6 +353,7 @@ def review_facts(store: Store, key: str) -> dict | None:
             cmp["pieces_hors_comparaison"] = sorted(room_alias[r] for r in left_out if r in room_alias)
         if gone:
             cmp["jours_hors_comparaison"] = gone
+        cmp.update(stopped_facts(store, first, last))
         facts["comparaison"] = cmp
 
     # the rooms, the most consuming first, with their mean setpoint over the period

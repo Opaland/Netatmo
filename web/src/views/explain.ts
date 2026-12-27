@@ -47,6 +47,7 @@ export function renderExplain(view: HTMLElement, asked?: string) {
     temps: d.temps,
     runs: off.runs,
     estimate: off.estimate,
+    lost: off.lost,
     cuts: cutDays(),
     stopped: stoppedShown(),
   });
@@ -111,7 +112,7 @@ export function cutScope(e: Explanation, wood = false): string {
   const what = (c: Explanation['cuts'][number]) =>
     `le ${dayShort(c.day)} (coupure ${c.kind === 'power' ? 'de courant' : 'Internet'}${c.on === 'ref' ? ` en ${c.ref.slice(0, 4)}` : ''})`;
   const lost = e.cuts.filter((c) => c.kind === 'lost').length;
-  const list = [...e.cuts.filter((c) => c.kind !== 'lost').map(what), ...(lost ? [lost > 1 ? `les ${lost} jours où rien n’a été relevé` : 'le jour où rien n’a été relevé'] : [])];
+  const list = [...e.cuts.filter((c) => c.kind !== 'lost').map(what), ...(lost ? [lost > 1 ? `les ${lost} jours où un relevé manque` : 'le jour où un relevé manque'] : [])];
   const joined = list.length > 1 ? `${list.slice(0, -1).join(', ')} ni ${list[list.length - 1]}` : list[0];
   return `, sans ${joined} : ${e.cuts.length > 1 ? 'jours retirés' : 'jour retiré'} des deux mois${wood ? ', bois du poêle compris' : ''}`;
 }

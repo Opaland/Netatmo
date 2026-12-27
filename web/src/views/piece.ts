@@ -4,7 +4,7 @@
 // consumption over 12 months, air (night CO₂) and radiator. Loaded on demand (pages.ts); the
 // computations are in piece.ts. The household view (bedrooms grouped, opt-in) is a display
 // matter: a group page reads its bedrooms' raw documents (room30, room states) without naming them.
-import { type DayRecord, addDays, bucketKeys, bucketLabel, minusYears, pctChange, rawRecords, total } from '../aggregate';
+import { type DayRecord, addDays, bucketKeys, bucketLabel, minusYears, rawRecords, total } from '../aggregate';
 import { activeRooms, datasetDoc, ds, onDatasetLoaded, rerender, setState, state } from '../app';
 import { barChart, chartOf, cssVar, lineChart } from '../charts';
 import { effectiveMapping, indoorModules, isBedroom, lastNightDay, lastNights, nightVerdict, offsetStats, signed, summarizeNights } from '../comfort';
@@ -41,6 +41,7 @@ import { ABSENCE_MODES, type RoomState, type StateCell, bits, modeLabel } from '
 import { lazyCard } from '../lazy';
 import { lastReadingAfterStop, offlineText } from '../room-offline';
 import { offlineEstimate, offlineInfo, offlineLine, offlineRun } from './offline-rooms';
+import { roomChange } from './verdict-scope';
 import { MATCH_DAYS, type ModuleMatch, declinedPairs, linkRoom, pairKey, trackingModules } from '../module-match';
 import { roomPerM2Text } from '../isolation';
 import { stoveRooms, woodDays, woodSettings } from './wood-state';
@@ -531,17 +532,14 @@ function tilesRow(
   const kwh = total(mine, from, to);
   const eur = costOf(mine, from, to);
   const pFrom = minusYears(from);
-  const pTo = minusYears(to);
-  const before = total(mine, pFrom, pTo);
-  const eurBefore = before > 0 ? costOf(mine, pFrom, pTo) : null;
   // #346: offline this year or the last one: measured days only, not compared
   const run = offlineRun(mine[0]?.room ?? ids[0], pFrom, to);
-  const delta = !run && before > 0 ? (eur !== null && eurBefore ? pctChange(eur, eurBefore) : pctChange(kwh, before)) : null;
+  const delta = run ? null : roomChange(mine, from, to);
   const tiles = [
     tile({
       label: `${eur === null ? 'Consommation' : 'Coût'}${run ? ', jours mesurés' : ''}`,
       value: eur === null ? fmtKwh(kwh) : fmtEur(eur),
-      sub: `${eur === null ? '' : `${esc(fmtKwh(kwh))} · `}${comparison(delta, `${eur !== null && eurBefore ? 'en euros ' : ''}${vsLabel(from, to)}`, { none: run ? `${offlineText(run)} : ${run.stopped ? 'changement de mode de chauffage' : 'non comparé'}` : NO_REFERENCE })}`,
+      sub: `${eur === null ? '' : `${esc(fmtKwh(kwh))} · `}${comparison(delta, `${eur !== null && costOf(mine, pFrom, minusYears(to)) ? 'en euros ' : ''}${vsLabel(from, to)}`, { none: run ? `${offlineText(run)} : ${run.stopped ? 'changement de mode de chauffage' : 'non comparé'}` : NO_REFERENCE })}`,
       id: 'piece-cost',
     }),
   ];

@@ -7,7 +7,7 @@ import { answer } from './questions';
 import { explainMonth } from './explain';
 import { countedRows, missedKwh, restOfPeriod } from './home';
 import { stripModel } from './month-strip';
-import { type OfflineRun, type StoppedRoom, applyStopped, longLosses, lostDaysIn, lostRoomDays, lostText, notComparable, offlineRuns, pairedRecords, unreadDays, withoutIdleStops } from './room-offline';
+import { type StoppedRoom, applyStopped, longLosses, lostDaysIn, lostRoomDays, lostText, offlineRuns, pairedRecords, unreadDays, withoutIdleStops } from './room-offline';
 
 const LAST = '2026-02-28';
 /** 10 kWh a day in each room (heating), 4 of hot water, from 2024-01-01; `gone` says the days a room misses. */
@@ -78,14 +78,16 @@ describe('jours perdus par pièce', () => {
 });
 
 describe('pièce écartée ou jours écartés', () => {
-  const run = (from: string, to: string): OfflineRun => ({ room: 'salon', from, to, days: 0, ongoing: false });
+  const left = (f: string, t: string, ...runs: [string, string][]) => {
+    const rs = records((r, d) => r === 'salon' && runs.some(([a, b]) => d >= a && d <= b));
+    return [...longLosses(rs, lostRoomDays(rs, LAST), f, t)];
+  };
   it('deux semaines hors ligne sur douze mois : la pièce reste ; sur un mois, elle sort', () => {
-    const two = [run('2024-11-04', '2024-11-17')];
-    expect([...notComparable(two, ...YEAR)]).toEqual([]);
-    expect([...notComparable(two, '2025-11-01', '2025-11-30')]).toEqual(['salon']);
-    expect([...notComparable([run('2025-10-14', LAST)], ...YEAR)]).toEqual(['salon']);
+    expect(left(...YEAR, ['2024-11-04', '2024-11-17'])).toEqual([]);
+    expect(left('2025-11-01', '2025-11-30', ['2024-11-04', '2024-11-17'])).toEqual(['salon']);
+    expect(left(...YEAR, ['2025-10-14', LAST])).toEqual(['salon']);
     // several short runs add up
-    expect([...notComparable([run('2025-05-01', '2025-05-20'), run('2025-08-01', '2025-08-20')], ...YEAR)]).toEqual(['salon']);
+    expect(left(...YEAR, ['2025-05-01', '2025-05-20'], ['2025-08-01', '2025-08-20'])).toEqual(['salon']);
   });
   it('un jour perdu d’un côté sort de l’autre, dans un groupe de chambres aussi', () => {
     const lost = new Map([['c1', new Set(['2025-05-01', '2024-05-02'])]]);
@@ -205,7 +207,7 @@ describe('trop peu de jours relevés : rien n’est conclu', () => {
     expect(lost.size).toBeGreaterThan(0);
     expect(verdict(all, '2026-02-01', to, weather, '2024-01-01', lost)).toBeNull();
     expect(answer('normal', '2026-02', input).lines[0]).toMatch(/trop peu de jours relevés en février 2026 \(1 sur 26\)/);
-    expect(answer('room', '2026-02', input).lines[0]).toMatch(/trop peu de jours relevés à la fois/);
+    expect(answer('room', '2026-02', input).lines[0]).toMatch(/seulement 1 jour relevé à la fois/);
   });
   it('« Expliquer un mois » non plus', () => {
     const base = { month: '2026-02', last: to, weather, linky: new Map(), temps: new Map(), runs: [], estimate: { days: new Map(), baseline: null }, rooms: [{ id: 'salon', name: 'Salon', category: 'heating' }] };

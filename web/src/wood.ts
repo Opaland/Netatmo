@@ -14,7 +14,7 @@
 //   #465: the stock     = what a season does not burn is carried to the next one. Without a
 //                        reading, a season burns all it has (the assumption, shown); a reading
 //                        of the stères burnt, or of the stock left in spring, takes its place.
-import { type DayRecord, addDays } from './aggregate';
+import { type DayRecord, WOOD_ROOM, addDays } from './aggregate';
 import { type Weather, dju } from './analysis';
 import { type StoveFires, isCovered } from './stove-fires';
 import { ADEME_PER_DEGREE } from './checks';
@@ -402,7 +402,7 @@ export function stoveWarmText(w: StoveWarm): { title: string; text: string } {
 }
 
 /** Room id of the wood as day records: no room of the home has it (a NUL cannot come from the API). */
-export const WOOD_ROOM = '\u0000bois';
+export { WOOD_ROOM } from './aggregate';
 /**
  * #433: the wood of each day from `first` on, as heating day records, to be counted with the
  * electricity of the same days (the Accueil verdict: this year and the reference years alike).

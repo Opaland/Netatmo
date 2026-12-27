@@ -81,7 +81,7 @@ try {
     await ready(page);
     await go(page, 'outils-expliquer-2025-02');
     const feb = await page.locator('#view').innerText();
-    check(/sans les 17 jours où rien n’a été relevé/.test(feb) && /à peu près autant/.test(feb), `${name} : février 2025 comparé à un mois en partie perdu (« ${feb.slice(0, 300)} »)`);
+    check(/sans les 17 jours où un relevé manque/.test(feb) && /à peu près autant/.test(feb), `${name} : février 2025 comparé à un mois en partie perdu (« ${feb.slice(0, 300)} »)`);
     check(/Le prix du kWh a baissé en un an \(−\d/.test(feb), `${name} : la baisse du prix du kWh de février 2025 n'est pas dite`);
 
     // ---------------------------------------------------------------- Accueil: the room offline, the stove, the link under the verdict
