@@ -223,7 +223,8 @@ try {
   }
 
   // ---------------------------------------------------------------- a room that stopped answering
-  {
+  // Chromium only: the job e2e-webkit-parcours does not make the demo fixtures (ci.yml), the job e2e does
+  if (BROWSER !== 'webkit') {
     progress('vue Proche, pièce muette');
     const ctx = await browser.newContext(phone);
     const p = await ctx.newPage();
