@@ -31,6 +31,21 @@ export function todoSection(known: (TodoItem | null)[]): string {
 }
 
 /**
+ * Writes the list again. The row that has the focus is written again with it: the focus goes back to
+ * it, or, when it has just left the list, to the row that took its place (never lost to the page).
+ */
+function redraw(el: HTMLElement, ul: HTMLElement) {
+  const links = () => [...ul.querySelectorAll<HTMLAnchorElement>('a')];
+  const at = links().findIndex((a) => a === document.activeElement);
+  const href = at < 0 ? null : links()[at].getAttribute('href');
+  ul.innerHTML = html(rows());
+  el.hidden = !shown().length;
+  if (href === null) return;
+  const now = links();
+  (now.find((a) => a.getAttribute('href') === href) ?? now[Math.min(at, now.length - 1)] ?? document.querySelector<HTMLElement>('#acts-home a'))?.focus();
+}
+
+/**
  * One more item, from a card loaded on demand; nothing when the Accueil is no longer shown. `quiet`:
  * not said by a screen reader (a gain is no news, and it wrote over what had just been said).
  */
@@ -40,11 +55,7 @@ export function addTodo(item: TodoItem, quiet = false) {
   if (!el || !ul) return;
   items = [...items, item];
   if (silenced.has(item.key)) return;
-  // the row that has the focus is rewritten with the list: the focus goes back to it
-  const focused = document.activeElement instanceof HTMLAnchorElement && ul.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
-  ul.innerHTML = html(rows());
-  el.hidden = false;
-  if (focused) [...ul.querySelectorAll('a')].find((a) => a.getAttribute('href') === focused)?.focus();
+  redraw(el, ul);
   const said = document.getElementById('todo-said');
   if (said && !quiet) said.textContent = `Ajouté à « À faire » : ${item.title}`;
 }
@@ -55,6 +66,5 @@ export function silenceTodo(key: string) {
   const el = document.getElementById('todo');
   const ul = document.getElementById('todo-list');
   if (!el || !ul || !items.some((x) => x.key === key)) return;
-  ul.innerHTML = html(rows());
-  el.hidden = !shown().length;
+  redraw(el, ul);
 }

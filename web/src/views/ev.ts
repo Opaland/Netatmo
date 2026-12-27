@@ -1,13 +1,13 @@
 // S-2.14: "Et avec une voiture électrique ?" — charging simulation in Comparer (lazy module).
 // Cost per offer (Base, HP/HC, Tempo) with and without the charge over the last 12 months, and,
 // with the Linky 30-min curve, the half hours where the subscribed power would be exceeded.
-import { addDays, minusYears } from '../aggregate';
+import { addDays, bucketKeys, minusYears } from '../aggregate';
 import { KVA_STEPS, compareOffers, daySplits, offPeakShares } from '../analysis';
 import { datasetDoc, ds, state } from '../app';
 import { lastCurveDay } from '../curve';
 import { loadCurve } from '../data';
 import { EV_DEFAULT, type EvInput, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, parseEvInput } from '../ev';
-import { periodAt } from '../offers';
+import { periodAt, simulatedOver } from '../offers';
 import { tenant } from '../tenant';
 import { contracts, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
 import { html } from '../trusted';
@@ -54,8 +54,8 @@ const duration = (hours: number) => {
 };
 const contractKva = (day: string) => periodAt(contracts(), day)?.kva ?? 9;
 const kvaAt = (day: string) => state.simKva ?? contractKva(day);
-/** #946: the power simulated in Offres, when it is not the one of the contract on `day`. */
-const simulated = (day: string) => (state.simKva && state.simKva !== contractKva(day) ? state.simKva : null);
+/** #946: does the power simulated in Offres change what is computed on these days? */
+const simulated = (days: Iterable<string>) => simulatedOver(state.simKva, days, contractKva);
 
 /** Entry point: appends the card to the Compare view (once), when the offers can be priced. */
 export function mountEv(view: HTMLElement) {
@@ -160,7 +160,7 @@ export function mountEv(view: HTMLElement) {
         `+${fmtEur(tot(withEv, k) - tot(without, k))}`,
       ]),
     )}
-    ${simulated(last) ? html`<p class="hint">Puissance souscrite simulée : ${state.simKva} kVA (choisie dans <a href="#outils-offres">Quelle offre coûte le moins ?</a>), pas celle de votre contrat.</p>` : ''}
+    ${simulated(splits.map((s) => s.day)) ? html`<p class="hint">Puissance souscrite simulée : ${state.simKva} kVA (choisie dans <a href="#outils-offres">Quelle offre coûte le moins ?</a>), pas celle de votre contrat.</p>` : ''}
     <p class="hint muted">Abonnement compris, ${days} jours chiffrés entre le ${longDate(splits[0]?.day ?? from)} et le ${longDate(last)}, ${
       d.linky.size ? 'tout le logement (Linky)' : 'radiateurs et chauffe-eau seulement (sans Linky, « sans voiture » ne couvre pas tout le logement ; la différence reste juste)'
     }.</p>`;
@@ -194,7 +194,7 @@ function drawPeaks(zone: HTMLElement, plan: NonNullable<ReturnType<typeof evPlan
   const from = addDays(minusYears(end), 1);
   const r = chargePeaks(curve, ds.meta.home.timezone, from, end, plan, kvaAt);
   const kva = kvaAt(end);
-  const limit = simulated(end) ? `puissance simulée (${kva} kVA)` : `puissance souscrite (${kva} kVA aujourd'hui)`;
+  const limit = simulated(bucketKeys(from, end, 'day')) ? `puissance simulée (${kva} kVA)` : `puissance souscrite (${kva} kVA aujourd'hui)`;
   const need = KVA_STEPS.find((k) => k * 1000 >= r.maxW) ?? 36;
   const when = r.maxKey ? ` le ${longDate(r.maxKey.slice(0, 10))} à ${r.maxKey.slice(11, 16)}` : '';
   zone.innerHTML = html`<h3>Le compteur tiendrait-il ?</h3>${

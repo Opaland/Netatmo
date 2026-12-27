@@ -10,6 +10,10 @@ export function watchPress() {
 
 /** Runs `act` now, or once the press under way has ended and its click has been handled. */
 export function afterPress(act: (byPress: boolean) => void) {
-  if (pressed) window.addEventListener('pointerup', () => setTimeout(() => act(true)), { once: true });
-  else setTimeout(() => act(false));
+  if (!pressed) return void setTimeout(() => act(false));
+  // a press that turns into a drag or a scroll ends by a `pointercancel`, without a click
+  const done = new AbortController();
+  for (const end of ['pointerup', 'pointercancel']) {
+    window.addEventListener(end, () => (done.abort(), setTimeout(() => act(true))), { signal: done.signal });
+  }
 }
