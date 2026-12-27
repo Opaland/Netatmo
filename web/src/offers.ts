@@ -39,6 +39,17 @@ export async function loadOffers(): Promise<Map<string, TrveRow[]>> {
   return out;
 }
 
+/**
+ * #946: a power simulated in Offres that differs from the one of the contract on at least one of
+ * these days: it changes a figure computed over them, so it is said. A contract that changed power
+ * during the year is the case a comparison with the last day alone would miss.
+ */
+export function simulatedOver(sim: number | null, days: Iterable<string>, contractKva: (day: string) => number): boolean {
+  if (!sim) return false;
+  for (const d of days) if (contractKva(d) !== sim) return true;
+  return false;
+}
+
 export function periodAt(contracts: ContractPeriod[], day: string): ContractPeriod | null {
   let found: ContractPeriod | null = null;
   for (const c of [...contracts].sort((a, b) => (a.from < b.from ? -1 : 1))) if (c.from <= day) found = c;

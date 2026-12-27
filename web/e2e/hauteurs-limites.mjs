@@ -21,7 +21,7 @@ export const HEIGHT_LIMITS = [
   { issue: '#387', route: 'etat', name: 'État des données', display: 'iphone', screens: 4, of: 'viewport' },
   { issue: '#386', route: 'historique', name: 'l’Historique', display: 'iphone', screens: 4, of: 'screen' },
   { issue: '#426', route: 'historique', name: 'l’Historique', display: '360', screens: 4, of: 'viewport' },
-  { issue: '#498', route: 'confort', name: 'Air et confort', display: '360', screens: 11, of: 'viewport' },
+  { issue: '#498', route: 'confort', name: 'Air et confort', display: '360', screens: 4, of: 'viewport' },
 ];
 
 /** The limit of `route` on `display`, or null when it has none. */

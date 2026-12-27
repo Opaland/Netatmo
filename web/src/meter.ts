@@ -167,6 +167,37 @@ export function powerVerdict(peak: number, kva: number): { used: number; level: 
   return { used, level: 'ok', text: 'Votre puissance est adaptée.' };
 }
 
+/** D164 (#806): a day is « near » the subscribed power from this share of it on. */
+export const NEAR_POWER = 0.9;
+export interface PowerDays {
+  /** Days with a reading and a known subscribed power. */
+  n: number;
+  /** Of those, at NEAR_POWER of the power subscribed THAT day, or more (`over` included). */
+  near: number;
+  /** Of those, above it. */
+  over: number;
+}
+/** The days of [from, to] whose highest power came near the power subscribed that day (Usages, annual report). */
+export function powerDays(pmax: Map<string, number>, from: string, to: string, kvaAt: (day: string) => number | null): PowerDays {
+  const out = { n: 0, near: 0, over: 0 };
+  for (const [day, v] of pmax) {
+    if (day < from || day > to || !Number.isFinite(v)) continue;
+    const subscribed = kvaAt(day);
+    if (!subscribed) continue;
+    out.n++;
+    if (v >= NEAR_POWER * subscribed) out.near++;
+    if (v > subscribed) out.over++;
+  }
+  return out;
+}
+/** « 12 jours sur 365 à 90 % ou plus de la puissance souscrite, dont 1 au-dessus. »; null without a day to judge. */
+export function powerDaysText({ n, near, over }: PowerDays): string | null {
+  if (!n) return null;
+  const share = `${Math.round(NEAR_POWER * 100)}\u00a0% ou plus de la puissance souscrite`;
+  if (!near) return `Aucun jour sur ${n} à ${share}.`;
+  return `${near} jour${near > 1 ? 's' : ''} sur ${n} à ${share}${over ? `, dont ${over} au-dessus` : ''}.`;
+}
+
 /** « 10,2 kVA » */
 export const kva = (v: number) => `${fmt1(v)} kVA`;
 

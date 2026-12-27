@@ -132,8 +132,9 @@ def test_the_ci_installs_the_test_lock_with_its_hashes_and_dev_names_the_same_mo
     runs = re.findall(r"^\s*- run: (.+)$", ci, re.M)  # active steps only: a commented one is not installed
     locked = runs.index("pip install --require-hashes -r requirements-test.txt")
     # #841: the extra « dev » is not installed there: it has no hash and no upper bound
-    assert locked < runs.index("pip install --no-deps -e .") < runs.index("pytest -q")
-    assert not [r for r in runs if r.startswith("pip install") and "--require-hashes" not in r and "--no-deps" not in r]
+    assert locked < runs.index("pytest -q")
+    # `pip install --no-deps -e .` too: its isolated build takes the setuptools of the day
+    assert not [r for r in runs if "pip install" in r and "--require-hashes" not in r]
     asked = (ROOT / "requirements-test.in").read_text(encoding="utf-8").splitlines()
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     dev = project["optional-dependencies"]["dev"]
@@ -149,3 +150,11 @@ def test_no_job_with_a_write_token_installs_a_package_without_its_hash():
     text = (ROOT / ".github" / "workflows" / "sources.yml").read_text(encoding="utf-8")
     installs = re.findall(r"^\s*- run: (pip install .+)$", text, re.M)
     assert installs and all("--require-hashes" in i for i in installs), installs
+
+
+def test_a_job_that_runs_pytest_finds_the_collector_without_installing_it():
+    """tests/conftest.py imports it: without PYTHONPATH, sources.yml failed at once and said a source had changed."""
+    for name, job in (("sources.yml", "sources"), ("ci.yml", "collector")):
+        text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        head = text[text.index(f"\n  {job}:\n") :].split("    steps:\n")[0]
+        assert re.search(r"^    env:\n      PYTHONPATH: \$\{\{ github\.workspace \}\}", head, re.M), name

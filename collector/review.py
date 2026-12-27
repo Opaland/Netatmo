@@ -114,8 +114,8 @@ def left_out_rooms(store: Store, month: str) -> set[str]:
 HEADINGS = ("En bref", "Pièce par pièce", "Les pistes pour la saison prochaine")
 
 SYSTEM = (
-    """Tu rédiges pour un foyer français, en français simple, le bilan d'une saison de chauffe ou \
-d'une année de consommation d'électricité. Les données (en JSON) sont calculées par l'application ; tu \
+    """Tu rédiges pour un foyer français, en français simple, le bilan d'un hiver (d'octobre à avril) \
+ou d'une année de consommation d'électricité. Les données (en JSON) sont calculées par l'application ; tu \
 ne fais que les commenter.
 
 Règles impératives :
@@ -145,7 +145,7 @@ SEASON_REVIEW = claude.declare(
         module=__name__,
         document="bilan",
         system=SYSTEM,
-        intro="Données de la saison de chauffe (JSON) :\n",
+        intro="Données de l'hiver, d'octobre à avril (JSON) :\n",
         rewrite=_REWRITE,
         max_tokens=4000,
         effort="medium",
@@ -186,7 +186,7 @@ def bounds(key: str) -> tuple[str, str]:
 
 def label(key: str) -> str:
     if key.startswith("saison-"):
-        return f"saison de chauffe {key[7:11]}-{key[12:16]}"
+        return f"hiver {key[7:11]}-{key[12:16]} (d'octobre à avril)"
     return f"année {key[-4:]}"
 
 

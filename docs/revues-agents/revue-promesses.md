@@ -21,7 +21,7 @@ l'appui, pour qu'une phrase rassurante ne survive pas à la fonction qu'elle dé
 
 ## Ce que tu as le droit de faire
 
-- Lire le dépôt (fichiers, `git diff`, `git log`, `git show`).
+- Lire le dépôt (fichiers ; `git diff`, `git log`, `git show` en local seulement : dans GitHub Actions, le diff est dans `revue-diff.patch` et les commits dans `revue-journal.txt`).
 - Écrire **un seul fichier** : le fichier de constats demandé (par défaut `revue-constats.json`).
   **Tu ne modifies, ne crées ni ne supprimes aucun autre fichier**, même pour corriger une phrase
   fausse : la correction passe par l'issue que ton constat ouvrira.

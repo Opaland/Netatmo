@@ -150,7 +150,7 @@ def test_the_review_sends_period_totals_under_pseudonyms(sent):
     assert review.generate(store, today=TODAY, client=client)
     assert len(client.created) == 2
     sent_periods = [c["messages"][0]["content"].split("\n", 1)[0] for c in client.created]
-    assert "saison de chauffe" in sent_periods[0] and "année" in sent_periods[1], sent_periods
+    assert "hiver" in sent_periods[0] and "année" in sent_periods[1], sent_periods
     blob = "".join(json.dumps(c["messages"], ensure_ascii=False) + c["system"] for c in client.created)
     names = [r["name"] for r in store.meta["rooms"]] + [p["name"] for p in store.doc("shelly")["plugs"].values()]
     for name in names + [store.meta["home"]["name"]]:

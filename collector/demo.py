@@ -684,6 +684,26 @@ def _plan(rid: str, d: date):
     return (lambda i: 14 <= i < 44), 0.35
 
 
+# #804: how fast each room cools once its radiator stops: its time constant, in hours (the room
+# loses 10 / TAU °C per hour when it is 10 °C warmer than outdoors). Fictitious, and different on
+# purpose: the parents' bedroom (north wall) loses nearly three times as fast as the living room.
+COOLING_TAU = {"r-salon": 60.0, "r-cuisine": 40.0, "r-ch1": 22.0, "r-ch2": 36.0, "r-sdb": 28.0, "r-bureau": 45.0}
+COOLING_FROM = 0.5  # °C above the setpoint: the radiator stops and the room cools on its own
+RELAUNCH_SLOTS = 4  # half hours of the warm-up that follows, heavier by what the night saved
+
+
+def night_outdoor(outdoor: dict, d: date, slot: int) -> float | None:
+    """#804: the outdoor temperature of a half hour, from the daily figures the app has: the mean of
+    the evening's day and the minimum of the next morning's, halved (web/src/cooling.ts reads the
+    same two figures: the demo's rooms cool towards the temperature the app computes with)."""
+    evening = d if slot >= 24 else d - timedelta(days=1)
+    a = outdoor.get(evening.isoformat())
+    b = outdoor.get((evening + timedelta(days=1)).isoformat())
+    if not a or not b:
+        return None
+    return (a[2] + b[0]) / 2
+
+
 # #469: the kitchen's wood stove burns some evenings; the two bedrooms next to it warm up while their
 # radiators stop (warmer than the setpoint), as the owner reports it: +1 to +2 °C between about 19 h
 # and 23 h. Fictitious: lit more often the colder the day (°C, daily mean outdoors), never above 15.
@@ -736,9 +756,15 @@ def _room30(store: Store, today: date, office: dict[date, list[int]]) -> None:
     """S-1.26: six weeks of per-room half hours, consistent with the hourly energy of the demo:
     each hour split in two, HP / HC by the clock, a setpoint lowered by 2 °C at night, the measured
     temperature following it with some lag, and sharp drops when a window is opened (the office
-    mornings of the room-state snapshots, the parents' bedroom aired at 7 h some days)."""
+    mornings of the room-state snapshots, the parents' bedroom aired at 7 h some days). #804: when
+    the setpoint goes down the radiator stops (0 Wh) and the room cools on its own towards the
+    outdoor temperature, at its time constant (COOLING_TAU), until it meets the new setpoint; what
+    the night did not burn weighs on the warm-up that follows."""
     rnd = random.Random(2630)  # separate stream: the rest of the demo stays identical
     fires = stove_evenings(store, today)
+    outdoor = store.doc("weather").get("outdoor", {})
+    state: dict[str, float] = {}  # #804: the temperature carries over midnight (a night is one fall)
+    cooling: set[str] = set()
     for back in range(ROOM30_DAYS, 0, -1):
         d = today - timedelta(days=back)
         day = d.isoformat()
@@ -754,13 +780,16 @@ def _room30(store: Store, today: date, office: dict[date, list[int]]) -> None:
                 (hc if i in HC_SLOTS else hp)[i] = wh
             t: list[float | None] = [None] * 48
             sp: list[float | None] = [None] * 48
+            drawn = (list(hp), list(hc))
+            burning: set[int] = set()  # half hours a fire keeps the radiator off
+            owed, relaunch = 0.0, 0  # #804: Wh the cooling room did not burn, half hours left to burn them
             if setpoint is not None:
                 open_slots = set()
                 if rid == "r-bureau":
                     open_slots = {h * 2 + k for h in office.get(d, []) for k in (0, 1)}
                 elif rid == "r-ch1" and aired:
                     open_slots = {14, 15}
-                cur = setpoint - 1.5
+                cur = state.get(rid, setpoint - 1.5)
                 comfort, inertia = _plan(rid, d)
                 fire = fires.get(d) if rid in STOVE_NEIGHBOURS else None
                 for i in range(48):
@@ -773,12 +802,38 @@ def _room30(store: Store, today: date, office: dict[date, list[int]]) -> None:
                     if fire and fire[0] <= i < fire[0] + fire[1]:
                         cur += fire[2][rid] / fire[1] + noise / 4  # the stove's heat through the wall
                         hp[i] = hc[i] = 0.0  # warmer than asked: the radiator stops
+                        burning.add(i)
                     elif fire and i >= fire[0] and cur > sp[i]:
                         cur += (sp[i] - cur) * 0.08 + noise / 4  # cooling slowly, the radiator still off
                         hp[i] = hc[i] = 0.0
+                        burning.add(i)
                     else:
+                        out = night_outdoor(outdoor, d, i)
+                        if cur - sp[i] > COOLING_FROM and out is not None:
+                            cooling.add(rid)  # #804: the setpoint went down, the radiator stops
+                        elif cur <= sp[i]:
+                            cooling.discard(rid)
+                        if rid in cooling and out is not None:
+                            # the room alone: it loses (indoors - outdoors) / TAU per hour; the noise
+                            # is the probe's, it does not add up from one half hour to the next
+                            cur -= (cur - out) / COOLING_TAU[rid] / 2
+                            owed += hp[i] + hc[i]
+                            relaunch = RELAUNCH_SLOTS
+                            hp[i] = hc[i] = 0.0
+                            t[i] = cur + noise / 2
+                            continue
+                        if relaunch:
+                            # what the night did not burn is burnt to warm the room up again
+                            (hc if i in HC_SLOTS else hp)[i] += owed / relaunch
+                            owed -= owed / relaunch
+                            relaunch -= 1
                         cur += (sp[i] - cur) * inertia + noise
                     t[i] = cur
+                state[rid] = cur
+            if not sum(hp) + sum(hc):
+                # #804: a room that cooled the whole day (the first day of an absence) keeps the
+                # half hours drawn: the day's energy has to be somewhere (the audit adds them up)
+                hp, hc = ([0.0 if i in burning else wh for i, wh in enumerate(col)] for col in drawn)
             _keep_day(hp, hc, sum(hours.get(f"{day}T{h:02d}", 0.0) for h in range(24)))
             if not is_offline(rid, d):  # random draws above stay the same
                 room30.merge_day(store, rid, day, room30.to_days_from_columns(hp, hc, t, sp))
@@ -1388,7 +1443,7 @@ def review_notes(store: Store, today: date) -> list[str]:
         if not facts:
             continue
         cmp = facts.get("comparaison", {})
-        article = "l'" if facts["bilan"].startswith("année") else "la "
+        article = "l'"  # « l'hiver 2025-2026 … », « l'année 2025 »
         lines = [
             f"### {HEADINGS[0]}",
             f"Pour {article}{facts['bilan']}, le logement a consommé {fr(facts['total_kwh'])} kWh",

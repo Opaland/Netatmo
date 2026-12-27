@@ -659,8 +659,9 @@ def review_rules(text: str) -> list[str]:
     if not turns or not 1 <= int(turns.group(1)) <= MAX_TURNS:
         bad.append(f"--max-turns absent ou au-delà de {MAX_TURNS}")
     tools = re.search(r'--allowedTools "([^"]*)"', action)
-    if not tools or any(t.strip() == "Bash" or t.strip().startswith("Bash(*") for t in tools.group(1).split(",")):
-        bad.append("l'agent a un terminal sans limite")
+    # no shell at all: a `git log --output=<file> --format=…` writes any file, a hook included
+    if not tools or any(t.strip().startswith("Bash") for t in tools.group(1).split(",")):
+        bad.append("l'agent a un terminal")
     # #841: one file to write, named: an Edit rule bounds every tool that writes
     writers = (
         [t.strip() for t in tools.group(1).split(",") if re.match(r"(Write|Edit|MultiEdit|NotebookEdit)\b", t.strip())]
@@ -708,6 +709,7 @@ def _broken(old: str, new: str) -> str:
         ("            --max-turns 80\n", ""),
         ('--allowedTools "Read,', '--allowedTools "Bash,Read,'),
         # any file of the checkout to write
+        ("Edit(revue-constats.json)", "Edit(revue-constats.json),Bash(git log:*)"),
         ("Edit(revue-constats.json)", "Write"),
         ("Edit(revue-constats.json)", "Edit(revue-constats.json),Write"),
     ],

@@ -13,6 +13,8 @@ import {
   peakOf,
   periodShort,
   powerBuckets,
+  powerDays,
+  powerDaysText,
   powerVerdict,
   roundShares,
   standbyYear,
@@ -86,6 +88,21 @@ describe('maximum power', () => {
     expect(ok.text).toBe('Votre puissance est adaptée.');
     expect(powerVerdict(11.8, 12).level).toBe('tight');
     expect(powerVerdict(5, 12).level).toBe('wide');
+  });
+  it('days near the subscribed power, each against the contract of its own day (D164, #806)', () => {
+    // 9 kVA until the end of January, 12 kVA after: 9.1 is over the first, 10.2 is under 90 % of the second
+    const days = powerDays(pmax, '2026-01-01', LAST, (d) => (d < '2026-02-01' ? 9 : 12));
+    expect(days).toEqual({ n: 3, near: 1, over: 1 });
+    expect(powerDays(pmax, '2026-01-01', LAST, () => 9)).toEqual({ n: 3, near: 2, over: 2 });
+    expect(powerDays(new Map([['2026-01-10', 8.1]]), '2026-01-01', LAST, () => 9)).toEqual({ n: 1, near: 1, over: 0 }); // 90 % exactly
+    expect(powerDays(pmax, '2026-02-01', '2026-02-28', () => 9).n).toBe(1); // the period only
+    expect(powerDays(pmax, '2026-01-01', LAST, () => null).n).toBe(0); // no contract: no day judged
+  });
+  it('says it in a sentence, and nothing when no day can be judged', () => {
+    expect(powerDaysText({ n: 365, near: 12, over: 3 })).toBe('12 jours sur 365 à 90\u00a0% ou plus de la puissance souscrite, dont 3 au-dessus.');
+    expect(powerDaysText({ n: 30, near: 1, over: 0 })).toBe('1 jour sur 30 à 90\u00a0% ou plus de la puissance souscrite.');
+    expect(powerDaysText({ n: 365, near: 0, over: 0 })).toBe('Aucun jour sur 365 à 90\u00a0% ou plus de la puissance souscrite.');
+    expect(powerDaysText({ n: 0, near: 0, over: 0 })).toBeNull();
   });
 });
 

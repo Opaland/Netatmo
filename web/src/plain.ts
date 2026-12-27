@@ -58,6 +58,13 @@ export function verdictTitle(level: PlainVerdict['level']): string {
   }[level];
 }
 
+/**
+ * Whether the verdict ends on its sentence in euros. #879: « comme d'habitude » (inside the
+ * threshold of verdict()) is not followed by an amount of difference; the Accueil's headline
+ * (home.ts, verdictHeadline) writes none either.
+ */
+export const saysEuros = (v: PlainVerdict): v is PlainVerdict & { eur: number } => v.level !== 'normal' && v.eur !== null && Math.round(Math.abs(v.eur)) >= 1;
+
 /** Sentences under the verdict title. `kwh` renders the unit (a glossary term or plain text). */
 export function verdictSentences(v: PlainVerdict, from: string, kwh = 'kWh'): string[] {
   const out = [
@@ -66,7 +73,7 @@ export function verdictSentences(v: PlainVerdict, from: string, kwh = 'kWh'): st
     `D'habitude, à cette date : ${plainNum(v.expected)}\u00a0kWh.`,
   ];
   if (v.climate) out.push('Ce calcul tient compte du froid de ce mois.');
-  if (v.eur !== null && Math.round(Math.abs(v.eur)) >= 1) {
+  if (saysEuros(v)) {
     out.push(`Cela fait environ ${plainEur(Math.abs(v.eur))} ${v.eur > 0 ? 'de plus' : 'de moins'}${v.wood ? ', bois compris' : ''}.`);
   }
   return out;

@@ -38,14 +38,19 @@ Onglets (bas sur mobile, haut ≥ 760 px)
 │           · « Pourquoi il a fait froid » · fenêtres, boost, délestage · CO₂ / humidité (module lié)
 │           · sonde radiateur ↔ station · surface et kWh/m² · [Comment c'est calculé]
 │     └── Chauffe-eau (sous-page) : heures creuses, mode du contacteur, conso
-│     └── Air et confort du logement (sous-page) : CO₂ des nuits, humidité, capteurs HA
+│     └── Air et confort du logement (sous-page ; #498, D29 : une synthèse, le reste en sous-pages)
+│           En bref : un verdict par sujet (humidité, CO₂ de la nuit, froid), le plus pressant d'abord
+│           Pour aller plus loin → CO₂ de la nuit · Humidité de la cave · Heures sous le seuil
+│           · Fenêtres ouvertes et radiateurs · Niveau inférieur · Radiateur et station
+│           · Capteurs Home Assistant · Pression et bruit
 ├── 3. Historique                     (#386, v1.7 : deux questions sur l'onglet, le reste en sous-pages)
 │     Hiver contre hiver : [Hiver / hiver précédent] [Cette année / l'an dernier] [Toutes les années]
 │     interrupteur « À climat égal » · Consommation en détail (période, usage, pas, par pièce)
 │     · « Pour aller plus loin » : chaque carte dit sa période et « Compté : … »
 │     └── Année par année (#historique-annees) : totaux, coût, froid en degrés-jours
 │     └── Qu'est-ce qui a changé ? (#historique-changements) : cascade pièce par pièce
-│     └── Le logement face au froid (#historique-froid) : chauffage selon le froid, écart dedans − dehors, vent
+│     └── Le logement face au froid (#historique-froid) : chauffage selon le froid, écart dedans − dehors, vent,
+│         vitesse de refroidissement de chaque pièce (#804)
 │     └── Jours inhabituels (#historique-jours) · Calendrier et absences (#historique-calendrier, le journal
 │         des absences compris depuis #754)
 │     └── Volets fermés le soir (#historique-volets, journal sorti d'Outils par #754, D117)
@@ -59,6 +64,7 @@ Onglets (bas sur mobile, haut ≥ 760 px)
       Historique, les travaux dans ⚙ Mon logement, les heures creuses dans Usages)
       Simulateurs : Quelle offre ? · Voiture électrique · Pompe à chaleur · Consigne − 1 °C
                     · Télétravail
+      Par où commencer : Où sont les économies ? · Mes gestes (#808 : ce que le foyer a changé, et l'effet mesuré)
       Vérifier : Une facture (liste des factures) · Mes plannings (#211) · État des données (aussi via l'en-tête)
       Rapports et exports : Expliquer un mois · Analyse IA du mois (texte, archive des mois, ce qui a été envoyé)
                     · Rapport annuel · Questions types · Exporter · Sauvegarde

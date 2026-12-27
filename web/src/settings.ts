@@ -185,8 +185,15 @@ export function secretTooBig(value: string): string | null {
   return n > SECRET_MAX_BYTES ? `${Math.ceil(n / 1024)} ko une fois chiffré, pour ${SECRET_MAX_BYTES / 1024} ko au plus dans un secret GitHub` : null;
 }
 
+/**
+ * #800: the push subscription of a device (its address at its browser's push service, its keys,
+ * the alerts chosen), one secret per device. Same number of slots as web/src/push.ts SLOTS and
+ * the collector (collector/push.py), held in agreement by push.test.ts.
+ */
+export const PUSH_SECRET = /^PUSH_SUBSCRIPTION_[1-6]$/;
+
 export async function putSecret(repo: string, name: string, value: string): Promise<void> {
-  if (FORBIDDEN.has(name) || !(APP_SECRETS.has(name) || GROUPS.some((g) => g.fields.some((f) => f.name === name)))) {
+  if (FORBIDDEN.has(name) || !(APP_SECRETS.has(name) || PUSH_SECRET.test(name) || GROUPS.some((g) => g.fields.some((f) => f.name === name)))) {
     throw new GitHubError(`${name} ne peut pas être modifié depuis l'application`, 400);
   }
   const big = secretTooBig(value);
@@ -202,6 +209,27 @@ export async function putSecret(repo: string, name: string, value: string): Prom
       encrypted_value: sodium.to_base64(sealed, sodium.base64_variants.ORIGINAL),
       key_id: publicKey!.key_id,
     }),
+  });
+}
+
+/** #800: remove a device's push subscription (the only secrets the app deletes); false when already gone. */
+export async function deletePushSecret(repo: string, name: string): Promise<boolean> {
+  if (!PUSH_SECRET.test(name)) throw new GitHubError(`${name} ne peut pas être supprimé depuis l'application`, 400);
+  try {
+    await gh(`/repos/${repo}/actions/secrets/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    return true;
+  } catch (err) {
+    if (err instanceof GitHubError && err.status === 404) return false;
+    throw err;
+  }
+}
+
+/** #800: ask the workflow « Notification d'essai » to send one to the device of that slot. */
+export async function runPushTrial(repo: string, slot: number): Promise<void> {
+  if (!PUSH_SECRET.test(`PUSH_SUBSCRIPTION_${slot}`)) throw new GitHubError('Cet appareil ne peut pas être essayé depuis l’application', 400);
+  await gh(`/repos/${repo}/actions/workflows/notification-essai.yml/dispatches`, {
+    method: 'POST',
+    body: JSON.stringify({ ref: 'main', inputs: { emplacement: String(slot) } }),
   });
 }
 

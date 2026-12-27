@@ -16,6 +16,8 @@ jobs:
   sources:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      PYTHONPATH: ${{ github.workspace }} # the tests import the collector, which is not installed
     permissions:
       contents: read
       issues: write

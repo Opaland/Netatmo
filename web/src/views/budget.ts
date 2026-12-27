@@ -9,9 +9,11 @@ import {
   CO2_DEFAULT,
   CO2_SOURCE,
   LS_BUDGET,
+  LS_BUDGET_ALERT,
+  LS_BUDGET_SCOPE,
   LS_CO2,
   LS_GRID_SEEN,
-  budgetPref,
+  LS_PLAN,
   budgetStatus,
   co2Factor,
   co2Of,
@@ -24,7 +26,10 @@ import {
 } from '../money';
 import { contracts, costAvailable, costOf, esc, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
 import { html } from '../trusted';
-import { TODO_RANK, type TodoItem } from '../todo';
+import { TODO_RANK, type TodoItem, budgetItem } from '../todo';
+import { BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, budgetAlert, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText } from '../bill';
+import { MONTHS_LONG } from '../glossary';
+import { BILL_HREF, billBudget, billNow, billPlan, yearBill } from './bill-state';
 import { addTodo } from './todo';
 import { onCard } from '../events';
 import { alert, gauge } from '../components';
@@ -41,18 +46,45 @@ function put(id: string, markup: string) {
   else el.remove();
 }
 
+/**
+ * The budget of the year against its projection, over what the budget counts (#801): the heating
+ * and the hot water without the subscription (the first budget, S-2.12), or the whole bill of the
+ * home, subscription included (bill.ts). Null without a budget, or when its scope cannot be told.
+ */
 function yearBudget() {
   const all = ds!.records;
   const last = lastDay();
   const year = Number(last.slice(0, 4));
   const from = `${year}-01-01`;
-  const budget = budgetPref();
-  if (!budget || !costAvailable()) return null;
+  const set = billBudget();
+  if (!set || !costAvailable()) return null;
+  const { budget, scope } = set;
+  if (scope === 'home') {
+    const p = yearBill();
+    if (typeof p === 'string') return null;
+    const gap = p.total - budget;
+    return { year, scope, spent: p.soFar.total, projected: p.total, budget, gap, over: gap > 0, toDate: 0, method: 'bill' as const };
+  }
   const spent = costOf(all, from, last);
   if (spent === null) return null;
   const p = projectYear(all, last);
   const days = daysInYear(last);
-  return { year, ...budgetStatus(budget, spent, total(all, from, last), p ? p.projected : null, dayOfYear(last) + 1, days) }; // #244: the last day is paid, so it counts
+  return { year, scope, ...budgetStatus(budget, spent, total(all, from, last), p ? p.projected : null, dayOfYear(last) + 1, days) }; // #244: the last day is paid, so it counts
+}
+type YearBudget = NonNullable<ReturnType<typeof yearBudget>>;
+
+/** « Chauffage et eau chaude, hors abonnement ». */
+const scopeWords = (scope: BudgetScope, capital = false) => (capital ? `${BUDGET_SCOPE_WORDS[scope][0].toUpperCase()}${BUDGET_SCOPE_WORDS[scope].slice(1)}` : BUDGET_SCOPE_WORDS[scope]);
+
+/**
+ * #801: is the year heading above the budget? With the margin and the memory of budgetAlert
+ * (bill.ts), kept on this device, so that the row of « À faire » does not come and go.
+ */
+function alertNow(b: YearBudget | null): boolean {
+  const was = readPref(LS_BUDGET_ALERT) === '1';
+  const on = !!b && budgetAlert(was, b.projected, b.budget);
+  if (on !== was) writePref(LS_BUDGET_ALERT, on ? '1' : null);
+  return on;
 }
 
 /** #311: called by Accueil (views/home.ts) once this module is loaded. */
@@ -60,7 +92,10 @@ export function fillHome() {
   const tariff = gridCard('accueil');
   if (tariff) addTodo(tariff);
   const b = yearBudget();
-  // « Fin d'année estimée »: its gap to the budget, or where to set one
+  // #801: the budget exceeded in projection is one row of « À faire » (D140), which opens the bill;
+  // the card « Budget » left the Accueil for that page (the Accueil holds in three screens, #311)
+  if (alertNow(b)) addTodo(budgetItem(b!, BILL_HREF));
+  // « Fin d'année estimée » (a home without the meter: no whole bill): its gap to the budget, or where to set one
   const line = document.getElementById('budget-line');
   if (line) {
     line.innerHTML = html(
@@ -71,16 +106,18 @@ export function fillHome() {
           : '',
     );
   }
-  put('budget-zone', b ? budgetCard(b) : '');
+  put('budget-zone', '');
 }
 
-/** #311: the annual budget on Accueil: spent, hatched projection, margin (maquette « Budget 2026 »). */
-function budgetCard(b: NonNullable<ReturnType<typeof yearBudget>>): string {
+/** The annual budget on the page of the bill: spent, hatched projection, margin (maquette « Budget 2026 »). */
+export function budgetCard(): string {
+  const b = yearBudget();
+  if (!b) return '';
   const max = Math.max(b.budget, b.projected) * 1.02;
   return `<section class="card" id="budget-card" aria-labelledby="budget-title">
-    <div class="card-head"><h2 id="budget-title">Budget ${b.year}</h2><span class="sub muted">${fmtEur(b.budget)} hors abonnement</span></div>
+    <div class="card-head"><h2 id="budget-title">Budget ${b.year}</h2><span class="sub muted">${fmtEur(b.budget)}, ${esc(scopeWords(b.scope))}</span></div>
     ${gauge({
-      label: `Budget ${b.year} : ${fmtEur(b.spent)} dépensés, fin d'année estimée à ${fmtEur(b.projected)}, soit ${fmtEur(Math.abs(b.gap))} ${b.over ? 'au-dessus du budget' : 'de marge'}`,
+      label: `Budget ${b.year}, ${scopeWords(b.scope)} : ${fmtEur(b.spent)} dépensés, fin d'année estimée à ${fmtEur(b.projected)}, soit ${fmtEur(Math.abs(b.gap))} ${b.over ? 'au-dessus du budget' : 'de marge'}`,
       value: b.spent,
       max,
       projected: b.projected,
@@ -88,7 +125,7 @@ function budgetCard(b: NonNullable<ReturnType<typeof yearBudget>>): string {
       color: b.over ? '--state-bad' : '--series-measure',
       scale: [`${fmtEur(b.spent)} dépensés`, `fin d'année ≈ ${fmtEur(b.projected)}`],
     })}
-    <p class="delta ${b.over ? 'up' : 'down'}"><b>${fmtEur(Math.abs(b.gap))} ${b.over ? 'au-dessus du budget' : 'de marge'}</b> <span class="vs">si l'hiver est normal</span></p>
+    <p class="delta ${b.over ? 'up' : 'down'}"><b>${fmtEur(Math.abs(b.gap))} ${b.over ? 'au-dessus du budget' : 'de marge'}</b> <span class="vs">${b.scope === 'home' ? 'si le reste de l’année ressemble aux précédentes' : "si l'hiver est normal"}</span></p>
     <p class="card-foot"><a class="link" href="#parametres-objectifs">Changer le budget</a></p>
   </section>`;
 }
@@ -102,7 +139,47 @@ export function fillOffers() {
 
 /** #309: the budget and CO₂ inputs, on ⚙ Objectifs et alertes. */
 export function fillGoals() {
-  put('money-zone', moneyCard(yearBudget()));
+  put('money-zone', planCard() + moneyCard(yearBudget()));
+}
+
+// ------------------------------------------------------------------ monthly payments (#802)
+/**
+ * #802: the monthly payment and the month of the regularisation invoice, typed here; the
+ * regularisation expected, its range and the payment that would fall right are said at once (the
+ * whole computation is on the page of the bill).
+ */
+function planCard(): string {
+  const now = billNow();
+  const plan = billPlan();
+  const p = now.projection;
+  let said: string;
+  if (!plan) {
+    said = '<p class="hint">Saisissez votre mensualité et le mois de votre facture annuelle : l’appli dira la régularisation attendue, avant qu’elle n’arrive.</p>';
+  } else if (typeof p === 'string') {
+    said = `<p class="hint">${esc(gapText(p))}</p>`;
+  } else {
+    const r = regularisation(p, plan);
+    const range = rangeText(r.low, r.high);
+    const text = regularisationText(r, plan.month);
+    said = `<p id="plan-result">Régularisation attendue : <strong>${esc(text)}</strong>${range ? ` (${esc(range)})` : ''}. La mensualité qui tomberait juste : <strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong>.</p>
+    <p class="hint muted">${plan.count} mensualités de ${fmtEur(plan.monthly)} couvrent ${fmtEur(r.paid)} ; la facture du logement prévue de ${esc(periodLabel(p.period))}, abonnement compris, est d’environ ${fmtEur(p.total)}.</p>`;
+  }
+  const months = MONTHS_LONG.map((m, i) => `<option value="${i + 1}"${(plan?.month ?? 0) === i + 1 ? ' selected' : ''}>${m}</option>`).join('');
+  const counts = PLAN_COUNTS.map((c) => `<option value="${c}"${(plan?.count ?? DEFAULT_COUNT) === c ? ' selected' : ''}>${c}</option>`).join('');
+  return `<section class="card" id="plan-card">
+    <div class="card-head"><h2>Mensualités</h2><span class="tag" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span></div>
+    ${said}
+    <label class="money-field">Mensualité (€ par mois)
+      <input type="number" id="plan-monthly" inputmode="decimal" min="0" max="${MAX_MONTHLY - 1}" step="1" placeholder="ex. 120" value="${plan?.monthly ?? ''}"></label>
+    <label class="money-field">Mois de la facture de régularisation
+      <select id="plan-month">${plan ? '' : '<option value="" selected>à choisir</option>'}${months}</select></label>
+    <label class="money-field">Mensualités par an
+      <select id="plan-count">${counts}</select></label>
+    <p class="card-foot"><a class="link" href="${BILL_HREF}">Voir la facture du logement en détail</a></p>
+    <details class="table-details"><summary>Comment c'est calculé</summary>
+      <p class="hint">La période va du 1<sup>er</sup> du mois de régularisation à la veille de son retour. Régularisation = facture du logement prévue sur cette période (compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les années passées) − mensualités versées. La fourchette va de « comme les années passées » à « au rythme de cette année ». Votre fournisseur peut compter autrement (relevé estimé, dates décalées, services en plus) : c’est un ordre de grandeur, pas sa facture. Gardé sur cet appareil seulement.</p>
+    </details>
+  </section>`;
 }
 
 // ------------------------------------------------------------------ budget + CO₂ card
@@ -111,7 +188,11 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
   const last = lastDay();
   const year = last.slice(0, 4);
   const from = `${year}-01-01`;
-  const budget = budgetPref();
+  const set = billBudget();
+  const budget = set?.budget ?? null;
+  const scope = set?.scope ?? 'heat';
+  // the whole bill can carry a budget when the app can tell it (the meter, a year before)
+  const home = yearBill();
   const kwhYtd = total(all, from, last);
   const from12 = addDays(minusYears(last), 1);
   const kwh12 = total(all, from12, last);
@@ -121,35 +202,49 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
     budgetHtml = `<p class="hint muted">Renseignez votre contrat ou vos prix (${GEAR}Paramètres → Contrat et prix) pour suivre un budget en euros.</p>`;
   } else if (b) {
     const share = Math.min(100, (b.spent / b.budget) * 100);
-    budgetHtml = `<p>Dépensé depuis le 1<sup>er</sup> janvier : <strong>${fmtEur(b.spent)}</strong>${
+    budgetHtml = `<p>${esc(scopeWords(b.scope, true))}. Dépensé depuis le 1<sup>er</sup> janvier : <strong>${fmtEur(b.spent)}</strong>${
       b.method === 'profile' ? ` (le rythme habituel prévoit ${fmtEur(b.toDate)} à cette date)` : ''
     }. Projeté au 31 décembre : <strong>${fmtEur(b.projected)}</strong> pour un budget de ${fmtEur(b.budget)}, soit <strong class="${b.over ? 'ko-red' : ''}">${
       b.over ? `${fmtEur(b.gap)} au-dessus du budget` : `dans le budget (${fmtEur(-b.gap)} de marge)`
     }</strong>.</p>
-    <div class="share" aria-label="Part du budget déjà dépensée"><span style="flex:${share};background:var(--${b.over ? 'state-bad' : 'series-measure'})"></span><span style="flex:${100 - share};background:var(--usage-other)"></span></div>
+    <div class="share" role="img" aria-label="Part du budget déjà dépensée"><span style="flex:${share};background:var(--${b.over ? 'state-bad' : 'series-measure'})"></span><span style="flex:${100 - share};background:var(--usage-other)"></span></div>
     <p class="share-legend"><span>${nf0.format(share)} % du budget dépensé</span></p>`;
+  } else if (budget && scope === 'home' && typeof home === 'string') {
+    budgetHtml = `<p class="hint">Budget sur la facture du logement : ${esc(gapText(home))}</p>`;
   } else {
-    budgetHtml = '<p class="hint">Fixez un budget annuel pour le chauffage et l\'eau chaude : l\'écart projeté s\'affichera ici et dans le mode simple.</p>';
+    budgetHtml = '<p class="hint">Fixez un budget annuel : l\'écart projeté s\'affichera ici, et une ligne « À faire » de l\'Accueil préviendra si l\'année part au-dessus.</p>';
   }
+  const scopes: [BudgetScope, string][] = [
+    ['heat', 'le chauffage et l’eau chaude'],
+    ['home', 'toute la facture du logement'],
+  ];
   return `<section class="card" id="money-card">
-    <div class="card-head"><h2>Budget et empreinte ${year} <small class="muted">chauffage + eau chaude</small></h2><span class="tag" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span></div>
+    <div class="card-head"><h2>Budget et empreinte ${year}</h2><span class="tag" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span></div>
     ${budgetHtml}
     ${
       costAvailable()
         ? `<label class="money-field">Budget annuel (€, sur cet appareil)
-      <input type="number" id="budget-input" inputmode="numeric" min="0" step="10" placeholder="ex. 1500" value="${budget ?? ''}"></label>`
+      <input type="number" id="budget-input" inputmode="numeric" min="0" step="10" placeholder="ex. 1500" value="${budget ?? ''}"></label>
+    ${
+      home === 'no-meter'
+        ? ''
+        : `<label class="money-field">Le budget porte sur
+      <select id="budget-scope">${scopes.map(([v, t]) => `<option value="${v}"${v === scope ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`
+    }`
         : ''
     }
-    <h3 class="money-h">Empreinte carbone</h3>
+    <h3 class="money-h">Empreinte carbone <small class="muted">chauffage + eau chaude</small></h3>
     <p>≈ <strong>${fmtCo2(co2Of(kwhYtd, f))}</strong> depuis le 1<sup>er</sup> janvier, ${fmtCo2(co2Of(kwh12, f))} sur 12 mois.</p>
     <p class="hint muted">${fmtKwh(kwhYtd)} × ${fmtFactor(f)}${f === CO2_DEFAULT ? ` (facteur par défaut : ${esc(CO2_SOURCE)})` : ' (facteur saisi sur cet appareil)'}.</p>
     <label class="money-field">Facteur d'émission (kg CO₂e par kWh)
       <input type="number" id="co2-input" inputmode="decimal" min="0" max="2" step="0.001" value="${f}"></label>
     ${f !== CO2_DEFAULT ? '<button type="button" class="link" id="co2-reset">Revenir au facteur par défaut</button>' : ''}
     <details class="table-details"><summary>Comment c'est calculé</summary>
-      <p class="hint"><strong>Budget</strong> : coût de l'énergie (hors abonnement) du chauffage et du chauffe-eau, au prix de chaque jour selon votre contrat. La projection ajoute aux euros déjà dépensés les kWh encore attendus d'ici au 31 décembre (projection de fin d'année : rythme de l'année × profil des années passées), au prix moyen payé depuis janvier${
+      <p class="hint"><strong>Budget sur le chauffage et l'eau chaude</strong> : coût de l'énergie (hors abonnement) du chauffage et du chauffe-eau, au prix de chaque jour selon votre contrat. La projection ajoute aux euros déjà dépensés les kWh encore attendus d'ici au 31 décembre (projection de fin d'année : rythme de l'année × profil des années passées), au prix moyen payé depuis janvier${
         b?.method === 'prorata' ? ' ; faute d\'année précédente, elle est faite ici au prorata des jours écoulés, ce qui sous-estime l\'hiver' : ''
-      }. Le budget est gardé sur cet appareil seulement.</p>
+      }.</p>
+      <p class="hint"><strong>Budget sur toute la facture</strong> : le compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les mêmes jours des années passées, au rythme de cette année (page « Facture du logement et mensualités » des Outils).</p>
+      <p class="hint"><strong>Alerte</strong> : la ligne « À faire » de l'Accueil apparaît quand la projection dépasse le budget de plus de ${Math.round(BUDGET_ALERT_MARGIN * 100)} %, et disparaît quand elle repasse sous le budget, pour ne pas clignoter d'un jour à l'autre. Le budget est gardé sur cet appareil seulement.</p>
       <p class="hint"><strong>CO₂</strong> : kWh × facteur d'émission. Le facteur par défaut (${fmtFactor(CO2_DEFAULT)}) est celui du mix électrique moyen français ; l'ADEME publie aussi un facteur « usage chauffage », plus élevé (de l'ordre de 0,08), car on chauffe l'hiver, quand l'électricité est plus carbonée. Choisissez celui que vous voulez citer : il sert partout, rapport annuel compris.</p>
     </details>
   </section>`;
@@ -198,13 +293,51 @@ function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
   return `<div id="grid-card">${alert('info', `Nouveau tarif réglementé ${when}`, '', action)}</div>`;
 }
 
+const demo = () => ds!.source === 'demo';
+/** The scope the select shows (absent on a home without the meter: the first budget). */
+const scopeShown = () => ((document.getElementById('budget-scope') as HTMLSelectElement | null)?.value === 'home' ? 'home' : null);
+
+/**
+ * #802: the plan as typed. A payment and a month make a plan; a payment emptied removes it (« {} »:
+ * emptied on purpose, so that the demo does not put its own back); a month still to choose keeps
+ * what was saved.
+ */
+function savePlan(): boolean {
+  const field = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '';
+  const monthly = Number(field('plan-monthly').replace(',', '.'));
+  if (!(monthly > 0)) {
+    writePref(LS_PLAN, demo() ? '{}' : null);
+    return true;
+  }
+  const month = Number(field('plan-month'));
+  if (!month) return false;
+  writePref(LS_PLAN, JSON.stringify({ monthly: Math.round(monthly * 100) / 100, month, count: Number(field('plan-count')) || DEFAULT_COUNT }));
+  return true;
+}
+
 // ------------------------------------------------------------------ events (#257: registered, dispatched by main.ts)
 onCard({
   change(t) {
     if (t.id === 'budget-input') {
       const v = Number(t.value);
-      writePref(LS_BUDGET, v > 0 ? String(Math.round(v)) : null);
+      // « 0 »: emptied on purpose (in the demo, an absent budget is the demo's)
+      writePref(LS_BUDGET, v > 0 ? String(Math.round(v)) : demo() ? '0' : null);
+      // the scope shown is the scope kept (the demo's default budget is on the whole bill)
+      writePref(LS_BUDGET_SCOPE, scopeShown());
+      writePref(LS_BUDGET_ALERT, null); // another budget: the alert starts afresh
       rerender();
+      return true;
+    }
+    if (t.id === 'budget-scope') {
+      if (demo() && readPref(LS_BUDGET) === null && billBudget()) writePref(LS_BUDGET, String(billBudget()!.budget));
+      writePref(LS_BUDGET_SCOPE, t.value === 'home' ? 'home' : null);
+      writePref(LS_BUDGET_ALERT, null);
+      rerender();
+      return true;
+    }
+    if (t.id === 'plan-monthly' || t.id === 'plan-month' || t.id === 'plan-count') {
+      // a payment typed before its month is kept in the field: nothing is redrawn until both are known
+      if (savePlan()) rerender();
       return true;
     }
     if (t.id === 'co2-input') {

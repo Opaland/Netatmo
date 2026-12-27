@@ -101,6 +101,11 @@ sans jalon.
   `HOUSEHOLD_SECRETS` dans `web/src/settings.ts`, `tests/test_reglages_foyer.py`). L'application
   n'écrit plus aucune variable du dépôt ; elle ne fait que lire puis supprimer, en les migrant, les
   anciennes variables en clair.
+- Notifications sur le téléphone (#800) : l'abonnement de chaque appareil et la clé qui signe ses
+  messages, faite sur l'appareil, sont scellés dans son navigateur et gardés en secrets
+  (`PUSH_SUBSCRIPTION_1` à `_6`), lus par la seule étape d'envoi ; le texte d'une notification ne
+  porte ni valeur ni nom, le journal ne dit qu'un compte et un numéro d'emplacement
+  ([`etudes/web-push.md`](etudes/web-push.md), `tests/test_push.py`).
 - Données de consommation : **toujours chiffrées** avant commit (`data/*.enc.json`).
 - Journaux publics de GitHub Actions : uniquement des comptes et des codes, jamais de noms, de valeurs
   ou d'identifiants (voir `collector/diagnose.py`).
@@ -221,8 +226,8 @@ ou non les issues). Il demande un secret `ANTHROPIC_API_KEY` ; sans lui, il s'ar
 la procédure locale reste la voie normale. Moindre privilège :
 
 - le job de l'agent n'a que `contents: read`, ne reçoit **que** la clé d'API (aucun secret Intuis,
-  Netatmo ni clé des données) et ne peut que lire, lancer `git diff / log / show` et écrire dans sa copie
-  de travail : pas d'autre commande, pas de réseau, pas de push ;
+  Netatmo ni clé des données) et ne peut que lire et écrire `revue-constats.json` : pas de terminal
+  (le diff et le journal sont écrits avant lui), pas de réseau, pas de push ;
 - les issues sont ouvertes par un **second job sans modèle ni clé d'API**, par le script fixe, qui
   valide chaque champ et retire les mentions `@` ;
 - le dépôt est public : le journal du run l'est aussi ; les consignes interdisent toute donnée

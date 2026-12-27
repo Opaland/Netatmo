@@ -198,6 +198,18 @@ try {
     await page.waitForTimeout(300);
     await ready(page);
     check((await here()) === '#pieces pieces', `date tapée puis Retour : ${await here()}`);
+    // a press that becomes a drag gives no click: the date typed opens its day all the same
+    await goto(page, `journee-${other}`);
+    await type(day);
+    await page.evaluate(() => {
+      const to = document.querySelector('.tabs a[href="#pieces"]');
+      to.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      document.activeElement.blur();
+      to.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
+    });
+    await page.waitForTimeout(200);
+    await ready(page);
+    check((await here()).startsWith(`#journee-${day} `), `date tapée puis glisser : ${await here()}`);
     // Escape gives the day back; a date after the readings is never left above another day
     await goto(page, `journee-${other}`);
     await type(day);

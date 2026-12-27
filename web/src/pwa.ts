@@ -232,6 +232,19 @@ async function registerAgain() {
 /** Whether this page is served by the worker (the app opens offline once it is). */
 export const offlineReady = () => 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
 
+// ------------------------------------------------------------------ #800 notifications
+/** A notification was touched while the app was open: the worker (public/sw-push.js) names the
+ *  page; any other message, or an address that is not a page of the app, is ignored. */
+export function openFromWorker(data: unknown, go: (hash: string) => void) {
+  const d = data as { type?: unknown; hash?: unknown } | null;
+  if (d && typeof d === 'object' && d.type === 'OPEN_PAGE' && typeof d.hash === 'string' && /^#[a-z0-9-]{1,80}$/.test(d.hash)) go(d.hash);
+}
+
+/** The badge the worker put on the app's icon is cleared once the app is looked at. */
+export function clearBadge(nav: { clearAppBadge?: () => Promise<void> } = navigator) {
+  nav.clearAppBadge?.().catch(() => {});
+}
+
 // ------------------------------------------------------------------ start
 let lastCheck = 0;
 
@@ -245,6 +258,12 @@ export function startPwa() {
     reload: () => location.reload(),
   });
   const watched = new WeakSet<ServiceWorkerRegistration>();
+  // #800: a touched notification opens its page here; the icon's badge goes once the app is seen
+  sw.addEventListener('message', (e) => openFromWorker(e.data, (hash) => (location.hash = hash)));
+  clearBadge();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') clearBadge();
+  });
   rewatch = (reg) => {
     if (watched.has(reg)) return; // Chromium revives the same registration: watched already
     watched.add(reg);
