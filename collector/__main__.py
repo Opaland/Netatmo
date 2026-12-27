@@ -415,6 +415,24 @@ def _shelly(s: Settings, store: Store, tz: str, sources: Sources) -> None:
         _warn(f"Prises Shelly non lues (erreur {type(err).__name__})")
 
 
+MEROSS_SILENT_NIGHTS = 3
+
+
+def _silent_nights(sources: Sources, counts) -> int:
+    """V3: nights in a row (days, not runs) when the account has plugs and none answers: offline, or
+    online and failing. Kept in the source's state; one answering plug starts over."""
+    st = sources.state.setdefault("meross", {})
+    if not counts.plugs or counts.online > counts.failed:
+        st.pop("silent", None)
+        return 0
+    nights, last = st.get("silent", [0, None])
+    today = sources.now[:10]
+    if last != today:
+        nights += 1
+    st["silent"] = [nights, today]
+    return nights
+
+
 def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
     """#701: the finished days of each Meross plug, one login per collection. Never fatal: any failure
     is the source's error in the state of the sources, and the collection goes on. Returns the row of
@@ -432,6 +450,12 @@ def _meross(s: Settings, store: Store, tz: str, sources: Sources) -> str:
         sources.failed("meross", f"erreur {type(err).__name__}")
         _warn(f"Prises Meross non lues ({type(err).__name__})")
         return f"| Prises Meross | échec : erreur {type(err).__name__} |"
+    silent = _silent_nights(sources, counts)
+    if silent >= MEROSS_SILENT_NIGHTS:
+        message = f"aucune prise ne répond depuis {silent} nuits"
+        sources.failed("meross", f"Meross : {message}")
+        _warn(f"Meross : {message}")
+        return f"| Prises Meross | échec : {message} |"
     note = meross.note(counts)
     sources.ok("meross", note)
     return f"| Prises Meross | {note} |"

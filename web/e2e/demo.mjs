@@ -1275,8 +1275,7 @@ try {
     await openDemo(page).catch(async (e) => {
       throw new Error(`hors-ligne : la démo ne s'ouvre pas (${(await page.textContent('#app'))?.slice(0, 200)}) ${e.message.split('\n')[0]}`);
     });
-    // The shell is redrawn with an empty, hidden banner on each render and filled once the cache
-    // has been read: wait for the filled banner (one read could catch a fresh, empty one), and
+    // The banner is filled once the cache has been read: wait for the filled banner (one read could catch a fresh, empty one), and
     // report the last text seen if it never comes.
     const banner = await page
       .waitForFunction(
@@ -1291,6 +1290,21 @@ try {
       .then((h) => h.jsonValue())
       .catch(async () => (await page.textContent('#net-status')) ?? '');
     check(/Hors ligne/.test(banner) && /profil horaire compris/.test(banner), `hors-ligne : bandeau inattendu « ${banner} »`);
+    // #664 (D97): a new view keeps the same banner, filled: no blink, and a live region that is not
+    // recreated has nothing to announce again. Read right after the render, before any wait.
+    await page.evaluate(() => (window.__banner = document.getElementById('net-status')));
+    const kept = await page.evaluate(
+      () =>
+        new Promise((done) => {
+          const read = () => {
+            const el = document.getElementById('net-status');
+            done({ same: el === window.__banner, hidden: el?.hidden, text: el?.textContent ?? '' });
+          };
+          addEventListener('hashchange', () => queueMicrotask(read), { once: true });
+          location.hash = '#historique';
+        }),
+    );
+    check(kept.same && !kept.hidden && /Hors ligne/.test(kept.text), `hors-ligne : bandeau recréé au changement de vue (${JSON.stringify(kept)})`);
     await go(page, 'usages-journee');
     await page.waitForSelector('#hour-grid canvas', { timeout: 20000 }).catch(() => errors.push('hors-ligne : profil horaire absent'));
     await page.screenshot({ path: `${OUT}/${SHOT}hors-ligne-compteur.png`, fullPage: true });

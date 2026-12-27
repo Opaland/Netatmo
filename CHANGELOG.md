@@ -59,6 +59,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **L'IA ne reçoit plus de fausse évolution quand des jours manquent** (#1024) : l'analyse, le bilan et les
   réponses aux questions comparent les deux années sur les mêmes jours relevés, et disent combien sont écartés.
   Dix-sept jours perdus à consommation égale donnaient « −61 % à climat égal ».
+- **Un mois se compare « à climat égal » au même seuil des deux côtés** (#690, D102) : au-dessus de
+  20 degrés-jours, dans les « Questions types » (5 jusqu'ici) comme dans les faits envoyés à l'analyse IA,
+  qui ne divisent plus par des degrés-jours arrondis. Un mois doux n'a plus de pourcentage « à climat égal ».
 - **Aucun paquet ne s'installe plus à côté de la clé d'API** (#841) : dans la revue par agents, les captures
   de la revue design (`npm ci`) sont prises par un job à part, sans la clé. Les outils de test (pytest,
   ruff) ont une version et une empreinte, comme le reste.
@@ -80,6 +83,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Un serveur Intuis choisi avec `INTUIS_API_BASE` est le seul contacté** (#649 point 1, D93) : s'il ne
   répondait pas à la connexion, les identifiants partaient vers le serveur de secours d'Intuis. Le repli
   ne part plus que depuis le serveur par défaut ; une variable vide vaut le serveur par défaut.
+
+- **Des prises Meross qui ne répondent plus se voient** (V3) : après trois nuits de suite sans aucune
+  prise qui réponde, la source est dite en échec (jusqu'ici, réussie). Une nuit avec une réponse remet le
+  compte à zéro.
 
 ### Application
 
@@ -243,12 +250,24 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   l'abonnement compté depuis le premier jour relevé et non depuis janvier (347 € dans un écran, 76 € dans
   l'autre, #1004), pas de « 0 kWh » pour une année non collectée ni d'« hivers 2026–2027 à 2026–2027 » (#1016).
   « Hiver contre hiver » ne compte plus de bois brûlé avant le premier relevé d'électricité (#1005).
+- **L'abonnement saisi à la main suit la vraie longueur de l'année** (#690, D103), 365 ou 366 jours,
+  comme les abonnements réglementés (365,25 jusqu'ici) : quelques centimes changent.
+- **Une coupure qui traverse un changement d'heure n'est plus comptée deux fois** (#690, D104), et sa durée
+  est en heures réelles.
 - **« Cette semaine » ne compare plus ce qui n'est pas comparable** (#782). Un radiateur ajouté depuis un an
   faisait une hausse, un radiateur hors ligne une économie : ces pièces sortent des deux côtés et sont nommées.
   Une semaine dont un jour manque n'est plus comparée, et la carte dit pourquoi.
 - **« L'entrée d'air » n'est plus un lien vers la pièce Entrée** dans l'analyse de l'IA (#855).
 - **Simulateur de chauffe-eau : un jour relevé à 0 kWh compte dans l'année** (#502, D28). Écarté, il était
   remplacé par un jour moyen : un mois d'absence gonflait de 9 % l'année et l'économie de chaque piste.
+- **Un jour sans relevé d'une prise n'est plus jamais estimé** (V1), Shelly comme Meross : « Autres usages
+  en détail » ne compte que les jours mesurés et la ligne dit « N jours sur M, incomplet ». Jusqu'ici, une
+  prise Shelly comptait sa moyenne les jours manquants : ses kWh baissent quand des jours manquent, et le
+  reste passe en « Veille » ou « Non attribué ».
+- **La page Électroménager dit pourquoi un jour à 0 Wh manque** (V2) : Meross rend aussi 0 pour une prise
+  débranchée ou hors ligne, la collecte ne le garde pas.
+- **Le bandeau hors ligne ne clignote plus** (#664, D97) : il reste le même d'une vue à l'autre, et n'est
+  réécrit (et annoncé aux lecteurs d'écran) que si son texte change.
 - **« Mes gestes » : une hausse de tarif ne passe plus pour un effet du geste.** Le chauffe-eau se
   mesurait en euros au prix de chaque jour : un geste noté fin janvier aurait paru coûteux dès la
   hausse du 1er février. Les jours d'avant et d'après sont maintenant comptés au prix du jour du
