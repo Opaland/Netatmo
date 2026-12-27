@@ -3719,6 +3719,51 @@ body:not(.simple-nav) #view[data-page^='parametres-'] > .card:not(.fold):has(+ #
   padding-bottom: var(--space-5);
   border-bottom: 1px solid var(--border);
 }
+/* #920: in the « Radiateur » section what is read is a line of the page; only a row that opens
+   something keeps the outline */
+body:not(.simple-nav) #view[data-flat] #piece-radiator > .list:not(:has(a.row, button.row)) {
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+body:not(.simple-nav) #view[data-flat] #piece-radiator > .list:not(:has(a.row, button.row)) .row {
+  padding-inline: 0;
+  column-gap: 0;
+}
+/* #921: the same space above every section of a room, whatever comes before (margins collapse) */
+body:not(.simple-nav) #view[data-page^='piece-'] > .card:not(.fold):not(:first-child) {
+  margin-top: var(--space-5);
+}
+body:not(.simple-nav) #view[data-flat] #pieces-plan .counted {
+  margin-top: var(--space-3);
+}
+/* #941: without its box a verdict is a sentence of its section, never as large as the page title */
+body:not(.simple-nav) #view[data-flat] .card:not(.fold) .verdict-title,
+body:not(.simple-nav) #view[data-flat] > .verdict .verdict-title {
+  font-size: var(--font-lg);
+}
+/* #954: on the page, a table starts where the text does */
+body:not(.simple-nav) #view[data-flat] .card:not(.fold) :is(.table-wrap, .day-table) :is(th, td):first-child {
+  padding-left: 0;
+}
+/* #970: a title inside a section stands apart from what comes before it */
+body:not(.simple-nav) #view[data-page='parametres-sources'] .card > :not(.card-head) + h3,
+body:not(.simple-nav) #view[data-page='parametres-sources'] .card div > h3 {
+  margin: var(--space-5) 0 var(--space-1);
+}
+/* #968: the four tiles of the report, two by two, a line above each row */
+@media (min-width: 481px) {
+  body:not(.simple-nav) #view[data-page='rapport'] .report > .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body:not(.simple-nav) #view[data-page='rapport'] :is(#view, .report) > .kpis > .kpi:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}
+.chart-settings[hidden] {
+  display: none;
+}
 @media print {
   /* on paper a table is ink on white, whatever the theme (the dark one printed black headers),
      and the flat page keeps a margin of its own */
@@ -3728,6 +3773,14 @@ body:not(.simple-nav) #view[data-page^='parametres-'] > .card:not(.fold):has(+ #
   }
   body:not(.simple-nav) #view[data-page='rapport'] {
     padding-inline: var(--space-4);
+  }
+  /* #967: what is pressed on screen is not printed; a title stays with what it names */
+  .chart-settings,
+  .table-details:not([open]) {
+    display: none;
+  }
+  :is(h1, h2, h3, h4) {
+    break-after: avoid;
   }
 }
 

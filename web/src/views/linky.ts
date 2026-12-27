@@ -192,6 +192,7 @@ export function renderTypical(zone: HTMLElement, r: Range) {
       <label class="select"><span class="sr-only">Jour affiché</span><input type="date" id="curve-day" value="${pickedDay}" min="${first}" max="${last}"></label>
     </div>
     <div class="chart" id="curve-day-chart" role="img" aria-label="Courbe de charge du jour choisi"></div>
+    <p class="empty" id="curve-day-empty" role="status" hidden>Aucun relevé par demi-heure ce jour-là. Le compteur en a du ${longDate(first)} au ${longDate(last)}.</p>
     <p class="hint" id="curve-day-total"></p>
     <p class="card-foot"><a class="link" id="curve-day-link" href="#journee-${pickedDay}">${DAY_PAGE_TITLE} : ce jour radiateur par radiateur, chauffe-eau et prises</a></p>
   </section>`);

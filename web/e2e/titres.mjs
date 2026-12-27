@@ -127,7 +127,7 @@ try {
   }
   let subLists = 0;
   let subCards = 0;
-  for (const screen of SUB_SCREENS) {
+  for (const screen of [...SUB_SCREENS, 'pieces', room]) {
     await goto(page, screen);
     await frames(page);
     await ready(page);
@@ -208,6 +208,41 @@ try {
     }
   }
   if (!stacked) failures.push('aucune cellule de tableau en fiches mesurée : le test ne mesure rien (#914)');
+  // the finishing touches of the flat screens, each measured where it was seen
+  const styleOf = (sel, prop) => page.evaluate(([q, p]) => [...document.querySelectorAll(q)].map((e) => getComputedStyle(e)[p]), [sel, prop]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await goto(page, 'rapport');
+  await ready(page);
+  const tiles = await page.evaluate(() => [...document.querySelectorAll('.report > .kpis > .kpi')].map((k) => ({ top: Math.round(k.getBoundingClientRect().top), line: parseFloat(getComputedStyle(k).borderTopWidth) })));
+  if (tiles.length !== 4 || tiles[0].top !== tiles[1].top || tiles[2].top !== tiles[3].top || tiles[2].top === tiles[0].top || !tiles[2].line) failures.push(`rapport : les quatre tuiles ne sont pas deux par deux avec un filet entre les rangées (#968) : ${JSON.stringify(tiles)}`);
+  await page.emulateMedia({ media: 'print' });
+  const printed = await page.evaluate(() => [...document.querySelectorAll('#view :is(.chart-settings, .table-details:not([open]))')].filter((e) => e.getClientRects().length).length);
+  if (printed) failures.push(`rapport : ${printed} commande(s) d'écran imprimée(s) (#967)`);
+  await page.emulateMedia({ media: null });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await goto(page, 'parametres-objectifs');
+  await ready(page);
+  const frames969 = await styleOf('fieldset.sim-choices', 'borderTopWidth');
+  if (!frames969.length || frames969.some((b) => b !== '0px')) failures.push(`parametres-objectifs : le groupe de pièces garde le cadre du navigateur (${frames969}, #969)`);
+  await goto(page, 'journee-2026-11-07');
+  await ready(page);
+  const pads = await styleOf('.day-table :is(th, td):first-child', 'paddingLeft');
+  if (!pads.length || pads.some((b) => b !== '0px')) failures.push(`journee : le tableau est en retrait du texte (#954)`);
+  // #958: a day without a reading says so, and the chart comes back with a day that has some
+  await goto(page, 'usages-journee');
+  await page.waitForSelector('#curve-day', { timeout: 20000 });
+  await ready(page);
+  const day = await page.inputValue('#curve-day');
+  for (const [value, empty] of [['2020-01-01', true], [day, false]]) {
+    await page.evaluate((v) => {
+      const i = document.getElementById('curve-day');
+      i.value = v;
+      i.dispatchEvent(new Event('change', { bubbles: true }));
+    }, value);
+    await ready(page);
+    const shown = await page.evaluate(() => ({ text: !!document.getElementById('curve-day-empty')?.getClientRects().length, chart: !!document.getElementById('curve-day-chart').getClientRects().length }));
+    if (shown.text !== empty || shown.chart === empty) failures.push(`usages-journee, ${value} : message ${shown.text ? 'affiché' : 'absent'}, graphique ${shown.chart ? 'affiché' : 'absent'} (#958)`);
+  }
   // D163: from 64rem the tabs stand in a rail beside the page, still in sight at its end; a page
   // that is read stops at 48rem (#955); below, and in the simple view, the tabs stay on top
   const wide = () =>
