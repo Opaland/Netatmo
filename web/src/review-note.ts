@@ -64,6 +64,8 @@ export function reviewFigures(
   else if (num(cmp.evolution_pct)) figures.push(`Évolution : ${signed(cmp.evolution_pct)} (pas de comparaison à climat égal : hiver trop doux ou pas de chauffage avant)`);
   const out = Array.isArray(cmp.pieces_hors_comparaison) ? cmp.pieces_hors_comparaison.filter((p): p is string => typeof p === 'string') : [];
   if (out.length) figures.push(`Hors comparaison, non mesurés sur les deux périodes : ${out.map((p) => withNames(p, names)).join(', ')}`);
+  // #1024: the days no room was read, out of both periods
+  if (num(cmp.jours_hors_comparaison)) figures.push(`${cmp.jours_hors_comparaison} jour${cmp.jours_hors_comparaison > 1 ? 's' : ''} sans relevé, hors comparaison`);
   const kept = rows(f.pistes).filter((t) => str(t.piste) && num(t.kwh_economises));
   const tracks = kept.map((t) => {
       const setpoint = num(t.consigne_moyenne_c) && num(t.consigne_proposee_c) ? ` (de ${nf(1).format(t.consigne_moyenne_c)} à ${nf(1).format(t.consigne_proposee_c)} °C en moyenne)` : '';

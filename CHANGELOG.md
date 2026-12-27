@@ -53,6 +53,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **L'IA ne reçoit plus de fausse évolution quand des jours manquent** (#1024) : l'analyse, le bilan et les
+  réponses aux questions comparent les deux années sur les mêmes jours relevés, et disent combien sont écartés.
+  Dix-sept jours perdus à consommation égale donnaient « −61 % à climat égal ».
 - **Aucun paquet ne s'installe plus à côté de la clé d'API** (#841) : dans la revue par agents, les captures
   de la revue design (`npm ci`) sont prises par un job à part, sans la clé. Les outils de test (pytest,
   ruff) ont une version et une empreinte, comme le reste.
@@ -214,6 +217,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   valaient zéro, et une panne de six semaines annonçait une année 19 % moins chère. La ligne « attendu par
   jour » de la bande du mois, « Ce qui a compté » et « Expliquer un mois » suivent la même règle. Une pièce
   longtemps muette sort des réponses aux questions types, nommée, sans emporter les autres.
+- **Vue simple** : l'évolution d'une pièce est celle des euros écrits au-dessus, comme sur sa page (#1012), et une
+  pièce hors ligne n'est plus comparée (« 67 % de moins » pour un radiateur muet). La température demandée est
+  écrite (#1018).
+- **L'analyse de l'IA dit le mois qu'elle commente** (#1013) ; la veille dit les nuits sur lesquelles sa puissance
+  est mesurée, et que le coût est celui d'une année au même niveau (#1022).
 - **Tempo : un seul gain partout**, sur les 12 derniers mois (#1002) ; la carte du comparateur le donnait sur
   toute la période, la ligne d'Outils sur une année civile. Le détail par année reste dans le graphique.
 - **Le rapport annuel nomme le poêle** (#1006) : l'évolution à climat égal est aussi donnée avec le bois brûlé,

@@ -30,7 +30,7 @@ import {
 import type { Route } from '../router';
 import { html } from '../trusted';
 import { costOf, esc, lastDay } from '../ui';
-import { offlineNow } from './offline-rooms';
+import { offlineNow, offlineRun } from './offline-rooms';
 import { meanTemp } from './pinned';
 import { homeScope, yoy } from './verdict-scope';
 import { verdictWood } from './wood-state';
@@ -121,13 +121,18 @@ function homeMonthCard(last: string): string {
 /** Spending of the month so far (euros when prices are known, else kWh), compared to last year. */
 function monthCard(records: DayRecord[], last: string, label = monthLabel(last)): string {
   const from = `${last.slice(0, 8)}01`;
+  const [pf, pt] = [minusYears(from), minusYears(last)];
   const kwh = total(records, from, last);
-  const before = total(records, minusYears(from), minusYears(last));
+  const before = total(records, pf, pt);
   const eur = costOf(records, from, last);
+  const eurBefore = before > 0 ? costOf(records, pf, pt) : null;
+  // #1012: the change of what is written (the euros), and none for a room out of reach (#346), as on its page
+  const off = !!records[0] && !!offlineRun(records[0].room, pf, last);
+  const [now, was] = eur !== null && eurBefore ? [eur, eurBefore] : [kwh, before];
   return `<section class="card proche-month">
     <h2 class="muted">${esc(label)}</h2>
     <p class="proche-big">${eur === null ? `${plainNum(kwh)} kWh` : plainEur(eur)}</p>
-    <p>${esc(comparedToLastYear(kwh, before > 0 ? before : null))}</p>
+    <p>${esc(comparedToLastYear(now, before > 0 && !off ? was : null))}</p>
   </section>`;
 }
 

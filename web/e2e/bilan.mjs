@@ -79,7 +79,8 @@ try {
   const card = `#review-annee-${YEAR}`;
   check((await page.locator(card).count()) === 1, `${FIXTURE} : bilan de l’année ${YEAR} absent de son rapport`);
   const facts = await text('.report ul.facts');
-  const reportClimate = signedAfter(facts, 'À climat égal, le chauffage a évolué de');
+  // #1006: « électrique » when the stove burnt wood, the electricity's change first
+  const reportClimate = signedAfter(facts.replace('le chauffage électrique', 'le chauffage'), 'À climat égal, le chauffage a évolué de');
   const cardClimate = signedAfter(await text(`${card} .review-figures`), 'À climat égal :');
   check(reportClimate !== null && reportClimate === cardClimate, `${FIXTURE} : à climat égal, rapport ${reportClimate} %, bilan ${cardClimate} % (une seule règle)`);
   const tracks = await page.locator(`${card} .review-tracks li`).allInnerTexts();

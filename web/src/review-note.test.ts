@@ -56,6 +56,13 @@ describe('le bilan lu tel que le collecteur l’écrit', () => {
     expect(reviewNoteOf(null, 'annee-2025')).toBeNull();
   });
 
+  it('#1024: les jours sans relevé sortis de la comparaison sont dits', () => {
+    const with_ = (n?: number) => reviewFigures({ ...FACTS, comparaison: { ...FACTS.comparaison, jours_hors_comparaison: n } }, NAMES).figures;
+    expect(with_(9)).toContain('9 jours sans relevé, hors comparaison');
+    expect(with_(1)).toContain('1 jour sans relevé, hors comparaison');
+    expect(with_().join(' ')).not.toMatch(/sans relevé/);
+  });
+
   it('le rapport d’une année montre la saison qui s’y termine, puis l’année', () => {
     expect(reviewPeriodsFor(2026)).toEqual(['saison-2025-2026', 'annee-2026']);
     expect(reviewTitle('saison-2025-2026')).toBe('Bilan de la saison de chauffe 2025-2026');
