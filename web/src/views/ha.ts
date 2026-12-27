@@ -90,7 +90,7 @@ export function haCard(showBedrooms: boolean): string {
     ${howDetails("Pour l'installateur", '<p class="hint muted">Import : <code>python -m collector import-ha</code>, décrit dans <code>docs/import-ha.md</code> du dépôt.</p>')}
     ${table(['Capteur', 'Type', 'Jours importés', '30 derniers jours importés'], rows, 99)}
     ${openings.length ? agreementBlock(openings.map((s) => ({ key: s.key, name: s.name, hidden: isPrivate(s.key, s.name) })), roomOf, rooms) : ''}
-    ${anyPrivate ? '<button type="button" class="btn secondary" data-comfort="show-bedrooms">Afficher le détail des chambres</button>' : ''}
+    ${anyPrivate ? '<p><button type="button" class="btn secondary" data-comfort="show-bedrooms">Afficher le détail des chambres</button></p>' : ''}
   </section>`;
 }
 
