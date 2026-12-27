@@ -93,6 +93,9 @@ export function addCharge(splits: DaySplit[], plan: EvPlan | ((day: string) => E
   });
 }
 
+/** Priced days before two offers are compared: a few winter days do not say which one costs less in a year. */
+export const MIN_OFFER_DAYS = 30;
+
 /** #946: why no day can be priced at this power: the offers the regulated tariffs do not have there. */
 export function noOffersText(kva: number, base: readonly { kva: number }[], hphc: readonly { kva: number }[], tempo: readonly { kva: number }[], read = 365): string {
   const none = (
@@ -105,7 +108,7 @@ export function noOffersText(kva: number, base: readonly { kva: number }[], hphc
     .filter(([, rows]) => !rows.some((r) => r.kva === kva))
     .map(([name]) => name);
   // the tariffs exist: with a few days of readings, another power changes nothing
-  if (!none.length && read < 30) return `Pas encore de comparaison : ${read} jour${read > 1 ? 's' : ''} de relevés, il en faut au moins 30.`;
+  if (!none.length && read < MIN_OFFER_DAYS) return `Pas encore de comparaison : ${read} jour${read > 1 ? 's' : ''} de relevés, il en faut au moins ${MIN_OFFER_DAYS}.`;
   if (!none.length) return 'Pas assez de jours chiffrables sur les 12 derniers mois (tarifs ou couleurs Tempo manquants).';
   return `Comparaison impossible à ${kva} kVA : aucun tarif réglementé ${none.join(' ni ')} à cette puissance.`;
 }

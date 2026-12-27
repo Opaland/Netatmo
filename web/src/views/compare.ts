@@ -55,7 +55,7 @@ import { html } from '../trusted';
 import { alertHtml, legend, tile } from '../components';
 import { countedHtml } from './counted';
 import { comparison } from './offer-comparison';
-import { noOffersText } from '../ev';
+import { MIN_OFFER_DAYS, noOffersText } from '../ev';
 import { periodAt } from '../offers';
 import { lazyCard } from '../lazy';
 import { tenant, tenantNote } from '../tenant';
@@ -562,7 +562,7 @@ function comparatorCard() {
   // #353: a simulated power without regulated tariffs on the period: the card stays, with its list
   // (it used to vanish with it, leaving no way back)
   // #946: nor without one: a contract above 15 kVA has no Base offer, and the page stayed empty
-  if (!all.hphc.days) {
+  if (all.hphc.days < MIN_OFFER_DAYS) {
     const kva = state.simKva ?? periodAt(contracts(), lastDay())?.kva ?? 9;
     const { offers, tempo } = ds!;
     const why = noOffersText(kva, offers.get('edf-trv-base') ?? [], offers.get('edf-trv-hphc') ?? [], tempo.rows, daysBetween(firstDay(), lastDay()));

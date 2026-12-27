@@ -69,6 +69,10 @@ describe('period of Accueil', () => {
     expect(said('season', '2026-12-15')).toBe('Saison de chauffe 2026–2027, relevée du 15 déc. au 26 déc. (12 jours sur 365)');
     expect(said('year', '2026-12-15')).toBe('Année 2026, relevée du 15 déc. au 26 déc. (12 jours sur 365)');
     expect(said('12m', '2026-12-15')).toBe('12 derniers mois, relevés du 15 déc. 2026 au 26 déc. 2026');
+    expect(said('month', '2026-12-26')).toBe('Décembre 2026, relevé le 26 (1 jour sur 31)');
+    const phrase = (p: 'month' | 'season' | 'year' | '12m') => periodPhrase(homeRange(p, '2026-12-26', '2026-12-15'));
+    expect(phrase('month')).toBe('en décembre (du 15 au 26)');
+    for (const p of ['season', 'year', '12m'] as const) expect(phrase(p)).toBe('depuis le 15 décembre (au 26 déc.)');
     expect(said('month', '2026-12-01')).toBe('Décembre 2026, du 1er au 26 (26 jours sur 31)');
   });
 

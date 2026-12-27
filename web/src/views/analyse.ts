@@ -2,7 +2,7 @@
 // peak / off-peak split, Netatmo station and room temperatures.
 import { alertHtml, countedNote, listRow, statusLine, waiting } from '../components';
 import { type DayRecord, addDays, bucketLabel, minusYears, seasonOf } from '../aggregate';
-import { anomalies, dayProfile, daysAbove, roomGaps, shownExpected, shownGap, weekHourGrid, MIN_SEASON_DAYS, judgedDays } from '../analysis';
+import { anomalies, dayProfile, daysAbove, roomGaps, shownExpected, shownGap, weekHourGrid, MIN_SEASON_DAYS, judgedDays, noSimulationText } from '../analysis';
 import { type CiFit, MIN_DAYS, type SeasonSignatures, seasonSignatures, signatureDays } from '../indoorsig';
 import { datasetDoc, ds, rerender, setState, state } from '../app';
 import { calendarChart, gridHeatmap, lineChart, scatterChart, replaceHtml } from '../charts';
@@ -155,7 +155,7 @@ export function renderAnalyse(view: HTMLElement, records: DayRecord[], part: Ana
           : `<section class="card"><h2>Chauffage selon le froid dehors</h2><p class="hint muted">Disponible dès que la collecte a récupéré la météo (prochaine collecte).</p></section>`,
     ],
     ['travaux', () => (tenant().on ? tenantNote('Les travaux sont l’affaire du propriétaire : la saisie est masquée') : '<div id="works-zone"></div>')],
-    ['consigne', () => setpointCard(records) || `<section class="card"><p class="hint muted">Pas encore de simulation : il faut la météo et ${MIN_SEASON_DAYS} jours de chauffage relevés dans une saison.</p></section>`],
+    ['consigne', () => setpointCard(records) || `<section class="card"><p class="hint muted">${noSimulationText(records)}</p></section>`],
     ['pac', () => (ds!.weather ? '<section class="card" id="hp-card" hidden></section>' : '<section class="card"><p class="hint muted">Simulation disponible avec la météo.</p></section>')],
     ['volets', () => '<div id="shutters-zone"></div>'],
     ['jours', () => anomaliesCard(records, day) || `<section class="card"><p class="hint muted">${nothingUnusual(records)}</p></section>`],
@@ -345,6 +345,7 @@ const dayLink = (day: string, what: string) =>
 /** No unusual day: because the heating followed the weather, or because too few days can be judged. */
 function nothingUnusual(records: DayRecord[]): string {
   if (!ds!.weather) return 'Jours inhabituels : température extérieure non relevée, ils ne peuvent pas être jugés.';
+  if (!records.some((r) => r.cat === 'heating')) return 'Jours inhabituels : seul le chauffage est jugé, la sélection n’en contient pas.';
   return judgedDays(records, ds!.weather, judgedOut(ds!.records, '0000-01-01', lastDay())) < MIN_SEASON_DAYS
     ? `Trop peu de jours de chauffage relevés pour dire si l’un d’eux est inhabituel : il en faut ${MIN_SEASON_DAYS} dans une saison.`
     : 'Aucun jour inhabituel : le chauffage a suivi la météo.';

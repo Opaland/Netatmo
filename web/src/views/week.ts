@@ -62,13 +62,15 @@ const gap = (v: number) => `${v > 0 ? '+' : '−'}${fmtKwh(Math.abs(v))}`;
 
 /** « Aucun jour inhabituel » holds for the days judged only: the others are said. */
 function noneUnusual(w: WeekSummary): string {
-  if (!w.judged) return 'Jours inhabituels : aucun jour relevé en entier cette semaine, rien à juger.';
-  if (!w.enough) return 'Jours inhabituels : trop peu de jours de chauffage relevés pour juger.';
+  if (!w.heating) return 'Jours inhabituels : seul le chauffage est jugé, la sélection n’en contient pas.';
+  if (!w.enough) return 'Jours inhabituels : pas encore assez de jours de chauffage relevés pour juger.';
+  const others = 'doux, sans chauffage ou pas relevés en entier';
+  if (!w.judged) return `Jours inhabituels : aucun jour à juger cette semaine (${others}).`;
   const days = daysBetween(w.from, w.to);
   if (w.judged >= days) return 'Aucun jour inhabituel.';
   return w.judged > 1
-    ? `Aucun jour inhabituel parmi les ${w.judged} jours jugés sur ${days} : les autres ne sont pas relevés en entier.`
-    : `Un seul jour jugé sur ${days}, il n’est pas inhabituel : les autres ne sont pas relevés en entier.`;
+    ? `Aucun jour inhabituel parmi les ${w.judged} jours jugés sur ${days} (les autres : ${others}).`
+    : `Un seul jour jugé sur ${days}, il n’est pas inhabituel (les autres : ${others}).`;
 }
 
 export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => string = (id) => id): string {

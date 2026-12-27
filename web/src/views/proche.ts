@@ -68,7 +68,7 @@ function verdictCard(from: string, to: string): string {
   return `<section class="card proche-verdict verdict-${v.level}">
     <span class="mark" aria-hidden="true">${mark}</span>
     <div><p class="proche-strong">${esc(verdictTitle(v.level))}</p>
-    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${leftNote(sc.left)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
+    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${leftNote(sc.left, true)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
   </section>`;
 }
 
@@ -99,11 +99,12 @@ function roomTodayCard(roomId: string, name: string, heading = true): string {
   const t = lastTemp(roomId);
   if (!t) return `<section class="card"><p class="muted">${esc(name)}</p><p>Pas encore de température mesurée dans cette pièce.</p></section>`;
   const when = whenWord(t.day, localDay());
-  const feel = roomFeel(t.temp, state.comfortThreshold);
+  // a room that stopped answering says nothing of today either, whatever the others do
+  const mute = offlineNow().some((o) => o.id === roomId);
   return `<section class="card proche-room">
     ${heading ? `<h2 class="muted">${esc(name)}, ${esc(when)}</h2>` : `<h2 class="muted">Température, ${esc(when)}</h2>`}
     <p class="proche-big">${fmtTemp.format(t.temp)} °C</p>
-    ${stopped() ? '' : `<p>${esc(feel)} ${esc(heatingSentence(t.temp, t.asked))}</p>`}
+    ${mute ? `<p>C'est la dernière mesure reçue : cette pièce ne répond plus. Prévenez la personne qui a installé l'appli.</p>` : stopped() ? '' : `<p>${esc(roomFeel(t.temp, state.comfortThreshold))} ${esc(heatingSentence(t.temp, t.asked))}</p>`}
   </section>`;
 }
 
@@ -111,10 +112,10 @@ function roomTodayCard(roomId: string, name: string, heading = true): string {
 const wholeHome = () => applyFilter(ds!.records, { cats: new Set<Category>(['heating', 'water_heater']), rooms: null });
 
 /** #400: the rooms left out of the figures, in plain words. */
-function leftNote(left: string[]): string {
+function leftNote(left: string[], advise = false): string {
   if (!left.length) return '';
   const now = new Map(offlineNow().map((o) => [o.name, o.run.from]));
-  return left.map((name) => `<p>${esc(leftSentence(name, now.get(name) ?? null))}</p>`).join('');
+  return left.map((name) => `<p>${esc(leftSentence(name, now.get(name) ?? null, advise))}</p>`).join('');
 }
 
 /**
@@ -195,7 +196,7 @@ function renderRoom(view: HTMLElement, route: Route) {
   view.innerHTML = html`${own ? title(room.name) : ''}
   ${roomTodayCard(room.id, room.name, false)}
   ${p ? `<section class="card"><h2 class="muted">En ${esc(month)}, en moyenne</h2><p class="proche-big">${esc(p.value)}</p><p>${esc(p.sub)}</p></section>` : ''}
-  ${monthCard(mine, last, `Cette pièce, ${monthLabel(last).toLowerCase()}`)}
+  ${!total(mine, from, last) && offlineNow().some((o) => o.id === room.id) ? `<section class="card proche-month"><h2 class="muted">Cette pièce, ${esc(monthLabel(last).toLowerCase())}</h2><p>Aucune mesure reçue ce mois-ci : la dépense n'est pas connue.</p></section>` : monthCard(mine, last, `Cette pièce, ${monthLabel(last).toLowerCase()}`)}
   <a class="btn secondary block" href="#pieces">${own ? 'Choisir une autre pièce' : 'Voir les autres pièces'}</a>`;
 }
 

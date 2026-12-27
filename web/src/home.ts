@@ -60,18 +60,22 @@ export function homeRange(period: HomePeriod, last: string, first = ''): HomeRan
   return { period, from, to: last, end, since: first > from && first <= last ? first : null, months: bucketKeys(chart[0], chart[1], 'month'), chartFrom: chart[0], chartTo: chart[1] };
 }
 
+const longDay = (d: string) => `${ord(d)} ${MONTHS_LONG[Number(d.slice(5, 7)) - 1]}`;
+/** « du 15 au 26 », « le 26 »: the days read of a month begun after its first day. */
+const readDays = (r: HomeRange) => (r.since === r.to ? `le ${ord(r.to)}` : `du ${ord(r.since!)} au ${ord(r.to)}`);
+
 /** « novembre » for the month, « la saison » … : what the verdict's figures cover, in a sentence. */
 export function periodPhrase(r: HomeRange): string {
   const at = `au ${dayShort(r.to)}`;
   switch (r.period) {
     case 'month':
-      return `en ${MONTHS_LONG[Number(r.to.slice(5, 7)) - 1]} (${r.to === r.end ? 'mois complet' : `au ${ord(r.to)}`})`;
+      return `en ${MONTHS_LONG[Number(r.to.slice(5, 7)) - 1]} (${r.since ? readDays(r) : r.to === r.end ? 'mois complet' : `au ${ord(r.to)}`})`;
     case 'season':
-      return `depuis le 1er septembre (${at})`;
+      return `depuis le ${r.since ? longDay(r.since) : '1er septembre'} (${at})`;
     case 'year':
-      return `depuis le 1er janvier (${at})`;
+      return `depuis le ${r.since ? longDay(r.since) : '1er janvier'} (${at})`;
     default:
-      return 'sur les 12 derniers mois';
+      return r.since ? `depuis le ${longDay(r.since)} (${at})` : 'sur les 12 derniers mois';
   }
 }
 
@@ -84,7 +88,7 @@ export function scopeTitle(r: HomeRange): string {
   switch (r.period) {
     case 'month': {
       const m = MONTHS_LONG[Number(r.to.slice(5, 7)) - 1];
-      return `${m[0].toUpperCase()}${m.slice(1)} ${r.to.slice(0, 4)}, ${r.since ? `relevé du ${ord(r.since)}` : 'du 1er'} au ${ord(r.to)}${days}`;
+      return `${m[0].toUpperCase()}${m.slice(1)} ${r.to.slice(0, 4)}, ${r.since ? `relevé ${readDays(r)}` : `du 1er au ${ord(r.to)}`}${days}`;
     }
     case 'season':
       return `${PERIOD.season} ${seasonLabel(Number(r.from.slice(0, 4)))}, ${r.since ? `relevée du ${dayShort(r.since)}` : 'du 1er sept.'} au ${dayShort(r.to)}${days}`;

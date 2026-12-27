@@ -5,7 +5,6 @@ import { ds, setState, state } from '../app';
 import { cssVar, hbarChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
-import { effectiveMapping } from '../comfort';
 import { type YoyWindow, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
 import { homeRange, scopeTitle } from '../home';
 import { screenPeriod } from '../period-default';
@@ -28,6 +27,7 @@ import {
 import { html } from '../trusted';
 import { offlineText } from '../room-offline';
 import { offlineRun } from './offline-rooms';
+import { measured } from './room-temps';
 import { countedHtml } from './counted';
 import { term } from '../lexicon';
 import { GEAR } from '../icons';
@@ -68,7 +68,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
     <div class="card-head">
       <h2>Par pièce, comparé à l'an dernier <small class="muted">kWh</small></h2>
     </div>
-    ${countedNote(`${esc(scopeTitle(r))}, comparé aux mêmes jours un an plus tôt${pwin?.cut ? ` (du ${esc(shortDate(pwin.from))} au ${esc(shortDate(pwin.to))} : la collecte a commencé le ${esc(longDate(first))})` : ''}`)}
+    ${countedNote(`${esc(scopeTitle(r))}${pwin ? ', comparé aux mêmes jours un an plus tôt' : ''}${pwin?.cut ? ` (du ${esc(shortDate(pwin.from))} au ${esc(shortDate(pwin.to))} : la collecte a commencé le ${esc(longDate(first))})` : ''}`)}
     <p class="hint muted">${!pwin ? 'Pas de relevé un an plus tôt : pas de comparaison. ' : ''}${
       pCaveat.includes('jour') ? `<strong>Attention</strong> : ${esc(pCaveat.split(' · ').filter((c) => c.includes('jour')).join(', '))}, l'évolution en est faussée. ` : ''
     }Touchez une pièce pour ouvrir sa page.${hasTemps ? ` Le tableau donne aussi la température mesurée et la ${term('consigne')}.` : ''}</p>
@@ -192,23 +192,14 @@ export function rangeWindow(from: string, to: string, first: string): YoyWindow 
 function rangeTemps(room: string, from: string, to: string): [number, number | null] | null {
   let s = 0, sp = 0, n = 0, nsp = 0;
   // the station when the room is linked, as the list above and the cold days beside it
-  for (const [d, m] of dayMeans(room).means) if (d >= from && d <= to && m !== null) (s += m), n++;
+  for (const [d, m] of measured(room).days) if (d >= from && d <= to && m !== null) (s += m), n++;
   for (const [d, [, c]] of ds!.temps.get(room) ?? []) if (d >= from && d <= to && c !== null) (sp += c), nsp++;
   return n ? [s / n, nsp ? sp / nsp : null] : null;
 }
 
-/** The daily means of a room: the station if linked, else the radiator probe. */
-function dayMeans(room: string): { means: [string, number | null][]; source: 'station' | 'radiator' } {
-  const st = ds!.station;
-  const heating = activeRooms().filter((r) => r.category === 'heating');
-  const k = st ? effectiveMapping(heating, st.modules, state.roomModuleMap).get(room) : undefined;
-  if (k && st) return { means: Object.entries(st.daily[k] ?? {}).map(([d, v]) => [d, v[2]]), source: 'station' };
-  return { means: [...(ds!.temps.get(room) ?? [])].map(([d, v]) => [d, v[0]]), source: 'radiator' };
-}
-
 /** S-11.3, #388: days of [from, to] whose mean is below `thr`, station if linked (same rule as Confort). */
 function coldDays(room: string, from: string, to: string, thr: number): { under: number; n: number; source: 'station' | 'radiator' } | null {
-  const { means, source } = dayMeans(room);
+  const { days: means, source } = measured(room);
   let under = 0;
   let n = 0;
   for (const [d, v] of means) {

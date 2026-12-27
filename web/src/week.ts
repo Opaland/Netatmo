@@ -4,7 +4,7 @@
 // rule of the alert of the day after, #725). Pure: the view (views/week.ts) gives it the records,
 // the weather, the days not judged and the cost.
 import { type DayRecord, addDays, minusYears, perDjuChange, total } from './aggregate';
-import { type Anomaly, type Weather, anomalies, judgedDays, MIN_SEASON_DAYS } from './analysis';
+import { type Anomaly, type Weather, anomalies, judgedDays, judgedSeasons, MIN_SEASON_DAYS, signaturePoints } from './analysis';
 import { djuSpan } from './dju';
 import { dayShort } from './glossary';
 import { unmeasuredReasons } from './room-offline';
@@ -66,10 +66,12 @@ export interface WeekSummary extends WeekSpan {
   leftOut: Map<string, string | null>;
   /** The unusual days of the week, the most recent first (the rule of the alert of the day after). */
   unusual: Anomaly[];
-  /** Days of the week read whole: the others are never said unusual, nor usual. */
+  /** Days `anomalies` can judge: heated, cold, read whole, in a season with a fit. The others are neither usual nor unusual. */
   judged: number;
   /** Whether a season has enough heating days to say that none is unusual. */
   enough: boolean;
+  /** Whether the rooms shown hold any heating (the filter « Eau chaude » does not). */
+  heating: boolean;
 }
 
 /**
@@ -89,13 +91,16 @@ export function weekSummary(
 ): WeekSummary {
   const s = weekSpan(last, kind);
   const kwh = total(records, s.from, s.to);
-  const out: WeekSummary = { ...s, kwh, eur: cost(s.from, s.to), climate: null, noClimate: null, unusual: [], leftOut: new Map(), judged: 0, enough: false };
-  const read = new Set(records.filter((r) => r.day >= s.from && r.day <= s.to && !exclude.has(r.day)).map((r) => r.day));
-  out.judged = read.size;
+  const out: WeekSummary = { ...s, kwh, eur: cost(s.from, s.to), climate: null, noClimate: null, unusual: [], leftOut: new Map(), judged: 0, enough: false, heating: true };
   if (!weather) return { ...out, noClimate: 'sans-meteo' };
   // the whole fit of the season: a week alone is too few points for a signature
   out.unusual = anomalies(records, weather, exclude).filter((a) => a.day >= s.from && a.day <= s.to);
-  out.enough = judgedDays(records, weather, exclude) >= MIN_SEASON_DAYS;
+  const seasons = judgedSeasons(records, weather, exclude);
+  out.judged = seasons.flatMap((x) => x.heating).filter(([, , d]) => d >= s.from && d <= s.to).length;
+  // the first cold days of a season have no fit yet, even after years: said too, not « rien à juger »
+  const waiting = [...signaturePoints(records, weather).values()].flat().some(([t, k, d]) => d >= s.from && d <= s.to && t < 15 && k > 0.2 && !exclude.has(d));
+  out.enough = judgedDays(records, weather, exclude) >= MIN_SEASON_DAYS && (out.judged > 0 || !waiting);
+  out.heating = records.some((r) => r.cat === 'heating');
   const allHeat = records.filter((r) => r.cat === 'heating');
   // #782: a radiator added since, or offline all week, would make a rise or a fall out of a measure
   // that does not exist: out of both sides, and named (the rule of every comparison, #570)

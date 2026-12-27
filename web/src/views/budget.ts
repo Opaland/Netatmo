@@ -293,7 +293,7 @@ function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
       sub: `Nouveau tarif réglementé ${when}\u00a0: ${signedEur(imp.total)} par an pour le chauffage et l’eau chaude.`,
       href: '#outils-offres',
     };
-  const action = `<p><strong>${signedEur(imp.total)} par an</strong>${imp.pct !== null ? ` (${pct(imp.pct)})` : ''} pour votre chauffage et votre eau chaude. Le reste du logement n’y est pas compté.</p>
+  const action = `<p><strong>${signedEur(imp.total)} par an</strong>${imp.pct !== null ? ` (${pct(imp.pct)})` : ''} pour votre chauffage et votre eau chaude.</p>
     <details class="table-details"><summary>Comment c'est calculé</summary>
       <p class="hint">Dont ${signedEur(imp.energy)} d'énergie et ${signedEur(imp.subscription)} d'abonnement. Les mêmes ${fmtKwh(kwh)} (chauffage + chauffe-eau, du ${longDate(from)} au ${longDate(last)}, avec leur répartition heures pleines / creuses) sont chiffrés à l'ancienne grille (${priceLine(g.prev)}, abonnement ${fmtEur(g.prev.fixedYear)} par an) puis à la nouvelle (${priceLine(g.next)}, abonnement ${fmtEur(g.next.fixedYear)} par an), pour ${c.kva} kVA. Source : grille publiée par la CRE (open data EDF). Le reste du logement n'est pas compté.</p>
     </details>

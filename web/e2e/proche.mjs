@@ -10,7 +10,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
-import { startPreview } from './lib.mjs';
+import { goto, openDemo, startPreview } from './lib.mjs';
 import { relay, unservedRequests } from './relais.mjs';
 
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
@@ -218,6 +218,41 @@ try {
       check(!(await p.locator('.onb-tip').count()), 'bulle d’aide : revient');
     } catch (err) {
       errors.push(`premier lancement (gère) : ${err}`);
+    }
+    await ctx.close();
+  }
+
+  // ---------------------------------------------------------------- a room that stopped answering
+  {
+    progress('vue Proche, pièce muette');
+    const ctx = await browser.newContext(phone);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`pièce muette : ${e.message}`));
+    try {
+      await openDemo(p, base, 'piece-hors-ligne');
+      // the table and the list of Pièces read the same probe: one temperature a room
+      await goto(p, 'pieces');
+      const temps = await p.evaluate(() => {
+        const read = (t) => /(\d+,\d)\s°C/.exec(t)?.[1] ?? null;
+        const list = new Map([...document.querySelectorAll('#view .list a.row[data-room-link]')].map((a) => [a.dataset.roomLink, read(a.textContent)]));
+        const table = [...document.querySelectorAll('#pieces-compare tbody tr')].map((tr) => [tr.querySelector('[data-room-link]')?.dataset.roomLink, read(tr.textContent)]);
+        return table.filter(([id]) => list.get(id)).map(([id, t]) => [id, list.get(id), t]);
+      });
+      check(temps.length >= 3 && temps.every(([, a, b]) => a === b), `Pièces : deux températures pour une pièce (${JSON.stringify(temps)})`);
+      await goto(p, 'parametres-affichage');
+      await p.check('[data-toggle=simple]');
+      await goto(p, 'pieces');
+      await p.locator('[data-pin-room]', { hasText: 'Chambre enfant' }).click();
+      await p.waitForFunction(() => /ne répond plus/.test(document.getElementById('view')?.innerText ?? ''), null, { timeout: 10000 });
+      const mine = await p.locator('#view').innerText();
+      check(/dernière mesure reçue/.test(mine) && !/Il fait bon|atteint la température/.test(mine), `pièce muette : Ma pièce rassure (« ${mine.slice(0, 300)} »)`);
+      check(!/(^|[^\d])0\s€/.test(mine), `pièce muette : 0 € affiché (« ${mine.slice(0, 300)} »)`);
+      await layout(p, 'pièce muette');
+      await goto(p, 'accueil');
+      const home = await p.locator('#view').innerText();
+      check((home.match(/Il fait bon/g) ?? []).length === 0, `pièce muette : l’Accueil dit « Il fait bon » (« ${home.slice(0, 400)} »)`);
+    } catch (err) {
+      errors.push(`pièce muette : ${err}`);
     }
     await ctx.close();
   }

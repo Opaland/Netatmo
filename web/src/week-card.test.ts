@@ -21,6 +21,7 @@ const week = (expected: number): WeekSummary => ({
   leftOut: new Map(),
   judged: 7,
   enough: true,
+  heating: true,
   unusual: [{ day: '2026-11-05', kwh: 4, expected, z: 3.1 }],
 });
 
@@ -82,13 +83,14 @@ describe('Cette semaine : les jours qui viennent (#799)', () => {
     const calm = { ...week(0), unusual: [] };
     const none = (w: Partial<WeekSummary>) => /week-unusual-none">(.*?)<\/p>/.exec(weekHtml({ ...calm, ...w }))![1];
     expect(none({})).toBe('Aucun jour inhabituel.');
-    expect(none({ judged: 3 })).toBe('Aucun jour inhabituel parmi les 3 jours jugés sur 7 : les autres ne sont pas relevés en entier.');
+    expect(none({ judged: 3 })).toBe('Aucun jour inhabituel parmi les 3 jours jugés sur 7 (les autres : doux, sans chauffage ou pas relevés en entier).');
     expect(none({ judged: 1 })).toMatch(/^Un seul jour jugé sur 7, il n’est pas inhabituel/);
-    expect(none({ judged: 0 })).toMatch(/aucun jour relevé en entier/);
-    expect(none({ enough: false })).toMatch(/trop peu de jours de chauffage relevés pour juger/);
+    expect(none({ judged: 0 })).toMatch(/aucun jour à juger cette semaine/);
+    expect(none({ heating: false, enough: false })).toMatch(/seul le chauffage est jugé/);
+    expect(none({ enough: false })).toMatch(/pas encore assez de jours de chauffage/);
   });
   it('la carte porte le bloc dans son pli', () => {
-    const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, climate: 4, noClimate: null, unusual: [], leftOut: new Map(), judged: 7, enough: true } as WeekSummary;
+    const w = { from: '2026-11-02', to: '2026-11-08', beforeFrom: '2025-11-02', beforeTo: '2025-11-08', kwh: 60, eur: null, climate: 4, noClimate: null, unusual: [], leftOut: new Map(), judged: 7, enough: true, heating: true } as WeekSummary;
     expect(weekHtml(w, '<p id="week-ahead">x</p>')).toMatch(/<p id="week-ahead">x<\/p>\s*<\/details>/);
     expect(weekHtml(w)).not.toMatch(/week-ahead/);
   });

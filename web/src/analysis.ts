@@ -268,9 +268,25 @@ export const MIN_SEASON_DAYS = 30;
  * days » each autumn, a home installed twelve days ago is.
  */
 export function judgedDays(records: DayRecord[], weather: Weather, exclude: Set<string> = new Set()): number {
-  let n = 0;
-  for (const pts of signaturePoints(records, weather).values()) n = Math.max(n, fitSeason(pts.filter((p) => !exclude.has(p[2])))?.n ?? 0);
-  return n;
+  return Math.max(0, ...judgedSeasons(records, weather, exclude).map((s) => s.heating.length));
+}
+
+/** Why there is no simulation of the heating yet: no heating in the selection, no weather, or too few days. */
+export function noSimulationText(records: DayRecord[]): string {
+  return records.some((r) => r.cat === 'heating')
+    ? `Pas encore de simulation : il faut la météo et ${MIN_SEASON_DAYS} jours de chauffage relevés dans une saison.`
+    : 'La sélection ne contient pas de chauffage : choisissez « Tout » ou « Chauffage ».';
+}
+
+/** The seasons with a fit and their heating days: the only days `anomalies` can call unusual. */
+export function judgedSeasons(records: DayRecord[], weather: Weather, exclude: Set<string> = new Set()): { fit: Fit; heating: [number, number, string][] }[] {
+  const out: { fit: Fit; heating: [number, number, string][] }[] = [];
+  for (const all of signaturePoints(records, weather).values()) {
+    const pts = all.filter((p) => !exclude.has(p[2]));
+    const fit = fitSeason(pts);
+    if (fit) out.push({ fit, heating: pts.filter(([t, k]) => t < 15 && k > 0.2) });
+  }
+  return out;
 }
 
 /** Fit only heating days (outdoor below 15 °C and some consumption). */
@@ -755,11 +771,7 @@ export interface Anomaly {
  */
 export function anomalies(records: DayRecord[], weather: Weather, exclude: Set<string> = new Set()): Anomaly[] {
   const out: Anomaly[] = [];
-  for (const all of signaturePoints(records, weather).values()) {
-    const pts = all.filter((p) => !exclude.has(p[2]));
-    const fit = fitSeason(pts);
-    if (!fit) continue;
-    const heating = pts.filter(([t, k]) => t < 15 && k > 0.2);
+  for (const { fit, heating } of judgedSeasons(records, weather, exclude)) {
     const res = heating.map(([t, k]) => k - (fit.slope * t + fit.intercept));
     const sigma = Math.sqrt(res.reduce((s, r) => s + r * r, 0) / Math.max(1, res.length - 2));
     heating.forEach(([t, k, day], i) => {

@@ -209,3 +209,45 @@ describe('spanText : les dates de la carte', () => {
     expect(spanText('2026-11-01', '2026-11-07')).toBe('du 1er au 7 nov.');
   });
 });
+
+describe('jours jugés de la semaine : ceux que la règle des jours inhabituels regarde', () => {
+  /** A season of heating days (3 kWh per degree under 16 °C), then the week to judge. */
+  const season = (from: string, n: number, records: DayRecord[], weather: Weather) => {
+    for (let i = 0; i < n; i++) {
+      const day = addDays(from, i);
+      const t = i % 12;
+      records.push({ day, room: 'salon', cat: 'heating', kwh: 3 * (16 - t) });
+      weather.set(day, [t, t, t]);
+    }
+  };
+  const judged = (records: DayRecord[], weather: Weather, last: string, exclude = new Set<string>()) => {
+    const { judged, enough, heating } = weekSummary(records, weather, exclude, last, noCost);
+    return { judged, enough, heating };
+  };
+  it('compte les jours froids chauffés, sans ceux qui manquent', () => {
+    const records: DayRecord[] = [], weather: Weather = new Map();
+    season('2025-11-01', 60, records, weather);
+    expect(judged(records, weather, '2025-12-30')).toEqual({ judged: 7, enough: true, heating: true });
+    expect(judged(records, weather, '2025-12-30', new Set(['2025-12-28', '2025-12-29'])).judged).toBe(5);
+  });
+  it('un jour doux ou chauffé à l’eau seulement n’est pas jugé', () => {
+    const records: DayRecord[] = [], weather: Weather = new Map();
+    season('2025-11-01', 60, records, weather);
+    week('2026-07-01', 0, 24, records, weather);
+    expect(judged(records, weather, '2026-07-07')).toEqual({ judged: 0, enough: true, heating: true });
+  });
+  it('douze jours, ou les premiers froids d’une saison : pas encore assez', () => {
+    const records: DayRecord[] = [], weather: Weather = new Map();
+    season('2026-12-15', 12, records, weather);
+    expect(judged(records, weather, '2026-12-26').enough).toBe(false);
+    const old: DayRecord[] = [], w2: Weather = new Map();
+    season('2025-11-01', 60, old, w2);
+    season('2026-09-24', 7, old, w2);
+    expect(judged(old, w2, '2026-09-30')).toEqual({ judged: 0, enough: false, heating: true });
+  });
+  it('sans chauffage dans la sélection, le dit', () => {
+    const records: DayRecord[] = [], weather: Weather = new Map();
+    season('2025-11-01', 60, records, weather);
+    expect(judged(records.map((r) => ({ ...r, cat: 'water_heater' as const })), weather, '2025-12-30').heating).toBe(false);
+  });
+});
