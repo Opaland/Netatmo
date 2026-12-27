@@ -2014,13 +2014,11 @@ fieldset.prices input[type='checkbox'] {
 fieldset.prices label:not(.radio) {
   display: grid;
   gap: var(--space-1);
-  font-size: var(--font-sm);
-  color: var(--text-muted);
 }
 /* the label is grey and small, what is typed is not */
-fieldset.prices label:not(.radio) :is(input, select) {
-  color: var(--text);
-  font-size: var(--font-md);
+fieldset.prices label:not(.radio) > span {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
 }
 .contract-row .contract-del {
   color: var(--state-bad);
