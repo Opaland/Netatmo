@@ -116,7 +116,8 @@ px ; il échoue sur une limite dépassée. Il tourne dans la CI (job e2e, une qu
 Ajouter ou relever une limite est une décision du propriétaire : à proposer dans la PR.
 
 **Les scripts e2e** (dans `web/`, un par ligne de `package.json`), ce qu'ils vérifient et les jobs de
-`ci.yml` qui les lancent : `e2e` en Chromium (et la porte locale), `e2e-webkit` et
+`ci.yml` qui les lancent : `e2e` et `e2e-balayage` (le balayage et le clavier, dans leur propre job,
+D95) en Chromium (et la porte locale), `e2e-webkit` et
 `e2e-webkit-parcours` en WebKit (`E2E_BROWSER=webkit`). Pour en relancer un seul : `npm run build`,
 puis `npm run e2e:<nom>` (et les fixtures d'abord quand la colonne le dit). « Autres workflows » :
 les autres fichiers de `.github/workflows/` qui le lancent, par `npm run` ou par `node e2e/<fichier>.mjs`
@@ -158,8 +159,8 @@ tableau est tenu d'accord avec les workflows et `package.json` par `web/src/cont
 | `e2e:bilan` | #722, le bilan de la saison de chauffe et de l'année rédigé par l'IA, dans le Rapport annuel, sur `bilan-redige` : la saison dans le rapport de sa dernière année, l'année dans le sien ; la carte, son étiquette « rédigée par l'IA », le texte, les chiffres calculés, les trois pistes classées par euros et leur hypothèse, « Les chiffres font foi » peints à 360 px, texte 200 % ; « à climat égal » du bilan égal à celui du rapport ; les pièces sous leur nom ; axe ; rien sur la démo, sans le drapeau (Chromium seulement) | `e2e` | — | build, fixtures |
 | `e2e:questions-ia` | #727, les questions du mois répondues par l'IA, sous l'analyse (Outils → Analyse IA), sur `questions-repondues` : les questions listées, aucune réponse avant un toucher ; au toucher, la question et sa réponse en deux bulles (la question à droite), l'étiquette « rédigée par l'IA », le texte et « Les chiffres font foi » peints dans la carte, à 1 280 px et à 360 px, texte 200 % ; la question touchée marquée et gardant le focus ; les pièces sous leur nom ; axe ; rien sur la démo, sans le drapeau (Chromium seulement) | `e2e` | — | build, fixtures |
 | `e2e:facture` | #802, #801, la facture entière du logement, sur la démo : l'Accueil (iPhone 13) a UNE tuile « Facture du logement, <période>, abonnement compris » à la place de « Fin d'année estimée », peinte, avec le mois en cours et la régularisation attendue, sans carte Budget, et tient dans ses trois écrans ; la tuile mène à Outils → « Facture du logement et mensualités », qui dit le même total et la même régularisation et dont les lignes s'additionnent (énergie + abonnement = facturé ; facturé + reste = facture prévue) ; dans ⚙ Objectifs et alertes, une mensualité saisie change la régularisation aussitôt (à payer, puis remboursés), le même montant sur les trois écrans, une mensualité effacée ramène la facture à l'année civile, une mensualité saisie avant son mois reste dans le champ ; un budget sous la projection met UNE ligne « Budget … dépassé en projection » dans « À faire », qui mène à la page ; la ligne reste tant que la projection dépasse le budget (hystérésis), n'apparaît pas sous la marge sur un appareil jamais alerté, part quand le budget repasse au-dessus ; sur `quelques-jours`, une raison en toutes lettres, jamais 0 € ; axe sur les trois écrans ; rien ne dépasse à 360 px, texte 200 % (Chromium seulement) | `e2e` | — | build, fixtures |
-| `e2e:sweep` | le balayage (chaque route, fixtures, affichages, invariants), l'explorateur de contrôles, puis `e2e:clavier` ; portée réduite en WebKit | `e2e`, `e2e-webkit` | `deploy.yml`, `e2e-complet.yml`, `smoke-reel.yml` | build, fixtures |
-| `e2e:clavier` | le parcours au clavier seul (anneau de focus, élément peint), à 100 % et à 200 % ; lancé par `e2e:sweep` | `e2e`, `e2e-webkit` | `e2e-complet.yml` | build, fixtures |
+| `e2e:sweep` | le balayage (chaque route, fixtures, affichages, invariants), l'explorateur de contrôles, puis `e2e:clavier` ; portée réduite en WebKit | `e2e-balayage`, `e2e-webkit` | `deploy.yml`, `e2e-complet.yml`, `smoke-reel.yml` | build, fixtures |
+| `e2e:clavier` | le parcours au clavier seul (anneau de focus, élément peint), à 100 % et à 200 % ; lancé par `e2e:sweep` | `e2e-balayage`, `e2e-webkit` | `e2e-complet.yml` | build, fixtures |
 | `e2e:en-ligne` | le site publié, dans la démo : `build.json` au commit attendu, puis chaque fichier publié que la page charge (précache de `sw.js`, `demo/*`, tarifs, icônes ; jamais `data/`) en 200 dans les 5 min (#648 : une attente avant de vérifier, pas un nouvel essai ; au-delà, chaque fichier non servi est nommé avec son statut), manifeste, `sw.js`, aucune erreur ni fichier en 4xx ; lancé par `deploy.yml` (job `site-en-ligne`, `SITE_URL`, `EXPECTED_COMMIT`) après chaque publication | — | `deploy.yml` | un site publié |
 
 Un test du collecteur n'est jamais ignoré faute de module (#759) : le module s'importe en tête du
@@ -220,7 +221,7 @@ du texte dans les faits, texte chiffré, coût rangé) est vérifié par le harn
 3. **Une pull request** qui suit le [gabarit](.github/pull_request_template.md) : `Closes #n`, ce qui a
    été vérifié, captures mobile et bureau (clair et sombre) si l'interface change, README / docs /
    `CHANGELOG.md` à jour. Une PR = un sujet.
-4. **CI verte** obligatoire (collecteur, application, e2e).
+4. **CI verte** obligatoire (collecteur, application, e2e, balayage).
 5. **Fusion en squash** par le mainteneur ; l'issue se ferme.
 
 **Plan du `CHANGELOG.md`** (à partir de la v3.1 ; les versions précédentes gardent leur forme). Chaque

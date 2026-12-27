@@ -176,10 +176,14 @@ const amount = (v: number, unit: '€' | 'kWh') => withUnit(nf0.format(Math.roun
  */
 export const writtenGap = (m: MoneyVerdict) => Math.round(m.actual) - Math.round(m.expected);
 
-/** « 3 € de moins que d'habitude », « Comme d'habitude » under a euro (or a kWh). */
+/**
+ * « 3 € de moins que d'habitude » ; « Comme d'habitude » inside the threshold of verdict() (its
+ * level « normal »), or under a euro (or a kWh). #879: one threshold with the vue Proche
+ * (plain.ts, verdictTitle), which said « comme d'habitude » of a month this headline called a saving.
+ */
 export function verdictHeadline(m: MoneyVerdict): string {
   const gap = writtenGap(m);
-  if (gap === 0) return "Comme d'habitude";
+  if (m.level === 'normal' || gap === 0) return "Comme d'habitude";
   return `${amount(gap, m.unit)} de ${gap < 0 ? 'moins' : 'plus'} que d'habitude`;
 }
 
