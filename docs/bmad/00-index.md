@@ -18,12 +18,12 @@ Ce dossier ajoute une revue par 72 personas pour mesurer les besoins avant de co
 |---|---|---|---|
 | 01 | [01-project-brief.md](01-project-brief.md) | Analyst | Problème, utilisateurs, objectifs, KPI, contraintes, risques |
 | 02 | [02-revue-50-personas.md](02-revue-50-personas.md) | Analyst / UX | 50 personas, verdicts, propositions, synthèse des 15 besoins, mesure du besoin domotique et IA ; § 12 : personas 51 à 62 ajoutés ; § 13 : personas 63 à 72 (fin de v1.6) |
-| — | [revues/](revues/) | Analyst / PO | Revue de cadrage et de fin de chaque version (v1.2 à v3.1) |
+| — | [revues/](revues/) | Analyst / PO | Revue de cadrage et de fin de chaque version (v1.2 à v3.1), puis [v3.2](revues/v3.2.md) pour les travaux d’après la v3.1 |
 | 03 | [03-prd.md](03-prd.md) | PM | Vision, personas retenus, exigences FR / NFR, hors périmètre, plan de versions |
 | 04 | [04-architecture.md](04-architecture.md) | Architect | Architecture actuelle, modèle de données chiffré, couche IA, pont local, ADR |
 | 05 | [05-epics-stories.md](05-epics-stories.md) | PO / SM | Épopées, récits utilisateur, critères d'acceptation, taille, priorité, statut |
 | 06 | [06-qa-strategy.md](06-qa-strategy.md) | QA | Stratégie de test, matrice de risques, définition de « terminé » |
-| — | [decisions.md](decisions.md) | PO | Les décisions du propriétaire D1 à D109 (§ 10 des revues de fin et, depuis la v3.1, des cadrages) et celles des issues de l'audit design du 02/12/2026 qu'il a tranchées (D113, D114, D117) en un seul tableau, par sujet, avec leur état, pour trancher en une fois (#680) |
+| — | [decisions.md](decisions.md) | PO | Les décisions du propriétaire D1 à D109, puis les suivantes (§ 10 des revues de fin et, depuis la v3.1, des cadrages) et celles des issues de l'audit design du 02/12/2026 qu'il a tranchées (D113, D114, D117) en un seul tableau, par sujet, avec leur état, pour trancher en une fois (#680) |
 | — | [feuille-de-route.md](feuille-de-route.md) | PM / PO | Versions v1.8 à v3.1, ce qui pourrait suivre (à décider par le propriétaire), jalon « Matériel », règle de passage d'une version à la suivante (12/11/2026) |
 
 Documents antérieurs, toujours valables : [README](../../README.md), [notes API](../api-notes.md),
