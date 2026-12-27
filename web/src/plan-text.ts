@@ -8,6 +8,7 @@
 // mark grows with its letters, around the centre of its cell, or becomes a dot when its letters
 // would cover the next cells. Called after each drawing and when the drawing changes width.
 import { CHAR_EM, fitName } from './floorplan';
+import { unwatchSize, watchSize } from './resize-watch';
 import { esc } from './ui';
 
 /** Height of a line of a room's label, in font sizes. */
@@ -136,22 +137,21 @@ export function placeMark(g: SVGGElement, floor: number) {
   text?.setAttribute('font-size', String(font));
 }
 
-/** The drawings watched, with their observer (#550: each render replaces the drawing). */
-const watched = new Map<SVGSVGElement, ResizeObserver>();
+/** The drawings watched (#550: each render replaces the drawing). */
+const watched = new Set<SVGSVGElement>();
 /** Lay out now, and again whenever the drawing changes width (a rotation, a resized window). A
- * drawing that left the document stops being watched: when its observer is told (a removed
- * element is reported at size 0), and at the latest when the next drawing is watched. */
+ * drawing that left the document stops being watched: when it is reported (a removed element is
+ * reported at size 0), and at the latest when the next drawing is watched. */
 export function watchPlanText(svg: SVGSVGElement | null) {
-  for (const [old, obs] of watched) if (!old.isConnected) forget(old, obs);
+  for (const old of watched) if (!old.isConnected) forget(old);
   if (!svg) return;
   fitPlanText(svg);
-  if (watched.has(svg) || typeof ResizeObserver === 'undefined') return;
-  const obs = new ResizeObserver(() => (svg.isConnected ? fitPlanText(svg) : forget(svg, obs)));
-  watched.set(svg, obs);
-  obs.observe(svg);
+  if (watched.has(svg)) return;
+  watched.add(svg);
+  watchSize(svg, () => (svg.isConnected ? fitPlanText(svg) : forget(svg))); // #937: the one observer of the app
 }
-function forget(svg: SVGSVGElement, obs: ResizeObserver) {
-  obs.disconnect();
+function forget(svg: SVGSVGElement) {
+  unwatchSize(svg);
   watched.delete(svg);
 }
 /** For the tests: how many drawings are watched. */

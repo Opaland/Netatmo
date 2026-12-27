@@ -1,0 +1,293 @@
+// #802, #801: the whole bill of the home — « combien va me coûter l'électricité, et ma mensualité
+// est-elle la bonne ? ». Pure functions (bill.test.ts); the views give the meter, the prices and
+// the preferences (views/bill-state.ts).
+//
+// One rule, one place (AGENTS.md §5): the bill of a period is what « Recouper avec une facture »
+// computes (invoice.ts, reconcile: the Linky kWh at the price of each day of the contract, a day
+// without a reading at the average of the others, the subscription prorated per day), and the
+// rest of the period is the one of the Accueil (home.ts, referenceRests: the same days of the
+// previous years, at the pace of this one).
+import { addDays, dayShareOfYear, minusYears } from './aggregate';
+import { MONTHS_LONG, monthShort, withUnit } from './glossary';
+import { paceRatio, referenceRests } from './home';
+import { type InvoiceData, periodDays, reconcile, tolerance } from './invoice';
+
+// ------------------------------------------------------------------ preferences read back
+/** The monthly payments of the supplier's plan. */
+export interface BillPlan {
+  /** € a month. */
+  monthly: number;
+  /** Month of the regularisation invoice, 1 to 12 (the anniversary of the plan). */
+  month: number;
+  /** Payments a year: the regularisation invoice often takes the place of the twelfth. */
+  count: number;
+}
+export const PLAN_COUNTS = [10, 11, 12] as const;
+export const DEFAULT_COUNT = 11;
+/** A payment read back is kept under this (€ a month). */
+export const MAX_MONTHLY = 10000;
+
+/** A clean plan or null: what the device stored is never trusted blindly (fuzz.test.ts). */
+export function validPlan(v: unknown): BillPlan | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const { monthly, month } = o;
+  const count = o.count === undefined ? DEFAULT_COUNT : o.count;
+  if (typeof monthly !== 'number' || !Number.isFinite(monthly) || monthly <= 0 || monthly >= MAX_MONTHLY) return null;
+  if (typeof month !== 'number' || !Number.isInteger(month) || month < 1 || month > 12) return null;
+  if (!PLAN_COUNTS.some((c) => c === count)) return null;
+  return { monthly, month, count: count as number };
+}
+
+/** What the annual budget counts: the heating and the hot water without the subscription (the first budget), or the whole bill. */
+export type BudgetScope = 'heat' | 'home';
+export const validBudgetScope = (v: unknown): BudgetScope => (v === 'home' ? 'home' : 'heat');
+
+// ------------------------------------------------------------------ the period billed
+export interface BillPeriod {
+  from: string;
+  /** Last day, included. */
+  end: string;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** The twelve months of the regularisation invoice of `month`: from its 1st to the eve of its return, around `last`. */
+export function billingPeriod(month: number, last: string): BillPeriod {
+  const y = Number(last.slice(0, 4));
+  const start = last >= `${y}-${pad(month)}-01` ? y : y - 1;
+  return { from: `${start}-${pad(month)}-01`, end: addDays(`${start + 1}-${pad(month)}-01`, -1) };
+}
+
+/** Without a plan, the year of the budget: 1 January to 31 December. */
+export const calendarYear = (last: string): BillPeriod => ({ from: `${last.slice(0, 4)}-01-01`, end: `${last.slice(0, 4)}-12-31` });
+
+/** « 2026 », « mars 2026 à févr. 2027 ». */
+export function periodLabel(p: BillPeriod): string {
+  if (p.from.endsWith('-01-01') && p.end === `${p.from.slice(0, 4)}-12-31`) return p.from.slice(0, 4);
+  return `${monthShort(p.from.slice(0, 7))} à ${monthShort(p.end.slice(0, 7))}`;
+}
+
+// ------------------------------------------------------------------ the bill so far
+/** Why the app cannot tell the bill: it says so, and invents nothing. */
+export type BillGap = 'no-meter' | 'no-price' | 'too-few-days' | 'too-many-missing' | 'no-reference';
+
+/** Days read by the meter under which a period says nothing yet. */
+export const BILL_MIN_DAYS = 7;
+/** Share of the days read under which the average of the others no longer stands for the missing ones. */
+export const BILL_MIN_COVERAGE = 0.5;
+/** Share of the days read under which a previous year is no reference for the days to come. */
+export const REF_MIN_COVERAGE = 0.9;
+/** Days of the period before its pace against the year before is taken. */
+export const PACE_MIN_DAYS = 30;
+
+export interface BillSoFar {
+  from: string;
+  to: string;
+  days: number;
+  measuredDays: number;
+  /** Days without a reading, counted at the average of the others (« incomplet », never 0). */
+  missingDays: number;
+  /** kWh of the meter, the days without a reading included at the average. */
+  kwh: number;
+  energy: number;
+  subscription: number;
+  total: number;
+  /** €/kWh, all taxes included, over the days read. */
+  avgPrice: number;
+}
+
+/**
+ * What the supplier would bill for [from, to]: the invoice check asked for a period with no
+ * invoice (reconcile, subscription included).
+ */
+export function billSoFar(from: string, to: string, d: InvoiceData): BillSoFar | BillGap {
+  // without the meter, reconcile prices the radiators and the water heater: not the whole bill
+  if (!d.linky.size) return 'no-meter';
+  const r = reconcile({ from, to, amount: 0, kwh: null, subscription: true, estimated: false }, d);
+  if (r.linkyDays < BILL_MIN_DAYS) return 'too-few-days';
+  if (r.linkyDays / r.days < BILL_MIN_COVERAGE) return 'too-many-missing';
+  if (r.energy === null || r.subscription === null || r.appTotal === null || r.avgPrice === null) return 'no-price';
+  return { from, to, days: r.days, measuredDays: r.linkyDays, missingDays: r.missingDays, kwh: r.appKwh, energy: r.energy, subscription: r.subscription, total: r.appTotal, avgPrice: r.avgPrice };
+}
+
+// ------------------------------------------------------------------ the projection
+export interface BillProjection {
+  period: BillPeriod;
+  soFar: BillSoFar;
+  /** kWh still expected to the end of the period. */
+  restKwh: number;
+  restEnergy: number;
+  restSubscription: number;
+  /** The bill at the end of the period, and its range (« as the years before » to « at this year's pace »). */
+  total: number;
+  low: number;
+  high: number;
+  /** Previous years the rest is taken from (0 once the period is over). */
+  refs: number;
+  /** Pace of this period against the same days a year earlier (½ to 2; 1 when unknown). */
+  ratio: number;
+}
+
+/** kWh of the meter over [from, to], the few days without a reading at the average; null when too many are missing. */
+function meterSum(linky: Map<string, number>, from: string, to: string): number | null {
+  const days = periodDays(from, to);
+  let kwh = 0;
+  let read = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const v = linky.get(d);
+    if (v === undefined) continue;
+    kwh += v;
+    read++;
+  }
+  return read / days < REF_MIN_COVERAGE ? null : (kwh / read) * days;
+}
+
+/**
+ * The bill at the end of `period`, on the last day of the data: what is billed so far, plus the
+ * days to come as the same days of the previous years (referenceRests, the rule of « fin de
+ * période » of the Accueil) at the pace of this period, priced at the prices known for those days,
+ * plus their subscription. The range goes from the lowest reference year « as it was » to the
+ * highest « at this year's pace »: two hypotheses named, no figure invented.
+ */
+export function projectBill(period: BillPeriod, last: string, d: InvoiceData): BillProjection | BillGap {
+  const soFar = billSoFar(period.from, last < period.end ? last : period.end, d);
+  if (typeof soFar === 'string') return soFar;
+  if (last >= period.end) return { period, soFar, restKwh: 0, restEnergy: 0, restSubscription: 0, total: soFar.total, low: soFar.total, high: soFar.total, refs: 0, ratio: 1 };
+  let first = '';
+  for (const day of d.linky.keys()) if (!first || day < first) first = day;
+  const refs = referenceRests((f, t) => meterSum(d.linky, f, t), last, period.end, first);
+  if (!refs.length) return 'no-reference';
+  // the pace: this period against the same days a year earlier, once it is long enough to say
+  const before = soFar.days >= PACE_MIN_DAYS && minusYears(period.from) >= first ? meterSum(d.linky, minusYears(period.from), minusYears(last)) : null;
+  const ratio = before ? paceRatio(soFar.kwh / before) : 1;
+  // the days to come: the price announced for each (a new tariff counts for its days), and their subscription
+  const s = Math.min(1, Math.max(0, d.offShare));
+  let price = 0;
+  let priced = 0;
+  let restSubscription = 0;
+  for (let day = addDays(last, 1); day <= period.end; day = addDays(day, 1)) {
+    const p = d.priceAt(day);
+    if (!p) continue;
+    price += s * p.hc + (1 - s) * p.hp;
+    priced++;
+    restSubscription += dayShareOfYear(p.fixedYear, day);
+  }
+  const unit = priced ? price / priced : soFar.avgPrice;
+  const mean = refs.reduce((a, b) => a + b, 0) / refs.length;
+  const at = (kwh: number) => soFar.total + kwh * unit + restSubscription;
+  const restKwh = mean * ratio;
+  return {
+    period,
+    soFar,
+    restKwh,
+    restEnergy: restKwh * unit,
+    restSubscription,
+    total: at(restKwh),
+    low: at(Math.min(...refs) * Math.min(1, ratio)),
+    high: at(Math.max(...refs) * Math.max(1, ratio)),
+    refs: refs.length,
+    ratio,
+  };
+}
+
+// ------------------------------------------------------------------ monthly payments (#802)
+export interface Regularisation {
+  /** What the plan pays over the period. */
+  paid: number;
+  /** Projected bill − payments: positive to pay, negative refunded. */
+  due: number;
+  low: number;
+  high: number;
+  /** Under the tolerance of the invoice check: the payments are right. */
+  settled: boolean;
+}
+
+export function regularisation(p: { total: number; low: number; high: number }, plan: BillPlan): Regularisation {
+  const paid = plan.monthly * plan.count;
+  const due = p.total - paid;
+  return { paid, due, low: p.low - paid, high: p.high - paid, settled: Math.abs(due) <= tolerance(p.total) };
+}
+
+/** The monthly payment that would leave nothing to settle, rounded up to the euro. */
+export const fairMonthly = (total: number, count: number): number => Math.ceil(total / count - 1e-9);
+
+const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const eur = (v: number) => withUnit(nf0.format(Math.round(Math.abs(v))), '€');
+const inMonth = (month: number) => `en ${MONTHS_LONG[month - 1]}`;
+
+/** « ≈ 140 € à payer en mars », « ≈ 60 € remboursés en mars », « régularisation proche de zéro en mars ». */
+export function regularisationText(r: Regularisation, month: number): string {
+  if (r.settled) return `régularisation proche de zéro ${inMonth(month)}`;
+  return `≈ ${eur(r.due)} ${r.due > 0 ? 'à payer' : 'remboursés'} ${inMonth(month)}`;
+}
+
+/** The range of a regularisation, in the order of the amounts written; empty when both ends read the same. */
+export function rangeText(low: number, high: number): string {
+  const [a, b] = [Math.round(low), Math.round(high)];
+  if (a === b) return '';
+  if (a >= 0) return `entre ${eur(a)} et ${eur(b)} à payer`;
+  if (b <= 0) return `entre ${eur(b)} et ${eur(a)} remboursés`;
+  return `entre ${eur(a)} remboursés et ${eur(b)} à payer`;
+}
+
+// ------------------------------------------------------------------ budget alert (#801)
+/** The projection must exceed the budget by this share before the alert starts (the noise of a projection). */
+export const BUDGET_ALERT_MARGIN = 0.05;
+
+/**
+ * #801: is the alert « budget dépassé en projection » on? It starts once the projection exceeds
+ * the budget by BUDGET_ALERT_MARGIN, and stays (`was`) until the projection is back under the
+ * budget: a projection that hovers around the budget does not blink from one day to the next.
+ */
+export function budgetAlert(was: boolean, projected: number, budget: number): boolean {
+  if (!Number.isFinite(projected) || !Number.isFinite(budget) || budget <= 0) return false;
+  if (projected > budget * (1 + BUDGET_ALERT_MARGIN)) return true;
+  if (projected <= budget) return false;
+  return was;
+}
+
+/** What a budget counts, in the words of its label (one total per scope on a screen: #749, #886). */
+export const BUDGET_SCOPE_WORDS: Record<BudgetScope, string> = {
+  heat: 'chauffage et eau chaude, hors abonnement',
+  home: 'facture du logement, abonnement compris',
+};
+
+// ------------------------------------------------------------------ words
+/** Why there is no bill (or no projection), said to who reads: nothing is invented in its place. */
+export function gapText(g: BillGap): string {
+  switch (g) {
+    case 'no-meter':
+      return 'Sans compteur Linky, l’appli ne connaît que le chauffage et l’eau chaude : elle ne peut pas dire la facture entière du logement.';
+    case 'no-price':
+      return 'Aucun prix connu sur cette période : renseignez votre contrat ou vos prix pour chiffrer la facture.';
+    case 'too-few-days':
+      return `La période commence : moins de ${BILL_MIN_DAYS} jours relevés par le compteur Linky. Rien n’est estimé avant.`;
+    case 'too-many-missing':
+      return 'Plus de la moitié des jours de la période n’ont pas de relevé Linky : la facture n’est pas estimée sur si peu.';
+    default:
+      return 'Pas d’année précédente relevée par le compteur Linky sur les jours à venir : la facture à ce jour est connue, pas sa projection.';
+  }
+}
+
+export interface BillTile {
+  /** « Facture du logement, mars 2026 à févr. 2027, abonnement compris ». */
+  label: string;
+  /** « ≈ 2 510 € ». */
+  value: string;
+  /** « dont novembre, au 8 : 61 € » (empty when the month cannot be told yet). */
+  month: string;
+  /** The regularisation expected, or the question that leads to the detail. */
+  line: string;
+}
+
+/** The words of the tile « Facture du logement » of the Accueil: the scope of each amount is in its label. */
+export function billTile(p: BillProjection, month: BillSoFar | null, plan: BillPlan | null): BillTile {
+  const day = month ? Number(month.to.slice(8, 10)) : 0;
+  return {
+    label: `Facture du logement, ${periodLabel(p.period)}, abonnement compris`,
+    value: `${p.refs ? '≈ ' : ''}${eur(p.total)}`,
+    month: month ? `dont ${MONTHS_LONG[Number(month.to.slice(5, 7)) - 1]}, au ${day === 1 ? '1er' : day}\u00a0: ${eur(month.total)}` : '',
+    line: plan ? `Régularisation\u00a0: ${regularisationText(regularisation(p, plan), plan.month)}` : 'Ma mensualité est-elle la bonne ?',
+  };
+}

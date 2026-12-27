@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysSpan, namesList, offlineItem, orderTodo, renewItem, TODO_RANK, type TodoItem } from './todo';
+import { budgetItem, daysSpan, namesList, offlineItem, orderTodo, renewItem, TODO_RANK, type TodoItem } from './todo';
 
 const item = (key: string, rank: number, title = key): TodoItem => ({ key, rank, state: 'info', title, sub: '', href: '#x' });
 
@@ -62,5 +62,17 @@ describe('« À faire » (D140)', () => {
     expect([off.state, renew.state, off.title, off.href]).toEqual(['warn', 'warn', '2 radiateurs hors ligne', '#pieces']);
     expect(orderTodo([renew, off]).map((x) => x.key)).toEqual(['offline', 'renew']);
     expect(orderTodo([item('b', 1), item('a', 1)]).map((x) => x.key)).toEqual(['a', 'b']);
+  });
+
+  it('#801: a budget exceeded in projection is one row, after what is urgent, with its scope named', () => {
+    const home = budgetItem({ year: 2026, scope: 'home', projected: 2750.4, budget: 2600 }, '#outils-mensualites');
+    expect(home.rank).toBeGreaterThan(TODO_RANK.tariff);
+    expect(home.state).toBe('warn');
+    expect(home.title).toBe('Budget 2026 dépassé en projection');
+    expect(home.sub.replace(/[\u00a0\u202f]/g, ' ')).toBe('Facture du logement, abonnement compris : ≈ 2 750 € prévus pour un budget de 2 600 €.');
+    expect(home.href).toBe('#outils-mensualites');
+    const heat = budgetItem({ year: 2026, scope: 'heat', projected: 1200, budget: 1000 }, '#x');
+    expect(heat.sub.replace(/[\u00a0\u202f]/g, ' ')).toBe('Chauffage et eau chaude, hors abonnement : ≈ 1 200 € prévus pour un budget de 1 000 €.');
+    expect(orderTodo([home, { ...home, key: 'cold', rank: TODO_RANK.cold }]).map((x) => x.key)).toEqual(['cold', 'budget']);
   });
 });

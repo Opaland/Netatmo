@@ -31,6 +31,7 @@ export const TOOLS = {
   thermodynamique: 'Un chauffe-eau thermodynamique',
   consigne: 'Demander 1\u00a0°C de moins aux radiateurs',
   teletravail: 'Une journée de télétravail',
+  mensualites: 'Facture du logement et mensualités',
   facture: 'Une facture',
   plannings: 'Mes plannings',
   analyse: 'Analyse IA du mois',
