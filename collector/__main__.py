@@ -23,7 +23,7 @@ import json
 import logging
 import os
 import sys
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -421,7 +421,8 @@ MEROSS_SILENT_NIGHTS = 3
 def _silent_nights(sources: Sources, counts) -> int:
     """V3: nights in a row (days, not runs) when the account has plugs and none gives its history:
     offline, or online and failing (a device without a meter does not count as an answer). Kept in
-    the source's state; one history read starts over."""
+    the source's state; one history read starts over, and so does a night without a count (#871 L16:
+    Meross not reached, no collection)."""
     st = sources.state.setdefault("meross", {})
     if counts.with_history or counts.plugs <= counts.unmetered:
         st.pop("silent", None)
@@ -429,7 +430,8 @@ def _silent_nights(sources: Sources, counts) -> int:
     nights, last = st.get("silent", [0, None])
     today = sources.now[:10]
     if last != today:
-        nights += 1
+        yesterday = (date.fromisoformat(today) - timedelta(days=1)).isoformat()
+        nights = nights + 1 if last == yesterday else 1
     st["silent"] = [nights, today]
     return nights
 

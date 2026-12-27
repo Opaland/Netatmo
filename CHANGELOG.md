@@ -83,6 +83,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 - **Un interrupteur Meross sans compteur ne masque plus des prises muettes** (V3) : seule une prise qui
   rend son historique remet le décompte des nuits à zéro.
+- **Les « 3 nuits » sans prise Meross se suivent vraiment** (#871) : une nuit sans relevé des prises (connexion
+  à Meross en échec, collecte non partie) remet le décompte à zéro ; il additionnait jusqu'ici des nuits muettes
+  séparées par ces trous.
 - **Une prise Meross muette plusieurs mois n'est plus comptée deux fois** (#871) : l'appareil permanent qu'elle
   mesure restait dans la veille en plus de sa ligne. Le coût annuel d'une prise ajoutée récemment part de son
   premier jour, et non du début de la période.

@@ -542,6 +542,38 @@ def test_a_night_no_plug_answers_fails_the_source_from_the_third(tmp_path, monke
     assert sources.state["meross"]["ok"].startswith("2026-12-06")
 
 
+def test_a_night_not_seen_starts_the_three_over(tmp_path, monkeypatch):
+    """#871 L16: the three nights follow each other; a night without an answer from Meross (login in
+    failure, no collection) between two silent ones starts the count over."""
+    import collector.__main__ as main
+
+    sources = main.Sources(None)
+    store = Store(tmp_path, "pw")
+    settings = Settings(meross_email=EMAIL, meross_password=PASSWORD)
+
+    def night(day: str, fails: bool = False) -> str:
+        sources.now = f"{day}T03:00:00+00:00"
+
+        def collect(*a, **k):
+            if fails:
+                raise meross.MerossError("login refused")
+            return meross.Counts(plugs=2)
+
+        monkeypatch.setattr(meross, "collect", collect)
+        return main._meross(settings, store, TZ, sources)
+
+    night("2026-12-01")
+    night("2026-12-02")
+    night("2026-12-03", fails=True)
+    assert "depuis" not in night("2026-12-04")  # the first night of a new count, not the third
+    night("2026-12-05")
+    assert "3 nuits" in night("2026-12-06")
+    assert "depuis" not in night("2027-01-09")  # weeks without a collection
+    night("2027-12-31")
+    night("2028-01-01")
+    assert "3 nuits" in night("2028-01-02")  # across a new year
+
+
 def test_a_device_without_meter_does_not_hide_silent_plugs(tmp_path, monkeypatch):
     """Two metering plugs offline and an online switch: nothing is measured. A switch alone is fine."""
     import collector.__main__ as main
