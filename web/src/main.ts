@@ -4,7 +4,7 @@
 // Each view lives in src/views/, shared helpers in src/ui.ts, state in src/app.ts.
 import { toCsv } from './aggregate';
 import { type State, activeRooms, app, ds, onDatasetOpened, onLock, setDataset, setRenderer, setState, state } from './app';
-import { disposeAll, useChartPrefs } from './charts';
+import { disposeAll, fitToSheet, useChartPrefs } from './charts';
 import { BadEnvelope, InsecureContext, WrongPassphrase } from './crypto';
 import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, openRemembered, recallKey } from './data';
 import { type Ctl, cardHandlers, dispatch } from './events';
@@ -161,6 +161,7 @@ function render() {
   // the main content lands on the title, and nothing of the page lies outside a landmark (1.3.1, 2.4.1)
   app.innerHTML = html`
   <header class="top" data-swipe="${swipePeriod(route) ? 'period' : 'tab'}">
+    <button type="button" class="btn secondary skip" data-skip>Aller au contenu</button>
     <div class="title">
       <p class="home-name">${esc(meta.home.name)}${ds.source === 'demo' ? ' <span class="tag tag-info">démo</span>' : ''}</p>
     </div>
@@ -175,7 +176,7 @@ function render() {
       )
       .join('')}
   </nav>
-  <main>
+  <main tabindex="-1">
   ${s.stale ? alertHtml('bad', `Données arrêtées au ${esc(s.date)} (il y a ${s.days} jours) : la collecte est peut-être en panne. <a href="#etat">Voir pourquoi</a>`) : ''}
   <p class="offline" id="net-status" role="status" hidden></p>
   ${
@@ -243,15 +244,31 @@ function renderView(view: HTMLElement, route: Route) {
 // focus has moved on, so that it lands on the next field again (found by its id or data-*).
 let deferred = false;
 let pending = false;
+let settling: HTMLElement | null = null;
 setRenderer(() => {
   if (!deferred) return render();
   if (pending) return;
   pending = true;
+  const field = settling;
   setTimeout(() => {
     pending = false;
-    render();
+    // read once the change is over: Chromium has no active element while a date moves on to its next segment
+    if (field && field === document.activeElement) redrawOnBlur(field);
+    else render();
   });
 });
+
+/**
+ * #981: a date typed at the keyboard changes at every digit; a redraw at each of them sent the
+ * typing back to the first segment (15/11/2023 typed slowly was saved as 01/03/2023). A field marked
+ * `data-settle` is saved at each change, but the page is drawn again only once the focus leaves it.
+ */
+const redrawAt = new WeakSet<HTMLElement>();
+function redrawOnBlur(el: HTMLElement) {
+  if (redrawAt.has(el)) return;
+  redrawAt.add(el);
+  el.addEventListener('blur', () => setTimeout(() => el.isConnected && render()), { once: true });
+}
 
 // ------------------------------------------------------------------ events (#257: one delegation)
 const pageHandlers = () => pageOf(currentRoute()).handlers ?? [];
@@ -266,6 +283,11 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     e.preventDefault();
     if (a.dataset.back !== undefined && depth() > 0) history.back();
     else navigate(href.slice(1), a.dataset.back !== undefined);
+    return true;
+  }
+  if (el.dataset.skip !== undefined) {
+    // #983: a button, not a link: the address of the app is its route
+    app.querySelector<HTMLElement>('main')?.focus();
     return true;
   }
   if (el.dataset.view) {
@@ -422,6 +444,7 @@ app.addEventListener('change', (e) => {
   const t = e.target as Ctl;
   if (!ds) return;
   deferred = typed(t);
+  settling = t.dataset.settle !== undefined ? t : null;
   if (deferred) viewRendered(); // not ready until the deferred redraw (#260)
   const sel = typed(t) ? null : focusSelector(t);
   try {
@@ -454,6 +477,9 @@ app.addEventListener('focusout', (e) => {
 for (const q of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(forced-colors: active)']) {
   window.matchMedia(q).addEventListener('change', () => ds && render());
 }
+// #984: on paper a chart is drawn at the width of the sheet; it takes its own back after
+window.addEventListener('beforeprint', () => fitToSheet(true));
+window.addEventListener('afterprint', () => fitToSheet(false));
 
 app.addEventListener('keydown', (e) => {
   if (onRadioKey(e)) return; // #741: a segmented control, one Tab stop, the arrows inside

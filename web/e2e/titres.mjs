@@ -139,7 +139,7 @@ try {
       page: document.getElementById('view').dataset.page,
       lists: [...document.querySelectorAll('#view .card:not(.fold) .list')]
         .filter((l) => l.getClientRects().length)
-        .map((l) => ({ touch: !!l.querySelector('a.row, button.row'), border: parseFloat(getComputedStyle(l).borderTopWidth) })),
+        .map((l) => ({ mixed: !!l.querySelector('a.row, button.row') && !!l.querySelector(':scope > li > div.row'), touch: !!l.querySelector('a.row, button.row'), border: parseFloat(getComputedStyle(l).borderTopWidth) })),
     }));
     if (lists.page !== screen) failures.push(`${screen} : l'écran rendu est « ${lists.page} »`);
     // a section of a flat screen has no box: no side border, no background of its own
@@ -155,6 +155,9 @@ try {
     subLists += lists.lists.length;
     const wrong = lists.lists.filter((l) => l.touch !== l.border > 0).length;
     if (wrong) failures.push(`${screen} : ${wrong} liste(s) dont le contour ne dit pas si elle se touche`);
+    // #920: in the page of a room, what is read is not framed with the row that opens something
+    const mixed = screen === room ? lists.lists.filter((l) => l.mixed).length : 0;
+    if (mixed) failures.push(`${screen} : ${mixed} liste(s) mêlant des faits et une ligne à toucher (#920)`);
   }
   if (!subLists || !subCards) failures.push(`sous-écrans : listes (${subLists}) ou sections (${subCards}) non mesurées, le test ne mesure rien`);
   if (!counted.folds || !counted.links) failures.push(`replis (${counted.folds}) ou liens (${counted.links}) non mesurés : le test ne mesure rien`);
@@ -219,6 +222,26 @@ try {
   const printed = await page.evaluate(() => [...document.querySelectorAll('#view :is(.chart-settings, .table-details:not([open]))')].filter((e) => e.getClientRects().length).length);
   if (printed) failures.push(`rapport : ${printed} commande(s) d'écran imprimée(s) (#967)`);
   await page.emulateMedia({ media: null });
+  // #984: for the time of the print a chart is drawn at the width of the sheet; #966: in the dark
+  // theme the button prints the light one, all its sections there, and gives the theme back
+  const drawn = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('#view .chart canvas')].map((c) => parseFloat(c.style.width))));
+  const own = await drawn();
+  await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+  const sheet = await drawn();
+  await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+  if (!(own > 700) || sheet > 680 || (await drawn()) !== own) failures.push(`rapport : graphique de ${own} px, ${sheet} px à l'impression, ${await drawn()} px ensuite (#984)`);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await ready(page);
+  const sections = await page.evaluate(() => {
+    window.print = () => (window.printedAs = { theme: document.documentElement.dataset.theme, titles: document.querySelectorAll('#view h3').length });
+    return document.querySelectorAll('#view h3').length;
+  });
+  await page.click('#print');
+  await page.waitForFunction(() => window.printedAs, null, { timeout: 20000 });
+  await ready(page);
+  const paper = await page.evaluate(() => ({ ...window.printedAs, after: document.documentElement.dataset.theme ?? 'système' }));
+  if (paper.theme !== 'light' || paper.titles !== sections || paper.after !== 'système') failures.push(`rapport en thème sombre : imprimé en ${paper.theme}, ${paper.titles} titres sur ${sections}, thème ensuite ${paper.after} (#966)`);
+  await page.emulateMedia({ colorScheme: null });
   await page.setViewportSize({ width: 390, height: 800 });
   await goto(page, 'parametres-objectifs');
   await ready(page);
@@ -243,32 +266,36 @@ try {
     const shown = await page.evaluate(() => ({ text: !!document.getElementById('curve-day-empty')?.getClientRects().length, chart: !!document.getElementById('curve-day-chart').getClientRects().length }));
     if (shown.text !== empty || shown.chart === empty) failures.push(`usages-journee, ${value} : message ${shown.text ? 'affiché' : 'absent'}, graphique ${shown.chart ? 'affiché' : 'absent'} (#958)`);
   }
-  // D163: from 64rem the tabs stand in a rail beside the page, still in sight at its end; a page
-  // that is read stops at 48rem (#955); below, and in the simple view, the tabs stay on top
+  // D163: from 80rem the tabs stand in a rail beside the page, still in sight at its end; below, and
+  // in the simple view, they stay on top. The page keeps the width it had. #955: a list stops at 48rem
   const wide = () =>
     page.evaluate(async () => {
+      for (const d of document.querySelectorAll('#view details.table-details')) d.open = true;
       window.scrollTo(0, document.documentElement.scrollHeight);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const tabs = document.querySelector('.tabs').getBoundingClientRect();
-      const main = document.querySelector('main').getBoundingClientRect();
+      const box = (el) => el.getBoundingClientRect();
+      const tabs = box(document.querySelector('.tabs'));
       const out = {
-        beside: tabs.right <= main.left,
+        beside: tabs.right <= box(document.querySelector('main')).left,
         inSight: tabs.top >= 0 && tabs.bottom <= innerHeight,
         scrolled: scrollY,
-        view: Math.round(document.getElementById('view').getBoundingClientRect().width),
+        view: Math.round(box(document.getElementById('view')).width),
+        lists: [...document.querySelectorAll('#view :is(.list, .source-quality)')].map((l) => Math.round(box(l).width)).filter((w) => w > 0),
+        tables: [...document.querySelectorAll('#view .table-wrap')].filter((t) => t.clientWidth && t.scrollWidth > t.clientWidth + 1).map((t) => `${t.scrollWidth} dans ${t.clientWidth}`),
         over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
       window.scrollTo(0, 0);
       return out;
     });
-  for (const [width, route, rail, reading] of [
-    [1280, 'accueil', true, false],
-    [1280, 'historique', true, false],
-    [1280, 'outils', true, true],
-    [1280, 'etat', true, true],
-    [1280, 'parametres-logement', true, true],
-    [1024, 'usages-autres', true, true],
-    [1023, 'outils', false, false],
+  for (const [width, route, rail, scrolls] of [
+    [1280, 'accueil', true, 0],
+    [1280, 'pieces', true, 1], // the comparison room by room (1 600 px) has always scrolled
+    [1280, 'historique', true, 0],
+    [1280, 'outils', true, 0],
+    [1280, 'etat', true, 0],
+    [1280, 'usages-autres', true, 0],
+    [1920, 'parametres-logement', true, 0],
+    [1279, 'usages-autres', false, 0],
   ]) {
     await page.setViewportSize({ width, height: 800 });
     await goto(page, route);
@@ -278,9 +305,15 @@ try {
     if (w.beside !== rail) failures.push(`${where} : les onglets ${rail ? 'ne sont pas' : 'sont'} à côté de la page (D163)`);
     if (rail && !(w.scrolled > 100)) failures.push(`${where} : la page ne défile pas, la tenue du rail n'est pas mesurée`);
     if (rail && !w.inSight) failures.push(`${where} : le rail sort de l'écran en bas de page (D163)`);
-    if (reading && w.view > 768) failures.push(`${where} : une page de lecture large de ${w.view} px (#955)`);
+    if (w.view < 1060) failures.push(`${where} : la page n'a plus que ${w.view} px (D163)`);
+    if (w.tables.length !== scrolls) failures.push(`${where} : un tableau défile de côté (${w.tables.join(', ')} px, D163)`);
+    if (route !== 'accueil' && w.lists.some((l) => l > 768)) failures.push(`${where} : une liste large de ${Math.max(...w.lists)} px (#955)`);
     if (w.over > 0) failures.push(`${where} : la page défile de ${w.over} px en largeur`);
   }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => document.body.classList.add('simple-nav'));
+  if ((await wide()).beside) failures.push('vue simple à 1280 px : les onglets ne sont plus en haut (D163)');
+  await page.evaluate(() => document.body.classList.remove('simple-nav'));
 } finally {
   await browser.close();
   stop();

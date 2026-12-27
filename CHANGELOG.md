@@ -171,14 +171,23 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   Puis les sous-écrans
   d'Historique et d'Usages, Chauffe-eau, Ma journée et Aide, puis les neuf écrans de Paramètres et
   le rapport annuel : tous les écrans du téléphone sont à plat.
-- **Au bureau, les onglets passent dans un rail à gauche** dès 1 024 px, toujours visible en bas d'une
-  longue page ; une page qui se lit (Outils, réglages, État des données…) s'arrête à 768 px, pour que
-  l'œil retrouve la valeur au bout de sa ligne (D163, #955). La vue simple ne change pas.
+- **Au bureau, les onglets passent dans un rail à gauche** dès 1 280 px, toujours visible en bas d'une
+  longue page ; les listes et les formulaires s'arrêtent à 768 px, pour que l'œil retrouve la valeur au
+  bout de sa ligne (D163, #955). La vue simple ne change pas.
 - **Clavier : l'anneau de focus d'une ligne de liste se voit en entier.** La liste rognait ce qui
   dépasse de ses coins arrondis, anneau compris : il est maintenant tracé dans la ligne (#919).
 - **Contrat et prix : chaque période a un titre et ses champs une étiquette** (« Depuis le »,
   « Puissance », « Offre »), la croix est à côté du nom de la période qu'elle retire (#964) ; sur un
   téléphone, le contrat partagé se lit en fiches au lieu de défiler de côté (#965).
+- **Une date tapée chiffre à chiffre est la date enregistrée** : la page se redessinait à chaque chiffre
+  et ramenait au mois (15/11/2023 devenait 01/03/2023) ; la période déplacée garde le focus (#981).
+- **« Aller au contenu »**, premier arrêt du clavier (#983).
+- **Impression** : un graphique tient dans la feuille au lieu d'être coupé (#984) ; en thème sombre, le
+  bouton « Imprimer » du rapport imprime en clair (#966) ; les commandes d'écran ne sortent plus (#967).
+- Finitions des écrans à plat : tableaux alignés sur le texte (#954), titre de verdict (#941), calendrier
+  des flambées à lire et non à toucher (#953), faits et ligne à toucher séparés (#920), espacements
+  (#921, #970), tuiles du rapport deux par deux (#968), pièces suivies sans cadre (#969), un jour sans
+  relevé le dit (#958), ponctuation (#957).
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

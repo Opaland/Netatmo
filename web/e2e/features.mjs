@@ -741,6 +741,38 @@ try {
       check(seen.over <= 0 && !seen.out, `#964${at} : l'écran Contrat déborde de ${seen.over} px, ${seen.out} élément(s) hors de l'écran`);
       check(!seen.small, `#964${at} : ${seen.small} valeur(s) saisie(s) sous 16 px ou en gris d'étiquette`);
       if (!big) {
+        // #981: a date typed one digit at a time is the date saved; the period that changes place
+        // keeps the focus and says its new number
+        const dates = () => p.evaluate(() => [...document.querySelectorAll('[data-contract][data-field=from]')].map((f) => f.value));
+        const typeDate = async (i, digits) => {
+          await p.focus(`[data-contract="${i}"][data-field="from"]`);
+          await p.click(`[data-contract="${i}"][data-field="from"]`, { position: { x: 14, y: 22 } });
+          for (const d of digits) {
+            await p.keyboard.press(d);
+            await p.waitForTimeout(60);
+          }
+          await p.keyboard.press('Tab');
+          await p.keyboard.press('Tab');
+          await p.waitForTimeout(150);
+        };
+        const before = await dates();
+        await typeDate(1, '11152023'); // the browser of the test types month first
+        check((await dates())[1] === '2023-11-15', `#981 : 15/11/2023 tapé chiffre à chiffre devient ${(await dates())[1]}`);
+        await typeDate(0, '01012024');
+        const moved = await p.evaluate(() => ({ row: document.activeElement?.dataset.contract, said: document.getElementById('sr-status').textContent }));
+        check((await dates()).join() === '2023-11-15,2024-01-01', `#981 : périodes mal rangées après un changement d'ordre : ${await dates()}`);
+        check(moved.row === '1' && /période 2/.test(moved.said), `#981 : le focus ne suit pas la période déplacée (${JSON.stringify(moved)})`);
+        await typeDate(1, before[0].slice(5, 7) + before[0].slice(8) + before[0].slice(0, 4));
+        // #983: the first stop of the Tab key goes to the content
+        await p.evaluate(() => document.activeElement?.blur());
+        await p.click('.home-name');
+        await p.evaluate(() => { window.getSelection()?.removeAllRanges(); document.body.tabIndex = -1; document.body.focus(); document.body.removeAttribute('tabindex'); });
+        await p.keyboard.press('Tab');
+        const skip = await p.evaluate(() => ({ text: document.activeElement?.textContent, seen: (document.activeElement?.getBoundingClientRect().height ?? 0) >= 44 }));
+        const at0 = p.url();
+        await p.keyboard.press('Enter');
+        const landed = await p.evaluate(() => document.activeElement?.tagName);
+        check(skip.text === 'Aller au contenu' && skip.seen && landed === 'MAIN' && p.url() === at0, `#983 : lien « Aller au contenu » ${JSON.stringify(skip)}, arrivée ${landed}`);
         // the focus follows what is added and removed, never back to the top of the page
         const at2 = () => p.evaluate(() => document.activeElement?.dataset.contractDel ?? document.activeElement?.dataset.contract ?? document.activeElement?.id ?? '');
         await p.click('#contract-add');

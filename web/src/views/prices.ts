@@ -22,7 +22,25 @@ const say = (msg: string) => {
 export const PRICE_SAVED = 'Enregistré : les coûts sont recalculés.';
 export const PRICE_UNDONE = 'Annulé : le prix d’avant est remis.';
 
+/**
+ * #981: the period whose date is being typed. The list is sorted at each change while the form,
+ * drawn again only once the field is left, still shows the old order: `now` is where the period
+ * stands. The focus then follows it, and its new number is said.
+ */
+let moved: { row: number; now: number } | null = null;
+function followMoved() {
+  const m = moved;
+  moved = null;
+  if (!m || m.row === m.now) return;
+  setTimeout(() => {
+    const f = (document.activeElement as HTMLElement | null)?.dataset;
+    if (f?.contract === String(m.row)) document.querySelector<HTMLElement>(`[data-contract="${m.now}"][data-field="${f.field}"]`)?.focus();
+    say(`Cette période est maintenant la période ${m.now + 1}.`);
+  });
+}
+
 export function pricesForm(labelledBy: string) {
+  followMoved();
   const p = state.prices;
   const done = saved;
   saved = null;
@@ -40,7 +58,7 @@ export function pricesForm(labelledBy: string) {
       (c, i) => `<div class="contract-row" role="group" aria-labelledby="contract-${i}-title">
         <div class="contract-head"><p class="contract-title" id="contract-${i}-title">Période ${i + 1}</p>
         ${i > 0 ? `<button type="button" class="icon-btn contract-del" data-contract-del="${i}" aria-label="Supprimer la période ${i + 1}">${icon('close', 'inline')}</button>` : ''}</div>
-        <label><span>Depuis le</span><input type="date" data-contract="${i}" data-field="from" value="${c.from}"></label>
+        <label><span>Depuis le</span><input type="date" data-settle data-contract="${i}" data-field="from" value="${c.from}"></label>
         <label><span>Puissance</span><select data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}" ${k === c.kva ? 'selected' : ''}>${k} kVA</option>`).join('')}</select></label>
         <label class="contract-offer"><span>Offre</span><select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select></label>
       </div>`,
@@ -199,11 +217,14 @@ export function handleChange(t: HTMLInputElement | HTMLSelectElement): boolean {
   }
   if (t.dataset.contract !== undefined) {
     const list = contracts().map((c) => ({ ...c }));
-    const c = list[Number(t.dataset.contract)];
+    const row = Number(t.dataset.contract);
+    const c = list[moved?.row === row ? moved.now : row];
     if (t.dataset.field === 'kva') c.kva = Number(t.value);
     else if (t.dataset.field === 'offer') c.offer = t.value;
-    else if (t.value) c.from = t.value;
-    setState({ contracts: list.sort((a, b) => (a.from < b.from ? -1 : 1)), contractLocalEdit: contractInfo().shared });
+    else if (t.value >= '2000') c.from = t.value; // not empty, nor a year being typed (0002, 0020, 0202)
+    list.sort((a, b) => (a.from < b.from ? -1 : 1));
+    if (t.dataset.field === 'from') moved = { row, now: list.indexOf(c) };
+    setState({ contracts: list, contractLocalEdit: contractInfo().shared });
     return true;
   }
   return false;
