@@ -1373,7 +1373,7 @@ details.fold[open] > summary {
   overflow: hidden;
 }
 /* #1009: hot water and the other uses have the same lightness in dark high contrast: a hairline between them */
-.share > span + span {
+.share.usages > span + span {
   border-left: 2px solid var(--surface-page);
 }
 .share-legend,

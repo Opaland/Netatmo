@@ -1,0 +1,108 @@
+// D173: the wiring of the bill (views/bill-state.ts, views/day-splits.ts, ui.ts priceChange). The
+// pure rules have their own tests; here, that the screens give them the same split and the same prices.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { type DayRecord, type Meta, addDays } from './aggregate';
+import { NO_PRICES, type TariffMap, type TrveRow } from './analysis';
+
+const h = vi.hoisted(() => ({ ds: null as unknown, state: null as unknown, tenant: false }));
+vi.mock('./app', () => ({
+  get ds() {
+    return h.ds;
+  },
+  get state() {
+    return h.state;
+  },
+  activeRooms: () => [],
+  onLock: () => {},
+}));
+vi.mock('./charts', () => ({ cssVar: () => '', escapeHtml: (s: string) => s, waterfallChart: () => {}, fmtKwh: String }));
+vi.mock('./tenant', () => ({ tenant: () => ({ on: h.tenant, leaseFrom: null, leaseTo: null }) }));
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+
+const { costOf, priceChange } = await import('./ui');
+const { billInputs, billNow, meterEnergy, meterPricing } = await import('./views/bill-state');
+const { homeSplits } = await import('./views/day-splits');
+const { reconcile } = await import('./invoice');
+
+const PRICES: TrveRow[] = [
+  { from: '2024-01-01', to: '2025-12-31', kva: 9, fixedYear: 100, hc: 0.2, hp: 0.3 },
+  { from: '2026-01-01', to: null, kva: 9, fixedYear: 100, hc: 0.1, hp: 0.2 },
+];
+/** One radiator, `peak` of its 10 kWh in peak hours, under a meter of `meter` kWh a day. */
+function dataset({ to = '2026-11-15', meter = 16, peak = (_d: string): number => 5, prices = PRICES } = {}) {
+  const records: DayRecord[] = [];
+  const tariffs: TariffMap = new Map([['a', new Map()]]);
+  const linky = new Map<string, number>();
+  for (let d = '2024-10-01'; d <= to; d = addDays(d, 1)) {
+    records.push({ day: d, room: 'a', cat: 'heating', kwh: 10 });
+    tariffs.get('a')!.set(d, [0, peak(d), 10 - peak(d)]); // [flat, column 1, column 2]
+    linky.set(d, meter);
+  }
+  const meta = { contract: [{ from: '2020-01-01', offer: 'edf-trv-hphc', kva: 9 }], rooms: [{ id: 'a', name: 'A', category: 'heating' }], last_day: to } as unknown as Meta;
+  return { source: 'test', key: null, meta, records, tariffs, linky, weather: null, offers: new Map([['edf-trv-hphc', prices]]) };
+}
+beforeEach(() => {
+  h.tenant = false;
+  h.state = { priceMode: 'trve', prices: NO_PRICES, contracts: [], contractLocalEdit: false, kva: 9, cat: 'all', rooms: null };
+  h.ds = dataset();
+});
+
+describe('one split of the off-peak hours', () => {
+  it('the bill prices each day with the split the offers read, not with an average', () => {
+    h.ds = dataset({ peak: (d) => (d < '2026-11-08' ? 10 : 0) });
+    const splits = new Map(homeSplits().map((s) => [s.day, s]));
+    const days = ['2026-11-01', '2026-11-10'];
+    for (const day of days) {
+      const s = splits.get(day)!;
+      const r = reconcile({ from: day, to: day, amount: 1, kwh: null, subscription: false, estimated: false }, { linky: billInputs().linky, heat: new Map(), water: new Map(), ...meterPricing() });
+      expect(r.energy).toBeCloseTo(s.hc * 0.1 + s.hp * 0.2, 9);
+    }
+    expect(splits.get(days[0])!.hc).not.toBeCloseTo(splits.get(days[1])!.hc, 3);
+  });
+  it('the rooms read above the meter are brought down to it', () => {
+    h.ds = dataset({ meter: 8 });
+    const s = homeSplits().at(-1)!;
+    expect(s.hc + s.hp).toBeCloseTo(8, 9);
+    expect(s.hc / 8).toBeCloseTo(0.5, 9);
+  });
+  it('another dataset is read again', () => {
+    homeSplits();
+    h.ds = dataset({ meter: 40 });
+    const s = homeSplits().at(-1)!;
+    expect(s.hc + s.hp).toBeCloseTo(40, 9);
+  });
+});
+
+describe('who gets a whole bill', () => {
+  it('the holder: the month to its end, at the pace of the year', () => {
+    const now = billNow();
+    expect(typeof now.projection).toBe('object');
+    expect(now.monthEnd!.total).toBeGreaterThan(now.month!.energy);
+  });
+  it('a tenant: no meter, so no bill', () => {
+    h.tenant = true;
+    expect(billInputs().linky.size).toBe(0);
+    expect(typeof billNow().projection).toBe('string');
+  });
+});
+
+describe('the part of the price in a change', () => {
+  const at = (from: string, to: string) => (h.ds as { records: DayRecord[] }).records.filter((r) => r.day >= from && r.day <= to);
+  it('the same kWh at the prices of a year earlier, for the rooms and for the meter', () => {
+    const [f, t] = ['2026-11-01', '2026-11-10'];
+    expect(priceChange(at(f, t), f, t)).toBeCloseTo(-0.1 * 10 * 10, 9);
+    expect(meterEnergy(f, t, new Set())! - meterEnergy(f, t, new Set(), true)!).toBeCloseTo(-0.1 * 16 * 10, 9);
+    expect(meterEnergy(f, t, new Set([t]))).toBeCloseTo((meterEnergy(f, t, new Set())! * 9) / 10, 9);
+  });
+  it('more off-peak hours at unchanged prices: a cheaper kWh, and no part of the price', () => {
+    h.ds = dataset({ prices: [{ ...PRICES[0], to: null }], peak: (d) => (d < '2026-01-01' ? 10 : 0) });
+    const [f, t] = ['2026-11-01', '2026-11-10'];
+    expect(costOf(at(f, t), f, t)! / 100).not.toBeCloseTo(costOf(at('2025-11-01', '2025-11-10'), '2025-11-01', '2025-11-10')! / 100, 3);
+    expect(priceChange(at(f, t), f, t)).toBeCloseTo(0, 9);
+  });
+  it('a day without a known price a year earlier: not told', () => {
+    h.ds = dataset({ prices: [PRICES[1]] });
+    expect(priceChange(at('2026-11-01', '2026-11-10'), '2026-11-01', '2026-11-10')).toBeNull();
+    expect(meterEnergy('2026-11-01', '2026-11-10', new Set(), true)).toBeNull();
+  });
+});

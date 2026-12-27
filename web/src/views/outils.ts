@@ -50,7 +50,7 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
   ${list(
     [
       // #802: the whole bill needs the meter and the contract of the holder
-      row('facture', t ? 'recouper le coût avec une facture' : 'prévue, mensualités, budget, et vérifier une facture reçue'),
+      row('facture', t ? 'recouper le coût avec une facture' : 'prévision, mensualités, budget, vérification d’une facture reçue'),
       row('plannings', 'la pièce monte-t-elle vraiment, et chauffe-t-elle en heures creuses ?'),
       { title: 'État des données', sub: etatSub, href: '#etat', color: status.level === 'ok' ? '--state-good' : status.level === 'warn' ? '--state-warn' : '--state-bad', value: status.level === 'ok' ? '' : status.stale ? 'en retard' : 'à vérifier', state: true },
     ],

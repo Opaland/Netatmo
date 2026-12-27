@@ -182,6 +182,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **La part du prix est celle du prix** (#999, D172) : les mêmes kWh aux prix des mêmes jours un an plus tôt. Plus de
+  « prix du kWh en baisse » quand seules les heures de chauffe ont changé.
+- **Un radiateur arrêté volontairement est nommé comme cause**, au lieu de « surtout des usages » (#1006).
 - **Un jour perdu n'est plus une économie** (#998, #1000, #1001, D172). Quand des relevés manquent, l'attendu
   du verdict ne compte plus que les jours relevés, pièce par pièce, et l'écran dit combien. Deux semaines
   hors ligne ne retirent plus une pièce de douze mois. « Pourquoi ce mois a-t-il coûté plus ? » et « Expliquer un

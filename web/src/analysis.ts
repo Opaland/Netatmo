@@ -588,8 +588,11 @@ export function daySplits(
   const days = linky ? [...linky.keys()] : [...byDay.keys()];
   return days.sort().map((day) => {
     const e = byDay.get(day) ?? { hc: 0, hp: 0, total: 0 };
-    const rest = linky ? Math.max(0, (linky.get(day) ?? 0) - e.total) : 0;
-    return { day, hc: e.hc + rest / 3, hp: e.hp + (rest * 2) / 3 };
+    const meter = linky ? (linky.get(day) ?? 0) : e.total;
+    // the meter is what is billed: the rooms read above it are brought down to it, never added to it
+    const k = e.total > meter ? meter / e.total : 1;
+    const rest = Math.max(0, meter - e.total);
+    return { day, hc: e.hc * k + rest / 3, hp: e.hp * k + (rest * 2) / 3 };
   });
 }
 

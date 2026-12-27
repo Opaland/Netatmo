@@ -100,7 +100,7 @@ function shareCard(r: HomeRange): string {
   const cov = coverage(ds!.linky.keys(), r.from, r.to);
   const body =
     s && cov
-      ? `<div class="share" role="img" aria-label="${esc(`Chauffage ${s.pct[0]} %, eau chaude ${s.pct[1]} %, autres usages ${s.pct[2]} %`)}">${[
+      ? `<div class="share usages" role="img" aria-label="${esc(`Chauffage ${s.pct[0]} %, eau chaude ${s.pct[1]} %, autres usages ${s.pct[2]} %`)}">${[
           [s.pct[0], '--usage-heating'],
           [s.pct[1], '--usage-water'],
           [s.pct[2], '--usage-other'],

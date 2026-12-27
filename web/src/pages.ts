@@ -314,8 +314,15 @@ function drawTool(view: HTMLElement, t: Tool) {
     // tenant: it needs the meter and the contract of the holder); then, S-2.3, the check of a real invoice
     const whole = !tenant().on;
     view.innerHTML = html`${whole ? `<div id="bill-zone" aria-busy="true">${waiting('de la facture du logement')}</div>` : ''}<div id="invoice-zone"></div>`;
-    void lazyCard(() => import('./views/invoice'), (m) => m.fillInvoice(), { zone: 'invoice-zone', what: 'Facture' });
-    if (whole) void lazyCard(() => import('./views/bill'), (m) => m.mountBill(document.getElementById('bill-zone')), { zone: 'bill-zone', what: 'Facture du logement' });
+    const check = () => import('./views/invoice');
+    if (!whole) void lazyCard(check, (m) => m.fillInvoice(), { zone: 'invoice-zone', what: 'Facture' });
+    else
+      // both at once: the form drawn first jumped by a screen and a half under the finger when the bill came
+      void lazyCard(
+        () => Promise.all([import('./views/bill'), check()]),
+        ([bill, form]) => (bill.mountBill(document.getElementById('bill-zone')), form.fillInvoice()),
+        { zone: 'bill-zone', what: 'Ma facture' },
+      );
     return;
   }
   if (t === 'plannings') {

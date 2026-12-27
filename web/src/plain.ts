@@ -155,8 +155,12 @@ export function roomFeel(temp: number, threshold: number): string {
 /** Whether the heating reached the temperature asked for ('' without a request known). */
 export function heatingSentence(temp: number, asked: number | null): string {
   if (asked === null || !Number.isFinite(asked)) return '';
-  if (temp >= asked - 1) return `Le chauffage atteint la température demandée (${nf0.format(Math.round(asked))} °C).`;
-  return `La pièce reste sous la température demandée (${nf0.format(Math.round(asked))} °C).`;
+  // the temperature asked for is written, so the sentence has to hold beside it: « 17,0 °C » does not
+  // reach « 18 °C », it is a degree short
+  const written = `${asked.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} °C`;
+  if (temp >= asked - 0.2) return `Le chauffage atteint la température demandée (${written}).`;
+  if (temp >= asked - 1) return `La température demandée (${written}) est atteinte à 1 °C près.`;
+  return `La pièce reste sous la température demandée (${written}).`;
 }
 
 // ------------------------------------------------------------------ checks (tests and review)
