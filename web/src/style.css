@@ -1367,10 +1367,14 @@ details.fold[open] > summary {
 }
 .share {
   display: flex;
-  gap: 2px; /* #1009: hot water and the other uses have the same lightness in dark high contrast */
+  gap: 0;
   height: 12px;
   border-radius: var(--radius-full);
   overflow: hidden;
+}
+/* #1009: hot water and the other uses have the same lightness in dark high contrast: a hairline between them */
+.share > span + span {
+  border-left: 2px solid var(--surface-page);
 }
 .share-legend,
 .legend {
