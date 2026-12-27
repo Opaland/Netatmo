@@ -55,7 +55,7 @@ export function mountDepart(zone: HTMLElement | null) {
       ${tank ? '<li id="dep-tank">Couper le chauffe-eau au tableau électrique, sauf s’il est dans un local qui peut geler. Au retour, le laisser chauffer un cycle complet (au moins 55 °C) avant la première douche.</li>' : ''}
     </ol>
     <p class="hint muted">Ces dates restent sur cet écran : elles ne sont ni enregistrées ni envoyées.</p>
-    <details class="table-details"><summary>Comment c'est calculé</summary>
+    <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint"><strong>Chauffage</strong> : la signature énergétique de la dernière saison donne les kWh de plus par degré de froid. Elle est appliquée à la météo des mêmes dates les années passées, avec la température habituelle${usual === null ? `, supposée de ${DEFAULT_USUAL} °C faute de relevé` : ` (${fmt1(usual)} °C demandés en moyenne)`}, puis avec celle que vous laissez. La fourchette va de l’année la plus douce à la plus froide.</p>
       <p class="hint"><strong>Chauffe-eau</strong> : personne ne tire d’eau chaude, le couper n’évite donc que les pertes du ballon. Hypothèse : 200 litres, ${fmt1(TANK_LOSS_DAY)} kWh perdus par jour, moins ce qu’il faut pour le réchauffer au retour. L’eau chaude que vous n’utilisez pas pendant l’absence n’est pas comptée comme une économie.</p>
       <p class="hint muted">Pour le chauffage, ${LOST_DAYS} jour est retiré : les murs mettent du temps à refroidir, puis il faut les réchauffer. Le soleil, le vent et un poêle ne sont pas comptés.</p>

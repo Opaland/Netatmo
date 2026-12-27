@@ -135,7 +135,7 @@ export function cardTable(head: string[], rows: string[][], label: string) {
 }
 
 /**
- * #546: `.table-details` is only a look, shared with « Comment c'est calculé » and other folds.
+ * #546: `.table-details` is only a look, shared with « Comment c’est calculé » and other folds.
  * The « Voir les valeurs » folds carry `data-values`, and only their toggle is the `showTables`
  * preference: one marker, written here and read by main.ts through `valuesFold()`.
  */
