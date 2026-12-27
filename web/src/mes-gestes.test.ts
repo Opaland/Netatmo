@@ -3,7 +3,7 @@
 // is called real. Each rule was seen red by removing its guard (AGENTS.md §4).
 import { describe, expect, it } from 'vitest';
 import { type DayRecord, addDays } from './aggregate';
-import type { Weather } from './analysis';
+import type { TariffMap, TrveRow, Weather } from './analysis';
 import {
   ACT_KINDS,
   ACT_MAX_DAYS,
@@ -29,6 +29,7 @@ import {
   parseActs,
   perDayChange,
   upsertAct,
+  waterPerDay,
 } from './mes-gestes';
 
 const FIRST = '2025-01-01';
@@ -343,5 +344,26 @@ describe('homeAct : la ligne de l’Accueil, une au plus', () => {
       { act: act('g3', '2026-01-01', true), outcome: done },
     ];
     expect(homeAct(all)!.act.id).toBe('g2');
+  });
+});
+
+describe('the water heater is priced at one price on both sides', () => {
+  // 3 kWh a day, all off-peak then half of them; the tariff goes up by 25 % in the middle
+  const days = ['2026-01-30', '2026-01-31', '2026-02-01', '2026-02-02'];
+  const water: DayRecord[] = days.map((day) => ({ day, room: 'eau', cat: 'water_heater', kwh: 3 }));
+  const price = (day: string) => (day < '2026-02-01' ? { hp: 0.2, hc: 0.16 } : { hp: 0.25, hc: 0.2 }) as TrveRow;
+  const tariffs = (split: (day: string) => [number, number, number]): TariffMap => new Map([['eau', new Map(days.map((d) => [d, split(d)]))]]);
+  const shares = { perRoom: new Map<string, number>(), overall: 0.5 };
+  it('a rise of the tariff alone changes nothing', () => {
+    const v = waterPerDay(water, tariffs(() => [0, 0, 3]), price('2026-01-31'), 2, shares);
+    expect(days.map((d) => v.get(d))).toEqual([0.48, 0.48, 0.48, 0.48].map((x) => expect.closeTo(x)));
+  });
+  it('kWh moved to the off-peak hours still count as a gain', () => {
+    const v = waterPerDay(water, tariffs((d) => (d < '2026-02-01' ? [0, 3, 0] : [0, 0, 3])), price('2026-01-31'), 2, shares);
+    expect(v.get('2026-01-31')).toBeCloseTo(0.6);
+    expect(v.get('2026-02-01')).toBeCloseTo(0.48);
+  });
+  it('kWh when no price is known that day', () => {
+    expect([...waterPerDay(water, tariffs(() => [0, 0, 3]), null, 2, shares).values()]).toEqual([3, 3, 3, 3]);
   });
 });

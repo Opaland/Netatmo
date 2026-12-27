@@ -170,6 +170,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **« Mes gestes » : une hausse de tarif ne passe plus pour un effet du geste.** Le chauffe-eau se
+  mesurait en euros au prix de chaque jour : un geste noté fin janvier aurait paru coûteux dès la
+  hausse du 1er février. Les jours d'avant et d'après sont maintenant comptés au prix du jour du
+  geste ; ce qui passe en heures creuses compte toujours.
 - **Le même mois ne reçoit plus deux verdicts** (#879, D148). À −5 %, l'Accueil titrait « 1 € de moins
   que d'habitude » et la vue Proche « vous consommez comme d'habitude ». Un seul seuil, celui du verdict
   (±10 %) : dans ce seuil le titre dit « Comme d'habitude », la phrase dessous garde les deux montants et
