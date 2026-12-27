@@ -20,42 +20,15 @@
 // A check that fails in one engine is counted as a KNOWN failure with its issue (`known` below,
 // printed, not failing the run). None now: #605 (a lazy card opened offline did not come back
 // after « Réessayer » in WebKit) is fixed in src/lazy.ts.
-import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { chromium, devices, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
-import { axeAudit, axeKept, knownFailures } from './lib.mjs';
+import { axeAudit, axeKept, knownFailures, startPreview } from './lib.mjs';
 import { paintedTags, tagSizeFaults } from './etiquettes.mjs';
 import { iconFaults, paintedIcons } from './icones.mjs';
 
-const PORT = Number(process.env.E2E_PORT ?? 4179);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
-// A port that already answers belongs to another server: never test someone else's build.
-const busy = await fetch(`http://localhost:${PORT}/`).then(
-  () => true,
-  () => false,
-);
-if (busy) {
-  console.error(`E2E : le port ${PORT} est déjà utilisé, définir E2E_PORT.`);
-  process.exit(1);
-}
-// vite itself (not npx): kill() must stop the server, not only a wrapper.
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-const base = `http://localhost:${PORT}/`;
-// With --strictPort the server exits at once when the port is taken: never test someone else's build.
-let serverExited = false;
-server.on('exit', () => (serverExited = true));
-
-async function waitForServer() {
-  for (let i = 0; i < 50; i++) {
-    if (serverExited) throw new Error(`port ${PORT} déjà utilisé (choisir E2E_PORT=…)`);
-    try {
-      if ((await fetch(base)).ok) return;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error('preview server did not start');
-}
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4179));
 
 const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
@@ -104,7 +77,7 @@ const tileAmounts = (page) =>
  * #737: the page grid, measured on the painted boxes of the blocks of the view (cards, parts,
  * lists, alerts, period bar). `wide` (1280 px): each block spans the whole width or half of it
  * (6 of the 12 columns, gap included) against one edge, at least `pairs` rows hold two blocks side
- * by side, the grid has 12 tracks, and no segment button is wider than 200 px. Not wide (390 px):
+ * by side (a list may stop at 48rem from the left edge: D163, #955), the grid has 12 tracks, and no segment button is wider than 200 px. Not wide (390 px):
  * one column, every block from edge to edge. Returns what is wrong.
  */
 const gridFaults = (page, { wide, pairs = 0 }) =>
@@ -121,12 +94,12 @@ const gridFaults = (page, { wide, pairs = 0 }) =>
       const near = (a, b) => Math.abs(a - b) <= 1.5;
       const blocks = [...view.querySelectorAll(':scope > :is(section, .card, .part, .list, .periodbar)')]
         .filter((el) => !['absolute', 'fixed'].includes(getComputedStyle(el).position))
-        .map((el) => ({ name: el.id || el.classList[0] || el.tagName.toLowerCase(), r: el.getBoundingClientRect() }))
+        .map((el) => ({ name: el.id || el.classList[0] || el.tagName.toLowerCase(), list: el.matches('.list, .todo'), r: el.getBoundingClientRect() }))
         .filter(({ r }) => r.width > 0 && r.height > 0);
       const out = [];
-      for (const { name, r } of blocks) {
+      for (const { name, r, list } of blocks) {
         const edgeToEdge = near(r.left, L) && near(r.right, R);
-        const onGrid = edgeToEdge || (near(r.width, half) && (near(r.left, L) || near(r.right, R)));
+        const onGrid = edgeToEdge || (near(r.width, half) && (near(r.left, L) || near(r.right, R))) || (list && near(r.width, 768) && near(r.left, L));
         if (wide ? !onGrid : !edgeToEdge) out.push(`${name} hors de la grille (x ${Math.round(r.left - L)}, largeur ${Math.round(r.width)} sur ${Math.round(full)})`);
       }
       if (wide) {
@@ -422,7 +395,6 @@ const checkViolations = async (page, where) => {
   for (const v of await page.evaluate(() => window.__csp ?? [])) errors.push(`${where}: violation CSP ${v}`);
 };
 try {
-  await waitForServer();
   const browser = await (BROWSER === 'webkit' ? webkit : chromium).launch();
   for (const [name, opts] of [
     ['mobile-clair', { ...devices['iPhone 13'] }],
@@ -919,7 +891,7 @@ try {
         if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push(`page ${document.documentElement.scrollWidth}px > ${window.innerWidth}px`);
         for (const el of document.querySelectorAll('.top *, .tabs *, #view .card, #view .card *')) {
           const cs = getComputedStyle(el);
-          if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('details:not([open]) > :not(summary)') || el.classList.contains('sr-only')) continue;
+          if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('details:not([open]) > :not(summary)') || el.matches('.sr-only, .skip:not(:focus)')) continue;
           if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && cs.overflowX !== 'visible') out.push(el.className || el.tagName);
           const r = el.getBoundingClientRect();
           if (r.width && r.right > window.innerWidth + 1) out.push(`${el.className || el.tagName} déborde (${Math.round(r.right)}px)`);
@@ -1647,7 +1619,7 @@ try {
 } catch (err) {
   errors.push(String(err));
 } finally {
-  server.kill();
+  stop();
 }
 known.report();
 if (errors.length) {

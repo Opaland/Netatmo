@@ -310,7 +310,7 @@ function contractSection() {
       dans le <strong>secret</strong> GitHub <code>CONTRACT_JSON</code>, scellé dans ce navigateur (personne ne peut le relire, pas même cette appli), puis recopié chiffré par la collecte :
       tous les appareils affichent alors le même coût. Il n'apparaît jamais dans les journaux publics.</p>
     ${state}
-    ${table(['À partir du', 'Offre', 'Puissance'], rows, 99)}
+    ${table(['Depuis le', 'Offre', 'Puissance'], rows, 99, { stack: true })}
     ${intuisContractLine()}
     <button type="button" class="primary small" id="contract-share-btn" ${hasToken() && info.source !== 'shared' ? '' : 'disabled'}>Partager ce contrat</button>
     <p class="hint muted">Modifiable ci-dessus (« Mon contrat »). Le partage s'applique sur les autres appareils après la prochaine collecte. Bouton actif une fois connecté à GitHub (Sources de données).</p>

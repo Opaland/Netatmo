@@ -4,7 +4,7 @@
 // Each view lives in src/views/, shared helpers in src/ui.ts, state in src/app.ts.
 import { toCsv } from './aggregate';
 import { type State, activeRooms, app, ds, onDatasetOpened, onLock, setDataset, setRenderer, setState, state } from './app';
-import { disposeAll, useChartPrefs } from './charts';
+import { darkTheme, disposeAll, fitToSheet, useChartPrefs } from './charts';
 import { BadEnvelope, InsecureContext, WrongPassphrase } from './crypto';
 import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, openRemembered, recallKey } from './data';
 import { type Ctl, cardHandlers, dispatch } from './events';
@@ -15,7 +15,7 @@ import { type Anchor, anchorNow, holdScroll, keepIfRedrawn, releaseScroll } from
 import { framedHtml, isFramed } from './frame';
 import { prefetchForOffline, unavailable, updateNetStatus } from './offline';
 import { PAGES, currentSelection, dataStatus, keptFilterHtml } from './pages';
-import { type Route, allowed, documentTitle, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
+import { type Route, allowed, documentTitle, flatOf, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
 import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockMinutes, lockNotice, markIdleLock } from './session';
 import { isIos, keyLoss, lossMessage, readMark, writeMark } from './storage';
 import { type SwipeDir, onSwipe, step } from './swipe';
@@ -39,6 +39,7 @@ import { warmViews } from './views/lazy-views';
 import { type IconName, icon, mountIcons } from './icons';
 import './style.css';
 import { alertHtml, filtersToggled, onRadioKey } from './components';
+import { afterPress, watchPress } from './settle';
 
 // #357: Chrome may offer the installation while the page is still loading: listen first.
 listenInstall();
@@ -156,11 +157,13 @@ function render() {
     app.innerHTML = html`${onboardingHeader()}<main id="view" class="onboarding" data-page="${esc(key)}"></main>`;
     return finishRender(route, key, changed, focus, null, keepY);
   }
+  const flat = flatOf(key);
   // #745: the notices, the sub-page title (back arrow, h1) and the view are one <main>: jumping to
   // the main content lands on the title, and nothing of the page lies outside a landmark (1.3.1, 2.4.1)
   const banner = document.getElementById('net-status'); // #664 (D97): kept from one view to the next
   app.innerHTML = html`
   <header class="top" data-swipe="${swipePeriod(route) ? 'period' : 'tab'}">
+    <button type="button" class="btn secondary skip" data-skip>Aller au contenu</button>
     <div class="title">
       <p class="home-name">${esc(meta.home.name)}${ds.source === 'demo' ? ' <span class="tag tag-info">démo</span>' : ''}</p>
     </div>
@@ -185,7 +188,7 @@ function render() {
   }
   ${tipHtml(route)}
   ${keptFilterBanner()}
-  <div id="view" data-page="${esc(key)}"></div>
+  <div id="view" data-page="${esc(key)}"${flat ? ` data-flat="${flat}"` : ''}></div>
   </main>`;
   // the same node, with its text: no blink, and nothing for a screen reader to announce again
   if (banner) document.getElementById('net-status')?.replaceWith(banner);
@@ -246,15 +249,41 @@ function renderView(view: HTMLElement, route: Route) {
 // focus has moved on, so that it lands on the next field again (found by its id or data-*).
 let deferred = false;
 let pending = false;
+let settling: HTMLElement | null = null;
 setRenderer(() => {
   if (!deferred) return render();
   if (pending) return;
   pending = true;
+  const field = settling;
   setTimeout(() => {
     pending = false;
-    render();
+    // read once the change is over: Chromium has no active element while a date moves on to its next segment
+    if (field && field === document.activeElement) redrawOnBlur(field);
+    else if (field) afterPress((byPress) => (!byPress || field.isConnected) && render());
+    else render();
   });
 });
+
+/**
+ * #981: a date typed at the keyboard changes at every digit; a redraw at each of them sent the
+ * typing back to the first segment (15/11/2023 typed slowly was saved as 01/03/2023). A field marked
+ * `data-settle` is saved at each change, but the page is drawn again only once the focus leaves it.
+ */
+const redrawAt = new WeakSet<HTMLElement>();
+watchPress();
+function redrawOnBlur(el: HTMLElement) {
+  if (redrawAt.has(el)) return;
+  redrawAt.add(el);
+  const draw = (byPress: boolean) => {
+    redrawAt.delete(el);
+    if (!el.isConnected) return; // drawn by something else since: a click that acts, another screen
+    // a list opened by that press would close under the finger: drawn once it is left
+    const now = document.activeElement;
+    if (byPress && now instanceof HTMLSelectElement && now !== el) redrawOnBlur(now);
+    else render();
+  };
+  el.addEventListener('blur', () => afterPress(draw), { once: true });
+}
 
 // ------------------------------------------------------------------ events (#257: one delegation)
 const pageHandlers = () => pageOf(currentRoute()).handlers ?? [];
@@ -269,6 +298,14 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     e.preventDefault();
     if (a.dataset.back !== undefined && depth() > 0) history.back();
     else navigate(href.slice(1), a.dataset.back !== undefined);
+    return true;
+  }
+  if (el.dataset.skip !== undefined) {
+    // #983: a button, not a link: the address of the app is its route
+    const main = app.querySelector<HTMLElement>('main')!;
+    main.tabIndex = -1; // for this time only: a click in the text must not give it the focus
+    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+    main.focus();
     return true;
   }
   if (el.dataset.view) {
@@ -425,6 +462,7 @@ app.addEventListener('change', (e) => {
   const t = e.target as Ctl;
   if (!ds) return;
   deferred = typed(t);
+  settling = t.dataset.settle !== undefined ? t : null;
   if (deferred) viewRendered(); // not ready until the deferred redraw (#260)
   const sel = typed(t) ? null : focusSelector(t);
   try {
@@ -457,6 +495,19 @@ app.addEventListener('focusout', (e) => {
 for (const q of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(forced-colors: active)']) {
   window.matchMedia(q).addEventListener('change', () => ds && render());
 }
+// #984: on paper a chart is drawn at the width of the sheet; it takes its own back after. #966: paper
+// is light: the colours of the page are the light ones for that time, and a chart drawn for the dark
+// theme is inverted by the style sheet ([data-print-dark]); no state changes, nothing is drawn again
+window.addEventListener('beforeprint', () => {
+  if (darkTheme()) document.documentElement.dataset.printDark = '';
+  document.documentElement.dataset.theme = 'light';
+  fitToSheet(true);
+});
+window.addEventListener('afterprint', () => {
+  delete document.documentElement.dataset.printDark;
+  applyTheme();
+  fitToSheet(false);
+});
 
 app.addEventListener('keydown', (e) => {
   if (onRadioKey(e)) return; // #741: a segmented control, one Tab stop, the arrows inside

@@ -6,7 +6,9 @@ import { ds, setState, state } from '../app';
 import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
-import { measuredOnBoth } from './offline-rooms';
+import { comparedYears } from './offline-rooms';
+import { verdictWood, woodOver } from './wood-state';
+import { withWood as addWood } from '../isolation';
 import { unmeasuredIn } from '../room-offline';
 import { WITH_SUBSCRIPTION } from '../synthese';
 import { bucketMarks, monthKeys, monthsCovered, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
@@ -53,9 +55,12 @@ export function renderReport(view: HTMLElement) {
   const cmpTo = win?.to ?? end;
   // #570: a room without any reading on one side (the water heater all of 2024, a radiator added
   // since) is left out of every change and named; its own line says « non mesuré », never 0
-  const both = win ? measuredOnBoth(all, cmpFrom, cmpTo, win.prevFrom, win.prevTo) : null;
+  const both = win ? comparedYears(all, cmpFrom, cmpTo) : null;
   // the estimated or missing days of what is compared (the rooms left out are said apart)
-  const caveat = yoyCaveat(win, both?.names.length ? uncertainDays(both.records, ds!.estimated, first, last) : uncertain, { toDate: false, cuts: cutDays() });
+  // #1027: the days without a reading are out of the comparison, no longer a doubt about it
+  const doubt = both?.names.length ? uncertainDays(both.records, ds!.estimated, first, last) : uncertain;
+  const doubts = yoyCaveat(win, both?.cut.size ? new Set([...doubt].filter((d) => !both.cut.has(d))) : doubt, { toDate: false, cuts: cutDays() });
+  const caveat = [doubts, both?.days ?? ''].filter(Boolean).join(' · ');
   const comparable = both?.records ?? all;
   const unmeasured = both?.phrase ?? '';
   const unmeasuredHtml = unmeasured ? `<br><small class="muted">${esc(unmeasured)}</small>` : '';
@@ -67,12 +72,19 @@ export function renderReport(view: HTMLElement) {
   const tot = sum(yr);
   // the subscription is counted on the covered days only (not before the collection started)
   const cost = costOf(all, covFrom, end, true);
-  const w = ds!.weather ? djuBetween(ds!.weather, cmpFrom, cmpTo) : null;
-  const wPrev = ds!.weather && win ? djuBetween(ds!.weather, win.prevFrom, win.prevTo) : null;
+  const weather = both ? both.weather : ds!.weather;
+  const w = weather ? djuBetween(weather, cmpFrom, cmpTo) : null;
+  const wPrev = weather && win ? djuBetween(weather, win.prevFrom, win.prevTo) : null;
+  // the cold written is the one of the whole period, whatever the days compared
+  const cold = ds!.weather && win ? { now: djuBetween(ds!.weather, cmpFrom, cmpTo).dju, before: djuBetween(ds!.weather, win.prevFrom, win.prevTo).dju } : null;
   // #638: « à climat égal » by the one rule of Année par année and the anonymised report (null:
   // too mild a span, or no heating the year before: the line is left out, never « +∞ % »)
-  const climate = w && wPrev ? perDjuChange(sum(onWeather(cmp, ds!.weather!), 'heating'), w.dju, sum(onWeather(prev, ds!.weather!), 'heating'), wPrev.dju) : null;
+  const climate = w && wPrev ? perDjuChange(sum(onWeather(cmp, weather!), 'heating'), w.dju, sum(onWeather(prev, weather!), 'heating'), wPrev.dju) : null;
+  // #1006: with the stove's wood, on the same days and by the same rule: its heat is no effort of the home
+  const burnt = win && w && wPrev && climate !== null ? [woodOver(cmpFrom, cmpTo, both?.cut)?.kwh ?? 0, woodOver(win.prevFrom, win.prevTo, both?.cut)?.kwh ?? 0] : [0, 0];
+  const withWood = Math.max(...burnt) >= 1 ? perDjuChange(sum(onWeather(cmp, weather!), 'heating') + burnt[0], w!.dju, sum(onWeather(prev, weather!), 'heating') + burnt[1], wPrev!.dju) : null;
   const deltas = roomDeltas(all, cmpFrom, cmpTo);
+  const changes = both ? roomDeltas(comparable, cmpFrom, cmpTo) : deltas; // #1027: on the days read
   const ranked = roomDeltas(all, from, end);
   const roomsSorted = activeRooms()
     .filter((r) => deltas.has(r.id))
@@ -88,12 +100,20 @@ export function renderReport(view: HTMLElement) {
     },
     { map: new Map<string, number>(), v: 0, d: '' },
   );
-  const sigSeason = ds!.weather ? signaturePoints(all, ds!.weather) : null;
-  const fit = sigSeason?.get(`${year - 1}-${year}`) ? fitSeason(sigSeason.get(`${year - 1}-${year}`)!) : null;
+  const slopeOf = (records: DayRecord[]) => {
+    const days = ds!.weather ? signaturePoints(records, ds!.weather).get(`${year - 1}-${year}`) : null;
+    const f = days ? fitSeason(days) : null;
+    return f ? (-f.slope).toFixed(2).replace('.', ',') : null;
+  };
+  const slope = slopeOf(all);
+  // #1021: « Chauffage selon le froid dehors » counts the stove's wood by default: both slopes, named
+  const wood = slope === null ? null : verdictWood('all', null);
+  const slopeWood = wood ? slopeOf(addWood(all, wood)) : null;
+  const slopeAlone = slopeWood !== null && slopeWood !== slope;
   view.innerHTML = html`
   <section class="card report">
     <div class="card-head no-print">
-      <h2>Rapport annuel</h2>
+      <h2>Année et impression</h2>
       <div class="controls">
         <label class="select"><span class="sr-only">Année</span><select data-set="reportYear">${years
           .slice()
@@ -116,33 +136,35 @@ export function renderReport(view: HTMLElement) {
           : ''
       }
       ${waterNone ? `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${fmtKwh(sum(yr, 'heating'))}</p><p class="kpi-sub">chauffage seul : chauffe-eau non mesuré en ${year}</p></article>` : `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${nf0.format((sum(yr, 'heating') / Math.max(tot, 1)) * 100)} % / ${nf0.format((sum(yr, 'water_heater') / Math.max(tot, 1)) * 100)} %</p><p class="kpi-sub">${fmtKwh(sum(yr, 'heating'))} · ${fmtKwh(sum(yr, 'water_heater'))}</p></article>`}
-      ${w && wPrev ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (degrés-jours)</p><p class="kpi-value">${nf0.format(w.dju)}</p><p class="kpi-sub">${delta(w.dju, wPrev.dju, "de froid vs l'hiver précédent")}</p></article>` : ''}
+      ${cold ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (degrés-jours)</p><p class="kpi-value">${nf0.format(cold.now)}</p><p class="kpi-sub">${delta(cold.now, cold.before, "de froid vs l'hiver précédent")}</p></article>` : ''}
     </div>
     <h3>Faits marquants</h3>
     <ul class="facts">
       <li>Empreinte carbone : <strong>≈ ${fmtCo2(tot * co2Factor())}</strong> (${fmtKwh(tot)} × ${fmtFactor(co2Factor())}, ${co2Factor() === CO2_DEFAULT ? esc(CO2_SOURCE) : 'facteur choisi par le foyer'}).</li>
       ${peak.d ? `<li>Jour le plus consommateur : <strong>${longDate(peak.d)}</strong> (${fmtKwh(peak.v)}).</li>` : ''}
       ${roomsSorted[0] ? `<li>Pièce la plus consommatrice : <strong>${esc(roomsSorted[0].name)}</strong> (${fmtKwh(ranked.get(roomsSorted[0].id)?.now ?? 0)}).</li>` : ''}
-      ${climate !== null ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${caveat ? ` (${esc(caveat)})` : ''}.</li>` : ''}
-      ${fit ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${(-fit.slope).toFixed(2).replace('.', ',')} kWh</strong> de plus par jour pour chaque degré en moins dehors.</li>` : ''}
+      ${climate !== null ? `<li>À climat égal, le chauffage${withWood !== null ? ' électrique' : ''} a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${withWood !== null ? `, et de <strong>${pct(withWood)}</strong> avec le bois du poêle (${fmtKwh(burnt[0])}, contre ${fmtKwh(burnt[1])}), qui l’a en partie remplacé` : ''}${caveat ? ` (${esc(caveat)})` : ''}.</li>` : ''}
+      ${slope !== null ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${slope} kWh</strong>${slopeAlone ? ' d’électricité' : ''} de plus par jour pour chaque degré en moins dehors${slopeAlone ? `, ${slopeWood} kWh avec le bois du poêle` : ''}.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
     ${ds!.meta.has_bilan ? '<div id="report-review-zone"></div>' : ''}
     <h3>Mois par mois</h3>
     <div class="chart" id="report-chart" role="img" aria-label="Consommation mensuelle comparée à l'année précédente"></div>
     <h3>Par pièce</h3>
-    <div class="chart" id="report-waterfall" role="img" aria-label="Évolution par pièce"></div>
-    ${win?.label ? `<p class="hint muted">Comparaison sur la même période des deux années : ${esc(win.label)}.${caveat.includes('jour') ? ` ${esc(caveat)}.` : ''}</p>` : caveat ? `<p class="hint muted">${esc(caveat)} : l'évolution en est faussée.</p>` : ''}
+    ${win ? '<div class="chart" id="report-waterfall" role="img" aria-label="Évolution par pièce"></div>' : ''}
+    ${win?.label ? `<p class="hint muted">Comparaison sur la même période des deux années : ${esc(win.label)}.${doubts.includes('jour') ? ` ${esc(doubts)}.` : ''}</p>` : doubts ? `<p class="hint muted">${esc(doubts)} : l'évolution en est faussée.</p>` : ''}
+    ${both?.days ? `<p class="hint muted" id="report-days-read">Évolution : ${esc(both.days)}. Les kWh du tableau sont tous ceux mesurés.</p>` : ''}
     ${unmeasured ? `<p class="hint muted">Évolution ${esc(unmeasured)} : « non mesuré » n’est pas 0.</p>` : ''}
     ${table(
       ['Pièce', `${year} kWh`, `${year - 1} kWh`, 'Évolution'],
       roomsSorted.map((r) => {
         const d = deltas.get(r.id)!;
         const off = both?.ids.has(r.id) ?? false;
-        const pc = off ? null : pctChange(d.now, d.before);
+        const c = changes.get(r.id);
+        const pc = off || !c ? null : pctChange(c.now, c.before);
         const mine = all.filter((x) => x.room === r.id);
         const cell = (f: string, t: string, v: number) => (off && unmeasuredIn(mine, f, t) ? UNMEASURED_CELL : v);
-        return [esc(r.name), cell(cmpFrom, cmpTo, d.now), win ? cell(win.prevFrom, win.prevTo, d.before) : d.before, pc === null ? '—' : pct(pc)];
+        return [esc(r.name), cell(cmpFrom, cmpTo, d.now), win ? cell(win.prevFrom, win.prevTo, d.before) : '—', pc === null ? '—' : pct(pc)];
       }),
     )}
     <div id="report-extras"></div>
@@ -177,7 +199,8 @@ export function renderReport(view: HTMLElement) {
     MONTHS_SHORT.map((label, i) => [esc(label), ...shown.map((y) => m.get(y)![i] ?? '—')]),
   );
   // #570: the rooms not measured on both sides are no step of the waterfall (named above it)
-  drawWaterfall(document.getElementById('report-waterfall')!, new Map([...deltas].filter(([id]) => !both?.ids.has(id))), year, windowSuffix(win));
+  // #1016: nothing to step from without a year before (« 2025 : 0 kWh → 2026 »)
+  if (win) drawWaterfall(document.getElementById('report-waterfall')!, new Map([...changes].filter(([id]) => !both?.ids.has(id))), year, windowSuffix(win));
   // #722: the reviews of the season and of the year written by the AI, only with the meta's flag (lazy module)
   if (ds!.meta.has_bilan) void lazyCard(() => import('./review'), (m) => m.renderReviews(document.getElementById('report-review-zone'), year), { zone: 'report-review-zone', what: 'Bilan rédigé par l’IA' });
   // S-6.3: offer comparator and maximum power, lazy module (entry chunk budget)

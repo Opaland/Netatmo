@@ -4,41 +4,18 @@
 // dark and high contrast, 360 px with the system text at 200 % (no horizontal scroll).
 // Run after `npm run build`: node e2e/piece.mjs  (starts `vite preview` itself; port: E2E_PORT;
 // E2E_BROWSER=webkit|chromium). Captures in e2e/screenshots/piece-*.png.
-import { spawn } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, webkit } from 'playwright';
 import { capturesOut } from './captures.mjs';
+import { startPreview } from './lib.mjs';
 
 const BROWSER = process.env.E2E_BROWSER === 'webkit' ? 'webkit' : 'chromium';
-const PORT = Number(process.env.E2E_PORT ?? 4185);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
-const busy = await fetch(`http://localhost:${PORT}/`).then(
-  () => true,
-  () => false,
-);
-if (busy) {
-  console.error(`E2E : le port ${PORT} est déjà utilisé, définir E2E_PORT.`);
-  process.exit(1);
-}
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-let serverExited = false;
-server.on('exit', () => (serverExited = true));
-const base = `http://localhost:${PORT}/`;
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4185));
 const errors = [];
 const check = (ok, msg) => ok || errors.push(`${BROWSER}: ${msg}`);
 const t0 = Date.now();
 const progress = (s) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${BROWSER} ${s}`);
-
-async function waitForServer() {
-  for (let i = 0; i < 50; i++) {
-    if (serverExited) throw new Error(`port ${PORT} déjà utilisé (choisir E2E_PORT=…)`);
-    try {
-      if ((await fetch(base)).ok) return;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error('preview server did not start');
-}
 
 const ready = (page) => page.waitForSelector('#view[data-ready]', { state: 'attached', timeout: 30000 });
 async function go(page, key) {
@@ -61,7 +38,6 @@ const values = (page, list) =>
   page.$$eval(`#view ul[aria-label="${list}"] .row .v`, (els) => els.map((e) => Number((e.firstChild?.textContent ?? '').replace(/[^\d]/g, ''))));
 
 try {
-  await waitForServer();
   const browser = await (BROWSER === 'webkit' ? webkit : chromium).launch();
   const runs = [
     ['clair', { viewport: { width: 390, height: 900 } }],
@@ -299,7 +275,7 @@ try {
 } catch (err) {
   errors.push(`${BROWSER}: ${err}`);
 } finally {
-  server.kill();
+  stop();
 }
 if (errors.length) {
   console.error(errors.join('\n'));

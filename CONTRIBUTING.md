@@ -32,7 +32,10 @@ cd web && npm ci && npm run dev     # puis « Essayer avec des données de démo
 les étapes de `.github/workflows/ci.yml` dans leur ordre (hors WebKit) et s'arrête à la première rouge
 en la nommant ; une étape qu'elle ne sait pas lire (un `run: |` sur plusieurs lignes, par exemple) la
 fait échouer avant la première, nommée, plutôt que d'être sautée (#841). `--rapide` (lint, types,
-tests) suffit avant un commit. Le détail :
+tests) suffit avant un commit. Les étapes qui ne partagent rien (lint, types et tests, puis les parcours
+e2e, chacun sur son port) tournent ensemble, autant à la fois que la moitié des processeurs : ce qu'une
+étape écrit s'affiche en bloc quand elle finit. `PORTE_PARALLELE=1` les remet l'une après l'autre, pour
+relire un échec sans rien d'autre à côté. Le détail :
 
 | Où | Commande | Rôle |
 |---|---|---|

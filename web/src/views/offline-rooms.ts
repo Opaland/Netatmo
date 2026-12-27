@@ -4,6 +4,7 @@
 // no alert, no estimate, and its fall stays in the comparisons as a change of heating.
 import { type DayRecord, minusYears } from '../aggregate';
 import { activeRooms, ds, rawDataset } from '../app';
+import type { LostDays, Weather } from '../analysis';
 import type { Dataset } from '../data';
 import {
   type OfflineEstimate,
@@ -14,6 +15,7 @@ import {
   displayRuns,
   estimateOffline,
   estimatedIn,
+  lostRoomDays,
   notComparable,
   offlineRuns,
   offlineText,
@@ -23,6 +25,8 @@ import {
   unmeasuredPhrase,
   unmeasuredReasons,
   withoutRooms,
+  MIN_COMPARED_DAYS,
+  readOnBoth,
 } from '../room-offline';
 import { lsKey } from '../scope';
 import { fmtKwh } from '../ui';
@@ -58,6 +62,8 @@ export interface OfflineInfo {
   /** Runs with the display ids. */
   runs: OfflineRun[];
   estimate: OfflineEstimate;
+  /** #1000: the days without a reading of each raw room. */
+  lost: LostDays;
   /** Raw runs and estimate. */
   raw: { runs: OfflineRun[]; estimate: OfflineEstimate };
 }
@@ -74,7 +80,7 @@ export function offlineInfo(): OfflineInfo {
   const r = rawDataset() ?? d;
   const runs = applyStopped(offlineRuns(r.records, r.meta.rooms, r.meta.last_day ?? ''), stopped);
   const estimate = estimateOffline(r.records, runs, r.linky, r.weather);
-  const info = { runs: displayRuns(runs, d.roomMap), estimate: displayEstimate(estimate, d.roomMap), raw: { runs, estimate } };
+  const info = { runs: displayRuns(runs, d.roomMap), estimate: displayEstimate(estimate, d.roomMap), lost: lostRoomDays(r.records, r.meta.last_day ?? '', stopped), raw: { runs, estimate } };
   memo.set(d, { key, info });
   return info;
 }
@@ -161,3 +167,37 @@ export const measuredOnBoth = (records: DayRecord[], from: string, to: string, p
 
 /** #570: the same over every reference window of a verdict of [from, to] (referenceUnmeasured). */
 export const referenceLeftOut = (records: DayRecord[], from: string, to: string) => leftOutOf(records, referenceUnmeasured(records, from, to, stoppedShown()));
+
+export interface ComparedYears extends ReturnType<typeof leftOutOf> {
+  /** The weather of the days compared. */
+  weather: Weather | null;
+  /** The days, of either side, left out of both. */
+  cut: Set<string>;
+  /** « comparaison sur les 326 jours relevés les deux années », or ''. */
+  days: string;
+}
+
+/**
+ * #1027: [from, to] against the same days `years` earlier, for the yearly report, « Année par année » and
+ * the seasons: without the rooms measured on one side only (measuredOnBoth), nor those silent for long, on
+ * the days read on both sides (readOnBoth). Nothing left to compare under MIN_COMPARED_DAYS.
+ */
+export function comparedYears(all: DayRecord[], from: string, to: string, years = 1): ComparedYears {
+  const both = measuredOnBoth(all, from, to, minusYears(from, years), minusYears(to, years));
+  const r = readOnBoth(both.records, offlineInfo().lost, from, to, years);
+  const nameOf = roomNameShown();
+  const silent = withoutRooms(both.records, r.silent, ds!.roomMap);
+  const gone = [...[...silent.whole].map(nameOf), ...[...silent.partial].map((id) => nameOf(id) + PARTLY)];
+  const n = [...r.cut].filter((d) => d >= from && d <= to).length;
+  const enough = !r.cut.size || r.days >= MIN_COMPARED_DAYS; // the first days of January are few, not missing
+  const w = ds!.weather;
+  return {
+    records: enough ? r.records : [],
+    ids: new Set([...both.ids, ...silent.whole]),
+    names: [...both.names, ...gone].sort((a, b) => a.localeCompare(b, 'fr')),
+    phrase: [both.phrase, gone.length ? `hors ${gone.join(', ')} : trop de jours sans relevé` : ''].filter(Boolean).join(' · '),
+    weather: w && r.cut.size ? new Map([...w].filter(([d]) => !r.cut.has(d))) : (w ?? null),
+    cut: r.cut,
+    days: !n ? '' : enough ? `comparaison sur les ${r.days} jours relevés les deux années` : 'trop peu de jours relevés les deux années pour comparer',
+  };
+}

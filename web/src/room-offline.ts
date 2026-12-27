@@ -10,9 +10,9 @@
 //   - stopped rooms: a radiator switched off ON PURPOSE (a stove heats the room…), declared in
 //     ⚙ Mon logement: « arrêté depuis le … (poêle) », no alert, no estimate (a stove uses next to
 //     no electricity), and its fall is a change of heating, not « vos réglages ».
-import { type Category, type DayRecord, addDays, minusYears } from './aggregate';
+import { type Category, type DayRecord, addDays, minusYears, rawRecords } from './aggregate';
 import { uncertainDays } from './checks';
-import { type Weather, dju, linearFit, referenceWindows } from './analysis';
+import { type LostDays, type Weather, dju, linearFit, referenceWindows } from './analysis';
 import { andList, dayShort } from './glossary';
 import { WOOD_ROOM } from './wood';
 
@@ -211,16 +211,159 @@ export function offlineText(run: Pick<OfflineRun, 'from' | 'to' | 'ongoing' | 's
   return `${what} du ${dayShort(from, !sameYear)} au ${dayShort(run.to, true)}${why}`;
 }
 
+/** #1000: share of a period a room may be without a reading and still be compared, on the days it has. */
+export const LOST_SHARE = 0.1;
+
 /**
  * Rooms to leave out of a comparison of [from, to] with the same days a year earlier: those
- * with days without reading in either window (#346: a room that is no longer measured is not
- * « en baisse »). A room switched off on purpose stays: its fall is real (a change of heating).
+ * without a reading for more than LOST_SHARE of either window (#346: a room that is no longer
+ * measured is not « en baisse »). Below it the room stays and only its lost days go (lostRoomDays,
+ * verdict): two weeks offline a year ago took whole rooms out of « 12 mois », which then said +22 %
+ * where « Année » said −4 %. A room switched off on purpose stays: its fall is real (a change of heating).
  */
 export function notComparable(runs: OfflineRun[], from: string, to: string): Set<string> {
-  const out = new Set<string>();
-  for (const r of runs) if (!r.stopped && (offlineDaysIn([r], r.room, from, to) || offlineDaysIn([r], r.room, minusYears(from), minusYears(to)))) out.add(r.room);
+  const live = runs.filter((r) => !r.stopped);
+  const tooMany = (room: string, f: string, t: string) => offlineDaysIn(live, room, f, t) > LOST_SHARE * offlineDaysIn([{ room, from: f, to: t, days: 0, ongoing: false }], room, f, t);
+  return new Set(live.map((r) => r.room).filter((room) => tooMany(room, from, to) || tooMany(room, minusYears(from), minusYears(to))));
+}
+
+/**
+ * #1000, #1001: the days without a reading of each raw room, from its first one to `last` — a room out
+ * of reach, or every room on a day the source returned nothing (offlineRuns skips those: no room is
+ * offline then, but the day is missing all the same). A room switched off on purpose loses nothing from
+ * the day declared; the stove's wood is no device read.
+ */
+export function lostRoomDays(records: DayRecord[], last: string, stopped: Pick<StoppedRoom, 'room' | 'from'>[] = []): LostDays {
+  const have = new Map<string, Set<string>>();
+  for (const r of rawRecords(records)) if (r.room !== WOOD_ROOM) (have.get(r.room) ?? have.set(r.room, new Set()).get(r.room)!).add(r.day);
+  const out: LostDays = new Map();
+  for (const [room, days] of have) {
+    const stop = stopped.find((s) => s.room === room)?.from;
+    const end = stop && stop <= last ? addDays(stop, -1) : last;
+    const lost = new Set<string>();
+    for (let d = [...days].reduce((a, b) => (a < b ? a : b)); d <= end; d = addDays(d, 1)) if (!days.has(d)) lost.add(d);
+    if (lost.size) out.set(room, lost);
+  }
   return out;
 }
+
+/**
+ * The records of [from, to] and of the same days a year earlier that have their pair: a room's day lost
+ * on one side is taken out of the other, so that both sides count the same days.
+ */
+export function pairedRecords(records: DayRecord[], from: string, to: string, known: LostDays): DayRecord[] {
+  const lost = lostFromStart(records, known, minusYears(from), minusYears(to));
+  const drop = new Map<string, Set<string>>();
+  for (const [room, days] of lost) {
+    const out = new Set<string>();
+    for (const d of days) if (d >= minusYears(from) && d <= minusYears(to)) out.add(d);
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+      if (days.has(d)) out.add(minusYears(d));
+      else if (out.has(minusYears(d))) out.add(d);
+    }
+    if (out.size) drop.set(room, out);
+  }
+  if (!drop.size) return records;
+  const keeps = (r: { room: string }, day: string) => !drop.get(r.room)?.has(day);
+  return records.flatMap((r) => {
+    if (!r.parts) return keeps(r, r.day) ? [r] : [];
+    const parts = r.parts.filter((p) => keeps(p, r.day)); // the group of the household view keeps its other bedrooms
+    return parts.length === r.parts.length ? [r] : parts.length ? [{ ...r, kwh: parts.reduce((n, p) => n + p.kwh, 0), parts }] : [];
+  });
+}
+
+/** The days of [from, to] on which one of the rooms read in it at least has no reading (a room gone for good loses none). */
+export function lostDaysIn(records: DayRecord[], lost: LostDays, from: string, to: string): Set<string> {
+  const rooms = new Set(rawRecords(records.filter((r) => r.day >= from && r.day <= to)).map((r) => r.room));
+  const days = new Set<string>();
+  for (const [room, gone] of lost) if (rooms.has(room)) for (const d of gone) if (d >= from && d <= to) days.add(d);
+  return days;
+}
+
+/** The days of [from, to] on which no device was read (the collection stopped: no room is « offline » then). */
+export function unreadDays(records: DayRecord[], from: string, to: string): Set<string> {
+  const read = new Set<string>();
+  for (const r of records) if (r.room !== WOOD_ROOM && r.day >= from && r.day <= to) read.add(r.day);
+  const out = new Set<string>();
+  if (read.size) for (let d = from; d <= to; d = addDays(d, 1)) if (!read.has(d)) out.add(d);
+  return out;
+}
+
+/**
+ * The raw rooms read in [from, to] or a year earlier but silent, on their own, for more than LOST_SHARE
+ * of either (notComparable's rule, on `lost`): out of a comparison, and named. The days nobody was read
+ * are no fault of a room: they leave both sides.
+ */
+export function longLosses(records: DayRecord[], lost: LostDays, from: string, to: string, years = 1): Set<string> {
+  const out = new Set<string>();
+  for (const [f, t] of [[from, to], [minusYears(from, years), minusYears(to, years)]]) {
+    const nobody = unreadDays(records, f, t);
+    const span = Math.round((Date.parse(t) - Date.parse(f)) / 86400000) + 1;
+    for (const [room, days] of lost) if ([...days].filter((d) => d >= f && d <= t && !nobody.has(d)).length > LOST_SHARE * span) out.add(room);
+  }
+  if (!out.size) return out;
+  const seen = new Set(rawRecords(records.filter((r) => (r.day >= from && r.day <= to) || (r.day >= minusYears(from, years) && r.day <= minusYears(to, years)))).map((r) => r.room));
+  return new Set([...out].filter((room) => seen.has(room)));
+}
+
+/** #998: fewer days read in both periods than this: no comparison. */
+export const MIN_COMPARED_DAYS = 7;
+
+export interface ReadOnBoth {
+  /** The records compared: without the rooms silent for long nor the days cut. */
+  records: DayRecord[];
+  /** The rooms (raw ids) silent on their own for more than LOST_SHARE of a side: out of both. */
+  silent: Set<string>;
+  /** The days, of either side, out of both: one of the rooms compared has no reading on them. */
+  cut: Set<string>;
+  /** The days of [from, to] left to compare. */
+  days: number;
+}
+
+/**
+ * The one rule of a comparison of [from, to] with the same days `years` earlier when days are lost: a day
+ * without a reading is unknown, never 0. Its twin in the collector: review.not_compared (#1024).
+ */
+export function readOnBoth(records: DayRecord[], known: LostDays, from: string, to: string, years = 1): ReadOnBoth {
+  const [pf, pt] = [minusYears(from, years), minusYears(to, years)];
+  const lost = lostFromStart(records, known, pf, pt);
+  const silent = longLosses(records, lost, from, to, years);
+  const kept = withoutRooms(records, silent).records;
+  const [goneNow, goneBefore] = [lostDaysIn(kept, lost, from, to), lostDaysIn(kept, lost, pf, pt)];
+  const cut = new Set<string>(goneBefore); // a February 29th lost a year earlier has no pair: it goes alone
+  let days = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const before = minusYears(d, years);
+    const pair = before.slice(5) === d.slice(5) ? before : null; // February 29th: no pair either
+    if (goneNow.has(d) || (pair && goneBefore.has(pair))) {
+      cut.add(d);
+      if (pair) cut.add(pair);
+    } else days++;
+  }
+  return { records: cut.size ? kept.filter((r) => !cut.has(r.day)) : kept, silent, cut, days };
+}
+
+/**
+ * The days lost, with those of [from, to] before the first reading of each room read in it: an archive
+ * started on 20 November has no first half of November, it did not use 0 kWh (lostRoomDays starts at
+ * the first reading, for the screens that say which days are missing).
+ */
+function lostFromStart(records: DayRecord[], lost: LostDays, from: string, to: string): LostDays {
+  const first = new Map<string, string>();
+  for (const r of rawRecords(records)) if (r.room !== WOOD_ROOM && !(first.get(r.room)! <= r.day)) first.set(r.room, r.day);
+  let out: Map<string, Set<string>> | null = null;
+  for (const [room, start] of first) {
+    if (start <= from || start > to) continue;
+    out ??= new Map(lost);
+    const days = new Set(lost.get(room));
+    for (let d = from; d < start; d = addDays(d, 1)) days.add(d);
+    out.set(room, days);
+  }
+  return out ?? lost;
+}
+
+/** « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or '' (one sentence for every verdict). */
+export const lostText = (days: number) => (days ? `${days} jour${days > 1 ? 's' : ''} sans relevé\u00a0: l’attendu ne compte que les jours relevés` : '');
 
 /**
  * #892: the records without the rooms in `out` (raw ids). A group of the household view is not

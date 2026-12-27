@@ -2,7 +2,7 @@
 and the same days only.
 
 - The year's comparison leaves out the rooms measured on one side only (the review's and the questions'
-  rule, `review.left_out_rooms`): a water heater without any reading a year before (A22) counted 0 there.
+  rule, `review.not_compared`): a water heater without any reading a year before (A22) counted 0 there.
 - The share of the radiators in the Linky divides the radiators of the days the meter was read by the
   meter of those days, never the heating of the whole month by the meter of 21 days.
 
@@ -13,7 +13,9 @@ fictitious.
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
+from pathlib import Path
 
 import pytest
 from claude_factice import FauxClaude, reponse
@@ -22,6 +24,7 @@ from collector import claude
 from collector.budget import DEFAULT_CAPS, METER
 from collector.insights import SYSTEM, analysis_facts, compute_facts, generate
 from collector.model import HEATING, WATER_HEATER
+from collector.review import LOST_SHARE, MIN_COMPARED_DAYS, not_compared
 from collector.storage import Store
 
 JAN = [f"2024-01-{d:02d}" for d in range(1, 32)]
@@ -108,6 +111,84 @@ def test_days_without_weather_leave_the_heating_per_degree_day(tmp_path):
     assert facts["dju_annee_precedente"] == 22 * 13
     assert facts["evolution_a_climat_egal_pct"] == 0
     assert facts["chauffage_kwh_par_dju"] == facts["chauffage_kwh_par_dju_annee_precedente"]
+
+
+# ------------------------------------------------------------------ days without a reading (#1024)
+def lose(store: Store, days: list[str], rooms=("100", "200")) -> Store:
+    for rid in rooms:
+        for d in days:
+            store.doc(d[:4])["daily"][rid].pop(d, None)
+    for d in JAN + JAN_BEFORE:
+        store.put("weather", "outdoor", d, None, [2.0, 8.0, 5.0])
+    return store
+
+
+@pytest.mark.parametrize("days", [JAN[5:14], JAN_BEFORE[5:14]], ids=["this year", "the year before"])
+def test_the_days_nobody_was_read_leave_both_years(tmp_path, days):
+    """The same use every day, nine days lost: « −29 % » or « +41 % » at equal climate before #1024."""
+    facts = analysis_facts(lose(home(tmp_path, water_before=True), days), "2024-01")
+    cmp = facts["comparaison_annee_precedente"]
+    assert cmp["jours_hors_comparaison"] == 9 and "pieces_hors_comparaison" not in cmp
+    assert cmp["total_kwh"] == cmp["total_kwh_annee_precedente"] == 22 * 15
+    assert cmp["evolution_a_climat_egal_pct"] == 0
+    assert [p["evolution_kwh"] for p in cmp["pieces"]] == [0, 0]
+    # the month keeps its measured total, with no year before beside it
+    assert facts["total_kwh"] == (22 if days[0] in JAN else 31) * 15
+    assert "total_kwh_annee_precedente" not in facts and "evolution_a_climat_egal_pct" not in facts
+    assert all("evolution_kwh" not in p for p in facts["pieces"])
+
+
+def test_a_room_silent_for_long_leaves_alone_and_a_short_gap_takes_its_days(tmp_path):
+    store = lose(home(tmp_path / "a", water_before=True), JAN[5:14], rooms=("200",))
+    assert not_compared(store, JAN[0], JAN[-1]) == ({"200"}, frozenset())
+    store = lose(home(tmp_path / "b", water_before=True), JAN[5:7], rooms=("200",))
+    assert not_compared(store, JAN[0], JAN[-1]) == (set(), frozenset(JAN[5:7] + JAN_BEFORE[5:7]))
+
+
+def test_a_room_switched_off_on_purpose_loses_no_day(tmp_path):
+    store = lose(home(tmp_path, water_before=True), JAN[5:], rooms=("200",))
+    store.meta["stopped_rooms"] = [{"room": "200", "from": JAN[5], "reason": "autre"}]
+    assert not_compared(store, JAN[0], JAN[-1]) == (set(), frozenset())
+
+
+def test_the_first_year_of_an_archive_misses_no_day(tmp_path):
+    store = home(tmp_path, water_before=True)
+    for rid in ("100", "200"):
+        store.doc("2023")["daily"].pop(rid, None)
+    assert not_compared(store, JAN[0], JAN[-1]) == ({"100", "200"}, frozenset())
+    assert "jours_hors_comparaison" not in analysis_facts(store, "2024-01")["comparaison_annee_precedente"]
+
+
+def test_half_a_month_compared_keeps_its_climate(tmp_path):
+    facts = analysis_facts(lose(home(tmp_path, water_before=True), JAN[5:19]), "2024-01")
+    cmp = facts["comparaison_annee_precedente"]
+    assert cmp["jours_hors_comparaison"] == 14 and cmp["evolution_a_climat_egal_pct"] == 0
+    assert cmp["dju"] == cmp["dju_annee_precedente"] == 17 * 13
+
+
+def test_a_february_29th_lost_goes_alone(tmp_path):
+    store = Store(tmp_path, "pw")
+    for year, n in (("2023", 28), ("2024", 28)):
+        for i in range(1, n + 1):
+            store.merge("100", f"{year}-02-{i:02d}", 10000.0)
+    store.merge("100", "2024-03-01", 10000.0)
+    store.save({"id": "x", "name": "x"}, [{"id": "100", "name": "Salon", "category": HEATING}], {})
+    assert not_compared(store, "2024-02-01", "2024-02-29") == (set(), frozenset({"2024-02-29"}))
+
+
+def test_the_limits_are_those_of_the_app():
+    web = Path(__file__).parent.parent / "web" / "src"
+    for file, name, value in (
+        ("room-offline.ts", "LOST_SHARE", LOST_SHARE),
+        ("room-offline.ts", "MIN_COMPARED_DAYS", MIN_COMPARED_DAYS),
+    ):
+        found = re.search(rf"const {name} = ([\d.]+);", (web / file).read_text(encoding="utf-8"))
+        assert found and float(found[1]) == value, name
+
+
+def test_fewer_than_a_week_in_common_is_no_comparison(tmp_path):
+    facts = analysis_facts(lose(home(tmp_path, water_before=True), JAN[4:]), "2024-01")
+    assert facts["comparaison_annee_precedente"] == {"jours_hors_comparaison": 27, "pieces": []}
 
 
 # ------------------------------------------------------------------ the share of the radiators in the Linky

@@ -1,15 +1,15 @@
 // S-2.14: "Et avec une voiture électrique ?" — charging simulation in Comparer (lazy module).
 // Cost per offer (Base, HP/HC, Tempo) with and without the charge over the last 12 months, and,
 // with the Linky 30-min curve, the half hours where the subscribed power would be exceeded.
-import { addDays, minusYears } from '../aggregate';
+import { addDays, bucketKeys, minusYears } from '../aggregate';
 import { KVA_STEPS, compareOffers, daySplits, offPeakShares } from '../analysis';
 import { datasetDoc, ds, state } from '../app';
 import { lastCurveDay } from '../curve';
 import { loadCurve } from '../data';
-import { EV_DEFAULT, type EvInput, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, parseEvInput } from '../ev';
-import { periodAt } from '../offers';
+import { EV_DEFAULT, type EvInput, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, noOffersText, parseEvInput } from '../ev';
+import { periodAt, simulatedOver } from '../offers';
 import { tenant } from '../tenant';
-import { contracts, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
+import { contracts, esc, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
 import { html } from '../trusted';
 import '../simulators.css';
 import { lsKey } from '../scope';
@@ -52,7 +52,10 @@ const duration = (hours: number) => {
   const m = Math.round(hours * 60);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 };
-const kvaAt = (day: string) => state.simKva ?? periodAt(contracts(), day)?.kva ?? 9;
+const contractKva = (day: string) => periodAt(contracts(), day)?.kva ?? 9;
+const kvaAt = (day: string) => state.simKva ?? contractKva(day);
+/** #946: does the power simulated in Offres change what is computed on these days? */
+const simulated = (days: Iterable<string>) => simulatedOver(state.simKva, days, contractKva);
 
 /** Entry point: appends the card to the Compare view (once), when the offers can be priced. */
 export function mountEv(view: HTMLElement) {
@@ -73,7 +76,7 @@ export function mountEv(view: HTMLElement) {
     <div id="ev-result" class="sim-result" aria-live="polite"></div>
     <div id="ev-peak" class="sim-result"></div>
     <details class="table-details"><summary>Comment c'est calculé</summary>
-      <p class="hint">Chaque jour, la voiture se recharge de l'énergie de la semaine divisée par 7, à puissance constante, à partir de l'heure choisie (au-delà de minuit si besoin). Les heures creuses sont celles dites sous le résultat : lues dans vos relevés à la demi-heure, sinon saisies dans ${GEAR}Mon contrat, sinon supposées de 22 h à 6 h ; une demi-heure coupée par une borne compte au prorata de ses minutes. Cette énergie est ajoutée aux heures creuses ou pleines de chaque jour des 12 derniers mois, puis les trois offres sont recalculées comme le comparateur ci-dessus : tarifs réglementés en vigueur chaque jour (CRE), abonnement compris, couleur Tempo réelle du jour où la recharge commence, puissance de votre contrat (ou celle simulée ci-dessus).</p>
+      <p class="hint">Chaque jour, la voiture se recharge de l'énergie de la semaine divisée par 7, à puissance constante, à partir de l'heure choisie (au-delà de minuit si besoin). Les heures creuses sont celles dites sous le résultat : lues dans vos relevés à la demi-heure, sinon saisies dans ${GEAR}Mon contrat, sinon supposées de 22 h à 6 h ; une demi-heure coupée par une borne compte au prorata de ses minutes. Cette énergie est ajoutée aux heures creuses ou pleines de chaque jour des 12 derniers mois, puis les trois offres sont recalculées comme dans « Quelle offre coûte le moins ? » : tarifs réglementés en vigueur chaque jour (CRE), abonnement compris, couleur Tempo réelle du jour où la recharge commence, puissance de votre contrat (ou celle simulée dans « Quelle offre coûte le moins ? »).</p>
       <p class="hint">Dépassements : à chaque demi-heure de la courbe de charge Linky, on ajoute la puissance de la recharge et on compare à la puissance souscrite (kVA assimilés à des kW). La courbe est une moyenne sur 30 minutes : un appel bref plus fort n'y apparaît pas, la marge réelle est donc plus faible.</p>
       <p class="hint muted">Hypothèses : recharge tous les jours à la même heure, pertes de charge comprises dans l'énergie saisie (environ 10 %), aucun changement d'habitude les jours rouges Tempo, pas d'offre spéciale véhicule électrique (heures super creuses). La conversion en kilomètres suppose ${REF_KWH_100} kWh/100 km.</p>
     </details>
@@ -95,6 +98,9 @@ export function mountEv(view: HTMLElement) {
   const base = d.offers.get('edf-trv-base') ?? [];
   const hphc = d.offers.get('edf-trv-hphc') ?? [];
   const without = compareOffers(splits, kvaAt, base, hphc, d.tempo.rows, d.tempo.days);
+
+  // #946: the power chosen in « Quelle offre ? » holds here too: never without a word
+  const simulatedAt = state.simKva === null ? '' : `<p class="hint" id="ev-sim-kva">Puissance simulée : <strong>${state.simKva} kVA</strong>, choisie dans <a class="link" href="#outils-offres">Quelle offre ?</a></p>`;
 
   const read = (): EvInput => ({ kwhWeek: Number(kwhEl.value.replace(',', '.')), powerKw: Number(powerEl.value), startHour: Number(startEl.value) });
   const show = () => {
@@ -126,7 +132,9 @@ export function mountEv(view: HTMLElement) {
     const bWithout = best(without);
     const days = withEv.hphc.days;
     if (!days) {
-      zone.innerHTML = html('<p class="hint muted">Pas assez de jours chiffrables sur les 12 derniers mois (tarifs ou couleurs Tempo manquants).</p>');
+      // #946: the days do not depend on the charge typed, but on the power: no Base offer above 15 kVA
+      zone.innerHTML = html(`<p class="hint">${esc(noOffersText(kvaAt(last), base, hphc, d.tempo.rows))}</p>${simulatedAt}`);
+      peakZone.innerHTML = html('');
       return;
     }
     const endMin = Math.round((v.startHour + plan.hours) * 60) % 1440;
@@ -151,6 +159,7 @@ export function mountEv(view: HTMLElement) {
         `+${fmtEur(tot(withEv, k) - tot(without, k))}`,
       ]),
     )}
+    ${simulated(splits.map((s) => s.day)) ? html`<p class="hint">Puissance souscrite simulée : ${state.simKva} kVA (choisie dans <a href="#outils-offres">Quelle offre coûte le moins ?</a>), pas celle de votre contrat.</p>` : ''}
     <p class="hint muted">Abonnement compris, ${days} jours chiffrés entre le ${longDate(splits[0]?.day ?? from)} et le ${longDate(last)}, ${
       d.linky.size ? 'tout le logement (Linky)' : 'radiateurs et chauffe-eau seulement (sans Linky, « sans voiture » ne couvre pas tout le logement ; la différence reste juste)'
     }.</p>`;
@@ -184,12 +193,13 @@ function drawPeaks(zone: HTMLElement, plan: NonNullable<ReturnType<typeof evPlan
   const from = addDays(minusYears(end), 1);
   const r = chargePeaks(curve, ds.meta.home.timezone, from, end, plan, kvaAt);
   const kva = kvaAt(end);
+  const limit = simulated(bucketKeys(from, end, 'day')) ? `puissance simulée (${kva} kVA)` : `puissance souscrite (${kva} kVA aujourd'hui)`;
   const need = KVA_STEPS.find((k) => k * 1000 >= r.maxW) ?? 36;
   const when = r.maxKey ? ` le ${longDate(r.maxKey.slice(0, 10))} à ${r.maxKey.slice(11, 16)}` : '';
   zone.innerHTML = html`<h3>Le compteur tiendrait-il ?</h3>${
     r.slots
-      ? alertHtml('warn', `Sur ${nf0.format(r.covered / 48)} jours de courbe de charge, <strong>${nf0.format(r.slots)} demi-heure${r.slots > 1 ? 's' : ''}</strong> (${r.days} jour${r.days > 1 ? 's' : ''}) dépasseraient la puissance souscrite (${kva} kVA aujourd'hui) avec la recharge, contre ${nf0.format(r.slotsBefore)} sans. Il faudrait au moins <strong>${need} kVA</strong>, ou une recharge plus lente ou plus tardive.`, { role: 'status' })
-      : `<p class="hint"><strong>Aucune demi-heure</strong> au-dessus de la puissance souscrite (${kva} kVA aujourd'hui) sur ${nf0.format(r.covered / 48)} jours de courbe de charge, recharge comprise.</p>`
+      ? alertHtml('warn', `Sur ${nf0.format(r.covered / 48)} jours de courbe de charge, <strong>${nf0.format(r.slots)} demi-heure${r.slots > 1 ? 's' : ''}</strong> (${r.days} jour${r.days > 1 ? 's' : ''}) dépasseraient la ${limit} avec la recharge, contre ${nf0.format(r.slotsBefore)} sans. Il faudrait au moins <strong>${need} kVA</strong>, ou une recharge plus lente ou plus tardive.`, { role: 'status' })
+      : `<p class="hint"><strong>Aucune demi-heure</strong> au-dessus de la ${limit} sur ${nf0.format(r.covered / 48)} jours de courbe de charge, recharge comprise.</p>`
   }
   <p class="hint muted">Demi-heure la plus chargée avec la recharge : ${kw(r.maxW)}${when} (sans la voiture, le maximum était ${kw(r.maxBeforeW)}).</p>`;
 }

@@ -13,6 +13,12 @@ describe('« À faire » (D140)', () => {
     ]);
   });
 
+  it('the gain comes last, and gives way to four rows more urgent (D166)', () => {
+    const urgent = [item('tariff', TODO_RANK.tariff), item('cold', TODO_RANK.cold), item('renew', TODO_RANK.renew)];
+    expect(orderTodo([item('gains', TODO_RANK.gains), ...urgent]).map((x) => x.key)).toEqual(['cold', 'renew', 'tariff', 'gains']);
+    expect(orderTodo([item('gains', TODO_RANK.gains), item('offline', TODO_RANK.offline), ...urgent]).map((x) => x.key)).toEqual(['cold', 'offline', 'renew', 'tariff']);
+  });
+
   it('a source that speaks again replaces its item instead of adding a second one', () => {
     const out = orderTodo([item('tariff', 4, 'old'), item('cold', 1), item('tariff', 4, 'new')]);
     expect(out.map((x) => x.title)).toEqual(['cold', 'new']);

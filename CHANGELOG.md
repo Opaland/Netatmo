@@ -11,6 +11,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **La porte locale joue plusieurs étapes à la fois** (`scripts/porte.mjs`) : les tests ensemble, puis les
+  parcours e2e, chacun sur son port. La première étape rouge arrête les autres et reste nommée.
+  `PORTE_PARALLELE=1` revient à une étape après l'autre. Une étape `run:` sous condition dans la CI est
+  refusée, au lieu d'être jouée sans la condition (#865). Le parcours « notifications » ne perd plus une
+  notification sur une machine chargée.
 - **Des fichiers cinq fois plus petits, première étape** (#988, D170). Un fichier chiffré ne se compresse plus :
   le dépôt grossissait d'environ 1,3 Go par an, et chaque fichier changé se téléchargeait à sa taille entière. L'appli et le
   collecteur savent maintenant lire des données compressées avant d'être chiffrées ; la démonstration l'est
@@ -50,6 +55,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 - **Un interrupteur Meross sans compteur ne masque plus des prises muettes** (V3) : seule une prise qui
   rend son historique remet le décompte des nuits à zéro.
+- **Un hiver troué n'est plus un hiver économe** (#1027) : le rapport annuel, le rapport anonymisé, « Totaux par
+  année » et la comparaison de deux saisons ne comparent que les jours relevés les deux années, et le disent. Avec
+  vingt-six jours perdus en février 2024, le rapport annonçait « +6 % à climat égal » là où la réponse est −10 %.
+- **L'IA ne reçoit plus de fausse évolution quand des jours manquent** (#1024) : l'analyse, le bilan et les
+  réponses aux questions comparent les deux années sur les mêmes jours relevés, et disent combien sont écartés.
+  Dix-sept jours perdus à consommation égale donnaient « −61 % à climat égal ».
 - **Un mois se compare « à climat égal » au même seuil des deux côtés** (#690, D102) : au-dessus de
   20 degrés-jours, dans « Pourquoi ? » des « Questions types » (5 jusqu'ici) comme dans les faits envoyés à
   l'analyse IA, qui ne divisent plus par des degrés-jours arrondis. « Est-ce normal ? » et l'Accueil
@@ -206,6 +217,42 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **La hausse du prix du kWh est enfin nommée** (#999). « Pourquoi ce mois a-t-il coûté plus ? » et « Expliquer
+  un mois » disent ce que le prix seul a changé, pour les mêmes kWh, au contrat en vigueur chaque jour ; rien
+  n'est dit quand un jour n'a pas de prix connu, ou sous 1 € ou 1 %.
+- **Un jour sans relevé n'est plus ni une économie ni une hausse** (#998, #1000, #1001, D171). Sur l'Accueil et
+  dans la vue simple, l'attendu ne compte que les jours relevés, et l'écran dit combien manquent : sur les
+  données d'essai, 41 jours de panne affichaient −38 %, ils affichent −3 %. Deux semaines hors ligne ne
+  retirent plus la pièce de « 12 mois », qui contredisait « Année ». « Pourquoi ce mois a-t-il coûté plus ? »
+  compare les mêmes jours des deux années, ou dit qu'il y en a trop peu. « Pourquoi ? » n'apparaît que sous
+  « Mois », le seul qu'il explique.
+- **Les estimations de fin de mois et d'année comptent les jours sans relevé** (#1001) : consommés eux aussi, ils
+  valaient zéro, et une panne de six semaines annonçait une année 19 % moins chère. La ligne « attendu par
+  jour » de la bande du mois, « Ce qui a compté » et « Expliquer un mois » suivent la même règle. Une pièce
+  longtemps muette sort des réponses aux questions types, nommée, sans emporter les autres.
+- **Des chiffres qui disent leur base** : le rapport donne la pente du chauffage en électricité seule et avec le
+  bois (#1021) ; la facture dit pourquoi le comparateur d'offres arrive à quelques euros près (#1020) ; l'export
+  CSV annonce la sélection qu'il suit, et permet de tout afficher (#1017).
+- **Comparateur d'offres et voiture électrique au-delà de 15 kVA** (#946) : l'écran dit que l'offre Base n'existe
+  pas à cette puissance, au lieu de rester vide ou d'invoquer des jours manquants ; la voiture électrique rappelle la
+  puissance simulée dans « Quelle offre ? », qui la concerne aussi.
+- **Vue simple** : l'évolution d'une pièce est celle des euros écrits au-dessus, comme sur sa page (#1012), et une
+  pièce hors ligne n'est plus comparée (« 67 % de moins » pour un radiateur muet). La température demandée est
+  écrite (#1018).
+- **L'analyse de l'IA dit le mois qu'elle commente** (#1013) ; la page Veille dit que son coût est
+  celui d'une année au même niveau, et non celui des nuits mesurées (#1022).
+- **Tempo : un seul gain partout**, sur les 12 derniers mois (#1002) ; la carte du comparateur le donnait sur
+  toute la période, la ligne d'Outils sur une année civile. Le détail par année reste dans le graphique.
+- **Le rapport annuel nomme le poêle** (#1006) : l'évolution à climat égal est aussi donnée avec le bois brûlé,
+  pour que la baisse de l'électricité ne passe pas pour un effort du foyer.
+- **« Pourquoi cette pièce était froide ? »** donne d'abord la température demandée quand elle est tenue (#1007),
+  avant la fenêtre ouverte.
+- **Offre de marché** : un abonnement annuel saisi comme mensuel, ou des heures creuses plus chères que les
+  heures pleines, sont signalés à côté du résultat, sans bloquer (#1014).
+- **Avec quelques jours de données, plus de chiffre annuel inventé** : pas de « +7 € par an » (#1003),
+  l'abonnement compté depuis le premier jour relevé et non depuis janvier (347 € dans un écran, 76 € dans
+  l'autre, #1004), pas de « 0 kWh » pour une année non collectée ni d'« hivers 2026–2027 à 2026–2027 » (#1016).
+  « Hiver contre hiver » ne compte plus de bois brûlé avant le premier relevé d'électricité (#1005).
 - **L'abonnement saisi à la main suit la vraie longueur de l'année** (#690, D103), 365 ou 366 jours,
   comme les abonnements réglementés (365,25 jusqu'ici) : quelques centimes changent.
 - **Une coupure qui traverse un changement d'heure n'est plus comptée deux fois** (#690, D104), et sa durée
@@ -359,9 +406,29 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   qui ouvre quelque chose garde son contour, une liste de résultats devient des lignes de la page.
   Puis les sous-écrans
   d'Historique et d'Usages, Chauffe-eau, Ma journée et Aide, puis les neuf écrans de Paramètres et
-  le rapport annuel : tous les écrans du téléphone sont à plat. Reste le bureau.
-- **Clavier : l'anneau de focus d'une ligne de liste se voit en entier.** La liste rognait ce qui
-  dépasse de ses coins arrondis, anneau compris : il est maintenant tracé dans la ligne (#919).
+  le rapport annuel : tous les écrans du téléphone sont à plat.
+- **Au bureau, les onglets passent dans un rail à gauche** dès 1 280 px, toujours visible en bas d'une
+  longue page ; les listes et les formulaires s'arrêtent à 768 px, pour que l'œil retrouve la valeur au
+  bout de sa ligne (D163, #955). La vue simple ne change pas.
+- **Contrat et prix : chaque période a un titre et ses champs une étiquette** (« Depuis le »,
+  « Puissance », « Offre »), la croix est à côté du nom de la période qu'elle retire (#964) ; sur un
+  téléphone, le contrat partagé se lit en fiches au lieu de défiler de côté (#965).
+- **« À faire » dit aussi le plus grand gain** (D166, #913), dernière ligne de la liste.
+- **Accueil : le montant du mois est écrit une fois**, dans le verdict ; la tuile dit l'écart avec l'an
+  dernier (D165).
+- **Une date tapée chiffre à chiffre est la date enregistrée** : la page se redessinait à chaque chiffre
+  et ramenait au mois (15/11/2023 devenait 01/03/2023) ; la période déplacée garde le focus (#981).
+- **« Aller au contenu »**, premier arrêt du clavier (#983).
+- **Voiture électrique : la puissance souscrite simulée est dite.** Choisie dans « Quelle offre coûte le
+  moins ? », elle changeait les montants sans un mot, et à 18 kVA l'écran accusait les relevés (#946).
+- **Impression** : un graphique tient dans la feuille au lieu d'être coupé (#984) ; en thème sombre, la
+  page s'imprime en clair, par le bouton ou par le menu du navigateur (#966) ; les commandes d'écran ne
+  sortent plus (#967), les pastilles de légende et le nom de la pièce sortent.
+- **Ma journée** : une date tapée ouvre son jour une fois finie, pas à chaque chiffre.
+- Finitions des écrans à plat : tableaux alignés sur le texte (#954), titre de verdict (#941), calendrier
+  des flambées à lire et non à toucher (#953), faits et ligne à toucher séparés (#920), espacements
+  (#921, #970), tuiles du rapport deux par deux (#968), pièces suivies sans cadre (#969), un jour sans
+  relevé le dit (#958), ponctuation (#957).
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.

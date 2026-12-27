@@ -148,7 +148,7 @@ export function renderStandby(zone: HTMLElement, r: Range) {
   zone.innerHTML = html(`<section class="card" id="standby-card" aria-labelledby="standby-title">
     <div class="card-head"><h2 id="standby-title">Veille</h2></div>
     <p class="meter-big"><span class="big num">${nf0.format(s.watts)} W</span> <span class="muted">en permanence</span></p>
-    <p id="curve-talon">Soit ≈ <strong>${nf0.format(y.kwh)} kWh par an</strong>${y.eur !== null ? ` et ≈ <strong>${fmtEur(y.eur)} par an</strong> au prix actuel` : ''}.
+    <p id="curve-talon">Sur une année au même niveau : ≈ <strong>${nf0.format(y.kwh)} kWh par an</strong>${y.eur !== null ? ` et ≈ <strong>${fmtEur(y.eur)} par an</strong> au prix actuel` : ''}.
     C'est ce que le logement consomme quand tout dort : box, réfrigérateur, ventilation, appareils en ${term('veille')}.</p>
     ${driftNote(drift(v))}
     <p>Chaque 10 W de veille en moins économise ≈ ${nf0.format(ten.kwh)} kWh${ten.eur !== null ? ` (${fmtEur(ten.eur)})` : ''} par an.</p>
@@ -192,6 +192,7 @@ export function renderTypical(zone: HTMLElement, r: Range) {
       <label class="select"><span class="sr-only">Jour affiché</span><input type="date" id="curve-day" value="${pickedDay}" min="${first}" max="${last}"></label>
     </div>
     <div class="chart" id="curve-day-chart" role="img" aria-label="Courbe de charge du jour choisi"></div>
+    <p class="empty" id="curve-day-empty" role="status" data-empty="Aucun relevé par demi-heure ce jour-là. Le compteur en a du ${esc(longDate(first))} au ${esc(longDate(last))}."></p>
     <p class="hint" id="curve-day-total"></p>
     <p class="card-foot"><a class="link" id="curve-day-link" href="#journee-${pickedDay}">${DAY_PAGE_TITLE} : ce jour radiateur par radiateur, chauffe-eau et prises</a></p>
   </section>`);
@@ -320,7 +321,13 @@ function drawDay(zone: HTMLElement, v: Loaded) {
   const el = zone.querySelector<HTMLElement>('#curve-day-chart');
   if (!el || !pickedDay) return;
   paintDay(el, v, pickedDay);
-  const note = dayNote(curveVsDay(v.curve, tz(), pickedDay, ds!.linky.get(pickedDay)));
+  // #958: a day without a reading says so, instead of an axis with nothing on it
+  const none = !dayCurve(v.curve, tz(), pickedDay).values.some((x) => x !== null);
+  // written into a status already there: shown with its text, it might not be announced
+  const empty = zone.querySelector<HTMLElement>('#curve-day-empty');
+  if (empty) empty.textContent = none ? empty.dataset.empty! : '';
+  for (const x of [el, zone.querySelector('[data-chart-settings="curve-day-chart"]'), zone.querySelector('[data-values-of="curve-day-chart"]')]) x?.toggleAttribute('hidden', none);
+  const note = none ? '' : dayNote(curveVsDay(v.curve, tz(), pickedDay, ds!.linky.get(pickedDay)));
   // #568: the day total is said once, in the visible text under the chart (not again in the label)
   const total = zone.querySelector<HTMLElement>('#curve-day-total');
   if (total) total.textContent = note;

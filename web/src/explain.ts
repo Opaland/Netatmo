@@ -16,7 +16,7 @@ import { ADEME_PER_DEGREE } from './checks';
 import { MONTHS_LONG, monthLong, signedPct } from './glossary';
 import type { CutKind } from './incidents';
 import { woodIn } from './wood';
-import { type OfflineEstimate, type OfflineRun, type StoppedRoom, offlineDaysIn, offlineText, unmeasuredPhrase, unmeasuredReasons } from './room-offline';
+import { type OfflineEstimate, type OfflineRun, type StoppedRoom, offlineDaysIn, offlineText, unmeasuredPhrase, unmeasuredReasons, unreadDays } from './room-offline';
 
 export type StepKey = 'meteo' | 'consignes' | 'mode' | 'pieces' | 'horsligne' | 'eau' | 'autres';
 export const STEP_LABEL: Record<StepKey, string> = {
@@ -81,7 +81,8 @@ export interface Explanation {
   /** Rooms switched off on purpose over the month or a year earlier. */
   stopped: { id: string; name: string; text: string; stop: StoppedRoom }[];
   /** #394: days of the month left out with their day a year earlier (a cut on either), and the cause. */
-  cuts: { day: string; ref: string; kind: CutKind; on: 'now' | 'ref' }[];
+  /** `lost` (#1001): a day no device was read, on one side at least. */
+  cuts: { day: string; ref: string; kind: CutKind | 'lost'; on: 'now' | 'ref' }[];
 }
 
 export interface ExplainInput {
@@ -161,10 +162,12 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   const refTo = minusYears(to);
   // #394: a day touched by a cut, this year or a year earlier, is left out of both periods
   const cuts: Explanation['cuts'] = [];
+  const unread = new Set([...unreadDays(i.records, from, to), ...unreadDays(i.records, refFrom, refTo)]);
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const ref = minusYears(d);
     const kind = i.cuts?.get(d) ?? i.cuts?.get(ref);
     if (kind) cuts.push({ day: d, ref, kind, on: i.cuts?.has(d) ? 'now' : 'ref' });
+    else if (unread.has(d) || unread.has(ref)) cuts.push({ day: d, ref, kind: 'lost', on: unread.has(d) ? 'now' : 'ref' });
   }
   const skip = skippedDays({ cuts });
   const sum = (room: string, f: string, t: string) => i.records.reduce((s, r) => s + (r.room === room && r.day >= f && r.day <= t && !skip.has(r.day) ? r.kwh : 0), 0);

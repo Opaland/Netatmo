@@ -4,7 +4,7 @@ import coldVector from './__fixtures__/cold-status.json';
 import type { DaySplit, Fit, Weather } from './analysis';
 import { coldJson, coldPseudonym, coldStatus, parseColdConfig } from './cold';
 import { type Curve, SLOTS } from './curve';
-import { addCharge, chargePeaks, evPlan, kmPerYear, kwhPerWeek } from './ev';
+import { addCharge, chargePeaks, evPlan, kmPerYear, kwhPerWeek, noOffersText } from './ev';
 import { COP_CURVE, copAt, simulateHeatPump } from './heatpump';
 import { leaseWindow, parseTenant } from './tenant';
 
@@ -179,5 +179,14 @@ describe('tenant mode', () => {
     expect(leaseWindow({ ...t, leaseTo: null }, '2024-01-01', '2026-11-08')).toEqual({ from: '2024-01-01', to: '2026-11-08' });
     expect(leaseWindow({ ...t, leaseFrom: null }, '2022-01-01', '2026-11-08')).toBeNull();
     expect(leaseWindow({ ...t, leaseFrom: '2027-01-01', leaseTo: null }, '2022-01-01', '2026-11-08')).toBeNull();
+  });
+});
+
+describe('#946: no day can be priced at this power', () => {
+  it('names the offers missing, or the days when none is', () => {
+    const rows = (...kva: number[]) => kva.map((k) => ({ kva: k }));
+    expect(noOffersText(18, rows(6, 9, 15), rows(9, 18), rows(9, 18))).toBe('Comparaison impossible à 18 kVA : aucun tarif réglementé Base à cette puissance.');
+    expect(noOffersText(3, rows(3), rows(6), rows(6))).toBe('Comparaison impossible à 3 kVA : aucun tarif réglementé Heures creuses ni Tempo à cette puissance.');
+    expect(noOffersText(9, rows(9), rows(9), rows(9))).toMatch(/^Pas assez de jours chiffrables/);
   });
 });

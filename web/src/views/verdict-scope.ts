@@ -8,7 +8,8 @@ import { ds } from '../app';
 import { type MoneyVerdict, heatVerdict } from '../home';
 import { costAvailable, costOf, fmtEur, fmtKwh } from '../ui';
 import { woodIn } from '../wood';
-import { comparableRecords, referenceLeftOut } from './offline-rooms';
+import { lostDaysIn, lostText, pairedRecords } from '../room-offline';
+import { comparableRecords, offlineInfo, referenceLeftOut } from './offline-rooms';
 
 export interface Money {
   value: number;
@@ -40,7 +41,8 @@ export function spentIn(records: DayRecord[], from: string, to: string, wood: Ma
 
 export function yoy(all: DayRecord[], from: string, to: string, wood: Map<string, [number, number]> | null = null): number | null {
   if (!all.some((r) => r.day <= minusYears(to))) return null;
-  const records = comparableRecords(all, from, to).records; // #346: a room no longer measured is not « en baisse »
+  // #346: a room no longer measured is not « en baisse »; #1000: a day lost on one side leaves the other
+  const records = pairedRecords(comparableRecords(all, from, to).records, from, to, offlineInfo().lost);
   const first = all.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
   const side = (f: string, t: string) => spentIn(records, f, t, wood, first);
   const now = side(from, to);
@@ -65,6 +67,8 @@ export interface Scope {
   m: MoneyVerdict | null;
   /** #570: the rooms not measured on both sides of a reference (left out of every figure), named. */
   unmeasured: { names: string[]; phrase: string };
+  /** #1001: « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or ''. */
+  lost: string;
 }
 
 /**
@@ -78,8 +82,8 @@ export function homeScope(all: DayRecord[], from: string, to: string, wood: Map<
   const both = referenceLeftOut(off.records, from, to);
   const cmp = { records: both.records, left: off.left };
   const elec = money(cmp.records, from, to);
-  const h = heatVerdict(cmp.records, from, to, ds!.weather, elec.unit === '€' ? elec.value : null, wood);
+  const h = heatVerdict(cmp.records, from, to, ds!.weather, elec.unit === '€' ? elec.value : null, wood, offlineInfo().lost);
   const w = h.wood;
   const spent = w ? { value: elec.value + (elec.unit === '€' ? w.eur : w.kwh), unit: elec.unit, kwh: elec.kwh + w.kwh } : elec;
-  return { records: h.records, left: cmp.left, spent, elec, wood: !!w, v: h.v, m: h.m, unmeasured: { names: both.names, phrase: both.phrase } };
+  return { records: h.records, left: cmp.left, spent, elec, wood: !!w, v: h.v, m: h.m, unmeasured: { names: both.names, phrase: both.phrase }, lost: h.v ? lostText(lostDaysIn(cmp.records, offlineInfo().lost, from, to).size) : '' };
 }

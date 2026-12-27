@@ -5,9 +5,8 @@
 // - S-6.2: a works marker gives the signature before / after and kWh/m² (Analyse);
 // - S-6.6: the research export is anonymised (no name, no real date) and carries its licence.
 // Run after `npm run build`: node e2e/features.mjs   (E2E_BROWSER=webkit|chromium, port E2E_PORT)
-import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { axeAudit, axeKept } from './lib.mjs';
+import { axeAudit, axeKept, startPreview } from './lib.mjs';
 import { argon2Folder } from './argon2-data.mjs';
 import { displayOptions, measureHeight } from './hauteurs-limites.mjs';
 import { chromium, devices, webkit } from 'playwright';
@@ -15,31 +14,8 @@ import { capturesOut } from './captures.mjs';
 import { relay, unservedRequests } from './relais.mjs';
 
 const BROWSER = process.env.E2E_BROWSER === 'webkit' ? 'webkit' : 'chromium';
-const PORT = Number(process.env.E2E_PORT ?? 4181);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
-const busy = await fetch(`http://localhost:${PORT}/`).then(
-  () => true,
-  () => false,
-);
-if (busy) {
-  console.error(`E2E : le port ${PORT} est déjà utilisé, définir E2E_PORT.`);
-  process.exit(1);
-}
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-let serverExited = false;
-server.on('exit', () => (serverExited = true));
-const base = `http://localhost:${PORT}/`;
-
-async function waitForServer() {
-  for (let i = 0; i < 50; i++) {
-    if (serverExited) throw new Error(`port ${PORT} déjà utilisé (choisir E2E_PORT=…)`);
-    try {
-      if ((await fetch(base)).ok) return;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error('preview server did not start');
-}
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4181));
 
 const errors = [];
 const check = (ok, msg) => ok || errors.push(`${BROWSER}: ${msg}`);
@@ -83,7 +59,7 @@ async function openFilters(page) {
  */
 const DESTINATIONS = {
   // #311: period, verdict and its gauge, 3 tiles, alerts, what counted, consumption and cold, AI summary
-  accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .month-strip', '.home-tiles .kpi', '#todo .list .row', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#thread-card .thread-bars span.next', '#thread-card .thread-heads .num', '#gains-zone a[href="#outils-economies"] .v', '#insight-card .md', 'a[href="#historique"]', '#week-card #week-ahead .week-figures'],
+  accueil: ['.periodbar [data-set=home]', '.periodbar .scope', '.verdict .month-strip', '.home-tiles .kpi', '#todo .list .row', '#counted-card .list .row', 'text:Poêle à bois (Cuisine)', '#thread-card .thread-bars span.next', '#thread-card .thread-heads .num', '#todo a.row[href="#outils-economies"]', '#insight-card .md', 'a[href="#historique"]', '#week-card #week-ahead .week-figures'],
   pieces: ['.periodbar [data-set=pieces]', '#pieces-compare .counted', '.rooms-picker', '#rooms-chart canvas', 'a[href="#confort"]', 'ul[aria-label=Appareils] a[href^="#piece-"]'],
   // #386: winter against winter and « en détail » on the tab, the rest in its sub-pages, each card saying what it counts
   // #394: the cut days of the incident log, said under « Consommation en détail » and in its chart's summary
@@ -207,7 +183,6 @@ function previousMonth(max) {
 }
 
 try {
-  await waitForServer();
   const engine = BROWSER === 'webkit' ? webkit : chromium;
   const browser = await engine.launch();
   const iphone = displayOptions('iphone', devices);
@@ -532,6 +507,19 @@ try {
         const hs = await m(key, () => [...document.querySelectorAll('.sim-form')].flatMap((f) => [...f.querySelectorAll('input:not([type=checkbox], [type=radio]), select')].map((e) => Math.round(e.getBoundingClientRect().height))));
         check(hs.length > 1 && new Set(hs).size === 1, `#945 : ${key}, des champs de hauteurs différentes sur le même formulaire (${[...new Set(hs)].join(', ')} px)`);
       }
+      // #946: a power simulated in Offres follows the user to the car: said there, and named when it has no tariff
+      // (12 kVA is the contract of the demo: nothing to say)
+      for (const [kva, want] of [['15', 'Puissance souscrite simulée : 15 kVA'], ['18', 'Comparaison impossible à 18 kVA'], ['12', null], ['', null]]) {
+        await m('outils-offres', () => 0);
+        await page.locator('[data-set=simKva]').selectOption(kva);
+        const said = await m('outils-voiture', () => document.querySelector('#ev-result').innerText.replace(/\s+/g, ' '));
+        if (kva === '15') {
+          await page.waitForSelector('#ev-peak h3', { timeout: 15000 });
+          const peak = await page.locator('#ev-peak').innerText();
+          check(/puissance simulée \(15 kVA\)/.test(peak) && !/aujourd'hui/.test(peak), `#946 : dépassements comptés à la puissance simulée sans le dire (${peak.slice(0, 200)})`);
+        }
+        check(want ? said.includes(want) : /Avec la voiture/.test(said) && !/simulée/.test(said), `#946 : voiture, puissance simulée « ${kva} » : ${said.slice(-200)}`);
+      }
       const chips = await m('outils-questions', () => {
         const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
         const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
@@ -600,6 +588,13 @@ try {
       await page.selectOption('[data-set=simKva]', { index: 1 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
       check((await page.inputValue('[data-market="weekHp"]')) === '0,2222', '#798 : le prix tapé est perdu quand on change la puissance');
+      // #946: no Base offer above 15 kVA: said here and on the electric car, where the power simulated holds too
+      await page.selectOption('[data-set=simKva]', '18');
+      check(/18 kVA : aucun tarif réglementé Base/.test(await page.locator('#offers-none').innerText()), '#946 : l’offre absente à 18 kVA n’est pas nommée');
+      await go(page, 'outils-voiture');
+      await page.waitForSelector('#ev-sim-kva', { timeout: 15000 });
+      check(/18 kVA : aucun tarif réglementé Base/.test(await page.locator('#ev-result').innerText()), '#946 : voiture électrique, la puissance simulée sans tarif n’est pas dite');
+      await go(page, 'outils-offres');
       await page.selectOption('[data-set=simKva]', { index: 0 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
       await type({ weekHp: '0,23' });
@@ -752,7 +747,7 @@ try {
     for (const [what, ok] of Object.entries(gained)) check(ok, `#554 : Accueil (iPhone 13, DejaVu Sans) : ${what}, non`);
     await dejavu.evaluate((s) => s.remove());
     const tiles = await page.locator('.home-tiles').innerText();
-    check(/vs nov\. \d{4} au \d+/.test(tiles) && /vs attendu à météo comparable/.test(tiles), `#302 : tuile du mois sans ses deux références nommées (« ${tiles.replace(/\s+/g, ' ').slice(0, 200)} »)`);
+    check(/Par rapport à nov\. \d{4} au \d+\s+[−+]?\d+\s%/.test(tiles), `#302 : tuile du mois sans sa référence nommée (« ${tiles.replace(/\s+/g, ' ').slice(0, 200)} »)`);
     const verdictText = await page.locator('.verdict').innerText();
     check(/attendus à météo comparable/.test(verdictText), '#302 : verdict sans sa référence');
     // #433: the demo's Cuisine is heated by a stove, with three fictitious purchases: the verdict
@@ -831,7 +826,15 @@ try {
     const verdict = (await p.locator('.verdict').innerText()).replace(/\s+/g, ' ');
     const spentYear = amount(/(\d[\d\s\u00a0\u202f]*\s?€) d.électricité/.exec(verdict)?.[1]);
     const endYear = amount(/fin d.année ≈ (\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
+    // D165: the tile of the period shown says its change on last year, never the amount a second time;
+    // the amount of the tile is read with another period
+    const yearTile = await p.locator('.home-tiles .kpi').nth(1).innerText();
+    check(/^Par rapport à \d{4} à date\s+[−+]?\d+\s%/.test(yearTile) && !/€/.test(yearTile), `D165 : tuile de l'année affichée (« ${yearTile.replace(/\s+/g, ' ')} »)`);
+    await p.click('.periodbar [data-value=month]');
+    await ready(p);
     const ytdTile = amount(await p.locator('.home-tiles .kpi-value').nth(1).innerText());
+    const shown = await p.locator('.home-tiles .kpi').first().innerText();
+    check(!/€/.test(shown), `D165 : le montant du mois est écrit deux fois (« ${shown.replace(/\s+/g, ' ')} »)`);
     check(!!spentYear && spentYear === ytdTile, `#886 : depuis le 1er janvier, le verdict dit ${spentYear || '?'} € et la tuile ${ytdTile || '?'} €`);
     // #802 (D150): the third tile is the whole bill of the home, another scope, said in its label; the
     // year-end estimate of heating and hot water is then the verdict's alone (one total per scope)
@@ -897,6 +900,112 @@ try {
     // the form keeps its name (the card's title) for a screen reader
     check((await p.locator('#prices-card fieldset.prices').getAttribute('aria-labelledby')) === 'prices-title' && (await p.locator('#prices-title').count()) === 1, '#746 : le formulaire des prix a perdu son nom');
     await c.close();
+  }
+  {
+    // #964: each period of the contract is a named group and each of its fields has a visible
+    // label; #965: the table of the shared contract does not scroll sideways on a phone
+    for (const big of [false, true]) {
+      const at = big ? ', texte 200 %' : '';
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+      const p = await c.newPage();
+      await p.goto(base);
+      await p.click('#demo');
+      await ready(p, 60000);
+      await go(p, 'parametres-contrat');
+      if (big) await p.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const seen = await p.evaluate(() => {
+        const rows = [...document.querySelectorAll('#prices-card .contract-row')];
+        const fields = rows.flatMap((r) => [...r.querySelectorAll('input, select')]);
+        const named = (r) => r.getAttribute('role') === 'group' && document.getElementById(r.getAttribute('aria-labelledby') ?? '')?.getClientRects().length;
+        const labelled = (f) => [...(f.labels ?? [])].some((l) => l.getClientRects().length && l.firstChild?.textContent.trim());
+        const wrap = document.querySelector('#contract-share table')?.closest('.table-wrap');
+        return {
+          rows: rows.length,
+          fields: fields.length,
+          unnamed: rows.filter((r) => !named(r)).length,
+          bare: fields.filter((f) => !labelled(f)).length,
+          table: !!wrap,
+          over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          out: [...document.querySelectorAll('#prices-card :is(.contract-row *, .hint)')].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth).length,
+          small: fields.filter((f) => (f.matches('input') && parseFloat(getComputedStyle(f).fontSize) < 16) || getComputedStyle(f).color !== getComputedStyle(document.body).color).length,
+          scrolls: wrap ? Math.max(0, wrap.scrollWidth - wrap.clientWidth, document.querySelector('#contract-share table').getBoundingClientRect().right - document.getElementById('view').getBoundingClientRect().right) : 0,
+        };
+      });
+      check(seen.rows > 1 && seen.fields === seen.rows * 3 && seen.table, `#964 : périodes du contrat ou tableau partagé non mesurés (${JSON.stringify(seen)})`);
+      check(!seen.unnamed && !seen.bare, `#964${at} : ${seen.unnamed} période(s) sans titre, ${seen.bare} champ(s) sans étiquette visible`);
+      check(seen.over <= 0 && !seen.out, `#964${at} : l'écran Contrat déborde de ${seen.over} px, ${seen.out} élément(s) hors de l'écran`);
+      check(!seen.small, `#964${at} : ${seen.small} valeur(s) saisie(s) sous 16 px ou en gris d'étiquette`);
+      if (!big) {
+        // #981: a date typed one digit at a time is the date saved; the period that changes place
+        // keeps the focus and says its new number
+        const dates = () => p.evaluate(() => [...document.querySelectorAll('[data-contract][data-field=from]')].map((f) => f.value));
+        const typeDate = async (i, digits) => {
+          await p.focus(`[data-contract="${i}"][data-field="from"]`);
+          await p.click(`[data-contract="${i}"][data-field="from"]`, { position: { x: 14, y: 22 } });
+          for (const d of digits) {
+            await p.keyboard.press(d);
+            await p.waitForTimeout(60);
+          }
+          await p.keyboard.press('Tab');
+          await p.keyboard.press('Tab');
+          await p.waitForTimeout(150);
+        };
+        // WebKit on Linux takes no digit in a date field (its value stayed the one of the demo, CI of
+        // 27/12): typing is measured in Chromium only, and Safari's own field is not covered
+        if (BROWSER === 'webkit') progress('#981 : date tapée non mesurée (champ sans saisie au clavier)');
+        else {
+          const before = await dates();
+          await typeDate(1, '11152023'); // the browser of the test types month first
+          check((await dates())[1] === '2023-11-15', `#981 : 15/11/2023 tapé chiffre à chiffre devient ${(await dates())[1]}`);
+          await typeDate(0, '01012024');
+          const moved = await p.evaluate(() => ({ row: document.activeElement?.dataset.contract, said: document.getElementById('sr-status').textContent }));
+          check((await dates()).join() === '2023-11-15,2024-01-01', `#981 : périodes mal rangées après un changement d'ordre : ${await dates()}`);
+          check(moved.row === '1' && /période 2/.test(moved.said), `#981 : le focus ne suit pas la période déplacée (${JSON.stringify(moved)})`);
+          // back by Shift+Tab from the date: still on the period typed, never on the ✕ of the other one;
+          // and the first click after a date acts (the redraw took its target away)
+          await p.focus('[data-contract="1"][data-field="from"]');
+          await p.click('[data-contract="1"][data-field="from"]', { position: { x: 14, y: 22 } });
+          for (const d of '01012023') await p.keyboard.press(d);
+          for (let i = 0; i < 3; i++) await p.keyboard.press('Shift+Tab'); // year, day, month, then out
+          await p.waitForTimeout(150);
+          const behind = await p.evaluate(() => [document.activeElement?.dataset.contract, document.activeElement?.dataset.contractDel]);
+          check(behind.includes('0') && !behind.includes('1'), `#981 : Maj+Tab laisse le focus sur l'autre période (${behind})`);
+          await p.click('[data-contract="0"][data-field="from"]', { position: { x: 14, y: 22 } });
+          for (const d of '01012025') await p.keyboard.press(d);
+          const button = await p.locator('#contract-add').boundingBox();
+          await p.mouse.move(button.x + 20, button.y + button.height / 2);
+          await p.mouse.down();
+          await p.waitForTimeout(90);
+          await p.mouse.up();
+          await p.waitForTimeout(200);
+          check((await dates()).length === 3, '#981 : le premier clic après une date tapée est perdu');
+          await p.click('[data-contract-del="2"]');
+          await typeDate(1, '01012024');
+          await typeDate(1, before[0].slice(5, 7) + before[0].slice(8) + before[0].slice(0, 4));
+        }
+        // #983: the first stop of the Tab key goes to the content
+        await p.evaluate(() => document.activeElement?.blur());
+        await p.click('.home-name');
+        await p.evaluate(() => { window.getSelection()?.removeAllRanges(); document.body.tabIndex = -1; document.body.focus(); document.body.removeAttribute('tabindex'); });
+        await p.keyboard.press('Tab');
+        const skip = await p.evaluate(() => ({ text: document.activeElement?.textContent, seen: (document.activeElement?.getBoundingClientRect().height ?? 0) >= 44 }));
+        const at0 = p.url();
+        await p.keyboard.press('Enter');
+        const landed = await p.evaluate(() => document.activeElement?.tagName);
+        check(skip.text === 'Aller au contenu' && skip.seen && landed === 'MAIN' && p.url() === at0, `#983 : lien « Aller au contenu » ${JSON.stringify(skip)}, arrivée ${landed}`);
+        // the focus follows what is added and removed, never back to the top of the page
+        const at2 = () => p.evaluate(() => document.activeElement?.dataset.contractDel ?? document.activeElement?.dataset.contract ?? document.activeElement?.id ?? '');
+        await p.click('#contract-add');
+        check((await at2()) === String(seen.rows), `#964 : après l'ajout, le focus est sur « ${await at2()} », pas sur la nouvelle période`);
+        await p.click(`[data-contract-del="${seen.rows}"]`);
+        check((await at2()) === String(seen.rows - 1), `#964 : après la suppression de la dernière période, le focus est sur « ${await at2()} », pas sur la croix d'avant`);
+        check(/supprimée/.test(await p.locator('#sr-status').textContent()), '#964 : la suppression n’est pas annoncée');
+        for (let i = seen.rows - 1; i > 0; i--) await p.click(`[data-contract-del="${i}"]`);
+        check((await at2()) === 'contract-add', `#964 : après la suppression de la seule croix, le focus est sur « ${await at2()} »`);
+      }
+      check(seen.scrolls <= 1, `#965${at} : le tableau du contrat partagé défile de ${Math.round(seen.scrolls)} px`);
+      await c.close();
+    }
   }
   {
     // #884: the Accueil has no canvas chart any more (the thread of days is plain HTML): the sample
@@ -969,7 +1078,7 @@ try {
       check(figure.toLowerCase().startsWith(`${words} :`), `#466 : « Hiver contre hiver » ne dit pas « ${words} » (« ${figure} »)`);
       await go(page, 'accueil');
       const scope = await page.locator('.periodbar .scope').innerText();
-      const month = await page.locator('.home-tiles .kpi .t-tile').first().innerText();
+      const month = await page.locator('.home-tiles .kpi').first().innerText();
       check(scope.includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
     }
     await go(page, 'historique');
@@ -1236,7 +1345,15 @@ try {
 
   // S-6.6: research export
   progress('export recherche');
+  // #1017: the CSV that follows the selection says it, and « Tout afficher » leaves it
+  await go(page, 'historique');
+  await page.click('#explore-card [data-set=cat][data-value=heating]');
   await go(page, 'outils-exports');
+  check(/ne contient que cela/.test(await page.locator('#export-scope').innerText()), 'export : sélection en cours non annoncée');
+  check(/\(sélection\)/.test(await page.locator('#export').innerText()), 'export : bouton sans « (sélection) »');
+  await page.click('[data-filter-reset]');
+  await ready(page);
+  check((await page.locator('#export-scope').count()) === 0, 'export : sélection encore annoncée après « Tout afficher »');
   await page.click('[data-research]');
   await page.waitForSelector('#research-dialog[open] #research-go');
   await page.click('#research-go');
@@ -1268,7 +1385,7 @@ try {
 } catch (err) {
   errors.push(`${BROWSER}: ${String(err)}`);
 } finally {
-  server.kill();
+  stop();
 }
 errors.push(...unservedRequests());
 if (errors.length) console.error(errors.join('\n'));

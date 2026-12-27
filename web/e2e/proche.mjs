@@ -7,16 +7,14 @@
 //   with its confirmation; « Revoir la présentation » in ⚙ (demo: nothing is written);
 // - axe light and dark, 360 px with the system text at 200 % without horizontal scroll.
 // Run after `npm run build`: node e2e/proche.mjs   (port E2E_PORT, default 4184)
-import { spawn } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
+import { startPreview } from './lib.mjs';
 import { relay, unservedRequests } from './relais.mjs';
 
-const PORT = Number(process.env.E2E_PORT ?? 4184);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-const base = `http://localhost:${PORT}/`;
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4184));
 const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
 const t0 = Date.now();
@@ -233,8 +231,9 @@ try {
       const fullHead = (await p.locator('#verdict-title').innerText()).trim();
       const num = (s) => Number(String(s).replace(/[\s  ]/g, '').replace('−', '-'));
       const fullGap = /^([\d\s  ]+)\s€ de (moins|plus)/.exec(fullHead);
-      const fullYoy = /([−+]?[\d\s  ]+)\s%\s*vs nov\./.exec(await p.locator('.home-tiles .kpi').first().innerText());
-      const fullMonth = (await p.locator('.home-tiles .kpi .kpi-value').first().innerText()).trim();
+      // D165: the amount of the month is in the verdict, its change on last year in the tile
+      const fullYoy = /^Par rapport à nov\. \d{4}(?: au \d+)?\s+([−+]?\d+)\s%/.exec(await p.locator('.home-tiles .kpi').first().innerText());
+      const fullMonth = (/(\d[\d\s\u00a0\u202f]*€) d.électricité/.exec(await p.locator('.verdict').innerText())?.[1] ?? '').trim();
       await p.evaluate(() => (location.hash = '#parametres-affichage'));
       await page(p, 'parametres-affichage');
       await p.check('[data-toggle=simple]');
@@ -305,7 +304,7 @@ try {
   }
   await browser.close();
 } finally {
-  server.kill();
+  stop();
 }
 errors.push(...unservedRequests());
 if (errors.length) {

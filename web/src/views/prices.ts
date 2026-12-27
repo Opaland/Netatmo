@@ -22,24 +22,52 @@ const say = (msg: string) => {
 export const PRICE_SAVED = 'Enregistré : les coûts sont recalculés.';
 export const PRICE_UNDONE = 'Annulé : le prix d’avant est remis.';
 
+/**
+ * #981: the list is sorted at each change of a date, while the form, drawn again only once the field
+ * is left, still shows the old order: `places[row]` is where the period of a row of the form stands
+ * in the list. A click or a change on that form acts on the right period; once drawn again, the
+ * focus follows the period it was on, whose new number is said.
+ */
+let places: number[] | null = null;
+const placeOf = (row: number) => places?.[row] ?? row;
+function followMoved() {
+  const was = places;
+  places = null;
+  if (!was || was.every((now, row) => now === row)) return;
+  setTimeout(() => {
+    const el = document.activeElement as HTMLElement | null;
+    const { contract, contractDel, field } = el?.dataset ?? {};
+    const row = contract ?? contractDel;
+    if (row === undefined || was[Number(row)] === undefined) return; // the focus is elsewhere: another screen
+    const now = was[Number(row)];
+    const to = contractDel === undefined ? `[data-contract="${now}"][data-field="${field}"]` : `[data-contract-del="${now}"]`;
+    (document.querySelector<HTMLElement>(to) ?? document.querySelector<HTMLElement>(`[data-contract="${now}"][data-field="from"]`))?.focus();
+    if (now !== Number(row)) say(`Cette période est maintenant la période ${now + 1}.`);
+  });
+}
+
 export function pricesForm(labelledBy: string) {
+  followMoved();
   const p = state.prices;
   const done = saved;
   saved = null;
   if (tenant().on) return tenantPricesForm(p.base, p.sub, labelledBy); // S-12.6
   const [n1, n2] = tariffNames();
   const input = (key: keyof Prices, label: string, ph: string) =>
-    `<label>${esc(label)}<input data-price="${key}" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="${ph}" value="${p[key] ?? ''}"></label>`;
+    `<label><span>${esc(label)}</span><input data-price="${key}" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="${ph}" value="${p[key] ?? ''}"></label>`;
   const kvas = [...new Set(ds!.trve.map((r) => r.kva))].sort((a, b) => a - b);
   const now = priceAt(lastDay());
   const fmt4 = (v: number) => v.toFixed(4).replace('.', ',');
   const rows = contracts()
     .map(
-      (c, i) => `<div class="contract-row">
-        <input type="date" aria-label="À partir du" data-contract="${i}" data-field="from" value="${c.from}">
-        <select aria-label="Offre" data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select>
-        <select aria-label="Puissance" data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}" ${k === c.kva ? 'selected' : ''}>${k} kVA</option>`).join('')}</select>
-        ${i > 0 ? `<button type="button" class="icon-btn contract-del" data-contract-del="${i}" aria-label="Supprimer cette période">${icon('close', 'inline')}</button>` : ''}
+      // #964: a named group per period, a visible label per field; the ✕ stands by the name of
+      // the period it removes
+      (c, i) => `<div class="contract-row" role="group" aria-labelledby="contract-${i}-title">
+        <div class="contract-head"><p class="contract-title" id="contract-${i}-title">Période ${i + 1}</p>
+        ${i > 0 ? `<button type="button" class="icon-btn contract-del" data-contract-del="${i}" aria-label="Supprimer la période ${i + 1}">${icon('close', 'inline')}</button>` : ''}</div>
+        <label><span>Depuis le</span><input type="date" data-settle data-contract="${i}" data-field="from" min="2000-01-01" max="2099-12-31" value="${c.from}"></label>
+        <label><span>Puissance</span><select data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}" ${k === c.kva ? 'selected' : ''}>${k} kVA</option>`).join('')}</select></label>
+        <label class="contract-offer"><span>Offre</span><select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select></label>
       </div>`,
     )
     .join('');
@@ -48,7 +76,7 @@ export function pricesForm(labelledBy: string) {
     ? `${radioField('Tarifs officiels selon mon contrat', mode === 'trve', { name: 'pmode', 'data-pmode': 'trve' })}
       ${
         mode === 'trve'
-          ? `<p class="hint muted">Mon contrat, période par période (date de début, offre, puissance souscrite) :</p>${sharing()}${rows}
+          ? `<p class="hint muted">Mon contrat, une période par changement d'offre ou de puissance souscrite :</p>${sharing()}${rows}
         <button type="button" class="link" id="contract-add">+ Ajouter un changement (puissance, offre)</button>
         ${kvaHint()}
         ${now ? `<p class="hint muted">Aujourd'hui : HP ${fmt4(now.hp)}\u00a0€, HC ${fmt4(now.hc)}\u00a0€/kWh, abonnement ${nf0.format(now.fixedYear / 12)}\u00a0€/mois TTC. Chaque jour est compté au tarif en vigueur ce jour-là (CRE, open data).</p>` : ''}`
@@ -154,10 +182,24 @@ export function handleClick(btn: HTMLElement): boolean {
     return true;
   }
   if (btn.id === 'contract-add' || btn.dataset.contractDel !== undefined) {
+    const at = placeOf(Number(btn.dataset.contractDel));
     const list = contracts().map((c) => ({ ...c }));
     if (btn.id === 'contract-add') list.push({ ...list[list.length - 1], from: lastDay() });
-    else list.splice(Number(btn.dataset.contractDel), 1);
+    else list.splice(at, 1);
+    places = null;
     setState({ contracts: list, contractLocalEdit: contractInfo().shared });
+    // the period added takes the focus; the one removed leaves it to the ✕ that took its place,
+    // else to the one before, else to « + Ajouter » (the focus fell back to the top of the page)
+    const n = contracts().length;
+    if (btn.id === 'contract-add') {
+      say(`Période ${n} ajoutée.`);
+      document.querySelector<HTMLElement>(`[data-contract="${n - 1}"][data-field="from"]`)?.focus();
+    } else {
+      const i = at;
+      say(`Période ${i + 1} supprimée.`);
+      // the first period has no ✕: its date, when the one removed was the first
+      document.querySelector<HTMLElement>(i === 0 ? '[data-contract="0"][data-field="from"]' : n > 1 ? `[data-contract-del="${Math.min(i, n - 1)}"]` : '#contract-add')?.focus();
+    }
     return true;
   }
   return false;
@@ -185,11 +227,17 @@ export function handleChange(t: HTMLInputElement | HTMLSelectElement): boolean {
   }
   if (t.dataset.contract !== undefined) {
     const list = contracts().map((c) => ({ ...c }));
-    const c = list[Number(t.dataset.contract)];
+    const row = Number(t.dataset.contract);
+    const c = list[placeOf(row)];
     if (t.dataset.field === 'kva') c.kva = Number(t.value);
     else if (t.dataset.field === 'offer') c.offer = t.value;
-    else if (t.value) c.from = t.value;
-    setState({ contracts: list.sort((a, b) => (a.from < b.from ? -1 : 1)), contractLocalEdit: contractInfo().shared });
+    // not empty, nor a year being typed (0002, 0020, 0202), nor one digit too many
+    else if (t.value !== c.from && /^20\d\d-/.test(t.value)) c.from = t.value;
+    else return true;
+    const order = [...list];
+    list.sort((a, b) => (a.from < b.from ? -1 : 1));
+    places = list.map((_, k) => list.indexOf(order[placeOf(k)]));
+    setState({ contracts: list, contractLocalEdit: contractInfo().shared });
     return true;
   }
   return false;

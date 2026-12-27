@@ -74,6 +74,7 @@ function how(p: BillProjection): string {
     p.ratio !== 1 ? `, au rythme de cette période (× ${p.ratio.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} face aux mêmes jours un an plus tôt)` : ''
   }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur ne sert pas de référence.</p>
   <p class="hint"><strong>Fourchette</strong> : de l’année passée la plus basse, telle quelle, à la plus haute au rythme de cette année. Elle ne couvre ni un hiver hors norme, ni un changement de prix non annoncé, ni un changement d’équipement.</p>
+  <p class="hint">Le montant heures pleines / creuses de « Quelle offre EDF aurait coûté le moins ? » et du rapport diffère de quelques euros : il rejoue l’année aux tarifs réglementés, avec un tiers des autres usages en heures creuses (8 h sur 24).</p>
   <p class="hint">Votre fournisseur peut compter autrement (relevé estimé, dates de relevé, offre de marché, services)\u00a0: comparez avec une vraie facture dans « Une facture ».</p>`;
 }
 

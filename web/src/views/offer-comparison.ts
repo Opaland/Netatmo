@@ -35,19 +35,19 @@ function computeComparison() {
   const from = addDays(minusYears(last), 1);
   const priced = (s: DaySplit[], kva = kvaAt) => compareOffers(s, kva, base, hphc, ds!.tempo.rows, ds!.tempo.days);
   const lastYear = splits.filter((s) => s.day >= from && s.day <= last);
-  const year = priced(lastYear);
+  // at the power of the contract, never the one simulated in Offres: a gain announced is one to have
+  const year = priced(lastYear, contractKva);
   // #798: for an offer typed by hand, priced on the very same days. At the power of the contract, never
   // the one simulated: the subscription typed is the contract's
   const market = () => ({ year: priced(lastYear, contractKva), days: comparableDays(lastYear, (s) => priced(s, contractKva)) });
   return { perYear, all, year, market, scope: linky ? 'logement' : 'chauffage' };
 }
 
-/** #314: one-line summary of the comparator for its row in Outils (last full year, else the latest). */
+/** #314: one-line summary of the comparator for its row in Outils, on the twelve months of its card (#1002). */
 export function offersLine(): string {
   if (tenant().on || !ds!.offers.size || !ds!.tempo.rows.length) return '';
-  const rows = comparison().perYear.filter((p) => p.r.hphc.days > 0);
-  const p = [...rows].reverse().find((x) => x.r.hphc.days >= 360) ?? rows[rows.length - 1];
-  if (!p) return '';
-  const eur = (k: 'base' | 'hphc' | 'tempo') => fmtEur(p.r[k].energy + p.r[k].subscription);
-  return `${p.y}${p.r.hphc.days < 360 ? ` (${p.r.hphc.days} j)` : ''} : Base ${eur('base')} · Heures creuses ${eur('hphc')} · Tempo ${eur('tempo')}`;
+  const r = comparison().year;
+  if (!r.hphc.days) return '';
+  const eur = (k: 'base' | 'hphc' | 'tempo') => fmtEur(r[k].energy + r[k].subscription);
+  return `12 derniers mois${r.hphc.days < 360 ? ` (${r.hphc.days} j)` : ''} : Base ${eur('base')} · Heures creuses ${eur('hphc')} · Tempo ${eur('tempo')}`;
 }
