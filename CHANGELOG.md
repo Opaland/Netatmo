@@ -66,6 +66,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   il n'en reste aucune (`e2e:titres` les compte). « 1 000 ppm » et « 22 h 30 » restent entiers aussi.
 - **L'onglet du navigateur dit la page ouverte** (#692, D100) : « Air et confort · Historique énergie ».
   Le nom d'une pièce n'y figure pas : il se lirait dans l'historique ou un partage d'écran.
+- **Usages → « Où va l'électricité »** (#807, D168) : une seule image, du compteur Linky à chaque pièce
+  chauffée, à l'eau chaude, aux appareils suivis, à la veille et à ce que rien n'explique. L'épaisseur
+  d'un ruban est la part du compteur, chaque ligne mène à son écran, et les kWh sont ceux de
+  « Autres usages en détail ».
 - **Usages → « Puissance maximale » compte les jours proches de la puissance souscrite** (#806, D164,
   choix fait par délégation, à confirmer) : « 12 jours sur 365 à 90 % ou plus de la puissance
   souscrite, dont 1 au-dessus », chaque jour face à la puissance de son contrat, sur la période de

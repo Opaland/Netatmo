@@ -51,13 +51,13 @@ export function coveredText(c: Coverage, unit: 'jour' | 'nuit' = 'jour'): string
   return `${rangeLabel(c.first, c.last)} (${c.n < c.of ? `${n} sur ${c.of}` : n})`;
 }
 
-/** Percentages that add up to 100 (largest remainder), for a share bar and its legend. */
-export function roundShares(values: number[]): number[] {
+/** Percentages that add up to 100, or to `whole` (largest remainder), for a share bar and its legend. */
+export function roundShares(values: number[], whole = 100): number[] {
   const total = values.reduce((s, v) => s + Math.max(0, v), 0);
   if (total <= 0) return values.map(() => 0);
-  const raw = values.map((v) => (Math.max(0, v) / total) * 100);
+  const raw = values.map((v) => (Math.max(0, v) / total) * whole);
   const out = raw.map(Math.floor);
-  let left = 100 - out.reduce((s, v) => s + v, 0);
+  let left = whole - out.reduce((s, v) => s + v, 0);
   const order = raw.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0]);
   for (const [, i] of order) {
     if (left <= 0) break;

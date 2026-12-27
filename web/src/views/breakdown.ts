@@ -92,40 +92,50 @@ function talonWatts(from: string, to: string): number | null {
 
 const curveYears = () => !!(ds!.meta as { linky_curve_years?: number[] }).linky_curve_years?.length;
 
-export function renderBreakdownCard(card: HTMLElement, r: { from: string; to: string }) {
-  if (!ds) return;
-  range = r;
-  const v = doc.get(ds, () => card.isConnected && renderBreakdownCard(card, r));
-  if (!v) {
-    if (doc.status(ds) === 'failed') {
-      card.hidden = false;
-      card.innerHTML = html`<div class="card-head"><h2>Ce qui compose les autres usages</h2></div><p class="hint muted">${
-        navigator.onLine ? 'Courbe de charge indisponible.' : 'Courbe de charge : disponible au prochain accès réseau.'
-      }</p>`;
-    }
-    return;
-  }
+/** What the period is made of, for this card and for « Où va l'électricité » (flow.ts); or why it is not known yet. */
+export type Split = { b: Breakdown; plugs: Plug[]; unusable: string[]; meross: boolean };
+export function periodSplit(r: { from: string; to: string }, redraw: () => void): Split | 'loading' | 'failed' | 'short' {
+  const v = doc.get(ds!, redraw);
+  if (!v) return doc.status(ds!) === 'failed' ? 'failed' : 'loading';
   [declared, curve, hourly] = [declared ?? v[0], v[1], v[2]];
   const meross = v[3];
   const days = cardDays(r.from, r.to);
-  if (days.length < 7) {
-    card.hidden = false;
-    card.innerHTML = html`<div class="card-head"><h2>Ce qui compose les autres usages</h2></div><p class="hint muted">Moins de 7 jours relevés par le compteur sur la période : choisissez une période plus longue.</p>`;
-    return;
-  }
+  if (days.length < 7) return 'short';
   // #751: names and roles of the plugs and clamps (⚙ Sources de données) apply without reloading:
   // they are part of the key, not frozen with the first visit
   const prefs = readShellyPrefs();
-  const { plugs, unusable } = memo(ds, `plugs|${JSON.stringify(prefs)}|${meross ? 'm' : ''}`, () => plugsFrom({ shelly: ds!.shelly, meross }, prefs));
+  const { plugs, unusable } = memo(ds!, `plugs|${JSON.stringify(prefs)}|${meross ? 'm' : ''}`, () => plugsFrom({ shelly: ds!.shelly, meross }, prefs));
   const b = breakdown({
     days,
-    linky: ds.linky,
+    linky: ds!.linky,
     heating: perDay('heating'),
     water: perDay('water_heater'),
     plugs,
     declared: declared ?? [],
     talonWatts: talonWatts(days[0], days[days.length - 1]),
   });
+  return { b, plugs, unusable, meross: !!meross };
+}
+
+/** The sentence of a card without its figures. */
+export const noSplit = (why: 'failed' | 'short') =>
+  why === 'short'
+    ? 'Moins de 7 jours relevés par le compteur sur la période : choisissez une période plus longue.'
+    : navigator.onLine
+      ? 'Courbe de charge indisponible.'
+      : 'Courbe de charge : disponible au prochain accès réseau.';
+
+export function renderBreakdownCard(card: HTMLElement, r: { from: string; to: string }) {
+  if (!ds) return;
+  range = r;
+  const split = periodSplit(r, () => card.isConnected && renderBreakdownCard(card, r));
+  if (split === 'loading') return;
+  if (typeof split === 'string') {
+    card.hidden = false;
+    card.innerHTML = html`<div class="card-head"><h2>Ce qui compose les autres usages</h2></div><p class="hint muted">${noSplit(split)}</p>`;
+    return;
+  }
+  const { b, plugs, unusable, meross } = split;
   card.hidden = false;
   card.innerHTML = html`
     <div class="card-head"><h2>Ce qui compose les autres usages</h2></div>
@@ -168,14 +178,19 @@ function summary(b: Breakdown): string {
   )}</strong> d'autres usages, soit ≈ ${nf0.format((b.rest * 1000) / (b.days.length * 24))} W en moyenne, décomposés ci-dessous.`;
 }
 
+/** How the plugs measured for part of the period are counted (this card and « Où va l'électricité »). */
+export function plugRules(plugs: Plug[]): string {
+  const has = (meross: boolean) => plugs.some((p) => (p.brand === 'meross') === meross);
+  return `${has(false) ? ' ; une prise Shelly mesurée moins longtemps compte à sa moyenne les autres jours' : ''}${
+    has(true) ? ' ; une prise Meross compte ses seuls jours mesurés (un jour sans relevé n’est pas estimé)' : ''
+  }`;
+}
+
 /** #301: what the card counts, on the days of the tab's period that the meter covers. */
 function counted(b: Breakdown, plugs: Plug[]): string {
   const cov = coverage(b.days, range.from, range.to);
-  const has = (meross: boolean) => plugs.some((p) => (p.brand === 'meross') === meross);
   return countedNote(
-    `le compteur moins les radiateurs et le chauffe-eau, ${cov ? esc(coveredText(cov)) : ''}${
-      has(false) ? ' ; une prise Shelly mesurée moins longtemps compte à sa moyenne les autres jours' : ''
-    }${has(true) ? ' ; une prise Meross compte ses seuls jours mesurés (un jour sans relevé n’est pas estimé)' : ''} ; les appareils saisis, à leur rythme.`,
+    `le compteur moins les radiateurs et le chauffe-eau, ${cov ? esc(coveredText(cov)) : ''}${plugRules(plugs)} ; les appareils saisis, à leur rythme.`,
   );
 }
 
