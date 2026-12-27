@@ -45,6 +45,9 @@ import { readMark } from './storage';
 import { opensWith } from './sealed-notes';
 import { parseTenant } from './tenant';
 import { DEVICE_KINDS, GRID, LEVEL_ORDER, MAX_DEVICES, MAX_NAME, MAX_ROOMS, parsePlan, planJson } from './floorplan';
+import { ALERTES, SLOTS, allowedEndpoint, keyBytes, parseDevicePref, parseSubscription, subscriptionJson } from './push';
+import { openFromWorker } from './pwa';
+import pushCases from './__fixtures__/push-cases.json';
 
 const SEED = 20261110;
 const CASES = 2000;
@@ -676,6 +679,70 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
       assert(app.state.compareYears.every((y) => dataset!.meta.years.includes(y)), 'années gardées hors du jeu');
     });
     vi.resetModules();
+  });
+});
+
+describe('#800 fuzz : notifications (préférence relue, abonnement du navigateur, message du service worker)', () => {
+  const codes: readonly string[] = ALERTES.map((a) => a.code);
+  const good = pushCases.subscriptions.valid[0].raw;
+  const HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com)$/;
+
+  it('préférence de l’appareil : null, ou un emplacement de 1 à SLOTS, des alertes connues une fois, une marque en hexadécimal', () => {
+    fuzz('parseDevicePref', (r) => {
+      const raw = r() < 0.5 ? anyValue(r) : { slot: pick(r, [...NUMBERS, 1, 2, 6]), alertes: r() < 0.5 ? anyValue(r) : [pick(r, codes), pick(r, STRINGS), pick(r, codes)], id: r() < 0.6 ? '0123456789abcdef' : anyValue(r) };
+      const p = parseDevicePref(raw);
+      notPolluted();
+      if (p === null) return;
+      assert(Number.isInteger(p.slot) && p.slot >= 1 && p.slot <= SLOTS, `emplacement ${p.slot}`);
+      assert(/^[0-9a-f]{16}$/.test(p.id), `marque ${p.id}`);
+      assert(p.alertes.every((a) => codes.includes(a)) && new Set(p.alertes).size === p.alertes.length, 'alertes');
+      assert(JSON.stringify(parseDevicePref(JSON.parse(JSON.stringify(p)))) === JSON.stringify(p), 'relue différente');
+    });
+  });
+
+  it('abonnement : null, ou une adresse https d’un service de push connu, des clés de la bonne taille, des alertes connues, relu à l’identique', () => {
+    fuzz('parseSubscription', (r) => {
+      const k = r();
+      const raw =
+        k < 0.3
+          ? anyValue(r)
+          : {
+              endpoint: k < 0.6 ? good.endpoint : pick(r, [...pushCases.endpoints.allowed, ...pushCases.endpoints.refused, ...STRINGS, `https://${randomString(r)}`, `https://fcm.googleapis.com${randomString(r)}`]),
+              keys: r() < 0.7 ? { p256dh: r() < 0.7 ? good.keys.p256dh : anyValue(r), auth: r() < 0.7 ? good.keys.auth : anyValue(r) } : anyValue(r),
+              vapid: r() < 0.7 ? good.vapid : anyValue(r),
+              alertes: r() < 0.4 ? undefined : r() < 0.5 ? [pick(r, codes), pick(r, STRINGS)] : anyValue(r),
+            };
+      const s = parseSubscription(raw);
+      notPolluted();
+      if (s === null) return;
+      const u = new URL(s.endpoint);
+      assert(u.protocol === 'https:' && !u.port && !u.username && !u.password && HOSTS.test(u.hostname), `adresse ${s.endpoint}`);
+      assert(s.endpoint.length <= 2000, 'adresse trop longue');
+      assert(keyBytes(s.keys.p256dh)?.length === 65 && keyBytes(s.keys.auth)?.length === 16 && keyBytes(s.vapid)?.length === 32, 'tailles des clés');
+      assert(s.alertes.every((a) => codes.includes(a)) && new Set(s.alertes).size === s.alertes.length, 'alertes');
+      assert(JSON.stringify(parseSubscription(JSON.parse(subscriptionJson(s)))) === JSON.stringify(s), 'relu différent');
+    });
+  });
+
+  it('adresse d’un service de push : jamais d’exception, jamais un autre hôte', () => {
+    fuzz('allowedEndpoint', (r) => {
+      const host = pick(r, ['fcm.googleapis.com', 'web.push.apple.com', 'exemple.org', 'fcm.googleapis.com.exemple.org', 'push.apple.com', '.push.apple.com', 'xn--80ak6aa92e.com', '[::1]', '127.0.0.1']);
+      const url = r() < 0.3 ? anyValue(r) : `${pick(r, ['https://', 'http://', 'HTTPS://', 'https:/', '', 'javascript:'])}${pick(r, ['', 'u@', 'u:p@'])}${host}${pick(r, ['', ':443', ':8443', ':'])}/${randomString(r)}`;
+      if (!allowedEndpoint(url)) return;
+      const u = new URL(url);
+      assert(u.protocol === 'https:' && !u.port && !u.username && !u.password && HOSTS.test(u.hostname), `adresse acceptée : ${url}`);
+      assert(!/^https:\/\/[^/]*:/.test(url), `port écrit : ${url}`);
+    });
+  });
+
+  it('message du service worker : seule une page de l’appli est ouverte', () => {
+    fuzz('openFromWorker', (r) => {
+      const gone: string[] = [];
+      const data = r() < 0.4 ? anyValue(r) : { type: pick(r, ['OPEN_PAGE', 'SKIP_WAITING', ...STRINGS]), hash: pick(r, ['#usages-veille', '#etat', '#', 'etat', ...STRINGS, `#${randomString(r)}`]) };
+      openFromWorker(data, (h) => gone.push(h));
+      assert(gone.every((h) => /^#[a-z0-9-]{1,80}$/.test(h)), `adresse ouverte : ${gone.join()}`);
+      assert(gone.length <= 1, 'plusieurs pages');
+    });
   });
 });
 

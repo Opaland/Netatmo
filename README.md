@@ -594,6 +594,28 @@ notes ; un soir sans relevé ni note est laissé de côté. Installation pas à 
 Si la collecte nocturne échoue (mot de passe changé, serveur indisponible…), une *issue* GitHub
 s'ouvre et GitHub vous prévient par e-mail. Elle se ferme toute seule à la prochaine collecte réussie.
 
+**Sur le téléphone aussi (#800, facultatif).** Chaque appareil peut recevoir ces alertes en
+**notification**, avec une pastille sur l'icône de l'appli : ⚙ Paramètres → Objectifs et alertes →
+« Notifications sur cet appareil » → *Activer* (jeton GitHub connecté dans ⚙ Sources de données, comme
+pour les autres réglages partagés), puis « Envoyer une notification d'essai ». Les issues et leurs
+e-mails continuent. Sept alertes, chacune désactivable par appareil : collecte en échec, jeton à
+renouveler, IA bloquée, froid prolongé, jour inhabituel, veille en hausse, appareil injoignable ou pile
+faible. Le texte ne donne **ni valeur ni nom** : il mène à l'écran qui les montre.
+
+- **iPhone et iPad** : seulement dans l'appli installée sur l'écran d'accueil (iOS 16.4 ou plus).
+- L'abonnement de chaque appareil est scellé dans son navigateur et gardé dans un **secret** du dépôt
+  (`PUSH_SUBSCRIPTION_1` à `PUSH_SUBSCRIPTION_6`, six appareils au plus), avec la clé qui signe ses
+  messages, faite sur l'appareil et gardée nulle part ailleurs. Rien à créer à la main.
+- Le message part de la collecte vers le service de notification du navigateur (Google, Apple, Mozilla
+  ou Microsoft), **chiffré pour l'appareil** : ce service en voit l'heure et la taille, la même pour
+  toutes les alertes, jamais le texte.
+- Pour un proche sans jeton : le propriétaire saisit le sien sur ce téléphone le temps d'activer (il
+  n'y est pas gardé). Un téléphone perdu se retire depuis le même écran.
+- Après « Recharger l'application » (⚙ Aide), l'écran affiche « à réactiver » : activer de nouveau.
+- Sans appareil abonné, rien ne change. Une notification arrive avec la collecte de la nuit, donc
+  jusqu'à 24 h après les faits : ce n'est pas un dispositif de sécurité. Architecture, limites et ce qui
+  reste à vérifier sur de vrais appareils : [docs/etudes/web-push.md](docs/etudes/web-push.md).
+
 ### Alerte jour inhabituel (#725)
 
 Le lendemain d'un **jour de consommation inhabituel** (le chauffage s'écarte nettement de ce

@@ -111,6 +111,7 @@ jobs:
       - run: npm run e2e:journee # #771 : « Ma journée » (prises-meross : répartition du jour peinte, lignes + reste = compteur, « non mesuré » jamais 0, courbe et ses valeurs, jour précédent / suivant, axe, 360 px 200 %)
       - run: npm run e2e:bilan # #722 : bilan de la saison de chauffe et de l'année rédigé par l'IA dans le Rapport annuel (fixture bilan-redige : carte, étiquette, chiffres, trois pistes classées, hypothèse, « Les chiffres font foi » peints, à climat égal égal au rapport, axe, 360 px 200 %) ; rien sur la démo
       - run: npm run e2e:questions-ia # #727 : questions du mois répondues par l'IA sous l'analyse (fixture questions-repondues : liste, bulle de la question et de la réponse au toucher, étiquette, « Les chiffres font foi » peints dans la carte, noms réels, axe, 360 px 200 %) ; rien sur la démo
+      - run: npm run e2e:notifications # #800 : notifications Web Push (GitHub simulé : abonnement scellé dans son emplacement et relu par le collecteur, essai, retrait, désactivation ; démo ; iPhone hors de l'appli installée ; push remis au service worker construit, notification affichée ; axe, 360 px 200 %)
       - run: npm run e2e:sweep
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

@@ -22,6 +22,15 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   une issue, fermée toute seule à la collecte suivante. Elle ne lit que des états et des dates, sans
   aucun secret. Planifiée par le même GitHub, elle réduit le risque sans le supprimer.
 
+- **Les alertes de la nuit partent aussi en notification** vers les appareils abonnés (#800, D159 à
+  D162), en plus des issues : chaque étape d'alerte de la collecte dit à la dernière étape ce qu'elle
+  vient d'écrire dans son issue, et `python -m collector notifier` chiffre le message pour chaque
+  appareil (RFC 8291) et le signe (RFC 8292) avec la clé de son abonnement. Le texte ne porte ni
+  valeur ni nom ; tous les messages ont la même taille ; les envois ne partent que vers les services de
+  notification des navigateurs. Un abonnement expiré est dit dans le journal par son numéro
+  d'emplacement. Sans appareil abonné, la collecte ne change en rien. Aucune dépendance nouvelle.
+  Workflow « Notification d'essai », lancé par l'application.
+
 - **Les captures de référence ne sont plus dans git** (D149). Elles faisaient les deux tiers de la
   croissance du dépôt (170 des 246 Mo des 50 derniers commits) sans qu'aucun contrôle les compare. La CI
   les publie toujours en artefacts, gardés 30 jours au lieu de 7 ; `tests/test_captures_hors_git.py`
@@ -43,6 +52,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **⚙ Objectifs et alertes → « Notifications sur cet appareil »** (#800) : activer, choisir parmi
+  les sept alertes, envoyer une notification d'essai, désactiver, retirer un autre appareil. La
+  notification arrive avec une pastille sur l'icône, effacée à l'ouverture, et mène à l'écran
+  concerné. Sur iPhone et iPad, l'écran dit qu'il faut d'abord installer l'appli sur l'écran d'accueil
+  (iOS 16.4 ou plus). Le code de cet écran se charge à la demande. **Non vérifié sur un vrai
+  téléphone** : les gestes à faire sont dans [`docs/etudes/web-push.md`](docs/etudes/web-push.md) § 7.
 - **Outils → « Où sont les économies ? »** : les gains que l'appli calculait déjà sur trois écrans
   séparés (comparaison des offres sur les 12 derniers mois, puissance souscrite face au pic le plus haut,
   1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les

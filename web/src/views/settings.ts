@@ -201,6 +201,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
         ['Achats de bois du poêle (dates, stères, prix)', 'Secret GitHub WOOD_JSON, scellé dans ce navigateur, puis données chiffrées ; brouillon chiffré sur cet appareil', 'Uniquement la collecte automatique ; chiffré dans data/'],
         ['Radiateurs arrêtés volontairement (pièces, dates, motif)', 'Secret GitHub STOPPED_ROOMS_JSON, scellé dans ce navigateur, puis données chiffrées', 'Uniquement la collecte automatique ; chiffré dans data/'],
         ['Alerte froid prolongé (pièces suivies, seuil)', 'Secret GitHub COLD_ALERT_JSON, scellé dans ce navigateur, puis données chiffrées ; issue publique', 'Secret : uniquement la collecte automatique ; issue : tout le monde, avec des pseudonymes seulement (ni nom ni température)'],
+        ['Notifications sur un appareil (adresse chez le service de son navigateur, clés, alertes choisies)', 'Secret GitHub PUSH_SUBSCRIPTION_1 à 6, un par appareil, scellé dans son navigateur ; sur l\'appareil, son numéro et son choix seulement', 'Uniquement la collecte automatique ; illisible même pour vous'],
         [
           'Clé « Rester connecté », notes chiffrées, réglages, cache hors ligne',
           'Ce navigateur, sur l\'origine de l\'appli',
@@ -222,6 +223,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
         ['Open-Meteo', 'Météo de la commune', 'Coordonnées arrondies à ~1 km'],
         ['PVGIS (Commission européenne)', 'Production solaire de vos toits (si localisation saisie)', 'Coordonnées arrondies à ~1 km, orientation et pente des toits'],
         ['Anthropic (Claude)', 'Analyse du mois, « Pourquoi ce jour-là ? », électroménager commenté, bilan de saison ou d\'année et questions du mois (si activée)', 'Totaux du mois et au plus cinq jours inhabituels ; la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) ; une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom) ; une fois par saison de chauffe et par année, les totaux du bilan ; une fois par mois, les faits des questions toutes faites ; pièces et prises sous pseudonyme (fenêtres ouvertes et boost : chambres regroupées)'],
+        ['Service de notification du navigateur (Google, Apple, Mozilla ou Microsoft)', 'Notifications sur les appareils abonnés (si activées)', 'Un message chiffré pour l\'appareil, sans valeur ni nom : le service ne peut pas le lire, il en voit l\'heure et la taille, toujours la même'],
         ['CRE, api-couleur-tempo.fr', 'Tarifs et couleurs Tempo publics', 'Rien de personnel'],
       ],
       'Services tiers : pour quoi, ce qui leur est envoyé',
@@ -251,7 +253,8 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
     contrat: `${tenant().on ? tenantNote('Le contrat partagé est masqué') : contractSection()}${demo || hasToken() ? '' : '<p class="hint muted">Pour partager le contrat, connectez-vous à GitHub dans <a href="#parametres-sources">Sources de données</a>.</p>'}${msg}`,
     foyer: `${inviteCard}
   <section class="card" id="tenant-card" hidden></section>${msg}`,
-    objectifs: '<section class="card" id="cold-card" hidden></section>',
+    // #800: the notifications of this device first (every alert), then the one alert that is set here
+    objectifs: '<section class="card" id="cold-card" hidden></section><section class="card" id="push-card" hidden></section>',
     apropos: `<section class="card app-card" id="app-card" aria-labelledby="app-card-title"></section>
   ${publicCard}
   <section class="card" id="build-info" aria-live="polite"></section>
@@ -277,6 +280,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
     pendingField = null;
     requestAnimationFrame(() => goToField(name));
   }
+  if (has('push-card')) void lazyCard(() => import('./push'), (x) => x.mountPush(document.getElementById('push-card'), () => settingsRepo), { zone: 'push-card', what: 'Notifications sur cet appareil' });
   if (has('cold-card')) void lazyCard(() => import('./coldalert'), (x) => x.mountColdSettings(document.getElementById('cold-card'), () => settingsRepo), { zone: 'cold-card', what: 'Alerte froid prolongé' });
 }
 

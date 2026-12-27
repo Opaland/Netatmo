@@ -20,11 +20,15 @@ export function ghCall(path: string, method = 'GET'): GhCall {
   if (/\/actions\/secrets\/public-key$/.test(p)) return { what: 'la lecture de la clé publique du dépôt (avant de chiffrer)', permission: '« Secrets » en lecture' };
   if (/\/actions\/secrets$/.test(p)) return { what: 'la lecture de la liste des secrets', permission: '« Secrets » en lecture' };
   if (/\/actions\/secrets\/[^/]+$/.test(p))
-    return write ? { what: 'l’enregistrement d’un secret', permission: '« Secrets » en écriture' } : { what: 'la lecture d’un secret', permission: '« Secrets » en lecture' };
+    return write
+      ? { what: m === 'DELETE' ? 'la suppression d’un secret' : 'l’enregistrement d’un secret', permission: '« Secrets » en écriture' }
+      : { what: 'la lecture d’un secret', permission: '« Secrets » en lecture' };
   if (/\/actions\/variables(\/[^/]+)?$/.test(p))
     return write
       ? { what: m === 'POST' ? 'la création d’une variable' : m === 'DELETE' ? 'la suppression d’une variable' : 'la mise à jour d’une variable', permission: '« Variables » en écriture' }
       : { what: 'la lecture d’une variable', permission: '« Variables » en lecture' };
+  // #800: the trial notification is sent by a workflow of its own
+  if (/\/actions\/workflows\/notification-essai\.yml\/dispatches$/.test(p)) return { what: 'le lancement de la notification d’essai', permission: '« Actions » en écriture' };
   if (/\/actions\/workflows\/[^/]+\/dispatches$/.test(p)) return { what: 'le lancement de la collecte', permission: '« Actions » en écriture' };
   // #40: the first-launch assistant
   if (/\/actions\/workflows\/[^/]+\/enable$/.test(p)) return { what: 'l’activation de la collecte', permission: '« Actions » en écriture' };

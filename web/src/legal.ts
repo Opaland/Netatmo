@@ -116,6 +116,14 @@ export const SERVICES: LegalService[] = [
     read: '2026-11-09',
     risk: 'faible',
   },
+  {
+    name: 'Notifications du navigateur (Web Push, facultatif)',
+    frame: 'Service de push du navigateur de chaque appareil abonné (Google, Apple, Mozilla ou Microsoft), sans compte ni clé du projet ; la collecte lui remet un message chiffré de bout en bout pour l\'appareil.',
+    terms: 'Conditions du navigateur et du système de l\'appareil, déjà acceptées par son utilisateur. Le service voit l\'heure et une taille toujours la même, jamais le texte ; sans lui, les issues et leurs e-mails continuent.',
+    url: 'https://www.rfc-editor.org/rfc/rfc8291',
+    read: null,
+    risk: 'faible',
+  },
 ];
 
 /** Days since `read`, as of `today` (both YYYY-MM-DD). */
