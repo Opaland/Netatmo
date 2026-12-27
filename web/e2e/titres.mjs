@@ -175,7 +175,7 @@ try {
       const tab = plain(await page.title());
       if (!/^.+ · Historique énergie$/.test(tab) || tab.includes(roomName)) failures.push(`${screen} : titre de l'onglet « ${tab} »`);
       const h1 = page.locator('#page-title');
-      if (screen !== room && (await h1.count()) && !tab.startsWith(plain(await h1.innerText()))) failures.push(`${screen} : l'onglet dit « ${tab} », la page « ${await h1.innerText()} »`);
+      if (screen !== room && (await h1.count()) && !plain(await h1.innerText()).startsWith(tab.replace(' · Historique énergie', ''))) failures.push(`${screen} : l'onglet dit « ${tab} », la page « ${await h1.innerText()} »`);
     }
   }
   await larger.evaluate((el) => el.remove()); // the measures below are those of the ordinary size
