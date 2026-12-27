@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HISTORY_PAGES, METER_PAGES, SETTINGS, TABS, TOOLS, allowed, movedAddress, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
+import { HISTORY_PAGES, METER_PAGES, SETTINGS, TABS, TOOLS, allowed, flatOf, movedAddress, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
 import { fmt1 } from './glossary';
 import { dispatch, type Handlers } from './events';
 
@@ -134,6 +134,19 @@ describe('router (#308)', () => {
   it('simple view: three tabs, « Ma pièce » is the pinned room or the list', () => {
     expect(simpleTabs('r1').map(([k]) => k)).toEqual(['accueil', 'piece-r1', 'aide']);
     expect(simpleTabs(null)[1][0]).toBe('pieces');
+  });
+});
+
+describe('flatOf (direction D, D139)', () => {
+  it('every sub-screen is flat, a new one too; the Accueil and the menus are not', () => {
+    for (const k of ['accueil', 'outils', 'parametres', 'bienvenue', 'bienvenue-2']) expect(flatOf(k), k).toBeNull();
+    for (const k of ['pieces', 'piece-r-salon', 'historique', 'usages', 'confort', 'etat', ...Object.keys(TOOLS).map((t) => `outils-${t}`)]) expect(flatOf(k), k).toBe('tab');
+    const subs = [
+      ...Object.keys(SETTINGS).map((x) => `parametres-${x}`),
+      ...Object.keys(METER_PAGES).map((x) => `usages-${x}`),
+      ...Object.keys(HISTORY_PAGES).map((x) => `historique-${x}`),
+    ];
+    for (const k of [...subs, 'chauffe-eau', 'journee', 'journee-2026-11-07', 'aide', 'rapport', 'historique-jours-2026-11', 'un-ecran-neuf']) expect(flatOf(k), k).toBe('sub');
   });
 });
 

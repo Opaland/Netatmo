@@ -177,6 +177,16 @@ export function routeKey(r: Route): string {
   }
 }
 
+/**
+ * Direction D (D139): the screens whose sections lie flat (`#view[data-flat]`, style.css). « tab »:
+ * a tab, a room, État des données and the tools; « sub »: every other screen, so that a new one is
+ * flat without a line of CSS. Null: the Accueil, which has rules of its own, and the menus.
+ */
+export function flatOf(key: string): 'tab' | 'sub' | null {
+  if (/^(accueil|outils|parametres|bienvenue(-\d+)?)$/.test(key)) return null;
+  return /^(pieces?(-.*)?|historique|usages|confort|etat|outils-.*)$/.test(key) ? 'tab' : 'sub';
+}
+
 /** Tab lit for a route (a sub-page lights its parent tab); null for the settings. */
 export function tabOf(r: Route): Tab | null {
   switch (r.page) {

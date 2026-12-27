@@ -15,7 +15,7 @@ import { type Anchor, anchorNow, holdScroll, keepIfRedrawn, releaseScroll } from
 import { framedHtml, isFramed } from './frame';
 import { prefetchForOffline, unavailable, updateNetStatus } from './offline';
 import { PAGES, currentSelection, dataStatus, keptFilterHtml } from './pages';
-import { type Route, allowed, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
+import { type Route, allowed, flatOf, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
 import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockMinutes, lockNotice, markIdleLock } from './session';
 import { isIos, keyLoss, lossMessage, readMark, writeMark } from './storage';
 import { type SwipeDir, onSwipe, step } from './swipe';
@@ -156,6 +156,7 @@ function render() {
     app.innerHTML = html`${onboardingHeader()}<main id="view" class="onboarding" data-page="${esc(key)}"></main>`;
     return finishRender(route, key, changed, focus, null, keepY);
   }
+  const flat = flatOf(key);
   // #745: the notices, the sub-page title (back arrow, h1) and the view are one <main>: jumping to
   // the main content lands on the title, and nothing of the page lies outside a landmark (1.3.1, 2.4.1)
   app.innerHTML = html`
@@ -184,7 +185,7 @@ function render() {
   }
   ${tipHtml(route)}
   ${keptFilterBanner()}
-  <div id="view" data-page="${esc(key)}"></div>
+  <div id="view" data-page="${esc(key)}"${flat ? ` data-flat="${flat}"` : ''}></div>
   </main>`;
   finishRender(route, key, changed, focus, keepTab, keepY);
 }
