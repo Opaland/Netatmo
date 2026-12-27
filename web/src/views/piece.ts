@@ -12,7 +12,7 @@ import { alert, alertHtml, comparison, countedNote, gauge, howDetails, legend, l
 import { type Dataset, loadRoom30, loadRoomState } from '../data';
 import type { DatasetDoc } from '../loader';
 import { BEDROOMS_ID } from '../household';
-import { periodsFromR30, rangesOn, rangesText, toHours } from '../offpeak';
+import { type TypedRange, declaredRangesOn, periodsFromR30, rangesOn, rangesText, toHours } from '../offpeak';
 import { NO_REFERENCE, TEMP, dayLong, dayShort, fmt1, fmtTemp, hourMin, hourRange, plural, rangeLabel, signedPct, vsLabel } from '../glossary';
 import { GOAL_CHOICES, goalOf, goalProgress, goalSentence, validGoals, withGoal } from '../goal';
 import { HOME_PERIODS, type HomeRange, homeRange, scopeTitle } from '../home';
@@ -46,6 +46,7 @@ import { roomPerM2Text } from '../isolation';
 import { stoveRooms, woodDays, woodSettings } from './wood-state';
 import { stoveWarm, stoveWarmText, woodSeasons } from '../wood';
 import { currentPlan } from './plan-state';
+import { typedRanges } from './offpeak-state';
 import { GEAR } from '../icons';
 
 // ------------------------------------------------------------------ documents (loaded on demand)
@@ -348,7 +349,9 @@ export function renderPiece(view: HTMLElement, id: string) {
   }
   const proposal = heating && !group ? proposedModule(id) : undefined;
   if (proposal) parts.push(proposalAlert(proposal));
-  if (heating) parts.push(nowCard(room.name, ids, group, m, r30, rs, last));
+  // #797: the off-peak ranges typed for a season (the band of the schedule), redrawn once read
+  const typedHc = heating ? typedRanges(() => state.view === key && rerender()) : [];
+  if (heating) parts.push(nowCard(room.name, ids, group, m, r30, rs, last, typedHc));
   // #152: a goal at equal climate, over the heating season (apart from the period below, as « Maintenant »)
   if (heating) parts.push(goalCard(id, mine, last));
   // #388: one period for everything below « Maintenant »
@@ -439,6 +442,7 @@ function nowCard(
   r30: Room30 | null | undefined,
   rs: RoomState | null | undefined,
   last: string,
+  typedHc: readonly TypedRange[],
 ): string {
   const reading = r30 ? lastReading(r30, ids) : null;
   const facts: [string, string][] = [];
@@ -463,8 +467,9 @@ function nowCard(
     else if (sched) facts.push(['Mode', modeText(sched, reading.slot)]);
     else if (sp && sp.some((v) => v !== null)) facts.push(['Mode', 'température demandée constante']);
     if (sched) {
-      // #428: the shared reading; #441: dated, the ranges in force on the day of the band
-      const off = rangesOn(periodsFromR30(r30!, addDays(day, -27), day) ?? [], day);
+      // #428: the shared reading; #441: dated, the ranges in force on the day of the band;
+      // #797: those typed for the season of that day first (D142)
+      const off = declaredRangesOn(typedHc, day) ?? rangesOn(periodsFromR30(r30!, addDays(day, -27), day) ?? [], day);
       const comfort = sched.slots.filter((s) => s.kind === 'comfort').map((s) => hourRange(s.from, s.to));
       const now = reading.slot / 2 + 0.25;
       band = `<p class="section-title">Planning du ${esc(dayShort(day))}</p>${scheduleBand({
@@ -736,9 +741,9 @@ function airCard(id: string, name: string, r: HomeRange): string {
   const k = stationKey(id);
   const head = '<div class="card-head"><h2>Air</h2></div>';
   if (!k)
-    return `<section class="card" id="piece-air">${head}<p class="hint muted">Aucun module de la station n’est lié à cette pièce : liez-en un dans <a href="#confort">Air et confort</a> pour le CO₂ des nuits et l’humidité.</p></section>`;
+    return `<section class="card" id="piece-air">${head}<p class="hint muted">Aucun module de la station n’est lié à cette pièce : liez-en un dans <a href="#confort-sondes">Air et confort → Radiateur et station</a> pour le CO₂ des nuits et l’humidité.</p></section>`;
   const mod = st.modules[k]?.name ?? '';
-  const foot = `<p class="hint muted">Module « ${esc(mod)} » de la station · <a href="#confort">changer le module lié</a></p>`;
+  const foot = `<p class="hint muted">Module « ${esc(mod)} » de la station · <a href="#confort-sondes">changer le module lié</a></p>`;
   if (isBedroom(name) && !airShown)
     return `<section class="card" id="piece-air">${head}<p class="hint muted">Le CO₂ et l’humidité des chambres sont masqués par défaut, par respect pour leurs occupants. Ils restent affichés jusqu’au prochain verrouillage.</p>
       <button type="button" class="btn secondary" data-piece="show-air">Afficher l’air de cette pièce</button>${foot}</section>`;

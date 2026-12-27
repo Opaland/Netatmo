@@ -32,7 +32,7 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
   view.innerHTML = html`<h1 class="page-title" id="page-title" tabindex="-1">Outils</h1>
   ${t ? alert('info', 'Mode locataire', 'L’onglet Usages est masqué : la part du logement, la puissance et la courbe de charge supposent le compteur Linky et le contrat du titulaire.') : ''}
   <p class="section-title">Par où commencer</p>
-  ${list([row('economies', 'les gains déjà calculés par l’appli, classés par euros par an')], 'Par où commencer')}
+  ${list([row('economies', 'les gains déjà calculés par l’appli, classés par euros par an'), row('gestes', 'ce que vous avez changé, et ce que l’appli a mesuré ensuite')], 'Par où commencer')}
   <p class="section-title">Simulateurs <span class="tag">et si&nbsp;?</span></p>
   ${list(
     [
@@ -49,6 +49,8 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
   <p class="section-title">Vérifier</p>
   ${list(
     [
+      // #802: the whole bill needs the meter and the contract of the holder
+      ...(t ? [] : [row('mensualites', 'la facture entière prévue, la régularisation attendue, le budget')]),
       row('facture', 'recouper le coût avec une facture'),
       row('plannings', 'la pièce monte-t-elle vraiment, et chauffe-t-elle en heures creuses ?'),
       { title: 'État des données', sub: etatSub, href: '#etat', color: status.level === 'ok' ? '--state-good' : status.level === 'warn' ? '--state-warn' : '--state-bad', value: status.level === 'ok' ? '' : status.stale ? 'en retard' : 'à vérifier', state: true },

@@ -4,6 +4,7 @@
 import { WITH_SUBSCRIPTION } from './synthese';
 import { MONTHS_LONG } from './aggregate';
 import { plural } from './glossary';
+import { powerDays } from './meter';
 import { type DaySplit, type OfferCost, type TempoRow, type TrveRow, compareOffers } from './analysis';
 
 const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
@@ -93,23 +94,18 @@ export interface PmaxYear {
 
 export function pmaxForYear(pmax: Map<string, number>, year: number, kvaAt: (day: string) => number | null): PmaxYear | null {
   const months = new Map<number, PmaxMonth>();
-  let daysOver = 0;
-  let daysNear = 0;
   for (const [day, v] of pmax) {
     if (!day.startsWith(`${year}-`) || !Number.isFinite(v)) continue;
     const m = Number(day.slice(5, 7)) - 1;
     const kva = kvaAt(day);
-    if (kva) {
-      if (v > kva) daysOver++;
-      if (v >= 0.9 * kva) daysNear++;
-    }
     const cur = months.get(m);
     if (!cur || v > cur.max) months.set(m, { month: m, max: v, day, kva });
   }
   if (!months.size) return null;
   const list = [...months.values()].sort((a, b) => a.month - b.month);
   const top = list.reduce((a, b) => (b.max > a.max ? b : a));
-  return { year, peak: { max: top.max, day: top.day, kva: top.kva }, months: list, daysOver, daysNear };
+  const days = powerDays(pmax, `${year}-01-01`, `${year}-12-31`, kvaAt); // the rule of the Usages tab (D164)
+  return { year, peak: { max: top.max, day: top.day, kva: top.kva }, months: list, daysOver: days.over, daysNear: days.near };
 }
 
 export function pmaxSectionHtml(p: PmaxYear | null): string {

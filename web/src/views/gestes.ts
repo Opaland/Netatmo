@@ -10,7 +10,9 @@ import { trveAt } from '../analysis';
 import { ds } from '../app';
 import { alert, list } from '../components';
 import { type Geste, MIN_GESTE_DAYS, OFFER_NAME, type OfferKey, lowerPower, offerSaving, rankGestes } from '../gestes';
+import { onCard } from '../events';
 import { fmt1 } from '../glossary';
+import { pendingKind } from '../mes-gestes';
 import { lazyCard } from '../lazy';
 import { kva } from '../meter';
 import { periodAt } from '../offers';
@@ -131,7 +133,18 @@ const gesteHtml = (g: Geste, i: number) => `<li class="card geste" id="geste-${g
     <p>${esc(g.detail)}</p>
     <p class="hint muted">${esc(g.caution)}</p>
     <p><a class="link" href="${esc(g.href)}">${esc(g.link)}</a></p>
+    <p class="act-actions"><button type="button" class="link" data-act-kind="${g.id}">C’est fait : le noter dans Mes gestes<span class="sr-only"> (${esc(g.title)})</span></button></p>
   </li>`;
+
+// #808: « C'est fait » opens the form of « Mes gestes » on the kind of this gain
+onCard({
+  click(el) {
+    if (el.dataset.actKind === undefined) return false;
+    pendingKind.set(el.dataset.actKind);
+    location.hash = '#outils-gestes';
+    return true;
+  },
+});
 
 const hasCurve = () => !!((ds!.meta as { linky_curve_years?: number[] }).linky_curve_years ?? []).length;
 

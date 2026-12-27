@@ -942,6 +942,37 @@ button.icon-btn {
 .geste-eur .num {
   font-size: var(--font-xl);
 }
+/* #808: « Mes gestes », the result of an action and its two buttons */
+.act-result {
+  margin: var(--space-2) 0;
+}
+.act-result .num {
+  font-size: var(--font-xl);
+}
+.act-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+}
+.act-actions {
+  margin: var(--space-2) 0 0;
+}
+.act-actions .link {
+  min-height: var(--target-min);
+}
+.act-actions [hidden] {
+  display: none;
+}
+#acts-undo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+#acts-undo .link {
+  min-height: var(--target-min);
+}
 /* #318 / #336: État des données, year by year and source by source */
 .year-verdict {
   padding: var(--space-3) 0;
@@ -976,7 +1007,6 @@ details.fold > summary::-webkit-details-marker,
 .lower-setup > summary::-webkit-details-marker,
 .plan-fold > summary::-webkit-details-marker,
 .incident-month > summary::-webkit-details-marker,
-details.method > summary::-webkit-details-marker,
 .source-quality > summary::-webkit-details-marker {
   display: none;
 }
@@ -988,7 +1018,6 @@ details.fold > summary::before,
 .plan-fold > summary::before,
 .rooms-picker > summary::before,
 .incident-month > summary::before,
-details.method > summary::before,
 .source-quality > summary::before {
   content: '';
   flex: none;
@@ -1006,7 +1035,6 @@ details.fold[open] > summary::before,
 .plan-fold[open] > summary::before,
 .rooms-picker[open] > summary::before,
 .incident-month[open] > summary::before,
-details.method[open] > summary::before,
 .source-quality[open] > summary::before {
   transform: rotate(90deg);
 }
@@ -1103,8 +1131,7 @@ details.fold[open] > summary {
   border-top: 1px solid var(--border);
 }
 /* #932, #926: the chevron of every fold (above), not the native triangle beside it */
-.incident-month > summary,
-details.method > summary {
+.incident-month > summary {
   /* a block, not a flex row: the sentence runs on after the name of the month and wraps as text
      (a flex row squeezed the name and cut it, sweep « mot-coupe ») */
   display: block;
@@ -1112,8 +1139,7 @@ details.method > summary {
   list-style: none;
   cursor: pointer;
 }
-.incident-month > summary::before,
-details.method > summary::before {
+.incident-month > summary::before {
   vertical-align: -0.125em;
   margin-right: var(--space-2);
 }
@@ -2435,6 +2461,38 @@ fieldset.secrets input,
   min-width: 0;
   box-sizing: border-box;
 }
+/* #802: the amount a card of « Facture du logement et mensualités » leads with */
+.bill-lead {
+  margin: 0 0 var(--space-3);
+}
+.bill-lead .num {
+  font-size: var(--font-lg);
+}
+.bill-lines {
+  margin: var(--space-3) 0;
+}
+.bill-lines > div {
+  display: flex;
+  /* text at 200 %: the amount goes under its line rather than out of the card */
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.bill-lines dt small {
+  display: block;
+  font-weight: 400;
+}
+.bill-lines dt {
+  flex: 1 1 10ch;
+  min-width: 0;
+}
+.bill-lines dd {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
+}
 .money-h {
   margin-top: var(--space-4);
   font-size: var(--font-md);
@@ -2974,6 +3032,9 @@ input[type='range'] {
 .home-tiles .kpi-sub {
   line-height: 1.45;
 }
+#acts-home .list {
+  margin-bottom: var(--space-4);
+}
 /* #884 (direction D): the thread of days. One bar a day on one axis, plain when measured, hatched
    when expected; the line between the two is « today ». */
 .thread-heads {
@@ -3406,7 +3467,7 @@ input[type='range'] {
    the screen. The other screens keep their cards until their own turn, and so does the simple view
    (`body.simple-nav`), which renders in the same #view[data-page='accueil']. */
 body:not(.simple-nav) #view[data-page='accueil'] > :is(.verdict, .card:not(.fold)),
-body:not(.simple-nav) #view[data-page='accueil'] > :is(#budget-zone, #day-note-zone) > .card:not(.fold) {
+body:not(.simple-nav) #view[data-page='accueil'] > #day-note-zone > .card:not(.fold) {
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -3619,7 +3680,7 @@ body:not(.simple-nav) #view[data-flat] :is(#view, #etat-bilan, .card:not(.fold))
   }
 }
 /* a verdict inside a section is a sentence of the page: its round icon carries the state, not a box */
-body:not(.simple-nav) #view:is([data-page='historique'], [data-page='usages'], [data-page='confort']) .card:not(.fold) > .verdict {
+body:not(.simple-nav) #view:is([data-page='historique'], [data-page='usages'], [data-page^='confort']) .card:not(.fold) > .verdict {
   padding: 0;
   margin-top: var(--space-3);
   border: 0;
@@ -3648,6 +3709,7 @@ body:not(.simple-nav) #view[data-page='etat'] > #etat-bilan > .card:not(.fold) >
   padding-top: var(--space-2);
   border-top: 1px solid var(--border);
 }
+
 /* The screens of Outils. A list sits deeper in its section (under the form): in the column too.
    Rows that open something keep the outline of a list; rows that only say a result are lines of
    the page. Written so that a browser without :has() keeps the outline everywhere */
@@ -3881,6 +3943,22 @@ body:not(.simple-nav) #view[data-flat] p.verdict-sub {
   color: var(--text);
 }
 /* ------------------------------------------ end of direction D: what follows is for every view */
+/* #926: Air et confort. The rooms of the lower level are a group of switches, not a framed form
+   (the browser's default fieldset border); the button that shows the bedrooms keeps its distance
+   from the table above it. */
+.lower-rooms {
+  min-inline-size: 0;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+.lower-rooms > legend {
+  padding: 0;
+  font-weight: 600;
+}
+#windows-card > .btn {
+  margin-top: var(--space-3);
+}
 .chart-settings[hidden] {
   display: none;
 }

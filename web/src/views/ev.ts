@@ -14,7 +14,7 @@ import { html } from '../trusted';
 import '../simulators.css';
 import { lsKey } from '../scope';
 import { alertHtml, statusLine, waiting } from '../components';
-import { offPeakSentence } from '../offpeak';
+import { offPeakSentence, shareOn } from '../offpeak';
 import { offPeakNow } from './offpeak-state';
 import { GEAR, icon } from '../icons';
 
@@ -106,7 +106,8 @@ export function mountEv(view: HTMLElement) {
       zoneHc.innerHTML = html(waiting('des heures creuses'));
       return;
     }
-    const plan = evPlan(v, hc.share);
+    // #797: the day described (« chaque jour ») is the last one, with the ranges of its season
+    const plan = evPlan(v, shareOn(hc, last));
     const planOn = evPlanOn(v, hc); // #441: each day with the ranges in force that day
     const zone = card.querySelector<HTMLElement>('#ev-result')!;
     const peakZone = card.querySelector<HTMLElement>('#ev-peak')!;

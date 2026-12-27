@@ -3,6 +3,7 @@
 // detection of the Intuis radiator of the same room.
 import { addDays } from '../aggregate';
 import { datasetDoc, ds, onDatasetLoaded, rerender, state } from '../app';
+import { onComfort } from '../router';
 import { isBedroom } from '../comfort';
 import { loadHa, loadRoomState } from '../data';
 import { type HaDoc, KIND_LABEL, agreement, guessRoom, lastHaDay, parseHaLinks, summarize } from '../ha';
@@ -31,7 +32,7 @@ const head = `<div class="card-head"><h2>Capteurs Home Assistant <small class="m
 const lsLinks = () => `${NS}:ha-rooms:${ds!.source}`;
 
 function ensure() {
-  const v = haDoc.get(ds, () => state.view === 'confort' && rerender());
+  const v = haDoc.get(ds, () => onComfort(state.view) && rerender());
   doc = v?.doc ?? null;
   rs = v?.rs ?? null;
   failed = haDoc.status(ds) === 'failed';
