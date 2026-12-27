@@ -1,7 +1,7 @@
 // #555: the EDF offer comparison, shared by its card (views/compare.ts, loaded with Historique and
 // the tools) and its one-line summary in Outils (first screen), so that Outils does not pull the
 // whole compare view into the first screen.
-import { type DaySplit, comparableDays, compareOffers } from '../analysis';
+import { type DaySplit, comparableDays, comparedOffers, compareOffers } from '../analysis';
 import { homeSplits } from './day-splits';
 import { ds, state } from '../app';
 import { periodAt } from '../offers';
@@ -51,5 +51,8 @@ export function offersLine(): string {
   const r = comparison().year;
   if (!r.hphc.days) return '';
   const eur = (k: 'base' | 'hphc' | 'tempo') => fmtEur(r[k].energy + r[k].subscription);
-  return `12 derniers mois${r.hphc.days < 360 ? ` (${r.hphc.days} j)` : ''} : Base ${eur('base')} · Heures creuses ${eur('hphc')} · Tempo ${eur('tempo')}`;
+  const short = { base: 'Base', hphc: 'Heures creuses', tempo: 'Tempo' };
+  return `12 derniers mois${r.hphc.days < 360 ? ` (${r.hphc.days} j)` : ''} : ${comparedOffers(r)
+    .map((k) => `${short[k]} ${eur(k)}`)
+    .join(' · ')}`;
 }
