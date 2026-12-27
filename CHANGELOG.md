@@ -285,6 +285,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **« Où va l'électricité » en très gros texte : la liste seule** (revue v3.2, m-4) : à 200 % sur
+  téléphone, les rubans serrés dans 40 px ne se lisaient plus ; la liste prend toute la largeur.
 - **Pompe à chaleur sur téléphone : la colonne « Économie » n'est plus coupée** (revue v3.2, m-3) : sous
   600 px, le tableau se lit en fiches, comme les autres.
 - **« Comment c’est calculé » s'écrit partout de la même façon**, avec l'apostrophe typographique (revue
