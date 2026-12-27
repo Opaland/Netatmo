@@ -30,7 +30,7 @@ import {
 import type { Route } from '../router';
 import { html } from '../trusted';
 import { costOf, esc, lastDay } from '../ui';
-import { offlineNow } from './offline-rooms';
+import { comparedYears, offlineNow } from './offline-rooms';
 import { meanTemp } from './pinned';
 import { homeScope, yoy } from './verdict-scope';
 import { verdictWood } from './wood-state';
@@ -67,7 +67,7 @@ function verdictCard(from: string, to: string): string {
   return `<section class="card proche-verdict verdict-${v.level}">
     <span class="mark" aria-hidden="true">${mark}</span>
     <div><p class="proche-strong">${esc(verdictTitle(v.level))}</p>
-    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${leftNote(sc.left)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}</div>
+    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${leftNote(sc.left)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
   </section>`;
 }
 
@@ -121,13 +121,19 @@ function homeMonthCard(last: string): string {
 /** Spending of the month so far (euros when prices are known, else kWh), compared to last year. */
 function monthCard(records: DayRecord[], last: string, label = monthLabel(last)): string {
   const from = `${last.slice(0, 8)}01`;
+  const [pf, pt] = [minusYears(from), minusYears(last)];
   const kwh = total(records, from, last);
-  const before = total(records, minusYears(from), minusYears(last));
   const eur = costOf(records, from, last);
+  // #1012: the change of what is written (the euros), on the days read in both months: none for a room
+  // out of reach (#346)
+  const both = comparedYears(records, from, last).records;
+  const before = total(both, pf, pt);
+  const [eurNow, eurBefore] = before > 0 ? [costOf(both, from, last), costOf(both, pf, pt)] : [null, null];
+  const [now, was] = eurNow !== null && eurBefore ? [eurNow, eurBefore] : [total(both, from, last), before];
   return `<section class="card proche-month">
     <h2 class="muted">${esc(label)}</h2>
     <p class="proche-big">${eur === null ? `${plainNum(kwh)} kWh` : plainEur(eur)}</p>
-    <p>${esc(comparedToLastYear(kwh, before > 0 ? before : null))}</p>
+    <p>${esc(comparedToLastYear(now, before > 0 ? was : null))}</p>
   </section>`;
 }
 

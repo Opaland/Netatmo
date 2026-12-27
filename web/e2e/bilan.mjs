@@ -79,9 +79,12 @@ try {
   const card = `#review-annee-${YEAR}`;
   check((await page.locator(card).count()) === 1, `${FIXTURE} : bilan de l’année ${YEAR} absent de son rapport`);
   const facts = await text('.report ul.facts');
-  const reportClimate = signedAfter(facts, 'À climat égal, le chauffage a évolué de');
+  // #1006: « électrique » when the stove burnt wood, the electricity's change first
+  const reportClimate = signedAfter(facts.replace('le chauffage électrique', 'le chauffage'), 'À climat égal, le chauffage a évolué de');
   const cardClimate = signedAfter(await text(`${card} .review-figures`), 'À climat égal :');
   check(reportClimate !== null && reportClimate === cardClimate, `${FIXTURE} : à climat égal, rapport ${reportClimate} %, bilan ${cardClimate} % (une seule règle)`);
+  // #1027: the days without a reading of the year before are out of both years, and it is said
+  check(/\d+ jours relevés les deux années/.test(await text('#report-days-read')), `${FIXTURE} : jours comparés non dits sous le tableau`);
   const tracks = await page.locator(`${card} .review-tracks li`).allInnerTexts();
   check(tracks.length === 3, `${FIXTURE} : ${tracks.length} piste(s), attendu 3`);
   const euros = tracks.map((t) => Number((/environ (\d+)\s€/.exec(t) ?? [])[1]));

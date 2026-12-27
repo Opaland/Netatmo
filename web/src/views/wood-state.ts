@@ -72,9 +72,10 @@ export function woodDays(): Map<string, [number, number]> {
 }
 
 /** Wood heat and cost over [from, to]; null when no wood is recorded at all. */
-export function woodOver(from: string, to: string): { kwh: number; eur: number } | null {
+export function woodOver(from: string, to: string, skip?: Set<string>): { kwh: number; eur: number } | null {
   if (!woodSettings().purchases.length) return null;
-  return woodIn(woodDays(), from, to);
+  const days = woodDays();
+  return woodIn(skip?.size ? new Map([...days].filter(([d]) => !skip.has(d))) : days, from, to);
 }
 
 /** Raw ids of the rooms the stove heats (#346; #440: radiators taken down, with wood bought). */

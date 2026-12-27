@@ -16,7 +16,13 @@ const fs = (await import(/* @vite-ignore */ fsName)) as {
 const osName = 'node:os';
 const { tmpdir } = (await import(/* @vite-ignore */ osName)) as { tmpdir: () => string };
 
-const { gateSteps, ciSteps, JOBS } = await load<{ JOBS: string[]; gateSteps: (yaml: string, quick?: boolean) => Step[]; ciSteps: (yaml: string, jobs?: string[]) => Step[] }>('../../scripts/porte.mjs');
+type Say = { start: (s: Step) => void; out: (b: unknown) => void };
+type Play = (s: Step, slot: number, live: boolean) => Promise<{ code: number; out: unknown }>;
+const { gateSteps, ciSteps, JOBS, gateGroups, atOnce, playGroups } = await load<{
+  gateGroups: (steps: Step[]) => Step[][];
+  atOnce: (env: Record<string, string>, cpus: number) => number;
+  playGroups: (groups: Step[][], n: number, io: { play: Play; stop: () => void; say: Say }) => Promise<{ step: Step; code: number } | null>;
+  JOBS: string[]; gateSteps: (yaml: string, quick?: boolean) => Step[]; ciSteps: (yaml: string, jobs?: string[]) => Step[] }>('../../scripts/porte.mjs');
 const { staleDist, SOURCES } = await load<{ staleDist: (dir: string) => string | null; SOURCES: string[] }>('../e2e/dist-a-jour.mjs');
 const { isCommit } = await load<{ isCommit: (cmd: string) => boolean }>('../../.claude/hooks/crochet.mjs');
 const ci = fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
@@ -77,6 +83,10 @@ describe('porte (#361)', () => {
     const flat = 'jobs:\n  collector:\n    runs-on: x\n    steps:\n    - run: pytest -q\n    - run: ruff check .\n';
     expect(() => ciSteps(flat)).toThrow(/job collector.*ligne 5.*niveau de « steps: »/);
     expect(() => ciSteps('jobs:\n  web:\n    steps:\n      - uses: a/b@v1\n')).toThrow(/job web.*aucune étape/);
+    // #865 L1: a conditional run, which the gate would play whatever the condition; on a `uses`, no matter
+    expect(() => gateSteps(job('      - run: npm run lint\n        if: false\n'))).toThrow(/job web.*npm run lint.*« if: »/);
+    expect(() => gateSteps(job('      - name: Lint\n        continue-on-error: true\n        run: npm run lint\n'))).toThrow(/job web.*npm run lint.*continue-on-error/);
+    expect(() => gateSteps(job('      - if: always()\n        uses: a/b@v1\n'))).not.toThrow();
     // a job the gate does not read is not judged
     expect(() => ciSteps('jobs:\n  autre:\n    steps:\n      - name: x\n        run: |\n          y\n')).not.toThrow();
   });
@@ -85,6 +95,67 @@ describe('porte (#361)', () => {
     const cmds = gateSteps(ci, true).map((s) => s.cmd);
     expect(cmds).toEqual(expect.arrayContaining(['pytest -q', 'npm test', 'npx tsc --noEmit']));
     expect(cmds.some((c) => /build|e2e|size/.test(c))).toBe(false);
+  });
+
+  it('groupe ce qui ne partage rien : tests, puis le build et les fixtures un par un, puis tous les e2e', () => {
+    const groups = gateGroups(gateSteps(ci)).map((g) => g.map((s) => s.cmd));
+    expect(groups.map((g) => g.length > 1)).toEqual([true, false, false, false, true]);
+    expect(groups[0]).toEqual(expect.arrayContaining(['pytest -q', 'npm test']));
+    expect(groups.slice(1, 4).flat()).toEqual(['npm run build', 'npm run size', 'python -m collector fixtures -o web/dist/demo-fixtures']);
+    expect(groups[4]).toEqual(expect.arrayContaining(['npm run e2e', 'npm run e2e:features', 'npm run e2e:sweep']));
+    expect(groups.flat()).toEqual(gateSteps(ci).map((s) => s.cmd)); // nothing lost, same order
+  });
+
+  it('en joue autant à la fois que demandé, sinon la moitié des processeurs', () => {
+    expect([atOnce({}, 4), atOnce({}, 1), atOnce({ PORTE_PARALLELE: '1' }, 8), atOnce({ PORTE_PARALLELE: '3' }, 2), atOnce({ PORTE_PARALLELE: 'x' }, 4)]).toEqual([2, 1, 1, 3, 2]);
+  });
+
+  it('chaque parcours e2e de la porte prend le port qu’on lui donne, et un seul fichier lance l’aperçu', () => {
+    const read = (f: string) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+    const scripts = JSON.parse(read('../package.json')).scripts as Record<string, string>;
+    const files = gateGroups(gateSteps(ci)).at(-1)!.flatMap((s) => [...scripts[s.cmd.replace('npm run ', '')].matchAll(/e2e\/([\w-]+\.mjs)(?=$|\s)/g)].map((m) => m[1]));
+    const run = [...new Set(files)].filter((f) => f !== 'dist-a-jour.mjs');
+    expect(run.length).toBeGreaterThan(30);
+    for (const f of run) {
+      const src = read(`../e2e/${f}`);
+      expect(src, f).toMatch(/env\.E2E_PORT/);
+      // Vite refuses a second preview of the project unless told otherwise: said once, in lib.mjs
+      expect(/vite\.js', 'preview'/.test(src), `${f} : passer par startPreview`).toBe(false);
+    }
+  });
+
+  it('jamais deux étapes sur le même port, et la première rouge arrête tout en étant nommée', async () => {
+    const step = (cmd: string): Step => ({ job: 'e2e', dir: 'web', cmd });
+    const now = new Set<number>();
+    const played: string[] = [];
+    const said: string[] = [];
+    let stopped = 0;
+    let end: (() => void)[] = [];
+    const io = (red: string) => ({
+      play: async (s: Step, slot: number) => {
+        expect(now.has(slot), s.cmd).toBe(false);
+        now.add(slot);
+        played.push(s.cmd);
+        await (s.cmd === 'lente' ? new Promise<void>((r) => end.push(r)) : Promise.resolve());
+        now.delete(slot);
+        return { code: s.cmd === red ? 3 : s.cmd === 'lente' && stopped ? 1 : 0, out: '' };
+      },
+      stop: () => {
+        stopped++;
+        end.forEach((r) => r());
+        end = [];
+      },
+      say: { start: (s: Step) => said.push(s.cmd), out: () => undefined },
+    });
+    const groups = [['a', 'lente', 'b', 'c'].map(step), [step('jamais')]];
+    const red = await playGroups(groups, 2, io('b'));
+    expect(red).toMatchObject({ step: { cmd: 'b' }, code: 3 }); // not « lente », stopped with the others
+    expect(played).toEqual(['a', 'lente', 'b']);
+    expect(said).toEqual(['a', 'b']);
+    expect(stopped).toBe(1);
+    played.length = 0;
+    expect(await playGroups([['a', 'b'].map(step), [step('c')]], 2, io(''))).toBeNull();
+    expect(played).toEqual(['a', 'b', 'c']);
   });
 
   it('les e2e refusent un dist/ absent ou plus ancien que les sources', () => {

@@ -79,7 +79,8 @@ une certitude ; ne parle pas des chambres une par une.
 « jours_du_mois » : un jour sans mesure est inconnu, pas nul ; dis-le quand des jours manquent. \
 « part_des_prises_dans_le_logement_pct » rapporte chaque prise au compteur Linky des mêmes jours.
 - « comparaison_annee_precedente », quand il est fourni, porte seul la comparaison avec l'an dernier : \
-les pièces de « pieces_hors_comparaison » n'ont pas été mesurées sur les deux mois, ne les compare pas.
+les pièces de « pieces_hors_comparaison » n'ont pas été mesurées sur les deux mois, ne les compare pas. \
+« jours_hors_comparaison » : jours sans relevé, retirés des deux mois ; dis-le en une phrase.
 - « logement_total_kwh_linky » couvre « jours_mesures_linky » jours quand des jours manquent ; \
 « part_chauffage_et_chauffe_eau_pct » rapporte radiateurs et chauffe-eau au compteur des mêmes jours \
 (« jours_de_la_part_chauffage » quand il en manque).
@@ -272,7 +273,9 @@ def _per_dju_change(
     return a, b, (a / b - 1) * 100
 
 
-def _energy_cost(store: Store, rooms: dict, contract: list[dict], first: str, last: str) -> float | None:
+def _energy_cost(
+    store: Store, rooms: dict, contract: list[dict], first: str, last: str, skip: frozenset[str] = frozenset()
+) -> float | None:
     """Energy cost (€, subscription excluded) of the rooms over [first, last], as the app
     computes it (web/src/analysis.ts offPeakColumn, offPeakShares, energyCostTrve): tariff detail
     when known, else the room's off-peak share over every year (D101). The off-peak column comes
@@ -301,7 +304,7 @@ def _energy_cost(store: Store, rooms: dict, contract: list[dict], first: str, la
         if rid not in rooms:
             continue
         for d, wh in days.items():
-            if not first <= d <= last:
+            if not first <= d <= last or d in skip:
                 continue
             p = _price_at(contract, d)
             if not p:
@@ -506,16 +509,20 @@ def linky_split(store: Store, first: str, last: str) -> tuple[float, float, int]
     return (home / 1000, devices / 1000, days) if days else None
 
 
-def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset()) -> dict:
+def compute_facts(
+    store: Store, month: str, exclude: frozenset[str] = frozenset(), skip: frozenset[str] = frozenset()
+) -> dict:
     """All the numbers the model may use, computed here, with pseudonyms only. `exclude`: room ids left
-    out of every sum (#727: the rooms not measured on both sides of the year's comparison)."""
+    out of every sum (#727: the rooms not measured on both sides of the year's comparison); `skip`: days
+    left out of the kWh, the euros and the degree days of both years (#1024: those without a reading)."""
     meta = store.meta
     rooms = {r["id"]: r for r in meta.get("rooms", []) if r.get("category") != "ignore" and r["id"] not in exclude}
     room_alias, module_alias = pseudonyms(store)
     first, last = _month_bounds(month)
     pfirst, plast = _minus_year(first), _minus_year(last)
 
-    daily = store.daily()  # #550: a day in two year files once, as the app reads it
+    # #550: a day in two year files once, as the app reads it
+    daily = {rid: {d: wh for d, wh in days.items() if d not in skip} for rid, days in store.daily().items()}
 
     def sums(a: str, b: str) -> tuple[dict[str, float], dict[str, float]]:
         per_room: dict[str, float] = {}
@@ -532,15 +539,19 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
 
     now_r, now_c = sums(first, last)
     prev_r, prev_c = sums(pfirst, plast)
-    weather = store.doc("weather").get("outdoor", {})
+    weather = {d: w for d, w in store.doc("weather").get("outdoor", {}).items() if d not in skip}
+
+    def enough(n: int, b: str) -> bool:  # #1024: of the days compared when some are out, as the app's 80 %
+        kept = int(b[8:]) - sum(1 for d in skip if d[:7] == b[:7])
+        return n > 20 or bool(skip) and n >= 0.8 * kept > 0
 
     def dju(a: str, b: str) -> float | None:
         vals = [degree_days(w[0], w[1]) for d, w in weather.items() if a <= d <= b]
-        return sum(vals) if len(vals) > 20 else None
+        return sum(vals) if enough(len(vals), b) else None
 
     def tmean(a: str, b: str) -> float | None:
         vals = [w[2] for d, w in weather.items() if a <= d <= b]
-        return round(sum(vals) / len(vals), 1) if len(vals) > 20 else None
+        return round(sum(vals) / len(vals), 1) if enough(len(vals), b) else None
 
     r1 = lambda v: round(v, 1)  # noqa: E731
     facts: dict = {
@@ -584,10 +595,14 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
     # Estimated cost under the shared contract (S-12.1), when there is one
     contract = meta.get("contract")
     if contract:
-        cost = _energy_cost(store, rooms, contract, first, last)
+        cost = _energy_cost(store, rooms, contract, first, last, skip)
         if cost is not None:
             facts["cout_energie_estime_eur"] = round(cost)
-            prev = _energy_cost(store, rooms, contract, pfirst, plast) if facts["total_kwh_annee_precedente"] else None
+            prev = (
+                _energy_cost(store, rooms, contract, pfirst, plast, skip)
+                if facts["total_kwh_annee_precedente"]
+                else None
+            )
             if prev:
                 facts["cout_energie_estime_eur_annee_precedente"] = round(prev)
             p = _price_at(contract, last)
@@ -689,18 +704,22 @@ _COMPARED_CLIMATE = (
 
 def analysis_facts(store: Store, month: str) -> dict:
     """The facts of the analysis: the month on every room, and its comparison with the same month a year
-    before on the rooms measured on both sides only (`review.left_out_rooms`, the rule of the review and
+    before on the rooms measured on both sides only (`review.not_compared`, the rule of the review and
     of the questions, AGENTS.md §5). A room read on one side only would count 0 on the other (A22: the
     water heater without reading for months), so when there is one the compared numbers move into
     « comparaison_annee_precedente », computed without it, and it is named there
     (« pieces_hors_comparaison »), its row of « pieces » without a year before."""
-    from .review import left_out_rooms
+    from .review import MIN_COMPARED_DAYS, not_compared
 
     facts = compute_facts(store, month)
-    left = left_out_rooms(store, month)
-    if not left:
+    first, last = _month_bounds(month)
+    left, skip = not_compared(store, first, last)
+    if not left and not skip:
         return facts
-    both = compute_facts(store, month, exclude=frozenset(left))
+    both = compute_facts(store, month, exclude=frozenset(left), skip=skip)
+    gone = sum(1 for d in skip if d >= first)
+    if int(last[8:]) - gone < MIN_COMPARED_DAYS:
+        both = {"pieces": []}  # nothing to compare: only what is missing is said
     room_alias, _modules = pseudonyms(store)
     named = sorted(room_alias[r] for r in left if r in room_alias)
     block: dict = {}
@@ -713,10 +732,16 @@ def analysis_facts(store: Store, month: str) -> dict:
         facts.pop(key, None)
         if key in both:
             block[key] = both[key]
-    block["pieces_hors_comparaison"] = named
+    if named:
+        block["pieces_hors_comparaison"] = named
+    if gone:
+        # #1024: the days without a reading left both months; the rooms compared on the others only
+        block["jours_hors_comparaison"] = gone
+        block["pieces"] = both["pieces"]
+        block.update({k: both[k] for k in ("dju", "dju_annee_precedente") if k in both})  # the cold of those days
     facts["comparaison_annee_precedente"] = block
     for row in facts["pieces"]:
-        if row["piece"] in named:
+        if gone or row["piece"] in named:
             row.pop("kwh_annee_precedente")
             row.pop("evolution_kwh")
     return facts

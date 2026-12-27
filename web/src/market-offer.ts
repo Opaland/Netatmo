@@ -99,6 +99,17 @@ export function parseMarketForm(f: MarketForm): MarketOffer | string {
   return { name: f.name.trim().slice(0, 40) || 'Offre saisie', week, weekend, holidays: f.holidays, monthly: Math.round(monthly * 100) / 100 };
 }
 
+/**
+ * #1014: what the form takes and a slip explains better: said next to the result, never refused (an
+ * offer may be dear). `regulated`: the subscription of the regulated tariff, € per month.
+ */
+export function marketDoubts(o: MarketOffer, regulated: number | null): string[] {
+  const out: string[] = [];
+  if (regulated && o.monthly > 4 * regulated) out.push('L’abonnement saisi vaut plus de quatre fois celui du tarif réglementé : est-ce le montant d’une année ? Il est attendu par mois.');
+  if (o.week[1] > o.week[0] || o.weekend[1] > o.weekend[0]) out.push('Les heures creuses saisies sont plus chères que les heures pleines : les deux prix sont peut-être inversés.');
+  return out;
+}
+
 /** The note kept on the device, read back: same limits as the form; null when it is not an offer. */
 export function readMarketOffer(v: unknown): MarketOffer | null {
   if (!v || typeof v !== 'object') return null;

@@ -20,42 +20,15 @@
 // A check that fails in one engine is counted as a KNOWN failure with its issue (`known` below,
 // printed, not failing the run). None now: #605 (a lazy card opened offline did not come back
 // after « Réessayer » in WebKit) is fixed in src/lazy.ts.
-import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { chromium, devices, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
-import { axeAudit, axeKept, knownFailures } from './lib.mjs';
+import { axeAudit, axeKept, knownFailures, startPreview } from './lib.mjs';
 import { paintedTags, tagSizeFaults } from './etiquettes.mjs';
 import { iconFaults, paintedIcons } from './icones.mjs';
 
-const PORT = Number(process.env.E2E_PORT ?? 4179);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
-// A port that already answers belongs to another server: never test someone else's build.
-const busy = await fetch(`http://localhost:${PORT}/`).then(
-  () => true,
-  () => false,
-);
-if (busy) {
-  console.error(`E2E : le port ${PORT} est déjà utilisé, définir E2E_PORT.`);
-  process.exit(1);
-}
-// vite itself (not npx): kill() must stop the server, not only a wrapper.
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-const base = `http://localhost:${PORT}/`;
-// With --strictPort the server exits at once when the port is taken: never test someone else's build.
-let serverExited = false;
-server.on('exit', () => (serverExited = true));
-
-async function waitForServer() {
-  for (let i = 0; i < 50; i++) {
-    if (serverExited) throw new Error(`port ${PORT} déjà utilisé (choisir E2E_PORT=…)`);
-    try {
-      if ((await fetch(base)).ok) return;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error('preview server did not start');
-}
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4179));
 
 const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
@@ -422,7 +395,6 @@ const checkViolations = async (page, where) => {
   for (const v of await page.evaluate(() => window.__csp ?? [])) errors.push(`${where}: violation CSP ${v}`);
 };
 try {
-  await waitForServer();
   const browser = await (BROWSER === 'webkit' ? webkit : chromium).launch();
   for (const [name, opts] of [
     ['mobile-clair', { ...devices['iPhone 13'] }],
@@ -1647,7 +1619,7 @@ try {
 } catch (err) {
   errors.push(String(err));
 } finally {
-  server.kill();
+  stop();
 }
 known.report();
 if (errors.length) {

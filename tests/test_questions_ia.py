@@ -122,17 +122,17 @@ def test_each_question_gets_the_facts_the_code_computes(tmp_path):
     assert list(got) == [qid for qid, _label in QUESTIONS]  # the six, in the app's order
     assert [q["question"] for q in facts["questions"]] == [label for _qid, label in QUESTIONS]
 
-    # the Bureau, added since, is measured on one side only: out of the year's comparison, named (the
-    # review's rule, `unmeasured_reasons`), for the cost and the cold as for the room
+    # the Bureau, added since, is measured on one side only, and the Garage lost 10 days of 30 (#1024): out
+    # of the year's comparison, named (`review.not_compared`), for the cost and the cold as for the room
     cost = got["cout"]
-    assert cost["total_kwh"] == round(12 * 30 + 4 * 30 + 15 * 30 + 3.5 * 20, 1)
-    assert cost["total_kwh_annee_precedente"] == (10 + 5 + 15 + 4) * 30
-    assert cost["pieces_hors_comparaison"] == ["Pièce C"]
+    assert cost["total_kwh"] == round(12 * 30 + 4 * 30 + 15 * 30, 1)
+    assert cost["total_kwh_annee_precedente"] == (10 + 5 + 15) * 30
+    assert cost["pieces_hors_comparaison"] == ["Pièce C", "Pièce D"] and "jours_hors_comparaison" not in cost
     assert cost["ecart_eur"] == cost["cout_energie_estime_eur"] - cost["cout_energie_estime_eur_annee_precedente"]
 
     cold = got["froid"]
     assert cold["dju"] == 12 * 30 and cold["dju_annee_precedente"] == 13 * 30
-    assert cold["chauffage_kwh"] == (12 + 4 + 15) * 30 and cold["pieces_hors_comparaison"] == ["Pièce C"]
+    assert cold["chauffage_kwh"] == (12 + 4 + 15) * 30 and cold["pieces_hors_comparaison"] == ["Pièce C", "Pièce D"]
     assert cold["evolution_a_climat_egal_pct"] == round(((12 + 4 + 15) / 12) / ((10 + 5 + 15) / 13) * 100 - 100)
     assert cold["evolution_a_climat_egal_pct"] == cost["evolution_a_climat_egal_pct"]
 

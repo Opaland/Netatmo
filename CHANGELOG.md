@@ -11,6 +11,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **La porte locale joue plusieurs étapes à la fois** (`scripts/porte.mjs`) : les tests ensemble, puis les
+  parcours e2e, chacun sur son port. La première étape rouge arrête les autres et reste nommée.
+  `PORTE_PARALLELE=1` revient à une étape après l'autre. Une étape `run:` sous condition dans la CI est
+  refusée, au lieu d'être jouée sans la condition (#865). Le parcours « notifications » ne perd plus une
+  notification sur une machine chargée.
 - **Des fichiers cinq fois plus petits, première étape** (#988, D170). Un fichier chiffré ne se compresse plus :
   le dépôt grossissait d'environ 1,3 Go par an, et chaque fichier changé se téléchargeait à sa taille entière. L'appli et le
   collecteur savent maintenant lire des données compressées avant d'être chiffrées ; la démonstration l'est
@@ -48,6 +53,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un hiver troué n'est plus un hiver économe** (#1027) : le rapport annuel, le rapport anonymisé, « Totaux par
+  année » et la comparaison de deux saisons ne comparent que les jours relevés les deux années, et le disent. Avec
+  vingt-six jours perdus en février 2024, le rapport annonçait « +6 % à climat égal » là où la réponse est −10 %.
+- **L'IA ne reçoit plus de fausse évolution quand des jours manquent** (#1024) : l'analyse, le bilan et les
+  réponses aux questions comparent les deux années sur les mêmes jours relevés, et disent combien sont écartés.
+  Dix-sept jours perdus à consommation égale donnaient « −61 % à climat égal ».
 - **Un mois se compare « à climat égal » au même seuil des deux côtés** (#690, D102) : au-dessus de
   20 degrés-jours, dans les « Questions types » (5 jusqu'ici) comme dans les faits envoyés à l'analyse IA,
   qui ne divisent plus par des degrés-jours arrondis. Un mois doux n'a plus de pourcentage « à climat égal ».
@@ -203,6 +214,42 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **La hausse du prix du kWh est enfin nommée** (#999). « Pourquoi ce mois a-t-il coûté plus ? » et « Expliquer
+  un mois » disent ce que le prix seul a changé, pour les mêmes kWh, au contrat en vigueur chaque jour ; rien
+  n'est dit quand un jour n'a pas de prix connu, ou sous 1 € ou 1 %.
+- **Un jour sans relevé n'est plus ni une économie ni une hausse** (#998, #1000, #1001, D171). Sur l'Accueil et
+  dans la vue simple, l'attendu ne compte que les jours relevés, et l'écran dit combien manquent : sur les
+  données d'essai, 41 jours de panne affichaient −38 %, ils affichent −3 %. Deux semaines hors ligne ne
+  retirent plus la pièce de « 12 mois », qui contredisait « Année ». « Pourquoi ce mois a-t-il coûté plus ? »
+  compare les mêmes jours des deux années, ou dit qu'il y en a trop peu. « Pourquoi ? » n'apparaît que sous
+  « Mois », le seul qu'il explique.
+- **Les estimations de fin de mois et d'année comptent les jours sans relevé** (#1001) : consommés eux aussi, ils
+  valaient zéro, et une panne de six semaines annonçait une année 19 % moins chère. La ligne « attendu par
+  jour » de la bande du mois, « Ce qui a compté » et « Expliquer un mois » suivent la même règle. Une pièce
+  longtemps muette sort des réponses aux questions types, nommée, sans emporter les autres.
+- **Des chiffres qui disent leur base** : le rapport donne la pente du chauffage en électricité seule et avec le
+  bois (#1021) ; la facture dit pourquoi le comparateur d'offres arrive à quelques euros près (#1020) ; l'export
+  CSV annonce la sélection qu'il suit, et permet de tout afficher (#1017).
+- **Comparateur d'offres et voiture électrique au-delà de 15 kVA** (#946) : l'écran dit que l'offre Base n'existe
+  pas à cette puissance, au lieu de rester vide ou d'invoquer des jours manquants ; la voiture électrique rappelle la
+  puissance simulée dans « Quelle offre ? », qui la concerne aussi.
+- **Vue simple** : l'évolution d'une pièce est celle des euros écrits au-dessus, comme sur sa page (#1012), et une
+  pièce hors ligne n'est plus comparée (« 67 % de moins » pour un radiateur muet). La température demandée est
+  écrite (#1018).
+- **L'analyse de l'IA dit le mois qu'elle commente** (#1013) ; la page Veille dit que son coût est
+  celui d'une année au même niveau, et non celui des nuits mesurées (#1022).
+- **Tempo : un seul gain partout**, sur les 12 derniers mois (#1002) ; la carte du comparateur le donnait sur
+  toute la période, la ligne d'Outils sur une année civile. Le détail par année reste dans le graphique.
+- **Le rapport annuel nomme le poêle** (#1006) : l'évolution à climat égal est aussi donnée avec le bois brûlé,
+  pour que la baisse de l'électricité ne passe pas pour un effort du foyer.
+- **« Pourquoi cette pièce était froide ? »** donne d'abord la température demandée quand elle est tenue (#1007),
+  avant la fenêtre ouverte.
+- **Offre de marché** : un abonnement annuel saisi comme mensuel, ou des heures creuses plus chères que les
+  heures pleines, sont signalés à côté du résultat, sans bloquer (#1014).
+- **Avec quelques jours de données, plus de chiffre annuel inventé** : pas de « +7 € par an » (#1003),
+  l'abonnement compté depuis le premier jour relevé et non depuis janvier (347 € dans un écran, 76 € dans
+  l'autre, #1004), pas de « 0 kWh » pour une année non collectée ni d'« hivers 2026–2027 à 2026–2027 » (#1016).
+  « Hiver contre hiver » ne compte plus de bois brûlé avant le premier relevé d'électricité (#1005).
 - **L'abonnement saisi à la main suit la vraie longueur de l'année** (#690, D103), 365 ou 366 jours,
   comme les abonnements réglementés (365,25 jusqu'ici) : quelques centimes changent.
 - **Une coupure qui traverse un changement d'heure n'est plus comptée deux fois** (#690, D104), et sa durée

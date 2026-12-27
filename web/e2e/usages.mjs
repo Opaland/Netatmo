@@ -8,38 +8,19 @@
 //   dark), the addresses of before the tidy-up (#compteur…, #outils-absences, #outils-volets) on
 //   the right screen, cold and in an open app, and no link of « Ce qui a compté » to a setting.
 // Run after `npm run build`: node e2e/usages.mjs   (port E2E_PORT, captures: e2e/captures.mjs)
-import { spawn } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
+import { startPreview } from './lib.mjs';
 
-const PORT = Number(process.env.E2E_PORT ?? 4183);
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
-const busy = await fetch(`http://localhost:${PORT}/`).then(
-  () => true,
-  () => false,
-);
-if (busy) {
-  console.error(`E2E : le port ${PORT} est déjà utilisé, définir E2E_PORT.`);
-  process.exit(1);
-}
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-const base = `http://localhost:${PORT}/`;
+const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4183));
 const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
 const t0 = Date.now();
 const progress = (s) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] usages ${s}`);
 const PAGES = ['usages', 'usages-journee', 'usages-veille', 'usages-autres', 'usages-heures-creuses'];
 
-async function waitForServer() {
-  for (let i = 0; i < 50; i++) {
-    try {
-      if ((await fetch(base)).ok) return;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error('preview server did not start');
-}
 const ready = (page) => page.waitForSelector('#view[data-ready]', { state: 'attached', timeout: 30000 });
 async function go(page, key) {
   const tab = page.locator(`.tabs [data-view="${key}"]`);
@@ -63,7 +44,6 @@ async function audit(page, where, enhanced = false) {
 }
 
 try {
-  await waitForServer();
   const browser = await (BROWSER === 'webkit' ? webkit : chromium).launch();
 
   // the period, what each card counts, the filter that does not apply
@@ -331,7 +311,7 @@ try {
 } catch (err) {
   errors.push(`usages: ${err}`);
 } finally {
-  server.kill();
+  stop();
 }
 if (errors.length) {
   console.error(`${errors.length} problème(s) :\n- ${errors.join('\n- ')}`);

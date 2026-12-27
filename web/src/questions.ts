@@ -2,9 +2,11 @@
 // comes from the records, the verdict (analysis.verdict), the room waterfall
 // (analysis.roomDeltas) and the degree days (analysis.djuBetween).
 import { type DayRecord, MONTHS_LONG, minusYears, onWeather, pctChange, perDjuChange } from './aggregate';
-import { type Weather, djuBetween, roomDeltas, verdict } from './analysis';
+import { type LostDays, type Weather, djuBetween, roomDeltas, verdict } from './analysis';
+import { andList } from './glossary';
 import { type Drops, type RoomState, coldReasons, coverage } from './windows';
-import { referenceUnmeasured, unmeasuredPhrase, unmeasuredReasons } from './room-offline';
+import { type PriceChange, priceSentence } from './price-change';
+import { MIN_COMPARED_DAYS, longLosses, lostDaysIn, lostText, pairedRecords, readOnBoth, referenceUnmeasured, unmeasuredPhrase, unmeasuredReasons, withoutRooms } from './room-offline';
 
 
 /** #638, D102: at this many degree days or fewer, a month is too mild to compare its heating « à climat
@@ -26,6 +28,8 @@ export interface QuestionInput {
   lastDay: string; // last day with data
   cost: ((from: string, to: string) => number | null) | null; // energy cost in €, null without prices
   roomName: (id: string) => string;
+  /** #999: what the price of the kWh alone did to a period against a year earlier (priceChange). */
+  price?: ((from: string, to: string) => PriceChange | null) | null;
   // S-13.3, question « cold »: radiator probe temperatures, room states (undefined: not loaded yet,
   // null: no hourly snapshot) and the grouping of the bedrooms (S-13.5)
   temps?: Map<string, Map<string, [number, number | null]>>;
@@ -34,6 +38,8 @@ export interface QuestionInput {
   drops?: Drops; // S-1.26: sharp falls of the half-hour temperature (raw rooms), when collected
   /** #570: rooms switched off on purpose: they stay in a comparison (unmeasuredRooms). */
   stopped?: Set<string>;
+  /** #998: the days without a reading of each raw room (lostRoomDays). */
+  lost?: LostDays;
 }
 
 /** ok = false: lines[0] says why the question cannot be answered. */
@@ -109,31 +115,48 @@ export function answer(q: QuestionId, month: string, input: QuestionInput): Answ
   return out;
 }
 
+/** « Hors Bureau et Salon : trop de jours sans relevé. » */
+const silentText = (rooms: Set<string>, name: (id: string) => string) => `Hors ${andList([...rooms].map(name).sort((a, b) => a.localeCompare(b, 'fr')))} : trop de jours sans relevé.`;
+
 function why(month: string, first: string, end: string, input: QuestionInput): Answer {
-  const { weather, roomName } = input;
+  const { roomName } = input;
   const prevLabel = monthLabel(shiftMonth(month, -12));
   const [pf, pe] = [minusYears(first), minusYears(end)];
   // #570: a device without any reading in one of the two months (the water heater missing all
   // year) is left out of both and named; the euros then cover what is compared only, so kWh
   const any = (f: string, t: string) => sum(input.records, f, t) > 0; // no year of history: said below
   const out = any(first, end) && any(pf, pe) ? unmeasuredReasons(input.records, first, end, pf, pe, input.stopped) : new Map<string, string | null>();
-  const records = out.size ? input.records.filter((r) => !out.has(r.room)) : input.records;
-  const cost = out.size ? null : input.cost;
+  const lost: LostDays = input.lost ?? new Map();
+  const measured = out.size ? input.records.filter((r) => !out.has(r.room)) : input.records;
+  // a room silent for long is left out and named; the few days the others lost leave both months
+  // #998: a day without a reading, this year or a year earlier, leaves both months, its cold too: a
+  // February of 11 days read against 28 said « +92 %, l’écart vient surtout des usages »
+  const twoYears = any(first, end) && any(pf, pe);
+  const { records, silent, cut, days: compared } = readOnBoth(measured, twoYears ? lost : new Map(), first, end);
+  const weather = cut.size && input.weather ? new Map([...input.weather].filter(([d]) => !cut.has(d))) : input.weather;
+  const cost = out.size || silent.size || cut.size ? null : input.cost;
+  if (cut.size && compared < MIN_COMPARED_DAYS)
+    return cannot(`${compared ? `seulement ${compared} jour${compared > 1 ? 's' : ''} relevé${compared > 1 ? 's' : ''}` : 'aucun jour relevé'} à la fois en ${monthLabel(month)} et en ${prevLabel}`);
   const now = sum(records, first, end);
   const before = sum(records, pf, pe);
   if (now <= 0) return cannot(`aucune consommation relevée en ${monthLabel(month)}`);
   if (before <= 0) return cannot(`pas de données pour ${prevLabel}, il faut un an d’historique pour comparer`);
   const lines: string[] = [];
   if (out.size) lines.push(`${capital(unmeasuredPhrase(out, roomName))}.`);
+  if (silent.size) lines.push(silentText(silent, roomName));
   const c = cost?.(first, end) ?? null;
   const cb = cost?.(pf, pe) ?? null;
   const p = pctChange(now, before)!;
   if (c !== null && cb) {
     lines.push(`${capital(monthLabel(month))} a coûté environ ${eur(c)}, contre ${eur(cb)} en ${prevLabel} (${pct(pctChange(c, cb)!)}), pour ${kwh(now)} contre ${kwh(before)}.`);
   } else {
-    lines.push(`${capital(monthLabel(month))} : ${kwh(now)}, contre ${kwh(before)} en ${prevLabel} (${pct(p)}). Sans prix renseigné, je compare en kWh.`);
+    lines.push(`${capital(monthLabel(month))} : ${kwh(now)}, contre ${kwh(before)} en ${prevLabel} (${pct(p)}). ${cut.size ? `Comparaison sur les ${compared} jours relevés les deux années.` : (out.size || silent.size) && input.cost ? 'Comparaison en kWh.' : 'Sans prix renseigné, je compare en kWh.'}`);
   }
-  const days = Math.round((Date.parse(end) - Date.parse(first)) / 86400000) + 1;
+  if (c !== null && cb) {
+    const said = priceSentence(input.price?.(first, end) ?? null);
+    if (said) lines.push(said);
+  }
+  const days = compared;
   const dNow = weather ? djuBetween(weather, first, end) : null;
   const dPrev = weather ? djuBetween(weather, pf, pe) : null;
   if (dNow && dPrev && dNow.days >= days * 0.8 && dPrev.days >= days * 0.8 && dPrev.dju > 0) {
@@ -166,12 +189,17 @@ function normal(month: string, first: string, end: string, input: QuestionInput)
   // #570: a room not measured on both sides of a reference year (the water heater missing all
   // year, a radiator added since) is left out of both sides and named, as on the Accueil
   const out = referenceUnmeasured(input.records, first, end, input.stopped);
-  const records = out.size ? input.records.filter((r) => !out.has(r.room)) : input.records;
-  const v = verdict(records, first, end, input.weather);
+  const lost: LostDays = input.lost ?? new Map();
+  const measured = out.size ? input.records.filter((r) => !out.has(r.room)) : input.records;
+  const silent = longLosses(measured, lost, first, end); // as on the Accueil (#1000)
+  const records = withoutRooms(measured, silent).records;
+  const v = verdict(records, first, end, input.weather, undefined, lost);
   if (!v) return cannot(`il n’y a ni consommation en ${monthLabel(month)}, ni le même mois une année précédente pour comparer`);
   const lines = [
     ...(out.size ? [`${capital(unmeasuredPhrase(out, input.roomName))}.`] : []),
+    ...(silent.size ? [silentText(silent, input.roomName)] : []),
     `${capital(monthLabel(month))} : ${kwh(v.actual)}, pour ${kwh(v.expected)} attendus ${v.climate ? 'à climat égal (degrés-jours des années précédentes)' : 'd’après les années précédentes (sans correction météo)'}, soit ${pct(v.pct)}.`,
+    ...(lostText(lostDaysIn(records, lost, first, end).size) ? [`${lostText(lostDaysIn(records, lost, first, end).size)}.`] : []),
     v.level === 'normal'
       ? 'C’est normal : moins de 10 % d’écart.'
       : v.level === 'high'
@@ -181,7 +209,8 @@ function normal(month: string, first: string, end: string, input: QuestionInput)
   return { ok: true, lines };
 }
 
-function room(month: string, first: string, end: string, { records, roomName }: QuestionInput): Answer {
+function room(month: string, first: string, end: string, { records: all, roomName, lost }: QuestionInput): Answer {
+  const records = lost ? pairedRecords(all, first, end, lost) : all; // #998
   const prevLabel = monthLabel(shiftMonth(month, -12));
   const list = [...roomDeltas(records, first, end)].filter(([, d]) => d.before > 0).map(([id, d]) => ({ id, ...d, diff: d.now - d.before }));
   if (!list.length) return cannot(`aucune pièce n’a de consommation en ${prevLabel} pour comparer`);
