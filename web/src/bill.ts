@@ -21,6 +21,8 @@ export interface BillPlan {
   month: number;
   /** Payments a year: the regularisation invoice often takes the place of the twelfth. */
   count: number;
+  /** What was already paid on the period on a given day, when the payment changed since: said, never guessed. */
+  paid?: { eur: number; on: string };
 }
 export const PLAN_COUNTS = [10, 11, 12] as const;
 export const DEFAULT_COUNT = 11;
@@ -36,7 +38,9 @@ export function validPlan(v: unknown): BillPlan | null {
   if (typeof monthly !== 'number' || !Number.isFinite(monthly) || monthly <= 0 || monthly >= MAX_MONTHLY) return null;
   if (typeof month !== 'number' || !Number.isInteger(month) || month < 1 || month > 12) return null;
   if (!PLAN_COUNTS.some((c) => c === count)) return null;
-  return { monthly, month, count: count as number };
+  const p = (o.paid && typeof o.paid === 'object' ? o.paid : {}) as Record<string, unknown>;
+  const said = typeof p.eur === 'number' && p.eur >= 0 && p.eur < MAX_MONTHLY * 12 && typeof p.on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.on) && !Number.isNaN(Date.parse(p.on));
+  return { monthly, month, count: count as number, ...(said ? { paid: { eur: p.eur as number, on: p.on as string } } : {}) };
 }
 
 /** What the annual budget counts: the heating and the hot water without the subscription (the first budget), or the whole bill. */
@@ -58,6 +62,9 @@ export function billingPeriod(month: number, last: string): BillPeriod {
   const start = last >= `${y}-${pad(month)}-01` ? y : y - 1;
   return { from: `${start}-${pad(month)}-01`, end: addDays(`${start + 1}-${pad(month)}-01`, -1) };
 }
+
+/** The calendar month of `last`. */
+export const calendarMonth = (last: string): BillPeriod => ({ from: `${last.slice(0, 7)}-01`, end: new Date(Date.UTC(Number(last.slice(0, 4)), Number(last.slice(5, 7)), 0)).toISOString().slice(0, 10) });
 
 /** Without a plan, the year of the budget: 1 January to 31 December. */
 export const calendarYear = (last: string): BillPeriod => ({ from: `${last.slice(0, 4)}-01-01`, end: `${last.slice(0, 4)}-12-31` });
@@ -140,7 +147,11 @@ function meterSum(linky: Map<string, number>, from: string, to: string): number 
     kwh += v;
     read++;
   }
-  return read / days < REF_MIN_COVERAGE ? null : (kwh / read) * days;
+  // #1025: a single day missing never rules a year out: over the last ten days of a month it is more
+  // than one in ten, and the forecast of the month went away without a word
+  const missing = days - read;
+  if (!read || (missing > 1 && read / days < REF_MIN_COVERAGE) || read * 2 < days) return null;
+  return (kwh / read) * days;
 }
 
 /**
@@ -148,9 +159,10 @@ function meterSum(linky: Map<string, number>, from: string, to: string): number 
  * days to come as the same days of the previous years (referenceRests, the rule of « fin de
  * période » of the Accueil) at the pace of this period, priced at the prices known for those days,
  * plus their subscription. The range goes from the lowest reference year « as it was » to the
- * highest « at this year's pace »: two hypotheses named, no figure invented.
+ * highest « at this year's pace »: two hypotheses named, no figure invented. `pace`: the pace already known
+ * over a longer period, for one too short to have its own (#1019, the month).
  */
-export function projectBill(period: BillPeriod, last: string, d: InvoiceData): BillProjection | BillGap {
+export function projectBill(period: BillPeriod, last: string, d: InvoiceData, pace?: number): BillProjection | BillGap {
   const soFar = billSoFar(period.from, last < period.end ? last : period.end, d);
   if (typeof soFar === 'string') return soFar;
   if (last >= period.end) return { period, soFar, restKwh: 0, restEnergy: 0, restSubscription: 0, total: soFar.total, low: soFar.total, high: soFar.total, refs: 0, ratio: 1 };
@@ -160,7 +172,7 @@ export function projectBill(period: BillPeriod, last: string, d: InvoiceData): B
   if (!refs.length) return 'no-reference';
   // the pace: this period against the same days a year earlier, once it is long enough to say
   const before = soFar.days >= PACE_MIN_DAYS && minusYears(period.from) >= first ? meterSum(d.linky, minusYears(period.from), minusYears(last)) : null;
-  const ratio = before ? paceRatio(soFar.kwh / before) : 1;
+  const ratio = pace ?? (before ? paceRatio(soFar.kwh / before) : 1);
   // the days to come: the price announced for each (a new tariff counts for its days), and their subscription
   const s = Math.min(1, Math.max(0, d.offShare));
   let price = 0;
@@ -203,8 +215,53 @@ export interface Regularisation {
   settled: boolean;
 }
 
-export function regularisation(p: { total: number; low: number; high: number }, plan: BillPlan): Regularisation {
-  const paid = plan.monthly * plan.count;
+/** Payments still to come after the month of `day`, up to the end of the period (that month's is taken as paid). */
+export function paymentsLeft(plan: BillPlan, period: BillPeriod, day: string): number {
+  const rank = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+  return Math.min(plan.count, Math.max(0, rank(period.end) - rank(day)));
+}
+
+/** What is paid over the period: every payment of the plan, or what was said to be paid and the payments since. */
+export function paidOver(plan: BillPlan, period?: BillPeriod): number {
+  const { paid } = plan;
+  if (!paid || !period || paid.on < period.from || paid.on > period.end) return plan.monthly * plan.count;
+  return paid.eur + paymentsLeft(plan, period, paid.on) * plan.monthly;
+}
+
+/** The payment that would settle THIS period from now on, and how many are left; null when none is, or when nothing is to settle. */
+export function settleMonthly(p: { total: number; period: BillPeriod }, plan: BillPlan, last: string): { monthly: number; left: number; over: number } | null {
+  const left = paymentsLeft(plan, p.period, last);
+  const paid = paidOver(plan, p.period);
+  if (!left || Math.abs(p.total - paid) <= tolerance(p.total)) return null;
+  const monthly = (p.total - paid) / left + plan.monthly;
+  // paid more than the whole bill already: even without another payment, `over` comes back
+  return { monthly: Math.max(0, Math.ceil(monthly - 1e-9)), left, over: Math.max(0, -monthly * left) };
+}
+
+/**
+ * The payment changes on `day`: what the old plan had paid by then stays paid at the old amount (the
+ * new one never rewrites the months gone), else following the advice of settleMonthly would undo it.
+ */
+export function changedMonthly(old: BillPlan, monthly: number, day: string): BillPlan {
+  const period = billingPeriod(old.month, day);
+  const eur = Math.max(0, paidOver(old, period) - paymentsLeft(old, period, day) * old.monthly);
+  return { ...old, monthly, paid: { eur: Math.round(eur * 100) / 100, on: day } };
+}
+
+/** Why there is something to pay: the bill against the one of the twelve months before. Empty when it says nothing. */
+export function whyDue(r: Regularisation, total: number, before: number | null): string {
+  if (r.settled || r.due <= 0 || !before) return '';
+  const pct = (100 * (total - before)) / before;
+  const was = `la période précédente (${eur(before)} d’après l’appli)`;
+  if (pct >= 3) {
+    const low = before - r.paid > tolerance(before);
+    return `La facture prévue monte de ${nf0.format(pct)} % face à ${was}${low ? '. Les mensualités étaient déjà trop basses sans cette hausse' : ', et les mensualités n’ont pas suivi'}.`;
+  }
+  return `La facture prévue ${pct <= -3 ? `baisse de ${nf0.format(-pct)} %` : 'est au même niveau'} face à ${was} : ce reste à payer vient de mensualités trop basses, pas d’une hausse.`;
+}
+
+export function regularisation(p: { total: number; low: number; high: number; period?: BillPeriod }, plan: BillPlan): Regularisation {
+  const paid = paidOver(plan, p.period);
   const due = p.total - paid;
   return { paid, due, low: p.low - paid, high: p.high - paid, settled: Math.abs(due) <= tolerance(p.total) };
 }
@@ -275,19 +332,25 @@ export interface BillTile {
   label: string;
   /** « ≈ 2 510 € ». */
   value: string;
-  /** « dont novembre, au 8 : 61 € » (empty when the month cannot be told yet). */
+  /** « dont novembre, au 8 : 61 €, ≈ 240 € à la fin du mois » (empty when the month cannot be told yet). */
   month: string;
   /** The regularisation expected, or the question that leads to the detail. */
   line: string;
 }
 
+/** « dont novembre, au 8 : 61 €, ≈ 240 € à la fin du mois » (empty when the month cannot be told yet). */
+export function monthText(month: BillSoFar | null, monthEnd: BillProjection | null): string {
+  if (!month) return '';
+  const day = Number(month.to.slice(8, 10));
+  return `dont ${MONTHS_LONG[Number(month.to.slice(5, 7)) - 1]}, au ${day === 1 ? '1er' : day}\u00a0: ${eur(month.total)}${monthEnd?.refs ? `, ≈ ${eur(monthEnd.total)} à la fin du mois` : ''}`;
+}
+
 /** The words of the tile « Facture du logement » of the Accueil: the scope of each amount is in its label. */
-export function billTile(p: BillProjection, month: BillSoFar | null, plan: BillPlan | null): BillTile {
-  const day = month ? Number(month.to.slice(8, 10)) : 0;
+export function billTile(p: BillProjection, month: BillSoFar | null, plan: BillPlan | null, monthEnd: BillProjection | null = null): BillTile {
   return {
     label: `Facture du logement, ${periodLabel(p.period)}, abonnement compris`,
     value: `${p.refs ? '≈ ' : ''}${eur(p.total)}`,
-    month: month ? `dont ${MONTHS_LONG[Number(month.to.slice(5, 7)) - 1]}, au ${day === 1 ? '1er' : day}\u00a0: ${eur(month.total)}` : '',
+    month: monthText(month, monthEnd),
     line: plan ? `Régularisation\u00a0: ${regularisationText(regularisation(p, plan), plan.month)}` : 'Ma mensualité est-elle la bonne ?',
   };
 }

@@ -1,8 +1,8 @@
 // #802, #801: the whole bill of the home, as the screens read it (the tile of the Accueil, the
-// page « Facture du logement et mensualités », ⚙ Objectifs et alertes, the budget): the meter,
+// page « Ma facture », ⚙ Objectifs et alertes, the budget): the meter,
 // the prices of the contract and the preferences of this device given to the pure rules of
 // bill.ts. One place, so that two screens never give two bills.
-import { offPeakShares } from '../analysis';
+import { addDays, minusYears } from '../aggregate';
 import { ds } from '../app';
 import {
   type BillGap,
@@ -13,17 +13,19 @@ import {
   type BudgetScope,
   billSoFar,
   billingPeriod,
+  calendarMonth,
   calendarYear,
   projectBill,
 } from '../bill';
 import type { InvoiceData } from '../invoice';
+import { homeSplits } from './day-splits';
 import { LS_BUDGET, budgetPref, budgetScopePref, planPref, readPref } from '../money';
 import { LS_PLAN } from '../money';
 import { tenant } from '../tenant';
-import { costAvailable, dayPrices, lastDay, offCol } from '../ui';
+import { costAvailable, dayPrices, lastDay } from '../ui';
 
 /** The page that shows the bill whole (Outils → Vérifier). */
-export const BILL_HREF = '#outils-mensualites';
+export const BILL_HREF = '#outils-facture';
 
 /**
  * The demo (made-up home): a plan and a budget, so that its screens show a regularisation and a
@@ -45,10 +47,38 @@ export function billBudget(): { budget: number; scope: BudgetScope } | null {
 
 /**
  * How a kWh of the meter is priced, for the invoice check (views/invoice.ts) and for the bill: the
- * price of each day (#252: the shared contract, the manual prices) and the off-peak share of the
- * radiators and the water heater, the only one known (irrelevant for a single-price offer).
+ * price of each day (#252: the shared contract, the manual prices) and the off-peak share of the day,
+ * the one the offers are compared with (#1020; irrelevant for a single-price offer).
  */
-export const meterPricing = (): Pick<InvoiceData, 'priceAt' | 'offShare'> => ({ priceAt: dayPrices(), offShare: offPeakShares(ds!.tariffs, offCol()).overall });
+export function meterPricing(): Pick<InvoiceData, 'priceAt' | 'offShare' | 'offAt'> {
+  const off = new Map<string, number>();
+  let hc = 0;
+  let all = 0;
+  for (const s of homeSplits()) {
+    const kwh = s.hc + s.hp;
+    if (kwh > 0) off.set(s.day, s.hc / kwh), (hc += s.hc), (all += kwh);
+  }
+  return { priceAt: dayPrices(), offShare: all > 0 ? hc / all : 0.3, offAt: (day) => off.get(day) };
+}
+
+/**
+ * The energy of the meter over [from, to] (the days of `skip` left out), in euros, at the prices of
+ * those days, or with `yearBefore` at the prices of the same days a year earlier: the difference is
+ * what the price alone changed. Null when a day has no reading or no price.
+ */
+export function meterEnergy(from: string, to: string, skip: Set<string>, yearBefore = false): number | null {
+  const { linky, priceAt, offAt, offShare } = billInputs();
+  let sum = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    if (skip.has(d)) continue;
+    const kwh = linky.get(d);
+    const p = priceAt(yearBefore ? minusYears(d) : d);
+    if (kwh === undefined || !p) return null;
+    const off = offAt?.(d) ?? offShare;
+    sum += kwh * (off * p.hc + (1 - off) * p.hp);
+  }
+  return sum;
+}
 
 /**
  * What the bill of a period is computed from. A tenant has neither the meter nor the contract of
@@ -77,6 +107,10 @@ export interface BillNow {
   soFar: BillSoFar | BillGap;
   /** The current month so far (null: too few days to tell). */
   month: BillSoFar | null;
+  /** #1019: that month at its end, at the pace of the period when known (null: not told). */
+  monthEnd: BillProjection | null;
+  /** The bill of the twelve months before, whole (null: not read, or not priced). */
+  before: number | null;
 }
 
 /** The bill of the home on the last day of the data. */
@@ -88,7 +122,10 @@ export function billNow(): BillNow {
   const projection = projectBill(period, last, d);
   const soFar = typeof projection === 'string' ? billSoFar(period.from, last, d) : projection.soFar;
   const month = billSoFar(`${last.slice(0, 8)}01`, last, d);
-  return { plan, period, projection, soFar, month: typeof month === 'string' ? null : month };
+  // #1025: the month follows its own readings: the year not told (a hole in January) does not hide it
+  const monthEnd = projectBill(calendarMonth(last), last, d, typeof projection === 'string' ? undefined : projection.ratio);
+  const past = plan ? billSoFar(minusYears(period.from), minusYears(period.end), d) : null;
+  return { plan, period, before: past && typeof past !== 'string' && past.missingDays <= past.days / 10 ? past.total : null, projection, soFar, month: typeof month === 'string' ? null : month, monthEnd: typeof monthEnd === 'string' ? null : monthEnd };
 }
 
 /** The bill of the calendar year, the one a budget on the whole bill is set against. */

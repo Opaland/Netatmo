@@ -10,7 +10,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
-import { startPreview } from './lib.mjs';
+import { goto, openDemo, startPreview } from './lib.mjs';
 import { relay, unservedRequests } from './relais.mjs';
 
 const OUT = capturesOut(); // #583: e2e/screenshots/ only in the CI's font
@@ -151,6 +151,12 @@ try {
       await p.click('[data-onb-finish]');
       await page(p, 'accueil');
       check((await p.locator('.tabs a').count()) === 3, 'un proche : la vue simple n’a pas 3 onglets');
+      // the demo files, read as real ones, stopped weeks ago: nothing says that all is well today
+      const home = await p.locator('#view').innerText();
+      check(/L'appli ne reçoit plus rien/.test(home) && /Appelez la personne/.test(home), `données arrêtées : rien ne le dit (« ${home.slice(0, 200)} »)`);
+      check(!/comme d'habitude|Il fait bon/.test(home), `données arrêtées : l’Accueil rassure quand même (« ${home.slice(0, 300)} »)`);
+      check((await p.locator('.alert a').getAttribute('href')) === '#aide', 'données arrêtées : le bandeau ne mène pas à « Qui appeler ? »');
+      await screens(p, 'arretee');
       const ls = await p.evaluate(() => ({ ...localStorage }));
       check(JSON.parse(ls['intuis-history:onboarding'] ?? '{}').done === true, 'premier lancement : non retenu');
       check(!Object.values(ls).some((v) => v.includes('"demo"') && v.includes('pass')), 'stockage : phrase de passe écrite');
@@ -216,6 +222,42 @@ try {
     await ctx.close();
   }
 
+  // ---------------------------------------------------------------- a room that stopped answering
+  // Chromium only: the job e2e-webkit-parcours does not make the demo fixtures (ci.yml), the job e2e does
+  if (BROWSER !== 'webkit') {
+    progress('vue Proche, pièce muette');
+    const ctx = await browser.newContext(phone);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`pièce muette : ${e.message}`));
+    try {
+      await openDemo(p, base, 'piece-hors-ligne');
+      // the table and the list of Pièces read the same probe: one temperature a room
+      await goto(p, 'pieces');
+      const temps = await p.evaluate(() => {
+        const read = (t) => /(\d+,\d)\s°C/.exec(t)?.[1] ?? null;
+        const list = new Map([...document.querySelectorAll('#view .list a.row[data-room-link]')].map((a) => [a.dataset.roomLink, read(a.textContent)]));
+        const table = [...document.querySelectorAll('#pieces-compare tbody tr')].map((tr) => [tr.querySelector('[data-room-link]')?.dataset.roomLink, read(tr.textContent)]);
+        return table.filter(([id]) => list.get(id)).map(([id, t]) => [id, list.get(id), t]);
+      });
+      check(temps.length >= 3 && temps.every(([, a, b]) => a === b), `Pièces : deux températures pour une pièce (${JSON.stringify(temps)})`);
+      await goto(p, 'parametres-affichage');
+      await p.check('[data-toggle=simple]');
+      await goto(p, 'pieces');
+      await p.locator('[data-pin-room]', { hasText: 'Chambre enfant' }).click();
+      await p.waitForFunction(() => /ne répond plus/.test(document.getElementById('view')?.innerText ?? ''), null, { timeout: 10000 });
+      const mine = await p.locator('#view').innerText();
+      check(/dernière mesure reçue/.test(mine) && !/Il fait bon|atteint la température/.test(mine), `pièce muette : Ma pièce rassure (« ${mine.slice(0, 300)} »)`);
+      check(!/(^|[^\d])0\s€/.test(mine), `pièce muette : 0 € affiché (« ${mine.slice(0, 300)} »)`);
+      await layout(p, 'pièce muette');
+      await goto(p, 'accueil');
+      const home = await p.locator('#view').innerText();
+      check((home.match(/Il fait bon/g) ?? []).length === 0, `pièce muette : l’Accueil dit « Il fait bon » (« ${home.slice(0, 400)} »)`);
+    } catch (err) {
+      errors.push(`pièce muette : ${err}`);
+    }
+    await ctx.close();
+  }
+
   // ---------------------------------------------------------------- demo: vue Proche, revoir la présentation
   {
     progress('vue Proche (démo)');
@@ -257,7 +299,7 @@ try {
         // #488: the month counts the hot water as the Accueil does, and says so with its words (countedWhat)
         const monthHead = (await p.locator('#view .proche-month h2').first().innerText()).trim();
         check(/, chauffage et eau chaude$/.test(monthHead), `vue Proche : le mois ne dit pas ce qu'il compte (« ${monthHead} », #488)`);
-        check(/Chambre enfant ne répond plus depuis le 5 novembre : cette pièce n'est pas comptée\./.test(said), 'vue Proche : la pièce hors ligne n’est pas nommée (#400)');
+        check(/Chambre enfant ne répond plus depuis le 5 novembre\s: cette pièce n'est pas comptée\./.test(said), 'vue Proche : la pièce hors ligne n’est pas nommée (#400)');
       }
       check((await p.locator('#view [data-term=kwh]').count()) >= 1, 'vue Proche : glossaire absent');
       check(await p.locator('[data-simple-exit=ask]').isVisible(), 'vue Proche : sortie non visible');

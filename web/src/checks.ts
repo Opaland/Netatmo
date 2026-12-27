@@ -1,7 +1,7 @@
 // Pure helpers for three checks: water heater in off-peak hours (S-2.10), lower setpoint
 // simulation (S-4.11) and data quality per month (S-1.10). No DOM here.
 import { type DayRecord, addDays, rawRecords } from './aggregate';
-import { type Fit, type Hourly, type TariffMap, type Weather, fitSeason } from './analysis';
+import { type Fit, type Hourly, type TariffMap, type Weather, fitSeason, MIN_SEASON_DAYS } from './analysis';
 
 // ------------------------------------------------------------------ S-2.10 water heater HC share
 export interface HcMonth {
@@ -81,6 +81,9 @@ export function hourByMonth(hourly: Hourly, rooms: Set<string>, from: string, to
 // ------------------------------------------------------------------ S-4.11 setpoint simulation
 export const ADEME_PER_DEGREE = 0.07; // rule of thumb: about 7 % of heating per °C
 
+/** Points between the simulation and the rule of thumb still called close: 4 a degree, so wider with the degrees asked. */
+export const closeToAdeme = (gap: number, dT: number): boolean => Math.abs(gap) <= 4 * Math.max(1, Math.abs(dT));
+
 export interface SetpointSim {
   season: string;
   slope: number; // kWh per °C of difference (positive)
@@ -134,7 +137,7 @@ export function referenceSeason(
   let fallback: { season: string; fit: Fit; from: string; to: string; complete: boolean } | null = null;
   for (const s of seasons) {
     const fit = fitSeason(sig.get(s)!);
-    if (!fit || fit.balance === null || fit.slope >= 0) continue;
+    if (!fit || fit.n < MIN_SEASON_DAYS || fit.balance === null || fit.slope >= 0) continue;
     const from = `${s.slice(0, 4)}-09-01`;
     const end = `${s.slice(5, 9)}-08-31`;
     const complete = end <= lastDay;

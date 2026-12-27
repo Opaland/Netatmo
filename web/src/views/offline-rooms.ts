@@ -16,7 +16,7 @@ import {
   estimateOffline,
   estimatedIn,
   lostRoomDays,
-  notComparable,
+  longLosses,
   offlineRuns,
   offlineText,
   parseStopped,
@@ -27,6 +27,7 @@ import {
   withoutRooms,
   MIN_COMPARED_DAYS,
   readOnBoth,
+  withoutIdleStops,
 } from '../room-offline';
 import { lsKey } from '../scope';
 import { fmtKwh } from '../ui';
@@ -78,7 +79,7 @@ export function offlineInfo(): OfflineInfo {
   const hit = memo.get(d);
   if (hit?.key === key) return hit.info;
   const r = rawDataset() ?? d;
-  const runs = applyStopped(offlineRuns(r.records, r.meta.rooms, r.meta.last_day ?? ''), stopped);
+  const runs = applyStopped(offlineRuns(withoutIdleStops(r.records, stopped), r.meta.rooms, r.meta.last_day ?? ''), stopped);
   const estimate = estimateOffline(r.records, runs, r.linky, r.weather);
   const info = { runs: displayRuns(runs, d.roomMap), estimate: displayEstimate(estimate, d.roomMap), lost: lostRoomDays(r.records, r.meta.last_day ?? '', stopped), raw: { runs, estimate } };
   memo.set(d, { key, info });
@@ -106,12 +107,11 @@ export const PARTLY = ' (en partie)';
 export const leftName = (name: string) => (name.endsWith(PARTLY) ? name.slice(0, -PARTLY.length) : name);
 
 /** The records of [from, to] and its year-ago window without the rooms offline in either (#346). */
-export function comparableRecords(records: DayRecord[], from: string, to: string, years = 1): { records: DayRecord[]; left: string[] } {
-  const out = new Set<string>();
-  // #892: the raw runs, so that a bedroom offline leaves the group « Chambres » of the household
-  // view its other bedrooms (the group was dropped whole: 22 € for 26 € on the demo)
-  const runs = offlineInfo().raw.runs;
-  for (let k = 1; k <= years; k++) for (const r of notComparable(runs, minusYears(from, k - 1), minusYears(to, k - 1))) out.add(r);
+export function comparableRecords(records: DayRecord[], from: string, to: string): { records: DayRecord[]; left: string[] } {
+  // #892: raw rooms, so that a bedroom offline leaves the group « Chambres » of the household view its
+  // other bedrooms (the group was dropped whole: 22 € for 26 € on the demo). The rule of the questions and
+  // of the report (longLosses), judged on the whole home: a room shown alone is never « everybody silent ».
+  const out = longLosses(ds!.records, offlineInfo().lost, from, to);
   if (!out.size) return { records, left: [] };
   const names = new Map(activeRooms().map((r) => [r.id, r.name]));
   const w = withoutRooms(records, out, ds!.roomMap);

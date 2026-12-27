@@ -1,15 +1,15 @@
 // Printable annual report ("Rapport annuel").
-import { type Category, type DayRecord, MONTHS_SHORT, monthlyByYear, onWeather, pctChange, perDjuChange } from '../aggregate';
+import { type Category, type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, onWeather, pctChange, perDjuChange, rawRecords } from '../aggregate';
 import { djuBetween, fitSeason, roomDeltas, signaturePoints } from '../analysis';
 import { djuMethodText } from '../dju';
 import { ds, setState, state } from '../app';
 import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
-import { comparedYears } from './offline-rooms';
+import { comparedYears, offlineInfo } from './offline-rooms';
 import { verdictWood, woodOver } from './wood-state';
 import { withWood as addWood } from '../isolation';
-import { unmeasuredIn } from '../room-offline';
+import { offlineText, runStart, unmeasuredIn } from '../room-offline';
 import { WITH_SUBSCRIPTION } from '../synthese';
 import { bucketMarks, monthKeys, monthsCovered, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
 import { CO2_DEFAULT, CO2_SOURCE, co2Factor, fmtCo2, fmtFactor } from '../money';
@@ -35,6 +35,28 @@ import {
 import { localDay } from '../glossary';
 import { html } from '../trusted';
 import { lazyAction, lazyCard } from '../lazy';
+
+/**
+ * #1006: radiators switched off on purpose on either side of the comparison (a stove…): their part
+ * of the fall is that, not the household's effort. Nothing to say of a rise: a radiator switched off
+ * makes none.
+ */
+function stoppedNote(from: string, to: string, change: number, records: DayRecord[]): string {
+  if (change >= 0) return '';
+  // each raw room, a bedroom of a group on its own: one heated again since is no part of a fall
+  const deltas = roomDeltas(rawRecords(records), from, to);
+  const names = new Map(activeRooms().map((r) => [r.id, r.name]));
+  const shown = (room: string) => names.get(ds!.roomMap?.get(room) ?? room);
+  const touches = (x: { from: string; to: string }, f: string, t: string) => x.to >= f && x.from <= t;
+  const runs = offlineInfo().raw.runs.filter((x) => {
+    const d = deltas.get(x.room);
+    // off all along: no change
+    return x.stopped && shown(x.room) && d && d.now < d.before && runStart(x) > minusYears(from) && (touches(x, from, to) || touches(x, minusYears(from), minusYears(to)));
+  });
+  const off = [...new Map(runs.map((run) => [run.room, { name: shown(run.room)!, run }])).values()];
+  const why = off.every((s) => s.run.stopped?.reason === 'poele') ? 'd’un autre mode de chauffage' : 'de radiateurs arrêtés volontairement';
+  return off.length ? ` Une partie vient ${why}, pas des réglages : ${esc([...new Set(off.map((s) => `${s.name}, radiateur ${offlineText(s.run)}`))].join(' ; '))}.` : '';
+}
 
 export function renderReport(view: HTMLElement) {
   const years = ds!.meta.years;
@@ -127,23 +149,23 @@ export function renderReport(view: HTMLElement) {
     </div>
     <h2 class="report-title">${esc(ds!.meta.home.name)} — bilan énergie ${year}${end < `${year}-12-31` ? ` <small>(au ${longDate(end)})</small>` : ''}</h2>
     <div class="kpis">
-      <article class="kpi"><p class="t-tile">Consommation</p><p class="kpi-value">${fmtKwh(tot)}</p><p class="kpi-sub">${win ? delta(sum(cmp), sum(prev), `vs ${year - 1}${fullYear ? '' : ' à date'}`) : delta(tot, 0)}${unmeasuredHtml}${caveatHtml}</p></article>
+      <article class="kpi"><p class="t-tile">Consommation, chauffage et eau chaude</p><p class="kpi-value">${fmtKwh(tot)}</p><p class="kpi-sub">${win ? delta(sum(cmp), sum(prev), `vs ${year - 1}${fullYear ? '' : ' à date'}`) : delta(tot, 0)}${unmeasuredHtml}${caveatHtml}</p></article>
       ${
         cost !== null && months > 0
-          ? `<article class="kpi"><p class="t-tile">Coût estimé (${WITH_SUBSCRIPTION})</p><p class="kpi-value">${fmtEur(cost)}</p><p class="kpi-sub">${fmtEur(cost / months)} par mois en moyenne${
-              fullYear ? '' : ` <small class="muted">sur ${nf1(months)} mois (du ${shortDate(covFrom)} au ${shortDate(end)})</small>`
+          ? `<article class="kpi"><p class="t-tile">Coût estimé, chauffage et eau chaude (${WITH_SUBSCRIPTION})</p><p class="kpi-value">${fmtEur(cost)}</p><p class="kpi-sub">${months < 1 ? `du ${shortDate(covFrom)} au ${shortDate(end)}` : `${fmtEur(cost / months)} par mois en moyenne`}${
+              fullYear || months < 1 ? '' : ` <small class="muted">sur ${nf1(months)} mois (du ${shortDate(covFrom)} au ${shortDate(end)})</small>`
             }</p></article>`
           : ''
       }
       ${waterNone ? `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${fmtKwh(sum(yr, 'heating'))}</p><p class="kpi-sub">chauffage seul : chauffe-eau non mesuré en ${year}</p></article>` : `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${nf0.format((sum(yr, 'heating') / Math.max(tot, 1)) * 100)} % / ${nf0.format((sum(yr, 'water_heater') / Math.max(tot, 1)) * 100)} %</p><p class="kpi-sub">${fmtKwh(sum(yr, 'heating'))} · ${fmtKwh(sum(yr, 'water_heater'))}</p></article>`}
-      ${cold ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (degrés-jours)</p><p class="kpi-value">${nf0.format(cold.now)}</p><p class="kpi-sub">${delta(cold.now, cold.before, "de froid vs l'hiver précédent")}</p></article>` : ''}
+      ${cold ? `<article class="kpi"><p class="t-tile">Froid de l'année (degrés-jours)</p><p class="kpi-value">${nf0.format(cold.now)}</p><p class="kpi-sub">${delta(cold.now, cold.before, `de froid vs ${year - 1}`)}</p></article>` : ''}
     </div>
     <h3>Faits marquants</h3>
     <ul class="facts">
       <li>Empreinte carbone : <strong>≈ ${fmtCo2(tot * co2Factor())}</strong> (${fmtKwh(tot)} × ${fmtFactor(co2Factor())}, ${co2Factor() === CO2_DEFAULT ? esc(CO2_SOURCE) : 'facteur choisi par le foyer'}).</li>
       ${peak.d ? `<li>Jour le plus consommateur : <strong>${longDate(peak.d)}</strong> (${fmtKwh(peak.v)}).</li>` : ''}
       ${roomsSorted[0] ? `<li>Pièce la plus consommatrice : <strong>${esc(roomsSorted[0].name)}</strong> (${fmtKwh(ranked.get(roomsSorted[0].id)?.now ?? 0)}).</li>` : ''}
-      ${climate !== null ? `<li>À climat égal, le chauffage${withWood !== null ? ' électrique' : ''} a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${withWood !== null ? `, et de <strong>${pct(withWood)}</strong> avec le bois du poêle (${fmtKwh(burnt[0])}, contre ${fmtKwh(burnt[1])}), qui l’a en partie remplacé` : ''}${caveat ? ` (${esc(caveat)})` : ''}.</li>` : ''}
+      ${climate !== null ? `<li>À climat égal, le chauffage${withWood !== null ? ' électrique' : ''} a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${withWood !== null ? `, et de <strong>${pct(withWood)}</strong> avec le bois du poêle (${fmtKwh(burnt[0])}, contre ${fmtKwh(burnt[1])}), qui l’a en partie remplacé` : ''}${caveat ? ` (${esc(caveat)})` : ''}.${withWood === null ? stoppedNote(cmpFrom, cmpTo, climate, comparable) : ''}</li>` : ''}
       ${slope !== null ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${slope} kWh</strong>${slopeAlone ? ' d’électricité' : ''} de plus par jour pour chaque degré en moins dehors${slopeAlone ? `, ${slopeWood} kWh avec le bois du poêle` : ''}.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
@@ -153,7 +175,7 @@ export function renderReport(view: HTMLElement) {
     <h3>Par pièce</h3>
     ${win ? '<div class="chart" id="report-waterfall" role="img" aria-label="Évolution par pièce"></div>' : ''}
     ${win?.label ? `<p class="hint muted">Comparaison sur la même période des deux années : ${esc(win.label)}.${doubts.includes('jour') ? ` ${esc(doubts)}.` : ''}</p>` : doubts ? `<p class="hint muted">${esc(doubts)} : l'évolution en est faussée.</p>` : ''}
-    ${both?.days ? `<p class="hint muted" id="report-days-read">Évolution : ${esc(both.days)}. Les kWh du tableau sont tous ceux mesurés.</p>` : ''}
+    ${both?.days ? `<p class="hint muted" id="report-days-read">${both.records.length ? `Tableau et évolution : ${esc(both.days)}. Le total de l’année, en tête, compte tous les jours${both.ids.size ? ', comme les lignes sans évolution' : ''}.` : `Évolution : ${esc(both.days)}. Les kWh du tableau sont tous ceux mesurés.`}</p>` : ''}
     ${unmeasured ? `<p class="hint muted">Évolution ${esc(unmeasured)} : « non mesuré » n’est pas 0.</p>` : ''}
     ${table(
       ['Pièce', `${year} kWh`, `${year - 1} kWh`, 'Évolution'],
@@ -162,9 +184,11 @@ export function renderReport(view: HTMLElement) {
         const off = both?.ids.has(r.id) ?? false;
         const c = changes.get(r.id);
         const pc = off || !c ? null : pctChange(c.now, c.before);
+        // the columns are the days compared, or « 2 080 contre 1 777, −5 % »
+        const kwh = both?.days && !off && c ? c : d;
         const mine = all.filter((x) => x.room === r.id);
         const cell = (f: string, t: string, v: number) => (off && unmeasuredIn(mine, f, t) ? UNMEASURED_CELL : v);
-        return [esc(r.name), cell(cmpFrom, cmpTo, d.now), win ? cell(win.prevFrom, win.prevTo, d.before) : '—', pc === null ? '—' : pct(pc)];
+        return [esc(r.name), cell(cmpFrom, cmpTo, kwh.now), win ? cell(win.prevFrom, win.prevTo, kwh.before) : '—', pc === null ? '—' : pct(pc)];
       }),
     )}
     <div id="report-extras"></div>

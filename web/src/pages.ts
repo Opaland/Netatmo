@@ -163,7 +163,7 @@ function renderHistorique(view: HTMLElement) {
   const records = filtered();
   stack(view, `<h1 class="page-title" id="page-title" tabindex="-1">Historique</h1>${filterChip()}`, [
     (el) => compareView.draw(el, (m) => m.renderCompare(el, records, 'history'), 'Historique'),
-    (el) => overview.renderOverview(el, records, 'explore'),
+    (el) => overview.renderOverview(el, records),
     (el) => (el.innerHTML = html(historyLinks())),
   ]);
 }
@@ -251,7 +251,7 @@ function renderExports(view: HTMLElement) {
     <p class="hint muted">Préparés sur cet appareil, à partir des données déchiffrées ; rien n'est envoyé.</p>
     ${what ? `${filterChip()}<p class="hint" id="export-scope">« Exporter en CSV (sélection) » ne contient que cela ; les autres fichiers contiennent tout.</p>` : ''}
     <div class="actions">
-      <button type="button" class="btn secondary" id="export">Exporter en CSV${what ? ' (sélection)' : ''}</button>
+      <button type="button" class="btn secondary" id="export"${what ? ' aria-describedby="export-scope"' : ''}>Exporter en CSV${what ? ' (sélection)' : ''}</button>
       <button type="button" class="btn secondary" data-export-long="csv" title="Format long documenté (docs/export-long.md), tout l'historique">Export long (CSV)</button>
       <button type="button" class="btn secondary" data-export-long="json" title="Même contenu en JSON, conforme au schéma docs/export-long.schema.json">Export long (JSON)</button>
       <button type="button" class="btn secondary" data-research title="Horaire, pièces pseudonymisées, dates décalées, licence au choix (docs/export-recherche.md)">Export recherche (anonymisé)</button>
@@ -267,7 +267,7 @@ function renderExports(view: HTMLElement) {
 }
 
 /** #314: the « et si… » tools look like simulations (dashed cards, label, assumptions recalled). */
-const SIMULATORS = new Set<Tool>(['offres', 'voiture', 'consigne', 'pac', 'teletravail', 'solaire', 'thermodynamique']);
+const SIMULATORS = new Set<Tool>(['offres', 'voiture', 'consigne', 'pac', 'teletravail', 'solaire', 'thermodynamique', 'depart']);
 
 // #337: « Expliquer un mois », loaded on demand
 const explainView = lazyView(() => import('./views/explain'));
@@ -297,7 +297,6 @@ function drawTool(view: HTMLElement, t: Tool) {
   const records = filtered();
   if (t === 'offres') return compareView.draw(view, (m) => (m.renderCompare(view, records, 'offers'), simNote(view, t)), 'Quelle offre ?');
   if (t === 'voiture') return compareView.draw(view, (m) => (m.renderCompare(view, records, 'ev'), simNote(view, t)), 'Une voiture électrique');
-  if (t === 'facture') return overview.renderOverview(view, records, 'invoice');
   if (t === 'exports') return renderExports(view);
   if (t === 'solaire') {
     // #356: lazy chunk, with the Linky curve and the solar profile it loads
@@ -311,10 +310,26 @@ function drawTool(view: HTMLElement, t: Tool) {
     void lazyCard(() => import('./views/hotwater'), (m) => m.mountHotWater(document.getElementById('hw-zone')!), { zone: 'hw-zone', what: 'Chauffe-eau thermodynamique' });
     return;
   }
-  if (t === 'mensualites') {
-    // #802, #801: the whole bill of the home, the regularisation expected and the budget: lazy chunk
-    view.innerHTML = html`<div id="bill-zone" aria-busy="true">${waiting('de la facture du logement')}</div>`;
-    void lazyCard(() => import('./views/bill'), (m) => m.mountBill(document.getElementById('bill-zone')), { zone: 'bill-zone', what: 'Facture du logement' });
+  if (t === 'facture') {
+    // #802, #801: the whole bill of the home, the regularisation expected and the budget (not for a
+    // tenant: it needs the meter and the contract of the holder); then, S-2.3, the check of a real invoice
+    const whole = !tenant().on;
+    view.innerHTML = html`${whole ? `<div id="bill-zone" aria-busy="true">${waiting('de la facture du logement')}</div>` : ''}<div id="invoice-zone"></div>`;
+    const check = () => import('./views/invoice');
+    if (!whole) void lazyCard(check, (m) => m.fillInvoice(), { zone: 'invoice-zone', what: 'Facture' });
+    else
+      // both at once: the form drawn first jumped by a screen and a half under the finger when the bill came
+      void lazyCard(
+        () => Promise.all([import('./views/bill'), check()]),
+        ([bill, form]) => (bill.mountBill(document.getElementById('bill-zone')), form.fillInvoice()),
+        { zone: 'bill-zone', what: 'Ma facture' },
+      );
+    return;
+  }
+  if (t === 'depart') {
+    // an absence to come: what it saves, what to do before leaving (the past ones are in Historique)
+    view.innerHTML = html`<div id="depart-zone" aria-busy="true">${waiting('du simulateur')}</div>`;
+    void lazyCard(() => import('./views/depart'), (m) => m.mountDepart(document.getElementById('depart-zone')), { zone: 'depart-zone', what: 'Je pars quelques jours' });
     return;
   }
   if (t === 'plannings') {
@@ -369,7 +384,7 @@ function renderEtat(view: HTMLElement) {
   const todoText = offlineNow()
     .map(
       (o) =>
-        `<b>${esc(o.name)}</b> est hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== (last ?? '').slice(0, 4)))} : vérifier l’alimentation du radiateur, puis le redémarrer (<a class="link" href="#${routeKey({ page: 'piece', room: o.id })}">que faire ?</a>).`,
+        `<b>${esc(o.name)}</b> est hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== (last ?? '').slice(0, 4)))} : vérifier l’alimentation du radiateur, puis le redémarrer <span class="term-wrap">(<a class="link" href="#${routeKey({ page: 'piece', room: o.id })}">que faire ?</a>).</span>`,
     )
     .join(' ');
   const inHead = !!todoText && !!last && !s.stale && !s.renew.length && s.level === 'warn' && !failing;

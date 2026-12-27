@@ -106,7 +106,10 @@ describe('vue Proche (#316)', () => {
     expect(roomFeel(19.8, 19)).toBe('Il fait bon.');
     expect(roomFeel(17.5, 19)).toBe('Il fait un peu frais.');
     expect(roomFeel(15, 19)).toBe('Il fait froid.');
-    expect(heatingSentence(19.5, 20)).toBe('Le chauffage atteint la température demandée (20 °C).');
+    expect(heatingSentence(19.8, 20)).toBe('Le chauffage atteint la température demandée (20 °C).');
+    expect(heatingSentence(19.7, 20)).toBe('La température demandée (20 °C) est atteinte à 1 °C près.');
+    expect(heatingSentence(17.5, 18.5)).toBe('La température demandée (18,5 °C) est atteinte à 1 °C près.');
+    expect(heatingSentence(17.4, 18.5)).toMatch(/^La pièce reste sous/);
     expect(heatingSentence(17, 20)).toBe('La pièce reste sous la température demandée (20 °C).');
     expect(heatingSentence(17, null)).toBe('');
     for (const s of [roomFeel(15, 19), heatingSentence(17, 20.5)]) {
@@ -126,8 +129,9 @@ describe('figures shared with the Accueil (#400)', () => {
     expect(comparedToLastYear(86, 100)).toBe(comparedPct(-14));
   });
   it('a room left out, in short plain sentences', () => {
-    const s = leftSentence('Chambre enfant', '2026-11-05');
-    expect(s).toBe("Chambre enfant ne répond plus depuis le 5 novembre : cette pièce n'est pas comptée.");
+    const s = leftSentence('Chambre enfant', '2026-11-05', true);
+    expect(leftSentence('Chambre enfant', '2026-11-05')).not.toMatch(/Prévenez/);
+    expect(s).toBe("Chambre enfant ne répond plus depuis le 5 novembre : cette pièce n'est pas comptée. Prévenez la personne qui a installé l'appli.");
     expect(leftSentence('Bureau', null)).toBe("Bureau n'est pas comptée : cette pièce ne répondait pas l'an dernier.");
     for (const n of sentenceLengths(s)) expect(n).toBeLessThanOrEqual(15);
   });

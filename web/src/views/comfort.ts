@@ -210,8 +210,8 @@ function findings(st: Station | null, map: Map<string, string>): Finding[] {
       level: worst ? 'mid' : 'low', // to look at, never an alarm: a cool bedroom may be wanted
       title: `Froid · hiver ${s}–${s + 1}`,
       text: worst
-        ? `${cold.length} pièce${cold.length > 1 ? 's' : ''} sur ${rooms.length} ${cold.length > 1 ? 'ont' : 'a'} eu des jours à moyenne sous ${t} ; la plus touchée, ${worst[0]} : ${worst[1]} j sur ${worst[2]}.`
-        : `Aucune pièce chauffée n’a eu de jour à moyenne sous ${t}.`,
+        ? `${cold.length} pièce${cold.length > 1 ? 's' : ''} sur ${rooms.length} ${cold.length > 1 ? 'ont' : 'a'} eu des jours à moyenne sous ${t} de novembre à mars ; la plus touchée, ${worst[0]} : ${worst[1]} j sur ${worst[2]}.`
+        : `Aucune pièce chauffée n’a eu de jour à moyenne sous ${t} de novembre à mars.`,
       page: 'froid',
       link: 'Voir pièce par pièce',
     });

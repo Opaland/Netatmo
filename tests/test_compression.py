@@ -99,6 +99,14 @@ def test_a_new_passphrase_keeps_the_version_of_each_file(tmp_path):
     assert versions["linky"] == 2 and versions["shelly"] == 1
 
 
-def test_the_real_data_is_not_compressed_yet():
-    """Step 1 of D170: an app kept open from before could not read it. Step 2 turns this over."""
-    assert storage.COMPRESS is False
+def test_the_real_data_is_compressed(tmp_path):
+    """Step 2 of D170: a collection writes version 2 without being asked, about five times smaller."""
+    assert storage.COMPRESS is True
+    for name, compress in (("defaut", None), ("clair", False)):
+        store = Store(tmp_path / name, "pw") if compress is None else Store(tmp_path / name, "pw", compress=compress)
+        for i in range(3000):
+            store.put("hourly", "watts", f"p{i // 1000}", f"2026-{i % 1000:04d}", 1000.5 + i)
+        store.save({"name": "x"}, [])
+    v2, v1 = (tmp_path / n / "hourly.enc.json" for n in ("defaut", "clair"))
+    assert (json.loads(v2.read_text())["v"], json.loads(v1.read_text())["v"]) == (2, 1)
+    assert v2.stat().st_size < v1.stat().st_size / 2

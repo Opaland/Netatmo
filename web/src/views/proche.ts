@@ -8,6 +8,7 @@ import { type Category, type DayRecord, MONTHS_LONG, applyFilter, minusYears, to
 import { writtenGap } from '../home';
 import { activeRooms, ds, setState, state } from '../app';
 import type { Handlers } from '../events';
+import { freshness } from '../freshness';
 import { localDay } from '../glossary';
 import {
   comparedPct,
@@ -67,7 +68,7 @@ function verdictCard(from: string, to: string): string {
   return `<section class="card proche-verdict verdict-${v.level}">
     <span class="mark" aria-hidden="true">${mark}</span>
     <div><p class="proche-strong">${esc(verdictTitle(v.level))}</p>
-    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${leftNote(sc.left)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
+    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${leftNote(sc.left, true)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
   </section>`;
 }
 
@@ -81,14 +82,29 @@ function lastTemp(roomId: string): { day: string; temp: number; asked: number | 
   return { day: best, temp, asked };
 }
 
+/** The data stopped (the red banner): no screen speaks of today any more. */
+const stopped = () => freshness({ last: ds!.meta.last_day ?? null, now: Date.now(), demo: ds!.source === 'demo' }).stale;
+
+/** In place of the verdict once the data stopped: what it means, and what to do. */
+function stoppedCard(last: string): string {
+  return `<section class="card proche-verdict verdict-high" id="proche-stopped">
+    <span class="mark" aria-hidden="true">${icon('warning', 'inline')}</span>
+    <div><p class="proche-strong">L'appli ne reçoit plus rien</p>
+    <p>Dernier jour reçu : le ${esc(`${Number(last.slice(8)) === 1 ? '1er' : Number(last.slice(8))} ${MONTHS_LONG[Number(last.slice(5, 7)) - 1]}`)}. Elle ne sait pas s'il fait bon chez vous aujourd'hui.</p>
+    <p>Le chauffage peut marcher normalement. Appelez la personne qui a installé l'appli.</p></div>
+  </section>`;
+}
+
 function roomTodayCard(roomId: string, name: string, heading = true): string {
   const t = lastTemp(roomId);
   if (!t) return `<section class="card"><p class="muted">${esc(name)}</p><p>Pas encore de température mesurée dans cette pièce.</p></section>`;
   const when = whenWord(t.day, localDay());
+  // a room that stopped answering says nothing of today either, whatever the others do
+  const mute = offlineNow().some((o) => o.id === roomId);
   return `<section class="card proche-room">
     ${heading ? `<h2 class="muted">${esc(name)}, ${esc(when)}</h2>` : `<h2 class="muted">Température, ${esc(when)}</h2>`}
     <p class="proche-big">${fmtTemp.format(t.temp)} °C</p>
-    <p>${esc(roomFeel(t.temp, state.comfortThreshold))} ${esc(heatingSentence(t.temp, t.asked))}</p>
+    ${mute ? `<p>C'est la dernière mesure reçue : cette pièce ne répond plus. Prévenez la personne qui a installé l'appli.</p>` : stopped() ? '' : `<p>${esc(roomFeel(t.temp, state.comfortThreshold))} ${esc(heatingSentence(t.temp, t.asked))}</p>`}
   </section>`;
 }
 
@@ -96,10 +112,10 @@ function roomTodayCard(roomId: string, name: string, heading = true): string {
 const wholeHome = () => applyFilter(ds!.records, { cats: new Set<Category>(['heating', 'water_heater']), rooms: null });
 
 /** #400: the rooms left out of the figures, in plain words. */
-function leftNote(left: string[]): string {
+function leftNote(left: string[], advise = false): string {
   if (!left.length) return '';
   const now = new Map(offlineNow().map((o) => [o.name, o.run.from]));
-  return left.map((name) => `<p>${esc(leftSentence(name, now.get(name) ?? null))}</p>`).join('');
+  return left.map((name) => `<p>${esc(leftSentence(name, now.get(name) ?? null, advise))}</p>`).join('');
 }
 
 /**
@@ -151,7 +167,7 @@ function renderHome(view: HTMLElement) {
   const from = `${last.slice(0, 8)}01`;
   const room = pinned();
   view.innerHTML = html`<h1 class="sr-only" id="page-title" tabindex="-1">Accueil</h1>
-  ${verdictCard(from, last)}
+  ${stopped() ? stoppedCard(last) : verdictCard(from, last)}
   ${room ? roomTodayCard(room.id, room.name) : chooseRoomCard()}
   ${homeMonthCard(last)}
   <section class="card">${glossarySection()}</section>
@@ -180,7 +196,7 @@ function renderRoom(view: HTMLElement, route: Route) {
   view.innerHTML = html`${own ? title(room.name) : ''}
   ${roomTodayCard(room.id, room.name, false)}
   ${p ? `<section class="card"><h2 class="muted">En ${esc(month)}, en moyenne</h2><p class="proche-big">${esc(p.value)}</p><p>${esc(p.sub)}</p></section>` : ''}
-  ${monthCard(mine, last, `Cette pièce, ${monthLabel(last).toLowerCase()}`)}
+  ${!total(mine, from, last) && offlineNow().some((o) => o.id === room.id) ? `<section class="card proche-month"><h2 class="muted">Cette pièce, ${esc(monthLabel(last).toLowerCase())}</h2><p>Aucune mesure reçue ce mois-ci : la dépense n'est pas connue.</p></section>` : monthCard(mine, last, `Cette pièce, ${monthLabel(last).toLowerCase()}`)}
   <a class="btn secondary block" href="#pieces">${own ? 'Choisir une autre pièce' : 'Voir les autres pièces'}</a>`;
 }
 
@@ -208,11 +224,13 @@ export function renderAide(view: HTMLElement) {
     <ul class="proche-list">
       <li>Une pièce reste froide plusieurs jours.</li>
       <li>L'appli affiche « Données arrêtées ».</li>
+      <li>L'appli dit qu'une pièce ne répond plus.</li>
       <li>L'appli demande la phrase de passe et vous ne l'avez plus.</li>
     </ul>
     <p>La phrase de passe se donne de vive voix, jamais par message.</p></section>
   <section class="card"><h2>Lire les chiffres</h2>
-    <p>Les montants sont arrondis à l'euro. Ils comparent toujours aux mêmes jours de l'an dernier.</p>
+    <p>Les montants sont arrondis à l'euro. « Que l'an dernier » compare aux mêmes jours, un an plus tôt.</p>
+    <p>« D'habitude » compare aux années passées, en tenant compte du froid. Les deux peuvent donc être différents.</p>
     <p><a href="#bienvenue">Revoir la présentation de l'appli</a></p>
     <p><a href="#parametres-aide">Aide et lexique : tous les mots expliqués</a></p></section>
   ${state.simple ? `<section class="card"><h2>Voir toute l'appli</h2><p>La vue simple montre l'essentiel. Pour tous les détails :</p>${simpleExit()}</section>` : ''}`;

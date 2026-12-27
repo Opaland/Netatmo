@@ -29,7 +29,7 @@ export interface RoomState {
 
 export const ABSENCE_MODES = ['away', 'hg', 'frost_guard'];
 /** #1007: a day at most this far (°C) under the temperature asked for held it. */
-const HELD = 0.5;
+export const HELD = 0.5;
 export const MODE_LABEL: Record<string, string> = { away: 'absence', hg: 'hors-gel', frost_guard: 'hors-gel', manual: 'manuel', off: 'arrêt' };
 export const modeLabel = (m: string) => MODE_LABEL[m] ?? m.replace(/_/g, ' ');
 

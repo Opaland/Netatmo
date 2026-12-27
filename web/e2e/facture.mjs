@@ -3,7 +3,7 @@
 // - Accueil (iPhone 13): ONE tile « Facture du logement, <période>, abonnement compris » in place of
 //   « Fin d'année estimée », painted, with the regularisation the demo's payments lead to; no
 //   budget card on the Accueil any more, and the Accueil still holds in its three screens (#311);
-// - the tile leads to Outils → « Facture du logement et mensualités », which says the same total and
+// - the tile leads to Outils → « Ma facture », which says the same total and
 //   the same regularisation, whose lines add up (energy + subscription = billed so far), and the
 //   budget with its scope;
 // - ⚙ Objectifs et alertes: a payment typed changes the regularisation at once (to pay, then
@@ -88,13 +88,13 @@ try {
   const tileTotal = euros(await text(page, '#home-bill .kpi-value'));
   check(!!tileTotal && tileTotal > 500, `Accueil : montant de la facture prévue (« ${await text(page, '#home-bill .kpi-value')} »)`);
   const tileSub = await text(page, '#home-bill .kpi-sub');
-  check(/dont novembre, au 8 : \d+ €/.test(tileSub), `Accueil : le mois en cours manque à la tuile (« ${tileSub} »)`);
+  check(/dont novembre, au 8\s: \d+\s€/.test(tileSub), `Accueil : le mois en cours manque à la tuile (« ${tileSub} »)`);
   const tileLine = await text(page, '#home-bill a');
-  check(/^Régularisation : ≈ \d[\d ]* € à payer en mars$/.test(tileLine), `Accueil : régularisation attendue de la démo (« ${tileLine} »)`);
+  check(/^Régularisation\s: ≈\s\d[\d ]* € à payer en mars$/.test(tileLine), `Accueil : régularisation attendue de la démo (« ${tileLine} »)`);
   check((await page.locator('#year-end').count()) === 0, 'Accueil : « Fin d’année estimée » à côté de la facture du logement (une seule tuile de projection)');
   check((await page.locator('#view .kpi .t-tile', { hasText: 'Facture du logement' }).count()) === 1, 'Accueil : plus d’une tuile « Facture du logement »');
   check((await page.locator('#budget-card').count()) === 0, 'Accueil : la carte Budget y est encore (elle est sur la page de la facture)');
-  check((await page.locator('#todo a[href="#outils-mensualites"]').count()) === 0, 'Accueil : ligne « Budget dépassé » alors que le budget de la démo tient');
+  check((await page.locator('#todo a[href="#outils-facture"]').count()) === 0, 'Accueil : ligne « Budget dépassé » alors que le budget de la démo tient');
   const h = await measureHeight(page, 'accueil', 'iphone');
   check(h.ok, h.message);
   for (const v of await seriousAxe(page)) errors.push(`Accueil : axe ${v.id} → ${v.targets.join(' | ')}`);
@@ -102,7 +102,7 @@ try {
   // ---------------------------------------------------------------- 2. the tile leads to the detail
   await page.locator('#home-bill a').click();
   await ready(page);
-  check((await page.evaluate(() => location.hash)) === '#outils-mensualites', `la tuile ne mène pas à la facture (${await page.evaluate(() => location.hash)})`);
+  check((await page.evaluate(() => location.hash)) === '#outils-facture', `la tuile ne mène pas à la facture (${await page.evaluate(() => location.hash)})`);
   for (const css of ['#bill-total', '#bill-due', '#budget-card .delta']) check((await painted(page, css)) === 'peint', `Facture du logement : ${css} non peint (${await painted(page, css)})`);
   check(euros(await text(page, '#bill-total')) === tileTotal, `la page dit ${await text(page, '#bill-total')} et la tuile ${tileTotal} €`);
   const due = await text(page, '#bill-due');
@@ -114,10 +114,10 @@ try {
   check(Math.abs(energy + sub - billed) <= 1, `énergie ${energy} € + abonnement ${sub} € ≠ facturé ${billed} €`);
   check(Math.abs(billed + rest - planned) <= 1 && planned === tileTotal, `facturé ${billed} € + reste ${rest} € ≠ facture prévue ${planned} € (tuile : ${tileTotal} €)`);
   const paid = await text(page, '#bill-plan .bill-lines');
-  check(/Mensualités versées 11 × 180 € 1 980 €/.test(paid), `mensualités versées de la démo (« ${paid} »)`);
+  check(/Mensualités de la période 11 × 180\s€ 1\s980\s€/.test(paid), `mensualités de la période de la démo (« ${paid} »)`);
   const budget = await text(page, '#budget-card');
   check(/facture du logement, abonnement compris/.test(budget) && /de marge/.test(budget), `Budget : périmètre ou marge absents (« ${budget} »)`);
-  const yearEnd = euros(/fin d'année ≈ (\d[\d ]* €)/.exec(budget)?.[1] ?? '');
+  const yearEnd = euros(/fin d'année ≈\s(\d[\d ]* €)/.exec(budget)?.[1] ?? '');
   check(!!yearEnd, `Budget : fin d'année illisible (« ${budget} »)`);
   for (const v of await seriousAxe(page)) errors.push(`Facture du logement : axe ${v.id} → ${v.targets.join(' | ')}`);
 
@@ -128,18 +128,39 @@ try {
   check((await painted(page, '#plan-monthly')) === 'peint', 'Objectifs : champ « Mensualité » non peint');
   for (const v of await seriousAxe(page)) errors.push(`Objectifs : axe ${v.id} → ${v.targets.join(' | ')}`);
   await type(page, '#plan-monthly', '150');
+  // the months gone at 180 € are kept; emptied: the plan was always at 150 €
+  check(Number(await page.locator('#plan-paid').inputValue()) % 180 === 0 && (await page.locator('#plan-paid').inputValue()) !== '', 'mensualité de la démo changée : les mois passés ne sont pas retenus à 180 €');
+  await type(page, '#plan-paid', '');
   const said = await text(page, '#plan-result');
   const expected = tileTotal - 150 * 11;
   check(/à payer en mars/.test(said) && Math.abs(euros(said) - expected) <= 1, `150 € par mois : attendu ≈ ${expected} € à payer en mars, lu « ${said} »`);
-  check(/La mensualité qui tomberait juste : \d+ €/.test(said) && Math.abs(euros(/juste : (\d[\d ]* €)/.exec(said)[1]) - Math.ceil(tileTotal / 11)) <= 1, `mensualité juste attendue ≈ ${Math.ceil(tileTotal / 11)} € (« ${said} »)`);
+  const next = euros(/facture égale\s: (\d[\d ]* €) par mois/.exec(said)?.[1] ?? '');
+  check(next !== null && Math.abs(next - Math.ceil(tileTotal / 11)) <= 1, `période suivante : ≈ ${Math.ceil(tileTotal / 11)} € par mois attendus (« ${said} »)`);
+  // what settles THIS period: the payments left carry the whole gap (none left in the last month)
+  const settle = /Pour solder d’ici là\s: (\d[\d ]* €) par mois sur (?:les (\d+) mensualités qui restent|la mensualité qui reste)/.exec(said);
+  const month = Number(await page.evaluate(() => new Date().getMonth()));
+  if (settle) {
+    const left = Number(settle[2] ?? 1);
+    check(Math.abs((euros(settle[1]) - 150) * left - expected) <= left + 1, `solde : ${settle[1]} sur ${left} mensualités ne couvre pas ${expected} € (« ${said} »)`);
+  } else check(month === 1 || month === 2, `aucune mensualité pour solder la période en cours (« ${said} »)`);
+  // the payment changed on the way: what is already paid is typed, and counted as such
+  await type(page, '#plan-paid', '1000');
+  const kept = await text(page, '#plan-card');
+  if (settle) check(new RegExp(`qui suivent couvrent ${1000 + 150 * Number(settle[2] ?? 1)}\\s€`).test(kept.replace(/(\d)\s(\d{3})/g, '$1$2')), `déjà versé : 1 000 € et les mensualités qui restent attendus (« ${kept} »)`);
+  check(/Ce qui est déjà versé et les mensualités de 150\s€ qui suivent couvrent/.test(kept), `déjà versé : non compté (« ${kept} »)`);
+  await type(page, '#plan-paid', '');
+  check((await text(page, '#plan-result')) === said, 'déjà versé effacé : le résultat ne revient pas');
   await goto(page, 'accueil');
   check(euros(await text(page, '#home-bill a')) === euros(said), `Accueil : « ${await text(page, '#home-bill a')} » après la saisie, Objectifs disait « ${said} »`);
-  await goto(page, 'outils-mensualites');
+  await goto(page, 'outils-facture');
   check(euros(await text(page, '#bill-due')) === euros(said), `Facture du logement : « ${await text(page, '#bill-due')} » après la saisie`);
   // a payment above the bill: a refund
   await goto(page, 'parametres-objectifs');
   await type(page, '#plan-monthly', '250');
-  check(/≈ \d[\d ]* € remboursés en mars/.test(await text(page, '#plan-result')), `250 € par mois : un remboursement attendu (« ${await text(page, '#plan-result')} »)`);
+  // the months gone stay at 150 €: said in the field, and emptied for a plan that never changed
+  check((await page.locator('#plan-paid').inputValue()) !== '', 'mensualité changée en route : rien de retenu dans « Déjà versé »');
+  await type(page, '#plan-paid', '');
+  check(/≈\s\d[\d ]* € remboursés en mars/.test(await text(page, '#plan-result')), `250 € par mois : un remboursement attendu (« ${await text(page, '#plan-result')} »)`);
   // another month: another period
   await page.locator('#plan-month').selectOption('7');
   await frames(page);
@@ -161,7 +182,7 @@ try {
   check(/en mars/.test(await text(page, '#plan-result')), `mois choisi après la mensualité : « ${await text(page, '#plan-result')} »`);
 
   // ---------------------------------------------------------------- 4. the budget alert
-  const row = '#todo a[href="#outils-mensualites"]';
+  const row = '#todo a[href="#outils-facture"]';
   const setBudget = async (p, value) => {
     await goto(p, 'parametres-objectifs');
     await type(p, '#budget-input', String(value));
@@ -171,7 +192,7 @@ try {
   await goto(page, 'accueil');
   check((await painted(page, row)) === 'peint', `budget dépassé : ligne « À faire » non peinte (${await painted(page, row)})`);
   const todo = await text(page, row);
-  check(/Budget 2026 dépassé en projection/.test(todo) && /Facture du logement, abonnement compris : ≈ \d[\d ]* € prévus pour un budget de \d[\d ]* €\./.test(todo), `ligne « À faire » du budget (« ${todo} »)`);
+  check(/Budget 2026 dépassé en projection/.test(todo) && /Facture du logement, abonnement compris\s: ≈\s\d[\d ]* € prévus pour un budget de \d[\d ]* €\./.test(todo), `ligne « À faire » du budget (« ${todo} »)`);
   check((await page.locator(row).count()) === 1, 'budget dépassé : plus d’une ligne');
   for (const v of await seriousAxe(page)) errors.push(`Accueil, budget dépassé : axe ${v.id} → ${v.targets.join(' | ')}`);
   await page.locator(row).click();
@@ -213,12 +234,27 @@ try {
   check(fixtures.includes('quelques-jours'), 'fixture quelques-jours absente');
   for (const fixture of ['quelques-jours'].filter((f) => fixtures.includes(f))) {
     const p = await device(IPHONE, fixture, fixture);
-    await goto(p, 'outils-mensualites');
+    await goto(p, 'outils-facture');
     const card = await text(p, '#bill-card');
     check((await p.locator('#bill-total').count()) === 0 && (await p.locator('#bill-card .alert').count()) === 1, `${fixture} : une facture prévue est affichée, ou aucune raison n’est dite (« ${card} »)`);
-    check(!/(^|[^\d])0 €/.test(await text(p, '#view')), `${fixture} : un montant de 0 € sur la page de la facture (« ${await text(p, '#view')} »)`);
+    check(!/(^|[^\d])0\s€/.test(await text(p, '#view')), `${fixture} : un montant de 0 € sur la page de la facture (« ${await text(p, '#view')} »)`);
     await goto(p, 'accueil');
     check((await p.locator('#home-bill').count()) === 0, `${fixture} : tuile « Facture du logement » sans facture`);
+    // twelve days read: no screen counts the days before, compares with a year never read, or concludes
+    const scope = await text(p, '#view');
+    check(/relevé du 15 au 26 \(12 jours sur 31\)/.test(scope), `${fixture} : portée de l’Accueil (« ${scope.slice(0, 200)} »)`);
+    for (const [hash, wanted] of [
+      ['historique-changements', /Pas encore de comparaison : les relevés commencent le/],
+      ['historique-jours', /Trop peu de jours de chauffage relevés/],
+      ['outils-consigne', /Pas encore de simulation/],
+      ['outils-pac', /Pas encore de simulation/],
+      ['outils-depart', /Économie pas encore connue/],
+      ['outils-offres', /Pas encore de comparaison : 12 jours de relevés/],
+    ]) {
+      await goto(p, hash);
+      const said = await text(p, '#view');
+      check(wanted.test(said), `${fixture}, #${hash} : conclusion sur douze jours (« ${said.slice(0, 300)} »)`);
+    }
     await p.context().close();
   }
 
@@ -227,7 +263,7 @@ try {
   await small.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
   for (const [hash, css] of [
     ['accueil', '#home-bill, #home-bill *'],
-    ['outils-mensualites', '#bill-card, #bill-card *, #bill-plan, #bill-plan *, #budget-card, #budget-card *'],
+    ['outils-facture', '#bill-card, #bill-card *, #bill-plan, #bill-plan *, #budget-card, #budget-card *'],
     ['parametres-objectifs', '#plan-card, #plan-card *, #money-card, #money-card *'],
   ]) {
     await goto(small, hash);

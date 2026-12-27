@@ -1,9 +1,9 @@
-// Outils → Facture du logement et mensualités (#802, #801), loaded on demand: the whole bill of
+// Outils → Ma facture (#802, #801), loaded on demand: the whole bill of
 // the home over the period billed (the Linky meter at the prices of the contract, subscription
 // included), its projection with a range, the regularisation the monthly payments lead to, and
 // the annual budget. The rules are in bill.ts; the inputs (payment, month, budget) are typed in
 // ⚙ Objectifs et alertes.
-import { type BillProjection, type BillSoFar, billTile, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText } from '../bill';
+import { type BillProjection, type BillSoFar, fairMonthly, gapText, monthText, periodLabel, paymentsLeft, rangeText, regularisation, regularisationText, settleMonthly, whyDue } from '../bill';
 import { alertHtml, gauge, howDetails } from '../components';
 import { MONTHS_LONG, dayShort } from '../glossary';
 import { GEAR } from '../icons';
@@ -28,12 +28,19 @@ function soFarRows(b: BillSoFar): string {
       ${row(`Facturé au ${esc(dayShort(b.to))}`, `<strong>${fmtEur(b.total)}</strong>`)}`;
 }
 
-function billCard(now: BillNow): string {
+/** The current month, in the words of the Accueil; without « dont » when no amount stands above it. */
+const monthLine = (text: string, alone = false) => {
+  const month = alone ? text.replace(/^dont /, '') : text;
+  return month ? `<p class="hint">${esc(`${month[0].toUpperCase()}${month.slice(1)}`)}, abonnement compris.</p>` : '';
+};
+
+export function billCard(now: BillNow): string {
   const { projection: p, soFar, period } = now;
   const title = `<div class="card-head"><h2 id="bill-title">Facture du logement</h2><span class="sub muted">${esc(periodLabel(period))}, abonnement compris</span></div>`;
   if (typeof soFar === 'string') {
     return `<section class="card" id="bill-card" aria-labelledby="bill-title">${title}
       ${alertHtml('info', esc(gapText(soFar)))}
+      ${monthLine(monthText(now.month, now.monthEnd), true)}
       <p class="card-foot"><a class="link" href="${soFar === 'no-meter' ? '#parametres-sources' : soFar === 'no-price' ? '#parametres-contrat' : '#etat'}">${soFar === 'no-meter' ? `${GEAR}Sources de données` : soFar === 'no-price' ? `${GEAR}Contrat et prix` : 'État des données'}</a></p>
     </section>`;
   }
@@ -43,9 +50,9 @@ function billCard(now: BillNow): string {
       ${alertHtml('info', esc(gapText(p)))}
       ${missingNote(soFar)}
       ${lines(soFarRows(soFar))}
+      ${monthLine(monthText(now.month, now.monthEnd))}
     </section>`;
   }
-  const { month } = billTile(p, now.month, now.plan); // the words of the Accueil
   return `<section class="card" id="bill-card" aria-labelledby="bill-title">${title}
     <p class="bill-lead"><b class="num" id="bill-total">${p.refs ? '≈ ' : ''}${fmtEur(p.total)}</b> ${p.refs ? 'prévus' : 'facturés'} du ${esc(dayShort(period.from, true))} au ${esc(dayShort(period.end, true))}${
       Math.round(p.low) !== Math.round(p.high) ? `, entre ${fmtEur(p.low)} et ${fmtEur(p.high)}` : ''
@@ -63,19 +70,18 @@ function billCard(now: BillNow): string {
       ${soFarRows(soFar)}
       ${p.refs ? row(`Reste attendu d’ici au ${esc(dayShort(period.end, true))}`, `≈ ${fmtEur(p.restEnergy + p.restSubscription)}`, `≈ ${esc(fmtKwh(p.restKwh))} et ${fmtEur(p.restSubscription)} d’abonnement`) : ''}
       ${p.refs ? row('Facture prévue', `<strong>≈ ${fmtEur(p.total)}</strong>`) : ''}`)}
-    ${month ? `<p class="hint">${esc(`${month[0].toUpperCase()}${month.slice(1)}`)}, abonnement compris.</p>` : ''}
+    ${monthLine(monthText(now.month, now.monthEnd))}
     ${howDetails('Comment c’est calculé', how(p))}
   </section>`;
 }
 
 function how(p: BillProjection): string {
-  return `<p class="hint"><strong>À ce jour</strong> : les kWh du compteur Linky (tout le logement) au prix de chaque jour de votre contrat, taxes comprises, la part en heures creuses étant celle du chauffage et du chauffe-eau, la seule connue ; l’abonnement au prorata des jours ; un jour sans relevé compte à la moyenne des autres, jamais pour zéro. C’est le calcul de « Une facture » (Outils), sans facture en face.</p>
+  return `<p class="hint"><strong>À ce jour</strong> : les kWh du compteur Linky (tout le logement) au prix de chaque jour de votre contrat, taxes comprises, avec les heures creuses mesurées du chauffage et du chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l’abonnement au prorata des jours ; un jour sans relevé compte à la moyenne des autres, jamais pour zéro. C’est le calcul de « Recouper avec une facture », sans facture en face.</p>
   <p class="hint"><strong>Jours à venir</strong> : les mêmes jours des années passées au compteur (${p.refs} année${p.refs > 1 ? 's' : ''} ici)${
     p.ratio !== 1 ? `, au rythme de cette période (× ${p.ratio.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} face aux mêmes jours un an plus tôt)` : ''
-  }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur ne sert pas de référence.</p>
+  }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur (un seul jour manquant est toujours accepté) ne sert pas de référence.</p>
   <p class="hint"><strong>Fourchette</strong> : de l’année passée la plus basse, telle quelle, à la plus haute au rythme de cette année. Elle ne couvre ni un hiver hors norme, ni un changement de prix non annoncé, ni un changement d’équipement.</p>
-  <p class="hint">Le montant heures pleines / creuses de « Quelle offre EDF aurait coûté le moins ? » et du rapport diffère de quelques euros : il rejoue l’année aux tarifs réglementés, avec un tiers des autres usages en heures creuses (8 h sur 24).</p>
-  <p class="hint">Votre fournisseur peut compter autrement (relevé estimé, dates de relevé, offre de marché, services)\u00a0: comparez avec une vraie facture dans « Une facture ».</p>`;
+  <p class="hint">Votre fournisseur peut compter autrement (relevé estimé, dates de relevé, offre de marché, services)\u00a0: vérifiez une facture reçue plus bas, dans « Recouper avec une facture ».</p>`;
 }
 
 function planCard(now: BillNow): string {
@@ -96,13 +102,20 @@ function planCard(now: BillNow): string {
   const r = regularisation(p, plan);
   const range = rangeText(r.low, r.high);
   const text = regularisationText(r, plan.month);
+  const why = whyDue(r, p.total, now.before);
+  const settle = settleMonthly(p, plan, lastDay());
+  const month = MONTHS_LONG[plan.month - 1];
+  const said = plan.paid && plan.paid.on >= p.period.from && plan.paid.on <= p.period.end ? plan.paid : null;
+  const paidNote = said ? `${fmtEur(said.eur)} versés au ${dayShort(said.on)}, puis ${paymentsLeft(plan, p.period, said.on)} × ${fmtEur(plan.monthly)}` : `${plan.count} × ${fmtEur(plan.monthly)}`;
   return `<section class="card" id="bill-plan" aria-labelledby="plan-title">${head}
     <p class="bill-lead"><b class="num" id="bill-due">${esc(`${text[0].toUpperCase()}${text.slice(1)}`)}</b>${range ? `, ${esc(range)}` : ''}.</p>
+    ${why ? `<p class="hint" id="bill-why">${esc(why)}</p>` : ''}
     ${lines(`
       ${row('Facture prévue', `≈ ${fmtEur(p.total)}`, `${esc(periodLabel(p.period))}, abonnement compris`)}
-      ${row('Mensualités versées', fmtEur(r.paid), `${plan.count} × ${fmtEur(plan.monthly)}`)}
+      ${row('Mensualités de la période', fmtEur(r.paid), esc(paidNote))}
       ${row('Régularisation attendue', `<strong>${r.due > 0 ? '+' : r.due < 0 ? '−' : ''}${fmtEur(Math.abs(r.due))}</strong>`, r.due > 0 ? 'à payer' : r.due < 0 ? 'remboursés' : '')}
-      ${row('Mensualité qui tomberait juste', `<strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong>`, `sur ${plan.count} mensualités`)}`)}
+      ${settle ? row(`Pour solder d’ici ${esc(month)}`, `<strong>${fmtEur(settle.monthly)}</strong> par mois`, settle.over >= 1 ? `et ${fmtEur(settle.over)} vous seraient quand même rendus` : settle.left > 1 ? `sur les ${settle.left} mensualités qui restent, une par mois` : 'sur la mensualité qui reste') : ''}
+      ${row('Pour la période suivante', `<strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong> par mois`, `${plan.count} mensualités, à facture égale`)}`)}
     <p class="hint muted">${r.settled ? 'Votre mensualité suit la facture prévue.' : r.due > 0 ? 'Demander une mensualité plus haute à votre fournisseur évite une facture de régularisation lourde ; rien ne l’y oblige.' : 'Demander une mensualité plus basse à votre fournisseur évite d’avancer cet argent.'} L’appli ne fait aucune démarche.</p>
     <p class="card-foot"><a class="link" href="${SETTINGS}">Changer ma mensualité</a></p>
   </section>`;

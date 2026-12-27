@@ -6,7 +6,7 @@ import { pctChange } from '../aggregate';
 import { activeRooms, ds } from '../app';
 import { alert, howDetails, list, countedText } from '../components';
 import { type Explanation, STEP_LABEL, type Step, explainMonth, explainWood, explainSentence, explainableMonths, kwhSigned, skippedDays, stepNote } from '../explain';
-import { dayShort, monthLong, monthShort, rangeLabel, signedPct } from '../glossary';
+import { dayShort, monthLong, monthShort, ofMonth, rangeLabel, signedPct } from '../glossary';
 import { offlineText } from '../room-offline';
 import { routeKey } from '../router';
 import { html } from '../trusted';
@@ -16,6 +16,7 @@ import { offlineInfo, stoppedShown } from './offline-rooms';
 import { stoveName, woodDays, woodSettings } from './wood-state';
 import { woodSpread } from '../wood';
 import { cutDays } from './quality';
+import { meterEnergy } from './bill-state';
 import { GEAR, icon } from '../icons';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -46,6 +47,7 @@ export function renderExplain(view: HTMLElement, asked?: string) {
     temps: d.temps,
     runs: off.runs,
     estimate: off.estimate,
+    lost: off.lost,
     cuts: cutDays(),
     stopped: stoppedShown(),
   });
@@ -53,19 +55,21 @@ export function renderExplain(view: HTMLElement, asked?: string) {
     .map((m) => `<option value="${m}"${m === month ? ' selected' : ''}>${esc(cap(monthLong(m)))}</option>`)
     .join('')}</select></label>`;
   if (!e) {
-    view.innerHTML = html(`<div class="periodbar">${select}</div><section class="card"><p class="hint">Pas de données le même mois de l’an dernier.</p></section>`);
+    view.innerHTML = html(`<div class="periodbar">${select}</div><section class="card"><p class="hint">Rien à comparer : trop peu de jours relevés à la fois ce mois-là et un an plus tôt, ou aucune consommation un an plus tôt.</p></section>`);
     return;
   }
   const price = costAvailable() ? avgPrice(d.records) : null;
-  // #999: the price of the kWh, on the days and the kWh counted (the meter's: at the mix of the rooms')
+  // #999: the price of the kWh, on the days and the kWh counted
   const skip = skippedDays(e);
-  const change = useTrve() ? priceChange(d.records.filter((r) => !skip.has(r.day)), e.from, e.to, d.tariffs, priceAt, offCol()) : null;
-  const priced = d.records.reduce((s, r) => s + (r.day >= e.from && r.day <= e.to && !skip.has(r.day) ? r.kwh : 0), 0);
-  const priceSaid = priceSentence(change, priced > 0 ? e.now / priced : 1);
+  // the whole home: as the bill prices the meter (views/bill-state.ts), one amount for one question
+  const [eurNow, eurThen] = e.basis === 'linky' && useTrve() ? [meterEnergy(e.from, e.to, skip), meterEnergy(e.from, e.to, skip, true)] : [null, null];
+  const meter = e.basis === 'linky';
+  const change = meter ? (eurNow !== null && eurThen ? { eur: eurNow - eurThen, pct: (100 * (eurNow - eurThen)) / eurThen } : null) : useTrve() ? priceChange(d.records.filter((r) => !skip.has(r.day)), e.from, e.to, d.tariffs, priceAt, offCol()) : null;
+  const priceSaid = priceSentence(change);
   // #423: the wood on the same days as the electricity (the cuts left out of both)
   const w = woodSettings().purchases.length ? explainWood(woodDays(), e) : null;
   const wood = w && (w.now.kwh >= 1 || w.ref.kwh >= 1) ? w : null;
-  const counted = countedText(`${e.basis === 'linky' ? 'tout le logement (compteur Linky)' : 'radiateurs et chauffe-eau (sans compteur Linky)'}, ${rangeLabel(e.from, e.to)}, comparé aux mêmes jours de ${monthLong(e.refFrom)}${cutScope(e, !!wood)}`);
+  const counted = countedText(`${e.basis === 'linky' ? 'tout le logement (compteur Linky)' : 'radiateurs et chauffe-eau (sans compteur Linky)'}, ${rangeLabel(e.from, e.to)}, comparé aux mêmes jours ${ofMonth(e.refFrom.slice(0, 7))}${cutScope(e, !!wood)}`);
   const up = e.delta >= 0;
   const head = Math.abs(e.pct) < 3 ? 'Comme l’an dernier' : `${kwhSigned(e.delta)} vs ${monthShort(e.refFrom)}`;
   view.innerHTML = html(`<div class="periodbar">${select}<p class="scope" aria-live="polite">${esc(counted)}</p></div>
@@ -77,7 +81,7 @@ export function renderExplain(view: HTMLElement, asked?: string) {
   ${offlineBlock(e)}${stoppedBlock(e)}
   <section class="card" id="explain-steps" aria-labelledby="explain-steps-title">
     <div class="card-head"><h2 id="explain-steps-title">D’où vient l’écart</h2><span class="sub muted">kWh, de ${esc(monthShort(e.refFrom))} à ${esc(monthShort(e.from))}</span></div>
-    <p class="card-sub">Chaque barre part de 0 : à droite ce qui a fait monter la consommation, à gauche ce qui l’a fait baisser. Les barres s’additionnent : ${esc(fmtKwh(e.ref))} ${esc(kwhSigned(e.delta).replace(/^([+−])/, '$1 '))} = ${esc(fmtKwh(e.now))}.</p>
+    <p class="card-sub">Chaque barre part de 0 : à droite ce qui a fait monter la consommation, à gauche ce qui l’a fait baisser. Les barres s’additionnent : ${esc(fmtKwh(e.ref))} ${esc(kwhSigned(e.delta).replace(/^([+−])/, '$1 '))} = ${esc(fmtKwh(e.now))}${Math.round(e.now) - Math.round(e.ref) === Math.round(e.delta) ? '' : ' (aux arrondis près)'}.</p>
     ${cascade(e)}
     ${list(e.steps.map((s) => stepRow(e, s)), 'Écart par cause')}
     ${tableToggle(
@@ -108,7 +112,7 @@ export function cutScope(e: Explanation, wood = false): string {
   const what = (c: Explanation['cuts'][number]) =>
     `le ${dayShort(c.day)} (coupure ${c.kind === 'power' ? 'de courant' : 'Internet'}${c.on === 'ref' ? ` en ${c.ref.slice(0, 4)}` : ''})`;
   const lost = e.cuts.filter((c) => c.kind === 'lost').length;
-  const list = [...e.cuts.filter((c) => c.kind !== 'lost').map(what), ...(lost ? [lost > 1 ? `les ${lost} jours où rien n’a été relevé` : 'le jour où rien n’a été relevé'] : [])];
+  const list = [...e.cuts.filter((c) => c.kind !== 'lost').map(what), ...(lost ? [lost > 1 ? `les ${lost} jours où un relevé manque` : 'le jour où un relevé manque'] : [])];
   const joined = list.length > 1 ? `${list.slice(0, -1).join(', ')} ni ${list[list.length - 1]}` : list[0];
   return `, sans ${joined} : ${e.cuts.length > 1 ? 'jours retirés' : 'jour retiré'} des deux mois${wood ? ', bois du poêle compris' : ''}`;
 }

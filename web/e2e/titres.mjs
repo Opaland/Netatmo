@@ -11,7 +11,7 @@
 // view; innerText and toBeVisible are not asked (they answer for hidden text).
 // Run after `npm run build`: npm run e2e:titres   (port E2E_PORT, default 4214)
 import { chromium } from 'playwright';
-import { frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.mjs';
+import { cutLines, frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.mjs';
 
 const PORT = Number(process.env.E2E_PORT ?? 4214);
 const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }';
@@ -19,9 +19,9 @@ const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu
 const SCREENS = ['accueil', 'pieces', 'piece', 'historique', 'usages', 'outils', 'confort', 'chauffe-eau', 'etat', 'rapport', 'aide', 'parametres'];
 // direction D (D139): the screens under Outils, Historique and Usages are flat too; their lists
 // are measured as well
-const SUB_SCREENS = ['outils-economies', 'outils-offres', 'outils-consigne', 'outils-voiture', 'outils-pac', 'outils-teletravail', 'outils-solaire', 'outils-thermodynamique', 'outils-facture', 'outils-plannings', 'outils-expliquer', 'outils-analyse', 'outils-questions', 'outils-exports',
+const SUB_SCREENS = ['outils-economies', 'outils-offres', 'outils-consigne', 'outils-voiture', 'outils-pac', 'outils-teletravail', 'outils-depart', 'outils-solaire', 'outils-thermodynamique', 'outils-facture', 'outils-plannings', 'outils-expliquer', 'outils-analyse', 'outils-questions', 'outils-exports',
   'historique-annees', 'historique-changements', 'historique-froid', 'historique-jours', 'historique-calendrier', 'historique-volets', 'historique-flambees', 'historique-station',
-  'usages-journee', 'usages-veille', 'usages-autres', 'usages-electromenager', 'usages-heures-creuses', 'journee', 'journee-2026-11-07', 'chauffe-eau', 'aide',
+  'usages-flux', 'usages-journee', 'usages-veille', 'usages-autres', 'usages-electromenager', 'usages-heures-creuses', 'journee', 'journee-2026-11-07', 'chauffe-eau', 'aide',
   'parametres-contrat', 'parametres-logement', 'parametres-sources', 'parametres-objectifs', 'parametres-affichage', 'parametres-foyer', 'parametres-securite', 'parametres-apropos', 'parametres-aide', 'rapport'];
 /** On a flat screen a list stays inside the column: in a card it ran to the card's edges, which
  *  are the screen's edges once the card is gone. How far each visible list sticks out, in px. */
@@ -38,7 +38,7 @@ const { base, stop } = await startPreview(PORT);
 const browser = await chromium.launch(process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {});
 const failures = [];
 const seen = { card: new Map(), tile: new Map(), page: new Map() };
-const counted = { folds: 0, links: 0 };
+const counted = { folds: 0, links: 0, alerts: 0 };
 try {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block' });
   const page = await ctx.newPage();
@@ -91,6 +91,10 @@ try {
         if (n.textContent.trim() && shown(el) && Number(getComputedStyle(el).fontWeight) > 600) heavy.add(`${name(el)} « ${text(el)} »`);
       }
       out.heavy = [...heavy];
+      // #896: an alert is a sentence to act on, at the size of the text, never of a caption
+      const alerts = [...document.querySelectorAll('#view .alert p')].filter(shown);
+      out.alerts = alerts.length;
+      out.smallAlerts = alerts.filter((p) => !p.matches('.muted') && size(p) < token('--font-md')).map(text);
       const marker = (s) => {
         const cs = getComputedStyle(s);
         const drawn = (pseudo) => !['none', 'normal'].includes(getComputedStyle(s, pseudo).content);
@@ -118,6 +122,8 @@ try {
         if (Math.abs(t.size - found.tokens[role]) > 0.05) failures.push(`${where} : ${label} « ${t.text} » à ${t.size} px, son rôle dit ${found.tokens[role]} px`);
       }
     for (const h of found.heavy) failures.push(`${where} : graisse au-dessus de 600 peinte sur ${h} (#885)`);
+    counted.alerts += found.alerts;
+    for (const t of found.smallAlerts) failures.push(`${where} : alerte « ${t} » écrite à la taille d'une légende (#896)`);
     for (const f of found.folds) if (!f.marker) failures.push(`${where} : repli « ${f.text} » sans marqueur (${f.name}, #885)`);
     if (found.links.length > 1) failures.push(`${where} : ${found.links.length} apparences de lien (${found.links.map(([look, texts]) => `${look} : « ${texts[0]} »`).join(' ; ')}, #885)`);
     counted.folds += found.folds.length;
@@ -159,8 +165,21 @@ try {
     const mixed = screen === room ? lists.lists.filter((l) => l.mixed).length : 0;
     if (mixed) failures.push(`${screen} : ${mixed} liste(s) mêlant des faits et une ligne à toucher (#920)`);
   }
+  // D99 (#692): no line cut before its punctuation, on every one of these screens, text at 100 % then 200 %
+  let larger = null;
+  for (const size of [100, 200]) {
+    if (size === 200) larger = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    for (const screen of new Set([...SCREENS.map((s) => (s === 'piece' ? room : s)), ...SUB_SCREENS])) {
+      await goto(page, screen);
+      await frames(page);
+      await ready(page);
+      const cut = await cutLines(page);
+      if (cut.length) failures.push(`${screen}, texte ${size} % : ligne coupée avant sa ponctuation ou son unité, ${cut.slice(0, 3).join(', ')}`);
+    }
+  }
+  await larger.evaluate((el) => el.remove()); // the measures below are those of the ordinary size
   if (!subLists || !subCards) failures.push(`sous-écrans : listes (${subLists}) ou sections (${subCards}) non mesurées, le test ne mesure rien`);
-  if (!counted.folds || !counted.links) failures.push(`replis (${counted.folds}) ou liens (${counted.links}) non mesurés : le test ne mesure rien`);
+  if (!counted.folds || !counted.links || !counted.alerts) failures.push(`replis (${counted.folds}), liens (${counted.links}) ou alertes (${counted.alerts}) non mesurés : le test ne mesure rien`);
   for (const [role, label] of [
     ['page', 'titres de page'],
     ['card', 'titres de carte'],

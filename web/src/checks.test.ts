@@ -7,6 +7,7 @@ import {
   hcVerdict,
   hourByMonth,
   peakExtraCost,
+  closeToAdeme,
   referenceSeason,
   roomShares,
   simulateSetpoint,
@@ -96,6 +97,10 @@ describe('S-4.11 setpoint simulation', () => {
     expect(ref.fit.balance).toBeCloseTo(16, 6);
     expect(referenceSeason(sig, '2025-06-01')!.complete).toBe(false);
     expect(referenceSeason(new Map(), '2025-06-01')).toBeNull();
+    // ten days gave « 4 € sur la saison » where the screen beside asked for thirty
+    const cold = sig.get('2024-2025')!.filter(([t, k]) => t < 15 && k > 0.2);
+    expect(referenceSeason(new Map([['2024-2025', cold.slice(0, 29)]]), '2025-06-01')).toBeNull();
+    expect(referenceSeason(new Map([['2024-2025', cold.slice(0, 30)]]), '2025-06-01')).not.toBeNull();
   });
 
   it('shifts the balance point by ΔT and sums the difference day by day', () => {
@@ -167,5 +172,14 @@ describe('S-1.10 data quality', () => {
       '2024-03-20',
     ]);
     expect(uncertainDays(records.filter((r) => r.room === 'r2'), estimated, '2024-03-01', '2024-04-02').size).toBe(0);
+  });
+});
+
+describe('écart entre la simulation et la règle ADEME', () => {
+  it('se juge par degré demandé', () => {
+    expect(closeToAdeme(3.9, -1)).toBe(true);
+    expect(closeToAdeme(-6, -1)).toBe(false);
+    expect(closeToAdeme(-6, -2)).toBe(true);
+    expect(closeToAdeme(3, 0.5)).toBe(true);
   });
 });

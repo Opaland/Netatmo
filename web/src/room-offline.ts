@@ -5,12 +5,12 @@
 //     have theirs, ongoing or over;
 //   - estimateOffline: their share estimated from the meter, Linky − the rooms still measured −
 //     the usual « autres usages », marked « estimée » wherever it is shown;
-//   - notComparable: the rooms left out of a comparison with last year because one of the two
+//   - longLosses: the rooms left out of a comparison with last year because one of the two
 //     periods has days without reading;
 //   - stopped rooms: a radiator switched off ON PURPOSE (a stove heats the room…), declared in
 //     ⚙ Mon logement: « arrêté depuis le … (poêle) », no alert, no estimate (a stove uses next to
 //     no electricity), and its fall is a change of heating, not « vos réglages ».
-import { type Category, type DayRecord, addDays, minusYears, rawRecords } from './aggregate';
+import { type Category, type DayRecord, addDays, minusYears, pairOf, rawRecords } from './aggregate';
 import { uncertainDays } from './checks';
 import { type LostDays, type Weather, dju, linearFit, referenceWindows } from './analysis';
 import { andList, dayShort } from './glossary';
@@ -120,6 +120,29 @@ export function applyStopped(runs: OfflineRun[], stopped: StoppedRoom[], minDays
   return out;
 }
 
+const HEATED_AGAIN = 7;
+/** Days a radiator may still heat after the day declared: that day is often an approximate one. */
+const STOP_SLACK = 21;
+/**
+ * A radiator switched off on purpose may still send its days, at 0: from its last heated day on they
+ * are no reading, so that every screen says the same stop. One heated again since (HEATED_AGAIN days or
+ * more after a pause as long: the declaration was forgotten) keeps its days, or two mild days would say « arrêté » again.
+ */
+export function withoutIdleStops(records: DayRecord[], stopped: StoppedRoom[]): DayRecord[] {
+  if (!stopped.length) return records;
+  const idle = new Map(stopped.map((s) => [s.room, addDays(s.from, -1)])); // the last day kept
+  for (const s of stopped) {
+    const days = [...new Set(records.filter((r) => r.room === s.room && r.kwh > 0 && r.day >= s.from).map((r) => r.day))].sort();
+    let again = 0; // heated days since a real pause, or well after the day declared, which may be early
+    for (const d of days) {
+      if (again || d > addDays(idle.get(s.room)!, HEATED_AGAIN) || d > addDays(s.from, STOP_SLACK)) again++;
+      idle.set(s.room, d);
+    }
+    if (again >= HEATED_AGAIN) idle.delete(s.room);
+  }
+  return records.filter((r) => r.day <= (idle.get(r.room) ?? '9'));
+}
+
 /**
  * Runs of OFFLINE_MIN_DAYS days or more where a room had no reading while at least one other
  * room had one. A room is followed from its first reading on; the days lost for every room
@@ -215,19 +238,6 @@ export function offlineText(run: Pick<OfflineRun, 'from' | 'to' | 'ongoing' | 's
 export const LOST_SHARE = 0.1;
 
 /**
- * Rooms to leave out of a comparison of [from, to] with the same days a year earlier: those
- * without a reading for more than LOST_SHARE of either window (#346: a room that is no longer
- * measured is not « en baisse »). Below it the room stays and only its lost days go (lostRoomDays,
- * verdict): two weeks offline a year ago took whole rooms out of « 12 mois », which then said +22 %
- * where « Année » said −4 %. A room switched off on purpose stays: its fall is real (a change of heating).
- */
-export function notComparable(runs: OfflineRun[], from: string, to: string): Set<string> {
-  const live = runs.filter((r) => !r.stopped);
-  const tooMany = (room: string, f: string, t: string) => offlineDaysIn(live, room, f, t) > LOST_SHARE * offlineDaysIn([{ room, from: f, to: t, days: 0, ongoing: false }], room, f, t);
-  return new Set(live.map((r) => r.room).filter((room) => tooMany(room, from, to) || tooMany(room, minusYears(from), minusYears(to))));
-}
-
-/**
  * #1000, #1001: the days without a reading of each raw room, from its first one to `last` — a room out
  * of reach, or every room on a day the source returned nothing (offlineRuns skips those: no room is
  * offline then, but the day is missing all the same). A room switched off on purpose loses nothing from
@@ -258,8 +268,10 @@ export function pairedRecords(records: DayRecord[], from: string, to: string, kn
     const out = new Set<string>();
     for (const d of days) if (d >= minusYears(from) && d <= minusYears(to)) out.add(d);
     for (let d = from; d <= to; d = addDays(d, 1)) {
-      if (days.has(d)) out.add(minusYears(d));
-      else if (out.has(minusYears(d))) out.add(d);
+      const pair = pairOf(d);
+      if (!pair) continue;
+      if (days.has(d)) out.add(pair);
+      else if (out.has(pair)) out.add(d);
     }
     if (out.size) drop.set(room, out);
   }
@@ -274,7 +286,15 @@ export function pairedRecords(records: DayRecord[], from: string, to: string, kn
 
 /** The days of [from, to] on which one of the rooms read in it at least has no reading (a room gone for good loses none). */
 export function lostDaysIn(records: DayRecord[], lost: LostDays, from: string, to: string): Set<string> {
-  const rooms = new Set(rawRecords(records.filter((r) => r.day >= from && r.day <= to)).map((r) => r.room));
+  return lostDaysOf(roomsRead(records, [from, to]), lost, from, to);
+}
+
+/** The raw rooms read in one of the periods at least. */
+function roomsRead(records: DayRecord[], ...periods: [string, string][]): Set<string> {
+  return new Set(rawRecords(records.filter((r) => periods.some(([f, t]) => r.day >= f && r.day <= t))).map((r) => r.room));
+}
+
+function lostDaysOf(rooms: Set<string>, lost: LostDays, from: string, to: string): Set<string> {
   const days = new Set<string>();
   for (const [room, gone] of lost) if (rooms.has(room)) for (const d of gone) if (d >= from && d <= to) days.add(d);
   return days;
@@ -291,8 +311,10 @@ export function unreadDays(records: DayRecord[], from: string, to: string): Set<
 
 /**
  * The raw rooms read in [from, to] or a year earlier but silent, on their own, for more than LOST_SHARE
- * of either (notComparable's rule, on `lost`): out of a comparison, and named. The days nobody was read
- * are no fault of a room: they leave both sides.
+ * of either: out of a comparison, and named (#346: a room no longer measured is not « en baisse »). Below
+ * it the room stays and only its lost days go: two weeks offline a year ago took whole rooms out of
+ * « 12 mois », which then said +22 % where « Année » said −4 %. The days nobody was read are no fault of a
+ * room: they leave both sides. One switched off on purpose loses no day: its fall is real.
  */
 export function longLosses(records: DayRecord[], lost: LostDays, from: string, to: string, years = 1): Set<string> {
   const out = new Set<string>();
@@ -302,7 +324,7 @@ export function longLosses(records: DayRecord[], lost: LostDays, from: string, t
     for (const [room, days] of lost) if ([...days].filter((d) => d >= f && d <= t && !nobody.has(d)).length > LOST_SHARE * span) out.add(room);
   }
   if (!out.size) return out;
-  const seen = new Set(rawRecords(records.filter((r) => (r.day >= from && r.day <= to) || (r.day >= minusYears(from, years) && r.day <= minusYears(to, years)))).map((r) => r.room));
+  const seen = roomsRead(records, [from, to], [minusYears(from, years), minusYears(to, years)]);
   return new Set([...out].filter((room) => seen.has(room)));
 }
 
@@ -326,15 +348,18 @@ export interface ReadOnBoth {
  */
 export function readOnBoth(records: DayRecord[], known: LostDays, from: string, to: string, years = 1): ReadOnBoth {
   const [pf, pt] = [minusYears(from, years), minusYears(to, years)];
+  // no earlier year at all: nothing is compared, so nothing leaves
+  if (!records.some((r) => r.room !== WOOD_ROOM && r.day <= pt)) known = new Map();
   const lost = lostFromStart(records, known, pf, pt);
   const silent = longLosses(records, lost, from, to, years);
   const kept = withoutRooms(records, silent).records;
-  const [goneNow, goneBefore] = [lostDaysIn(kept, lost, from, to), lostDaysIn(kept, lost, pf, pt)];
+  // the rooms read on either side: one switched off on purpose, silent some days before its stop, did not use 0
+  const rooms = roomsRead(kept, [from, to], [pf, pt]);
+  const [goneNow, goneBefore] = [lostDaysOf(rooms, lost, from, to), lostDaysOf(rooms, lost, pf, pt)];
   const cut = new Set<string>(goneBefore); // a February 29th lost a year earlier has no pair: it goes alone
   let days = 0;
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const before = minusYears(d, years);
-    const pair = before.slice(5) === d.slice(5) ? before : null; // February 29th: no pair either
+    const pair = pairOf(d, years); // February 29th: none
     if (goneNow.has(d) || (pair && goneBefore.has(pair))) {
       cut.add(d);
       if (pair) cut.add(pair);
@@ -344,7 +369,7 @@ export function readOnBoth(records: DayRecord[], known: LostDays, from: string, 
 }
 
 /**
- * The days lost, with those of [from, to] before the first reading of each room read in it: an archive
+ * The days lost, with those of [from, to] before the first reading of each room: an archive
  * started on 20 November has no first half of November, it did not use 0 kWh (lostRoomDays starts at
  * the first reading, for the screens that say which days are missing).
  */
@@ -352,14 +377,41 @@ function lostFromStart(records: DayRecord[], lost: LostDays, from: string, to: s
   const first = new Map<string, string>();
   for (const r of rawRecords(records)) if (r.room !== WOOD_ROOM && !(first.get(r.room)! <= r.day)) first.set(r.room, r.day);
   let out: Map<string, Set<string>> | null = null;
+  if (![...first.values()].some((d) => d <= to)) return lost; // no earlier year at all: nothing is compared
   for (const [room, start] of first) {
-    if (start <= from || start > to) continue;
+    if (start <= from) continue;
     out ??= new Map(lost);
     const days = new Set(lost.get(room));
+    // up to its first reading, even after `to`
     for (let d = from; d < start; d = addDays(d, 1)) days.add(d);
     out.set(room, days);
   }
   return out ?? lost;
+}
+
+const SIDE_DAYS = 7;
+
+/**
+ * The records completed for a projection: each day of [from, to] a room lost gets the mean of its nearest
+ * readings, up to a week on either side. The days to come are taken from the earlier years: a hole there is
+ * no saving to come (a February unread a year ago made the year-end +34 %). Never shown as a reading.
+ */
+export function withLostDays(records: DayRecord[], lost: LostDays, from: string, to: string): DayRecord[] {
+  const wanted = new Map([...lost].map(([room, days]) => [room, [...days].filter((d) => d >= from && d <= to)] as const).filter(([, days]) => days.length));
+  if (!wanted.size) return records;
+  const read = new Map<string, DayRecord[]>();
+  for (const r of rawRecords(records)) if (wanted.has(r.room)) (read.get(r.room) ?? read.set(r.room, []).get(r.room)!).push(r);
+  const out = [...records];
+  for (const [room, rs] of read) {
+    rs.sort((a, b) => (a.day < b.day ? -1 : 1));
+    for (const day of wanted.get(room)!) {
+      const i = rs.findIndex((r) => r.day > day);
+      const at = i < 0 ? rs.length : i;
+      const near = [...rs.slice(Math.max(0, at - SIDE_DAYS), at), ...rs.slice(at, at + SIDE_DAYS)];
+      out.push({ day, room, cat: rs[0].cat, kwh: near.reduce((s, r) => s + r.kwh, 0) / near.length });
+    }
+  }
+  return out;
 }
 
 /** « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or '' (one sentence for every verdict). */
@@ -425,8 +477,9 @@ export function incompleteParts(records: DayRecord[], from: string, to: string, 
  *     was not counted all along). « The start » is the later of `prevFrom` and the household's
  *     first day of data, so that a room read from the first day is never « added ».
  * Comparing with them makes a rise, or a fall, out of a measure that does not exist: they are left
- * out of BOTH sides and named, never the whole period. The rooms of `keep` stay: a radiator
- * switched off on purpose is a change of heating (#346), its fall is real. Day records that are no
+ * out of BOTH sides and named, never the whole period. The rooms of `keep` stay when they have an
+ * earlier year: a radiator switched off on purpose is a change of heating (#346), its fall is real; one
+ * added since has nothing to fall from, stopped or not. Day records that are no
  * room (the stove's wood, WOOD_ROOM) stay too. One rule for every comparison of two periods.
  */
 export function unmeasuredReasons(records: DayRecord[], from: string, to: string, prevFrom: string, prevTo: string, keep: Set<string> = new Set()): Map<string, string | null> {
@@ -435,7 +488,6 @@ export function unmeasuredReasons(records: DayRecord[], from: string, to: string
   for (const r of records) {
     if (r.room === WOOD_ROOM) continue;
     if (!dataFirst || r.day < dataFirst) dataFirst = r.day;
-    if (keep.has(r.room)) continue;
     (byRoom.get(r.room) ?? byRoom.set(r.room, []).get(r.room)!).push(r);
   }
   const start = prevFrom > dataFirst ? prevFrom : dataFirst;
@@ -446,7 +498,7 @@ export function unmeasuredReasons(records: DayRecord[], from: string, to: string
     if (!now && !prev) continue; // not in the comparison at all
     const first = rs.reduce((a, r) => (r.day < a ? r.day : a), rs[0].day);
     if (first > start) out.set(room, first);
-    else if (!now || !prev) out.set(room, null);
+    else if ((!now || !prev) && !keep.has(room)) out.set(room, null);
   }
   return out;
 }
@@ -463,8 +515,11 @@ export const unmeasuredRooms = (records: DayRecord[], from: string, to: string, 
 export function referenceUnmeasured(records: DayRecord[], from: string, to: string, keep: Set<string> = new Set()): Map<string, string | null> {
   const first = records.reduce((a, r) => (r.room !== WOOD_ROOM && (!a || r.day < a) ? r.day : a), '');
   const out = new Map<string, string | null>();
-  for (const w of referenceWindows(from, to, first))
+  for (const w of referenceWindows(from, to, first)) {
+    // a year nothing was read is no reference (verdict drops it): no room is to blame for it
+    if (!records.some((r) => r.room !== WOOD_ROOM && r.day >= w.f && r.day <= w.t)) continue;
     for (const [room, why] of unmeasuredReasons(records, from, to, w.f, w.t, keep)) if (!out.has(room) || why) out.set(room, why);
+  }
   return out;
 }
 

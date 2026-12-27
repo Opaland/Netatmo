@@ -54,12 +54,21 @@ export function periodDays(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
 }
 
+/**
+ * The balance (« solde à payer ») typed in place of the whole bill: under half of what the app
+ * counts, unless the kWh of the invoice are that low too (other dates: the lines below say it).
+ */
+export const looksLikeBalance = (inv: Pick<Invoice, 'amount' | 'kwh'>, r: { appTotal: number | null; appKwh: number }): boolean =>
+  r.appTotal !== null && inv.amount < r.appTotal / 2 && (inv.kwh === null || inv.kwh >= r.appKwh / 2);
+
 export interface InvoiceData {
   linky: Map<string, number>; // day -> kWh, whole home
   heat: Map<string, number>; // day -> kWh, radiators (Intuis)
   water: Map<string, number>; // day -> kWh, water heater (Intuis)
   priceAt: PriceAt; // regulated price row of the contract in force that day
   offShare: number; // share of kWh drawn in off-peak hours (0..1); 0 for a single-price offer
+  /** #1020: that share for one day (undefined: `offShare`). */
+  offAt?: (day: string) => number | undefined;
   /** Energy cost of the radiators / water heater computed by the app (tariff columns), if any. */
   heatCost?: number | null;
   waterCost?: number | null;
@@ -117,7 +126,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
   let waterKwh = 0;
   let unpricedHeatKwh = 0; // radiators / water heater of the days without a price (costOf skips them)
   let unpricedWaterKwh = 0;
-  const s = Math.min(1, Math.max(0, d.offShare));
+  const share = (day: string) => Math.min(1, Math.max(0, d.offAt?.(day) ?? d.offShare));
   const hasLinky = d.linky.size > 0;
   for (let day = inv.from; day <= inv.to; day = addDays(day, 1)) {
     const p = d.priceAt(day);
@@ -136,6 +145,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
     linkyKwh += k;
     linkyDays++;
     if (p) {
+      const s = share(day);
       energy += k * (s * p.hc + (1 - s) * p.hp);
       priced += k;
     } else unpricedDays++;
@@ -195,6 +205,9 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
   }
   if (inv.kwh !== null) {
     const diff = inv.kwh - base.appKwh;
+    // two days read late: as much as the days at the two ends of the period, more than its mean in winter
+    const edge = [-2, -1, 0, 1, 2].flatMap((i) => [d.linky.get(addDays(inv.from, i)), d.linky.get(addDays(inv.to, i))]).filter((v) => v !== undefined);
+    const twoDays = 2 * Math.max(base.appKwh / days, ...edge);
     const e = diff * avgPrice;
     explained += e;
     if (Math.abs(diff) >= 1) {
@@ -208,7 +221,7 @@ export function reconcile(inv: Invoice, d: InvoiceData): Reconciliation {
               `La facture compte ${kwh(diff)} de moins que les radiateurs et le chauffe-eau (−${eur(e)}) : relevé estimé ou dates de relevé décalées.`
           : inv.estimated
           ? `Relevé estimé : la facture compte ${kwh(diff)} ${diff > 0 ? 'de plus' : 'de moins'} que le compteur Linky (${diff > 0 ? '+' : '−'}${eur(e)}). Ils seront régularisés sur la prochaine facture relevée.`
-          : `La facture compte ${kwh(diff)} ${diff > 0 ? 'de plus' : 'de moins'} que le compteur Linky (${diff > 0 ? '+' : '−'}${eur(e)}) : dates de relevé décalées d'un jour ou deux, ou index estimé non signalé.`,
+          : `La facture compte ${kwh(diff)} ${diff > 0 ? 'de plus' : 'de moins'} que le compteur Linky (${diff > 0 ? '+' : '−'}${eur(e)}) : ${Math.abs(diff) <= twoDays ? "dates de relevé décalées d'un jour ou deux" : 'bien plus qu’une date de relevé décalée, vérifiez la période recopiée'}, ou index estimé non signalé.`,
       });
     } else {
       lines.push({ kind: 'kwh', eur: 0, text: `Mêmes kWh que le compteur Linky (${kwh(inv.kwh)}).` });

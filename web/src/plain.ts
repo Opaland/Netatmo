@@ -84,9 +84,9 @@ export function verdictSentences(v: PlainVerdict, from: string, kwh = 'kWh'): st
  * depuis le 5 novembre : cette pièce n'est pas comptée. » (`since` null: not measured a year
  * earlier, so not comparable).
  */
-export function leftSentence(name: string, since: string | null): string {
+export function leftSentence(name: string, since: string | null, advise = false): string {
   return since
-    ? `${name} ne répond plus depuis le ${dayOf(since)} ${monthOf(since)} : cette pièce n'est pas comptée.`
+    ? `${name} ne répond plus depuis le ${dayOf(since)} ${monthOf(since)} : cette pièce n'est pas comptée.${advise ? " Prévenez la personne qui a installé l'appli." : ''}`
     : `${name} n'est pas comptée : cette pièce ne répondait pas l'an dernier.`;
 }
 
@@ -155,9 +155,12 @@ export function roomFeel(temp: number, threshold: number): string {
 /** Whether the heating reached the temperature asked for ('' without a request known). */
 export function heatingSentence(temp: number, asked: number | null): string {
   if (asked === null || !Number.isFinite(asked)) return '';
-  const said = `${nf0.format(Math.round(asked))} °C`; // #1018: written when it is reached too
-  if (temp >= asked - 1) return `Le chauffage atteint la température demandée (${said}).`;
-  return `La pièce reste sous la température demandée (${said}).`;
+  // the temperature asked for is written, so the sentence has to hold beside it: « 17,0 °C » does not
+  // reach « 18 °C », it is a degree short
+  const written = `${asked.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} °C`;
+  if (temp >= asked - 0.2) return `Le chauffage atteint la température demandée (${written}).`;
+  if (temp >= asked - 1) return `La température demandée (${written}) est atteinte à 1 °C près.`;
+  return `La pièce reste sous la température demandée (${written}).`;
 }
 
 // ------------------------------------------------------------------ checks (tests and review)

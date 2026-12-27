@@ -24,8 +24,8 @@ export interface LexiconEntry {
 
 /**
  * The terms, in the order of the lexicon. Vocabulary proposed by #748, to be confirmed by the
- * owner: « talon » and « veille » name the same thing (the Usages tab says « Veille », the absences
- * « talon »); both are defined, each pointing to the other, until one word is chosen.
+ * owner: « talon » and « veille » name the same thing; the screens say « veille », « talon » stays
+ * defined for those who meet it elsewhere (supplier, forums).
  */
 export const GLOSSARY: Record<Term, LexiconEntry> = {
   kwh: { label: 'kWh', def: "Un kWh, c'est l'électricité d'un radiateur de 1 000 watts allumé une heure.", match: /\bkWh\b/ },
@@ -47,7 +47,7 @@ export const GLOSSARY: Record<Term, LexiconEntry> = {
   cop: {
     label: 'COP',
     def: "Le coefficient de performance : les kWh de chaleur donnés pour 1 kWh d'électricité.",
-    match: /\bCOP\b/,
+    match: /\bS?COP\b/,
   },
   talon: {
     label: 'talon',
@@ -190,6 +190,10 @@ function wrap(n: Text, hit: { t: Term; at: number; len: number }): Text | null {
   span.innerHTML = html(term(hit.t, (n.nodeValue ?? '').slice(hit.at, hit.at + hit.len)));
   const mid = n.splitText(hit.at);
   const rest = mid.splitText(hit.len);
+  // a button is a box: the line broke between « ( » and it, and before the « ) »
+  if (n.data.endsWith('(')) (n.data = n.data.slice(0, -1)), span.prepend('(');
+  const end = /^[).,;]+/.exec(rest.data)?.[0];
+  if (end) (rest.data = rest.data.slice(end.length)), span.append(end);
   mid.replaceWith(span);
   return rest.nodeValue ? rest : null;
 }

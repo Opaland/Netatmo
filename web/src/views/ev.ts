@@ -6,10 +6,11 @@ import { KVA_STEPS, compareOffers, daySplits, offPeakShares } from '../analysis'
 import { datasetDoc, ds, state } from '../app';
 import { lastCurveDay } from '../curve';
 import { loadCurve } from '../data';
-import { EV_DEFAULT, type EvInput, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, noOffersText, parseEvInput } from '../ev';
+import { daysBetween } from '../periods';
+import { EV_DEFAULT, type EvInput, MIN_OFFER_DAYS, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, noOffersText, parseEvInput } from '../ev';
 import { periodAt, simulatedOver } from '../offers';
 import { tenant } from '../tenant';
-import { contracts, esc, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
+import { contracts, esc, firstDay, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
 import { html } from '../trusted';
 import '../simulators.css';
 import { lsKey } from '../scope';
@@ -131,9 +132,9 @@ export function mountEv(view: HTMLElement) {
     const bWith = best(withEv);
     const bWithout = best(without);
     const days = withEv.hphc.days;
-    if (!days) {
+    if (days < MIN_OFFER_DAYS) {
       // #946: the days do not depend on the charge typed, but on the power: no Base offer above 15 kVA
-      zone.innerHTML = html(`<p class="hint">${esc(noOffersText(kvaAt(last), base, hphc, d.tempo.rows))}</p>${simulatedAt}`);
+      zone.innerHTML = html(`<p class="hint">${esc(noOffersText(kvaAt(last), base, hphc, d.tempo.rows, daysBetween(firstDay(), last)))}</p>${simulatedAt}`);
       peakZone.innerHTML = html('');
       return;
     }

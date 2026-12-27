@@ -57,7 +57,7 @@ fond crème, ni accent violet.
 |---|---|---|
 | Neutres | sand (gris chaud) | gris bleuté « givre » : page `#eef2f5`, carte blanche, trait `#cfd8e0` |
 | Texte et actions | sand 12, accent iris | une seule encre « nuit » `#14233b` pour le texte, les boutons, l'onglet actif |
-| Couleurs de données | inchangées | **inchangées** : chauffage `#ef5f00`, eau chaude `#0090ff`, états, pièces, tarifs |
+| Couleurs de données | inchangées | **inchangées** : chauffage `#ef5f00`, eau chaude `#0090ff` (depuis #904 : `#0058a3`), états, pièces, tarifs |
 | Police | Atkinson Hyperlegible Next pour les titres | **Barlow Semi Condensed 600** pour les chiffres et les titres (SIL OFL 1.1, 22 kB en woff2 latin) ; texte courant dans la police du système |
 | Cartes | toutes à bordure | la carte est réservée à un **objet** (un graphique, une alerte) ; les listes sont des lignes séparées par un trait |
 | Élément signature | aucun | **le fil des jours** : sept jours mesurés, sept jours attendus, la température dehors écrite sous chaque jour |

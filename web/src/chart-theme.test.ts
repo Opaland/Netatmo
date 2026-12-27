@@ -34,7 +34,7 @@ const TOKENS: Record<string, string> = {
   '--font-xs': '0.8125rem',
   '--font-sm': '0.875rem',
   '--usage-heating': '#ef5f00',
-  '--usage-water': '#0090ff',
+  '--usage-water': '#0058a3',
   ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`--room-${i + 1}`, `#00000${i}`])),
 };
 const read = (n: string) => TOKENS[n] ?? '';

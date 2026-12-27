@@ -75,6 +75,7 @@ const DESTINATIONS = {
   usages: ['#linky-chart canvas', '#pmax-chart canvas', '#offload-zone table', '#share-card .counted', '#power-card .counted', '#peak-time', 'a[href="#usages-veille"]', 'a[href="#usages-heures-creuses"]'],
   'usages-journee': ['#curve-typical canvas', '#curve-day-chart canvas', '#hour-grid canvas', '#curve-card .counted'],
   'usages-veille': ['#standby-card .counted', 'text:en permanence'],
+  'usages-flux': ['.flow .row[href^="#piece-"]', '.flow .row[href="#chauffe-eau"]', '#flow-card .counted'],
   'usages-autres': ['#bd-parts .row', '#breakdown-card .counted'],
   'usages-heures-creuses': ['#offpeak-chart canvas', '#offpeak-card .counted', 'text:Heures pleines / creuses'],
   // #498 (D29): the summary and its list, then one sub-page per card of the former single page
@@ -92,7 +93,7 @@ const DESTINATIONS = {
   rapport: ['.report .kpis', '#report-offers table'],
   'outils-offres': ['#offers-chart canvas', '#market-card h2'],
   'outils-voiture': ['#ev-card #ev-result table'],
-  'outils-pac': ['#hp-card #hp-result table'],
+  'outils-pac': ['#hp-card #hp-result table', '#hp-card #hp-wood', '#hp-card .bill-lines', 'text:À montrer à l’installateur'],
   // #356: production profile, result per size (prices of the contract offered), amiante, hypotheses
   'outils-solaire': ['#solar-card #solar-profile strong', '#solar-result h3', '#solar-result .list .row', '.sim-note', 'text:amiante', 'text:Hypothèses de ce résultat', 'text:pilotage avant la batterie'],
   // #453: the water heater's year, the three options (COP offered as an assumption), legionella under 55 °C not shown by default
@@ -103,6 +104,7 @@ const DESTINATIONS = {
   'outils-economies': ['ol.gestes #geste-offre .geste-eur', '#geste-consigne a[href="#outils-consigne"]', 'a[href="#usages-veille"] .s', 'text:par an'],
   'outils-gestes': ['#acts-form #act-save', '#acts-list li.act [data-act-edit]', 'text:Comment c’est calculé'], // #808
   'outils-teletravail': ['#telework-card'],
+  'outils-depart': ['#depart-card #dep-total', '#depart-card .bill-lines', '.dep-steps', '.sim-note'],
   'outils-facture': ['#invoice-card #inv-add'],
   'historique-volets': ['#shutters-card', '#shutters-card .card-period', '#shutters-card .counted', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
   'outils-analyse': ['#insight-card .insight-usage'],
@@ -375,7 +377,7 @@ try {
       for (const p of [other, page]) {
         await p.waitForSelector('#lock-notice', { timeout: 15000 }).catch(() => {});
         const n = await p.locator('#lock-notice p').innerText().catch(() => '');
-        check(/^Verrouillé après 15 min sans activité/.test(n), `inactivité : message attendu, lu « ${n} »`);
+        check(/^Verrouillé après 15\smin sans activité/.test(n), `inactivité : message attendu, lu « ${n} »`);
         const tab = await p.title();
         check(tab === 'Historique énergie', `D100 : une fois verrouillé, l’onglet dit encore « ${tab} »`);
       }
@@ -516,7 +518,7 @@ try {
         if (kva === '15') {
           await page.waitForSelector('#ev-peak h3', { timeout: 15000 });
           const peak = await page.locator('#ev-peak').innerText();
-          check(/puissance simulée \(15 kVA\)/.test(peak) && !/aujourd'hui/.test(peak), `#946 : dépassements comptés à la puissance simulée sans le dire (${peak.slice(0, 200)})`);
+          check(/puissance simulée \(15\skVA\)/.test(peak) && !/aujourd'hui/.test(peak), `#946 : dépassements comptés à la puissance simulée sans le dire (${peak.slice(0, 200)})`);
         }
         check(want ? said.includes(want) : /Avec la voiture/.test(said) && !/simulée/.test(said), `#946 : voiture, puissance simulée « ${kva} » : ${said.slice(-200)}`);
       }
@@ -590,10 +592,10 @@ try {
       check((await page.inputValue('[data-market="weekHp"]')) === '0,2222', '#798 : le prix tapé est perdu quand on change la puissance');
       // #946: no Base offer above 15 kVA: said here and on the electric car, where the power simulated holds too
       await page.selectOption('[data-set=simKva]', '18');
-      check(/18 kVA : aucun tarif réglementé Base/.test(await page.locator('#offers-none').innerText()), '#946 : l’offre absente à 18 kVA n’est pas nommée');
+      check(/18\skVA\s: aucun tarif réglementé Base/.test(await page.locator('#offers-none').innerText()), '#946 : l’offre absente à 18 kVA n’est pas nommée');
       await go(page, 'outils-voiture');
       await page.waitForSelector('#ev-sim-kva', { timeout: 15000 });
-      check(/18 kVA : aucun tarif réglementé Base/.test(await page.locator('#ev-result').innerText()), '#946 : voiture électrique, la puissance simulée sans tarif n’est pas dite');
+      check(/18\skVA\s: aucun tarif réglementé Base/.test(await page.locator('#ev-result').innerText()), '#946 : voiture électrique, la puissance simulée sans tarif n’est pas dite');
       await go(page, 'outils-offres');
       await page.selectOption('[data-set=simKva]', { index: 0 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
@@ -608,6 +610,11 @@ try {
       check((await page.locator('#market-card table tbody tr').count()) === 4, '#798 : les quatre offres ne sont pas dans le tableau');
       const note = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('offre-marche')).map((k) => localStorage.getItem(k)));
       check(note.length === 1 && !/Fictive|0\.23/.test(note[0]), '#798 : l’offre n’est pas chiffrée sur l’appareil');
+      // #1014: the price of a year typed as the one of a month is said, the offer still compared
+      check(!/montant d’une année/.test(await page.locator('#market-card').innerText()), '#1014 : un abonnement de 16 € par mois est mis en doute');
+      await page.click('#market-form summary');
+      await type({ monthly: '198' });
+      await page.waitForFunction(() => /montant d’une année/.test(document.getElementById('market-card')?.innerText ?? '') && document.getElementById('market-result'), null, { timeout: 15000 }).catch(() => check(false, '#1014 : un abonnement de 198 € par mois n’est pas signalé'));
       await page.click('#market-form summary');
       await page.click('#market-clear');
       await page.waitForFunction(() => !document.getElementById('market-result') && !Object.keys(localStorage).some((k) => k.includes('offre-marche')), null, { timeout: 15000 }).catch(() => check(false, '#798 : l’offre effacée reste'));
@@ -629,6 +636,10 @@ try {
           return [...document.querySelectorAll('#view .table-wrap :is(th, td:first-child)')].filter((c) => !['rgba(0, 0, 0, 0)', paper].includes(getComputedStyle(c).backgroundColor)).length;
         });
         check(cells === 0, `#942 : à l'impression, ${cells} cellule(s) de tableau gardent un fond d'écran sur le papier`);
+        await paper('rapport');
+        await page.waitForSelector('#report-pmax table', { state: 'attached', timeout: 15000 });
+        const cut = await page.evaluate(() => [...document.querySelectorAll('#view .table-wrap')].filter((t) => [...t.querySelectorAll('tr')].at(-1).getBoundingClientRect().bottom > t.getBoundingClientRect().bottom + 1).map((t) => t.previousElementSibling?.textContent?.slice(0, 40)));
+        check(cut.length === 0, `à l'impression, des lignes de tableau manquent sur le papier (${cut.join(' | ')})`);
         await paper('accueil');
         const keys = await page.evaluate(() => [...document.querySelectorAll('#view .legend i')].map((i) => getComputedStyle(i).printColorAdjust));
         check(keys.length > 0 && keys.every((k) => k === 'exact'), `#903 : à l'impression, les clés de légende ne gardent pas leur couleur (print-color-adjust : ${[...new Set(keys)].join(', ') || 'aucune clé'})`);
@@ -716,6 +727,25 @@ try {
       check(/hors ligne/.test(await page.locator('#etat-todo').innerText()), '#888 : la consigne ne dit pas que la pièce est hors ligne');
     }
     await checkHeight(page, 'etat', 'iphone');
+    // « Je pars »: a longer absence saves more, crossed dates are said, the room out of reach is
+    // named, and nothing of an empty home is written on the device
+    const kept = () => page.evaluate(() => JSON.stringify({ ...localStorage }));
+    await page.evaluate(() => void (location.hash = '#outils-depart'));
+    await page.waitForSelector('#dep-total');
+    const before = await kept();
+    const total = async () => Number((await page.locator('#dep-total').innerText()).replace(/[\s\u00a0\u202f]/g, '').match(/\d+/)?.[0] ?? 0);
+    const week = await total();
+    const from = await page.locator('#dep-from').inputValue();
+    const later = (n) => new Date(Date.parse(from) + n * 86400000).toISOString().slice(0, 10);
+    await page.locator('#dep-to').fill(later(21));
+    const long = await total();
+    check(long > week, `« Je pars » : trois semaines (${long} €) ne rapportent pas plus qu'une (${week} €)`);
+    await page.locator('#dep-to').fill(later(-2));
+    check(/retour après le départ/.test(await page.locator('#dep-result').innerText()), '« Je pars » : un retour avant le départ n’est pas dit');
+    check(/Radiateur arrêté\s: \S/.test(await page.locator('#dep-frost').innerText()), '« Je pars » : la pièce au poêle, sans radiateur, n’est pas signalée pour le gel');
+    check(/hors ligne\s: \S/.test(await page.locator('.dep-steps').innerText()), '« Je pars » : la pièce hors ligne n’est pas nommée');
+    const after = await kept();
+    check(after === before && !after.includes(later(21)), '« Je pars » : des dates d’absence sont écrites sur l’appareil');
   }
 
   // #311 / #302: Accueil holds in 3 iPhone screens; one period for the screen, each comparison named
@@ -825,7 +855,7 @@ try {
     const amount = (t) => (/(\d[\d\s\u00a0\u202f]*)\s?€/.exec(t ?? '')?.[1] ?? '').replace(/[\s\u00a0\u202f]/g, '');
     const verdict = (await p.locator('.verdict').innerText()).replace(/\s+/g, ' ');
     const spentYear = amount(/(\d[\d\s\u00a0\u202f]*\s?€) d.électricité/.exec(verdict)?.[1]);
-    const endYear = amount(/fin d.année ≈ (\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
+    const endYear = amount(/fin d.année ≈\s(\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
     // D165: the tile of the period shown says its change on last year, never the amount a second time;
     // the amount of the tile is read with another period
     const yearTile = await p.locator('.home-tiles .kpi').nth(1).innerText();
@@ -856,7 +886,7 @@ try {
     await p.click('#demo');
     await ready(p, 60000);
     await p.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
-    for (const tool of ['solaire', 'voiture', 'pac', 'thermodynamique', 'consigne', 'teletravail', 'offres']) {
+    for (const tool of ['solaire', 'voiture', 'pac', 'thermodynamique', 'consigne', 'teletravail', 'depart', 'offres']) {
       await go(p, `outils-${tool}`);
       let over = 0;
       for (let i = 0; i < 20; i++) {
@@ -939,10 +969,12 @@ try {
         // #981: a date typed one digit at a time is the date saved; the period that changes place
         // keeps the focus and says its new number
         const dates = () => p.evaluate(() => [...document.querySelectorAll('[data-contract][data-field=from]')].map((f) => f.value));
-        const typeDate = async (i, digits) => {
+        const typeDate = async (i, digits, flip = null) => {
           await p.focus(`[data-contract="${i}"][data-field="from"]`);
           await p.click(`[data-contract="${i}"][data-field="from"]`, { position: { x: 14, y: 22 } });
-          for (const d of digits) {
+          for (const [k, d] of [...digits].entries()) {
+            // #990: the system turns dark (at sunset) in the middle of the typing
+            if (k === 3 && flip) await p.emulateMedia({ colorScheme: flip });
             await p.keyboard.press(d);
             await p.waitForTimeout(60);
           }
@@ -955,11 +987,57 @@ try {
         if (BROWSER === 'webkit') progress('#981 : date tapée non mesurée (champ sans saisie au clavier)');
         else {
           const before = await dates();
+          await typeDate(1, '11162023', 'dark');
+          check((await dates())[1] === '2023-11-16', `#990 : le thème du système change pendant la frappe, 16/11/2023 devient ${(await dates())[1]}`);
+          await p.emulateMedia({ colorScheme: 'light' });
           await typeDate(1, '11152023'); // the browser of the test types month first
           check((await dates())[1] === '2023-11-15', `#981 : 15/11/2023 tapé chiffre à chiffre devient ${(await dates())[1]}`);
+          // left on a year that is not whole, the date goes back to the one before, and it is said
+          await typeDate(1, '120502');
+          const back = await p.evaluate(() => ({ note: document.querySelector('.contract-back')?.textContent.replace(/\s/g, ' ') ?? '', said: document.getElementById('sr-status').textContent.replace(/\s/g, ' ') }));
+          check((await dates()).join() === `${before[0]},2023-11-15` && /reste au 15 novembre 2023/.test(back.note) && back.note === back.said, `#990 : date incomplète, ${await dates()} (${JSON.stringify(back)})`);
+          // the press or the Tab that leaves an incomplete date still acts (the redraw at once lost it)
+          const half = async () => {
+            await p.focus('[data-contract="1"][data-field="from"]');
+            await p.click('[data-contract="1"][data-field="from"]', { position: { x: 14, y: 22 } });
+            for (const d of '120502') await p.keyboard.press(d);
+          };
+          // #1011: closed in the middle of the typing, the device keeps the contract of before
+          await half();
+          const closed = await p.evaluate(() => {
+            window.dispatchEvent(new Event('pagehide'));
+            return Object.values(localStorage).filter((v) => v.includes('"contracts"')).join();
+          });
+          check(closed.includes('2023-11-15') && !closed.includes('-12-05'), `#1011 : fermée en pleine frappe, l'appli garde ${closed.match(/"from":"[^"]+"/g)}`);
+          await p.keyboard.press('Tab');
+          await p.keyboard.press('Tab');
+          await p.waitForTimeout(150);
+          await half();
+          await p.keyboard.press('Tab');
+          await p.keyboard.press('Tab');
+          await p.waitForTimeout(150);
+          check((await p.evaluate(() => document.activeElement?.dataset.contract)) === '1', '#990 : Tab après une date incomplète perd le focus');
+          await half();
+          await p.click('#contract-add', { delay: 90 });
+          await p.waitForTimeout(200);
+          check((await dates()).length === 3 && (await dates()).includes('2023-11-15'), `#990 : le clic après une date incomplète est perdu (${await dates()})`);
+          await p.click('[data-contract-del="2"]');
           await typeDate(0, '01012024');
           const moved = await p.evaluate(() => ({ row: document.activeElement?.dataset.contract, said: document.getElementById('sr-status').textContent }));
           check((await dates()).join() === '2023-11-15,2024-01-01', `#981 : périodes mal rangées après un changement d'ordre : ${await dates()}`);
+          // #1011: put aside then brought back (page cache) while the day typed had changed the order:
+          // the end of the typing goes to the same period, not to its neighbour
+          await typeDate(1, '12012023');
+          await p.focus('[data-contract="1"][data-field="from"]');
+          await p.click('[data-contract="1"][data-field="from"]', { position: { x: 14, y: 22 } });
+          for (const d of '01012') await p.keyboard.press(d);
+          await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+          for (const d of '025') await p.keyboard.press(d);
+          await p.keyboard.press('Tab');
+          await p.keyboard.press('Tab');
+          await p.waitForTimeout(150);
+          check((await dates()).join() === '2023-11-15,2025-01-01', `#1011 : retour après une mise de côté, les périodes deviennent ${await dates()}`);
+          await typeDate(1, '01012024');
           check(moved.row === '1' && /période 2/.test(moved.said), `#981 : le focus ne suit pas la période déplacée (${JSON.stringify(moved)})`);
           // back by Shift+Tab from the date: still on the period typed, never on the ✕ of the other one;
           // and the first click after a date acts (the redraw took its target away)
@@ -1075,11 +1153,11 @@ try {
       await page.click(`#explore-card [data-set=cat][data-value=${cat}]`);
       await ready(page);
       const figure = await page.locator('.season-tiles + p').innerText();
-      check(figure.toLowerCase().startsWith(`${words} :`), `#466 : « Hiver contre hiver » ne dit pas « ${words} » (« ${figure} »)`);
+      check(figure.toLowerCase().startsWith(`${words}\u00a0:`), `#466 : « Hiver contre hiver » ne dit pas « ${words} » (« ${figure} »)`);
       await go(page, 'accueil');
       const scope = await page.locator('.periodbar .scope').innerText();
       const month = await page.locator('.home-tiles .kpi').first().innerText();
-      check(scope.includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
+      check(scope.toLowerCase().includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
     }
     await go(page, 'historique');
     await openFilters(page);
@@ -1105,7 +1183,7 @@ try {
       return { text: s.selectedOptions[0]?.text ?? '', painted: hit === s || s.contains(hit), latest: [...s.options].map((o) => o.value).find(Boolean) };
     });
     check(shown.painted, '#834 : la liste « Année » n’est pas peinte une fois « Filtres » ouvert');
-    check(!/\d{4}/.test(shown.text), `#834 : sur 12 mois, la liste « Année » montre « ${shown.text} » comme choisie`);
+    check(shown.text === 'Choisir', `#834, #926 : sur 12 mois, la liste « Année » montre « ${shown.text} » comme choisie`);
     await list.selectOption(shown.latest);
     await ready(page);
     const chosen = await page.locator(`#explore-card [data-set=period][data-value="${shown.latest}"]`).getAttribute('aria-checked');
@@ -1150,7 +1228,7 @@ try {
     const label = () => page.locator('#cmp-chart').getAttribute('aria-label');
     await go(page, 'historique-annees');
     const totals = await page.locator('#years-card').innerText();
-    check(/\*[\s\S]*Évolution de \d{4} : \d{4} compte \d+ jours? estimés? ou manquants?/.test(totals), '#297 : évolution annuelle sans mention des jours perdus');
+    check(/\*[\s\S]*Évolution de \d{4}\s: \d{4} compte \d+ jours? estimés? ou manquants?/.test(totals), '#297 : évolution annuelle sans mention des jours perdus');
     await go(page, 'historique');
     await page.waitForSelector('#cmp-chart canvas');
     await page.selectOption('select[data-set=compareMode]', 'cumul');
@@ -1160,7 +1238,7 @@ try {
     await page.selectOption('select[data-set=compareMode]', 'season');
     await ready(page);
     check((await page.locator('[data-season]', { hasText: 'en cours' }).count()) === 1, '#298 : pas de puce pour la saison en cours');
-    check(/\(en cours\) : total [\d\s  ]+\skWh/.test((await label()) ?? ''), '#298 : saison en cours absente du graphique');
+    check(/\(en cours\)\s: total [\d\s  ]+\skWh/.test((await label()) ?? ''), '#298 : saison en cours absente du graphique');
     // maquette « Historique » : hiver contre hiver, deux hivers complets chiffrés, à climat égal, l'hiver en cours en pointillé
     check((await page.locator('#cmp-card .season-tiles .kpi').count()) === 2, 'Historique : les deux hivers complets ne sont pas chiffrés');
     check(/à climat égal/.test(await page.locator('#cmp-card').innerText()), 'Historique : pas de comparaison « à climat égal »');
@@ -1187,7 +1265,7 @@ try {
     const counted = await page.locator('#pieces-compare .counted').innerText();
     const card = await page.locator('#pieces-compare').innerText();
     check(
-      /Jours à moyenne sous/.test(head) && /^Compté : [A-ZÉ].* \d{4}/.test(counted) && /Températures et jours froids : mêmes jours que les kWh/.test(card) && !/hiver \d{4}–\d{4}/.test(card),
+      /Jours à moyenne sous/.test(head) && /^Compté\s: [A-ZÉ].* \d{4}/.test(counted) && /Températures et jours froids\s: mêmes jours que les kWh/.test(card) && !/hiver \d{4}–\d{4}/.test(card),
       `#294 : colonne des jours froids sans définition ni période (« ${head.replace(/\s+/g, ' ')} » / « ${counted} »)`,
     );
     await go(page, 'outils');
@@ -1261,27 +1339,27 @@ try {
   works = await page.locator('#works-card').innerText();
   check(/kWh\/m²/.test(works), 'travaux : kWh/m² absent après saisie des surfaces');
   // #460: the stove's wood counted in the kWh/m² of the home; the Cuisine (stove) never at 0 kWh/m²
-  check(/12 derniers mois : [\d,]+ kWh\/m² de chauffage électricité \+ bois/.test(works), `travaux : kWh/m² du logement sans le bois (${works.slice(0, 300)})`);
-  check(/Cuisine\t[\d,]+ m²\t[^\n]*\tchauffée au bois/.test(works), `travaux : la Cuisine (poêle) n'est pas « chauffée au bois » (${works.slice(-500)})`);
+  check(/12 derniers mois\s: [\d,]+\skWh\/m² de chauffage électricité \+ bois/.test(works), `travaux : kWh/m² du logement sans le bois (${works.slice(0, 300)})`);
+  check(/Cuisine\t[\d,]+\sm²\t[^\n]*\tchauffée au bois/.test(works), `travaux : la Cuisine (poêle) n'est pas « chauffée au bois » (${works.slice(-500)})`);
   await page.locator('#works-card').screenshot({ path: `${OUT}/${BROWSER}-travaux.png` });
   await audit(page, 'parametres-logement');
   await checkViolations(page, 'parametres-logement');
   await go(page, 'historique-froid');
   const isoM2 = await page.locator('#iso-m2').innerText();
-  check(/Chauffage des 12 derniers mois ≈ \d+ kWh\/m², électricité \+ bois, sur \d+ m² : (très bien|bien|moyennement|mal) isolé\./.test(isoM2), `isolation : kWh/m² électricité + bois absent (« ${isoM2} »)`);
+  check(/Chauffage des 12 derniers mois ≈\s\d+\skWh\/m², électricité \+ bois, sur \d+\sm²\s: (très bien|bien|moyennement|mal) isolé\./.test(isoM2), `isolation : kWh/m² électricité + bois absent (« ${isoM2} »)`);
   // #127: with the surfaces, the report situates the home in kWh/m²/an against the DPE thresholds
   await go(page, 'rapport');
   const dpe = (await page.locator('#report-dpe').innerText().catch(() => '')).replace(/\s+/g, ' ');
   check(
-    /Repère en kWh\/m²\/an, pas un DPE/.test(dpe) && /Mesuré : [\d\u202f\u00a0]+ kWh\/m² d’énergie finale \(chauffage, électricité \+ bois, et eau chaude/.test(dpe) && /classe [A-G] à titre indicatif/.test(dpe) && /Comment c’est calculé/.test(dpe),
+    /Repère en kWh\/m²\/an, pas un DPE/.test(dpe) && /Mesuré\s: [\d\u202f\u00a0]+\skWh\/m² d’énergie finale \(chauffage, électricité \+ bois, et eau chaude/.test(dpe) && /classe [A-G] à titre indicatif/.test(dpe) && /Comment c’est calculé/.test(dpe),
     `#127 : repère kWh/m²/an incomplet (« ${dpe.slice(0, 300)} »)`,
   );
   // #518: why it is not a DPE, the factors and the grid are folded, the grid is a list of 7 classes
-  check(!(await page.locator('#report-dpe details').evaluate((d) => d.open)) && !/Pas un DPE :/.test(dpe), '#518 : l’explication « pas un DPE » n’est pas repliée');
+  check(!(await page.locator('#report-dpe details').evaluate((d) => d.open)) && !/Pas un DPE\s:/.test(dpe), '#518 : l’explication « pas un DPE » n’est pas repliée');
   await page.locator('#report-dpe details summary').click();
   const grid = await page.locator('#dpe-grid li').allInnerTexts();
-  check(grid.length === 7 && grid[0] === 'A : 70 ou moins' && grid[6] === 'G : plus de 420', `#518 : grille du DPE (« ${grid.join(' | ')} »)`);
-  check(/Pas un DPE : /.test(await page.locator('#report-dpe details').innerText()), '#518 : « Pas un DPE » absent du repli');
+  check(grid.length === 7 && grid[0] === 'A\u00a0: 70 ou moins' && grid[6] === 'G\u00a0: plus de 420', `#518 : grille du DPE (« ${grid.join(' | ')} »)`);
+  check(/Pas un DPE\s: /.test(await page.locator('#report-dpe details').innerText()), '#518 : « Pas un DPE » absent du repli');
   await go(page, 'piece-r-cuisine');
   const kitchen = await page.locator('#view').innerText();
   check(/Surface · kWh par m²[\s\S]{0,40}m² · chauffée au bois/.test(kitchen), `pièce Cuisine : surface sans « chauffée au bois » (${kitchen.slice(0, 200)})`);

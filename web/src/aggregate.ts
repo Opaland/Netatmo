@@ -134,6 +134,15 @@ export function minusYears(day: string, n = 1): string {
   return md === '02-29' ? `${y}-02-28` : `${y}-${md}`;
 }
 
+/** The « room » of the stove's wood among the day records: no device, never read nor lost. */
+export const WOOD_ROOM = '\u0000bois';
+
+/** The day `day` is compared with `n` years earlier, or null for a 29 February without one: it goes alone. */
+export function pairOf(day: string, n = 1): string | null {
+  const before = minusYears(day, n);
+  return before.slice(5) === day.slice(5) ? before : null;
+}
+
 export function dayOfYear(day: string): number {
   const d = toDate(day);
   return Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000);

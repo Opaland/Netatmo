@@ -16,6 +16,7 @@ import {
   gapText,
   billingPeriod,
   budgetAlert,
+  calendarMonth,
   calendarYear,
   fairMonthly,
   periodLabel,
@@ -25,6 +26,10 @@ import {
   regularisationText,
   validBudgetScope,
   validPlan,
+  changedMonthly,
+  paidOver,
+  settleMonthly,
+  whyDue,
 } from './bill';
 import type { InvoiceData } from './invoice';
 
@@ -153,6 +158,13 @@ describe('projectBill: the rest of the period as in the previous years (the rule
     const many = linky('2025-01-01', '2026-06-30', 10, Array.from({ length: 60 }, (_, i) => addDays('2025-08-01', i)));
     expect(projectBill(year, '2026-06-30', data(many))).toBe('no-reference');
   });
+  it('#1025: one day missing over the last days of a month is no hole', () => {
+    const month = calendarMonth('2026-11-26');
+    const one = linky('2025-01-01', '2026-11-26', 10, ['2025-11-28']);
+    expect(ok<BillProjection>(projectBill(month, '2026-11-26', data(one))).restKwh).toBeCloseTo(40, 6);
+    expect(projectBill(month, '2026-11-26', data(linky('2025-01-01', '2026-11-26', 10, ['2025-11-28', '2025-11-29'])))).toBe('no-reference');
+    expect(projectBill(month, '2026-11-29', data(linky('2025-01-01', '2026-11-29', 10, ['2025-11-30'])))).toBe('no-reference'); // the only day there was
+  });
   it('has no projection without a year before', () => {
     expect(projectBill(year, '2026-06-30', data(linky('2026-01-01', '2026-06-30', 10)))).toBe('no-reference');
   });
@@ -201,6 +213,43 @@ describe('regularisation (#802)', () => {
   it('gives the payment that would fall right, rounded up to the euro', () => {
     expect(fairMonthly(1500, 11)).toBe(137);
     expect(fairMonthly(1320, 12)).toBe(110);
+  });
+  const period = { from: '2026-03-01', end: '2027-02-28' };
+  it('gives the payment that settles the period under way, on the payments left', () => {
+    // 11 × 110 € for 1 500 €: 290 € short; at the end of September five payments are left
+    expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2026-09-30')).toEqual({ monthly: 168, left: 5, over: 0 });
+    expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2027-01-05')).toEqual({ monthly: 400, left: 1, over: 0 });
+    // the last month: nothing left to change; settled already: nothing to say; paid too much: never under 0
+    expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2027-02-10')).toBeNull();
+    expect(settleMonthly({ total: 1500, period }, { monthly: 136, month: 3, count: 11 }, '2026-09-30')).toBeNull();
+    expect(settleMonthly({ total: 1500, period }, { monthly: 250, month: 3, count: 11 }, '2026-12-30')).toEqual({ monthly: 0, left: 2, over: 750 });
+  });
+  it('counts what is said to be paid, then the payments since', () => {
+    const plan = { monthly: 200, month: 3, count: 11, paid: { eur: 700, on: '2026-09-30' } };
+    expect(paidOver(plan, period)).toBe(1700);
+    expect(regularisation({ ...p, period }, plan).due).toBe(-200);
+    // said on another period: it says nothing about this one
+    expect(paidOver({ ...plan, paid: { eur: 700, on: '2025-09-30' } }, period)).toBe(2200);
+    expect(validPlan({ monthly: 200, month: 3, count: 11, paid: { eur: -5, on: '2026-09-30' } })).toEqual({ monthly: 200, month: 3, count: 11 });
+  });
+  it('following the advice settles the period: the months gone keep their old amount', () => {
+    const old = { monthly: 180, month: 3, count: 11 };
+    const p0 = { total: 2140, low: 2140, high: 2140, period };
+    const advice = settleMonthly(p0, old, '2026-10-31')!;
+    const next = changedMonthly(old, advice.monthly, '2026-10-31');
+    expect(next.paid).toEqual({ eur: 1260, on: '2026-10-31' });
+    expect(regularisation(p0, next).settled).toBe(true);
+    // changed again later, over what was already said to be paid
+    expect(changedMonthly({ ...old, paid: { eur: 1000, on: '2026-09-30' } }, 220, '2026-12-05').paid).toEqual({ eur: 1540, on: '2026-12-05' });
+  });
+  it('says whether the bill or the payments explain what is due', () => {
+    const r = regularisation(p, { monthly: 110, month: 3, count: 11 });
+    expect(plain(whyDue(r, 1500, 1200))).toContain('monte de 25 % face à la période précédente (1 200 € d’après l’appli), et les mensualités n’ont pas suivi');
+    expect(whyDue(r, 1500, 1400)).toContain('déjà trop basses sans cette hausse');
+    expect(whyDue(r, 1500, 1490)).toContain('mensualités trop basses');
+    expect(whyDue(r, 1500, 1800)).toContain('baisse de 17');
+    expect(whyDue(r, 1500, null)).toBe('');
+    expect(whyDue({ ...r, due: -100 }, 1500, 1200)).toBe('');
   });
   it('writes the range in the order of the amounts', () => {
     expect(plain(rangeText(190, 440))).toBe('entre 190 € et 440 € à payer');
@@ -255,6 +304,19 @@ describe('billTile: the one tile of the Accueil, each amount with its scope in i
     expect(plain(t.value)).toBe('≈ 2 510 €');
     expect(plain(t.month)).toBe('dont novembre, au 8 : 61 €');
     expect(plain(t.line)).toBe('Régularisation : ≈ 145 € à payer en mars');
+  });
+  it('#1019: the month at its end, only when it is told and not over', () => {
+    const end = { ...p, total: 240.2 };
+    expect(plain(billTile(p, month, null, end).month)).toBe('dont novembre, au 8 : 61 €, ≈ 240 € à la fin du mois');
+    expect(plain(billTile(p, month, null, { ...end, refs: 0 }).month)).toBe('dont novembre, au 8 : 61 €');
+  });
+  it('#1019: the month is the days read, then those of a year before at the pace of the year', () => {
+    const l = linky('2025-01-01', '2026-02-10', (day) => (day < '2026-01-01' ? 10 : 20));
+    const r = projectBill(calendarMonth('2026-02-10'), '2026-02-10', data(l), 1.5) as BillProjection;
+    expect(r.period).toEqual({ from: '2026-02-01', end: '2026-02-28' });
+    expect(r.total).toBeCloseTo(10 * 20 * 0.2 + 18 * 10 * 1.5 * 0.2 + 28, 6);
+    expect(calendarMonth('2024-02-10').end).toBe('2024-02-29');
+    expect(calendarMonth('2026-12-31')).toEqual({ from: '2026-12-01', end: '2026-12-31' });
   });
   it('asks the question when no payment is known, and leaves out a month it cannot tell', () => {
     const t = billTile(p, null, null);

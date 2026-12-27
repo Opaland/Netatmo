@@ -19,7 +19,7 @@ const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
 const t0 = Date.now();
 const progress = (s) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] usages ${s}`);
-const PAGES = ['usages', 'usages-journee', 'usages-veille', 'usages-autres', 'usages-heures-creuses'];
+const PAGES = ['usages', 'usages-flux', 'usages-journee', 'usages-veille', 'usages-autres', 'usages-heures-creuses'];
 
 const ready = (page) => page.waitForSelector('#view[data-ready]', { state: 'attached', timeout: 30000 });
 async function go(page, key) {
@@ -61,9 +61,9 @@ try {
     check(/du 1er nov\. au 8 nov\. 2026 \(8 jours\)/.test(await page.locator('#share-card .counted').innerText()), `« Compté » du mois : ${await page.locator('#share-card .counted').innerText()}`);
     await page.click('[data-set=meter][data-value="12m"]');
     await ready(page);
-    check(/tout le logement, relevé par le compteur Linky/.test(await page.locator('.periodbar .scope').innerText()), 'ligne de portée absente');
+    check(/Tout le logement, relevé par le compteur Linky/.test(await page.locator('.periodbar .scope').innerText()), 'ligne de portée absente');
     for (const id of ['share-card', 'power-card']) {
-      check(/^Compté :/.test((await page.locator(`#${id} .counted`).innerText()).trim()), `#${id} : ne dit pas ce qu’il compte`);
+      check(/^Compté\s:/.test((await page.locator(`#${id} .counted`).innerText()).trim()), `#${id} : ne dit pas ce qu’il compte`);
       check(/12 derniers mois/.test(await page.locator(`#${id} .card-period`).innerText()), `#${id} : période absente`);
     }
     const share = await page.locator('#share-card .share').getAttribute('aria-label');
@@ -74,7 +74,7 @@ try {
     // D164 (#806): how often the peak came near the subscribed power
     const near = await page.locator('#power-days').innerText();
     check(/^(Aucun jour|\d+ jours?) sur \d+ à 90\s% ou plus de la puissance souscrite/.test(near), `puissance : jours proches de la souscription (« ${near} »)`);
-    await page.waitForFunction(() => /\d+ W en permanence/.test(document.querySelector('a[href="#usages-veille"] .s')?.textContent ?? ''), null, { timeout: 15000 }).catch(() =>
+    await page.waitForFunction(() => /\d+\sW en permanence/.test(document.querySelector('a[href="#usages-veille"] .s')?.textContent ?? ''), null, { timeout: 15000 }).catch(() =>
       errors.push('ligne « Veille » sans la puissance permanente'),
     );
     await page.screenshot({ path: `${OUT}/${SHOT}usages-mobile.png`, fullPage: true });
@@ -90,6 +90,29 @@ try {
     check(/60 nuits sur 365/.test(await page.locator('#standby-card .counted').innerText()), 'Veille : la courbe (60 jours) n’est pas dite sur 12 mois');
     // #348: « Autres usages en détail » gives the same standby as the Veille page, and why its row differs
     const standby = (await page.locator('#standby-card .meter-big .big').innerText()).replace(/\s/g, ' ').trim();
+    // #807: every kWh of the meter goes to a row; each ribbon ends at the middle of its row; the rows are links
+    await go(page, 'usages-flux');
+    await page.waitForSelector('.flow .row', { timeout: 15000 });
+    const flow = await page.evaluate(() => {
+      // the figure before « kWh », whatever comes first on the line (« Chauffage · 1 234 kWh », #1015)
+      const num = (s) => Number((/([\d\s]+(?:,\d+)?)\s*kWh/.exec(s)?.[1] ?? 'x').replace(/\s/g, '').replace(',', '.'));
+      const rows = [...document.querySelectorAll('.flow .row')];
+      const box = document.querySelector('.flow > svg').getBoundingClientRect();
+      const n = rows.length;
+      return {
+        total: num(document.querySelector('#flow-total strong').innerText),
+        sum: rows.reduce((s, r) => s + num(r.querySelector('.s').innerText), 0),
+        links: rows.filter((r) => r.matches('a[href^="#"]')).length,
+        n,
+        off: Math.max(...rows.map((r, i) => Math.abs(box.top + (box.height * (i + 0.5)) / n - (r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2)))),
+        tall: Math.max(...rows.map((r) => r.getBoundingClientRect().height)),
+        paths: document.querySelectorAll('.flow path').length,
+      };
+    });
+    check(Math.abs(flow.sum - flow.total) <= flow.n * 0.5, `#807 : les destinations font ${flow.sum} kWh pour ${flow.total} au compteur`);
+    check(flow.n >= 5 && flow.links === flow.n && flow.paths === flow.n, `#807 : ${flow.n} lignes, ${flow.links} liens, ${flow.paths} rubans`);
+    check(flow.off < 2, `#807 : un ruban finit à ${flow.off} px du milieu de sa ligne`);
+    check(flow.tall < 120, `#807 : une ligne fait ${flow.tall} px de haut`);
     await go(page, 'usages-autres');
     await page.waitForSelector('#bd-parts .row', { timeout: 15000 });
     const veilleRow = (await page.locator('#bd-parts .row', { hasText: 'Veille' }).innerText()).replace(/\s/g, ' ');
@@ -115,7 +138,7 @@ try {
     });
     await openDemo(page);
     await go(page, 'usages');
-    check(/Le filtre « Eau chaude » ne s'applique pas ici/.test(await page.locator('.periodbar .scope').innerText()), 'filtre Eau chaude non signalé sur Usages');
+    check(/Le filtre «\sEau chaude\s» ne s'applique pas ici/.test(await page.locator('.periodbar .scope').innerText()), 'filtre Eau chaude non signalé sur Usages');
     await ctx.close();
   }
 
@@ -161,6 +184,7 @@ try {
     for (const key of PAGES) {
       progress(`360 px, texte 200 % : ${key}`);
       await go(page, key);
+      if (key === 'usages-flux') await page.waitForSelector('.flow .row', { timeout: 15000 });
       if (key === 'usages-autres') await page.waitForSelector('#bd-parts .row', { timeout: 15000 });
       const out = await page.evaluate(() => {
         const found = [];
@@ -183,6 +207,11 @@ try {
       await page.screenshot({ path: `${OUT}/${SHOT}usages-texte200-${key}.png`, fullPage: true });
     }
     await audit(page, '360 px, texte 200 %/usages-autres');
+    await go(page, 'usages-flux');
+    await page.waitForSelector('.flow .row', { timeout: 15000 });
+    await audit(page, '360 px, texte 200 %/usages-flux');
+    const drawn = await page.evaluate(() => document.querySelector('.flow > svg').getBoundingClientRect().width);
+    check(drawn <= 44, `#807 : à 200 %, le dessin garde ${drawn} px de large`);
     await ctx.close();
   }
 
@@ -240,6 +269,7 @@ try {
       ['compteur-veille', 'usages-veille', '#standby-card'],
       ['compteur-heures-creuses', 'usages-heures-creuses', '#offpeak-card'],
       ['outils-absences', 'historique-calendrier', '#absence-card'],
+      ['outils-mensualites', 'outils-facture', '#bill-card'],
       ['outils-volets', 'historique-volets', '#shutters-card'],
     ];
     await openDemo(page);

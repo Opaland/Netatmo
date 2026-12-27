@@ -2,9 +2,10 @@
 // and the effect of a new regulated tariff (S-2.11). Filled into placeholders left by
 // views/home.ts; every figure carries its method.
 import { addDays, dayOfYear, daysInYear, minusYears, total } from '../aggregate';
-import { missedKwh } from '../home';
 import { homeScope } from './verdict-scope';
 import { energyCostTrve, offPeakShares, projectYear } from '../analysis';
+import { withLostDays } from '../room-offline';
+import { offlineInfo } from './offline-rooms';
 import { ds, rerender } from '../app';
 import { periodAt } from '../offers';
 import {
@@ -29,9 +30,9 @@ import {
 import { contracts, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
 import { html } from '../trusted';
 import { TODO_RANK, type TodoItem, budgetItem } from '../todo';
-import { BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, budgetAlert, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText } from '../bill';
-import { MONTHS_LONG } from '../glossary';
-import { BILL_HREF, billBudget, billNow, billPlan, yearBill } from './bill-state';
+import { BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BillPlan, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, budgetAlert, changedMonthly, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText, settleMonthly } from '../bill';
+import { MONTHS_LONG, dayShort } from '../glossary';
+import { BILL_HREF, billBudget, billNow, billPeriod, billPlan, yearBill } from './bill-state';
 import { addTodo } from './todo';
 import { onCard } from '../events';
 import { alert, gauge } from '../components';
@@ -69,9 +70,9 @@ function yearBudget() {
   }
   const spent = costOf(all, from, last);
   if (spent === null) return null;
-  const p = projectYear(all, last);
+  const p = projectYear(withLostDays(all, offlineInfo().lost, firstDay(), minusYears(`${year}-12-31`)), last);
   // #1001: the days without a reading were used too, as in the year-end tile
-  const missed = p ? 1 + missedKwh(homeScope(all, from, last).v) / p.ytd : 1;
+  const missed = p ? 1 + homeScope(all, from, last).missed / p.ytd : 1;
   const days = daysInYear(last);
   return { year, scope, ...budgetStatus(budget, spent, total(all, from, last), p ? p.projected * missed : null, dayOfYear(last) + 1, days) }; // #244: the last day is paid, so it counts
 }
@@ -165,8 +166,9 @@ function planCard(): string {
     const r = regularisation(p, plan);
     const range = rangeText(r.low, r.high);
     const text = regularisationText(r, plan.month);
-    said = `<p id="plan-result">Régularisation attendue : <strong>${esc(text)}</strong>${range ? ` (${esc(range)})` : ''}. La mensualité qui tomberait juste : <strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong>.</p>
-    <p class="hint muted">${plan.count} mensualités de ${fmtEur(plan.monthly)} couvrent ${fmtEur(r.paid)} ; la facture du logement prévue de ${esc(periodLabel(p.period))}, abonnement compris, est d’environ ${fmtEur(p.total)}.</p>`;
+    const settle = settleMonthly(p, plan, lastDay());
+    said = `<p id="plan-result">Régularisation attendue : <strong>${esc(text)}</strong>${range ? ` (${esc(range)})` : ''}. ${settle ? `Pour solder d’ici là : <strong>${fmtEur(settle.monthly)}</strong> par mois${settle.over >= 1 ? `, et ${fmtEur(settle.over)} vous seraient quand même rendus. ` : ` sur ${settle.left > 1 ? `les ${settle.left} mensualités qui restent (une par mois)` : 'la mensualité qui reste'}. `}` : ''}Pour la période suivante, à facture égale : <strong>${fmtEur(fairMonthly(p.total, plan.count))}</strong> par mois.</p>
+    <p class="hint muted">${plan.paid && r.paid !== plan.monthly * plan.count ? `Ce qui est déjà versé et les mensualités de ${fmtEur(plan.monthly)} qui suivent couvrent` : `${plan.count} mensualités de ${fmtEur(plan.monthly)} couvrent`} ${fmtEur(r.paid)} ; la facture du logement prévue de ${esc(periodLabel(p.period))}, abonnement compris, est d’environ ${fmtEur(p.total)}.</p>`;
   }
   const months = MONTHS_LONG.map((m, i) => `<option value="${i + 1}"${(plan?.month ?? 0) === i + 1 ? ' selected' : ''}>${m}</option>`).join('');
   const counts = PLAN_COUNTS.map((c) => `<option value="${c}"${(plan?.count ?? DEFAULT_COUNT) === c ? ' selected' : ''}>${c}</option>`).join('');
@@ -179,6 +181,8 @@ function planCard(): string {
       <select id="plan-month">${plan ? '' : '<option value="" selected>à choisir</option>'}${months}</select></label>
     <label class="money-field">Mensualités par an
       <select id="plan-count">${counts}</select></label>
+    ${plan ? `<label class="money-field">Déjà versé depuis le ${esc(dayShort(now.period.from, true))} (€) <small>${plan.paid ? 'à l’ancien montant, mois en cours compris : à corriger si besoin, à effacer si la mensualité n’a jamais changé' : 'facultatif, si la mensualité a changé depuis ; mois en cours compris'}</small>
+      <input type="number" id="plan-paid" inputmode="decimal" min="0" max="${MAX_MONTHLY * 12 - 1}" step="1" value="${plan.paid && plan.paid.on >= now.period.from ? plan.paid.eur : ''}"></label>` : ''}
     <p class="card-foot"><a class="link" href="${BILL_HREF}">Voir la facture du logement en détail</a></p>
     <details class="table-details"><summary>Comment c'est calculé</summary>
       <p class="hint">La période va du 1<sup>er</sup> du mois de régularisation à la veille de son retour. Régularisation = facture du logement prévue sur cette période (compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les années passées) − mensualités versées. La fourchette va de « comme les années passées » à « au rythme de cette année ». Votre fournisseur peut compter autrement (relevé estimé, dates décalées, services en plus) : c’est un ordre de grandeur, pas sa facture. Gardé sur cet appareil seulement.</p>
@@ -247,7 +251,7 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
       <p class="hint"><strong>Budget sur le chauffage et l'eau chaude</strong> : coût de l'énergie (hors abonnement) du chauffage et du chauffe-eau, au prix de chaque jour selon votre contrat. La projection ajoute aux euros déjà dépensés les kWh encore attendus d'ici au 31 décembre (projection de fin d'année : rythme de l'année × profil des années passées), au prix moyen payé depuis janvier${
         b?.method === 'prorata' ? ' ; faute d\'année précédente, elle est faite ici au prorata des jours écoulés, ce qui sous-estime l\'hiver' : ''
       }.</p>
-      <p class="hint"><strong>Budget sur toute la facture</strong> : le compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les mêmes jours des années passées, au rythme de cette année (page « Facture du logement et mensualités » des Outils).</p>
+      <p class="hint"><strong>Budget sur toute la facture</strong> : le compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les mêmes jours des années passées, au rythme de cette année (page « Ma facture » des Outils).</p>
       <p class="hint"><strong>Alerte</strong> : la ligne « À faire » de l'Accueil apparaît quand la projection dépasse le budget de plus de ${Math.round(BUDGET_ALERT_MARGIN * 100)} %, et disparaît quand elle repasse sous le budget, pour ne pas clignoter d'un jour à l'autre. Le budget est gardé sur cet appareil seulement.</p>
       <p class="hint"><strong>CO₂</strong> : kWh × facteur d'émission. Le facteur par défaut (${fmtFactor(CO2_DEFAULT)}) est celui du mix électrique moyen français ; l'ADEME publie aussi un facteur « usage chauffage », plus élevé (de l'ordre de 0,08), car on chauffe l'hiver, quand l'électricité est plus carbonée. Choisissez celui que vous voulez citer : il sert partout, rapport annuel compris.</p>
     </details>
@@ -287,10 +291,10 @@ function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
       state: 'info',
       // a rise is a reason to compare; a fall is only worth knowing
       title: imp.total > 0 ? 'Comparer les offres' : 'Nouveau tarif réglementé',
-      sub: `Nouveau tarif réglementé ${when}\u00a0: ${signedEur(imp.total)} par an.`,
+      sub: `Nouveau tarif réglementé ${when}\u00a0: ${signedEur(imp.total)} par an pour le chauffage et l’eau chaude.`,
       href: '#outils-offres',
     };
-  const action = `<p><strong>${signedEur(imp.total)} par an</strong>${imp.pct !== null ? ` (${pct(imp.pct)})` : ''} pour votre consommation.</p>
+  const action = `<p><strong>${signedEur(imp.total)} par an</strong>${imp.pct !== null ? ` (${pct(imp.pct)})` : ''} pour votre chauffage et votre eau chaude.</p>
     <details class="table-details"><summary>Comment c'est calculé</summary>
       <p class="hint">Dont ${signedEur(imp.energy)} d'énergie et ${signedEur(imp.subscription)} d'abonnement. Les mêmes ${fmtKwh(kwh)} (chauffage + chauffe-eau, du ${longDate(from)} au ${longDate(last)}, avec leur répartition heures pleines / creuses) sont chiffrés à l'ancienne grille (${priceLine(g.prev)}, abonnement ${fmtEur(g.prev.fixedYear)} par an) puis à la nouvelle (${priceLine(g.next)}, abonnement ${fmtEur(g.next.fixedYear)} par an), pour ${c.kva} kVA. Source : grille publiée par la CRE (open data EDF). Le reste du logement n'est pas compté.</p>
     </details>
@@ -307,7 +311,7 @@ const scopeShown = () => ((document.getElementById('budget-scope') as HTMLSelect
  * emptied on purpose, so that the demo does not put its own back); a month still to choose keeps
  * what was saved.
  */
-function savePlan(): boolean {
+function savePlan(changed: string): boolean {
   const field = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '';
   const monthly = Number(field('plan-monthly').replace(',', '.'));
   if (!(monthly > 0)) {
@@ -316,7 +320,21 @@ function savePlan(): boolean {
   }
   const month = Number(field('plan-month'));
   if (!month) return false;
-  writePref(LS_PLAN, JSON.stringify({ monthly: Math.round(monthly * 100) / 100, month, count: Number(field('plan-count')) || DEFAULT_COUNT }));
+  const typed = field('plan-paid').replace(',', '.');
+  const count = Number(field('plan-count')) || DEFAULT_COUNT;
+  const eur = Math.round(monthly * 100) / 100;
+  const old = billPlan();
+  const day = lastDay();
+  let plan: BillPlan = { monthly: eur, month, count };
+  if (changed === 'plan-paid') {
+    // dated: the payments after that day are the ones of the plan
+    if (typed !== '' && Number(typed) >= 0) plan.paid = { eur: Math.round(Number(typed) * 100) / 100, on: day };
+  } else if (old?.month === month) {
+    // another month is another period: nothing is known of what was paid on it
+    if (changed === 'plan-monthly' && old.monthly !== eur) plan = changedMonthly({ ...old, count }, eur, day);
+    else if (old.paid && old.paid.on >= billPeriod(old).from) plan.paid = old.paid;
+  }
+  writePref(LS_PLAN, JSON.stringify(plan));
   return true;
 }
 
@@ -340,9 +358,9 @@ onCard({
       rerender();
       return true;
     }
-    if (t.id === 'plan-monthly' || t.id === 'plan-month' || t.id === 'plan-count') {
+    if (t.id === 'plan-monthly' || t.id === 'plan-month' || t.id === 'plan-count' || t.id === 'plan-paid') {
       // a payment typed before its month is kept in the field: nothing is redrawn until both are known
-      if (savePlan()) rerender();
+      if (savePlan(t.id)) rerender();
       return true;
     }
     if (t.id === 'co2-input') {

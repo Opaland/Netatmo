@@ -4,18 +4,18 @@
 // consumption over 12 months, air (night CO₂) and radiator. Loaded on demand (pages.ts); the
 // computations are in piece.ts. The household view (bedrooms grouped, opt-in) is a display
 // matter: a group page reads its bedrooms' raw documents (room30, room states) without naming them.
-import { type DayRecord, addDays, bucketKeys, bucketLabel, minusYears, pctChange, total } from '../aggregate';
+import { type DayRecord, addDays, bucketKeys, bucketLabel, minusYears, rawRecords, total } from '../aggregate';
 import { activeRooms, datasetDoc, ds, onDatasetLoaded, rerender, setState, state } from '../app';
 import { barChart, chartOf, cssVar, lineChart } from '../charts';
-import { effectiveMapping, indoorModules, isBedroom, lastNightDay, lastNights, nightVerdict, offsetStats, signed, summarizeNights } from '../comfort';
+import { indoorModules, isBedroom, lastNightDay, lastNights, nightVerdict, offsetStats, signed, summarizeNights } from '../comfort';
 import { alert, alertHtml, comparison, countedNote, gauge, howDetails, legend, listRow, periodBar, scheduleBand, seg, tile, waiting } from '../components';
 import { type Dataset, loadRoom30, loadRoomState } from '../data';
 import type { DatasetDoc } from '../loader';
 import { BEDROOMS_ID } from '../household';
 import { type TypedRange, declaredRangesOn, periodsFromR30, rangesOn, rangesText, toHours } from '../offpeak';
 import { NO_REFERENCE, TEMP, dayLong, dayShort, fmt1, fmtTemp, hourMin, hourRange, plural, rangeLabel, signedPct, vsLabel } from '../glossary';
-import { GOAL_CHOICES, goalOf, goalProgress, goalSentence, validGoals, withGoal } from '../goal';
-import { HOME_PERIODS, type HomeRange, homeRange, scopeTitle } from '../home';
+import { GOAL_CHOICES, goalOf, goalProgress, goalSentence, stopsOf, validGoals, withGoal } from '../goal';
+import { HOME_PERIODS, type HomeRange, homeRange, scopeSentences, scopeTitle } from '../home';
 import { screenPeriod } from '../period-default';
 import { daysBetween } from '../periods';
 import { bucketMarks, countIn, missingText } from '../periods';
@@ -36,11 +36,13 @@ import {
 import { type Room30, tempDrops, unpack } from '../room30';
 import { html } from '../trusted';
 import { stateTone, tagClass } from '../tag';
-import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, roomColor } from '../ui';
+import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, roomColor, firstDay } from '../ui';
 import { ABSENCE_MODES, type RoomState, type StateCell, bits, modeLabel } from '../windows';
 import { lazyCard } from '../lazy';
 import { lastReadingAfterStop, offlineText } from '../room-offline';
-import { offlineEstimate, offlineLine, offlineRun } from './offline-rooms';
+import { heatedRooms, links, measured, stationKey } from './room-temps';
+import { offlineEstimate, offlineInfo, offlineLine, offlineRun } from './offline-rooms';
+import { roomChange } from './verdict-scope';
 import { MATCH_DAYS, type ModuleMatch, declinedPairs, linkRoom, pairKey, trackingModules } from '../module-match';
 import { roomPerM2Text } from '../isolation';
 import { stoveRooms, woodDays, woodSettings } from './wood-state';
@@ -66,7 +68,7 @@ onDatasetLoaded(() => {
  * is apart. The half hours are loaded for the last 40 days only: the time at the requested
  * temperature and the falls of temperature are said over the month, and only then.
  */
-export const piecesRange = (last: string): HomeRange => homeRange(screenPeriod('pieces', state.pieces), last);
+export const piecesRange = (last: string): HomeRange => homeRange(screenPeriod('pieces', state.pieces), last, firstDay());
 const HALF_HOURS = 40;
 
 /** A document, redrawing the page shown once it arrives; undefined while loading, null when absent. */
@@ -83,17 +85,6 @@ function members(id: string): string[] {
   if (!m?.size) return [id];
   const raw = [...m].filter(([, g]) => g === id).map(([r]) => r);
   return raw.length ? raw : [id];
-}
-
-const heatedRooms = () => activeRooms().filter((r) => r.category === 'heating');
-/** Links in force: saved choices, else the suggestion by name (comfort.ts). */
-function links(): Map<string, string> {
-  const st = ds!.station;
-  return st ? effectiveMapping(heatedRooms(), st.modules, state.roomModuleMap) : new Map();
-}
-/** Station module linked to a heated room (saved choice, or the suggestion by name). */
-function stationKey(id: string): string | undefined {
-  return links().get(id);
 }
 
 /**
@@ -132,13 +123,6 @@ function proposalAlert(m: ModuleMatch): string {
   );
 }
 
-/** Daily mean temperature of a room: the station when a module is linked, else the radiator probe. */
-function measured(id: string): { days: Map<string, number | null>; source: 'station' | 'radiator' } {
-  const k = stationKey(id);
-  const daily = k ? ds!.station!.daily[k] : undefined;
-  if (k && daily) return { days: new Map(Object.entries(daily).map(([d, v]) => [d, v[2]])), source: 'station' };
-  return { days: new Map([...(ds!.temps.get(id) ?? [])].map(([d, v]) => [d, v[0]])), source: 'radiator' };
-}
 const sourceLabel = (s: 'station' | 'radiator') => (s === 'station' ? 'station' : 'sonde du radiateur');
 
 /** Room-state cells of the room's members on a day; null when no snapshot covers that day. */
@@ -238,9 +222,9 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
     const f = roomFigures(x.room.id, from, to);
     const pill = comfortPill(f.cold ?? 0, f.open, thr);
     const sub = x.run
-      ? `<span class="${tagClass(x.run.stopped ? 'neutral' : 'warn')}">${esc(offlineText(x.run))}</span>${x.est ? ` · ≈ ${esc(fmtKwh(x.est))} estimés` : ''}`
+      ? `<span class="${tagClass(x.run.stopped ? 'neutral' : 'warn')}">${esc(offlineText(x.run))}</span>${x.est ? `<span class="sr-only">,</span> ≈ ${esc(fmtKwh(x.est))} estimés` : ''}`
       : f.temp !== null
-        ? `${fmt1(f.temp)}\u00a0°C · <span class="${tagClass(stateTone(pill.level))}">${esc(pill.text)}</span>`
+        ? `${fmt1(f.temp)}\u00a0°C<span class="sr-only">,</span> <span class="${tagClass(stateTone(pill.level))}">${esc(pill.text)}</span>`
         : '<span class="muted">pas de température relevée</span>';
     const tag = x.room.id === BEDROOMS_ID ? ' <span class="tag">regroupées</span>' : '';
     return `<li><a class="row" href="#piece-${esc(encodeURIComponent(x.room.id))}" data-room-link="${esc(x.room.id)}"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}${tag}</span><span class="s">${sub}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
@@ -253,7 +237,7 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
     return `<li><a class="row" href="#piece-${esc(encodeURIComponent(x.room.id))}" data-room-link="${esc(x.room.id)}"><span class="swatch" style="background:${esc(roomColor(x.room.id))}" aria-hidden="true"></span><span><span class="t">${esc(x.room.name)}</span><span class="s">${esc(sub)}</span></span><span class="v">${value(x)}</span><span class="chev" aria-hidden="true">›</span></a></li>`;
   });
   view.innerHTML = html(`<h1 class="page-title" id="page-title" tabindex="-1">Pièces</h1>
-  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · coût, température et confort sur la période, trié par coût · froid : moyenne du jour sous ${fmtTemp(thr)}` })}
+  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: scopeSentences(scopeTitle(r), 'coût, température et confort sur la période, trié par coût', `froid : moyenne du jour sous ${fmtTemp(thr)}`) })}
   ${planSwitch()}
   ${heated.length ? `<ul class="list" aria-label="Pièces chauffées, de la plus chère à la moins chère">${heated.join('')}</ul>` : ''}
   ${water.length ? `<p class="section-title">Appareils</p><ul class="list" aria-label="Appareils">${water.join('')}</ul>` : ''}
@@ -271,7 +255,7 @@ export function renderPieces(view: HTMLElement, o: PiecesOpts) {
  */
 function renderPiecesPlan(view: HTMLElement, o: PiecesOpts, r: HomeRange) {
   view.innerHTML = html(`<h1 class="page-title" id="page-title" tabindex="-1">Pièces</h1>
-  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · le plan de la maison, chaque pièce colorée par la valeur choisie` })}
+  ${periodBar({ screen: 'pieces', value: r.period, options: HOME_PERIODS, scope: scopeSentences(scopeTitle(r), 'le plan de la maison, chaque pièce colorée par la valeur choisie') })}
   ${planSwitch()}
   <div class="part" id="pieces-plan"></div>
   <p class="section-title">Comparer avec l’an dernier</p>
@@ -420,16 +404,20 @@ function goalCard(id: string, mine: DayRecord[], last: string): string {
   const counted = countedNote('chauffage de la pièce par degré-jour, saison de chauffe en cours face aux mêmes jours de l’hiver dernier');
   if (goal === null) return `<section class="card" id="piece-goal">${head}${choices}${counted}</section>`;
   const w = ds!.weather;
-  const p = w ? goalProgress(mine, id, w, last, goal) : null;
+  const p = w ? goalProgress(mine, id, w, last, goal, offlineInfo().lost) : null;
   if (!p) {
-    const why = w ? 'Pas encore assez de froid cette saison, ou pas de chauffage relevé l’hiver dernier : la progression viendra avec les jours froids.' : 'Disponible dès que la collecte a récupéré la météo.';
+    const why = w ? 'Pas encore assez de froid cette saison, pas de chauffage relevé l’hiver dernier, ou trop peu de jours relevés les deux hivers : la progression viendra avec les jours froids.' : 'Disponible dès que la collecte a récupéré la météo.';
     return `<section class="card" id="piece-goal">${head}${choices}<p class="hint muted">${esc(why)}</p>${counted}</section>`;
   }
   const done = Math.min(1, p.share);
+  const members = new Set([...(ds!.roomMap ?? [])].filter(([, shown]) => shown === id).map(([raw]) => raw)).add(id);
+  const stops = stopsOf(offlineInfo().raw.runs, members, p);
+  const since = stops.map((s) => s.stopped!.from).sort()[0];
+  const part = new Set(rawRecords(mine).map((r) => r.room)).size > stops.length; // one bedroom among others
   return `<section class="card" id="piece-goal">${head}${choices}
-    <p id="goal-progress"><strong>${esc(goalSentence(p))}</strong></p>
+    <p id="goal-progress"><strong>${esc(goalSentence(p, since ? dayShort(since, true) : '', part))}</strong></p>
     ${gauge({ label: `${Math.round(done * 100)} % de l’objectif de ${signedPct(-goal)}`, value: done, max: 1, scale: ['0', signedPct(-goal)] })}
-    ${countedNote(esc(`chauffage de la pièce par degré-jour, du ${dayShort(p.from, true)} au ${dayShort(p.to, true)}, face aux mêmes jours un an plus tôt (${plural(p.days, 'jour')} avec la température dehors les deux années)`))}
+    ${countedNote(esc(`chauffage de la pièce par degré-jour, du ${dayShort(p.from, true)} au ${dayShort(p.to, true)}, face aux mêmes jours un an plus tôt (${plural(p.days, 'jour')} relevés les deux années, avec la température dehors${p.out ? ` ; sans ${plural(p.out, 'chambre')} trop peu relevée${p.out > 1 ? 's' : ''}` : ''})`))}
   </section>`;
 }
 
@@ -527,17 +515,14 @@ function tilesRow(
   const kwh = total(mine, from, to);
   const eur = costOf(mine, from, to);
   const pFrom = minusYears(from);
-  const pTo = minusYears(to);
-  const before = total(mine, pFrom, pTo);
-  const eurBefore = before > 0 ? costOf(mine, pFrom, pTo) : null;
   // #346: offline this year or the last one: measured days only, not compared
   const run = offlineRun(mine[0]?.room ?? ids[0], pFrom, to);
-  const delta = !run && before > 0 ? (eur !== null && eurBefore ? pctChange(eur, eurBefore) : pctChange(kwh, before)) : null;
+  const delta = run ? null : roomChange(mine, from, to);
   const tiles = [
     tile({
       label: `${eur === null ? 'Consommation' : 'Coût'}${run ? ', jours mesurés' : ''}`,
       value: eur === null ? fmtKwh(kwh) : fmtEur(eur),
-      sub: `${eur === null ? '' : `${esc(fmtKwh(kwh))} · `}${comparison(delta, vsLabel(from, to), { none: run ? `${offlineText(run)} : ${run.stopped ? 'changement de mode de chauffage' : 'non comparé'}` : NO_REFERENCE })}`,
+      sub: `${eur === null ? '' : `${esc(fmtKwh(kwh))} · `}${comparison(delta, `${eur !== null && costOf(mine, pFrom, minusYears(to)) ? 'en euros ' : ''}${vsLabel(from, to)}`, { none: run ? `${offlineText(run)} : ${run.stopped ? 'changement de mode de chauffage' : 'non comparé'}` : NO_REFERENCE })}`,
       id: 'piece-cost',
     }),
   ];

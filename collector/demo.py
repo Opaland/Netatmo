@@ -1031,6 +1031,21 @@ def _solar(store: Store, today: date) -> None:
     )
 
 
+# The example of « Analyse IA » shown in the demo: it says the same as « Expliquer un mois » on
+# the same data (tests/test_demo_publiee.py keeps the committed demo on this text).
+EXAMPLE_INSIGHT = (
+    "### Un mois un peu moins gourmand, surtout parce qu'il est plus doux\n"
+    "Le chauffage a consommé un peu moins que l'an dernier à la même période : "
+    "le mois a été plus doux, et les températures demandées n'ont pas changé.\n"
+    "### Ce qui a compté\n"
+    "- **Salon** : toujours la première pièce, mais en baisse.\n"
+    "- **Chauffe-eau** : stable, il chauffe surtout la nuit en heures creuses.\n"
+    "### À essayer\n"
+    "- Baisser la consigne de la **salle de bain** hors des créneaux du matin.\n"
+    "- Vérifier que le **bureau** reste en veille le week-end."
+)
+
+
 def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, today: date | None = None) -> list[str]:
     rnd = random.Random(42)
     rnd_hours = random.Random(11)  # separate stream: the rest of the demo stays identical
@@ -1243,17 +1258,7 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
             "generated": today.isoformat(),
             "model": "exemple (démo)",
             "verified": True,
-            "markdown": (
-                "### Un mois plus sobre que l'an dernier, à météo comparable\n"
-                "Le chauffage a consommé un peu moins que l'an dernier à la même période, alors que le mois a "
-                "été aussi froid : l'effet vient donc des réglages, pas de la météo.\n"
-                "### Ce qui a compté\n"
-                "- **Salon** : toujours la première pièce, mais en baisse.\n"
-                "- **Chauffe-eau** : stable, il chauffe surtout la nuit en heures creuses.\n"
-                "### À essayer\n"
-                "- Baisser la consigne de la **salle de bain** hors des créneaux du matin.\n"
-                "- Vérifier la relance de 7 h dans le **bureau** le week-end."
-            ),
+            "markdown": EXAMPLE_INSIGHT,
             # What would have been sent: pseudonyms only (S-5.7), and the usage of the call (S-5.8)
             "facts": {
                 "mois": "exemple",
@@ -1431,7 +1436,7 @@ def review_notes(store: Store, today: date) -> list[str]:
     example, not Claude's). Returns the periods written. The fixture « bilan-redige »."""
     from .claude import ENTRIES
     from .insights import alias_names, restore_names
-    from .review import HEADINGS, latest_periods, review_facts
+    from .review import HEADINGS, STOPPED_FACT, latest_periods, review_facts
 
     def fr(v: float) -> str:
         return f"{abs(v):g}".replace(".", ",")
@@ -1458,6 +1463,12 @@ def review_notes(store: Store, today: date) -> list[str]:
                 f"par degré-jour ({fr(cmp['chauffage_kwh_par_dju'])} kWh contre "
                 f"{fr(cmp['chauffage_kwh_par_dju_periode_precedente'])})."
             )
+        # what the prompt asks of the real texts (#1032, #1030)
+        if gone := cmp.get("jours_hors_comparaison"):
+            s = "s" if gone > 1 else ""
+            lines.append(f"{gone} jour{s} sans relevé {'sont' if s else 'est'} retiré{s} des deux périodes.")
+        for r in cmp.get(STOPPED_FACT, []):
+            lines.append(f"{r['piece']} : radiateur arrêté exprès depuis {r['depuis']}, sa baisse vient de là.")
         first = facts["pieces"][0]
         lines += [
             "",

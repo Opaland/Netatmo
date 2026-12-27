@@ -236,8 +236,9 @@ def test_meta_lists_the_years_and_delete_room_resets_progress(tmp_path):
 
 
 def test_a_year_of_seven_rooms_stays_under_the_size_budget(tmp_path):
-    """Realistic year: heating on in winter only, temperature varying, setpoint changing twice a day."""
-    store = Store(tmp_path, "pw")
+    """Realistic year: heating on in winter only, temperature varying, setpoint changing twice a day.
+    Measured without the compression (#988): what the phone parses, and the harder of the two budgets."""
+    store = Store(tmp_path, "pw", compress=False)
     d = date(2025, 1, 1)
     while d.year == 2025:
         winter = d.month in (1, 2, 3, 4, 10, 11, 12)

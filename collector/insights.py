@@ -81,6 +81,8 @@ une certitude ; ne parle pas des chambres une par une.
 - « comparaison_annee_precedente », quand il est fourni, porte seul la comparaison avec l'an dernier : \
 les pièces de « pieces_hors_comparaison » n'ont pas été mesurées sur les deux mois, ne les compare pas. \
 « jours_hors_comparaison » : jours sans relevé, retirés des deux mois ; dis-le en une phrase.
+- « radiateurs_arretes_volontairement » : radiateurs que le foyer a arrêtés exprès, avec la date. Leur \
+baisse vient de là, pas d'un effort ni d'une panne : dis-le.
 - « logement_total_kwh_linky » couvre « jours_mesures_linky » jours quand des jours manquent ; \
 « part_chauffage_et_chauffe_eau_pct » rapporte radiateurs et chauffe-eau au compteur des mêmes jours \
 (« jours_de_la_part_chauffage » quand il en manque).
@@ -709,10 +711,11 @@ def analysis_facts(store: Store, month: str) -> dict:
     water heater without reading for months), so when there is one the compared numbers move into
     « comparaison_annee_precedente », computed without it, and it is named there
     (« pieces_hors_comparaison »), its row of « pieces » without a year before."""
-    from .review import MIN_COMPARED_DAYS, not_compared
+    from .review import MIN_COMPARED_DAYS, not_compared, stopped_facts
 
     facts = compute_facts(store, month)
     first, last = _month_bounds(month)
+    facts.update(stopped_facts(store, first, last))
     left, skip = not_compared(store, first, last)
     if not left and not skip:
         return facts
@@ -732,14 +735,15 @@ def analysis_facts(store: Store, month: str) -> dict:
         facts.pop(key, None)
         if key in both:
             block[key] = both[key]
-    if named:
+    if named and (both["pieces"] or gone):  # else no room had a year before: a home just starting, not badly read
         block["pieces_hors_comparaison"] = named
     if gone:
         # #1024: the days without a reading left both months; the rooms compared on the others only
         block["jours_hors_comparaison"] = gone
         block["pieces"] = both["pieces"]
         block.update({k: both[k] for k in ("dju", "dju_annee_precedente") if k in both})  # the cold of those days
-    facts["comparaison_annee_precedente"] = block
+    if block:
+        facts["comparaison_annee_precedente"] = block
     for row in facts["pieces"]:
         if gone or row["piece"] in named:
             row.pop("kwh_annee_precedente")

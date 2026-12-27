@@ -5,13 +5,13 @@
 // Main page: « Part des usages », « Puissance maximale » (subscribed vs used, peaks, load
 // shedding), then the detail pages: « Journée type », « Veille », « Autres usages en détail »,
 // « Heures pleines / creuses ». Figures in meter.ts (pure, tested).
-import { type DayRecord, bucketLabel } from '../aggregate';
+import { type DayRecord, addDays, bucketLabel, minusYears } from '../aggregate';
 import { tariffSplit } from '../analysis';
 import { ds, state } from '../app';
 import { barChart, cssVar } from '../charts';
 import { type LegendItem, alert, countedNote, gauge, legend, list, periodBar, waiting } from '../components';
 import { screenPeriod } from '../period-default';
-import { HOME_PERIODS, type HomeRange, homeRange, scopeTitle } from '../home';
+import { HOME_PERIODS, type HomeRange, homeRange, scopeSentences, scopeTitle } from '../home';
 import { lazyCard } from '../lazy';
 import {
   coverage,
@@ -25,6 +25,7 @@ import {
   powerBuckets,
   powerDays,
   powerDaysText,
+  powerAdvice,
   powerVerdict,
   usageBuckets,
   usageShare,
@@ -35,7 +36,7 @@ import { fmt1, usageLabel } from '../glossary';
 import type { MeterPage, Route } from '../router';
 import { tenant, tenantNote } from '../tenant';
 import { html } from '../trusted';
-import { activeRooms, avgPrice, catColor, chartValues, contracts, esc, fmtKwh, lastDay, longDate, nf0, table, tableToggle, tariffColor, tariffNames } from '../ui';
+import { activeRooms, avgPrice, catColor, chartValues, contracts, esc, fmtKwh, lastDay, longDate, nf0, table, tableToggle, tariffColor, tariffNames, firstDay } from '../ui';
 import { analyseView } from './lazy-views';
 import { GEAR } from '../icons';
 
@@ -47,7 +48,7 @@ const head = (id: string, title: string, sub: string) =>
 
 /** The period of the tab, as a range of days ending on the last day of the data. */
 export function meterRange(): HomeRange {
-  return homeRange(screenPeriod('usages', state.meter), lastDay());
+  return homeRange(screenPeriod('usages', state.meter), lastDay(), firstDay());
 }
 
 function meterBar(r: HomeRange, what = 'tout le logement, relevé par le compteur Linky'): string {
@@ -58,7 +59,7 @@ function meterBar(r: HomeRange, what = 'tout le logement, relevé par le compteu
     rooms: state.rooms ? state.rooms.length : all,
     allRooms: all,
   });
-  return periodBar({ screen: 'usages', value: r.period, options: HOME_PERIODS, scope: `${scopeTitle(r)} · ${what}`, after: note ? `<br>${esc(note)}` : '' });
+  return periodBar({ screen: 'usages', value: r.period, options: HOME_PERIODS, scope: scopeSentences(scopeTitle(r), what), after: note ? `<br>${esc(note)}` : '' });
 }
 
 /** Entry point of the tab and of its detail pages (`route.page === 'usages-detail'`). */
@@ -100,7 +101,7 @@ function shareCard(r: HomeRange): string {
   const cov = coverage(ds!.linky.keys(), r.from, r.to);
   const body =
     s && cov
-      ? `<div class="share" role="img" aria-label="${esc(`Chauffage ${s.pct[0]} %, eau chaude ${s.pct[1]} %, autres usages ${s.pct[2]} %`)}">${[
+      ? `<div class="share usages" role="img" aria-label="${esc(`Chauffage ${s.pct[0]} %, eau chaude ${s.pct[1]} %, autres usages ${s.pct[2]} %`)}">${[
           [s.pct[0], '--usage-heating'],
           [s.pct[1], '--usage-water'],
           [s.pct[2], '--usage-other'],
@@ -151,6 +152,11 @@ function powerCard(r: HomeRange): string {
   if (!peak || !cov) return `${start}<p class="hint muted">Pas de puissance relevée sur la période.</p></section>`;
   const kva = periodAt(contracts(), r.to)?.kva ?? null;
   const v = kva ? powerVerdict(peak.max, kva) : null;
+  // eight mild days say nothing of the subscription: a lower power is only spoken of on twelve months
+  const from12 = addDays(minusYears(r.to), 1);
+  const whole = (coverage(ds!.pmax.keys(), from12, r.to)?.n ?? 0) >= 330 && !contracts().some((c) => c.from > from12 && c.from <= r.to && c.kva !== kva) && periodAt(contracts(), from12)?.kva === kva;
+  const year = whole ? peakOf(ds!.pmax, from12, r.to) : null;
+  const advice = v && kva ? powerAdvice(v, year && powerVerdict(year.max, kva), year ? fmtKva(year.max) : '') : '';
   const fig = `<p class="meter-big"><span class="big num">${esc(fmtKva(peak.max))}</span> <span class="muted">${kva ? `pour ${kva} ${term('kva')} souscrits` : 'au plus fort'}</span></p>`;
   const g =
     kva && v
@@ -163,7 +169,7 @@ function powerCard(r: HomeRange): string {
         })
       : '';
   return `${start}${fig}${g}
-    <p id="power-verdict">${v ? `${esc(v.text)} ` : ''}Au plus fort le ${esc(longDate(peak.day))}.</p>
+    <p id="power-verdict">${advice ? `${esc(advice)} ` : ''}Au plus fort le ${esc(longDate(peak.day))}.</p>
     ${(() => {
       // #219, #751: the time of the peak, here rather than in ⚙ Sources de données
       const t = peakTimeText(ds!.pmax, ds!.pmaxAt, r.from, r.to);
@@ -211,7 +217,7 @@ function drawPower(r: HomeRange) {
       line.innerHTML = html(
         n
           ? `<strong>${n} jour${n > 1 ? 's' : ''} avec au moins un ${term('delestage')}</strong> : un radiateur ou plus coupé un moment pour rester sous ce seuil. Détail par pièce dans « Voir les valeurs ».`
-          : `Aucun radiateur coupé pour rester sous ce seuil (${term('delestage')}) sur la période.`,
+          : `Aucun radiateur coupé pour rester sous ce seuil <span class="term-wrap">(${term('delestage')})</span> sur la période.`,
       );
       line.hidden = false;
     },
@@ -223,6 +229,7 @@ function rows(r: HomeRange): string {
   const hp = hasTariffs() ? offPeakShare(tariffSplit(ds!.records.filter((x) => x.day >= r.from && x.day <= r.to), ds!.tariffs), offPeakCol()) : null;
   return list(
     [
+      { title: "Où va l'électricité", sub: 'du compteur aux pièces et aux appareils', href: '#usages-flux' },
       { title: 'Journée type', sub: hasCurve() ? 'courbe par demi-heure, semaine et week-end' : 'radiateurs et chauffe-eau, heure par heure', href: '#usages-journee' },
       ...(hasCurve() ? [{ title: 'Veille', sub: 'ce que le logement consomme en permanence', href: '#usages-veille' }] : []),
       { title: 'Autres usages en détail', sub: 'prises mesurées, appareils saisis, veille', href: '#usages-autres' },
@@ -253,6 +260,10 @@ function renderDetail(zone: HTMLElement, sub: MeterPage, r: HomeRange) {
       analyseView.draw(hourly, (m) => m.renderAnalyse(hourly, ds!.records, 'compteur', null, [r.from, r.to]), 'Journée type');
       return;
     }
+    case 'flux':
+      zone.innerHTML = html(`<section class="card" id="flow-card" aria-labelledby="flow-title" aria-busy="true">${waiting()}</section>`);
+      void lazyCard(() => import('./flow'), (m) => zone.isConnected && m.renderFlow(document.getElementById('flow-card')!, r), { zone, what: "Où va l'électricité" });
+      return;
     case 'veille':
       if (!hasCurve()) {
         zone.innerHTML = html(`<section class="card"><p class="hint muted">La veille se calcule avec la courbe de charge du compteur : à activer dans ${GEAR}Sources de données.</p></section>`);

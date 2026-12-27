@@ -5,7 +5,6 @@ import { ds, setState, state } from '../app';
 import { cssVar, hbarChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
-import { effectiveMapping } from '../comfort';
 import { type YoyWindow, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
 import { homeRange, scopeTitle } from '../home';
 import { screenPeriod } from '../period-default';
@@ -27,7 +26,8 @@ import {
 } from '../ui';
 import { html } from '../trusted';
 import { offlineText } from '../room-offline';
-import { offlineRun } from './offline-rooms';
+import { comparedYears, offlineRun } from './offline-rooms';
+import { measured } from './room-temps';
 import { countedHtml } from './counted';
 import { term } from '../lexicon';
 import { GEAR } from '../icons';
@@ -54,7 +54,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
 
   // #388: on Pièces, the period of the page (Mois · Saison · 12 mois · Année) against the same
   // days a year earlier, no year of its own; temperatures and cold days over the same days.
-  const r = homeRange(screenPeriod('pieces', state.pieces), last);
+  const r = homeRange(screenPeriod('pieces', state.pieces), last, firstDay());
   const pwin = rangeWindow(r.from, r.to, first);
   const pNow = totalsBy(records, r.from, r.to, (x) => x.room);
   const pCmp = pwin ? totalsBy(records, pwin.from, pwin.to, (x) => x.room) : pNow;
@@ -68,7 +68,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
     <div class="card-head">
       <h2>Par pièce, comparé à l'an dernier <small class="muted">kWh</small></h2>
     </div>
-    ${countedNote(`${esc(scopeTitle(r))}, comparé aux mêmes jours un an plus tôt${pwin?.cut ? ` (du ${esc(shortDate(pwin.from))} au ${esc(shortDate(pwin.to))} : la collecte a commencé le ${esc(longDate(first))})` : ''}`)}
+    ${countedNote(`${esc(scopeTitle(r))}${pwin ? ', comparé aux mêmes jours un an plus tôt' : ''}${pwin?.cut ? ` (du ${esc(shortDate(pwin.from))} au ${esc(shortDate(pwin.to))} : la collecte a commencé le ${esc(longDate(first))})` : ''}`)}
     <p class="hint muted">${!pwin ? 'Pas de relevé un an plus tôt : pas de comparaison. ' : ''}${
       pCaveat.includes('jour') ? `<strong>Attention</strong> : ${esc(pCaveat.split(' · ').filter((c) => c.includes('jour')).join(', '))}, l'évolution en est faussée. ` : ''
     }Touchez une pièce pour ouvrir sa page.${hasTemps ? ` Le tableau donne aussi la température mesurée et la ${term('consigne')}.` : ''}</p>
@@ -111,14 +111,13 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
     )}
     ${hasTemps ? `<p class="hint muted">Températures et jours froids : mêmes jours que les kWh. Jours à moyenne sous ${thrLabel} : jours relevés dont la température moyenne est sous le seuil ; mesurée par la station Netatmo quand la pièce y est liée (« station »), sinon par la sonde du radiateur. Seuil dans ${GEAR}Paramètres → Objectifs et alertes, heures détaillées dans Air et confort.</p>` : ''}
   </section>`;
-  // #346: the rooms offline over either window are left out of « Qu'est-ce qui a changé ? »
+  // #346: the rooms silent for long over either window are left out of « Qu'est-ce qui a changé ? », the few
+  // days lost by the others leave both years: the rule and the words of the report (#1027)
   const cFrom = win?.from ?? `${year}-01-01`;
   const cTo = win?.to ?? end;
-  const offRooms = activeRooms().filter((r) => offlineRun(r.id, minusYears(cFrom), cTo) && !offlineRun(r.id, minusYears(cFrom), cTo)!.stopped);
+  const both = comparedYears(records, cFrom, cTo);
   const stoveRooms = activeRooms().filter((r) => offlineRun(r.id, minusYears(cFrom), cTo)?.stopped);
-  const offNote = offRooms.length
-    ? ` Sans ${esc(offRooms.map((r) => r.name).join(', '))} (${esc(offRooms.map((r) => offlineText(offlineRun(r.id, minusYears(cFrom), cTo)!)).join(' ; '))}) : ${offRooms.length > 1 ? 'elles ne sont' : 'elle n’est'} pas mesurée${offRooms.length > 1 ? 's' : ''} sur toute la période.`
-    : '';
+  const offNote = [both.phrase, both.days].filter(Boolean).map((s) => ` ${esc(`${s[0].toUpperCase()}${s.slice(1)}`)}.`).join('');
   const stoveNote = stoveRooms.length
     ? ` ${esc(stoveRooms.map((r) => `${r.name} : ${offlineText(offlineRun(r.id, minusYears(cFrom), cTo)!)}`).join(' ; '))}, sa baisse vient du changement de mode de chauffage.`
     : '';
@@ -129,11 +128,16 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
     <div class="chart" id="rooms-waterfall" role="img" aria-label="Évolution par pièce"></div>
     ${countedHtml()}
   </section>`;
+  // no reading a year earlier: « 0 → 349 kWh » would make a rise of every room
+  if (part === 'changes' && !win) {
+    view.innerHTML = html(`<section class="card" id="changes-card"><h2>Pièce par pièce</h2>
+    <p>Pas encore de comparaison : les relevés commencent le ${esc(longDate(first))}. Il faut les mêmes jours un an plus tôt.</p></section>`);
+    return;
+  }
   view.innerHTML = html(part === 'list' ? listCard() : changesCard());
 
   if (part === 'changes') {
-    const deltas = roomDeltas(records, cFrom, cTo);
-    for (const r of offRooms) deltas.delete(r.id);
+    const deltas = roomDeltas(both.records, cFrom, cTo);
     const el = document.getElementById('rooms-waterfall')!;
     drawWaterfall(el, deltas, year, suffix);
     // #743: each room, its two years and its step (the same rooms as the chart)
@@ -184,24 +188,16 @@ export function rangeWindow(from: string, to: string, first: string): YoyWindow 
 
 /** Average measured temperature and setpoint of a room over [from, to] (#388). */
 function rangeTemps(room: string, from: string, to: string): [number, number | null] | null {
-  const t = ds!.temps.get(room);
-  if (!t) return null;
   let s = 0, sp = 0, n = 0, nsp = 0;
-  for (const [d, [m, c]] of t) {
-    if (d < from || d > to) continue;
-    (s += m), n++;
-    if (c !== null) (sp += c), nsp++;
-  }
+  // the station when the room is linked, as the list above and the cold days beside it
+  for (const [d, m] of measured(room).days) if (d >= from && d <= to && m !== null) (s += m), n++;
+  for (const [d, [, c]] of ds!.temps.get(room) ?? []) if (d >= from && d <= to && c !== null) (sp += c), nsp++;
   return n ? [s / n, nsp ? sp / nsp : null] : null;
 }
 
 /** S-11.3, #388: days of [from, to] whose mean is below `thr`, station if linked (same rule as Confort). */
 function coldDays(room: string, from: string, to: string, thr: number): { under: number; n: number; source: 'station' | 'radiator' } | null {
-  const st = ds!.station;
-  const heating = activeRooms().filter((r) => r.category === 'heating');
-  const k = st ? effectiveMapping(heating, st.modules, state.roomModuleMap).get(room) : undefined;
-  const means: [string, number | null][] =
-    k && st ? Object.entries(st.daily[k] ?? {}).map(([d, v]) => [d, v[2]]) : [...(ds!.temps.get(room) ?? [])].map(([d, v]) => [d, v[0]]);
+  const { days: means, source } = measured(room);
   let under = 0;
   let n = 0;
   for (const [d, v] of means) {
@@ -209,7 +205,7 @@ function coldDays(room: string, from: string, to: string, thr: number): { under:
     n++;
     if (v < thr) under++;
   }
-  return n ? { under, n, source: k ? 'station' : 'radiator' } : null;
+  return n ? { under, n, source } : null;
 }
 
 // ------------------------------------------------------------------ events

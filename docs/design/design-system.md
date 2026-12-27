@@ -107,7 +107,7 @@ du propriétaire en clôture de v1.7 ; `design-usage.test.ts`, sans exception).
 | Jeton | Clair (cran 9 / texte cran 11) | Sens réservé |
 |---|---|---|
 | `--usage-heating` | orange `#f76b15` / `#cc4e00` | **chauffage**, uniquement |
-| `--usage-water` | blue `#0090ff` / `#0d74ce` | **eau chaude**, uniquement |
+| `--usage-water` | bleu `#0058a3` (sombre `#9ad3ff`) / `#0d74ce` ; au moins 15 points de clarté (L*) d'écart avec le chauffage, pour le noir et blanc (#904) | **eau chaude**, uniquement |
 | `--usage-other` | sand 9 `#8d8d86` (#742 : ≥ 3:1 sur les cartes ; sand 8 faisait 1,9:1) | autres usages |
 | `--usage-standby` | sand 11 `#63635e` + hachures (#742 : un cran après « Autres usages », à ΔE*ab ≥ 12) | veille |
 | `--series-measure` | sand 12 (trait) | une mesure isolée (puissance, température mesurée) ; aussi : Air et confort › cave, « Température moyenne » ; Usages › Autres usages en détail, chaque appareil, mesuré par une prise ou saisi (#446) |

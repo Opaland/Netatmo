@@ -1,8 +1,8 @@
 // S-2.3: reconciling the app's cost with an invoice.
 import { describe, expect, it } from 'vitest';
 import { addDays } from './aggregate';
-import { type TrveRow, energyCostTrve } from './analysis';
-import { type Invoice, periodDays, reconcile, tolerance, validInvoice } from './invoice';
+import { type TrveRow, compareOffers, daySplits, energyCostTrve } from './analysis';
+import { type Invoice, periodDays, looksLikeBalance, reconcile, tolerance, validInvoice } from './invoice';
 
 const row: TrveRow = { from: '2025-02-01', to: null, kva: 9, fixedYear: 365, hc: 0.2, hp: 0.25 };
 const priceAt = (d: string) => (d >= row.from ? row : null);
@@ -60,6 +60,21 @@ describe('reconcile', () => {
     expect(r.heatCost).toBeCloseTo(310 * 0.23);
     expect(r.waterCost).toBeCloseTo(124 * 0.23);
     expect(r.otherCost).toBeCloseTo(186 * 0.23);
+  });
+
+  it('#1020: the bill and the comparison of the offers give the same amount for the same days', () => {
+    // 8 kWh of water heater, all at night, in a home of 20 kWh: the other 12 are spread over the day
+    const water = [...data.linky.keys()].map((day) => ({ day, room: 'ce', cat: 'water_heater' as const, kwh: 8 }));
+    const tariffs = new Map([['ce', new Map(water.map((r) => [r.day, [0, 8, 0] as [number, number, number]]))]]);
+    const splits = daySplits(water, tariffs, 1, { perRoom: new Map(), overall: 1 }, data.linky);
+    const off = new Map(splits.map((x) => [x.day, x.hc / (x.hc + x.hp)]));
+    const tempo = [{ from: row.from, to: null, kva: 9, fixedYear: 365, prices: { 1: [0.1, 0.2], 2: [0.1, 0.2], 3: [0.1, 0.7] } }] as unknown as Parameters<typeof compareOffers>[4];
+    const offer = compareOffers(splits, () => 9, [row], [row], tempo, new Map(splits.map((x) => [x.day, 1]))).hphc;
+    const bill = reconcile(inv(), { ...data, offShare: 1, offAt: (d) => off.get(d) });
+    expect(offer.days).toBe(31);
+    expect(bill.energy).toBeCloseTo(offer.energy, 9);
+    expect(bill.appTotal).toBeCloseTo(offer.energy + offer.subscription, 9);
+    expect(bill.energy).toBeCloseTo(31 * (12 * 0.2 + 8 * 0.25), 9);
   });
 
   it('explains an estimated reading by the kWh billed in excess', () => {
@@ -148,5 +163,15 @@ describe('reconcile', () => {
   it('tolerates 3 % of the invoice, 2 € at least', () => {
     expect(tolerance(10)).toBe(2);
     expect(tolerance(300)).toBeCloseTo(9);
+  });
+});
+
+describe('un solde saisi à la place du total', () => {
+  const r = { appTotal: 2000, appKwh: 9000 };
+  it('se reconnaît au montant, sauf si les kWh de la facture sont aussi bas', () => {
+    expect(looksLikeBalance({ amount: 150, kwh: null }, r)).toBe(true);
+    expect(looksLikeBalance({ amount: 150, kwh: 9100 }, r)).toBe(true);
+    expect(looksLikeBalance({ amount: 900, kwh: 4000 }, r)).toBe(false);
+    expect(looksLikeBalance({ amount: 1500, kwh: null }, r)).toBe(false);
   });
 });

@@ -2,7 +2,7 @@
 // (public/demo, last day 8 November 2026: the numbers of the maquette accueil.html).
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { DayRecord } from './aggregate';
-import { applyStopped, notComparable, offlineRuns, parseStopped } from './room-offline';
+import { longLosses, lostRoomDays, parseStopped } from './room-offline';
 import { verdict } from './analysis';
 import type { Dataset } from './data';
 import { demoDataset } from './__fixtures__/demo';
@@ -21,6 +21,7 @@ import {
   monthlyOutdoor,
   periodPhrase,
   restOfPeriod,
+  scopeSentences,
   scopeTitle,
   WOOD_WORDS,
   heatVerdict,
@@ -62,10 +63,24 @@ describe('period of Accueil', () => {
     expect([y.from, y.end, y.months.length]).toEqual(['2026-01-01', '2026-12-31', 12]);
     expect(scopeTitle(y)).toBe('Année 2026, du 1er janv. au 8 nov. (312 jours sur 365)');
   });
+  it('says since when the home is read when the data begin inside the period', () => {
+    const said = (p: 'month' | 'season' | 'year' | '12m', first: string) => scopeTitle(homeRange(p, '2026-12-26', first));
+    expect(said('month', '2026-12-15')).toBe('Décembre 2026, relevé du 15 au 26 (12 jours sur 31)');
+    expect(said('season', '2026-12-15')).toBe('Saison de chauffe 2026–2027, relevée du 15 déc. au 26 déc. (12 jours sur 365)');
+    expect(said('year', '2026-12-15')).toBe('Année 2026, relevée du 15 déc. au 26 déc. (12 jours sur 365)');
+    expect(said('12m', '2026-12-15')).toBe('12 derniers mois, relevés du 15 déc. 2026 au 26 déc. 2026');
+    expect(said('month', '2026-12-26')).toBe('Décembre 2026, relevé le 26 (1 jour sur 31)');
+    const phrase = (p: 'month' | 'season' | 'year' | '12m') => periodPhrase(homeRange(p, '2026-12-26', '2026-12-15'));
+    expect(phrase('month')).toBe('en décembre (du 15 au 26)');
+    for (const p of ['season', 'year', '12m'] as const) expect(phrase(p)).toBe('depuis le 15 décembre (au 26 déc.)');
+    expect(said('month', '2026-12-01')).toBe('Décembre 2026, du 1er au 26 (26 jours sur 31)');
+  });
 
   it('the line « ce qui est compté »', () => {
+    expect(scopeSentences('Novembre 2026', 'tout le logement', 'froid : sous 19 °C')).toBe('Novembre 2026. Tout le logement. Froid : sous 19 °C');
+    expect(scopeSentences('Année 2026, du 1er janv. au 31 déc.', 'chauffage')).toBe('Année 2026, du 1er janv. au 31 déc. Chauffage');
     expect(countedLine({ cat: 'all', rooms: 7, allRooms: 7, euros: true })).toBe('chauffage et eau chaude, hors abonnement');
-    expect(countedLine({ cat: 'heating', rooms: 3, allRooms: 7, euros: false })).toBe('chauffage seul · 3 pièces sur 7, en kWh (prix à renseigner)');
+    expect(countedLine({ cat: 'heating', rooms: 3, allRooms: 7, euros: false })).toBe('chauffage seul, 3 pièces sur 7, en kWh (prix à renseigner)');
   });
 
   it('#466: what a total counts, the words of the scope line', () => {
@@ -156,8 +171,7 @@ describe('on the demo (maquette accueil.html)', () => {
     expect(Math.round(raw.pct)).toBe(-22);
     // the kitchen is switched off on purpose (meta.stopped_rooms): a real fall, still compared;
     // the bedroom is out of reach: left out of the comparison (what the Accueil verdict shows)
-    const runs = applyStopped(offlineRuns(ds.records, ds.meta.rooms, ds.meta.last_day!), parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms));
-    const left = notComparable(runs, r.from, r.to);
+    const left = longLosses(ds.records, lostRoomDays(ds.records, ds.meta.last_day!, parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms)), r.from, r.to);
     expect([...left]).toEqual(['r-ch2']);
     const v = verdict(records.filter((x) => !left.has(x.room)), r.from, r.to, ds.weather)!;
     expect(Math.round(v.actual)).toBe(130);
@@ -198,15 +212,15 @@ describe('verdict words: one scope, figures that add up (#383)', () => {
   }
   const PRICE = 0.1952;
   let ds: Dataset;
-  let runs: ReturnType<typeof applyStopped>;
+  let lost: ReturnType<typeof lostRoomDays>;
   beforeAll(async () => {
     ds = await demoDataset();
-    runs = applyStopped(offlineRuns(ds.records, ds.meta.rooms, ds.meta.last_day!), parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms));
+    lost = lostRoomDays(ds.records, ds.meta.last_day!, parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms));
   });
   /** The verdict of the Accueil over the month to `to`: the rooms not comparable left out of every figure. */
   function onDemo(to: string) {
     const r = homeRange('month', to);
-    const left = notComparable(runs, r.from, r.to);
+    const left = longLosses(ds.records, lost, r.from, r.to);
     const records = ds.records.filter((x) => x.cat !== 'ignore' && !left.has(x.room));
     const v = verdict(records, r.from, r.to, ds.weather)!;
     const kwh = records.reduce((s, x) => s + (x.day >= r.from && x.day <= r.to ? x.kwh : 0), 0);
@@ -256,8 +270,7 @@ describe('verdict over electricity + wood (#433)', () => {
   beforeAll(async () => {
     ds = await demoDataset();
     daily = woodDaily(parseWood((ds.meta as { wood?: unknown }).wood), ds.weather, LAST);
-    const runs = applyStopped(offlineRuns(ds.records, ds.meta.rooms, LAST), parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms));
-    const left = notComparable(runs, r.from, r.to);
+    const left = longLosses(ds.records, lostRoomDays(ds.records, LAST, parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms)), r.from, r.to);
     records = ds.records.filter((x) => x.cat !== 'ignore' && !left.has(x.room));
   });
   const cost = () => records.reduce((s, x) => s + (x.day >= r.from && x.day <= r.to ? x.kwh : 0), 0) * PRICE;

@@ -40,6 +40,7 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
       row('consigne', '≈ −7 % de chauffage par degré, recalculé sur votre saison'),
       ...(t ? [] : [row('voiture', 'recharge, offre, dépassement de puissance')]),
       row('pac', 'économie estimée selon le COP'),
+      row('depart', 'ce que rapportent le chauffage baissé et le chauffe-eau coupé, et quoi faire avant'),
       row('teletravail', 'coût d’une journée au bureau chauffé'),
       ...(t ? [] : [row('solaire', 'production, autoconsommation, pilotage ou batterie, sur votre courbe Linky')]),
       row('thermodynamique', 'face à une consigne plus basse ou une chauffe en heures creuses, sur votre eau chaude réelle'),
@@ -50,8 +51,7 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
   ${list(
     [
       // #802: the whole bill needs the meter and the contract of the holder
-      ...(t ? [] : [row('mensualites', 'la facture entière prévue, la régularisation attendue, le budget')]),
-      row('facture', 'recouper le coût avec une facture'),
+      row('facture', t ? 'recouper le coût avec une facture' : 'prévision, mensualités, budget, vérification d’une facture reçue'),
       row('plannings', 'la pièce monte-t-elle vraiment, et chauffe-t-elle en heures creuses ?'),
       { title: 'État des données', sub: etatSub, href: '#etat', color: status.level === 'ok' ? '--state-good' : status.level === 'warn' ? '--state-warn' : '--state-bad', value: status.level === 'ok' ? '' : status.stale ? 'en retard' : 'à vérifier', state: true },
     ],
@@ -87,6 +87,7 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
 /** Invoices are encrypted on this device: their figure comes once decrypted. */
 async function fillLocal(view: HTMLElement) {
   const d = ds!;
+  if (!tenant().on) return; // the row says more than the invoices kept
   const invoices = await loadNote('invoices', d.source, d.key, (v) => (Array.isArray(v) ? v.length : 0), 0);
   if (ds !== d || !view.isConnected) return;
   const set = (sel: string, text: string) => {

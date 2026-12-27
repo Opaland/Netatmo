@@ -10,8 +10,9 @@
 //   autres usages the meter minus heating and hot water (cooking, lights, appliances).
 // With the Linky meter the total is the whole home; without it, radiators and water heater only.
 // Pure functions, no DOM (explain.test.ts).
-import { type DayRecord, addDays, minusYears, pctChange } from './aggregate';
-import { type Weather, dju } from './analysis';
+import { type DayRecord, addDays, minusYears, pairOf, pctChange, rawRecords } from './aggregate';
+import { type LostDays, type Weather, dju, tooFewDays } from './analysis';
+import { daysBetween } from './periods';
 import { ADEME_PER_DEGREE } from './checks';
 import { MONTHS_LONG, monthLong, signedPct } from './glossary';
 import type { CutKind } from './incidents';
@@ -97,6 +98,8 @@ export interface ExplainInput {
   estimate: OfflineEstimate;
   /** #394: days touched by a power or Internet cut (incidents.ts). */
   cuts?: Map<string, CutKind>;
+  /** The days without a reading of each raw room (lostRoomDays). */
+  lost?: LostDays;
   /** #570: the rooms switched off on purpose (stoppedShown): they stay in the comparison. */
   stopped?: Set<string>;
 }
@@ -163,12 +166,20 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   // #394: a day touched by a cut, this year or a year earlier, is left out of both periods
   const cuts: Explanation['cuts'] = [];
   const unread = new Set([...unreadDays(i.records, from, to), ...unreadDays(i.records, refFrom, refTo)]);
+  // a single day a room lost is no run (OFFLINE_MIN_DAYS): it is neither estimated nor said « hors ligne »,
+  // it leaves both months for everybody rather than count 0
+  const single = (d: string) => !unread.has(d) && ((d >= from && d <= to) || (d >= refFrom && d <= refTo));
+  const read = new Set(rawRecords(i.records.filter((r) => (r.day >= from && r.day <= to) || (r.day >= refFrom && r.day <= refTo))).map((r) => r.room));
+  for (const [room, lost] of i.lost ?? []) if (read.has(room)) for (const d of lost) if (single(d) && !lost.has(addDays(d, -1)) && !lost.has(addDays(d, 1))) unread.add(d);
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const ref = minusYears(d);
+    const ref = pairOf(d) ?? d; // a 29 February goes alone
     const kind = i.cuts?.get(d) ?? i.cuts?.get(ref);
     if (kind) cuts.push({ day: d, ref, kind, on: i.cuts?.has(d) ? 'now' : 'ref' });
     else if (unread.has(d) || unread.has(ref)) cuts.push({ day: d, ref, kind: 'lost', on: unread.has(d) ? 'now' : 'ref' });
   }
+  // #998: a few days left say nothing of a month
+  const total = daysBetween(from, to);
+  if (cuts.some((c) => c.kind === 'lost') && tooFewDays(total - cuts.length, total)) return null;
   const skip = skippedDays({ cuts });
   const sum = (room: string, f: string, t: string) => i.records.reduce((s, r) => s + (r.room === room && r.day >= f && r.day <= t && !skip.has(r.day) ? r.kwh : 0), 0);
   const estimatedIn = (est: OfflineEstimate, room: string, f: string, t: string): number | null => {
