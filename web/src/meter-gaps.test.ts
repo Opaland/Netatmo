@@ -47,6 +47,17 @@ describe('jours de compteur perdus : la facture ne bouge pas', () => {
     expect(missedWords(m)).toBe('comptés à la moyenne des autres jours');
   });
 
+  it('un logement vidé : ses jours perdus ne coûtent rien non plus', () => {
+    const l = meter(1, '2026-03-31', [['2026-02-01', '2026-02-28']]);
+    for (const k of [0, 0.03]) {
+      for (const d of l.keys()) if (d >= '2026-01-01') l.set(d, season(d) * k);
+      const m = missedMeter((d) => l.get(d), '2026-01-01', '2026-03-31');
+      let truth = 0;
+      for (let d = '2026-02-01'; d <= '2026-02-28'; d = addDays(d, 1)) truth += season(d) * k;
+      expect(Math.abs(m.kwh - truth)).toBeLessThan(0.5);
+    }
+  });
+
   it('dit comment chaque jour est compté', () => {
     expect(missedWords({ days: 1, kwh: 0, asYearBefore: 1 })).toBe('compté comme les mêmes jours d’une année passée, au rythme des jours relevés');
     expect(missedWords({ days: 5, kwh: 0, asYearBefore: 3 })).toBe('comptés comme les mêmes jours d’une année passée, au rythme des jours relevés (3), ou à la moyenne des autres jours (2)');

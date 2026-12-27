@@ -9,8 +9,8 @@ export const MIN_PACE_DAYS = 7;
 
 type DayValue = (day: string) => number | undefined;
 
-/** This period against the same days a year earlier, on the days read BOTH years only; null when too few. */
-export function pairedPace(valueOf: DayValue, from: string, to: string, minDays = MIN_PACE_DAYS): number | null {
+/** The ratio of pairedPace as it is: a home left empty uses nothing, its lost days neither. */
+function rawPace(valueOf: DayValue, from: string, to: string, minDays: number): number | null {
   let now = 0;
   let before = 0;
   let days = 0;
@@ -22,7 +22,13 @@ export function pairedPace(valueOf: DayValue, from: string, to: string, minDays 
     before += b;
     days++;
   }
-  return days >= minDays && before > 0 ? paceRatio(now / before) : null;
+  return days >= minDays && before > 0 ? now / before : null;
+}
+
+/** This period against the same days a year earlier, on the days read BOTH years only, kept between ½ and 2 for a projection; null when too few. */
+export function pairedPace(valueOf: DayValue, from: string, to: string, minDays = MIN_PACE_DAYS): number | null {
+  const pace = rawPace(valueOf, from, to, minDays);
+  return pace === null ? null : paceRatio(pace);
 }
 
 /** The week around `day`, on the days read: one day alone says as much of the weekday as of the season. */
@@ -67,7 +73,7 @@ export function missedMeter(valueOf: DayValue, from: string, to: string): Missed
       read++;
     }
   }
-  const pace = holes.length ? pairedPace(valueOf, from, to) : null;
+  const pace = holes.length ? rawPace(valueOf, from, to, MIN_PACE_DAYS) : null;
   const mean = read ? sum / read : 0;
   let kwh = 0;
   let asYearBefore = 0;

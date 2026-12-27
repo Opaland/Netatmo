@@ -233,11 +233,11 @@ describe('#356 fenêtre de simulation', () => {
       const day = addDays('2024-01-01', i).slice(5);
       return [day, Array.from({ length: 24 }, (_, h) => (h === 11 ? 3000 - 2200 * Math.cos((i / 366) * 2 * Math.PI) : 0))];
     }));
-    const year = (lost: (day: string) => boolean) => {
+    const year = (lost: (day: string) => boolean, first = '2025-12-21') => {
       const curve = new Map<string, number>();
       for (let i = 0; i < 48; i++) curve.set(`2026-12-20T${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`, 200);
       const daily = new Map<string, number>();
-      for (let d = '2025-12-21'; d <= '2026-12-19'; d = addDays(d, 1)) if (!lost(d)) daily.set(d, d < '2026-04-01' || d > '2026-10-31' ? 40 : 10);
+      for (let d = first; d <= '2026-12-19'; d = addDays(d, 1)) if (!lost(d)) daily.set(d, d < '2026-04-01' || d > '2026-10-31' ? 40 : 10);
       const w = simWindow(curve, daily, TZ, sunny, () => 0)!;
       const sum = (f: (d: SimDay) => number) => (w.days.reduce((s, d) => s + f(d), 0) * 365) / w.days.length;
       return { w, prod: sum((d) => d.prod.reduce((a, b) => a + b, 0)), used: sum((d) => d.wh.reduce((a, b) => a + b, 0)) };
@@ -249,6 +249,10 @@ describe('#356 fenêtre de simulation', () => {
     expect(whole.w.estimatedDays).toBe(0);
     expect(holed.prod).toBeCloseTo(whole.prod, 6);
     expect(holed.used).toBeCloseTo(whole.used, 6);
+    // a hole across the start of the window: its first edge is read before it
+    const across = year((d) => d >= '2025-12-10' && d <= '2026-01-20', '2025-11-01');
+    expect(across.w.days).toHaveLength(365);
+    expect(across.prod).toBeCloseTo(whole.prod, 6);
     // a whole season lost: its edges say nothing of its middle, it stays out
     expect(year((d) => d >= '2026-01-05' && d <= '2026-05-15').w.estimatedDays).toBe(0);
   });

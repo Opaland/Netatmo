@@ -40,19 +40,40 @@ describe('jours perdus : un total de l’année reste celui de l’année', () =
     expect(mark(year(['2025-12-01', '2026-02-28'])).done.tooMany).toBe(true);
   });
 
+  it('une pièce muette depuis mars : ni prolongée tout l’été, ni notée', () => {
+    const records = year().filter((r) => r.room !== 'chambre' || r.day <= '2025-07-05' || r.day >= '2025-11-15');
+    const { done } = mark(records);
+    expect(done.tooMany).toBe(true);
+    expect(done.records).toHaveLength(records.length);
+    expect(completedText(done)).toBe(`${done.dates.size} jours sans relevé, trop pour un total sûr`);
+  });
+
+  it('un trou d’un an qui déborde de onze jours dans la période : onze jours estimés', () => {
+    const records = [{ day: '2024-06-01', room: 'ballon', cat: 'water_heater', kwh: 6 } as DayRecord, ...year().filter((r) => r.room !== 'ballon' || r.day > '2025-07-11')];
+    const { done, m } = mark(records);
+    expect([done.dates.size, done.tooMany]).toEqual([11, false]);
+    expect(m.cls).toBe(whole.cls);
+  });
+
+  it('un trou de 92 jours est estimé, un de 93 non', () => {
+    const size = (to: string) => completedDays(year(['2025-07-10', to]), lostRoomDays(year(['2025-07-10', to]), LAST), FROM, LAST).records.length;
+    expect(size(addDays('2025-07-10', 91))).toBe(year().length);
+    expect(size(addDays('2025-07-10', 92))).toBe(year().length - 93 * 3);
+  });
+
   it('une pièce jamais relevée sur la période n’est pas inventée ; rien de perdu, rien d’ajouté', () => {
     const old: DayRecord = { day: '2025-01-01', room: 'grenier', cat: 'heating', kwh: 9 };
     const records = [old, ...year()];
     const done = completedDays(records, lostRoomDays(records, LAST), FROM, LAST);
-    expect(done).toEqual({ records, days: 0, tooMany: false });
+    expect(done).toEqual({ records, dates: new Set(), tooMany: false });
   });
 
   it('une chambre regroupée est complétée sous le nom affiché', () => {
     const raw = year(['2026-03-01', '2026-03-10']);
     const done = completedDays(raw, lostRoomDays(raw, LAST), FROM, LAST, new Map([['chambre', 'chambres']]));
-    expect(done.days).toBe(10);
+    expect(done.dates.size).toBe(10);
     expect(done.records.filter((r) => r.room === 'chambres')).toHaveLength(10);
-    expect(completedText(10)).toBe('10 jours sans relevé, estimés d’après les jours voisins');
-    expect(completedText(1)).toBe('1 jour sans relevé, estimé d’après les jours voisins');
+    expect(completedText(done)).toBe('10 jours sans relevé, estimés d’après les jours voisins');
+    expect(completedText({ dates: new Set(['2026-03-01']), tooMany: false })).toBe('1 jour sans relevé, estimé d’après les jours voisins');
   });
 });

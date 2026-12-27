@@ -133,8 +133,8 @@ function compare() {
   // a room silent a few weeks made « après » (or « avant ») heat less than it did
   const holes = [...holeDays(lastRecords.filter((r) => r.cat === 'heating'), offlineInfo().lost, m.day)].filter((d) => heat.delete(d));
   const r = beforeAfter(heat, ds!.weather, m.day, firstDay(), lastDay(), m2);
-  const from = r.before?.from ?? m.day;
-  const to = r.after?.to ?? m.day;
+  const from = r.before?.from ?? minusYears(m.day);
+  const to = r.after?.to ?? lastDay();
   return { m, m2, surf, rooms, wood, holes: holes.filter((d) => d >= from && d <= to).length, r };
 }
 
@@ -157,7 +157,7 @@ function card(): string {
   const last = lastDay();
   const from12 = addDays(minusYears(last), 1);
   const shown = shownSurfaces();
-  const done = completedYear(lastRecords, from12, last);
+  const done = completedYear(lastRecords.filter((r) => r.cat === 'heating'), from12, last);
   const perRoom = perRoomM2(done.records, shown, from12, last);
   const surf = surfaceOf(shown, rooms.map((r) => r.id));
   // #460: the stove's wood counted with the electricity (one split: verdictWood); its rooms say
@@ -221,7 +221,7 @@ function card(): string {
         .join('')}</div>
       ${
         home && perRoomRows.length
-          ? `<p id="works-home-m2">12 derniers mois : <strong>${num1(home.perM2)} kWh/m²</strong> de chauffage${home.wood ? ' électricité + bois' : ''} sur les pièces renseignées${done.days ? ` (${esc(completedText(done.days))})` : ''}.</p>
+          ? `<p id="works-home-m2">12 derniers mois : <strong>${num1(home.perM2)} kWh/m²</strong> de chauffage${home.wood ? ' électricité + bois' : ''} sur les pièces renseignées${done.dates.size ? ` (${esc(completedText(done))})` : ''}.</p>
         ${table(
           ['Pièce', 'Surface', 'Chauffage 12 mois', 'Par m²'],
           perRoomRows.map((r) => {

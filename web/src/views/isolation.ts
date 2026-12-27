@@ -42,7 +42,7 @@ export function isolationBlock(whole: boolean, judged: SeasonSignatures[], alone
 }
 
 /** Fill #iso-m2: the heating kWh/m² of the last 12 months, once the surfaces are loaded. */
-export function fillPerM2(records: DayRecord[], wood: Map<string, [number, number]> | null, uncertain: number) {
+export function fillPerM2(records: DayRecord[], wood: Map<string, [number, number]> | null, judged: Set<string>) {
   void lazyCard(
     () => Promise.all([import('./works'), import('../household')]),
     async ([w, h]) => {
@@ -56,7 +56,8 @@ export function fillPerM2(records: DayRecord[], wood: Map<string, [number, numbe
         .filter((r) => r.category === 'heating')
         .map((r) => r.id);
       const stove = stoveRooms().map((id) => d.roomMap?.get(id) ?? id);
-      const done = completedYear(records, from, last);
+      const done = completedYear(records.filter((x) => x.cat === 'heating'), from, last); // heating alone: the water heater's holes change nothing here
+      const uncertain = [...judged].filter((x) => !done.dates.has(x)).length; // the others are said just before
       const r = homePerM2(done.records, h.displaySurfaces(d, works.surfaces), heating, stove, wood, from, last);
       if (!r) {
         el.innerHTML = html`Chauffage par m² : saisissez les surfaces des pièces dans <a class="link" href="#parametres-logement">${GEAR}Mon logement</a>.`;
@@ -70,7 +71,7 @@ export function fillPerM2(records: DayRecord[], wood: Map<string, [number, numbe
       el.innerHTML = html(
         `Chauffage des 12 derniers mois ≈ <strong>${nf0.format(perM2)} kWh/m²</strong>${r.wood ? ', électricité + bois' : ''}, sur ${esc(nf0.format(r.m2))} m²${esc(part)}${
           !year ? '. Moins d’un an de données : pas de repère.' : done.tooMany ? '. Trop de jours sans relevé : pas de repère.' : ` : <strong>${gradeOf(perM2, KWH_M2_GRID)}</strong>.`
-        }${done.days ? ` <span class="muted">Dont ${esc(completedText(done.days))}.</span>` : ''}${uncertain ? ` <span class="muted">${uncertain} jour${uncertain > 1 ? 's' : ''} estimé${uncertain > 1 ? 's' : ''} ou incomplet${uncertain > 1 ? 's' : ''} y ${uncertain > 1 ? 'sont comptés tels quels' : 'est compté tel quel'}.</span>` : ''}${esc(noWood)}`,
+        }${done.dates.size ? ` <span class="muted">Dont ${esc(completedText(done))}.</span>` : ''}${uncertain ? ` <span class="muted">${uncertain} jour${uncertain > 1 ? 's' : ''} estimé${uncertain > 1 ? 's' : ''} ou incomplet${uncertain > 1 ? 's' : ''} y ${uncertain > 1 ? 'sont comptés tels quels' : 'est compté tel quel'}.</span>` : ''}${esc(noWood)}`,
       );
     },
     { zone: 'iso-m2', what: 'Chauffage par m²' },

@@ -76,7 +76,7 @@ function noneUnusual(w: WeekSummary): string {
 export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => string = (id) => id): string {
   const span = spanText(w.from, w.to);
   const vs = `vs les mêmes jours de ${w.beforeTo.slice(0, 4)}, à climat égal`;
-  const climate = w.climate !== null ? comparison(w.climate, vs, { neutral: Math.abs(w.climate) < WEEK_NOISE }) : `<span class="delta neutral">${esc(NO_CLIMATE_TEXT[w.noClimate!])}</span>`;
+  const climate = w.climate !== null ? comparison(w.climate, vs, { neutral: Math.abs(Math.round(w.climate)) < WEEK_NOISE }) : `<span class="delta neutral">${esc(NO_CLIMATE_TEXT[w.noClimate!])}</span>`;
   const unusual =
     w.noClimate === 'sans-meteo'
       ? '<p class="hint muted">Jours inhabituels : température extérieure non relevée, ils ne peuvent pas être jugés.</p>'

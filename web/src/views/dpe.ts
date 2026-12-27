@@ -40,15 +40,15 @@ export async function dpeHtml(end: string): Promise<string> {
   const water = rooms.filter((r) => r.category === 'water_heater').map((r) => r.id);
   const stove = stoveRooms().map((id) => d.roomMap?.get(id) ?? id);
   const today = localDay();
-  const year = completedYear(d.records, from, end);
+  const year = completedYear(d.records.filter((r) => r.cat !== 'ignore'), from, end);
   const m = dpeMark(year.records, displaySurfaces(d, works.surfaces), heating, water, stove, verdictWood('all', null), from, end, today);
   if (!m) return '';
   const head = '<h3 id="dpe-title">Repère en kWh/m²/an, pas un DPE</h3>';
   const wrap = (body: string) => `<section id="report-dpe" aria-labelledby="dpe-title">${head}${body}</section>`;
   const first = d.records.reduce((a, r) => (r.day < a ? r.day : a), end);
   if (first > addDays(end, -DAYS_OF_A_YEAR)) return wrap(`<p class="hint muted">Moins d’un an de données avant le ${esc(longDate(end))} : pas de repère.</p>`);
-  if (year.tooMany) return wrap(`<p class="hint muted">${year.days} jours sans relevé sur ces douze mois : trop pour un repère.</p>`);
-  const what = `chauffage${m.wood ? ', électricité + bois,' : ''} et eau chaude, du ${longDate(from)} au ${longDate(end)}, sur ${nf0.format(m.m2)} m²${year.days ? ` ; ${completedText(year.days)}` : ''}`;
+  if (year.tooMany) return wrap(`<p class="hint muted">${year.dates.size} jours sans relevé sur ces douze mois : trop pour un repère.</p>`);
+  const what = `chauffage${m.wood ? ', électricité + bois,' : ''} et eau chaude, du ${longDate(from)} au ${longDate(end)}, sur ${nf0.format(m.m2)} m²${year.dates.size ? ` ; ${completedText(year)}` : ''}`;
   const figures = `<p id="dpe-figure">Mesuré : <strong>${nf0.format(Math.round(m.finalPerM2))} kWh/m²</strong> d’énergie finale (${esc(what)}), soit ≈ <strong>${nf0.format(Math.round(m.primaryPerM2))} kWh/m²</strong> d’énergie primaire${
     m.cls ? ` : <strong>classe ${m.cls}</strong> à titre indicatif.` : '.'
   }</p>`;

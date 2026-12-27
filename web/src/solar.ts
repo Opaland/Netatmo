@@ -10,6 +10,7 @@
 // Simulation (#356): the real Linky curve at the half hour, confronted with a production profile
 // (PVGIS hourly year, per kWc), for a few sizes and four scenarios. Every price and efficiency
 // comes from the owner (SolarAssumptions): none is written here.
+import { MAX_HOLE } from './room-offline';
 import { type Curve, halfHourCounts, localMidnight } from './curve';
 import { type NumberField, parseNumberFields, payback } from './sim-inputs';
 
@@ -350,9 +351,6 @@ export interface SimWindow {
 
 /** Readings taken on each side of a day the meter lost. */
 const NEAR_DAYS = 7;
-/** Days of a hole beyond which its two edges say nothing of its middle: left out, as before. */
-const MAX_HOLE = 92;
-
 /**
  * The daily kWh of a day without a reading, between two that have one: the mean of the nearest. Left out,
  * the window was scaled to 365 days: six winter weeks lost gave the panels 8 % more sun than the year has.
@@ -360,7 +358,7 @@ const MAX_HOLE = 92;
 function nearbyKwh(read: [string, number][], day: string): number | null {
   const at = read.findIndex(([d]) => d > day);
   if (at <= 0) return null; // before the first reading (a home newly read), or after the last
-  if (Date.parse(read[at][0]) - Date.parse(read[at - 1][0]) > MAX_HOLE * DAY_MS) return null;
+  if (Date.parse(read[at][0]) - Date.parse(read[at - 1][0]) > (MAX_HOLE + 1) * DAY_MS) return null;
   const near = [...read.slice(Math.max(0, at - NEAR_DAYS), at), ...read.slice(at, at + NEAR_DAYS)];
   return near.reduce((s, [, v]) => s + v, 0) / near.length;
 }
@@ -422,7 +420,7 @@ export function simWindow(curve: Curve, daily: Map<string, number>, tz: string, 
   const days: SimDay[] = [];
   let rebuilt = 0;
   let estimated = 0;
-  const read = new Map([...daily].filter(([day, v]) => day >= from && day <= last && v >= 0));
+  const read = new Map([...daily].filter(([day, v]) => day <= last && v >= 0)); // before `from` too: a hole across it has two sides
   for (const [day, row] of whole) if (!read.has(day)) read.set(day, row.reduce((a, b) => a + b, 0) / 1000);
   const inOrder = [...read].sort(([a], [b]) => (a < b ? -1 : 1));
   for (let day = from; day <= last; day = addDay(day, 1)) {
