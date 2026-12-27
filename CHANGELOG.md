@@ -59,7 +59,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   l'abonnement et le prix du kWh d'une offre, avec ses heures creuses et son prix de week-end s'il y en
   a, et l'application dit ce qu'elle aurait coûté sur vos douze derniers mois. Le contrat est compté au
   tarif d'aujourd'hui, pas à ceux d'hier. L'offre reste sur l'appareil, chiffrée. Non compté : jours
-  « Sobriété », prix indexés, remises de bienvenue.
+  « Sobriété », jour de semaine au choix, prix indexés, remises de bienvenue.
 - **Usages → « Puissance maximale » compte les jours proches de la puissance souscrite** (#806, D164,
   choix fait par délégation, à confirmer) : « 12 jours sur 365 à 90 % ou plus de la puissance
   souscrite, dont 1 au-dessus », chaque jour face à la puissance de son contrat, sur la période de
