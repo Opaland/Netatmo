@@ -39,6 +39,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   répondait pas à la connexion, les identifiants partaient vers le serveur de secours d'Intuis. Le repli
   ne part plus que depuis le serveur par défaut ; une variable vide vaut le serveur par défaut.
 
+- **Des prises Meross qui ne répondent plus se voient** (V3) : après trois nuits de suite sans aucune
+  prise qui réponde, la source est dite en échec (jusqu'ici, réussie). Une nuit avec une réponse remet le
+  compte à zéro.
+
 ### Application
 
 #### Nouveautés : fonctionnalités
@@ -68,6 +72,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **La page Électroménager dit pourquoi un jour à 0 Wh manque** (V2) : Meross rend aussi 0 pour une prise
+  débranchée ou hors ligne, la collecte ne le garde pas.
 - **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
 - **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
 - **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.

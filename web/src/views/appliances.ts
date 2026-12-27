@@ -104,7 +104,7 @@ export function renderAppliances(zone: HTMLElement, r: HomeRange) {
     ${cov ? tableToggle(partsTable(a, price)) : ''}
     <p class="hint muted">Nom des appareils : ${SETTINGS_LINK}, gardé sur cet appareil seulement.</p>
     ${countedNote(
-      `les prises Meross, un relevé par jour terminé et par prise${cov ? `, ${esc(coveredText(cov))}` : ''} ; un jour sans relevé n’est compté ni à zéro ni estimé. Ces kWh font déjà partie des autres usages du compteur : ils ne s’y ajoutent pas.`,
+      `les prises Meross, un relevé par jour terminé et par prise${cov ? `, ${esc(coveredText(cov))}` : ''} ; un jour sans relevé n’est compté ni à zéro ni estimé. Un jour à 0 Wh n’est pas gardé non plus : Meross rend aussi 0 pour une prise débranchée ou hors ligne. Ces kWh font déjà partie des autres usages du compteur : ils ne s’y ajoutent pas.`,
     )}
   </section>${noteZone()}`);
   if (cov) drawChart(a, r, price);
