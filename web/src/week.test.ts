@@ -136,6 +136,49 @@ describe('weekSummary : la semaine de l’an dernier couverte en entier (revue d
   });
 });
 
+describe('#782 : une pièce non mesurée des deux côtés, ou une semaine trouée', () => {
+  function years(rooms: Record<string, { from: string; to: string; kwh: number }>): [DayRecord[], Weather] {
+    const records: DayRecord[] = [];
+    const weather: Weather = new Map();
+    for (let d = '2025-10-01'; d <= '2026-11-08'; d = addDays(d, 1)) {
+      weather.set(d, [8, 8, 8]);
+      for (const [room, r] of Object.entries(rooms)) if (d >= r.from && d <= r.to) records.push({ day: d, room, cat: 'heating', kwh: r.kwh });
+    }
+    return [records, weather];
+  }
+  const all = { from: '2025-10-01', to: '2026-11-08' };
+
+  it('un radiateur ajouté depuis : hors des deux côtés, nommé avec sa date ; la semaine reste comptée', () => {
+    const [records, weather] = years({ salon: { ...all, kwh: 10 }, bureau: { from: '2026-02-01', to: '2026-11-08', kwh: 5 } });
+    const s = weekSummary(records, weather, new Set(), '2026-11-08', noCost);
+    expect(s.climate).toBeCloseTo(0, 6); // « +50 % » before
+    expect([...s.leftOut]).toEqual([['bureau', '2026-02-01']]);
+    expect(s.kwh).toBe(7 * 15);
+  });
+
+  it('un radiateur hors ligne toute la semaine : pas une économie ; coupé exprès, c’en est une', () => {
+    const [records, weather] = years({ salon: { ...all, kwh: 10 }, chambre: { from: '2025-10-01', to: '2026-10-20', kwh: 10 } });
+    const s = weekSummary(records, weather, new Set(), '2026-11-08', noCost);
+    expect(s.climate).toBeCloseTo(0, 6); // « −50 % » before
+    expect([...s.leftOut]).toEqual([['chambre', null]]);
+    const kept = weekSummary(records, weather, new Set(), '2026-11-08', noCost, undefined, { keep: new Set(['chambre']) });
+    expect(kept.climate).toBeCloseTo(-50, 6);
+    expect(kept.leftOut.size).toBe(0);
+  });
+
+  it('un jour de cette semaine perdu, estimé ou touché par une coupure : pas de comparaison, et la raison', () => {
+    const [records, weather] = years({ salon: { ...all, kwh: 10 } });
+    expect(weekSummary(records, weather, new Set(['2026-11-04']), '2026-11-08', noCost)).toMatchObject({ climate: null, noClimate: 'semaine-incomplete' });
+  });
+
+  it('un trou d’une pièce écartée ne compte plus', () => {
+    const [records, weather] = years({ salon: { ...all, kwh: 10 }, bureau: { from: '2026-02-01', to: '2026-11-08', kwh: 5 } });
+    const hole = new Set(['2026-11-04']);
+    const excludeWithout = (out: Set<string>) => (out.has('bureau') ? new Set<string>() : hole);
+    expect(weekSummary(records, weather, hole, '2026-11-08', noCost, undefined, { excludeWithout })).toMatchObject({ noClimate: null });
+  });
+});
+
 describe('weekSummary : les jours inhabituels, la règle de l’alerte (unusual-days.json)', () => {
   const c = (raw as unknown as { cases: { rooms: unknown; daily: Record<string, Record<string, number>>; weather: Record<string, [number, number, number]>; unusual: { day: string }[]; not_judged: string[] }[] }).cases[0];
   const records = toRecords({ rooms: c.rooms } as unknown as Meta, { '2025': c.daily });

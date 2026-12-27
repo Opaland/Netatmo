@@ -326,7 +326,7 @@ def _unusual_days(store: Store, weather: dict, first: str, last: str) -> list[di
     """Heating days of the month far from the season's energy signature: the rule of the app's
     « Jours inhabituels », one rule (collector/unusual.py, #725), the five furthest."""
     out = [a for a in unusual.store_anomalies(store) if first <= a["day"] <= last]
-    out = sorted(out, key=lambda a: -abs(a["kwh"] - a["expected"]))[:MAX_UNUSUAL_DAYS]
+    out = sorted(out, key=lambda a: -abs(unusual.shown_gap(a)))[:MAX_UNUSUAL_DAYS]
     return [
         {
             "jour": _long_day(a["day"]),

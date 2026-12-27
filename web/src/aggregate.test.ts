@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   type DayRecord,
   type Meta,
@@ -16,8 +16,9 @@ import {
   toRecords,
   weekStart,
 } from './aggregate';
-import { BadEnvelope, checkEnvelope, decryptEnvelope, deriveKey } from './crypto';
+import { BadEnvelope, WrongPassphrase, checkEnvelope, decryptEnvelope, deriveKey } from './crypto';
 import vector from './__fixtures__/python-vector.json';
+import gzipped from './__fixtures__/python-vector-gzip.json';
 import padded from './__fixtures__/python-vector-padded.json';
 import yearFiles from './__fixtures__/year-files.json';
 
@@ -136,6 +137,18 @@ describe('crypto', () => {
     const total = (d: Doc) => Object.values(d.daily).flatMap((days) => Object.values(days)).reduce((a, b) => a + b, 0);
     expect(total(after)).toBe(1200.5);
   });
+  it('#988 : lit un fichier compressé avant chiffrement, et dit ce qui ne va pas', async () => {
+    // Same vector as tests/test_compression.py, written by Python (version 2 of the envelope).
+    const key = await deriveKey('test', { salt: gzipped.salt, iter: gzipped.iter });
+    expect(gzipped.v).toBe(2);
+    expect(await decryptEnvelope(gzipped, key)).toEqual(await decryptEnvelope(vector, key));
+    // a version 1 file said to be compressed, whose text is no length: damaged, not a wrong passphrase
+    await expect(decryptEnvelope({ ...vector, v: 2 }, key)).rejects.toThrow(/abîmé/);
+    await expect(decryptEnvelope(gzipped, await deriveKey('nope', { salt: gzipped.salt, iter: gzipped.iter }))).rejects.toThrow(WrongPassphrase);
+    vi.stubGlobal('DecompressionStream', undefined);
+    await expect(decryptEnvelope(gzipped, key)).rejects.toThrow(/trop ancien/);
+    vi.unstubAllGlobals();
+  });
   it('rejects a wrong passphrase', async () => {
     const key = await deriveKey('nope', { salt: vector.salt, iter: vector.iter });
     await expect(decryptEnvelope(vector, key)).rejects.toThrow('Phrase de passe incorrecte');
@@ -144,7 +157,7 @@ describe('crypto', () => {
     await expect(deriveKey('test', { salt: vector.salt, iter: 1000 })).rejects.toThrow(BadEnvelope);
     await expect(deriveKey('test', { salt: vector.salt, iter: '600000' as unknown as number })).rejects.toThrow(/itérations/);
     const key = await deriveKey('test', { salt: vector.salt, iter: vector.iter });
-    await expect(decryptEnvelope({ ...vector, v: 2 }, key)).rejects.toThrow(/version 2/);
+    await expect(decryptEnvelope({ ...vector, v: 3 }, key)).rejects.toThrow(/version 3/);
     await expect(decryptEnvelope({ ...vector, kdf: 'scrypt' }, key)).rejects.toThrow(BadEnvelope);
     await expect(decryptEnvelope({ ...vector, iter: 1000 }, key)).rejects.toThrow(/600/);
     expect(() => checkEnvelope(vector)).not.toThrow();

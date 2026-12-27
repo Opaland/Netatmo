@@ -87,6 +87,17 @@ def text_of(facts: dict) -> str:
 
 
 # ------------------------------------------------------------------ the facts the code computes
+def test_the_times_the_usual_gap_are_not_said_against_a_bounded_expected(tmp_path, monkeypatch):
+    """#865: 0.3 kWh for -3.1 expected is unusual (z = 2.07) but shown « 0 attendu, +0,3 »: any ratio
+    would contradict one of the two."""
+    store = home(tmp_path)
+    monkeypatch.setattr(
+        daynote.unusual, "unusual_day", lambda *_: {"day": DAY, "kwh": 0.3, "expected": -3.1, "z": 2.07}
+    )
+    heat = daynote.day_facts(store, DAY)["chauffage"]
+    assert heat["ecart_kwh"] == 0.3 and "ecart_en_fois_l_ecart_habituel" not in heat
+
+
 def test_the_facts_of_an_unusual_day(tmp_path):
     facts = daynote.day_facts(home(tmp_path), DAY)
     assert facts is not None

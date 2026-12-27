@@ -1,7 +1,7 @@
 // #555: the EDF offer comparison, shared by its card (views/compare.ts, loaded with Historique and
 // the tools) and its one-line summary in Outils (first screen), so that Outils does not pull the
 // whole compare view into the first screen.
-import { compareOffers, daySplits, offPeakShares } from '../analysis';
+import { type DaySplit, comparableDays, compareOffers, daySplits, offPeakShares } from '../analysis';
 import { ds, state } from '../app';
 import { periodAt } from '../offers';
 import { tenant } from '../tenant';
@@ -20,7 +20,8 @@ function computeComparison() {
   const off = offCol();
   const linky = ds!.linky.size ? ds!.linky : null;
   const splits = daySplits(ds!.records, ds!.tariffs, off, offPeakShares(ds!.tariffs, off), linky);
-  const kvaAt = (d: string) => state.simKva ?? periodAt(contracts(), d)?.kva ?? 9;
+  const contractKva = (d: string) => periodAt(contracts(), d)?.kva ?? 9;
+  const kvaAt = (d: string) => state.simKva ?? contractKva(d);
   const base = ds!.offers.get('edf-trv-base') ?? [];
   const hphc = ds!.offers.get('edf-trv-hphc') ?? [];
   const years = [...new Set(splits.map((s) => Number(s.day.slice(0, 4))))].sort();
@@ -32,8 +33,13 @@ function computeComparison() {
   // « Où sont les économies ? »: the twelve months that end on the last day, the year a contract runs
   const last = lastDay();
   const from = addDays(minusYears(last), 1);
-  const year = compareOffers(splits.filter((s) => s.day >= from && s.day <= last), kvaAt, base, hphc, ds!.tempo.rows, ds!.tempo.days);
-  return { perYear, all, year, scope: linky ? 'logement' : 'chauffage' };
+  const priced = (s: DaySplit[], kva = kvaAt) => compareOffers(s, kva, base, hphc, ds!.tempo.rows, ds!.tempo.days);
+  const lastYear = splits.filter((s) => s.day >= from && s.day <= last);
+  const year = priced(lastYear);
+  // #798: for an offer typed by hand, priced on the very same days. At the power of the contract, never
+  // the one simulated: the subscription typed is the contract's
+  const market = () => ({ year: priced(lastYear, contractKva), days: comparableDays(lastYear, (s) => priced(s, contractKva)) });
+  return { perYear, all, year, market, scope: linky ? 'logement' : 'chauffage' };
 }
 
 /** #314: one-line summary of the comparator for its row in Outils (last full year, else the latest). */

@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # #673: a few minutes in a normal run; without a bound, a hang holds the publication for 6 h
+    timeout-minutes: 20
     outputs:
       commit: ${{ steps.version.outputs.commit }}
     # #841: npm ci and the build run install scripts and code of every development dependency: this job
@@ -108,6 +110,7 @@ jobs:
   deploy:
     needs: [build, attestation] # nothing is published without its attestation, as before #841
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       page_url: ${{ steps.deployment.outputs.page_url }}
     permissions:
@@ -149,6 +152,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10 # #673, as in ci.yml
       - run: node e2e/en-ligne.mjs
         env:
           SITE_URL: ${{ needs.deploy.outputs.page_url }}

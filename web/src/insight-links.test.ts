@@ -28,6 +28,13 @@ describe('insightTargets and splitLinks (#753)', () => {
     ]);
   });
 
+  it('#855 : « l’entrée d’air » et « votre séjour » ne citent pas une pièce, « Entrée » et « Séjour » si', () => {
+    const own = insightTargets([{ id: 'r-e', name: 'Entrée' }, { id: 'r-s', name: 'Séjour' }]);
+    const cited = (t: string) => splitLinks(t, own).filter((s) => typeof s !== 'string');
+    expect(cited('Bouchez l’entrée d’air pendant votre séjour.')).toEqual([]);
+    expect(cited('Le Séjour chauffe plus que l’Entrée.').map((s) => (s as { text: string }).text)).toEqual(['Séjour', 'Entrée']);
+  });
+
   it('a name inside another: the longest one cited, never a piece of it', () => {
     expect(links('La Chambre enfant et la chambre.')).toEqual([
       { text: 'Chambre enfant', href: '#piece-r-ch2' },

@@ -131,12 +131,34 @@ def test_the_ci_installs_the_test_lock_with_its_hashes_and_dev_names_the_same_mo
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     runs = re.findall(r"^\s*- run: (.+)$", ci, re.M)  # active steps only: a commented one is not installed
     locked = runs.index("pip install --require-hashes -r requirements-test.txt")
-    assert locked < runs.index('pip install -e ".[dev]"') < runs.index("pytest -q")
+    # #841: the tools too (pytest, ruff) come from the lock, the collector itself adds nothing
+    assert locked < runs.index("pip install --no-deps -e .") < runs.index("pytest -q")
     asked = (ROOT / "requirements-test.in").read_text(encoding="utf-8").splitlines()
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     dev = project["optional-dependencies"]["dev"]
     wanted = [line for line in asked if line and not line.startswith(("#", "-"))]
-    assert wanted and set(wanted) <= set(dev)
+    # `anthropic` is the collector's own (requirements-lock.txt)
+    assert set(wanted) == {d for d in dev if not d.startswith("anthropic")}
     # asked but not locked = installed by the "dev" extra without a hash: the lock was not regenerated
     locked_names = {n.lower() for n in _pins("requirements-test.txt")}
     assert {re.match(r"[A-Za-z0-9._-]+", w)[0].lower() for w in wanted} <= locked_names
+
+
+def test_no_workflow_installs_a_package_without_its_hash():
+    """#841: `pip install pytest` in a workflow ran whatever version was published that day."""
+    loose = [
+        f"{p.name}: {line.strip()}"
+        for p in sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+        for line in p.read_text(encoding="utf-8").splitlines()
+        if "pip install" in line and not line.lstrip().startswith("#")
+        if "--require-hashes" not in line and "--no-deps -e ." not in line
+    ]
+    assert loose == []
+
+
+def test_the_comments_of_the_meross_lock_say_who_installs_it():
+    """#841: they said the collection never installs it, long after collect.yml did (#701)."""
+    head = (ROOT / "requirements-meross.in").read_text(encoding="utf-8")
+    for name in ("collect.yml", "diagnostic.yml"):
+        workflow = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        assert ("requirements-meross.txt" in workflow) == (name in head), name
