@@ -36,7 +36,7 @@ from .insights import (
     pseudonyms,
     restore_names,
 )
-from .review import MIN_COMPARED_DAYS, not_compared, pct_change, saving_hypothesis, saving_track
+from .review import MIN_COMPARED_DAYS, not_compared, pct_change, saving_hypothesis, saving_track, stopped_facts
 from .storage import Store
 
 log = logging.getLogger(__name__)
@@ -73,6 +73,8 @@ n'extrapole et ne recalcule aucun chiffre ; tu peux arrondir un chiffre fourni �
 le logement a vraiment consommé plus ou moins. Les pièces de « pieces_hors_comparaison » n'ont pas été \
 mesurées sur les deux mois : ne les compare pas. « jours_hors_comparaison » : jours sans relevé, retirés \
 des deux mois ; dis-le en une phrase.
+- « radiateurs_arretes_volontairement » : radiateurs que le foyer a arrêtés exprès, avec la date. Leur \
+baisse vient de là, pas d'un effort ni d'une panne : dis-le quand elle compte dans la réponse.
 - Une estimation (« hypothese ») se dit comme telle, jamais comme une mesure. Un jour sans mesure est \
 inconnu, pas nul.
 - Les pièces et les prises sont désignées par des pseudonymes (« Pièce A », « prise 1 ») : reprends-les \
@@ -297,6 +299,7 @@ def question_facts(store: Store, month: str) -> dict | None:
     enough = int(last[8:]) - gone >= MIN_COMPARED_DAYS
     hors: dict = {"pieces_hors_comparaison": _named(store, left)} if left else {}
     days = {"jours_hors_comparaison": gone} if gone else {}
+    days |= stopped_facts(store, first, last)
 
     def compared(facts: dict | None) -> dict | None:
         return {**facts, **hors, **days} if facts and enough else None

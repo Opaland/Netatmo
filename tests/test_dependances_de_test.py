@@ -24,8 +24,8 @@ def _asks_find_spec(node: ast.AST) -> bool:
 
 
 def _bound(node: ast.AST) -> list[tuple[str, ast.AST | None]]:
-    """(name, value) of each plain name an assignment binds, annotated or not. A tuple facing a tuple of the
-    same length is read pair by pair; otherwise every name gets the whole value."""
+    """(name, value) of each name or attribute (« mod.HAS ») an assignment binds, annotated or not. A tuple
+    facing a tuple of the same length is read pair by pair; otherwise every name gets the whole value."""
     if isinstance(node, ast.AnnAssign):
         targets = [node.target]
     elif isinstance(node, ast.Assign):
@@ -39,7 +39,7 @@ def _bound(node: ast.AST) -> list[tuple[str, ast.AST | None]]:
             pairs = zip(target.elts, value.elts, strict=True)
         else:
             pairs = [(x, value) for x in (target.elts if isinstance(target, ast.Tuple) else [target])]
-        out += [(x.id, v) for x, v in pairs if isinstance(x, ast.Name)]
+        out += [(ast.unparse(x), v) for x, v in pairs if isinstance(x, ast.Name | ast.Attribute)]
     return out
 
 
@@ -55,7 +55,9 @@ def _skips_for_a_module(source: str) -> list[int]:
             flags |= {name for n in ast.walk(node) for name, _ in _bound(n)}
 
     def depends(node: ast.AST) -> bool:
-        return _asks_find_spec(node) or any(isinstance(n, ast.Name) and n.id in flags for n in ast.walk(node))
+        return _asks_find_spec(node) or any(
+            isinstance(n, ast.Name | ast.Attribute) and ast.unparse(n) in flags for n in ast.walk(node)
+        )
 
     def skips(nodes: list) -> list[int]:
         calls = (n for node in nodes for n in ast.walk(node) if isinstance(n, ast.Call))
@@ -63,6 +65,11 @@ def _skips_for_a_module(source: str) -> list[int]:
 
     found = []
     for node in ast.walk(tree):
+        # a guard clause (`if HAS: return`): what follows it in the function depends on it too
+        body = node.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) else []
+        for i, step in enumerate(body):
+            if isinstance(step, ast.If) and depends(step.test) and isinstance(step.body[-1], ast.Return):
+                found += skips(body[i + 1 :])
         if _name(node) == "importorskip":
             found.append(node.lineno)
         elif isinstance(node, ast.ExceptHandler) and _catches_a_missing_module(node):
@@ -100,11 +107,16 @@ def test_the_guard_sees_each_way_of_skipping_for_a_module():
         "try:\n    import yaml\nexcept ImportError:\n    yaml: object = None\n"
         "@pytest.mark.skipif(yaml is None, reason='absent')\ndef test_a(): pass",
         "HAS, GIT = find_spec('yaml'), which('git')\n@pytest.mark.skipif(not HAS, reason='absent')\ndef test_a(): pass",
+        # #871 L12: kept in an attribute; L11: a guard clause, the skip after the `return`
+        "mod.HAS = find_spec('yaml')\n@pytest.mark.skipif(not mod.HAS, reason='absent')\ndef test_a(): pass",
+        "def test_a():\n    if find_spec('yaml'):\n        return\n    pytest.skip('absent')",
         "HAS, GIT = probe(find_spec('yaml'))\n@pytest.mark.skipif(not HAS, reason='absent')\ndef test_a(): pass",
     ):
         assert _skips_for_a_module(source), source
     for source in (
         "if not shutil.which('git'):\n    pytest.skip('git absent')",
+        "def test_a():\n    if find_spec('yaml'):\n        x = 1\n    pytest.skip('git absent')",
+        "mod.HAS = find_spec('yaml')\n@pytest.mark.skipif(mod.GIT is None, reason='git')\ndef test_a(): pass",
         "HAS = find_spec('yaml')\nif not shutil.which('git'):\n    pytest.skip('git absent')",
         # a multiple assignment marks only what comes from find_spec
         "HAS, GIT = find_spec('yaml'), which('git')\n"

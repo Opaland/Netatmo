@@ -2,7 +2,7 @@
 // (public/demo, last day 8 November 2026: the numbers of the maquette accueil.html).
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { DayRecord } from './aggregate';
-import { applyStopped, notComparable, offlineRuns, parseStopped } from './room-offline';
+import { longLosses, lostRoomDays, parseStopped } from './room-offline';
 import { verdict } from './analysis';
 import type { Dataset } from './data';
 import { demoDataset } from './__fixtures__/demo';
@@ -171,8 +171,7 @@ describe('on the demo (maquette accueil.html)', () => {
     expect(Math.round(raw.pct)).toBe(-22);
     // the kitchen is switched off on purpose (meta.stopped_rooms): a real fall, still compared;
     // the bedroom is out of reach: left out of the comparison (what the Accueil verdict shows)
-    const runs = applyStopped(offlineRuns(ds.records, ds.meta.rooms, ds.meta.last_day!), parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms));
-    const left = notComparable(runs, r.from, r.to);
+    const left = longLosses(ds.records, lostRoomDays(ds.records, ds.meta.last_day!, parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms)), r.from, r.to);
     expect([...left]).toEqual(['r-ch2']);
     const v = verdict(records.filter((x) => !left.has(x.room)), r.from, r.to, ds.weather)!;
     expect(Math.round(v.actual)).toBe(130);
@@ -213,15 +212,15 @@ describe('verdict words: one scope, figures that add up (#383)', () => {
   }
   const PRICE = 0.1952;
   let ds: Dataset;
-  let runs: ReturnType<typeof applyStopped>;
+  let lost: ReturnType<typeof lostRoomDays>;
   beforeAll(async () => {
     ds = await demoDataset();
-    runs = applyStopped(offlineRuns(ds.records, ds.meta.rooms, ds.meta.last_day!), parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms));
+    lost = lostRoomDays(ds.records, ds.meta.last_day!, parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms));
   });
   /** The verdict of the Accueil over the month to `to`: the rooms not comparable left out of every figure. */
   function onDemo(to: string) {
     const r = homeRange('month', to);
-    const left = notComparable(runs, r.from, r.to);
+    const left = longLosses(ds.records, lost, r.from, r.to);
     const records = ds.records.filter((x) => x.cat !== 'ignore' && !left.has(x.room));
     const v = verdict(records, r.from, r.to, ds.weather)!;
     const kwh = records.reduce((s, x) => s + (x.day >= r.from && x.day <= r.to ? x.kwh : 0), 0);
@@ -271,8 +270,7 @@ describe('verdict over electricity + wood (#433)', () => {
   beforeAll(async () => {
     ds = await demoDataset();
     daily = woodDaily(parseWood((ds.meta as { wood?: unknown }).wood), ds.weather, LAST);
-    const runs = applyStopped(offlineRuns(ds.records, ds.meta.rooms, LAST), parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms));
-    const left = notComparable(runs, r.from, r.to);
+    const left = longLosses(ds.records, lostRoomDays(ds.records, LAST, parseStopped((ds.meta as { stopped_rooms?: unknown }).stopped_rooms)), r.from, r.to);
     records = ds.records.filter((x) => x.cat !== 'ignore' && !left.has(x.room));
   });
   const cost = () => records.reduce((s, x) => s + (x.day >= r.from && x.day <= r.to ? x.kwh : 0), 0) * PRICE;

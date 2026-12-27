@@ -16,7 +16,6 @@ import {
   lastReadingAfterStop,
   lostRoomDays,
   readOnBoth,
-  notComparable,
   offlineDaysIn,
   offlineRuns,
   offlineText,
@@ -75,13 +74,6 @@ describe('offline runs', () => {
     const runs = [{ room: 'b', from: '2026-01-06', to: '2026-01-10', days: 5, ongoing: true }];
     expect(displayRuns(runs, new Map([['b', 'chambres']]))[0].room).toBe('chambres');
     expect(displayRuns(runs)).toBe(runs);
-  });
-
-  it('a room offline in either window is left out of the comparison with last year', () => {
-    const runs = [{ room: 'b', from: '2025-01-06', to: '2025-01-10', days: 5, ongoing: false }];
-    expect([...notComparable(runs, '2026-01-01', '2026-01-31')]).toEqual(['b']);
-    expect([...notComparable(runs, '2025-01-01', '2025-01-31')]).toEqual(['b']);
-    expect([...notComparable(runs, '2026-02-01', '2026-02-28')]).toEqual([]);
   });
 });
 
@@ -252,9 +244,8 @@ describe('radiators switched off on purpose (⚙ Mon logement)', () => {
     expect(stoppedOn(undefined, 'b', '2026-01-10')).toBeUndefined();
   });
 
-  it('no estimate and still compared: its fall is a change of heating', () => {
+  it('no estimate: a stove uses next to no electricity', () => {
     const runs = applyStopped([run], [{ ...stove, from: run.from }]);
-    expect([...notComparable(runs, '2026-01-01', '2026-01-31')]).toEqual([]);
     const linky = new Map([['2026-01-20', 30]]);
     expect(estimateOffline([rec('2026-01-20', 'a', 5)], runs, linky, null).days.size).toBe(0);
   });

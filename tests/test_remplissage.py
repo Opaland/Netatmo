@@ -60,7 +60,7 @@ def test_shared_vectors_read_with_and_without_padding():
 
 def test_store_reads_unpadded_files_and_compares_plaintext(tmp_path):
     """A data folder written before #138 still opens; an unchanged document is not rewritten."""
-    s = Store(tmp_path, "pw")
+    s = Store(tmp_path, "pw", compress=False)  # neither padded nor compressed (#988) then
     s.put("2024", "daily", "100", "2024-01-01", 1200.0)
     assert s.flush("2024")
     path = tmp_path / "2024.enc.json"

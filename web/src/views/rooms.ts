@@ -26,7 +26,7 @@ import {
 } from '../ui';
 import { html } from '../trusted';
 import { offlineText } from '../room-offline';
-import { offlineRun } from './offline-rooms';
+import { comparedYears, offlineRun } from './offline-rooms';
 import { measured } from './room-temps';
 import { countedHtml } from './counted';
 import { term } from '../lexicon';
@@ -111,14 +111,13 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
     )}
     ${hasTemps ? `<p class="hint muted">Températures et jours froids : mêmes jours que les kWh. Jours à moyenne sous ${thrLabel} : jours relevés dont la température moyenne est sous le seuil ; mesurée par la station Netatmo quand la pièce y est liée (« station »), sinon par la sonde du radiateur. Seuil dans ${GEAR}Paramètres → Objectifs et alertes, heures détaillées dans Air et confort.</p>` : ''}
   </section>`;
-  // #346: the rooms offline over either window are left out of « Qu'est-ce qui a changé ? »
+  // #346: the rooms silent for long over either window are left out of « Qu'est-ce qui a changé ? », the few
+  // days lost by the others leave both years: the rule and the words of the report (#1027)
   const cFrom = win?.from ?? `${year}-01-01`;
   const cTo = win?.to ?? end;
-  const offRooms = activeRooms().filter((r) => offlineRun(r.id, minusYears(cFrom), cTo) && !offlineRun(r.id, minusYears(cFrom), cTo)!.stopped);
+  const both = comparedYears(records, cFrom, cTo);
   const stoveRooms = activeRooms().filter((r) => offlineRun(r.id, minusYears(cFrom), cTo)?.stopped);
-  const offNote = offRooms.length
-    ? ` Sans ${esc(offRooms.map((r) => r.name).join(', '))} (${esc(offRooms.map((r) => offlineText(offlineRun(r.id, minusYears(cFrom), cTo)!)).join(' ; '))}) : ${offRooms.length > 1 ? 'elles ne sont' : 'elle n’est'} pas mesurée${offRooms.length > 1 ? 's' : ''} sur toute la période.`
-    : '';
+  const offNote = [both.phrase, both.days].filter(Boolean).map((s) => ` ${esc(`${s[0].toUpperCase()}${s.slice(1)}`)}.`).join('');
   const stoveNote = stoveRooms.length
     ? ` ${esc(stoveRooms.map((r) => `${r.name} : ${offlineText(offlineRun(r.id, minusYears(cFrom), cTo)!)}`).join(' ; '))}, sa baisse vient du changement de mode de chauffage.`
     : '';
@@ -138,8 +137,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
   view.innerHTML = html(part === 'list' ? listCard() : changesCard());
 
   if (part === 'changes') {
-    const deltas = roomDeltas(records, cFrom, cTo);
-    for (const r of offRooms) deltas.delete(r.id);
+    const deltas = roomDeltas(both.records, cFrom, cTo);
     const el = document.getElementById('rooms-waterfall')!;
     drawWaterfall(el, deltas, year, suffix);
     // #743: each room, its two years and its step (the same rooms as the chart)

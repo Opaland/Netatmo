@@ -1,8 +1,7 @@
 // Pure analysis helpers: cost, degree days, energy signature, projection, verdict, profiles.
 
-import { type DayRecord, MIN_DJU_SPAN, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, kwhPerDju, minusYears, monthlyByYear, onWeather, pctChange, rawRecords, seasonOf } from './aggregate';
+import { type DayRecord, MIN_DJU_SPAN, WOOD_ROOM, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, kwhPerDju, minusYears, monthlyByYear, onWeather, pairOf, pctChange, rawRecords, seasonOf } from './aggregate';
 import { daysBetween } from './periods';
-import { WOOD_ROOM } from './wood';
 
 // ------------------------------------------------------------------ cost
 export interface Prices {
@@ -374,7 +373,7 @@ function expectedOf(records: DayRecord[], from: string, to: string, refs: { f: s
     return s;
   };
   const sums = refs.flatMap(({ f, t, k }) => {
-    const paired = new Set(lostNow.map((d) => minusYears(d, k)));
+    const paired = new Set(lostNow.flatMap((d) => pairOf(d, k) ?? []));
     const skip = new Set([...paired, ...[...gone].filter((d) => d >= f && d <= t)]);
     const wanted = dayCount(f, t) - paired.size;
     const measured = dayCount(f, t) - skip.size;
@@ -456,6 +455,9 @@ export function comparedToExpected(
   }
   let expected = 0;
   let missing = 0;
+  // the kWh of the devices now, and those of them a reference judges: the stove's wood, never lost, is no device
+  const devices = (rs: DayRecord[]) => rs.reduce((s, r) => s + (r.day >= from && r.day <= to && r.room !== WOOD_ROOM ? r.kwh : 0), 0);
+  let judged = 0;
   let compared = 0;
   let climate = !!weather;
   const colds = new Map<string, number>(); // the same few windows for every room
@@ -468,11 +470,12 @@ export function comparedToExpected(
       continue;
     }
     compared++;
+    judged += devices(rs);
     expected += e.expected;
     missing += e.missing;
     climate &&= e.climate;
   }
-  if (!compared) return null;
+  if (!compared || judged < devices(records) / 2) return null; // the rest counts as expected: it would pull the % to 0
   // #677: the one rule of a change in % (pctChange); null when the references have no day in common
   const p = pctChange(actual, expected);
   if (p === null) return null;

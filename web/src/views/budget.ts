@@ -4,6 +4,8 @@
 import { addDays, dayOfYear, daysInYear, minusYears, total } from '../aggregate';
 import { homeScope } from './verdict-scope';
 import { energyCostTrve, offPeakShares, projectYear } from '../analysis';
+import { withLostDays } from '../room-offline';
+import { offlineInfo } from './offline-rooms';
 import { ds, rerender } from '../app';
 import { periodAt } from '../offers';
 import {
@@ -69,7 +71,7 @@ function yearBudget() {
   }
   const spent = costOf(all, from, last);
   if (spent === null) return null;
-  const p = projectYear(all, last);
+  const p = projectYear(withLostDays(all, offlineInfo().lost, firstDay(), minusYears(`${year}-12-31`)), last);
   // #1001: the days without a reading were used too, as in the year-end tile
   const missed = p ? 1 + homeScope(all, from, last).missed / p.ytd : 1;
   const days = daysInYear(last);

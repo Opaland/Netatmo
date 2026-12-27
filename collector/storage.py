@@ -75,10 +75,10 @@ from .reglages import _warn
 Daily = dict[str, dict[str, float]]  # room_id -> day -> Wh
 
 
-# #988 (D170), in two steps: the app and the collector first learn to read the compressed envelopes, and
-# the demo is written with them; the real data follows once every device has the app that reads them (an
-# app kept open from before says « mettez l'application à jour »).
-COMPRESS = False
+# #988 (D170), second step: the real data is written compressed too. The app that reads it is online since
+# 27/12/2026 11:15 UTC; one kept open from before says « mettez l'application à jour ». An unchanged file is
+# not rewritten: it follows at its next change. False goes back the same way (both versions are read).
+COMPRESS = True
 
 
 class Store:
