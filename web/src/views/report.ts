@@ -31,6 +31,8 @@ import {
   yearColor,
 } from '../ui';
 import { localDay } from '../glossary';
+import { woodIn } from '../wood';
+import { verdictWood } from './wood-state';
 import { html } from '../trusted';
 import { lazyAction, lazyCard } from '../lazy';
 
@@ -99,6 +101,9 @@ export function renderReport(view: HTMLElement) {
   );
   const sigSeason = ds!.weather ? signaturePoints(all, ds!.weather) : null;
   const fit = sigSeason?.get(`${year - 1}-${year}`) ? fitSeason(sigSeason.get(`${year - 1}-${year}`)!) : null;
+  // #1021: Historique → Froid counts the stove's wood by default, this line does not: said when the season had some
+  const daily = fit ? verdictWood('all', null) : null;
+  const stove = !!daily && woodIn(daily, `${year - 1}-09-01`, `${year}-08-31`).kwh > 0;
   view.innerHTML = html`
   <section class="card report">
     <div class="card-head no-print">
@@ -119,8 +124,8 @@ export function renderReport(view: HTMLElement) {
       <article class="kpi"><p class="t-tile">Consommation</p><p class="kpi-value">${fmtKwh(tot)}</p><p class="kpi-sub">${win ? delta(sum(cmp), sum(prev), `vs ${year - 1}${fullYear ? '' : ' à date'}`) : delta(tot, 0)}${unmeasuredHtml}${caveatHtml}</p></article>
       ${
         cost !== null && months > 0
-          ? `<article class="kpi"><p class="t-tile">Coût estimé (${WITH_SUBSCRIPTION})</p><p class="kpi-value">${fmtEur(cost)}</p><p class="kpi-sub">${fmtEur(cost / months)} par mois en moyenne${
-              fullYear ? '' : ` <small class="muted">sur ${nf1(months)} mois (du ${shortDate(covFrom)} au ${shortDate(end)})</small>`
+          ? `<article class="kpi"><p class="t-tile">Coût estimé (${WITH_SUBSCRIPTION})</p><p class="kpi-value">${fmtEur(cost)}</p><p class="kpi-sub">${months < 1 ? `du ${shortDate(covFrom)} au ${shortDate(end)}` : `${fmtEur(cost / months)} par mois en moyenne`}${
+              fullYear || months < 1 ? '' : ` <small class="muted">sur ${nf1(months)} mois (du ${shortDate(covFrom)} au ${shortDate(end)})</small>`
             }</p></article>`
           : ''
       }
@@ -133,14 +138,14 @@ export function renderReport(view: HTMLElement) {
       ${peak.d ? `<li>Jour le plus consommateur : <strong>${longDate(peak.d)}</strong> (${fmtKwh(peak.v)}).</li>` : ''}
       ${roomsSorted[0] ? `<li>Pièce la plus consommatrice : <strong>${esc(roomsSorted[0].name)}</strong> (${fmtKwh(ranked.get(roomsSorted[0].id)?.now ?? 0)}).</li>` : ''}
       ${climate !== null ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${caveat ? ` (${esc(caveat)})` : ''}.${stoppedNote(cmpFrom, cmpTo)}</li>` : ''}
-      ${fit ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${(-fit.slope).toFixed(2).replace('.', ',')} kWh</strong> de plus par jour pour chaque degré en moins dehors.</li>` : ''}
+      ${fit ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${(-fit.slope).toFixed(2).replace('.', ',')} kWh</strong> de plus par jour pour chaque degré en moins dehors${stove ? ', radiateurs seuls, sans le bois du poêle' : ''}.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
     ${ds!.meta.has_bilan ? '<div id="report-review-zone"></div>' : ''}
     <h3>Mois par mois</h3>
     <div class="chart" id="report-chart" role="img" aria-label="Consommation mensuelle comparée à l'année précédente"></div>
     <h3>Par pièce</h3>
-    <div class="chart" id="report-waterfall" role="img" aria-label="Évolution par pièce"></div>
+    ${win ? '<div class="chart" id="report-waterfall" role="img" aria-label="Évolution par pièce"></div>' : ''}
     ${win?.label ? `<p class="hint muted">Comparaison sur la même période des deux années : ${esc(win.label)}.${caveat.includes('jour') ? ` ${esc(caveat)}.` : ''}</p>` : caveat ? `<p class="hint muted">${esc(caveat)} : l'évolution en est faussée.</p>` : ''}
     ${unmeasured ? `<p class="hint muted">Évolution ${esc(unmeasured)} : « non mesuré » n’est pas 0.</p>` : ''}
     ${table(
@@ -151,7 +156,7 @@ export function renderReport(view: HTMLElement) {
         const pc = off ? null : pctChange(d.now, d.before);
         const mine = all.filter((x) => x.room === r.id);
         const cell = (f: string, t: string, v: number) => (off && unmeasuredIn(mine, f, t) ? UNMEASURED_CELL : v);
-        return [esc(r.name), cell(cmpFrom, cmpTo, d.now), win ? cell(win.prevFrom, win.prevTo, d.before) : d.before, pc === null ? '—' : pct(pc)];
+        return [esc(r.name), cell(cmpFrom, cmpTo, d.now), win ? cell(win.prevFrom, win.prevTo, d.before) : '—', pc === null ? '—' : pct(pc)];
       }),
     )}
     <div id="report-extras"></div>
@@ -186,7 +191,7 @@ export function renderReport(view: HTMLElement) {
     MONTHS_SHORT.map((label, i) => [esc(label), ...shown.map((y) => m.get(y)![i] ?? '—')]),
   );
   // #570: the rooms not measured on both sides are no step of the waterfall (named above it)
-  drawWaterfall(document.getElementById('report-waterfall')!, new Map([...deltas].filter(([id]) => !both?.ids.has(id))), year, windowSuffix(win));
+  if (win) drawWaterfall(document.getElementById('report-waterfall')!, new Map([...deltas].filter(([id]) => !both?.ids.has(id))), year, windowSuffix(win));
   // #722: the reviews of the season and of the year written by the AI, only with the meta's flag (lazy module)
   if (ds!.meta.has_bilan) void lazyCard(() => import('./review'), (m) => m.renderReviews(document.getElementById('report-review-zone'), year), { zone: 'report-review-zone', what: 'Bilan rédigé par l’IA' });
   // S-6.3: offer comparator and maximum power, lazy module (entry chunk budget)

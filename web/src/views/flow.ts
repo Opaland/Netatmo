@@ -74,7 +74,7 @@ export function renderFlow(card: HTMLElement, r: HomeRange) {
         .map((d, i) => `<path d="${d}" style="fill:${color(COLOR[c.flows[i].kind])}"/>`)
         .join('')}<rect class="flow-meter" x="-8" y="${bar.y}" width="6" height="${bar.h}"/></svg>
       ${list(
-        c.flows.map((f) => ({ title: f.name, sub: [fmtKwh(f.kwh), pct(f.share), measuredNote(f, b.days.length)].filter(Boolean).join(' · '), href: href(f) })),
+        c.flows.map((f) => ({ title: f.name, sub: [f.kind === 'heating' ? 'Chauffage' : '', fmtKwh(f.kwh), pct(f.share), measuredNote(f, b.days.length)].filter(Boolean).join(' · '), href: href(f) })),
         'Où va l’électricité du compteur',
       )}
     </div>

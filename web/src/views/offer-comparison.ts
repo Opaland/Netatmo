@@ -1,13 +1,14 @@
 // #555: the EDF offer comparison, shared by its card (views/compare.ts, loaded with Historique and
 // the tools) and its one-line summary in Outils (first screen), so that Outils does not pull the
 // whole compare view into the first screen.
-import { compareOffers, daySplits, offPeakShares } from '../analysis';
+import { compareOffers } from '../analysis';
+import { homeSplits } from './day-splits';
 import { ds, state } from '../app';
 import { periodAt } from '../offers';
 import { tenant } from '../tenant';
 import { addDays, minusYears } from '../aggregate';
 import { plural } from '../glossary';
-import { contracts, fmtEur, lastDay, offCol } from '../ui';
+import { contracts, fmtEur, lastDay } from '../ui';
 
 // #256: the comparator card and its chart both need it; the year chips do not change it.
 let lastComparison: { deps: unknown[]; value: ReturnType<typeof computeComparison> } | null = null;
@@ -18,9 +19,8 @@ export function comparison() {
 }
 
 function computeComparison() {
-  const off = offCol();
   const linky = ds!.linky.size ? ds!.linky : null;
-  const splits = daySplits(ds!.records, ds!.tariffs, off, offPeakShares(ds!.tariffs, off), linky);
+  const splits = homeSplits();
   const kvaAt = (d: string) => state.simKva ?? periodAt(contracts(), d)?.kva ?? 9;
   const base = ds!.offers.get('edf-trv-base') ?? [];
   const hphc = ds!.offers.get('edf-trv-hphc') ?? [];

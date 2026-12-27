@@ -124,10 +124,13 @@ function monthCard(records: DayRecord[], last: string, label = monthLabel(last))
   const kwh = total(records, from, last);
   const before = total(records, minusYears(from), minusYears(last));
   const eur = costOf(records, from, last);
+  // #1012: the change of what is written (euros when it is euros), as the page of the room says it
+  const eurBefore = eur !== null && before > 0 ? costOf(records, minusYears(from), minusYears(last)) : null;
+  const [now, was] = eur !== null && eurBefore ? [eur, eurBefore] : [kwh, before];
   return `<section class="card proche-month">
     <h2 class="muted">${esc(label)}</h2>
     <p class="proche-big">${eur === null ? `${plainNum(kwh)} kWh` : plainEur(eur)}</p>
-    <p>${esc(comparedToLastYear(kwh, before > 0 ? before : null))}</p>
+    <p>${esc(comparedToLastYear(now, was > 0 ? was : null))}</p>
   </section>`;
 }
 

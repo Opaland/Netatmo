@@ -147,7 +147,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
   const shownSeasons = pickedSeasons.length ? pickedSeasons : [curSeason];
   const period =
     mode === 'season'
-      ? `hivers ${seasonLabel(Math.min(...shownSeasons))} à ${seasonLabel(Math.max(...shownSeasons))} (sept. – août${Math.max(...shownSeasons) === curSeason ? `, au ${dayShort(last)}` : ''})`
+      ? `${shownSeasons.length > 1 ? `hivers ${seasonLabel(Math.min(...shownSeasons))} à` : 'hiver'} ${seasonLabel(Math.max(...shownSeasons))} (sept. – août${Math.max(...shownSeasons) === curSeason ? `, au ${dayShort(last)}` : ''})`
       : mode === 'monthly'
         ? `${lastYear - 1} et ${yearLine(lastYear, last)}`
         : yearsLine(Math.min(...(selected.length ? selected : [lastYear])), last);

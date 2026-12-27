@@ -106,7 +106,7 @@ describe('vue Proche (#316)', () => {
     expect(roomFeel(19.8, 19)).toBe('Il fait bon.');
     expect(roomFeel(17.5, 19)).toBe('Il fait un peu frais.');
     expect(roomFeel(15, 19)).toBe('Il fait froid.');
-    expect(heatingSentence(19.5, 20)).toBe('Le chauffage atteint la température demandée.');
+    expect(heatingSentence(19.5, 20)).toBe('Le chauffage atteint la température demandée (20 °C).');
     expect(heatingSentence(17, 20)).toBe('La pièce reste sous la température demandée (20 °C).');
     expect(heatingSentence(17, null)).toBe('');
     for (const s of [roomFeel(15, 19), heatingSentence(17, 20.5)]) {

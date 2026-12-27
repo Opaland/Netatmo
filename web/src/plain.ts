@@ -155,7 +155,7 @@ export function roomFeel(temp: number, threshold: number): string {
 /** Whether the heating reached the temperature asked for ('' without a request known). */
 export function heatingSentence(temp: number, asked: number | null): string {
   if (asked === null || !Number.isFinite(asked)) return '';
-  if (temp >= asked - 1) return 'Le chauffage atteint la température demandée.';
+  if (temp >= asked - 1) return `Le chauffage atteint la température demandée (${nf0.format(Math.round(asked))} °C).`;
   return `La pièce reste sous la température demandée (${nf0.format(Math.round(asked))} °C).`;
 }
 

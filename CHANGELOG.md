@@ -184,6 +184,17 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   mois » comparent les jours relevés les deux années : février 2025 n'est plus « +92 %, surtout des usages ».
 - **La part du prix du kWh est dite** (#999) dans « Expliquer un mois », « Questions types » et « Une facture », à
   côté de la météo et des usages.
+- **Une seule réponse par question** : le gain d'un passage à Tempo est le même dans « Offres », « Outils » et « Où
+  sont les économies ? » (#1002, sur les 12 derniers mois) ; la facture, le budget et la comparaison des offres
+  comptent les heures creuses de la même façon (#1020, D173).
+- **Moins de conclusions sur trop peu de jours** : pas de « par an » avant un an de données (#1003), pas
+  d'abonnement compté avant le premier jour (#1004), le bois d'une saison réparti sur toute la saison et non
+  sur les seuls jours connus (#1005), pas de « 0 » pour une année sans relevé (#1016).
+- **Les causes sont mieux nommées** : un radiateur arrêté pour un poêle est cité à côté de l'évolution du
+  Rapport (#1006) ; une température demandée basse et tenue passe avant une fenêtre ouverte (#1007).
+- **Des phrases complétées** : le mois de l'analyse (#1013), « Chauffage » sur les lignes du flux (#1015), ce que contient un
+  export (#1017), la température demandée en vue simple (#1018), le même arrondi que la page de la pièce
+  (#1012), la pente sans le bois (#1021), les nuits de la veille (#1022).
 - **L'eau chaude et le chauffage se distinguent en noir et blanc** (#904, D171) : les deux couleurs avaient
   la même clarté. L'eau chaude passe à un bleu d'encre (bleu pâle en thème sombre) ; un test tient
   l'écart dans chaque thème.

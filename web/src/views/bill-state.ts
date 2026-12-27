@@ -2,7 +2,6 @@
 // page « Facture du logement et mensualités », ⚙ Objectifs et alertes, the budget): the meter,
 // the prices of the contract and the preferences of this device given to the pure rules of
 // bill.ts. One place, so that two screens never give two bills.
-import { offPeakShares } from '../analysis';
 import { ds } from '../app';
 import {
   type BillGap,
@@ -17,10 +16,11 @@ import {
   projectBill,
 } from '../bill';
 import type { InvoiceData } from '../invoice';
+import { homeSplits } from './day-splits';
 import { LS_BUDGET, budgetPref, budgetScopePref, planPref, readPref } from '../money';
 import { LS_PLAN } from '../money';
 import { tenant } from '../tenant';
-import { costAvailable, dayPrices, lastDay, offCol } from '../ui';
+import { costAvailable, dayPrices, lastDay } from '../ui';
 
 /** The page that shows the bill whole (Outils → Vérifier). */
 export const BILL_HREF = '#outils-mensualites';
@@ -45,10 +45,19 @@ export function billBudget(): { budget: number; scope: BudgetScope } | null {
 
 /**
  * How a kWh of the meter is priced, for the invoice check (views/invoice.ts) and for the bill: the
- * price of each day (#252: the shared contract, the manual prices) and the off-peak share of the
- * radiators and the water heater, the only one known (irrelevant for a single-price offer).
+ * price of each day (#252: the shared contract, the manual prices) and the off-peak share of the day,
+ * the one the offers are compared with (#1020; irrelevant for a single-price offer).
  */
-export const meterPricing = (): Pick<InvoiceData, 'priceAt' | 'offShare'> => ({ priceAt: dayPrices(), offShare: offPeakShares(ds!.tariffs, offCol()).overall });
+export function meterPricing(): Pick<InvoiceData, 'priceAt' | 'offShare' | 'offAt'> {
+  const off = new Map<string, number>();
+  let hc = 0;
+  let all = 0;
+  for (const s of homeSplits()) {
+    const kwh = s.hc + s.hp;
+    if (kwh > 0) off.set(s.day, s.hc / kwh), (hc += s.hc), (all += kwh);
+  }
+  return { priceAt: dayPrices(), offShare: all > 0 ? hc / all : 0.3, offAt: (day) => off.get(day) };
+}
 
 /**
  * What the bill of a period is computed from. A tenant has neither the meter nor the contract of
