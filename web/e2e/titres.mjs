@@ -11,7 +11,7 @@
 // view; innerText and toBeVisible are not asked (they answer for hidden text).
 // Run after `npm run build`: npm run e2e:titres   (port E2E_PORT, default 4214)
 import { chromium } from 'playwright';
-import { frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.mjs';
+import { cutLines, frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.mjs';
 
 const PORT = Number(process.env.E2E_PORT ?? 4214);
 const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }';
@@ -159,6 +159,26 @@ try {
     const mixed = screen === room ? lists.lists.filter((l) => l.mixed).length : 0;
     if (mixed) failures.push(`${screen} : ${mixed} liste(s) mêlant des faits et une ligne à toucher (#920)`);
   }
+  // D99 (#692): no line cut before its punctuation, on every one of these screens, text at 100 % then 200 %;
+  // D100: the browser tab says which screen it is, never the name of a room
+  const roomName = (await page.locator('#page-title').innerText()).trim(); // (the loop above ended on the room)
+  let larger = null;
+  for (const size of [100, 200]) {
+    if (size === 200) larger = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    for (const screen of new Set([...SCREENS.map((s) => (s === 'piece' ? room : s)), ...SUB_SCREENS])) {
+      await goto(page, screen);
+      await frames(page);
+      await ready(page);
+      const cut = await cutLines(page);
+      if (cut.length) failures.push(`${screen}, texte ${size} % : ligne coupée avant sa ponctuation ou son unité, ${cut.slice(0, 3).join(', ')}`);
+      const plain = (s) => s.trim().replace(/\s+/g, ' ');
+      const tab = plain(await page.title());
+      if (!/^.+ · Historique énergie$/.test(tab) || tab.includes(roomName)) failures.push(`${screen} : titre de l'onglet « ${tab} »`);
+      const h1 = page.locator('#page-title');
+      if (screen !== room && (await h1.count()) && !plain(await h1.innerText()).startsWith(tab.replace(' · Historique énergie', ''))) failures.push(`${screen} : l'onglet dit « ${tab} », la page « ${await h1.innerText()} »`);
+    }
+  }
+  await larger.evaluate((el) => el.remove()); // the measures below are those of the ordinary size
   if (!subLists || !subCards) failures.push(`sous-écrans : listes (${subLists}) ou sections (${subCards}) non mesurées, le test ne mesure rien`);
   if (!counted.folds || !counted.links) failures.push(`replis (${counted.folds}) ou liens (${counted.links}) non mesurés : le test ne mesure rien`);
   for (const [role, label] of [

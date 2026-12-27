@@ -15,7 +15,7 @@ import { type Anchor, anchorNow, holdScroll, keepIfRedrawn, releaseScroll } from
 import { framedHtml, isFramed } from './frame';
 import { prefetchForOffline, unavailable, updateNetStatus } from './offline';
 import { PAGES, currentSelection, dataStatus, keptFilterHtml } from './pages';
-import { type Route, allowed, flatOf, parentOf, parseRoute, routeKey, simpleTabs, tabOf, titleOf, visibleTabs } from './router';
+import { type Route, allowed, flatOf, parentOf, parseRoute, routeKey, simpleTabs, tabOf, tabTitle, titleOf, visibleTabs } from './router';
 import { IdleLock, REMEMBER_DAYS, clearLockNotice, idleSince, lockMinutes, lockNotice, markIdleLock } from './session';
 import { isIos, keyLoss, lossMessage, readMark, writeMark } from './storage';
 import { type SwipeDir, onSwipe, step } from './swipe';
@@ -145,6 +145,7 @@ function render() {
   const tabs = state.simple ? simpleTabs(state.pinnedRoom) : visibleTabs(tenant().on);
   const s = dataStatus();
   const title = titleOf(route, roomName);
+  document.title = tabTitle(route);
   // the three tabs of the simple view have no back arrow (Aide and the pinned room are tabs there)
   const simpleTab = state.simple && (route.page === 'aide' || (route.page === 'piece' && route.room === state.pinnedRoom));
   const sub = parent !== null && !simpleTab;

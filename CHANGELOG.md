@@ -60,6 +60,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   a, et l'application dit ce qu'elle aurait coûté sur vos douze derniers mois. Le contrat est compté au
   tarif d'aujourd'hui, pas à ceux d'hier. L'offre reste sur l'appareil, chiffrée. Non compté : jours
   « Sobriété », prix indexés, remises de bienvenue.
+- **Une ligne ne commence plus par « ? », « : » ou « % »** (#692, D99) : les espaces de la typographie
+  française ne se coupent plus, dans tous les textes de l'application et en un seul endroit
+  (`web/src/typography.ts`). À 360 px, 25 lignes étaient mal coupées sur 46 pages, 67 à texte 200 % ;
+  il n'en reste aucune (`e2e:titres` les compte). « 1 000 ppm » et « 22 h 30 » restent entiers aussi.
+- **L'onglet du navigateur dit la page ouverte** (#692, D100) : « Air et confort · Historique énergie ».
+  Le nom d'une pièce n'y figure pas : il se lirait dans l'historique ou un partage d'écran.
 - **Usages → « Puissance maximale » compte les jours proches de la puissance souscrite** (#806, D164,
   choix fait par délégation, à confirmer) : « 12 jours sur 365 à 90 % ou plus de la puissance
   souscrite, dont 1 au-dessus », chaque jour face à la puissance de son contrat, sur la période de

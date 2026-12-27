@@ -92,9 +92,9 @@ try {
   const kitchen = table.find((r) => r[0] === 'Cuisine');
   check(/^pas assez de nuits \(0 sur 10\)$/.test(kitchen?.[1] ?? '') && kitchen?.[2] === '—', `Cuisine (radiateur arrêté) : « ${kitchen?.[1]} » / « ${kitchen?.[2]} », attendu « pas assez de nuits », sans chiffre`);
   const verdict = await page.locator('#cooling-verdict').innerText();
-  check(/^Chambre parentale perd le plus vite sa chaleur : 0,4\d\s°C par heure quand il fait 10 °C de moins dehors/.test(verdict) && /2,\d fois plus vite que Salon/.test(verdict), `première phrase : « ${verdict} »`);
+  check(/^Chambre parentale perd le plus vite sa chaleur\s: 0,4\d\s°C par heure quand il fait 10\s°C de moins dehors/.test(verdict) && /2,\d fois plus vite que Salon/.test(verdict), `première phrase : « ${verdict} »`);
   const counted = await page.locator('#cooling-card .counted').innerText();
-  check(/^Compté : nuits sans chauffe du \d+(er)? \S+ au \d+(er)? \S+ 2026/.test(counted), `période comptée : « ${counted} »`);
+  check(/^Compté\s: nuits sans chauffe du \d+(er)? \S+ au \d+(er)? \S+ 2026/.test(counted), `période comptée : « ${counted} »`);
 
   const period = await page.locator('#cooling-card .card-period').innerText();
   check(/\d{4}/.test(period), `période de la carte : « ${period} »`);

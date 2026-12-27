@@ -83,7 +83,7 @@ try {
     await ready(page);
     check(/tout le logement, relevé par le compteur Linky/.test(await page.locator('.periodbar .scope').innerText()), 'ligne de portée absente');
     for (const id of ['share-card', 'power-card']) {
-      check(/^Compté :/.test((await page.locator(`#${id} .counted`).innerText()).trim()), `#${id} : ne dit pas ce qu’il compte`);
+      check(/^Compté\s:/.test((await page.locator(`#${id} .counted`).innerText()).trim()), `#${id} : ne dit pas ce qu’il compte`);
       check(/12 derniers mois/.test(await page.locator(`#${id} .card-period`).innerText()), `#${id} : période absente`);
     }
     const share = await page.locator('#share-card .share').getAttribute('aria-label');
@@ -94,7 +94,7 @@ try {
     // D164 (#806): how often the peak came near the subscribed power
     const near = await page.locator('#power-days').innerText();
     check(/^(Aucun jour|\d+ jours?) sur \d+ à 90\s% ou plus de la puissance souscrite/.test(near), `puissance : jours proches de la souscription (« ${near} »)`);
-    await page.waitForFunction(() => /\d+ W en permanence/.test(document.querySelector('a[href="#usages-veille"] .s')?.textContent ?? ''), null, { timeout: 15000 }).catch(() =>
+    await page.waitForFunction(() => /\d+\sW en permanence/.test(document.querySelector('a[href="#usages-veille"] .s')?.textContent ?? ''), null, { timeout: 15000 }).catch(() =>
       errors.push('ligne « Veille » sans la puissance permanente'),
     );
     await page.screenshot({ path: `${OUT}/${SHOT}usages-mobile.png`, fullPage: true });
@@ -135,7 +135,7 @@ try {
     });
     await openDemo(page);
     await go(page, 'usages');
-    check(/Le filtre « Eau chaude » ne s'applique pas ici/.test(await page.locator('.periodbar .scope').innerText()), 'filtre Eau chaude non signalé sur Usages');
+    check(/Le filtre «\sEau chaude\s» ne s'applique pas ici/.test(await page.locator('.periodbar .scope').innerText()), 'filtre Eau chaude non signalé sur Usages');
     await ctx.close();
   }
 

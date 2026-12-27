@@ -203,7 +203,7 @@ try {
     await page.keyboard.press('Tab');
     await page.waitForFunction(() => /m²/.test(document.querySelector('#works-surfaces > summary')?.textContent ?? ''), null, SHORT).catch(() => {});
     await frames(page);
-    check(/12 m²/.test(await page.locator('#works-surfaces > summary').innerText()), 'surfaces : valeur non prise en compte');
+    check(/12\sm²/.test(await page.locator('#works-surfaces > summary').innerText()), 'surfaces : valeur non prise en compte');
     check(await page.evaluate(() => window.__grid === document.querySelector('#works-surfaces .works-surfaces')), 'surfaces : la grille est reconstruite à la saisie');
     check(await inputs.nth(1).evaluate((el) => el === document.activeElement), 'surfaces : le focus ne passe pas au champ suivant');
     check(await page.locator('#works-surfaces').evaluate((d) => d.open), 'surfaces : volet replié après la saisie');

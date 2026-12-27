@@ -259,7 +259,7 @@ try {
         // #488: the month counts the hot water as the Accueil does, and says so with its words (countedWhat)
         const monthHead = (await p.locator('#view .proche-month h2').first().innerText()).trim();
         check(/, chauffage et eau chaude$/.test(monthHead), `vue Proche : le mois ne dit pas ce qu'il compte (« ${monthHead} », #488)`);
-        check(/Chambre enfant ne répond plus depuis le 5 novembre : cette pièce n'est pas comptée\./.test(said), 'vue Proche : la pièce hors ligne n’est pas nommée (#400)');
+        check(/Chambre enfant ne répond plus depuis le 5 novembre\s: cette pièce n'est pas comptée\./.test(said), 'vue Proche : la pièce hors ligne n’est pas nommée (#400)');
       }
       check((await p.locator('#view [data-term=kwh]').count()) >= 1, 'vue Proche : glossaire absent');
       check(await p.locator('[data-simple-exit=ask]').isVisible(), 'vue Proche : sortie non visible');

@@ -133,7 +133,7 @@ export function renderBreakdownCard(card: HTMLElement, r: { from: string; to: st
     <div id="bd-parts">${partsList(b)}</div>
     ${tableToggle(partsTable(b))}
     ${notes(b, unusable, plugs.length > 0)}
-    ${meross ? '<p class="hint muted">Les prises Meross forment l’usage « Électroménager » : total et détail par appareil dans <a class="link" href="#usages-electromenager">Électroménager</a>.</p>' : ''}
+    ${meross ? '<p class="hint muted">Les prises Meross forment l’électroménager. Total et détail par appareil dans <a class="link" href="#usages-electromenager">Électroménager</a>.</p>' : ''}
     <h3>Postes saisis <small class="muted">gardés sur cet appareil, chiffrés</small></h3>
     ${declaredList()}
     <form id="bd-form" class="inline-form" novalidate>

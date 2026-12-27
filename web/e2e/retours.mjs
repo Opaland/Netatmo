@@ -214,7 +214,7 @@ try {
       await page.waitForFunction(() => [...document.querySelectorAll('#probe-card h3')].some((h) => h.textContent.includes('Chambre parentale')), null, { timeout: 15000 });
       await ready(page);
       titles = await probeTitles(page);
-      check(titles.some((t) => /^Chambre parentale .*« Cave »/.test(t)), `${name} : pièce liée à « Cave » non comparée (${titles.join(' | ')})`);
+      check(titles.some((t) => /^Chambre parentale .*«\sCave\s»/.test(t)), `${name} : pièce liée à « Cave » non comparée (${titles.join(' | ')})`);
       const idx = titles.findIndex((t) => t.startsWith('Chambre parentale'));
       await page.waitForSelector(`#probe-${idx} canvas`, { timeout: 15000 }).catch(() => errors.push(`${name} : graphique Chambre parentale ↔ Cave absent`));
       check((await wide(page)) <= 1, `${name} : défilement horizontal sur « Radiateur et station » (${await wide(page)} px)`);
@@ -285,10 +285,10 @@ try {
     await page.waitForSelector('#lower-card [data-lower-del]', { timeout: 15000 });
     await ready(page);
     lower = await page.locator('#lower-card').innerText();
-    check(/après « Joints de porte » du 15 janvier 2025/.test(lower) && /[−+]?\d+\s%\sd'énergie par degré-jour/.test(lower), `${name} : avant / après absent (« ${lower.slice(0, 240)} »)`);
+    check(/après «\sJoints de porte\s» du 15 janvier 2025/.test(lower) && /[−+]?\d+\s%\sd'énergie par degré-jour/.test(lower), `${name} : avant / après absent (« ${lower.slice(0, 240)} »)`);
     check(/^Avant .*jours retenus/m.test(lower) && /^Après /m.test(lower), `${name} : lignes avant / après absentes`);
     const hyp = await page.locator('#lower-card details:last-of-type').evaluate((d) => d.textContent);
-    check(/médiane/.test(hyp) && /MJ\/m²/.test(hyp) && /base 18 °C/.test(hyp) && /pas la chaleur partie seule/.test(hyp), `${name} : hypothèses du niveau inférieur incomplètes`);
+    check(/médiane/.test(hyp) && /MJ\/m²/.test(hyp) && /base 18\s°C/.test(hyp) && /pas la chaleur partie seule/.test(hyp), `${name} : hypothèses du niveau inférieur incomplètes`);
     check((await wide(page)) <= 1, `${name} : défilement horizontal avec le niveau inférieur (${await wide(page)} px)`);
     await audit(page, `${name}/niveau-inferieur`, enhanced);
     await page.locator('#lower-card').screenshot({ path: `${OUT}/retours-${BROWSER}-${name}-niveau-inferieur.png` });

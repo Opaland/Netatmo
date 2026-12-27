@@ -99,7 +99,7 @@ async function sameWords(page, label) {
     head: document.querySelector('#view .alert b')?.textContent ?? '',
     tile: document.querySelector('#etat-bilan .kpis .kpi-sub')?.textContent?.trim() ?? '',
   }));
-  const words = p.said.replace(/^ : /, '').replace(/, voir l'état des données$/, '');
+  const words = p.said.replace(/^\s: /, '').replace(/, voir l'état des données$/, '');
   check(etat.head.includes(words) || (words === 'à jour' && /^Données à jour/.test(etat.head)), `${label} : la pastille dit « ${words} », État des données « ${etat.head} »`);
   const inc = /(\d+) jours? incomplets?/.exec(etat.tile);
   const est = /dont (\d+) estimés?/.exec(etat.tile);
@@ -157,7 +157,7 @@ try {
   const fromPill = await walk(page, 'accueil', ['.top .tag-state', '#renew-etat a[href="#parametres-sources"]', '[data-renew-field="ENEDIS_TOKEN"]'], 'depuis la pastille');
   const sources = await page.locator('#renew-sources').innerText();
   check(/Connectez-vous d’abord à GitHub/.test(sources), `Sources : l’alerte ne dit pas de se connecter d’abord (${sources})`);
-  check(/Aller au champ « Clé API Anthropic »/.test(sources), 'Sources : pas de chemin vers la clé Anthropic (#716)');
+  check(/Aller au champ «\sClé API Anthropic\s»/.test(sources), 'Sources : pas de chemin vers la clé Anthropic (#716)');
   await page.screenshot({ path: `${OUT}/${SHOT}renouveler-champ.png` });
   await sameWords(page, RICH);
   await ctx.close();
