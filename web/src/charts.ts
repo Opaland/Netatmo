@@ -369,7 +369,7 @@ export function fitToSheet(on: boolean) {
   document.querySelectorAll<HTMLElement>('.chart').forEach((el) => {
     const chart = l.getInstanceByDom(el);
     if (!chart) return;
-    if (!on) chart.resize();
+    if (!on) chart.resize({ width: 'auto' }); // a width once given is kept until « auto »
     else if (el.clientWidth > SHEET_PX) {
       chart.resize({ width: SHEET_PX, animation: { duration: 0 } });
       chart.getZr().flush(); // painted now, not at the next frame: the page is taken before it
