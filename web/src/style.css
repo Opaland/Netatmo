@@ -1367,7 +1367,7 @@ details.fold[open] > summary {
 }
 .share {
   display: flex;
-  gap: 0;
+  gap: 2px; /* #1009: hot water and the other uses have the same lightness in dark high contrast */
   height: 12px;
   border-radius: var(--radius-full);
   overflow: hidden;

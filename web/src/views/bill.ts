@@ -45,7 +45,7 @@ function billCard(now: BillNow): string {
       ${lines(soFarRows(soFar))}
     </section>`;
   }
-  const { month } = billTile(p, now.month, now.plan); // the words of the Accueil
+  const { month } = billTile(p, now.month, now.plan, now.monthEnd); // the words of the Accueil
   return `<section class="card" id="bill-card" aria-labelledby="bill-title">${title}
     <p class="bill-lead"><b class="num" id="bill-total">${p.refs ? '≈ ' : ''}${fmtEur(p.total)}</b> ${p.refs ? 'prévus' : 'facturés'} du ${esc(dayShort(period.from, true))} au ${esc(dayShort(period.end, true))}${
       Math.round(p.low) !== Math.round(p.high) ? `, entre ${fmtEur(p.low)} et ${fmtEur(p.high)}` : ''
@@ -69,7 +69,7 @@ function billCard(now: BillNow): string {
 }
 
 function how(p: BillProjection): string {
-  return `<p class="hint"><strong>À ce jour</strong> : les kWh du compteur Linky (tout le logement) au prix de chaque jour de votre contrat, taxes comprises, la part en heures creuses étant celle du chauffage et du chauffe-eau, la seule connue ; l’abonnement au prorata des jours ; un jour sans relevé compte à la moyenne des autres, jamais pour zéro. C’est le calcul de « Une facture » (Outils), sans facture en face.</p>
+  return `<p class="hint"><strong>À ce jour</strong> : les kWh du compteur Linky (tout le logement) au prix de chaque jour de votre contrat, taxes comprises, avec les heures creuses mesurées du chauffage et du chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l’abonnement au prorata des jours ; un jour sans relevé compte à la moyenne des autres, jamais pour zéro. C’est le calcul de « Une facture » (Outils), sans facture en face.</p>
   <p class="hint"><strong>Jours à venir</strong> : les mêmes jours des années passées au compteur (${p.refs} année${p.refs > 1 ? 's' : ''} ici)${
     p.ratio !== 1 ? `, au rythme de cette période (× ${p.ratio.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} face aux mêmes jours un an plus tôt)` : ''
   }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur ne sert pas de référence.</p>

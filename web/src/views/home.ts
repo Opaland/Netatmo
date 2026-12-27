@@ -294,7 +294,7 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
   // over the period billed, with the regularisation the monthly payments lead to; it opens its page.
   // Without the meter or a year before, the tile stays the year-end estimate of heating and hot water.
   const now = billNow();
-  const bill = typeof now.projection === 'string' ? null : billTile(now.projection, now.month, now.plan);
+  const bill = typeof now.projection === 'string' ? null : billTile(now.projection, now.month, now.plan, now.monthEnd);
   return `<section class="kpis home-tiles">
     ${said('month', monthFrom, ms, mScope) ?? tile({
       // #383: the scope in the label (beside the amount, no extra line: #311)

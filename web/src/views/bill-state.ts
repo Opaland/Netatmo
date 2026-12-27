@@ -12,6 +12,7 @@ import {
   type BudgetScope,
   billSoFar,
   billingPeriod,
+  calendarMonth,
   calendarYear,
   projectBill,
 } from '../bill';
@@ -86,6 +87,8 @@ export interface BillNow {
   soFar: BillSoFar | BillGap;
   /** The current month so far (null: too few days to tell). */
   month: BillSoFar | null;
+  /** #1019: that month at its end, at the pace of the period (null: not told). */
+  monthEnd: BillProjection | null;
 }
 
 /** The bill of the home on the last day of the data. */
@@ -97,7 +100,8 @@ export function billNow(): BillNow {
   const projection = projectBill(period, last, d);
   const soFar = typeof projection === 'string' ? billSoFar(period.from, last, d) : projection.soFar;
   const month = billSoFar(`${last.slice(0, 8)}01`, last, d);
-  return { plan, period, projection, soFar, month: typeof month === 'string' ? null : month };
+  const monthEnd = typeof projection === 'string' ? projection : projectBill(calendarMonth(last), last, d, projection.ratio);
+  return { plan, period, projection, soFar, month: typeof month === 'string' ? null : month, monthEnd: typeof monthEnd === 'string' ? null : monthEnd };
 }
 
 /** The bill of the calendar year, the one a budget on the whole bill is set against. */

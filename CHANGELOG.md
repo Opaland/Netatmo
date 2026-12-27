@@ -55,6 +55,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **La facture entière du mois est prévue** (#1019) : la tuile « Facture du logement » de l'Accueil dit ce qui est
+  déjà facturé et ce qui est attendu à la fin du mois, abonnement compris, avec la règle de la facture annuelle.
 - **Une ligne ne commence plus par « ? », « : » ou « % »** (#692, D99) : les espaces de la typographie
   française ne se coupent plus, dans tous les textes de l'application et en un seul endroit
   (`web/src/typography.ts`). À 360 px, 25 lignes étaient mal coupées sur 46 pages, 67 à texte 200 % ;
@@ -184,6 +186,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   mois » comparent les jours relevés les deux années : février 2025 n'est plus « +92 %, surtout des usages ».
 - **La part du prix du kWh est dite** (#999) dans « Expliquer un mois », « Questions types » et « Une facture », à
   côté de la météo et des usages.
+- **« Part des usages » se lit sans les couleurs** (#1009) : un filet sépare les trois parts, comme sur le graphique dessous.
 - **Une seule réponse par question** : le gain d'un passage à Tempo est le même dans « Offres », « Outils » et « Où
   sont les économies ? » (#1002, sur les 12 derniers mois) ; la facture, le budget et la comparaison des offres
   comptent les heures creuses de la même façon (#1020, D173).
