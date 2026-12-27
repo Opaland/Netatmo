@@ -80,14 +80,14 @@ try {
   check((await page.locator(card).count()) === 1, `${FIXTURE} : bilan de l’année ${YEAR} absent de son rapport`);
   const facts = await text('.report ul.facts');
   const reportClimate = signedAfter(facts, 'À climat égal, le chauffage a évolué de');
-  const cardClimate = signedAfter(await text(`${card} .review-figures`), 'À climat égal :');
+  const cardClimate = signedAfter(await text(`${card} .review-figures`), 'À climat égal\u00a0:');
   check(reportClimate !== null && reportClimate === cardClimate, `${FIXTURE} : à climat égal, rapport ${reportClimate} %, bilan ${cardClimate} % (une seule règle)`);
   const tracks = await page.locator(`${card} .review-tracks li`).allInnerTexts();
   check(tracks.length === 3, `${FIXTURE} : ${tracks.length} piste(s), attendu 3`);
   const euros = tracks.map((t) => Number((/environ (\d+)\s€/.exec(t) ?? [])[1]));
   check(euros.every((e, i) => Number.isFinite(e) && (i === 0 || euros[i - 1] >= e)), `${FIXTURE} : pistes non classées par euros (${tracks.join(' | ')})`);
   check(!/Pièce [A-Z]\b|prise \d/.test(await text(card)), `${FIXTURE} : un pseudonyme reste dans la carte, au lieu du nom`);
-  check(/7 % de chauffage en moins par degré/.test(await text(`${card} .review-hypothesis`)), `${FIXTURE} : l’hypothèse des pistes n’est pas dite`);
+  check(/7\s% de chauffage en moins par degré/.test(await text(`${card} .review-hypothesis`)), `${FIXTURE} : l’hypothèse des pistes n’est pas dite`);
 
   // 3. at 360 px with text at 200 % in DejaVu Sans: each part painted, axe, no scroll in width
   await page.setViewportSize({ width: 360, height: 780 });

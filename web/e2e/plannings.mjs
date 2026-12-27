@@ -80,15 +80,15 @@ try {
     await go(page, 'outils-plannings');
     progress('plannings');
     const sum = await text(page, '#plannings-summary');
-    check(/Compté : 4 semaines, du .+ au 8 nov\. 2026/.test(sum), `plannings : « Compté : » → ${sum.slice(0, 200)}`);
+    check(/Compté\s: 4 semaines, du .+ au 8 nov\. 2026/.test(sum), `plannings : « Compté : » → ${sum.slice(0, 200)}`);
     check(/En heures creuses \d+\s%/.test(sum), `plannings : part en heures creuses absente → ${sum.slice(0, 300)}`);
     check(/Gain possible/.test(sum), 'plannings : tuile « Gain possible » absente');
     check(/Lecture seule/.test(sum) && /ne modifie jamais/.test(sum), 'plannings : la lecture seule n’est pas dite');
     // #754 (D117): the off-peak hours have one place, Usages › Heures pleines / creuses: a link from here
     check(await page.locator('#plannings-hc-link a[href="#usages-heures-creuses"]').count(), 'plannings : pas de lien vers Usages › Heures pleines / creuses');
     const salon = await text(page, '#plan-r-salon');
-    check(/7 h → 20,0\s°C/.test(salon), `Salon : relance de 7 h absente → ${salon.slice(0, 300)}`);
-    check(/Avancer la relance de 7 h à \d+ h/.test(salon) && /€ par mois de chauffe/.test(salon), `Salon : pas de suggestion chiffrée → ${salon.slice(0, 400)}`);
+    check(/7\sh → 20,0\s°C/.test(salon), `Salon : relance de 7 h absente → ${salon.slice(0, 300)}`);
+    check(/Avancer la relance de 7\sh à \d+\sh/.test(salon) && /€ par mois de chauffe/.test(salon), `Salon : pas de suggestion chiffrée → ${salon.slice(0, 400)}`);
     check(/heures pleines/.test(salon), 'Salon : part en heures pleines de la montée absente');
     check(await page.locator('#plan-r-salon .sched').count(), 'Salon : planning type absent');
     const sdb = await text(page, '#plan-r-sdb');
@@ -100,7 +100,7 @@ try {
     // The demo counts its half hours HC from 22 h to 6 h: read in the data, they win over what is typed.
     progress('heures creuses');
     await go(page, 'parametres-contrat');
-    check(/Heures creuses lues dans vos relevés : 22 h → 6 h/.test(await text(page, '#hc-now')), `⚙ Mon contrat : source des heures creuses → ${await text(page, '#hc-now')}`);
+    check(/Heures creuses lues dans vos relevés\s: 22\sh → 6\sh/.test(await text(page, '#hc-now')), `⚙ Mon contrat : source des heures creuses → ${await text(page, '#hc-now')}`);
     await page.locator('#hc-form summary').click();
     const rows = page.locator('#hc-card [data-hc-row]');
     check((await rows.count()) === 2, `⚙ Mon contrat : ${await rows.count()} plage(s) proposée(s), 2 attendues`);
@@ -111,7 +111,7 @@ try {
     await rows.nth(1).locator('[data-hc=to]').fill('15:45');
     await page.locator('#hc-save').click();
     await page
-      .waitForFunction(() => /Saisies : 2 h 15 → 7 h 45, 13 h 15 → 15 h 45/.test((document.querySelector('#hc-form')?.textContent ?? '').replace(/\s+/g, ' ')), null, { timeout: 10000 })
+      .waitForFunction(() => /Saisies\s: 2\sh 15 → 7\sh 45, 13\sh 15 → 15\sh 45/.test((document.querySelector('#hc-form')?.textContent ?? '').replace(/\s+/g, ' ')), null, { timeout: 10000 })
       .catch(() => errors.push('⚙ Mon contrat : les plages saisies ne sont pas relues'));
     check(/lues dans vos relevés/.test(await text(page, '#hc-now')), '⚙ Mon contrat : les plages saisies passent avant celles des relevés');
     // #441: a new fictitious range « à compter du » a day, next to the old ones
@@ -122,7 +122,7 @@ try {
     await page.locator('#hc-save').click();
     await page
       .waitForFunction(
-        () => /Saisies : 0 h 20 → 5 h 20 depuis le 1er octobre 2026 ; avant le 1er octobre 2026, 2 h 15 → 7 h 45, 13 h 15 → 15 h 45/.test((document.querySelector('#hc-form')?.textContent ?? '').replace(/\s+/g, ' ')),
+        () => /Saisies\s: 0\sh 20 → 5\sh 20 depuis le 1er octobre 2026\s; avant le 1er octobre 2026, 2\sh 15 → 7\sh 45, 13\sh 15 → 15\sh 45/.test((document.querySelector('#hc-form')?.textContent ?? '').replace(/\s+/g, ' ')),
         null,
         { timeout: 10000 },
       )
@@ -130,7 +130,7 @@ try {
     check((await rows.nth(2).locator('[data-hc=since]').inputValue()) === '2026-10-01', '⚙ Mon contrat : la date « à compter du » n’est pas remise dans le formulaire');
     await page.screenshot({ path: `${OUT}/${SHOT}heures-creuses-mobile.png`, fullPage: true });
     await go(page, 'outils-voiture');
-    check(/Heures creuses lues dans vos relevés : 22 h → 6 h/.test(await text(page, '#ev-result')), 'recharge : la source des heures creuses n’est pas dite');
+    check(/Heures creuses lues dans vos relevés\s: 22\sh → 6\sh/.test(await text(page, '#ev-result')), 'recharge : la source des heures creuses n’est pas dite');
     // #797 (D142): a fictitious afternoon range in summer only, typed with the ranges of 1 October:
     // the ranges typed with a season win over those read, each season said with its bounds
     await go(page, 'parametres-contrat');
@@ -144,15 +144,15 @@ try {
     await rows.nth(3).locator('[data-hc=since]').fill('2026-10-01');
     await page.locator('#hc-save').click();
     await page
-      .waitForFunction(() => /Saisies : .*à compter du 1er octobre 2026 : 0 h 20 → 5 h 20, 12 h → 15 h \(été\)/.test((document.querySelector('#hc-form')?.textContent ?? '').replace(/\s+/g, ' ')), null, { timeout: 10000 })
+      .waitForFunction(() => /Saisies\s: .*à compter du 1er octobre 2026\s: 0\sh 20 → 5\sh 20, 12\sh → 15\sh \(été\)/.test((document.querySelector('#hc-form')?.textContent ?? '').replace(/\s+/g, ' ')), null, { timeout: 10000 })
       .catch(() => errors.push('⚙ Mon contrat : la plage d’été n’est pas relue avec sa saison'));
     const seasonal = await text(page, '#hc-now');
     check(
-      /Heures creuses selon la saison\. Du 1er avril au 31 octobre, saisies dans Paramètres → Mon contrat : 0 h 20 → 5 h 20, 12 h → 15 h depuis le 1er octobre 2026/.test(seasonal),
+      /Heures creuses selon la saison\. Du 1er avril au 31 octobre, saisies dans Paramètres → Mon contrat\s: 0\sh 20 → 5\sh 20, 12\sh → 15\sh depuis le 1er octobre 2026/.test(seasonal),
       `⚙ Mon contrat : les plages d’été ne sont pas dites → ${seasonal}`,
     );
-    check(/Du 1er novembre au 31 mars, saisies dans Paramètres → Mon contrat : 0 h 20 → 5 h 20 depuis le 1er octobre 2026/.test(seasonal), `⚙ Mon contrat : les plages d’hiver ne sont pas dites → ${seasonal}`);
-    check(/Pour contrôle, vos relevés des jours chauffés montrent : 22 h → 6 h/.test(await text(page, '#hc-read')), '⚙ Mon contrat : les plages lues ne restent pas à l’écran pour contrôle');
+    check(/Du 1er novembre au 31 mars, saisies dans Paramètres → Mon contrat\s: 0\sh 20 → 5\sh 20 depuis le 1er octobre 2026/.test(seasonal), `⚙ Mon contrat : les plages d’hiver ne sont pas dites → ${seasonal}`);
+    check(/Pour contrôle, vos relevés des jours chauffés montrent\s: 22\sh → 6\sh/.test(await text(page, '#hc-read')), '⚙ Mon contrat : les plages lues ne restent pas à l’écran pour contrôle');
     check((await rows.nth(3).locator('[data-hc=season]').inputValue()) === 'summer', '⚙ Mon contrat : la saison n’est pas remise dans le formulaire');
     // each field of a range has its label, the season too (WCAG 1.3.1, 4.1.2)
     check((await page.getByLabel('Plage 4, saison').count()) === 1, '⚙ Mon contrat : le choix de la saison n’a pas de libellé');
@@ -165,7 +165,7 @@ try {
     // ends in November: the winter ranges typed « à compter du 1er octobre »)
     const bandSays = (view) =>
       page.waitForFunction(
-        (v) => [...document.querySelectorAll(`#view[data-page="${v}"] [aria-label]`)].some((e) => /heures creuses 0 h 20 → 5 h 20/.test(e.getAttribute('aria-label').replace(/\s+/g, ' '))),
+        (v) => [...document.querySelectorAll(`#view[data-page="${v}"] [aria-label]`)].some((e) => /heures creuses 0\sh 20 → 5\sh 20/.test(e.getAttribute('aria-label').replace(/\s+/g, ' '))),
         view,
         { timeout: 20000 },
       );
@@ -176,7 +176,7 @@ try {
     await go(page, 'parametres-contrat');
     await page.locator('#hc-clear').click();
     await page
-      .waitForFunction(() => !/Saisies :/.test(document.querySelector('#hc-form')?.textContent ?? ''), null, { timeout: 10000 })
+      .waitForFunction(() => !/Saisies\s:/.test(document.querySelector('#hc-form')?.textContent ?? ''), null, { timeout: 10000 })
       .catch(() => errors.push('⚙ Mon contrat : « Effacer les plages saisies » ne les efface pas'));
 
     // ------------------------------------------------------------ absences (S-13.7), in Historique since #754
@@ -184,19 +184,19 @@ try {
     progress('absences');
     await page.waitForSelector('#absence-card .absence-list', { timeout: 15000 });
     const abs = await text(page, '#absence-card');
-    check(/du 24 sept\. \d+ h au 1er oct\. \d+ h/.test(abs), `absences : heures de début et de fin absentes → ${abs.slice(0, 300)}`);
+    check(/du 24 sept\. \d+\sh au 1er oct\. \d+\sh/.test(abs), `absences : heures de début et de fin absentes → ${abs.slice(0, 300)}`);
     check(/confirmée par le mode de consigne/.test(abs), 'absences : période non confirmée par le mode');
     check(/économie estimée/.test(abs), 'absences : économie estimée absente');
-    check(/sans doute commencé vers le 24 sept\. \d+ h/.test(abs), 'absences : délai de détection non signalé');
+    check(/sans doute commencé vers le 24 sept\. \d+\sh/.test(abs), 'absences : délai de détection non signalé');
     check(/Bureau 4 jours/.test(abs), `absences : la pièce seule en hors-gel n’est pas mise à part → ${abs.slice(-400)}`);
-    const before = abs.match(/du (24 sept\. \d+ h)/)?.[1];
+    const before = abs.match(/du (24 sept\. \d+\sh)/)?.[1];
     await page.locator('#absence-card [data-absence-earlier]').first().click();
-    await page.waitForFunction(() => /Début avancé de 12 h/.test(document.querySelector('#absence-card')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => errors.push('absences : la correction du début ne s’applique pas'));
-    const after = (await text(page, '#absence-card')).match(/du (\d+ sept\. \d+ h)/)?.[1];
+    await page.waitForFunction(() => /Début avancé de 12\sh/.test(document.querySelector('#absence-card')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => errors.push('absences : la correction du début ne s’applique pas'));
+    const after = (await text(page, '#absence-card')).match(/du (\d+ sept\. \d+\sh)/)?.[1];
     check(before && after && before !== after, `absences : début inchangé après correction (${before} → ${after})`);
     await page.screenshot({ path: `${OUT}/${SHOT}absences-mobile.png`, fullPage: true });
     await page.locator('#absence-card [data-absence-earlier]').first().click(); // back as seen by the radiators
-    await page.waitForFunction(() => !/Début avancé de 12 h/.test(document.querySelector('#absence-card')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => errors.push('absences : la correction ne s’annule pas'));
+    await page.waitForFunction(() => !/Début avancé de 12\sh/.test(document.querySelector('#absence-card')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => errors.push('absences : la correction ne s’annule pas'));
 
     // ------------------------------------------------------------ Historique: absences next to the calendar (#386)
     // #754 (D117): one place, Historique › Calendrier et absences: the summary and the journal on

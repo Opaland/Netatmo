@@ -118,7 +118,7 @@ try {
   const shown = await allPainted(['#unusual-focus', ...NOTE]);
   check(shown.every((s) => s === 'peint'), `${NOTED} : carte « Pourquoi ce jour-là ? » non peinte (${shown.join(', ')})`);
   const note = await noteState();
-  check(note?.title === 'Pourquoi ce jour-là ?' && note.tag === "rédigée par l'IA", `${NOTED} : titre ou étiquette de la carte (${JSON.stringify(note)})`);
+  check(note?.title === 'Pourquoi ce jour-là\u202f?' && note.tag === "rédigée par l'IA", `${NOTED} : titre ou étiquette de la carte (${JSON.stringify(note)})`);
   check(/Les chiffres font foi/.test(note?.text ?? ''), `${NOTED} : « Les chiffres font foi » absent`);
   check(/Bureau/.test(note?.text ?? '') && !/Pièce [A-Z]\b/.test((note?.text ?? '').split('Voir exactement')[0]), `${NOTED} : le texte ne nomme pas les pièces par leur nom (${note?.text})`);
   const order = await page.evaluate(() => {
@@ -146,7 +146,7 @@ try {
       home = await noteState(other);
     }
     const yesterday = await other.evaluate(() => document.querySelector('#day-note a[href^="#historique-jours-"]')?.getAttribute('href') ?? '');
-    check(home?.title === 'Pourquoi ce jour-là ?' && home.tag === "rédigée par l'IA" && /Les chiffres font foi/.test(home.text), `Accueil le lendemain : carte absente ou incomplète (${JSON.stringify(home)})`);
+    check(home?.title === 'Pourquoi ce jour-là\u202f?' && home.tag === "rédigée par l'IA" && /Les chiffres font foi/.test(home.text), `Accueil le lendemain : carte absente ou incomplète (${JSON.stringify(home)})`);
     check(/Salon/.test(home?.text ?? '') && /^#historique-jours-\d{4}-\d{2}-\d{2}$/.test(yesterday), `Accueil le lendemain : texte ou lien (${yesterday})`);
     const paintedHome = await other.evaluate(() => {
       const el = document.querySelector('#day-note .day-note-trust');
@@ -198,7 +198,7 @@ try {
     check(/^du \d/m.test(text) && /kWh/.test(text) && /au prix du contrat, hors abonnement/.test(text), `${where} : kWh ou coût absents (${text})`);
     check(/vs les mêmes jours de \d{4}, à climat égal|pas de comparaison/.test(text), `${where} : écart à climat égal absent (${text})`);
     // #799: the days to come, in the same fold: kWh expected and their range, or the reason there is none
-    check(/Les jours qui viennent\s+du \d[\s\S]*kWh de chauffage attendus[\s\S]*fourchette à 95/.test(text) || /Jours à venir : /.test(text), `${where} : jours à venir absents (${text})`);
+    check(/Les jours qui viennent\s+du \d[\s\S]*kWh de chauffage attendus[\s\S]*fourchette à 95/.test(text) || /Jours à venir\s: /.test(text), `${where} : jours à venir absents (${text})`);
     const listed = await other.evaluate(() => [...document.querySelectorAll('#week-card .week-unusual a')].map((a) => a.getAttribute('href')));
     if (fixture) {
       const yesterday = await other.evaluate(() => document.querySelector('#day-note a[href^="#historique-jours-"]')?.getAttribute('href') ?? '');

@@ -20,6 +20,7 @@ import { track } from '../ready';
 import { DAY_PAGE_TITLE } from '../router';
 import { html } from '../trusted';
 import { activeRooms, catColor, chartValues, contracts, esc, flatPriceAt, fmtEur, longDate, measureColor, nf0 } from '../ui';
+import { frenchText } from '../typography';
 
 export interface Range {
   from: string;
@@ -125,7 +126,7 @@ export function standbyRow(el: HTMLElement, r: Range) {
   const s = cov && standby(v, cov);
   if (!s) return;
   const y = standbyYear(s.watts, flatPriceAt(r.to));
-  el.textContent = `${nf0.format(s.watts)} W en permanence · ≈ ${y.eur !== null ? `${fmtEur(y.eur)} par an` : `${nf0.format(y.kwh)} kWh par an`}`;
+  el.textContent = frenchText(`${nf0.format(s.watts)} W en permanence · ≈ ${y.eur !== null ? `${fmtEur(y.eur)} par an` : `${nf0.format(y.kwh)} kWh par an`}`);
 }
 
 /** The « Veille » detail page. */

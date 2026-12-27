@@ -400,7 +400,7 @@ try {
       for (const p of [other, page]) {
         await p.waitForSelector('#lock-notice', { timeout: 15000 }).catch(() => {});
         const n = await p.locator('#lock-notice p').innerText().catch(() => '');
-        check(/^Verrouillé après 15 min sans activité/.test(n), `inactivité : message attendu, lu « ${n} »`);
+        check(/^Verrouillé après 15\smin sans activité/.test(n), `inactivité : message attendu, lu « ${n} »`);
       }
       await other.reload();
       await other.waitForSelector('#pass', { timeout: 15000 });
@@ -539,7 +539,7 @@ try {
         if (kva === '15') {
           await page.waitForSelector('#ev-peak h3', { timeout: 15000 });
           const peak = await page.locator('#ev-peak').innerText();
-          check(/puissance simulée \(15 kVA\)/.test(peak) && !/aujourd'hui/.test(peak), `#946 : dépassements comptés à la puissance simulée sans le dire (${peak.slice(0, 200)})`);
+          check(/puissance simulée \(15\skVA\)/.test(peak) && !/aujourd'hui/.test(peak), `#946 : dépassements comptés à la puissance simulée sans le dire (${peak.slice(0, 200)})`);
         }
         check(want ? said.includes(want) : /Avec la voiture/.test(said) && !/simulée/.test(said), `#946 : voiture, puissance simulée « ${kva} » : ${said.slice(-200)}`);
       }
@@ -1056,7 +1056,7 @@ try {
       await page.click(`#explore-card [data-set=cat][data-value=${cat}]`);
       await ready(page);
       const figure = await page.locator('.season-tiles + p').innerText();
-      check(figure.toLowerCase().startsWith(`${words} :`), `#466 : « Hiver contre hiver » ne dit pas « ${words} » (« ${figure} »)`);
+      check(figure.toLowerCase().startsWith(`${words}\u00a0:`), `#466 : « Hiver contre hiver » ne dit pas « ${words} » (« ${figure} »)`);
       await go(page, 'accueil');
       const scope = await page.locator('.periodbar .scope').innerText();
       const month = await page.locator('.home-tiles .kpi').first().innerText();
@@ -1131,7 +1131,7 @@ try {
     const label = () => page.locator('#cmp-chart').getAttribute('aria-label');
     await go(page, 'historique-annees');
     const totals = await page.locator('#years-card').innerText();
-    check(/\*[\s\S]*Évolution de \d{4} : \d{4} compte \d+ jours? estimés? ou manquants?/.test(totals), '#297 : évolution annuelle sans mention des jours perdus');
+    check(/\*[\s\S]*Évolution de \d{4}\s: \d{4} compte \d+ jours? estimés? ou manquants?/.test(totals), '#297 : évolution annuelle sans mention des jours perdus');
     await go(page, 'historique');
     await page.waitForSelector('#cmp-chart canvas');
     await page.selectOption('select[data-set=compareMode]', 'cumul');
@@ -1141,7 +1141,7 @@ try {
     await page.selectOption('select[data-set=compareMode]', 'season');
     await ready(page);
     check((await page.locator('[data-season]', { hasText: 'en cours' }).count()) === 1, '#298 : pas de puce pour la saison en cours');
-    check(/\(en cours\) : total [\d\s  ]+\skWh/.test((await label()) ?? ''), '#298 : saison en cours absente du graphique');
+    check(/\(en cours\)\s: total [\d\s  ]+\skWh/.test((await label()) ?? ''), '#298 : saison en cours absente du graphique');
     // maquette « Historique » : hiver contre hiver, deux hivers complets chiffrés, à climat égal, l'hiver en cours en pointillé
     check((await page.locator('#cmp-card .season-tiles .kpi').count()) === 2, 'Historique : les deux hivers complets ne sont pas chiffrés');
     check(/à climat égal/.test(await page.locator('#cmp-card').innerText()), 'Historique : pas de comparaison « à climat égal »');
@@ -1168,7 +1168,7 @@ try {
     const counted = await page.locator('#pieces-compare .counted').innerText();
     const card = await page.locator('#pieces-compare').innerText();
     check(
-      /Jours à moyenne sous/.test(head) && /^Compté : [A-ZÉ].* \d{4}/.test(counted) && /Températures et jours froids : mêmes jours que les kWh/.test(card) && !/hiver \d{4}–\d{4}/.test(card),
+      /Jours à moyenne sous/.test(head) && /^Compté\s: [A-ZÉ].* \d{4}/.test(counted) && /Températures et jours froids\s: mêmes jours que les kWh/.test(card) && !/hiver \d{4}–\d{4}/.test(card),
       `#294 : colonne des jours froids sans définition ni période (« ${head.replace(/\s+/g, ' ')} » / « ${counted} »)`,
     );
     await go(page, 'outils');
@@ -1242,27 +1242,27 @@ try {
   works = await page.locator('#works-card').innerText();
   check(/kWh\/m²/.test(works), 'travaux : kWh/m² absent après saisie des surfaces');
   // #460: the stove's wood counted in the kWh/m² of the home; the Cuisine (stove) never at 0 kWh/m²
-  check(/12 derniers mois : [\d,]+ kWh\/m² de chauffage électricité \+ bois/.test(works), `travaux : kWh/m² du logement sans le bois (${works.slice(0, 300)})`);
-  check(/Cuisine\t[\d,]+ m²\t[^\n]*\tchauffée au bois/.test(works), `travaux : la Cuisine (poêle) n'est pas « chauffée au bois » (${works.slice(-500)})`);
+  check(/12 derniers mois\s: [\d,]+\skWh\/m² de chauffage électricité \+ bois/.test(works), `travaux : kWh/m² du logement sans le bois (${works.slice(0, 300)})`);
+  check(/Cuisine\t[\d,]+\sm²\t[^\n]*\tchauffée au bois/.test(works), `travaux : la Cuisine (poêle) n'est pas « chauffée au bois » (${works.slice(-500)})`);
   await page.locator('#works-card').screenshot({ path: `${OUT}/${BROWSER}-travaux.png` });
   await audit(page, 'parametres-logement');
   await checkViolations(page, 'parametres-logement');
   await go(page, 'historique-froid');
   const isoM2 = await page.locator('#iso-m2').innerText();
-  check(/Chauffage des 12 derniers mois ≈ \d+ kWh\/m², électricité \+ bois, sur \d+ m² : (très bien|bien|moyennement|mal) isolé\./.test(isoM2), `isolation : kWh/m² électricité + bois absent (« ${isoM2} »)`);
+  check(/Chauffage des 12 derniers mois ≈ \d+\skWh\/m², électricité \+ bois, sur \d+\sm²\s: (très bien|bien|moyennement|mal) isolé\./.test(isoM2), `isolation : kWh/m² électricité + bois absent (« ${isoM2} »)`);
   // #127: with the surfaces, the report situates the home in kWh/m²/an against the DPE thresholds
   await go(page, 'rapport');
   const dpe = (await page.locator('#report-dpe').innerText().catch(() => '')).replace(/\s+/g, ' ');
   check(
-    /Repère en kWh\/m²\/an, pas un DPE/.test(dpe) && /Mesuré : [\d\u202f\u00a0]+ kWh\/m² d’énergie finale \(chauffage, électricité \+ bois, et eau chaude/.test(dpe) && /classe [A-G] à titre indicatif/.test(dpe) && /Comment c’est calculé/.test(dpe),
+    /Repère en kWh\/m²\/an, pas un DPE/.test(dpe) && /Mesuré\s: [\d\u202f\u00a0]+\skWh\/m² d’énergie finale \(chauffage, électricité \+ bois, et eau chaude/.test(dpe) && /classe [A-G] à titre indicatif/.test(dpe) && /Comment c’est calculé/.test(dpe),
     `#127 : repère kWh/m²/an incomplet (« ${dpe.slice(0, 300)} »)`,
   );
   // #518: why it is not a DPE, the factors and the grid are folded, the grid is a list of 7 classes
-  check(!(await page.locator('#report-dpe details').evaluate((d) => d.open)) && !/Pas un DPE :/.test(dpe), '#518 : l’explication « pas un DPE » n’est pas repliée');
+  check(!(await page.locator('#report-dpe details').evaluate((d) => d.open)) && !/Pas un DPE\s:/.test(dpe), '#518 : l’explication « pas un DPE » n’est pas repliée');
   await page.locator('#report-dpe details summary').click();
   const grid = await page.locator('#dpe-grid li').allInnerTexts();
-  check(grid.length === 7 && grid[0] === 'A : 70 ou moins' && grid[6] === 'G : plus de 420', `#518 : grille du DPE (« ${grid.join(' | ')} »)`);
-  check(/Pas un DPE : /.test(await page.locator('#report-dpe details').innerText()), '#518 : « Pas un DPE » absent du repli');
+  check(grid.length === 7 && grid[0] === 'A\u00a0: 70 ou moins' && grid[6] === 'G\u00a0: plus de 420', `#518 : grille du DPE (« ${grid.join(' | ')} »)`);
+  check(/Pas un DPE\s: /.test(await page.locator('#report-dpe details').innerText()), '#518 : « Pas un DPE » absent du repli');
   await go(page, 'piece-r-cuisine');
   const kitchen = await page.locator('#view').innerText();
   check(/Surface · kWh par m²[\s\S]{0,40}m² · chauffée au bois/.test(kitchen), `pièce Cuisine : surface sans « chauffée au bois » (${kitchen.slice(0, 200)})`);

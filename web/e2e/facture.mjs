@@ -88,9 +88,9 @@ try {
   const tileTotal = euros(await text(page, '#home-bill .kpi-value'));
   check(!!tileTotal && tileTotal > 500, `Accueil : montant de la facture prévue (« ${await text(page, '#home-bill .kpi-value')} »)`);
   const tileSub = await text(page, '#home-bill .kpi-sub');
-  check(/dont novembre, au 8 : \d+ €/.test(tileSub), `Accueil : le mois en cours manque à la tuile (« ${tileSub} »)`);
+  check(/dont novembre, au 8\s: \d+\s€/.test(tileSub), `Accueil : le mois en cours manque à la tuile (« ${tileSub} »)`);
   const tileLine = await text(page, '#home-bill a');
-  check(/^Régularisation : ≈ \d[\d ]* € à payer en mars$/.test(tileLine), `Accueil : régularisation attendue de la démo (« ${tileLine} »)`);
+  check(/^Régularisation\s: ≈ \d[\d ]* € à payer en mars$/.test(tileLine), `Accueil : régularisation attendue de la démo (« ${tileLine} »)`);
   check((await page.locator('#year-end').count()) === 0, 'Accueil : « Fin d’année estimée » à côté de la facture du logement (une seule tuile de projection)');
   check((await page.locator('#view .kpi .t-tile', { hasText: 'Facture du logement' }).count()) === 1, 'Accueil : plus d’une tuile « Facture du logement »');
   check((await page.locator('#budget-card').count()) === 0, 'Accueil : la carte Budget y est encore (elle est sur la page de la facture)');
@@ -114,7 +114,7 @@ try {
   check(Math.abs(energy + sub - billed) <= 1, `énergie ${energy} € + abonnement ${sub} € ≠ facturé ${billed} €`);
   check(Math.abs(billed + rest - planned) <= 1 && planned === tileTotal, `facturé ${billed} € + reste ${rest} € ≠ facture prévue ${planned} € (tuile : ${tileTotal} €)`);
   const paid = await text(page, '#bill-plan .bill-lines');
-  check(/Mensualités versées 11 × 180 € 1 980 €/.test(paid), `mensualités versées de la démo (« ${paid} »)`);
+  check(/Mensualités versées 11 × 180\s€ 1\s980\s€/.test(paid), `mensualités versées de la démo (« ${paid} »)`);
   const budget = await text(page, '#budget-card');
   check(/facture du logement, abonnement compris/.test(budget) && /de marge/.test(budget), `Budget : périmètre ou marge absents (« ${budget} »)`);
   const yearEnd = euros(/fin d'année ≈ (\d[\d ]* €)/.exec(budget)?.[1] ?? '');
@@ -131,7 +131,7 @@ try {
   const said = await text(page, '#plan-result');
   const expected = tileTotal - 150 * 11;
   check(/à payer en mars/.test(said) && Math.abs(euros(said) - expected) <= 1, `150 € par mois : attendu ≈ ${expected} € à payer en mars, lu « ${said} »`);
-  check(/La mensualité qui tomberait juste : \d+ €/.test(said) && Math.abs(euros(/juste : (\d[\d ]* €)/.exec(said)[1]) - Math.ceil(tileTotal / 11)) <= 1, `mensualité juste attendue ≈ ${Math.ceil(tileTotal / 11)} € (« ${said} »)`);
+  check(/La mensualité qui tomberait juste\s: \d+\s€/.test(said) && Math.abs(euros(/juste\s: (\d[\d ]* €)/.exec(said)[1]) - Math.ceil(tileTotal / 11)) <= 1, `mensualité juste attendue ≈ ${Math.ceil(tileTotal / 11)} € (« ${said} »)`);
   await goto(page, 'accueil');
   check(euros(await text(page, '#home-bill a')) === euros(said), `Accueil : « ${await text(page, '#home-bill a')} » après la saisie, Objectifs disait « ${said} »`);
   await goto(page, 'outils-mensualites');
@@ -171,7 +171,7 @@ try {
   await goto(page, 'accueil');
   check((await painted(page, row)) === 'peint', `budget dépassé : ligne « À faire » non peinte (${await painted(page, row)})`);
   const todo = await text(page, row);
-  check(/Budget 2026 dépassé en projection/.test(todo) && /Facture du logement, abonnement compris : ≈ \d[\d ]* € prévus pour un budget de \d[\d ]* €\./.test(todo), `ligne « À faire » du budget (« ${todo} »)`);
+  check(/Budget 2026 dépassé en projection/.test(todo) && /Facture du logement, abonnement compris\s: ≈ \d[\d ]* € prévus pour un budget de \d[\d ]* €\./.test(todo), `ligne « À faire » du budget (« ${todo} »)`);
   check((await page.locator(row).count()) === 1, 'budget dépassé : plus d’une ligne');
   for (const v of await seriousAxe(page)) errors.push(`Accueil, budget dépassé : axe ${v.id} → ${v.targets.join(' | ')}`);
   await page.locator(row).click();
@@ -216,7 +216,7 @@ try {
     await goto(p, 'outils-mensualites');
     const card = await text(p, '#bill-card');
     check((await p.locator('#bill-total').count()) === 0 && (await p.locator('#bill-card .alert').count()) === 1, `${fixture} : une facture prévue est affichée, ou aucune raison n’est dite (« ${card} »)`);
-    check(!/(^|[^\d])0 €/.test(await text(p, '#view')), `${fixture} : un montant de 0 € sur la page de la facture (« ${await text(p, '#view')} »)`);
+    check(!/(^|[^\d])0\s€/.test(await text(p, '#view')), `${fixture} : un montant de 0 € sur la page de la facture (« ${await text(p, '#view')} »)`);
     await goto(p, 'accueil');
     check((await p.locator('#home-bill').count()) === 0, `${fixture} : tuile « Facture du logement » sans facture`);
     await p.context().close();

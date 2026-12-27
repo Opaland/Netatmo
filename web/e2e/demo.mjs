@@ -24,7 +24,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { chromium, devices, webkit } from 'playwright';
 import { BROWSER, SHOT, capturesOut } from './captures.mjs';
-import { axeAudit, axeKept, knownFailures } from './lib.mjs';
+import { axeAudit, axeKept, cutLines, knownFailures } from './lib.mjs';
 import { paintedTags, tagSizeFaults } from './etiquettes.mjs';
 import { iconFaults, paintedIcons } from './icones.mjs';
 
@@ -462,7 +462,7 @@ try {
           if ((await page.locator('#curve-card canvas').count()) < 1) errors.push(`${name}/usages : journée type incomplète`);
           // #568: the meter's total of the day, which counts, said under the day's curve
           const dayTotal = await page.locator('#curve-day-total').innerText();
-          if (!/^Total du jour \(compteur\) : [\d\s,]+\skWh/.test(dayTotal)) errors.push(`${name}/usages : total du jour absent sous la courbe (${dayTotal})`);
+          if (!/^Total du jour \(compteur\)\s: [\d\s,]+\skWh/.test(dayTotal)) errors.push(`${name}/usages : total du jour absent sous la courbe (${dayTotal})`);
           await go(page, 'usages-veille');
           const talon = await page.locator('#curve-talon').innerText();
           if (!/\d\s?kWh par an/.test(talon)) errors.push(`${name}/usages : veille absente (${talon})`);
@@ -474,7 +474,7 @@ try {
           await go(page, 'usages-autres');
           await page.waitForSelector('#bd-parts .row', { timeout: 15000 });
           const text = await page.locator('#breakdown-card').innerText();
-          for (const want of ['Réfrigérateur', 'Lave-linge', 'Veille', 'Non attribué', 'non exploitable sans hub', 'Compté :']) {
+          for (const want of ['Réfrigérateur', 'Lave-linge', 'Veille', 'Non attribué', 'non exploitable sans hub', 'Compté\u00a0:']) {
             if (!text.includes(want)) errors.push(`${name}/usages : décomposition sans « ${want} »`);
           }
           await page.fill('#bd-form [name=name]', 'Box internet');
@@ -594,7 +594,7 @@ try {
         await page.click('#quality-sources [data-source=heating] > summary');
         const years = await page.locator('#quality-years').innerText();
         if (!/2024/.test(years) || !/Trou de 26 jours|trou de 26 jours/.test(years) || !/Intuis n'a rien renvoyé/.test(years)) errors.push(`${name}/etat: bilan 2024 sans le trou de 26 jours ni sa cause`);
-        if (!/Récupérable \?/.test(await page.locator('#quality-sources').innerText())) errors.push(`${name}/etat: « récupérable ? » absent`);
+        if (!/Récupérable\s\?/.test(await page.locator('#quality-sources').innerText())) errors.push(`${name}/etat: « récupérable ? » absent`);
       } catch (err) {
         errors.push(`${name}/etat: bilan qualité non rendu (${err})`);
       }
@@ -1041,22 +1041,6 @@ try {
         // #389 (WCAG 1.4.4): the label of the current tab grows with the text (26 px at 200 %)
         const tab = document.querySelector('.tabs a[aria-current=page] span');
         if (tab && parseFloat(getComputedStyle(tab).fontSize) < 20) found.push(`libellé de l’onglet actif à ${getComputedStyle(tab).fontSize}`);
-        // #389: no number left at the end of a line without its unit (« −16 / % », « 19,9 / °C »)
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-          if (!n.parentElement?.closest('#view, .tabs, .top') || n.parentElement.closest('details:not([open]) > :not(summary)')) continue;
-          for (const m of n.data.matchAll(/\d[  ](?:€|%|°C|kWh)/g)) {
-            const at = (i) => {
-              const range = document.createRange();
-              range.setStart(n, i);
-              range.setEnd(n, i + 1);
-              return range.getBoundingClientRect();
-            };
-            const a = at(m.index);
-            const b = at(m.index + 2);
-            if (a.height && b.height && Math.abs(a.top - b.top) > a.height / 2) found.push(`unité coupée de son nombre : « ${n.data.slice(Math.max(0, m.index - 10), m.index + 5)} »`);
-          }
-        }
         // #389: no label cut by an ellipsis (a select shows its whole option once opened)
         for (const el of document.querySelectorAll('#view *, .tabs *, .top *')) {
           if (el.matches('select') || getComputedStyle(el).textOverflow !== 'ellipsis') continue;
@@ -1065,6 +1049,8 @@ try {
         return found;
       });
       check(!out.length, `360 px, texte 200 %/${view} : ${out.slice(0, 5).join(', ')}`);
+      const broken = await cutLines(page); // #389, D99
+      check(!broken.length, `360 px, texte 200 %/${view} : ligne coupée avant sa ponctuation ou son unité, ${broken.slice(0, 5).join(', ')}`);
       const cut = await tileAmounts(page);
       check(!cut.length, `360 px, texte 200 %/${view} : montant de tuile coupé → ${cut.join(', ')}`);
       // #348: the header keeps one line, the pill down to its dot and date

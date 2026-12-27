@@ -271,6 +271,10 @@ export function parentOf(r: Route): string | null {
   }
 }
 
+/** D100 (#692): the title of the browser tab says which screen it is (WCAG 2.4.2). Not the name of a
+ *  room: it would show in the history, the tab switcher and a shared screen. */
+export const tabTitle = (r: Route) => `${titleOf(r, () => 'Une pièce')} · Historique énergie`;
+
 /** Title of a sub-page (its heading, focused on arrival); the tab name for a tab. */
 export function titleOf(r: Route, roomName: (id: string) => string = (id) => id): string {
   switch (r.page) {
