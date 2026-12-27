@@ -58,8 +58,8 @@ export function periodDays(from: string, to: string): number {
  * The balance (« solde à payer ») typed in place of the whole bill: under half of what the app
  * counts, unless the kWh of the invoice are that low too (other dates: the lines below say it).
  */
-export const looksLikeBalance = (inv: Pick<Invoice, 'amount' | 'kwh'>, r: { appTotal: number; appKwh: number }): boolean =>
-  inv.amount < r.appTotal / 2 && (inv.kwh === null || inv.kwh >= r.appKwh / 2);
+export const looksLikeBalance = (inv: Pick<Invoice, 'amount' | 'kwh'>, r: { appTotal: number | null; appKwh: number }): boolean =>
+  r.appTotal !== null && inv.amount < r.appTotal / 2 && (inv.kwh === null || inv.kwh >= r.appKwh / 2);
 
 export interface InvoiceData {
   linky: Map<string, number>; // day -> kWh, whole home
