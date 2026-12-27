@@ -38,10 +38,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   `PORTE_PARALLELE=1` revient à une étape après l'autre. Une étape `run:` sous condition dans la CI est
   refusée, au lieu d'être jouée sans la condition (#865). Le parcours « notifications » ne perd plus une
   notification sur une machine chargée.
-- **Des fichiers cinq fois plus petits, première étape** (#988, D170). Un fichier chiffré ne se compresse plus :
+- **Des fichiers plusieurs fois plus petits** (#988, D170). Un fichier chiffré ne se compresse plus :
   le dépôt grossissait d'environ 1,3 Go par an, et chaque fichier changé se téléchargeait à sa taille entière. L'appli et le
   collecteur savent maintenant lire des données compressées avant d'être chiffrées ; la démonstration l'est
-  déjà (5,5 Mo → 1,1 Mo). Les vraies données suivront dans une prochaine version, sans réécrire l'historique.
+  déjà (5,5 Mo → 1,1 Mo). Les vraies données le sont à leur prochaine écriture, sans réécrire l'historique. Une
+  application restée ouverte depuis avant le 27/12/2026 demande à être mise à jour.
 - **Aucun job ne peut plus tourner six heures pour rien** (#673) : chaque job et chaque installation de
   navigateur a une limite de temps, dans tous les workflows, et un test le vérifie.
 - **Une PR repoussée n'occupe plus la CI avec ses anciens commits** : `ci.yml` annule les exécutions
