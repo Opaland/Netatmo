@@ -125,7 +125,7 @@ try {
       return next?.classList.contains('hint') ? next.textContent.trim() : '';
     });
     // the note as the collection wrote it, the week reported at 0 Wh counted, never kept
-    check(/^3 prises, 3 en ligne, 2 avec historique.*7 à 0 Wh non gardés/.test(note), `démo : la note de la source Meross n'est pas sous sa ligne (« ${note} »)`);
+    check(/^3 prises, 3 en ligne, 2 avec historique.*7 à 0\sWh non gardés/.test(note), `démo : la note de la source Meross n'est pas sous sa ligne (« ${note} »)`);
     check(!named(lines, 'Prises connectées').length, 'démo : la ligne générique est affichée alors que les prises sont configurées');
     await ctx.close();
   }

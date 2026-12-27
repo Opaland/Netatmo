@@ -1,7 +1,8 @@
 // Prices and contract form (#309: ⚙ Paramètres → Contrat et prix, « ce téléphone » unless shared).
 import { type Prices, inferKvaChange } from '../analysis';
-import { type State, ds, setState, state } from '../app';
-import { OFFERS, periodAt } from '../offers';
+import { type State, ds, keepState, rerender, setState, state } from '../app';
+import { onceSettled } from '../settle';
+import { type ContractPeriod, OFFERS, periodAt } from '../offers';
 import { contractInfo, contracts, esc, lastDay, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
 import { tenant, tenantPricesForm } from '../tenant';
 import { dayLong } from '../glossary';
@@ -21,6 +22,46 @@ const say = (msg: string) => {
 };
 export const PRICE_SAVED = 'Enregistré : les coûts sont recalculés.';
 export const PRICE_UNDONE = 'Annulé : le prix d’avant est remis.';
+
+/**
+ * #990: a date is saved at each change, so that it is not lost when the app closes on it. Left with
+ * an incomplete year (« 02 »), the day and month typed stayed with the year of before: the contract
+ * goes back to what it was when the typing began, and the form says so for one drawing.
+ */
+let typing: { field: EventTarget; contracts: ContractPeriod[]; contractLocalEdit: boolean; places: number[] | null } | null = null;
+let backTo: { row: number; from: string } | null = null;
+const WHOLE = /^20\d\d-/; // not empty, nor a year being typed (0002, 0020, 0202), nor one digit too many
+function watchDate(t: HTMLInputElement) {
+  if (typing?.field === t) return;
+  const row = placeOf(Number(t.dataset.contract));
+  const { from } = contracts()[row];
+  const start = (typing = { field: t, contracts: state.contracts, contractLocalEdit: state.contractLocalEdit, places });
+  // #1011: the app closed in the middle of the typing (no blur comes then): what is kept on the device
+  // is the contract of before, not the day typed with the year of before
+  const closing = () => {
+    if (typing !== start || !t.isConnected || WHOLE.test(t.value)) return;
+    places = start.places; // back from the page cache, the typing goes on on the same period
+    keepState({ contracts: start.contracts, contractLocalEdit: start.contractLocalEdit });
+  };
+  window.addEventListener('pagehide', closing);
+  t.addEventListener(
+    'blur',
+    () => {
+      typing = null;
+      window.removeEventListener('pagehide', closing);
+      if (WHOLE.test(t.value) || !t.isConnected) return;
+      places = start.places;
+      backTo = { row, from };
+      t.value = from;
+      // kept at once, so that what is pressed next acts on the contract of before; drawn after it
+      keepState({ contracts: start.contracts, contractLocalEdit: start.contractLocalEdit });
+      say(incomplete(from));
+      onceSettled(() => backTo && rerender()); // null: drawn since, by that press
+    },
+    { once: true },
+  );
+}
+const incomplete = (from: string) => `Date incomplète : la période reste au ${longDate(from)}.`;
 
 /**
  * #981: the list is sorted at each change of a date, while the form, drawn again only once the field
@@ -51,6 +92,8 @@ export function pricesForm(labelledBy: string) {
   const p = state.prices;
   const done = saved;
   saved = null;
+  const back = backTo;
+  backTo = null;
   if (tenant().on) return tenantPricesForm(p.base, p.sub, labelledBy); // S-12.6
   const [n1, n2] = tariffNames();
   const input = (key: keyof Prices, label: string, ph: string) =>
@@ -67,7 +110,7 @@ export function pricesForm(labelledBy: string) {
         ${i > 0 ? `<button type="button" class="icon-btn contract-del" data-contract-del="${i}" aria-label="Supprimer la période ${i + 1}">${icon('close', 'inline')}</button>` : ''}</div>
         <label><span>Depuis le</span><input type="date" data-settle data-contract="${i}" data-field="from" min="2000-01-01" max="2099-12-31" value="${c.from}"></label>
         <label><span>Puissance</span><select data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}" ${k === c.kva ? 'selected' : ''}>${k} kVA</option>`).join('')}</select></label>
-        <label class="contract-offer"><span>Offre</span><select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select></label>
+        <label class="contract-offer"><span>Offre</span><select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select></label>${back?.row === i ? `<p class="hint contract-back">${incomplete(back.from)}</p>` : ''}
       </div>`,
     )
     .join('');
@@ -231,9 +274,11 @@ export function handleChange(t: HTMLInputElement | HTMLSelectElement): boolean {
     const c = list[placeOf(row)];
     if (t.dataset.field === 'kva') c.kva = Number(t.value);
     else if (t.dataset.field === 'offer') c.offer = t.value;
-    // not empty, nor a year being typed (0002, 0020, 0202), nor one digit too many
-    else if (t.value !== c.from && /^20\d\d-/.test(t.value)) c.from = t.value;
-    else return true;
+    else {
+      watchDate(t as HTMLInputElement);
+      if (t.value === c.from || !WHOLE.test(t.value)) return true;
+      c.from = t.value;
+    }
     const order = [...list];
     list.sort((a, b) => (a.from < b.from ? -1 : 1));
     places = list.map((_, k) => list.indexOf(order[placeOf(k)]));

@@ -1,12 +1,13 @@
 // #555: the EDF offer comparison, shared by its card (views/compare.ts, loaded with Historique and
 // the tools) and its one-line summary in Outils (first screen), so that Outils does not pull the
 // whole compare view into the first screen.
-import { type DaySplit, comparableDays, compareOffers, daySplits, offPeakShares } from '../analysis';
+import { type DaySplit, comparableDays, compareOffers } from '../analysis';
+import { homeSplits } from './day-splits';
 import { ds, state } from '../app';
 import { periodAt } from '../offers';
 import { tenant } from '../tenant';
 import { addDays, minusYears } from '../aggregate';
-import { contracts, fmtEur, lastDay, offCol } from '../ui';
+import { contracts, fmtEur, lastDay } from '../ui';
 
 // #256: the comparator card and its chart both need it; the year chips do not change it.
 let lastComparison: { deps: unknown[]; value: ReturnType<typeof computeComparison> } | null = null;
@@ -17,9 +18,8 @@ export function comparison() {
 }
 
 function computeComparison() {
-  const off = offCol();
   const linky = ds!.linky.size ? ds!.linky : null;
-  const splits = daySplits(ds!.records, ds!.tariffs, off, offPeakShares(ds!.tariffs, off), linky);
+  const splits = homeSplits();
   const contractKva = (d: string) => periodAt(contracts(), d)?.kva ?? 9;
   const kvaAt = (d: string) => state.simKva ?? contractKva(d);
   const base = ds!.offers.get('edf-trv-base') ?? [];
@@ -37,10 +37,12 @@ function computeComparison() {
   const lastYear = splits.filter((s) => s.day >= from && s.day <= last);
   // at the power of the contract, never the one simulated in Offres: a gain announced is one to have
   const year = priced(lastYear, contractKva);
+  // the same months at the power picked in Offres: what its card says and draws
+  const shown = state.simKva === null ? year : priced(lastYear);
   // #798: for an offer typed by hand, priced on the very same days. At the power of the contract, never
   // the one simulated: the subscription typed is the contract's
   const market = () => ({ year: priced(lastYear, contractKva), days: comparableDays(lastYear, (s) => priced(s, contractKva)) });
-  return { perYear, all, year, market, scope: linky ? 'logement' : 'chauffage' };
+  return { perYear, all, shown, year, market, scope: linky ? 'logement' : 'chauffage' };
 }
 
 /** #314: one-line summary of the comparator for its row in Outils, on the twelve months of its card (#1002). */

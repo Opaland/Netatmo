@@ -28,7 +28,7 @@ import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
 import { WITH_SUBSCRIPTION } from '../synthese';
 import { INCOMPLETE, bucketMarks, countIn, incompleteText, monthKeys, shortDate, uncertainText, yoyCaveat, yoyWindow } from '../periods';
-import { comparedYears } from './offline-rooms';
+import { comparedYears, offlineInfo } from './offline-rooms';
 import { incompleteParts } from '../room-offline';
 import {
   avgPrice,
@@ -100,7 +100,7 @@ export function explainLinks(records: DayRecord[], last: string): string {
  */
 export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'history' | 'years' | 'offers' | 'ev' = 'history') {
   if (part === 'offers') {
-    view.innerHTML = html('<div id="grid-zone"></div>' + (comparatorCard() || '<section class="card"><p class="hint muted">Comparateur disponible avec les tarifs réglementés et les jours Tempo (prochaine collecte).</p></section>'));
+    view.innerHTML = html('<div id="grid-zone"></div>' + (comparatorCard() || `<section class="card"><p class="hint muted">${noComparison()}</p></section>`));
     drawComparator();
     if (document.getElementById('market-zone')) void lazyCard(() => import('./market-offer'), (m) => m.mountMarketOffer(document.getElementById('market-zone')), { zone: 'market-zone', what: 'Une offre de marché' });
     // D140: the new regulated tariff (what it costs, how it is computed), opened from the Accueil
@@ -201,7 +201,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
           : "Consommation de chaque mois. Les barres hachurées sont des mois incomplets (mois en cours, début de la collecte) ou avec des jours estimés ou perdus : le détail est dans l'infobulle."
     }${
       corrected
-        ? " <strong>À climat égal</strong> : le chauffage de chaque mois est ramené aux <span class=\"term\">degrés-jours</span> d'un mois moyen (le chauffe-eau n'est pas corrigé)."
+        ? " <strong>À climat égal</strong> : le chauffage de chaque mois est ramené aux <span class=\"term\">degrés-jours</span> d'un mois moyen (le chauffe-eau n'est pas corrigé). Les jours sans relevé d'un appareil y sont estimés d'après ses autres jours du mois ; à moins de sept jours relevés, rien n'est estimé."
         : ''
     }</p></details>
   </section>`;
@@ -212,7 +212,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
   // #297: partial months (first data month, current month) and months with estimated or lost days
   const marksOf = (keys: string[]) => bucketMarks(keys, 'month', first, last, uncertain);
   if (mode === 'monthly') {
-    const m = corrected ? climateMonthly(records, ds!.weather!, last) : monthlyByYear(records);
+    const m = corrected ? climateMonthly(records, ds!.weather!, last, offlineInfo().lost) : monthlyByYear(records);
     labels = MONTHS_SHORT;
     ser = selected.map((y) => {
       const marks = marksOf(monthKeys(y));
@@ -246,7 +246,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
     let s = bySeason;
     if (corrected) {
       // re-key the corrected calendar months into Sept → Aug seasons
-      const cm = climateMonthly(records, ds!.weather!, last);
+      const cm = climateMonthly(records, ds!.weather!, last, offlineInfo().lost);
       s = new Map();
       for (const [y, months] of cm) {
         months.forEach((v, m) => {
@@ -343,7 +343,8 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
       // #1004: its subscription too (a year of it for twelve days of data: 347 € here, 76 € in the report)
       const cost = costOf(records, from, end, true);
       const heatRecs = records.filter((r) => r.cat === 'heating');
-      const w = ds!.weather ? yearCold(ds!.weather, y, from, end, (has) => total(heatRecs.filter((r) => has(r.day)), from, end)) : null;
+      const heatDays = new Set(heatRecs.map((r) => r.day));
+      const w = ds!.weather ? yearCold(ds!.weather, y, from, end, (has) => total(heatRecs.filter((r) => has(r.day)), from, end), (d) => heatDays.has(d)) : null;
       if (w?.caveat) caveats.push(w.caveat);
       return [
         `<span class="swatch" style="background:${yearColor(y)}"></span>${y}${isCurrent ? ` <small class="muted">en cours, au ${shortDate(last)}</small>` : since}`,
@@ -547,10 +548,16 @@ function powerControl(): string {
     <p class="hint muted">La puissance de l'abonnement se compte en ${term('kva')}.</p>`;
 }
 
+/** Why the offers are not compared: nothing collected yet, or no day of the archive they cover (#1026). */
+const noComparison = () =>
+  ds!.offers.size && ds!.tempo.rows.length
+    ? 'Pas encore de comparaison : aucun jour relevé des 12 derniers mois n’a à la fois un tarif réglementé et une couleur Tempo connus.'
+    : 'Comparateur disponible avec les tarifs réglementés et les jours Tempo (prochaine collecte).';
+
 function comparatorCard() {
   if (tenant().on) return tenantNote('Le comparateur d\'offres est masqué'); // S-12.6
   if (!ds!.offers.size || !ds!.tempo.rows.length) return '';
-  const { all, year, scope } = comparison();
+  const { all, shown: year, scope } = comparison();
   // #353: a simulated power without regulated tariffs on the period: the card stays, with its list
   // (it used to vanish with it, leaving no way back)
   // #946: nor without one: a contract above 15 kVA has no Base offer, and the page stayed empty
@@ -578,7 +585,7 @@ function comparatorCard() {
     ${simWarning()}
     <div class="chart" id="offers-chart" role="img" aria-label="Écart de coût de Base et de Tempo avec votre offre heures pleines / creuses, par année"></div>
     <div id="offers-table"></div>
-    <p class="hint muted">Recalcul jour par jour aux tarifs réglementés en vigueur (CRE, open data), abonnement compris, avec la puissance de votre contrat. Périmètre : ${
+    <p class="hint muted">Recalcul jour par jour aux tarifs réglementés en vigueur (CRE, open data), abonnement compris, ${state.simKva === null ? 'avec la puissance de votre contrat' : `à la puissance simulée (${state.simKva} kVA)`}. Périmètre : ${
       scope === 'logement'
         ? 'tout le logement (compteur Linky) ; les heures creuses des autres usages sont supposées réparties sur la journée (8 h sur 24)'
         : 'radiateurs et chauffe-eau seulement (ajoutez le Linky pour tout le logement)'

@@ -92,6 +92,18 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Un seul écran pour la facture** (#1023, D174) : « Ma facture » réunit la prévision, les mensualités, le budget et la
+  vérification d'une facture reçue. L'ancienne adresse y mène.
+- **La facture entière du mois est prévue** (#1019) : la tuile « Facture du logement » de l'Accueil dit ce qui est
+  déjà facturé et ce qui est attendu à la fin du mois, abonnement compris, avec la règle de la facture annuelle.
+- **Une ligne ne commence plus par « ? », « : » ou « % »** (#692, D99) : les espaces de la typographie
+  française ne se coupent plus, dans tous les textes de l'application et en un seul endroit
+  (`web/src/typography.ts`). À 360 px, 25 lignes étaient mal coupées sur 46 pages, 67 à texte 200 % ;
+  il n'en reste aucune (`e2e:titres` les compte). « 1 000 ppm » et « 22 h 30 » restent entiers aussi.
+- **Usages → « Où va l'électricité »** (#807, D168) : une seule image, du compteur Linky à chaque pièce
+  chauffée, à l'eau chaude, aux appareils suivis, à la veille et à ce que rien n'explique. L'épaisseur
+  d'un ruban est la part du compteur, chaque ligne mène à son écran, et les kWh sont ceux de
+  « Autres usages en détail ».
 - **Une offre de marché dans « Quelle offre ? »** (#798, D169) : recopiez les prix d'une offre « week-end »
   (semaine, week-end et jours fériés, heures pleines et creuses, abonnement) ; l'appli dit ce qu'elle aurait
   coûté sur vos 12 derniers mois, à côté de Base, Heures creuses et Tempo, sur les mêmes jours. Les prix
@@ -214,6 +226,37 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **La facture du mois reste prévue malgré un trou du compteur** (#1025) : un seul jour Linky manquant l'an
+  dernier, ou un trou en janvier, la faisait disparaître sans un mot. « Ma facture » la donne même quand
+  l'année ne peut pas être prévue.
+- **Fermer l'application en pleine frappe d'une date de contrat** ne garde plus une date à moitié tapée (#1011).
+- **« Quelle offre ? » dit pourquoi elle ne compare pas** (#1026) quand aucun jour relevé n'a de tarif connu, au lieu
+  de promettre la prochaine collecte.
+- **« Part des usages » se lit sans les couleurs** (#1009) : un filet sépare les trois parts, comme sur le graphique dessous.
+- **Finitions d'« Air et confort » et de « Historique »** (#926) : une carte qui n'a pas pu se charger a son
+  filet, et la liste « Année » dit « Choisir » au lieu d'être vide quand la période n'est pas une année.
+- **Une date de contrat laissée incomplète ne change plus rien** (#990) : « 05/12/02 » gardait le jour et
+  le mois tapés avec l'ancienne année, sans un mot. La période reprend sa date d'avant, et c'est dit. La
+  frappe n'est plus coupée non plus quand le téléphone passe en thème sombre.
+- **« Froid » dit ses mois** (#993) : « de novembre à mars », dernier écran où « hiver » n'écrivait pas
+  sa période.
+- **L'eau chaude et le chauffage se distinguent en noir et blanc** (#904, D172) : les deux couleurs avaient
+  la même clarté. L'eau chaude passe à un bleu d'encre (bleu pâle en thème sombre) ; un test tient
+  l'écart dans chaque thème.
+- **L'objectif d'une pièce et les mois « à climat égal » suivent la règle des jours sans relevé** (#998, D171) : un mois
+  perdu annonçait « Objectif atteint ». Quand le radiateur est arrêté volontairement, l'objectif le dit au lieu
+  de féliciter ; « Chauffage par degré-jour » ne compte plus le froid des jours sans relevé.
+- **Le rapport imprimé ou en PDF a ses douze mois** : le tableau de la puissance maximale s'arrêtait à octobre, sans
+  rien dire. Ses tuiles disent ce qu'elles comptent (chauffage et eau chaude), et le tableau « Par pièce » montre les
+  kWh des jours comparés : une hausse visible n'y porte plus « −5 % ».
+- **Baisser sa puissance souscrite se juge sur douze mois** : l'écran Usages le suggérait après huit jours doux.
+- **Un seul appareil qui perd des jours ne fait plus baisser son mois « à climat égal »** (#1033) : ses jours sans
+  relevé sont estimés d'après ses autres jours du mois et le froid de chacun. À moins de sept jours relevés, rien
+  n'est estimé, et la note de la carte le dit.
+- **La facture, le budget et la comparaison des offres comptent les heures creuses de la même façon** (#1020,
+  D173) : 27 € les séparaient sur les douze mêmes mois.
+- **Le bois d'une saison se répartit sur toute la saison** (#1005), et non sur les seuls jours dont la météo est connue.
+- **« Où va l'électricité » nomme le chauffage sur chaque ligne du flux** (#1015).
 - **La hausse du prix du kWh est enfin nommée** (#999). « Pourquoi ce mois a-t-il coûté plus ? » et « Expliquer
   un mois » disent ce que le prix seul a changé, pour les mêmes kWh, au contrat en vigueur chaque jour ; rien
   n'est dit quand un jour n'a pas de prix connu, ou sous 1 € ou 1 %.
@@ -228,7 +271,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   jour » de la bande du mois, « Ce qui a compté » et « Expliquer un mois » suivent la même règle. Une pièce
   longtemps muette sort des réponses aux questions types, nommée, sans emporter les autres.
 - **Des chiffres qui disent leur base** : le rapport donne la pente du chauffage en électricité seule et avec le
-  bois (#1021) ; la facture dit pourquoi le comparateur d'offres arrive à quelques euros près (#1020) ; l'export
+  bois (#1021) ; l'export
   CSV annonce la sélection qu'il suit, et permet de tout afficher (#1017).
 - **Comparateur d'offres et voiture électrique au-delà de 15 kVA** (#946) : l'écran dit que l'offre Base n'existe
   pas à cette puissance, au lieu de rester vide ou d'invoquer des jours manquants ; la voiture électrique rappelle la

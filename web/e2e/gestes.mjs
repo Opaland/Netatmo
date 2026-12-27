@@ -71,7 +71,7 @@ try {
   await note('2026-10-26', 'consigne', 'salon à 19 °C');
   check((await focused()) !== 'BODY', `après « Noter » : le focus est perdu (${await focused()})`);
   let all = await titles();
-  check(all.length === 3 && all.some((t) => /^Consigne baissée — salon à 19 °C 26 octobre 2026$/.test(t)), `geste noté absent ou mal écrit : ${all.join(' | ')}`);
+  check(all.length === 3 && all.some((t) => /^Consigne baissée — salon à 19\s°C 26 octobre 2026$/.test(t)), `geste noté absent ou mal écrit : ${all.join(' | ')}`);
   const noted = page.locator('#acts-list li.act', { hasText: 'salon à 19 °C' });
   const result = (await noted.innerText()).replace(/\s+/g, ' ');
   check(/% de chauffage à climat égal/.test(result) && /Les 14 jours après \(du 26 oct\. au 8 nov\. 2026\) contre les 14 jours avant/.test(result), `geste du 26 oct. : pas de résultat sur 14 jours → ${result.slice(0, 400)}`);
@@ -79,7 +79,7 @@ try {
   check(/Nouveau calcul le 16 novembre 2026, sur 21 jours/.test(result), `geste du 26 oct. : la date du prochain calcul n’est pas dite → ${result.slice(0, 500)}`);
   // an effect is announced only beyond the noise, and then with its weight
   if (/Pas d’effet mesurable/.test(result)) check(!/de moins|de plus/.test(result), `« pas d’effet mesurable » suivi d’un gain → ${result.slice(0, 300)}`);
-  else check(/Soit ≈ .+ (de moins|de plus)/.test(result), `effet annoncé sans son poids → ${result.slice(0, 300)}`);
+  else check(/Soit ≈\s.+ (de moins|de plus)/.test(result), `effet annoncé sans son poids → ${result.slice(0, 300)}`);
 
   // 4. An action of today: « Résultat le », and ONE line on the Accueil
   const today = await localDay();
@@ -139,7 +139,7 @@ try {
   await page.click('#act-save');
   await said('Geste modifié.');
   all = await titles();
-  check(all.length === 5 && all.some((t) => /salon à 18,5 °C/.test(t)) && !all.some((t) => /19 °C/.test(t)), `après modification : ${all.join(' | ')}`);
+  check(all.length === 5 && all.some((t) => /salon à 18,5\s°C/.test(t)) && !all.some((t) => /19\s°C/.test(t)), `après modification : ${all.join(' | ')}`);
   check((await focused()) === id, `après « Enregistrer » : le focus n’est pas revenu au geste (${await focused()})`);
   check((await page.locator('#acts-form-title').innerText()) === 'Noter un geste', 'après modification : le formulaire reste en « Modifier »');
 
@@ -148,7 +148,7 @@ try {
   await page.waitForSelector('#acts-undo-btn', { timeout: 20000 });
   check((await titles()).length === 4, 'Retirer : le geste est encore là');
   check((await focused()) === 'acts-undo-btn', `après « Retirer » : le focus n’est pas sur « Annuler » (${await focused()})`);
-  check(/salon à 18,5 °C.+retiré/.test((await page.locator('#acts-undo').innerText()).replace(/\s+/g, ' ')), 'Retirer : le message ne nomme pas le geste');
+  check(/salon à 18,5\s°C.+retiré/.test((await page.locator('#acts-undo').innerText()).replace(/\s+/g, ' ')), 'Retirer : le message ne nomme pas le geste');
   await page.click('#acts-undo-btn');
   await page.waitForFunction(() => document.querySelectorAll('#acts-list li.act').length === 5, null, { timeout: 20000 });
   check((await focused()) === id, `après « Annuler » : le focus n’est pas sur le geste revenu (${await focused()})`);
@@ -160,7 +160,7 @@ try {
   await again.waitForSelector('#acts-list li.act', { timeout: 20000 });
   all = await again.$$eval('#acts-list li.act h2', (hs) => hs.map((h) => h.innerText.replace(/\s+/g, ' ').trim()));
   await again.close();
-  check(all.length === 5 && all.some((t) => /salon à 18,5 °C/.test(t)), `démo rouverte : ${all.join(' | ')}`);
+  check(all.length === 5 && all.some((t) => /salon à 18,5\s°C/.test(t)), `démo rouverte : ${all.join(' | ')}`);
 
   // 8. « C'est fait » on a gain opens the form on its kind
   check((await page.locator('#view > #acts-zone a[href="#outils-economies"]').count()) === 1, 'Mes gestes : pas de lien vers « Où sont les économies ? »');

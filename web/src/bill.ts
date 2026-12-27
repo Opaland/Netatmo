@@ -59,6 +59,9 @@ export function billingPeriod(month: number, last: string): BillPeriod {
   return { from: `${start}-${pad(month)}-01`, end: addDays(`${start + 1}-${pad(month)}-01`, -1) };
 }
 
+/** The calendar month of `last`. */
+export const calendarMonth = (last: string): BillPeriod => ({ from: `${last.slice(0, 7)}-01`, end: new Date(Date.UTC(Number(last.slice(0, 4)), Number(last.slice(5, 7)), 0)).toISOString().slice(0, 10) });
+
 /** Without a plan, the year of the budget: 1 January to 31 December. */
 export const calendarYear = (last: string): BillPeriod => ({ from: `${last.slice(0, 4)}-01-01`, end: `${last.slice(0, 4)}-12-31` });
 
@@ -140,7 +143,11 @@ function meterSum(linky: Map<string, number>, from: string, to: string): number 
     kwh += v;
     read++;
   }
-  return read / days < REF_MIN_COVERAGE ? null : (kwh / read) * days;
+  // #1025: a single day missing never rules a year out: over the last ten days of a month it is more
+  // than one in ten, and the forecast of the month went away without a word
+  const missing = days - read;
+  if (!read || (missing > 1 && read / days < REF_MIN_COVERAGE) || read * 2 < days) return null;
+  return (kwh / read) * days;
 }
 
 /**
@@ -148,9 +155,10 @@ function meterSum(linky: Map<string, number>, from: string, to: string): number 
  * days to come as the same days of the previous years (referenceRests, the rule of « fin de
  * période » of the Accueil) at the pace of this period, priced at the prices known for those days,
  * plus their subscription. The range goes from the lowest reference year « as it was » to the
- * highest « at this year's pace »: two hypotheses named, no figure invented.
+ * highest « at this year's pace »: two hypotheses named, no figure invented. `pace`: the pace already known
+ * over a longer period, for one too short to have its own (#1019, the month).
  */
-export function projectBill(period: BillPeriod, last: string, d: InvoiceData): BillProjection | BillGap {
+export function projectBill(period: BillPeriod, last: string, d: InvoiceData, pace?: number): BillProjection | BillGap {
   const soFar = billSoFar(period.from, last < period.end ? last : period.end, d);
   if (typeof soFar === 'string') return soFar;
   if (last >= period.end) return { period, soFar, restKwh: 0, restEnergy: 0, restSubscription: 0, total: soFar.total, low: soFar.total, high: soFar.total, refs: 0, ratio: 1 };
@@ -160,7 +168,7 @@ export function projectBill(period: BillPeriod, last: string, d: InvoiceData): B
   if (!refs.length) return 'no-reference';
   // the pace: this period against the same days a year earlier, once it is long enough to say
   const before = soFar.days >= PACE_MIN_DAYS && minusYears(period.from) >= first ? meterSum(d.linky, minusYears(period.from), minusYears(last)) : null;
-  const ratio = before ? paceRatio(soFar.kwh / before) : 1;
+  const ratio = pace ?? (before ? paceRatio(soFar.kwh / before) : 1);
   // the days to come: the price announced for each (a new tariff counts for its days), and their subscription
   const s = Math.min(1, Math.max(0, d.offShare));
   let price = 0;
@@ -275,19 +283,25 @@ export interface BillTile {
   label: string;
   /** « ≈ 2 510 € ». */
   value: string;
-  /** « dont novembre, au 8 : 61 € » (empty when the month cannot be told yet). */
+  /** « dont novembre, au 8 : 61 €, ≈ 240 € à la fin du mois » (empty when the month cannot be told yet). */
   month: string;
   /** The regularisation expected, or the question that leads to the detail. */
   line: string;
 }
 
+/** « dont novembre, au 8 : 61 €, ≈ 240 € à la fin du mois » (empty when the month cannot be told yet). */
+export function monthText(month: BillSoFar | null, monthEnd: BillProjection | null): string {
+  if (!month) return '';
+  const day = Number(month.to.slice(8, 10));
+  return `dont ${MONTHS_LONG[Number(month.to.slice(5, 7)) - 1]}, au ${day === 1 ? '1er' : day}\u00a0: ${eur(month.total)}${monthEnd?.refs ? `, ≈ ${eur(monthEnd.total)} à la fin du mois` : ''}`;
+}
+
 /** The words of the tile « Facture du logement » of the Accueil: the scope of each amount is in its label. */
-export function billTile(p: BillProjection, month: BillSoFar | null, plan: BillPlan | null): BillTile {
-  const day = month ? Number(month.to.slice(8, 10)) : 0;
+export function billTile(p: BillProjection, month: BillSoFar | null, plan: BillPlan | null, monthEnd: BillProjection | null = null): BillTile {
   return {
     label: `Facture du logement, ${periodLabel(p.period)}, abonnement compris`,
     value: `${p.refs ? '≈ ' : ''}${eur(p.total)}`,
-    month: month ? `dont ${MONTHS_LONG[Number(month.to.slice(5, 7)) - 1]}, au ${day === 1 ? '1er' : day}\u00a0: ${eur(month.total)}` : '',
+    month: monthText(month, monthEnd),
     line: plan ? `Régularisation\u00a0: ${regularisationText(regularisation(p, plan), plan.month)}` : 'Ma mensualité est-elle la bonne ?',
   };
 }

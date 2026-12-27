@@ -1244,9 +1244,9 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
             "model": "exemple (démo)",
             "verified": True,
             "markdown": (
-                "### Un mois plus sobre que l'an dernier, à météo comparable\n"
-                "Le chauffage a consommé un peu moins que l'an dernier à la même période, alors que le mois a "
-                "été aussi froid : l'effet vient donc des réglages, pas de la météo.\n"
+                "### Un mois un peu moins gourmand, surtout parce qu'il est plus doux\n"
+                "Le chauffage a consommé un peu moins que l'an dernier à la même période : "
+                "le mois a été plus doux, et les températures demandées n'ont pas changé.\n"
                 "### Ce qui a compté\n"
                 "- **Salon** : toujours la première pièce, mais en baisse.\n"
                 "- **Chauffe-eau** : stable, il chauffe surtout la nuit en heures creuses.\n"

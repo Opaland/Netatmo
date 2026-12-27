@@ -115,7 +115,7 @@ export function nightVerdict(s: NightSummary): { level: 'low' | 'mid' | 'high'; 
   if (s.over1400 > 0)
     return { level: 'mid', text: `${s.over1400} nuit${s.over1400 > 1 ? 's' : ''} ${of} au-dessus de 1 400 ppm : aérer avant le coucher.` };
   if (s.over1000 > 0)
-    return { level: 'mid', text: `Aucune nuit au-dessus de 1 400 ppm ; ${s.over1000} ${of} dépassent 1 000 ppm (air un peu confiné).` };
+    return { level: 'mid', text: `Aucune nuit au-dessus de 1 400 ppm ; ${s.over1000} ${of} ${s.over1000 > 1 ? 'dépassent' : 'dépasse'} 1 000 ppm (air un peu confiné).` };
   return { level: 'low', text: `Air correct : aucune nuit ${of} au-dessus de 1 000 ppm.` };
 }
 

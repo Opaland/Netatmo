@@ -224,6 +224,15 @@ describe('jetons du design system (#310)', () => {
       expect(fails).toEqual([]);
     });
   }
+  // #904: heating and hot water had the same lightness (L* 58.5 and 59.1): printed in black and white, or
+  // for an eye without colours, only their place told them apart. At least 15 apart (L* of CIELAB).
+  for (const [name, env] of THEMES) {
+    it(`${name} : chauffage et eau chaude se distinguent sans la couleur (ΔL* ≥ 15)`, () => {
+      const t = tokens(env);
+      const L = (n: string) => 116 * Math.cbrt(luminance(resolve(t, n))) - 16;
+      expect(Math.abs(L('--usage-heating') - L('--usage-water'))).toBeGreaterThanOrEqual(15);
+    });
+  }
   // #435: peak and off-peak hours were drawn in the colours of Salon and Chambre parentale. Their
   // own two tokens stay at least 20 apart from every room, from the two usages and from each
   // other, in each theme (the rule of the rooms, #399).

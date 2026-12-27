@@ -4,7 +4,7 @@
 // consumption over 12 months, air (night CO₂) and radiator. Loaded on demand (pages.ts); the
 // computations are in piece.ts. The household view (bedrooms grouped, opt-in) is a display
 // matter: a group page reads its bedrooms' raw documents (room30, room states) without naming them.
-import { type DayRecord, addDays, bucketKeys, bucketLabel, minusYears, pctChange, total } from '../aggregate';
+import { type DayRecord, addDays, bucketKeys, bucketLabel, minusYears, pctChange, rawRecords, total } from '../aggregate';
 import { activeRooms, datasetDoc, ds, onDatasetLoaded, rerender, setState, state } from '../app';
 import { barChart, chartOf, cssVar, lineChart } from '../charts';
 import { effectiveMapping, indoorModules, isBedroom, lastNightDay, lastNights, nightVerdict, offsetStats, signed, summarizeNights } from '../comfort';
@@ -14,7 +14,7 @@ import type { DatasetDoc } from '../loader';
 import { BEDROOMS_ID } from '../household';
 import { type TypedRange, declaredRangesOn, periodsFromR30, rangesOn, rangesText, toHours } from '../offpeak';
 import { NO_REFERENCE, TEMP, dayLong, dayShort, fmt1, fmtTemp, hourMin, hourRange, plural, rangeLabel, signedPct, vsLabel } from '../glossary';
-import { GOAL_CHOICES, goalOf, goalProgress, goalSentence, validGoals, withGoal } from '../goal';
+import { GOAL_CHOICES, goalOf, goalProgress, goalSentence, stopsOf, validGoals, withGoal } from '../goal';
 import { HOME_PERIODS, type HomeRange, homeRange, scopeTitle } from '../home';
 import { screenPeriod } from '../period-default';
 import { daysBetween } from '../periods';
@@ -40,7 +40,7 @@ import { avgPrice, chartValues, costOf, esc, fmtEur, fmtKwh, lastDay, nf0, offCo
 import { ABSENCE_MODES, type RoomState, type StateCell, bits, modeLabel } from '../windows';
 import { lazyCard } from '../lazy';
 import { lastReadingAfterStop, offlineText } from '../room-offline';
-import { offlineEstimate, offlineLine, offlineRun } from './offline-rooms';
+import { offlineEstimate, offlineInfo, offlineLine, offlineRun } from './offline-rooms';
 import { MATCH_DAYS, type ModuleMatch, declinedPairs, linkRoom, pairKey, trackingModules } from '../module-match';
 import { roomPerM2Text } from '../isolation';
 import { stoveRooms, woodDays, woodSettings } from './wood-state';
@@ -420,16 +420,20 @@ function goalCard(id: string, mine: DayRecord[], last: string): string {
   const counted = countedNote('chauffage de la pièce par degré-jour, saison de chauffe en cours face aux mêmes jours de l’hiver dernier');
   if (goal === null) return `<section class="card" id="piece-goal">${head}${choices}${counted}</section>`;
   const w = ds!.weather;
-  const p = w ? goalProgress(mine, id, w, last, goal) : null;
+  const p = w ? goalProgress(mine, id, w, last, goal, offlineInfo().lost) : null;
   if (!p) {
-    const why = w ? 'Pas encore assez de froid cette saison, ou pas de chauffage relevé l’hiver dernier : la progression viendra avec les jours froids.' : 'Disponible dès que la collecte a récupéré la météo.';
+    const why = w ? 'Pas encore assez de froid cette saison, pas de chauffage relevé l’hiver dernier, ou trop peu de jours relevés les deux hivers : la progression viendra avec les jours froids.' : 'Disponible dès que la collecte a récupéré la météo.';
     return `<section class="card" id="piece-goal">${head}${choices}<p class="hint muted">${esc(why)}</p>${counted}</section>`;
   }
   const done = Math.min(1, p.share);
+  const members = new Set([...(ds!.roomMap ?? [])].filter(([, shown]) => shown === id).map(([raw]) => raw)).add(id);
+  const stops = stopsOf(offlineInfo().raw.runs, members, p);
+  const since = stops.map((s) => s.stopped!.from).sort()[0];
+  const part = new Set(rawRecords(mine).map((r) => r.room)).size > stops.length; // one bedroom among others
   return `<section class="card" id="piece-goal">${head}${choices}
-    <p id="goal-progress"><strong>${esc(goalSentence(p))}</strong></p>
+    <p id="goal-progress"><strong>${esc(goalSentence(p, since ? dayShort(since, true) : '', part))}</strong></p>
     ${gauge({ label: `${Math.round(done * 100)} % de l’objectif de ${signedPct(-goal)}`, value: done, max: 1, scale: ['0', signedPct(-goal)] })}
-    ${countedNote(esc(`chauffage de la pièce par degré-jour, du ${dayShort(p.from, true)} au ${dayShort(p.to, true)}, face aux mêmes jours un an plus tôt (${plural(p.days, 'jour')} avec la température dehors les deux années)`))}
+    ${countedNote(esc(`chauffage de la pièce par degré-jour, du ${dayShort(p.from, true)} au ${dayShort(p.to, true)}, face aux mêmes jours un an plus tôt (${plural(p.days, 'jour')} relevés les deux années, avec la température dehors${p.out ? ` ; sans ${plural(p.out, 'chambre')} trop peu relevée${p.out > 1 ? 's' : ''}` : ''})`))}
   </section>`;
 }
 

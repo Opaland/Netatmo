@@ -8,6 +8,15 @@ export function watchPress() {
   for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => (pressed = false), true);
 }
 
+/** afterPress, and once a list opened by that press is left: drawn before, it would close under the finger. */
+export function onceSettled(act: () => void) {
+  afterPress((byPress) => {
+    const now = document.activeElement;
+    if (byPress && now instanceof HTMLSelectElement) now.addEventListener('blur', () => onceSettled(act), { once: true });
+    else act();
+  });
+}
+
 /** Runs `act` now, or once the press under way has ended and its click has been handled. */
 export function afterPress(act: (byPress: boolean) => void) {
   if (!pressed) return void setTimeout(() => act(false));

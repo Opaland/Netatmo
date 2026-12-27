@@ -2,12 +2,14 @@
 // (the Accueil verdict and month tile, the vue Proche): one scope — the rooms out of reach over
 // the period or a year earlier (#346) are left out of EVERY figure (spent, expected, gap, %,
 // year-over-year) and named — so that two screens never give two numbers for one question.
-import { type DayRecord, minusYears, pctChange, total } from '../aggregate';
-import type { Verdict } from '../analysis';
+import { type DayRecord, addDays, minusYears, pctChange, total } from '../aggregate';
+import { type Verdict, comparedToExpected, daysRead, tooFewDays } from '../analysis';
+import { plural } from '../glossary';
+import { daysBetween } from '../periods';
 import { ds } from '../app';
-import { type MoneyVerdict, heatVerdict } from '../home';
+import { type MoneyVerdict, heatVerdict, missedKwh } from '../home';
 import { costAvailable, costOf, fmtEur, fmtKwh } from '../ui';
-import { woodIn } from '../wood';
+import { WOOD_ROOM, woodIn } from '../wood';
 import { lostDaysIn, lostText, pairedRecords } from '../room-offline';
 import { comparableRecords, offlineInfo, referenceLeftOut } from './offline-rooms';
 
@@ -43,6 +45,14 @@ export function yoy(all: DayRecord[], from: string, to: string, wood: Map<string
   if (!all.some((r) => r.day <= minusYears(to))) return null;
   // #346: a room no longer measured is not « en baisse »; #1000: a day lost on one side leaves the other
   const records = pairedRecords(comparableRecords(all, from, to).records, from, to, offlineInfo().lost);
+  // too few days read in both years: no % beside « Trop peu de jours relevés »
+  if (offlineInfo().lost.size) {
+    const paired = new Set(records.filter((r) => r.room !== WOOD_ROOM).map((r) => r.day));
+    const total = daysBetween(from, to);
+    let read = 0;
+    for (let d = from; d <= to; d = addDays(d, 1)) if (paired.has(d) || paired.has(minusYears(d))) read++;
+    if (tooFewDays(read, total)) return null;
+  }
   const first = all.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
   const side = (f: string, t: string) => spentIn(records, f, t, wood, first);
   const now = side(from, to);
@@ -69,6 +79,10 @@ export interface Scope {
   unmeasured: { names: string[]; phrase: string };
   /** #1001: « 14 jours sans relevé : l’attendu ne compte que les jours relevés », or ''. */
   lost: string;
+  /** « 1 jour relevé sur 26 » when too little was read to compare (then no verdict), or ''. */
+  few: string;
+  /** kWh the days without a reading used, for the projections (missedKwh). */
+  missed: number;
 }
 
 /**
@@ -84,6 +98,10 @@ export function homeScope(all: DayRecord[], from: string, to: string, wood: Map<
   const elec = money(cmp.records, from, to);
   const h = heatVerdict(cmp.records, from, to, ds!.weather, elec.unit === '€' ? elec.value : null, wood, offlineInfo().lost);
   const w = h.wood;
+  const seen = daysRead(cmp.records, from, to, offlineInfo().lost);
+  const few = !h.v && seen.few ? `${plural(seen.read, 'jour relevé', 'jours relevés')} sur ${seen.total}` : '';
+  // too few days for a verdict, not for what the others used: a projection without them fell by two thirds
+  const missed = seen.few ? (comparedToExpected(h.records, from, to, ds!.weather, undefined, offlineInfo().lost)?.missing ?? 0) : missedKwh(h.v);
   const spent = w ? { value: elec.value + (elec.unit === '€' ? w.eur : w.kwh), unit: elec.unit, kwh: elec.kwh + w.kwh } : elec;
-  return { records: h.records, left: cmp.left, spent, elec, wood: !!w, v: h.v, m: h.m, unmeasured: { names: both.names, phrase: both.phrase }, lost: h.v ? lostText(lostDaysIn(cmp.records, offlineInfo().lost, from, to).size) : '' };
+  return { records: h.records, left: cmp.left, spent, elec, wood: !!w, v: h.v, m: h.m, unmeasured: { names: both.names, phrase: both.phrase }, lost: h.v ? lostText(lostDaysIn(cmp.records, offlineInfo().lost, from, to).size) : '', few, missed };
 }

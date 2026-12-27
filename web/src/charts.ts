@@ -1,5 +1,6 @@
 // ECharts wrapper: modular import (smaller bundle) + theme read from CSS tokens.
 
+import { frenchText } from './typography';
 import type { ECharts, EChartsCoreOption, SetOptionOpts } from 'echarts/core';
 import {
   axisHour,
@@ -663,7 +664,7 @@ export function chartCaption(el: HTMLElement, text: string) {
     p.className = 'chart-caption hint';
     el.before(p);
   }
-  p.textContent = text;
+  p.textContent = frenchText(text);
   p.hidden = !text;
 }
 

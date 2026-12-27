@@ -80,6 +80,16 @@ def test_a_room_measured_on_one_side_is_out_of_the_year_comparison_and_named(tmp
     assert water == {"piece": "Pièce B", "usage": "chauffe-eau", "kwh": 155.0}  # no year before, no evolution
 
 
+def test_the_first_year_of_data_names_no_room_and_sends_no_zero(tmp_path):
+    """Nothing in January 2023: no « 0 kWh » a year before, no room said « not measured enough »."""
+    store = home(tmp_path)
+    store.doc("2023")["daily"].clear()
+    facts = analysis_facts(store, "2024-01")
+    assert not [k for k in facts if k.endswith("kwh_annee_precedente") or k.endswith("eur_annee_precedente")]
+    assert not [p for p in facts["pieces"] if "kwh_annee_precedente" in p or "evolution_kwh" in p]
+    assert "comparaison_annee_precedente" not in facts
+
+
 def test_rooms_measured_on_both_sides_keep_the_facts_as_before(tmp_path):
     store = home(tmp_path, water_before=True)
     facts = analysis_facts(store, "2024-01")
@@ -156,7 +166,7 @@ def test_the_first_year_of_an_archive_misses_no_day(tmp_path):
     for rid in ("100", "200"):
         store.doc("2023")["daily"].pop(rid, None)
     assert not_compared(store, JAN[0], JAN[-1]) == ({"100", "200"}, frozenset())
-    assert "jours_hors_comparaison" not in analysis_facts(store, "2024-01")["comparaison_annee_precedente"]
+    assert "comparaison_annee_precedente" not in analysis_facts(store, "2024-01")
 
 
 def test_half_a_month_compared_keeps_its_climate(tmp_path):

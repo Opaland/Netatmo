@@ -2,9 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { type DayRecord, addDays, minusYears } from './aggregate';
 import type { Weather } from './analysis';
-import { GOAL_CHOICES, MAX_GOAL, goalOf, goalProgress, goalSentence, validGoals, withGoal } from './goal';
+import { GOAL_CHOICES, MAX_GOAL, goalOf, goalProgress as progress, goalSentence, stopsOf, validGoals, withGoal } from './goal';
+import { lostRoomDays } from './room-offline';
 
 const LAST = '2026-01-31';
+/** As the card does (views/piece.ts): with the days each room lost. */
+const goalProgress = (records: DayRecord[], room: string, weather: Weather, last: string, goal: number, stopped: { room: string; from: string }[] = []) => progress(records, room, weather, last, goal, lostRoomDays(records, last, stopped));
 /** Two seasons, Sept to `LAST`: each day `t` °C (so 18 − t degree days), `perDju` kWh per degree day. */
 function seasons(tNow: number, tRef: number, perNow: number, perRef: number): { records: DayRecord[]; weather: Weather } {
   const records: DayRecord[] = [];
@@ -21,6 +24,34 @@ function seasons(tNow: number, tRef: number, perNow: number, perRef: number): { 
 }
 
 describe('objectif de pièce à climat égal (#152)', () => {
+  it('un mois perdu n’est pas un objectif atteint', () => {
+    const { records, weather } = seasons(6, 6, 1, 1);
+    const p = goalProgress(records.filter((r) => !r.day.startsWith('2025-11')), 'r-ch', weather, LAST, 10)!;
+    expect(p.change).toBeCloseTo(0, 9);
+    expect(p.days).toBe(153 - 30);
+  });
+  it('un radiateur arrêté volontairement garde ses jours, un vrai 0', () => {
+    const { records, weather } = seasons(6, 6, 1, 1);
+    const cut = records.filter((r) => r.room !== 'r-ch' || r.day < '2025-11-11');
+    const p = goalProgress(cut, 'r-ch', weather, LAST, 10, [{ room: 'r-ch', from: '2025-11-11' }])!;
+    expect(p.change).toBeCloseTo((71 / 153 - 1) * 100, 6);
+    expect(goalSentence(p, '11 nov. 2025')).toMatch(/arrêté depuis le 11 nov\. 2025/);
+    expect(goalSentence(p, '11 nov. 2025')).not.toMatch(/Bravo/);
+  });
+  it('trop peu de jours relevés des deux côtés : aucune progression annoncée', () => {
+    const { records, weather } = seasons(-10, -10, 0.8, 1);
+    expect(goalProgress(records.filter((r) => r.day < '2025-09-01' || r.day > '2026-01-26'), 'r-ch', weather, LAST, 10)).toBeNull();
+  });
+  it('un groupe de chambres : celle qui n’est plus relevée sort des deux côtés', () => {
+    const { records, weather } = seasons(6, 6, 1, 1);
+    const group = records.filter((r) => r.room === 'r-ch').map((r): DayRecord => {
+      const parts = ['c1', 'c2'].filter((c) => c === 'c1' || r.day < '2025-10-15').map((room) => ({ ...r, room, kwh: r.kwh / 2 }));
+      return { ...r, kwh: parts.reduce((s, p) => s + p.kwh, 0), parts };
+    });
+    const p = goalProgress(group, 'r-ch', weather, LAST, 10)!;
+    expect(p.change).toBeCloseTo(0, 9);
+    expect(p.out).toBe(1);
+  });
   it('un hiver plus froid à kWh par degré-jour égal : aucune progression ni recul', () => {
     const { records, weather } = seasons(2, 8, 0.5, 0.5); // much colder this winter, more kWh
     const p = goalProgress(records, 'r-ch', weather, LAST, 10)!;
@@ -48,6 +79,25 @@ describe('objectif de pièce à climat égal (#152)', () => {
     expect(p.share).toBe(0);
     expect(goalSentence(p)).toMatch(/^\+4 % à climat égal : la baisse reste à venir\. Une piste : 1 °C de moins demandé, c’est environ 7 % de chauffage en moins\.$/);
     expect(goalSentence(p)).not.toMatch(/trop|mauvais|échec/);
+  });
+
+  it('radiateur arrêté, ou une chambre du groupe : pas de félicitations', () => {
+    const { records, weather } = seasons(5, 8, 0.3, 0.5);
+    const p = goalProgress(records, 'r-ch', weather, LAST, 10)!;
+    expect(goalSentence(p, '1 oct.')).toMatch(/le radiateur est arrêté depuis le 1 oct\. : l’objectif ne dit plus rien/);
+    expect(goalSentence(p, '1 oct.', true)).toMatch(/le radiateur d’une des chambres est arrêté depuis le 1 oct\./);
+    for (const part of [false, true]) expect(goalSentence(p, '1 oct.', part)).not.toMatch(/atteint/);
+  });
+
+  it('seul un arrêt encore en cours, plus récent que l’hiver comparé, explique une baisse', () => {
+    const p = { refFrom: '2024-10-15', change: -20 };
+    const run = (from: string, ongoing = true) => [{ room: 'a', from, ongoing, stopped: { from } }];
+    const rooms = new Set(['a']);
+    expect(stopsOf(run('2025-10-01'), rooms, p)).toHaveLength(1);
+    expect(stopsOf(run('2024-06-01'), rooms, p)).toHaveLength(0); // off both winters
+    expect(stopsOf(run('2025-10-01', false), rooms, p)).toHaveLength(0); // heated again
+    expect(stopsOf(run('2025-10-01'), rooms, { ...p, change: 5 })).toHaveLength(0);
+    expect(stopsOf(run('2025-10-01'), new Set(['b']), p)).toHaveLength(0);
   });
 
   it('arrondi : −9,6 % s’affiche −10 %, et se lit comme l’objectif de −10 % atteint', () => {

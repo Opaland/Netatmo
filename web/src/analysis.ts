@@ -1,6 +1,8 @@
 // Pure analysis helpers: cost, degree days, energy signature, projection, verdict, profiles.
 
 import { type DayRecord, MIN_DJU_SPAN, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, kwhPerDju, minusYears, monthlyByYear, onWeather, pctChange, rawRecords, seasonOf } from './aggregate';
+import { daysBetween } from './periods';
+import { WOOD_ROOM } from './wood';
 
 // ------------------------------------------------------------------ cost
 export interface Prices {
@@ -129,18 +131,65 @@ export function atColdOf(records: DayRecord[], weather: Weather, newer: readonly
   return heatAtPerDju(perDju, da, within(newer, 'heating'), weather) + sum(within(older)) - sum(heatOlder);
 }
 
+/** The records of a month where a room lost some days, raised to the days it was not read (#1033). */
+function ownDays(records: DayRecord[], weather: Weather, last: string, lost: LostDays): DayRecord[] {
+  const raw = rawRecords(records);
+  const has = new Map<string, Set<string>>();
+  for (const r of raw) if (lost.has(r.room)) (has.get(r.room) ?? has.set(r.room, new Set()).get(r.room)!).add(r.day);
+  const heated = new Set(raw.filter((r) => r.cat === 'heating').map((r) => r.day)); // read by one radiator at least
+  const factors = new Map<string, number>();
+  const factor = (r: DayRecord): number => {
+    const month = r.day.slice(0, 7);
+    const key = `${r.room}|${month}`;
+    const known = factors.get(key);
+    if (known !== undefined) return known;
+    const gone = lost.get(r.room);
+    let [read, all, days] = [0, 0, 0]; // degree days of a radiator, days of a water heater
+    for (let d = `${month}-01`; d.startsWith(month) && d <= last; d = addDays(d, 1)) {
+      const seen = has.get(r.room)!.has(d);
+      if (!seen && !gone?.has(d)) continue; // before its first day, or switched off on purpose
+      if (r.cat === 'heating' && !heated.has(d)) continue; // nobody read: climateMonthly leaves its cold out
+      const w = r.cat === 'heating' ? (weather.has(d) ? dju(weather.get(d)!) : 0) : 1;
+      all += w;
+      if (seen) (read += w), days++;
+    }
+    const f = days >= 7 && read > 0 ? all / read : 1;
+    factors.set(key, f);
+    return f;
+  };
+  return raw.map((r) => (lost.has(r.room) ? { ...r, kwh: r.kwh * factor(r) } : r));
+}
+
+/**
+ * Too few days read to conclude: under a week, and under half of the period (the 3rd of the month with
+ * one day lost still says something; one day read out of thirty does not).
+ */
+export const tooFewDays = (read: number, total: number): boolean => read < total && read < 7 && read * 2 < total;
+
 /**
  * Each month at the climate of an average month: heating × (DJU of an average month / DJU of that
  * month), from its days with a temperature (onWeather), plus the rest unchanged. The month of
  * `last`, still running, is compared with the same share of an average month, over its degree
- * days up to `last`.
+ * days up to `last`. `lost` (#1000): the cold of a day no radiator was read is not counted (it would
+ * read as a saving), and a month with under a week read has no value. A room lost while others are read
+ * counts the cold of its own days, a water heater its own days (#1033); under a week, as measured.
  */
-export function climateMonthly(records: DayRecord[], weather: Weather, last: string): Map<number, (number | null)[]> {
+export function climateMonthly(measuredRecords: DayRecord[], weather: Weather, last: string, lost: LostDays = new Map()): Map<number, (number | null)[]> {
+  const records = lost.size ? ownDays(measuredRecords, weather, last, lost) : measuredRecords;
   const heating = records.filter((r) => r.cat === 'heating');
   const heat = monthlyByYear(heating);
   const measured = monthlyByYear(onWeather(heating, weather));
   const other = monthlyByYear(records.filter((r) => r.cat !== 'heating'));
-  const { byYear, normal } = monthlyDju(weather);
+  const { normal } = monthlyDju(weather);
+  const read = new Set(heating.map((r) => r.day));
+  const radiators = new Set(rawRecords(heating).map((r) => r.room));
+  const unread = new Set([...lost].filter(([room]) => radiators.has(room)).flatMap(([, days]) => [...days].filter((d) => !read.has(d))));
+  // an archive begun in the middle of a month has no first half of it: its cold is no saving either
+  const start = [...read].sort()[0];
+  if (start) for (let d = `${start.slice(0, 7)}-01`; d < start; d = addDays(d, 1)) unread.add(d);
+  // the hot water of that first month, brought to the whole month as the heating is
+  const firstOther = records.reduce((a, r) => (r.cat !== 'heating' && (!a || r.day < a) ? r.day : a), '');
+  const cold = monthlyDju(new Map([...weather].filter(([d]) => !unread.has(d) && d <= last))).byYear;
   const out = new Map<number, (number | null)[]>();
   for (const y of new Set([...heat.keys(), ...other.keys()])) {
     out.set(
@@ -152,12 +201,17 @@ export function climateMonthly(records: DayRecord[], weather: Weather, last: str
         const running = y === Number(last.slice(0, 4)) && m === Number(last.slice(5, 7)) - 1;
         // the weather is written up to the day of the collection, the readings stop at `last`: the
         // running month counts its degree days up to `last` only, as its share of an average month does
-        const dj = running ? djuBetween(weather, `${last.slice(0, 8)}01`, last).dju : (byYear.get(y)?.[m] ?? 0);
-        const share = running ? Number(last.slice(8, 10)) / new Date(Date.UTC(y, m + 1, 0)).getUTCDate() : 1;
+        const dj = cold.get(y)?.[m] ?? 0;
+        const length = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+        const days = running ? Number(last.slice(8, 10)) : length;
+        const gone = [...unread].filter((d) => d.startsWith(`${y}-${String(m + 1).padStart(2, '0')}`)).length;
+        if (h !== null && gone && days - gone < 7) return null;
+        const share = days / length;
         const nm = normal[m] * share;
         const hw = measured.get(y)?.[m] ?? 0;
         const hc = h === null ? 0 : dj > 5 && nm > 5 ? (hw * nm) / dj : h;
-        return hc + (o ?? 0);
+        const late = firstOther.startsWith(`${y}-${String(m + 1).padStart(2, '0')}`) ? Number(firstOther.slice(8)) - 1 : 0;
+        return hc + (o ?? 0) * (days - late >= 7 ? days / (days - late) : 1);
       }),
     );
   }
@@ -312,15 +366,38 @@ function expectedOf(records: DayRecord[], from: string, to: string, refs: { f: s
 const dayCount = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
 
 /**
+ * How many days of [from, to] these records have, of how many: a day lost by a room counted, that no
+ * other one read, is missing; a day without a record for another reason (a radiator switched off on
+ * purpose) is not. The one count behind « trop peu de jours relevés » (verdict, Accueil, Questions).
+ */
+export function daysRead(records: DayRecord[], from: string, to: string, lost: LostDays): { read: number; total: number; few: boolean } {
+  const total = daysBetween(from, to);
+  if (!lost.size) return { read: total, total, few: false };
+  const have = new Set<string>();
+  const rooms = new Set<string>();
+  for (const r of rawRecords(records)) if (r.room !== WOOD_ROOM) (rooms.add(r.room), r.day >= from && r.day <= to && have.add(r.day));
+  const gone = new Set([...rooms].flatMap((room) => [...(lost.get(room) ?? [])].filter((d) => d >= from && d <= to && !have.has(d))));
+  const read = total - gone.size;
+  return { read, total, few: tooFewDays(read, total) };
+}
+
+/**
  * This period vs the same calendar period of previous years. With weather, the
  * heating part is compared at equal climate (kWh per DJU of previous years × DJU now).
  * A reference period is used only when the data covers it entirely (#240): on the first
  * anniversary of a collection started mid-month, the half month measured would make the
  * « expected » far too low. #570: the records are those measured on both sides (callers leave
  * out referenceUnmeasured, room-offline.ts). #1000, #1001: a room with days without reading (`lost`)
- * is expected on the days it has (expectedOf): a gap is neither a saving nor a rise.
+ * is expected on the days it has (expectedOf): a gap is neither a saving nor a rise. Null when too few
+ * days were read to conclude (daysRead); a projection then reads comparedToExpected, for its `missing`.
  */
-export function verdict(
+export function verdict(...a: Parameters<typeof comparedToExpected>): Verdict | null {
+  const [records, from, to, , , lost] = a;
+  return lost && daysRead(records, from, to, lost).few ? null : comparedToExpected(...a);
+}
+
+/** The figures of verdict(), however few days were read: for what the days without a reading used. */
+export function comparedToExpected(
   records: DayRecord[],
   from: string,
   to: string,
@@ -597,8 +674,11 @@ export function daySplits(
   const days = linky ? [...linky.keys()] : [...byDay.keys()];
   return days.sort().map((day) => {
     const e = byDay.get(day) ?? { hc: 0, hp: 0, total: 0 };
-    const rest = linky ? Math.max(0, (linky.get(day) ?? 0) - e.total) : 0;
-    return { day, hc: e.hc + rest / 3, hp: e.hp + (rest * 2) / 3 };
+    const meter = linky ? (linky.get(day) ?? 0) : e.total;
+    // the meter is what is billed: the rooms read above it are brought down to it, never added to it
+    const k = e.total > meter ? meter / e.total : 1;
+    const rest = Math.max(0, meter - e.total);
+    return { day, hc: e.hc * k + rest / 3, hp: e.hp * k + (rest * 2) / 3 };
   });
 }
 

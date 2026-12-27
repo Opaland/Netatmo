@@ -732,14 +732,15 @@ def analysis_facts(store: Store, month: str) -> dict:
         facts.pop(key, None)
         if key in both:
             block[key] = both[key]
-    if named:
+    if named and (both["pieces"] or gone):  # else no room had a year before: a home just starting, not badly read
         block["pieces_hors_comparaison"] = named
     if gone:
         # #1024: the days without a reading left both months; the rooms compared on the others only
         block["jours_hors_comparaison"] = gone
         block["pieces"] = both["pieces"]
         block.update({k: both[k] for k in ("dju", "dju_annee_precedente") if k in both})  # the cold of those days
-    facts["comparaison_annee_precedente"] = block
+    if block:
+        facts["comparaison_annee_precedente"] = block
     for row in facts["pieces"]:
         if gone or row["piece"] in named:
             row.pop("kwh_annee_precedente")
