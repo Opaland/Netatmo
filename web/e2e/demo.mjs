@@ -121,7 +121,7 @@ const gridFaults = (page, { wide, pairs = 0 }) =>
       const near = (a, b) => Math.abs(a - b) <= 1.5;
       const blocks = [...view.querySelectorAll(':scope > :is(section, .card, .part, .list, .periodbar)')]
         .filter((el) => !['absolute', 'fixed'].includes(getComputedStyle(el).position))
-        .map((el) => ({ name: el.id || el.classList[0] || el.tagName.toLowerCase(), list: el.matches('.list'), r: el.getBoundingClientRect() }))
+        .map((el) => ({ name: el.id || el.classList[0] || el.tagName.toLowerCase(), list: el.matches('.list, .todo'), r: el.getBoundingClientRect() }))
         .filter(({ r }) => r.width > 0 && r.height > 0);
       const out = [];
       for (const { name, r, list } of blocks) {
@@ -888,7 +888,7 @@ try {
         if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push(`page ${document.documentElement.scrollWidth}px > ${window.innerWidth}px`);
         for (const el of document.querySelectorAll('.top *, .tabs *, #view .card, #view .card *')) {
           const cs = getComputedStyle(el);
-          if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('details:not([open]) > :not(summary)') || el.classList.contains('sr-only')) continue;
+          if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('details:not([open]) > :not(summary)') || el.matches('.sr-only, .skip:not(:focus)')) continue;
           if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && cs.overflowX !== 'visible') out.push(el.className || el.tagName);
           const r = el.getBoundingClientRect();
           if (r.width && r.right > window.innerWidth + 1) out.push(`${el.className || el.tagName} déborde (${Math.round(r.right)}px)`);
