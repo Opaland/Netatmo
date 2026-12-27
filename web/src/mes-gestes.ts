@@ -9,7 +9,7 @@
 // screen says « pas d'effet mesurable », never a gain.
 // Pure: no DOM, no app state. views/mes-gestes.ts reads, saves (encrypted on this device) and draws.
 import { type DayRecord, addDays, onWeather, ratioChange } from './aggregate';
-import type { Fit, Weather } from './analysis';
+import { type Fit, type TariffMap, type TrveRow, type Weather, energyCostTrve } from './analysis';
 import { expectedKwh, forecastFit } from './forecast';
 import { unmeasuredReasons } from './room-offline';
 import { HEATING_DAY_BELOW, markerWindow } from './works';
@@ -324,6 +324,17 @@ export function heatingSeries(records: DayRecord[], weather: Weather, exclude: S
     }
     return { days, leftOut };
   };
+}
+
+/**
+ * The water heater's euros of each day, all at ONE price (that of the day of the action): with the
+ * price of each day, a rise of the tariff inside the window passed for an effect of the action.
+ * What moved to the off-peak hours still counts. Without a price: its kWh.
+ */
+export function waterPerDay(records: DayRecord[], tariffs: TariffMap, price: TrveRow | null, off: 1 | 2, shares: { perRoom: Map<string, number>; overall: number }): Map<string, number> {
+  const byDay = new Map<string, DayRecord[]>();
+  for (const r of records) (byDay.get(r.day) ?? byDay.set(r.day, []).get(r.day)!).push(r);
+  return new Map([...byDay].map(([day, rs]) => [day, price ? energyCostTrve(rs, tariffs, () => price, 0, off, shares).energy : rs.reduce((s, r) => s + r.kwh, 0)]));
 }
 
 /** A value per day as it is (the water heater's cost, or its kWh): a day without one is missing. */

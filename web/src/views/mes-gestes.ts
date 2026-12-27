@@ -2,6 +2,7 @@
 // each one changed, measured (mes-gestes.ts). The actions stay on this device, encrypted with the
 // data key (local-store.ts); the free text is never sent anywhere.
 import { type DayRecord, addDays } from '../aggregate';
+import { offPeakShares } from '../analysis';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { alert, list } from '../components';
 import { onCard } from '../events';
@@ -35,10 +36,11 @@ import {
   perDayChange,
   sortActs,
   upsertAct,
+  waterPerDay,
 } from '../mes-gestes';
 import { unmeasuredPhrase } from '../room-offline';
 import { html } from '../trusted';
-import { activeRooms, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, pct } from '../ui';
+import { activeRooms, costAvailable, dayPrices, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct } from '../ui';
 import { HEATING_DAY_BELOW } from '../works';
 import { stoppedShown } from './offline-rooms';
 import { judgedOut } from './quality';
@@ -98,9 +100,10 @@ interface Sources {
   exclude: Set<string>;
   /** The heating series of an action's day (its own signature), null without a signature. */
   byDay: Map<string, Series | null>;
-  water: Series;
-  /** The water heater's days are euros (the contract's prices) or, without prices, kWh. */
-  waterEur: boolean;
+  /** The water heater's records, and its series of an action's day: euros at the prices of that
+      day (`eur`) or, without prices, kWh. */
+  waterRecords: DayRecord[];
+  water: Map<string, { series: Series; eur: boolean }>;
 }
 /** The whole home, whatever the Accueil's selection: an action is not a filter. */
 function sourcesNow(): Sources {
@@ -109,15 +112,21 @@ function sourcesNow(): Sources {
   const shown = new Set(activeRooms().map((r) => r.id));
   const records = d.records.filter((r) => shown.has(r.room));
   const exclude = judgedOut(d.records, '0000-01-01', lastDay());
-  const waterRecs = records.filter((r) => r.cat === 'water_heater');
-  const waterEur = costAvailable();
-  const byDay = new Map<string, DayRecord[]>();
-  for (const r of waterRecs) (byDay.get(r.day) ?? byDay.set(r.day, []).get(r.day)!).push(r);
-  const perDay = new Map<string, number>();
-  for (const [day, rs] of byDay) perDay.set(day, waterEur ? (costOf(rs, day, day) ?? 0) : rs.reduce((s, r) => s + r.kwh, 0));
-  const value: Sources = { heating: records.filter((r) => r.cat === 'heating'), exclude, byDay: new Map(), water: dailySeries(perDay, exclude), waterEur };
+  const value: Sources = { heating: records.filter((r) => r.cat === 'heating'), exclude, byDay: new Map(), waterRecords: records.filter((r) => r.cat === 'water_heater'), water: new Map() };
   sources = { of: d.records, value };
   return value;
+}
+
+/** The water heater around an action, at the prices of its day. */
+function waterOf(day: string): { series: Series; eur: boolean } {
+  const s = sourcesNow();
+  const hit = s.water.get(day);
+  if (hit) return hit;
+  const price = costAvailable() ? dayPrices()(day) : null;
+  const off = offCol();
+  const out = { series: dailySeries(waterPerDay(s.waterRecords, ds!.tariffs, price, off, offPeakShares(ds!.tariffs, off)), s.exclude), eur: price !== null };
+  s.water.set(day, out);
+  return out;
 }
 
 type Shown = Outcome | { state: 'non-mesure' } | { state: 'sans-meteo' } | { state: 'sans-signature' };
@@ -136,7 +145,7 @@ function outcomeOf(a: Act): Shown {
     const series = s.byDay.get(a.day);
     return series ? measureAct(a.day, firstDay(), lastDay(), series, signatureChange) : { state: 'sans-signature' };
   }
-  return measureAct(a.day, firstDay(), lastDay(), s.water, perDayChange);
+  return measureAct(a.day, firstDay(), lastDay(), waterOf(a.day).series, perDayChange);
 }
 
 // ------------------------------------------------------------------ the words
@@ -151,10 +160,10 @@ const days = (n: number) => `${nf0.format(n)}\u00a0jour${n > 1 ? 's' : ''}`;
 const roomName = (id: string) => ds!.meta.rooms.find((r) => r.id === id)?.name ?? id;
 
 /** « ≈ 9 € de moins (≈ 45 kWh) », what the change weighs over the days counted after. */
-function weight(m: Measured, measure: Measure): string {
+function weight(a: Act, m: Measured, measure: Measure): string {
   const less = m.delta < 0 ? 'de moins' : 'de plus';
   const abs = Math.abs(m.delta);
-  if (measure === 'eau') return sourcesNow().waterEur ? `≈\u00a0${fmtEur(abs)} ${less}` : `≈\u00a0${fmtKwh(abs)} ${less}`;
+  if (measure === 'eau') return waterOf(a.day).eur ? `≈\u00a0${fmtEur(abs)} ${less}` : `≈\u00a0${fmtKwh(abs)} ${less}`;
   const price = heatingPrice();
   return price !== null ? `≈\u00a0${fmtEur(abs * price)} ${less} au prix actuel (≈\u00a0${fmtKwh(abs)})` : `≈\u00a0${fmtKwh(abs)} ${less}`;
 }
@@ -196,7 +205,7 @@ function resultHtml(a: Act, o: Shown): string {
   const figure = `${pct(o.pct)} ${WHAT[measure]}`;
   if (o.clear)
     return `<p class="act-result"><b class="num">${esc(pct(o.pct))}</b> ${WHAT[measure]}</p>
-      <p>Soit ${esc(weight(o, measure))} sur ces ${days(o.n)}.</p>
+      <p>Soit ${esc(weight(a, o, measure))} sur ces ${days(o.n)}.</p>
       <p class="hint muted">Sur l’année d’avant, deux périodes voisines sans geste ne se sont jamais écartées de plus de ±${fmt1(o.noise!)}\u00a0% (${o.samples} comparaisons) : cet écart en sort.</p>${detail(a, o, measure)}`;
   return `<p class="act-result"><b>Pas d’effet mesurable pour l’instant</b></p>
     <p class="hint">${
@@ -253,7 +262,7 @@ function formHtml(kind: ActKind | null): string {
 }
 
 const HOW = `<details class="table-details"><summary>Comment c’est calculé</summary>
-    <p class="hint">À partir de ${ACT_MIN_DAYS} jours relevés après le geste, l’appli compare ces jours aux mêmes jours en nombre juste avant ; la fenêtre grandit par semaines entières jusqu’à ${ACT_MAX_DAYS} jours, puis s’arrête (au-delà, autre chose a changé aussi). Pour le chauffage, la comparaison est à climat égal : les kWh des radiateurs de chaque jour sont rapportés à ce que le logement consomme d’habitude par la même température dehors (sa signature, celle de la prévision de l’Accueil, calculée sur les jours d’avant le geste) ; seuls comptent les jours de chauffe (moins de ${HEATING_DAY_BELOW} °C dehors), et il en faut au moins la moitié de chaque côté. Le bois du poêle n’est pas compté. Pour le chauffe-eau, c’est son coût par jour aux prix du contrat (ses kWh sans prix connu).</p>
+    <p class="hint">À partir de ${ACT_MIN_DAYS} jours relevés après le geste, l’appli compare ces jours aux mêmes jours en nombre juste avant ; la fenêtre grandit par semaines entières jusqu’à ${ACT_MAX_DAYS} jours, puis s’arrête (au-delà, autre chose a changé aussi). Pour le chauffage, la comparaison est à climat égal : les kWh des radiateurs de chaque jour sont rapportés à ce que le logement consomme d’habitude par la même température dehors (sa signature, celle de la prévision de l’Accueil, calculée sur les jours d’avant le geste) ; seuls comptent les jours de chauffe (moins de ${HEATING_DAY_BELOW} °C dehors), et il en faut au moins la moitié de chaque côté. Le bois du poêle n’est pas compté. Pour le chauffe-eau, c’est son coût par jour, avant comme après, aux prix du contrat le jour du geste (une hausse de tarif n’est pas un effet du geste) ; ses kWh sans prix connu.</p>
     <p class="hint">Un jour sans relevé d’une pièce, sans température dehors, estimé ou touché par une coupure est écarté, et compté dans la ligne « Écartés ». Une pièce relevée d’un seul côté est retirée des deux.</p>
     <p class="hint">Le bruit : la même comparaison est refaite, semaine après semaine, sur l’année qui précède le geste, là où rien n’a été noté. Si l’écart du geste ne dépasse pas le plus grand écart trouvé ainsi, l’appli écrit « pas d’effet mesurable », jamais un gain : un petit effet réel peut donc rester sous ce seuil, surtout si l’année d’avant a connu une absence ou une panne. Un autre changement le même mois (absence, invités, début de saison de chauffe) peut aussi tromper la mesure : elle dit ce qui a changé après le geste, pas pourquoi.</p>
     <p class="hint muted">Les gestes restent sur cet appareil, chiffrés avec votre phrase de passe : ils ne sont envoyés ni à GitHub, ni à l’IA, et un autre appareil ne les voit pas.</p>

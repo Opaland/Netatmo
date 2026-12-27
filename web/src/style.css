@@ -979,6 +979,7 @@ details.fold > summary::-webkit-details-marker,
 .table-details > summary::-webkit-details-marker,
 .lower-setup > summary::-webkit-details-marker,
 .plan-fold > summary::-webkit-details-marker,
+.incident-month > summary::-webkit-details-marker,
 .source-quality > summary::-webkit-details-marker {
   display: none;
 }
@@ -989,6 +990,7 @@ details.fold > summary::before,
 .lower-setup > summary::before,
 .plan-fold > summary::before,
 .rooms-picker > summary::before,
+.incident-month > summary::before,
 .source-quality > summary::before {
   content: '';
   flex: none;
@@ -1005,6 +1007,7 @@ details.fold[open] > summary::before,
 .lower-setup[open] > summary::before,
 .plan-fold[open] > summary::before,
 .rooms-picker[open] > summary::before,
+.incident-month[open] > summary::before,
 .source-quality[open] > summary::before {
   transform: rotate(90deg);
 }
@@ -1101,9 +1104,18 @@ details.fold[open] > summary {
   border-top: 1px solid var(--border);
   padding: var(--space-2) 0;
 }
-.incident-month summary {
+/* #932, #926: the chevron of every fold (above), not the native triangle beside it */
+.incident-month > summary {
+  /* a block, not a flex row: the sentence runs on after the name of the month and wraps as text
+     (a flex row squeezed the name and cut it, sweep « mot-coupe ») */
+  display: block;
+  padding-block: var(--space-2);
+  list-style: none;
   cursor: pointer;
-  overflow-wrap: anywhere;
+}
+.incident-month > summary::before {
+  vertical-align: -0.125em;
+  margin-right: var(--space-2);
 }
 .frise {
   margin: var(--space-3) 0 var(--space-2);
@@ -1349,7 +1361,9 @@ details.fold[open] > summary {
   background: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 4px);
   border: 1px solid currentColor;
 }
+/* #902: two dashes at least, as on the chart (12 px showed one, read as a plain line) */
 .legend i.line {
+  width: 24px;
   height: 0;
   border-top: 2px dashed currentColor;
   border-radius: 0;
@@ -1902,9 +1916,14 @@ fieldset.prices {
   align-items: center;
   margin: var(--space-2) 0;
 }
+/* #939: a question runs over two or three lines: the pill of a chip would cut into its text, and
+   a control is outlined at 3:1 */
 .question-list button {
   text-align: left;
   white-space: normal;
+  padding-block: var(--space-2);
+  border-radius: var(--radius-md);
+  border-color: var(--border-strong);
 }
 .question-answer {
   margin-top: var(--space-2);
@@ -1972,8 +1991,21 @@ fieldset.prices {
     border: 0;
     break-inside: avoid;
   }
-  .chart {
+  .chart,
+  .month-strip-block {
     break-inside: avoid;
+  }
+  /* #942: a sticky header or first column takes the colour of its screen surface: on paper, the sheet's */
+  th,
+  .table-wrap,
+  .table-wrap :is(th, td):first-child {
+    background: var(--print-paper) !important;
+  }
+  /* #903: a key of legend is a background, which a browser does not print unless told to */
+  .legend i,
+  .swatch {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
 .sub-title {
@@ -2403,7 +2435,22 @@ fieldset.secrets input,
   margin-top: var(--space-4);
   font-size: var(--font-md);
 }
+/* #940: a group of choices, not a box: no native groove (2 px at 1.1:1) */
+.days-pick legend,
+.lower-rooms legend {
+  padding: 0;
+}
+/* #926: the same for the rooms of the lower level */
+.lower-rooms {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: var(--space-2) 0;
+}
 .days-pick {
+  border: 0;
+  padding: 0;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
@@ -2746,6 +2793,23 @@ code.hash {
    of both lines; the name keeps the width of the row. In em, the text size of the list: #442, the
    simple view (text at 125 %, 360 px under 18em) puts the amount under the name on a phone, and
    its names keep the width of their words without a hyphen. */
+/* #919: the frame of a list clips what sticks out: the ring of a row is drawn inside the row */
+.list .row:focus-visible {
+  outline-offset: -3px;
+}
+/* the ring follows the rounded corners of the frame on its first and last rows */
+.list > li:first-child > .row:focus-visible {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.list > li:last-child > .row:focus-visible {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.list > li:only-child > .row:focus-visible {
+  border-radius: var(--radius-lg);
+}
+.card .list > li > .row:focus-visible {
+  border-radius: 0;
+}
 .list {
   container-type: inline-size;
 }
@@ -2831,6 +2895,19 @@ code.hash {
   height: 20px;
   margin: 0;
   accent-color: var(--accent);
+}
+/* #938: the slider in the colour of the system, like the radios */
+input[type='range'] {
+  accent-color: var(--accent);
+}
+/* #943: a visible label before its list */
+.select-labelled > select {
+  margin-left: var(--space-2);
+}
+/* #944: a message written under its button, never against it */
+.form-msg-inline {
+  display: block;
+  margin-top: var(--space-2);
 }
 /* Message of a form next to its button (empty until an action fills it). */
 .form-msg {
@@ -2972,19 +3049,6 @@ code.hash {
   text-align: center;
   font-size: var(--font-xs);
   font-variant-numeric: tabular-nums;
-}
-/* the alerts of the screen, grouped; a zone with nothing to say takes no room */
-.alerts {
-  display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-.alerts .alert {
-  margin: 0;
-}
-.alerts > div:empty,
-.alerts:not(:has(.alert, .lazy-failed, .state)) {
-  display: none;
 }
 /* #750: from a token to renew to its page and its field */
 .alert .renew-go {
@@ -3422,6 +3486,9 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
 }
 .month-strip .w {
   fill: var(--usage-water);
+}
+.month-strip .m {
+  fill: var(--text-muted);
 }
 .month-strip .k {
   fill: var(--border-strong);
