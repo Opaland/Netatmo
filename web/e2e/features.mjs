@@ -101,7 +101,16 @@ const DESTINATIONS = {
   'usages-veille': ['#standby-card .counted', 'text:en permanence'],
   'usages-autres': ['#bd-parts .row', '#breakdown-card .counted'],
   'usages-heures-creuses': ['#offpeak-chart canvas', '#offpeak-card .counted', 'text:Heures pleines / creuses'],
-  confort: ['#pressure-card table', 'text:bruyante', '#cold-chart canvas', '#windows-chart canvas', '#ha-card table', '#cellar-0 canvas', '#probe-0 canvas'],
+  // #498 (D29): the summary and its list, then one sub-page per card of the former single page
+  confort: ['#comfort-summary .verdict', '#comfort-summary .verdict a[href="#confort-humidite"]', 'text:Humidité · Cave', 'text:Froid · hiver', '#comfort-more a[href="#confort-co2"]', '#comfort-more a[href="#confort-pression"]'],
+  'confort-co2': ['[data-comfort=show-bedrooms]', '#co2-1 canvas'],
+  'confort-humidite': ['#cellar-0 canvas', 'text:point de rosée'],
+  'confort-froid': ['#cold-chart canvas', 'select[data-comfort=threshold]'],
+  'confort-fenetres': ['#windows-chart canvas', '#windows-card table'],
+  'confort-niveau-inferieur': ['#lower-card #lower-setup', '#lower-card [data-lower-room]'],
+  'confort-sondes': ['#probe-0 canvas', '#probe-links select[data-map-room]'],
+  'confort-capteurs': ['#ha-card table'],
+  'confort-pression': ['#pressure-card table', 'text:bruyante'],
   'chauffe-eau': ['#wh-month-chart canvas', '#contactor-line:not([hidden])'],
   etat: ['#quality', '.status-list', '#devices-card a[href="#parametres-sources"]', '#quality-years .year-verdict', '#incidents .incident-list li', 'text:h sans Internet', 'text:coupure de courant', '#quality-sources [data-source=heating] .gaps li', '#quality-sources [data-source=station]', '#quality-fine [data-source=linky30]', '#quality-fine [data-source=room30]', 'text:Année par année'],
   rapport: ['.report .kpis', '#report-offers table'],
@@ -112,10 +121,11 @@ const DESTINATIONS = {
   'outils-solaire': ['#solar-card #solar-profile strong', '#solar-result h3', '#solar-result .list .row', '.sim-note', 'text:amiante', 'text:Hypothèses de ce résultat', 'text:pilotage avant la batterie'],
   // #453: the water heater's year, the three options (COP offered as an assumption), legionella under 55 °C not shown by default
   'outils-thermodynamique': ['#hw-card #hw-result .list .row', '.sim-note', 'text:Hypothèses de ce résultat', 'text:Un chauffe-eau thermodynamique', 'text:proposé, non saisi', 'text:de moins par an'], // #499: a saving, not a negative cost
-  outils: ['a[href="#etat"] .swatch', 'a[href="#outils-economies"] .s', 'a[href="#outils-offres"] .s', 'a[href="#parametres-securite"]', 'text:Sauvegarde chiffrée'],
+  outils: ['a[href="#etat"] .swatch', 'a[href="#outils-economies"] .s', 'a[href="#outils-gestes"] .s', 'a[href="#outils-offres"] .s', 'a[href="#parametres-securite"]', 'text:Sauvegarde chiffrée'],
   'outils-consigne': ['#setpoint-card #sp-result', '.sim-note', 'text:Simulation'],
   // the gains of the other screens ranked by euros: the demo has an offer cheaper than its contract and a signature
   'outils-economies': ['ol.gestes #geste-offre .geste-eur', '#geste-consigne a[href="#outils-consigne"]', 'a[href="#usages-veille"] .s', 'text:par an'],
+  'outils-gestes': ['#acts-form #act-save', '#acts-list li.act [data-act-edit]', 'text:Comment c’est calculé'], // #808
   'outils-teletravail': ['#telework-card'],
   'outils-facture': ['#invoice-card #inv-add'],
   'historique-volets': ['#shutters-card', '#shutters-card .card-period', '#shutters-card .counted', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
@@ -488,12 +498,12 @@ try {
   check(roomNames.length >= 3, `pièces introuvables (${roomNames.join(', ')})`);
 
   // S-7.9: the five views
-  for (const view of ['accueil', 'pieces', 'historique', 'usages', 'confort']) {
+  for (const view of ['accueil', 'pieces', 'historique', 'usages', 'confort', 'confort-froid']) {
     progress(`page ${view}`);
     await go(page, view);
     try {
       // #884: the chart of the Accueil is the thread of days, plain HTML (no canvas)
-      await page.waitForSelector(view === 'confort' ? '#cold-chart canvas' : view === 'accueil' ? '#thread-card .thread-bars span' : '#view .chart canvas', { timeout: 20000 });
+      await page.waitForSelector(view === 'confort' ? '#comfort-summary .verdict' : view === 'confort-froid' ? '#cold-chart canvas' : view === 'accueil' ? '#thread-card .thread-bars span' : '#view .chart canvas', { timeout: 20000 });
     } catch {
       errors.push(`${BROWSER}/${view}: aucun graphique rendu`);
     }
@@ -638,11 +648,11 @@ try {
         await ready(page);
         return page.evaluate((sel) => [...document.querySelectorAll(sel)].map((s) => ({ native: getComputedStyle(s).listStyleType !== 'none', chevron: getComputedStyle(s, '::before').maskImage !== 'none' })), sel);
       };
-      for (const [key, sel, what] of [['confort', '#view details.method > summary', '« Méthode » (#926)'], ['etat', '#view .incident-month > summary', 'un mois du journal des incidents (#932)']]) {
+      for (const [key, sel, what] of [['confort-fenetres', '#windows-card > details > summary', '« Méthode » (#926)'], ['etat', '#view .incident-month > summary', 'un mois du journal des incidents (#932)']]) {
         const m = await marks(key, sel);
         check(m.length > 0 && m.every((x) => !x.native && x.chevron), `${what} : ${m.length} repli(s), dont ${m.filter((x) => x.native || !x.chevron).length} avec le triangle natif ou sans le chevron`);
       }
-      await go(page, 'confort');
+      await go(page, 'confort-niveau-inferieur');
       await ready(page);
       const groove = await page.evaluate(() => [...document.querySelectorAll('#view fieldset.lower-rooms')].map((f) => getComputedStyle(f).borderTopStyle));
       check(groove.length > 0 && groove.every((g) => g !== 'groove'), `#926 : le groupe « Pièces chauffées du niveau inférieur » garde le bord natif (${groove.join(', ') || 'groupe absent'})`);
@@ -785,9 +795,12 @@ try {
     const spentYear = amount(/(\d[\d\s\u00a0\u202f]*\s?€) d.électricité/.exec(verdict)?.[1]);
     const endYear = amount(/fin d.année ≈ (\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
     const ytdTile = amount(await p.locator('.home-tiles .kpi-value').nth(1).innerText());
-    const endTile = amount(await p.locator('#year-end .kpi-value').innerText());
     check(!!spentYear && spentYear === ytdTile, `#886 : depuis le 1er janvier, le verdict dit ${spentYear || '?'} € et la tuile ${ytdTile || '?'} €`);
-    check(!!endYear && endYear === endTile, `#886 : fin d'année, le verdict dit ${endYear || '?'} € et la tuile ${endTile || '?'} €`);
+    // #802 (D150): the third tile is the whole bill of the home, another scope, said in its label; the
+    // year-end estimate of heating and hot water is then the verdict's alone (one total per scope)
+    const billLabel = (await p.locator('#home-bill .t-tile').count()) ? await p.locator('#home-bill .t-tile').innerText() : '';
+    check(!!endYear && (await p.locator('#year-end').count()) === 0, `#886 : fin d'année écrite deux fois (verdict ${endYear || '?'} €, et une tuile « Fin d'année estimée » à côté de la facture du logement)`);
+    check(/^Facture du logement, .*abonnement compris$/.test(billLabel), `#802 : la tuile de la facture ne dit pas son périmètre dans son libellé (« ${billLabel} »)`);
     await c.close();
   }
 
@@ -978,8 +991,8 @@ try {
     check(cmpH > 0 && cmpH <= 56, `#553 : « Comparer » de « Hiver contre hiver » fait ${Math.round(cmpH)} px de haut à 360 px (une ligne : 56 px au plus)`);
     check(cmpChoices === 3, `#553 : « Comparer » propose ${cmpChoices} choix au lieu de 3`);
     await p.screenshot({ path: `${OUT}/${BROWSER}-360-historique.png`, fullPage: true });
-    // #498: Air et confort, the longest page (12,8 screens before its explanations were folded):
-    // a limit measured like the Historique's, to be lowered with the layout proposed in the PR
+    // #498 (D29): Air et confort was the longest page (12,8 screens): now a summary and a list of
+    // sub-pages, held under 4 screens like the Historique
     await go(p, 'confort');
     await checkHeight(p, 'confort', '360');
     await c.close();

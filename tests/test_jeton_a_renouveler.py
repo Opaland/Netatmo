@@ -73,6 +73,7 @@ def test_the_issue_links_to_the_sources_page(tmp_path):
         "GITHUB_REPOSITORY": "Opaland/Netatmo",
         "RENEW_FILE": str(renew),
         "GH_OUT": str(out),
+        "PUSH_FILE": str(tmp_path / "push.txt"),  # #800: the word for the phones
     }
     subprocess.run([bash, "-e", "-c", _step("Alerte jetons à renouveler")], env=env, check=True)
     body = out.read_text(encoding="utf-8")
