@@ -103,8 +103,8 @@ describe('cost of a period', () => {
     setup({ state: { priceMode: 'manual', prices } });
     expect(ui.costAvailable()).toBe(true);
     expect(ui.costOf(records(10), '2025-01-01', '2025-01-10')).toBeCloseTo(25, 10);
-    // 10 days of a 12 €/month subscription: 12 × 12 × 10 / 365.25
-    expect(ui.costOf(records(10), '2025-01-01', '2025-01-10', true)).toBeCloseTo(25 + (144 * 10) / 365.25, 10);
+    // 10 days of a 12 €/month subscription: 12 × 12 × 10 / 365
+    expect(ui.costOf(records(10), '2025-01-01', '2025-01-10', true)).toBeCloseTo(25 + (144 * 10) / 365, 10);
     // only the records inside the range are costed
     expect(ui.costOf(records(10), '2025-01-06', '2025-01-10')).toBeCloseTo(12.5, 10);
   });

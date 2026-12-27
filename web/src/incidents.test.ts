@@ -1,3 +1,4 @@
+import type { DevicesDoc } from './devices';
 import { describe, expect, it } from 'vitest';
 import { byMonth, cutCauses, cutCausesOf, cutDays, hourRuns, incidents, monthSummary, simpleSentence } from './incidents';
 import { cutText } from './periods';
@@ -101,5 +102,22 @@ describe('#394: days touched by a cut', () => {
     expect(cutText(['2026-10-14'], causes)).toBe('1 jour de coupure de courant');
     expect(cutText(['2026-11-05'], causes)).toBe('1 jour de coupure Internet');
     expect(cutText(['2026-10-14', '2026-11-05'], causes)).toBe('2 jours de coupure (courant, Internet)');
+  });
+});
+
+describe('D104 : les changements d’heure', () => {
+  const tz = 'Europe/Paris';
+  const cut = (offline: string[]) => incidents({ devices: { gateway: { offline } } as DevicesDoc, last: '2026-12-31', timezone: tz });
+
+  it('une coupure qui traverse le passage à l’heure d’été en est une seule, de 2 heures', () => {
+    expect(hourRuns(['2026-03-29T01', '2026-03-29T03'], tz)).toEqual([['2026-03-29T01', '2026-03-29T03']]);
+    expect(cut(['2026-03-29T01', '2026-03-29T03']).map((e) => e.hours)).toEqual([2]);
+  });
+  it('à l’automne, l’heure répétée compte pour deux heures réelles', () => {
+    expect(cut(['2026-10-25T01', '2026-10-25T02', '2026-10-25T03']).map((e) => e.hours)).toEqual([4]);
+  });
+  it('une coupure jusqu’à 23 h ne touche pas le lendemain', () => {
+    expect([...cutCauses(cut(['2026-11-05T23'])).keys()]).toEqual(['2026-11-05']);
+    expect([...cutCauses(cut(['2026-11-05T23', '2026-11-06T00'])).keys()]).toEqual(['2026-11-05', '2026-11-06']);
   });
 });

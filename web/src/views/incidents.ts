@@ -77,6 +77,7 @@ export function incidentsCard(d: Pick<Dataset, 'devices' | 'station' | 'meta'>, 
     stopped,
     sourceName,
     last,
+    timezone: d.meta.home.timezone,
   });
   const months = byMonth(list);
   const head = '<div class="card-head"><h2 id="incidents-title">Journal des incidents</h2></div>';

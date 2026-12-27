@@ -7,8 +7,9 @@ import { type Drops, type RoomState, coldReasons, coverage } from './windows';
 import { referenceUnmeasured, unmeasuredPhrase, unmeasuredReasons } from './room-offline';
 
 
-/** #638: under this many degree days, a month is too mild to compare its heating « à climat égal ». */
-const MONTH_MIN_DJU = 5;
+/** #638, D102: at this many degree days or fewer, a month is too mild to compare its heating « à climat
+ * égal ». Same value in the collector (collector/climat.json), kept equal by climat-mois.test.ts. */
+export const MONTH_MIN_DJU = 20;
 export type QuestionId = 'why' | 'normal' | 'room' | 'priciest' | 'cold';
 
 export const QUESTIONS: { id: QuestionId; label: string }[] = [

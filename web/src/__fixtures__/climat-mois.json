@@ -1,0 +1,44 @@
+{
+  "cas": [
+    {
+      "nom": "mois froid",
+      "kwh": 300,
+      "dju": 250,
+      "kwh_avant": 360,
+      "dju_avant": 240,
+      "evolution": -20
+    },
+    {
+      "nom": "mois doux, 10 et 12 DJU",
+      "kwh": 20,
+      "dju": 10,
+      "kwh_avant": 30,
+      "dju_avant": 12,
+      "evolution": null
+    },
+    {
+      "nom": "pile au seuil",
+      "kwh": 50,
+      "dju": 20,
+      "kwh_avant": 60,
+      "dju_avant": 40,
+      "evolution": null
+    },
+    {
+      "nom": "juste au-dessus du seuil",
+      "kwh": 50,
+      "dju": 20.4,
+      "kwh_avant": 60,
+      "dju_avant": 40.8,
+      "evolution": 67
+    },
+    {
+      "nom": "pas de chauffage l'an dernier",
+      "kwh": 50,
+      "dju": 100,
+      "kwh_avant": 0,
+      "dju_avant": 100,
+      "evolution": null
+    }
+  ]
+}
