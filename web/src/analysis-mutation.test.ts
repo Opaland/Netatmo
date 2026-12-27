@@ -73,7 +73,13 @@ describe('#678 : le coût de l’énergie, colonnes du tarif', () => {
   });
   it('abonnement nul ou absent : 0 €', () => {
     expect(subscriptionCost('2025-01-01', '2025-12-31', { base: 0.1, t1: null, t2: null, sub: null })).toBe(0);
-    expect(subscriptionCost('2025-01-01', '2025-01-01', { base: 0.1, t1: null, t2: null, sub: 10 })).toBeCloseTo((10 * 12) / 365.25, 9);
+    expect(subscriptionCost('2025-01-01', '2025-01-01', { base: 0.1, t1: null, t2: null, sub: 10 })).toBeCloseTo((10 * 12) / 365, 9);
+  });
+  it('D103 : chaque jour vaut sa part de son année (bissextile comprise)', () => {
+    const p = { base: 0.1, t1: null, t2: null, sub: 10 };
+    expect(subscriptionCost('2024-01-01', '2024-12-31', p)).toBeCloseTo(120, 9);
+    expect(subscriptionCost('2025-01-01', '2025-12-31', p)).toBeCloseTo(120, 9);
+    expect(subscriptionCost('2024-12-31', '2025-01-01', p)).toBeCloseTo(120 / 366 + 120 / 365, 9);
   });
 });
 

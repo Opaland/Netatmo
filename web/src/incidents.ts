@@ -12,6 +12,7 @@
 import { addDays } from './aggregate';
 import { plural } from './glossary';
 import type { CutKind } from './periods';
+import { localHourInstant, nextLocalHour } from './curve';
 export type { CutKind };
 import { type DevicesDoc, LOW_BATTERY, type StationHealth, typeLabel } from './devices';
 import { stoppedOn } from './room-offline';
@@ -28,6 +29,8 @@ export interface Incident {
   to?: string;
   /** Duration: hours for the cuts (null: under an hour, between two readings), days otherwise. */
   hours?: number | null;
+  /** D104: last local hour of a cut « YYYY-MM-DDTHH » (a cut can run past midnight). */
+  lastHour?: string;
   days?: number;
   ongoing?: boolean;
   /** Short label (« Coupure de courant », « Radiateur Salon injoignable »). */
@@ -57,20 +60,18 @@ export interface IncidentInput {
   /** Names of the sources (Intuis, Linky…), by collector id. */
   sourceName?: Record<string, string>;
   last: string;
+  /** D104: timezone of the home, whose local hours the cuts are written in. */
+  timezone?: string;
 }
 
-const hourAdd = (h: string, n: number) => {
-  const d = new Date(`${h.slice(0, 10)}T00:00:00Z`);
-  d.setUTCHours(Number(h.slice(11, 13)) + n);
-  return d.toISOString().slice(0, 13);
-};
+const HOME_TZ = 'Europe/Paris';
 
-/** Runs of consecutive local hours ("YYYY-MM-DDTHH"), as [first, last]. */
-export function hourRuns(hours: string[]): [string, string][] {
+/** Runs of consecutive local hours ("YYYY-MM-DDTHH") of the home timezone, as [first, last]. */
+export function hourRuns(hours: string[], tz = HOME_TZ): [string, string][] {
   const out: [string, string][] = [];
   for (const h of [...new Set(hours)].sort()) {
     const cur = out[out.length - 1];
-    if (cur && hourAdd(cur[1], 1) === h) cur[1] = h;
+    if (cur && nextLocalHour(tz, cur[1]) === h) cur[1] = h;
     else out.push([h, h]);
   }
   return out;
@@ -97,15 +98,16 @@ export function incidents(input: IncidentInput): Incident[] {
   // cuts: power (with a restart of the gateway) or Internet (without)
   const boots = [...(doc.gateway?.boots ?? [])].sort().slice(1); // the first one: start before monitoring
   const used = new Set<string>();
-  for (const [a, b] of hourRuns(doc.gateway?.offline ?? [])) {
-    const end = hourAdd(b, 1); // the cut lasts until the next reading at most
+  const tz = input.timezone || HOME_TZ;
+  for (const [a, b] of hourRuns(doc.gateway?.offline ?? [], tz)) {
+    const end = nextLocalHour(tz, b); // the cut lasts until the next reading at most
     const boot = boots.find((x) => x.slice(0, 13) >= a && x.slice(0, 13) <= end);
-    const n = (Date.parse(`${hourAdd(b, 1)}:00Z`) - Date.parse(`${a}:00Z`)) / 3600000;
+    const n = (localHourInstant(tz, end) - localHourInstant(tz, a)) / 3600000; // real hours
     if (boot) {
       used.add(boot);
-      out.push({ kind: 'power', day: a.slice(0, 10), at: `${a}:00`, hours: n, label: 'Coupure de courant', source: `maison injoignable, puis redémarrage de la passerelle Intuis (${boot.slice(11)})` });
+      out.push({ kind: 'power', day: a.slice(0, 10), at: `${a}:00`, hours: n, lastHour: b, label: 'Coupure de courant', source: `maison injoignable, puis redémarrage de la passerelle Intuis (${boot.slice(11)})` });
     } else {
-      out.push({ kind: 'internet', day: a.slice(0, 10), at: `${a}:00`, hours: n, label: 'Coupure Internet', source: 'maison injoignable sans redémarrage de la passerelle Intuis' });
+      out.push({ kind: 'internet', day: a.slice(0, 10), at: `${a}:00`, hours: n, lastHour: b, label: 'Coupure Internet', source: 'maison injoignable sans redémarrage de la passerelle Intuis' });
     }
   }
   for (const boot of boots) {
@@ -223,12 +225,12 @@ export function cutCauses(list: Incident[]): Map<string, CutKind> {
   const out = new Map<string, CutKind>();
   for (const e of list) {
     if (e.kind !== 'power' && e.kind !== 'internet') continue;
-    const end = e.at && e.hours ? hourAdd(e.at.slice(0, 13), e.hours - 1).slice(0, 10) : e.day;
+    const end = e.lastHour?.slice(0, 10) ?? e.day;
     for (let d = e.day; d <= end; d = addDays(d, 1)) if (out.get(d) !== 'power') out.set(d, e.kind);
   }
   return out;
 }
 
 /** The cut days of a devices document: only its gateway is read (no module, station nor stopped room). */
-export const cutCausesOf = (devices: DevicesDoc | null | undefined): Map<string, CutKind> =>
-  cutCauses(incidents({ devices: { gateway: devices?.gateway }, last: '0000-01-01' }));
+export const cutCausesOf = (devices: DevicesDoc | null | undefined, timezone?: string): Map<string, CutKind> =>
+  cutCauses(incidents({ devices: { gateway: devices?.gateway }, last: '0000-01-01', timezone }));

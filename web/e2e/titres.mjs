@@ -238,6 +238,9 @@ try {
   // #984: for the time of the print a chart is drawn at the width of the sheet; #966: in the dark
   // theme the button prints the light one, all its sections there, and gives the theme back
   const drawn = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('#view .chart canvas')].map((c) => parseFloat(c.style.width))));
+  // back from the paper above, a chart takes its box again at the next frame, not at once: read too
+  // early, « its own width » was the paper's (1 248 px instead of 1 064)
+  await page.waitForFunction(() => [...document.querySelectorAll('#view .chart')].every((e) => [...e.querySelectorAll('canvas')].every((c) => Math.abs(parseFloat(c.style.width) - e.clientWidth) <= 1)));
   const own = await drawn();
   await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
   const sheet = await drawn();

@@ -61,6 +61,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Un seul écart pour un jour inhabituel** (#865) : dans les faits envoyés à l'analyse IA, le choix
   des cinq jours suit l'écart affiché (attendu jamais sous 0) ; « n fois l'écart habituel » n'est plus
   envoyé quand l'attendu brut est négatif, car il contredisait cet écart.
+- **Un mois se compare « à climat égal » au même seuil des deux côtés** (#690, D102) : au-dessus de
+  20 degrés-jours, dans les « Questions types » (5 jusqu'ici) comme dans les faits envoyés à l'analyse IA,
+  qui ne divisent plus par des degrés-jours arrondis. Un mois doux n'a plus de pourcentage « à climat égal ».
 - **Le coût envoyé à l'analyse IA est celui de l'application** (#689, D101). Pour un jour sans détail
   tarifaire, le collecteur prenait la part d'heures creuses de la pièce sur la seule année civile du
   mois ; il la prend désormais sur toutes les années chargées, comme l'application, et la colonne des
@@ -245,6 +248,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **« L'entrée d'air » n'est plus un lien vers la pièce Entrée** dans l'analyse de l'IA (#855).
 - **Simulateur de chauffe-eau : un jour relevé à 0 kWh compte dans l'année** (#502, D28). Écarté, il était
   remplacé par un jour moyen : un mois d'absence gonflait de 9 % l'année et l'économie de chaque piste.
+- **L'abonnement saisi à la main suit la vraie longueur de l'année** (#690, D103), 365 ou 366 jours,
+  comme les abonnements réglementés (365,25 jusqu'ici) : quelques centimes changent.
+- **Une coupure qui traverse un changement d'heure n'est plus comptée deux fois** (#690, D104), et sa durée
+  est en heures réelles.
 - **« Mes gestes » : une hausse de tarif ne passe plus pour un effet du geste.** Le chauffe-eau se
   mesurait en euros au prix de chaque jour : un geste noté fin janvier aurait paru coûteux dès la
   hausse du 1er février. Les jours d'avant et d'après sont maintenant comptés au prix du jour du

@@ -48,6 +48,27 @@ export function localMidnight(tz: string, day: string): number {
   return t;
 }
 
+const HOUR = 3600000;
+const hourKey = (tz: string, ms: number): string => {
+  const [y, mo, d, h] = parts(tz, ms);
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}`;
+};
+
+/** UTC instant of the local hour "YYYY-MM-DDTHH" in `tz`; the first one when autumn repeats it. */
+export function localHourInstant(tz: string, hour: string): number {
+  const naive = Date.parse(`${hour}:00Z`);
+  const around = [naive - DAY, naive + DAY].map((t) => naive - offsetMin(tz, t) * 60000);
+  const found = around.filter((t) => hourKey(tz, t) === hour);
+  return found.length ? Math.min(...found) : around[0];
+}
+
+/** The local hour that follows, in `tz`: 01 → 03 the spring night, 02 → 03 (once) in autumn. */
+export function nextLocalHour(tz: string, hour: string): string {
+  let t = localHourInstant(tz, hour) + HOUR;
+  while (hourKey(tz, t) === hour) t += HOUR;
+  return hourKey(tz, t);
+}
+
 // #582: the reading each day was stored with, as the collector marks it in the year documents
 // (YYYY.linky30 "read": {day: CURVE_READING}, collector/enedis.py `_mark_read`). Kept beside the
 // curve it came with, so that every reader of that curve (curveVsDay) sees the same marks.
