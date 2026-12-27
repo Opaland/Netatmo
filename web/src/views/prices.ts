@@ -161,6 +161,17 @@ export function handleClick(btn: HTMLElement): boolean {
     if (btn.id === 'contract-add') list.push({ ...list[list.length - 1], from: lastDay() });
     else list.splice(Number(btn.dataset.contractDel), 1);
     setState({ contracts: list, contractLocalEdit: contractInfo().shared });
+    // the period added takes the focus; the one removed leaves it to the ✕ that took its place,
+    // else to the one before, else to « + Ajouter » (the focus fell back to the top of the page)
+    const n = contracts().length;
+    if (btn.id === 'contract-add') {
+      say(`Période ${n} ajoutée.`);
+      document.querySelector<HTMLElement>(`[data-contract="${n - 1}"][data-field="from"]`)?.focus();
+    } else {
+      const i = Number(btn.dataset.contractDel);
+      say(`Période ${i + 1} supprimée.`);
+      document.querySelector<HTMLElement>(n > 1 ? `[data-contract-del="${Math.min(i, n - 1)}"]` : '#contract-add')?.focus();
+    }
     return true;
   }
   return false;

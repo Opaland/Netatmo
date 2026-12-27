@@ -1962,8 +1962,8 @@ fieldset.prices {
 
 .contract-row {
   display: grid;
-  /* two fields side by side, one above the other in large text */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  /* two fields side by side (never more: the offer spans them), one above the other in large text */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9.5rem, 40%)), 1fr));
   gap: var(--space-2);
   max-width: 42rem;
   padding: var(--space-3) 0;
@@ -1989,7 +1989,10 @@ fieldset.prices {
   border-radius: var(--radius-md);
   background: var(--surface-card);
 }
+/* one column of the width of the card: an automatic one took the width of the widest period and
+   the page scrolled sideways on a phone, the ✕ out of the screen */
 fieldset.prices {
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 .contract-row input,
@@ -2013,6 +2016,11 @@ fieldset.prices label:not(.radio) {
   gap: var(--space-1);
   font-size: var(--font-sm);
   color: var(--text-muted);
+}
+/* the label is grey and small, what is typed is not */
+fieldset.prices label:not(.radio) :is(input, select) {
+  color: var(--text);
+  font-size: var(--font-md);
 }
 .contract-row .contract-del {
   color: var(--state-bad);
