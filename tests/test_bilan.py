@@ -19,7 +19,8 @@ from claude_factice import FauxClaude, refus, reponse
 
 from collector import claude, review
 from collector.budget import DEFAULT_CAPS, METER
-from collector.insights import nightly
+from collector.insights import analysis_facts, nightly
+from collector.measured_days import common_days
 from collector.model import HEATING, WATER_HEATER
 from collector.review import (
     LOWER_BY_C,
@@ -63,12 +64,55 @@ def test_climate_equal_change_as_the_app(case):
     assert (got is None) if case["expected"] is None else got == pytest.approx(case["expected"], abs=1e-5)
 
 
+@pytest.mark.parametrize("case", VECTOR["common_days"], ids=lambda c: c["name"])
+def test_days_read_on_both_sides_as_the_app(case):
+    daily = {room: dict.fromkeys(days, 1.0) for room, days in case["read"].items()}
+    got = common_days(daily, case["from"], case["to"], case["stopped"])
+    assert (sorted(got.now), sorted(got.before)) == (case["now"], case["before"])
+    assert (got.rooms, got.kept, got.total) == (case["rooms"], len(case["now"]), case["total"])
+
+
 @pytest.mark.parametrize("case", VECTOR["unmeasured"], ids=lambda c: c["name"])
 def test_rooms_left_out_as_the_app(case):
     got = unmeasured_reasons(
         case["days"], case["from"], case["to"], case["prev_from"], case["prev_to"], set(case["keep"])
     )
     assert got == case["expected"]
+
+
+def lose(store: Store, lost: set[str]) -> None:
+    """Take the readings of those days out of every device, their weather kept."""
+    for year in {d[:4] for d in lost}:
+        for days in store.doc(year)["daily"].values():
+            for d in lost & set(days):
+                del days[d]
+
+
+def test_a_day_lost_is_not_a_change_of_the_heating(tmp_path):
+    """D172: 60 days lost the year before kept their cold: « +8 % » read far higher, a rise that was not."""
+    whole = review_facts(home(tmp_path / "a"), SEASON)["comparaison"]
+    assert "jours_compares" not in whole
+    store = home(tmp_path / "b")
+    lost = set(PREV[40:100])
+    lose(store, lost)
+    cut = review_facts(store, SEASON)["comparaison"]
+    assert cut["evolution_a_climat_egal_pct"] == whole["evolution_a_climat_egal_pct"] == 8
+    assert (cut["jours_compares"], cut["jours_de_la_periode"]) == (152, 212)
+
+
+def test_a_day_lost_in_the_month_analysed_either(tmp_path):
+    """D172: the same rule in the facts of the analysis of the month, and nothing under a week."""
+    whole = analysis_facts(home(tmp_path / "a"), "2026-01")["comparaison_annee_precedente"]
+    store = home(tmp_path / "b")
+    lose(store, set(_span("2026-01-05", "2026-01-15")))
+    facts = analysis_facts(store, "2026-01")
+    cut = facts["comparaison_annee_precedente"]
+    assert cut["evolution_a_climat_egal_pct"] == whole["evolution_a_climat_egal_pct"]
+    assert "jours_compares" not in whole
+    assert (cut["jours_compares"], facts["jours_du_mois"]) == (20, 31)
+    lose(store, set(_span("2026-01-04", "2026-01-31")))
+    few = analysis_facts(store, "2026-01")
+    assert "evolution_a_climat_egal_pct" not in few.get("comparaison_annee_precedente", few)
 
 
 # ------------------------------------------------------------------ when (proposed, to be confirmed)

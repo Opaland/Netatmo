@@ -132,6 +132,8 @@ def _cost(f: dict) -> dict | None:
     }
     if "evolution_a_climat_egal_pct" in f:
         out["evolution_a_climat_egal_pct"] = f["evolution_a_climat_egal_pct"]
+    if "jours_compares" in f:
+        out["jours_compares"], out["jours_du_mois"] = f["jours_compares"], f["jours_du_mois"]
     return out
 
 
@@ -148,6 +150,7 @@ def _cold(f: dict) -> dict | None:
         "chauffage_kwh_par_dju",
         "chauffage_kwh_par_dju_annee_precedente",
         "evolution_a_climat_egal_pct",
+        "jours_compares",
     )
     return {k: f[k] for k in keys if f.get(k) is not None}
 

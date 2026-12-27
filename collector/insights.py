@@ -31,6 +31,7 @@ from pathlib import Path
 from . import claude, standby, unusual
 from .budget import METER
 from .claude import MODEL, unknown_numbers  # noqa: F401 - the harness's rules, read here by the tests
+from .measured_days import common_days, stopped_since, too_few_days
 from .model import WATER_HEATER, classify_room
 from .storage import Store
 from .weather import degree_days, heat_on_weather
@@ -78,6 +79,9 @@ une certitude ; ne parle pas des chambres une par une.
 - « prises » : l'électroménager mesuré par des prises connectées. « jours_mesures » sur \
 « jours_du_mois » : un jour sans mesure est inconnu, pas nul ; dis-le quand des jours manquent. \
 « part_des_prises_dans_le_logement_pct » rapporte chaque prise au compteur Linky des mêmes jours.
+- « jours_compares » sur « jours_du_mois », quand il est fourni : des jours n'ont pas été relevés l'une des \
+deux années. Les totaux des deux mois ne se comparent alors pas ; seule « evolution_a_climat_egal_pct », \
+calculée sur ces jours communs, dit si le chauffage a baissé ou monté. Dis-le.
 - « comparaison_annee_precedente », quand il est fourni, porte seul la comparaison avec l'an dernier : \
 les pièces de « pieces_hors_comparaison » n'ont pas été mesurées sur les deux mois, ne les compare pas.
 - « logement_total_kwh_linky » couvre « jours_mesures_linky » jours quand des jours manquent ; \
@@ -570,17 +574,26 @@ def compute_facts(store: Store, month: str, exclude: frozenset[str] = frozenset(
         facts["dju_annee_precedente"] = round(d_prev)
         facts["temperature_exterieure_moyenne"] = tmean(first, last)
         facts["temperature_exterieure_moyenne_annee_precedente"] = tmean(pfirst, plast)
-        heating = [rid for rid in rooms if rooms[rid]["category"] == "heating"]
+        # D172: the days read on both sides, for the kWh as for the cold (the app's climateChange)
+        heated = {rid: days for rid, days in daily.items() if rid in rooms and rooms[rid]["category"] == "heating"}
+        common = common_days(heated, first, last, stopped_since(meta))
+        side = lambda kept: {d: w for d, w in weather.items() if d in kept and w}  # noqa: E731
+        w_now, w_prev = side(common.now), side(common.before)
+        cold = lambda ws: sum(degree_days(w[0], w[1]) for w in ws.values())  # noqa: E731
         change = _per_dju_change(
-            heat_on_weather(daily, heating, weather, first, last),
-            d_now,
-            heat_on_weather(daily, heating, weather, pfirst, plast),
-            d_prev,
+            heat_on_weather(heated, common.rooms, w_now, first, last),
+            cold(w_now),
+            heat_on_weather(heated, common.rooms, w_prev, pfirst, plast),
+            cold(w_prev),
         )
+        if too_few_days(common.kept, common.total):
+            change = None
         if change is not None:
             facts["chauffage_kwh_par_dju"] = round(change[0], 2)
             facts["chauffage_kwh_par_dju_annee_precedente"] = round(change[1], 2)
             facts["evolution_a_climat_egal_pct"] = round(change[2])
+            if common.kept < common.total:
+                facts["jours_compares"], facts["jours_du_mois"] = common.kept, common.total
     # Estimated cost under the shared contract (S-12.1), when there is one
     contract = meta.get("contract")
     if contract:
@@ -684,6 +697,7 @@ _COMPARED_CLIMATE = (
     "chauffage_kwh_par_dju",
     "chauffage_kwh_par_dju_annee_precedente",
     "evolution_a_climat_egal_pct",
+    "jours_compares",
 )
 
 

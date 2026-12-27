@@ -77,6 +77,8 @@ describe('les chiffres calculés et les trois pistes', () => {
       'Hors comparaison, non mesurés sur les deux périodes : Bureau, Chauffe-eau',
     ]);
     expect(reviewFigures({ ...FACTS, comparaison: { ...FACTS.comparaison, evolution_a_climat_egal_pct: -15 } }).figures[1]).toMatch(/^À climat égal : −15 %/);
+    // D172: days not read on one side, said beside the figure
+    expect(reviewFigures({ ...FACTS, comparaison: { ...FACTS.comparaison, jours_compares: 326, jours_de_la_periode: 365 } }).figures[1]).toMatch(/, sur les 326 jours relevés les deux années \(sur 365\)$/);
   });
 
   it('sans climat égal (hiver trop doux), l’évolution brute est dite comme telle', () => {

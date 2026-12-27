@@ -59,7 +59,7 @@ export function reviewFigures(
     figures.push(
       `À climat égal : ${signed(cmp.evolution_a_climat_egal_pct)} par degré-jour${
         num(cmp.chauffage_kwh_par_dju) && num(cmp.chauffage_kwh_par_dju_periode_precedente) ? ` (${kwh(cmp.chauffage_kwh_par_dju, 2)} contre ${nf(2).format(cmp.chauffage_kwh_par_dju_periode_precedente)})` : ''
-      }`,
+      }${num(cmp.jours_compares) && num(cmp.jours_de_la_periode) ? `, sur les ${cmp.jours_compares} jours relevés les deux années (sur ${cmp.jours_de_la_periode})` : ''}`,
     );
   else if (num(cmp.evolution_pct)) figures.push(`Évolution : ${signed(cmp.evolution_pct)} (pas de comparaison à climat égal : hiver trop doux ou pas de chauffage avant)`);
   const out = Array.isArray(cmp.pieces_hors_comparaison) ? cmp.pieces_hors_comparaison.filter((p): p is string => typeof p === 'string') : [];

@@ -5,6 +5,7 @@ import { type DayRecord, MIN_DJU_SPAN, addDays, onWeather, perDjuChange, ratioCh
 import vector from './__fixtures__/climat-egal.json';
 import { unmeasuredReasons } from './room-offline';
 import { describe, expect, it } from 'vitest';
+import { commonDays } from './measured-days';
 import { markerWindow } from './works';
 import { type Weather, atColdOf, climateMonthly, verdict } from './analysis';
 
@@ -23,6 +24,18 @@ function sources(): [string, string][] {
       if (f.endsWith('.ts') && !f.endsWith('.test.ts')) out.push([dir + f, readFileSync(new URL(dir + f, src), 'utf8')]);
   return out;
 }
+
+describe('commonDays, la règle du collecteur (D172)', () => {
+  it.each(vector.common_days)('$name', (c) => {
+    const records = Object.entries(c.read as unknown as Record<string, string[]>).flatMap(([room, days]) => days.map((day): DayRecord => ({ day, room, cat: 'heating', kwh: 1 })));
+    const got = commonDays(records, c.from, c.to, new Map(Object.entries(c.stopped as unknown as Record<string, string>)));
+    const days = [...new Set(Object.values(c.read as unknown as Record<string, string[]>).flat())].filter((d) => !got.skip.has(d)).sort();
+    expect(days.filter((d) => d >= c.from && d <= c.to)).toEqual(c.now);
+    expect(days.filter((d) => d < c.from)).toEqual(c.before);
+    expect([got.kept, got.total]).toEqual([c.now.length, c.total]);
+    expect(Object.keys(c.read).filter((r) => !got.out.has(r))).toEqual(c.rooms);
+  });
+});
 
 describe('onWeather, la règle du collecteur (#841)', () => {
   it.each(vector.heat_on_weather)('$name', (c) => {
