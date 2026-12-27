@@ -3775,8 +3775,7 @@ body:not(.simple-nav) #view[data-page^='parametres-'] > .card:not(.fold):has(+ #
   }
   /* a page that is read, not compared: its lines stop where the eye still finds the figure at
      their end (#955: a label on the left, its value 1 000 px away) */
-  body:not(.simple-nav)
-    #view:is([data-page='outils'], [data-page^='outils-'], [data-page^='usages-'], [data-page='etat'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres']) {
+  body:not(.simple-nav) #view:is([data-page='outils'], [data-page^='outils-'], [data-page^='usages-'], [data-page='etat'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres']) {
     max-width: 48rem;
   }
 }
