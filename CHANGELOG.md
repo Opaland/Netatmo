@@ -53,6 +53,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Une prise Meross muette plusieurs mois n'est plus comptée deux fois** (#871) : l'appareil permanent qu'elle
+  mesure restait dans la veille en plus de sa ligne. Le coût annuel d'une prise ajoutée récemment part de son
+  premier jour, et non du début de la période.
 - **Un hiver troué n'est plus un hiver économe** (#1027) : le rapport annuel, le rapport anonymisé, « Totaux par
   année » et la comparaison de deux saisons ne comparent que les jours relevés les deux années, et le disent. Avec
   vingt-six jours perdus en février 2024, le rapport annonçait « +6 % à climat égal » là où la réponse est −10 %.

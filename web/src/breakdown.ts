@@ -42,7 +42,7 @@ export interface Part {
   name: string;
   kind: 'plug' | 'declared' | 'talon' | 'unexplained';
   kwh: number; // over the window
-  watts: number; // average power over the window
+  watts: number; // average power over the window (a plug: see breakdown)
   permanent: boolean; // runs around the clock (counted inside the talon)
   measuredDays?: number; // plugs: days actually measured in the window
   brand?: PlugBrand; // plugs: who measured it (absent: Shelly)
@@ -68,6 +68,19 @@ const PERMANENT_CV = 0.3; // daily kWh this steady (coefficient of variation) = 
 // added recently would never be permanent); no missing day at all (one offline night would drop a
 // fridge). Known limit: a steady appliance used every other day or more often is still taken as always on.
 const MEROSS_PERMANENT_SHARE = 0.5;
+// #871 L8: the longest hole of that span, when it lasts more than this many days, is an outage of the
+// plug and leaves the count: a fridge offline from March to September is still always on. One hole
+// only: an appliance used once a month has a long hole between every two uses.
+const OUTAGE_DAYS = 14;
+// #871 L6: one wash the day before the end of the period is not a wash a day all year.
+const PACE_DAYS = 28;
+
+/** Is a plug measured on these days (ranks in the period, ascending) measured most of the time it was there? */
+function mostlyMeasured(at: number[]): boolean {
+  const hole = at.reduce((max, i, k) => (k ? Math.max(max, i - at[k - 1] - 1) : 0), 0);
+  const span = at[at.length - 1] - at[0] + 1 - (hole > OUTAGE_DAYS ? hole : 0);
+  return at.length > MEROSS_PERMANENT_SHARE * span;
+}
 
 /**
  * Plugs of the collector's documents, Shelly and (#702) Meross: usable ones, complete days only,
@@ -137,10 +150,13 @@ export function breakdown(opts: {
     // collector/meross.py drops 0 Wh). The line carries the measured days only, and says so.
     const meross = p.brand === 'meross';
     const kwh = mean * vals.length;
-    const permanent = steady(vals) && (!meross || vals.length > MEROSS_PERMANENT_SHARE * (at[at.length - 1] - at[0] + 1));
+    const permanent = steady(vals) && (!meross || mostlyMeasured(at));
     // average power: a permanent Meross shows its running one, and so does a Shelly (its pace on
-    // the days it measured; a Meross that works by cycles averages over the whole period)
-    const watts = !meross || permanent ? (mean * 1000) / 24 : (kwh * 1000) / hours;
+    // the days it measured; a Meross that works by cycles averages over the period, from the first
+    // day it ever measured when it was added within it, #871 L6, and never over less than PACE_DAYS)
+    const first = [...p.daily.keys()].reduce((a, d) => (d < a ? d : a));
+    const there = first === opts.days[at[0]] ? Math.min(n, Math.max(n - at[0], PACE_DAYS)) : n;
+    const watts = !meross || permanent ? (mean * 1000) / 24 : (kwh * 1000) / (there * 24);
     parts.push({ name: p.name, kind: 'plug', kwh, watts, permanent, measuredDays: vals.length, ...(p.brand ? { brand: p.brand } : {}) });
   }
   for (const d of opts.declared) {

@@ -391,7 +391,7 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : un module dont un test a besoin s'importe en tête du fichier (absent = rouge) et se
   verrouille dans `requirements-test.txt` ; `tests/test_dependances_de_test.py` refuse les formes
   usuelles d'un test ignoré faute de module (`importorskip`, `skip` sous `except ImportError`, `skipif`
-  ou `if` suivi de `skip` décidé par `find_spec` ou par une variable qu'il, ou ce `except`, a posée) ; ni
+  ou `if` suivi de `skip`, clause de garde comprise, décidé par `find_spec` ou par une variable qu'il, ou ce `except`, a posée) ; ni
   `except Exception`, ni `xfail`, ni `collect_ignore`, ni une détection passée par une fonction ou par une
   seconde variable. Le nombre de tests ignorés d'un run se lit (`pytest -rs`), surtout quand il
   diffère du local : se comparer à un environnement neuf, installé comme la CI.
