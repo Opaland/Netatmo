@@ -24,7 +24,7 @@ import {
   homeRange,
   periodPhrase,
   restOfPeriod,
-  scopeTitle,
+  scopeSentences, scopeTitle,
   leftOut,
   WOOD_INCLUDED,
   WOOD_WORDS,
@@ -60,7 +60,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   const all = activeRooms().length;
   const n = state.rooms ? state.rooms.length : all;
   const narrowed = state.cat !== 'all' || n !== all;
-  const scope = `${scopeTitle(r)} · ${countedLine({ cat: state.cat, rooms: n, allRooms: all, euros: costAvailable() })}`;
+  const scope = scopeSentences(scopeTitle(r), countedLine({ cat: state.cat, rooms: n, allRooms: all, euros: costAvailable() }));
   // #346, #383: the verdict leaves out the rooms offline over the period or a year earlier;
   // #433: with a stove declared and wood bought, it counts the heating electricity + wood
   const wood = verdictWood(state.cat, state.rooms);

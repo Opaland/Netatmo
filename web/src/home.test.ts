@@ -21,6 +21,7 @@ import {
   monthlyOutdoor,
   periodPhrase,
   restOfPeriod,
+  scopeSentences,
   scopeTitle,
   WOOD_WORDS,
   heatVerdict,
@@ -64,8 +65,10 @@ describe('period of Accueil', () => {
   });
 
   it('the line « ce qui est compté »', () => {
+    expect(scopeSentences('Novembre 2026', 'tout le logement', 'froid : sous 19 °C')).toBe('Novembre 2026. Tout le logement. Froid : sous 19 °C');
+    expect(scopeSentences('Année 2026, du 1er janv. au 31 déc.', 'chauffage')).toBe('Année 2026, du 1er janv. au 31 déc. Chauffage');
     expect(countedLine({ cat: 'all', rooms: 7, allRooms: 7, euros: true })).toBe('chauffage et eau chaude, hors abonnement');
-    expect(countedLine({ cat: 'heating', rooms: 3, allRooms: 7, euros: false })).toBe('chauffage seul · 3 pièces sur 7, en kWh (prix à renseigner)');
+    expect(countedLine({ cat: 'heating', rooms: 3, allRooms: 7, euros: false })).toBe('chauffage seul, 3 pièces sur 7, en kWh (prix à renseigner)');
   });
 
   it('#466: what a total counts, the words of the scope line', () => {
