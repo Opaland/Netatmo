@@ -41,6 +41,18 @@ export const ready = (page, timeout = 30000) => page.waitForSelector('#view[data
 export const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 
 /**
+ * What the app puts off after an event (a `setTimeout` of 0: settle.ts, the redraws of main.ts) has
+ * run: our timer is queued after its own. The app sees the press or the key before what comes next.
+ */
+export const turn = (page) => page.evaluate(() => new Promise((r) => setTimeout(() => setTimeout(r))));
+
+/** `turn`, then the view it may have drawn again is ready (never a fixed delay, AGENTS.md §4). */
+export async function settled(page) {
+  await turn(page);
+  await ready(page);
+}
+
+/**
  * Show the page at `hash` (« outils-teletravail ») and wait until it is ready. The page shown
  * may differ (a route redirected in tenant mode or in the simple view): returns its key.
  */
