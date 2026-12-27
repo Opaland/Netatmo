@@ -262,6 +262,33 @@ html {
   gap: var(--space-2);
   margin-left: auto;
 }
+/* #983: the first stop of the Tab key, seen only when it has the focus */
+.skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* over the header, which does not move when it shows */
+.skip:focus {
+  position: absolute;
+  z-index: 20;
+  top: calc(var(--space-1) + env(safe-area-inset-top));
+  left: var(--space-1);
+  background: var(--surface-card);
+}
+main:focus {
+  outline: none;
+}
+/* a status waiting for its message: in the page, without a height (more than .empty below) */
+.empty[role='status']:empty {
+  padding: 0;
+  margin: 0;
+}
 /* #403: the name of the home is the same on every page: not a heading (the page title is the one
    h1, in --font-xl, larger than the card titles in --font-lg) */
 .top .title .home-name {
@@ -1105,7 +1132,6 @@ details.fold[open] > summary {
 /* #280: incident log, one month per <details>, a timeline (decoration) and its list */
 .incident-month {
   border-top: 1px solid var(--border);
-  padding: var(--space-2) 0;
 }
 /* #932, #926: the chevron of every fold (above), not the native triangle beside it */
 .incident-month > summary {
@@ -1119,6 +1145,13 @@ details.fold[open] > summary {
 .incident-month > summary::before {
   vertical-align: -0.125em;
   margin-right: var(--space-2);
+}
+.incident-month > summary {
+  padding-left: calc(1em + var(--space-2));
+  text-indent: calc(-1em - var(--space-2)); /* the next lines under the words, not under the chevron */
+}
+.incident-month[open] {
+  padding-bottom: var(--space-3);
 }
 .frise {
   margin: var(--space-3) 0 var(--space-2);
@@ -1140,6 +1173,7 @@ details.fold[open] > summary {
   min-width: 0;
   height: 1.6em;
   background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--border); /* #932: seen on the page as on a card */
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
@@ -1974,7 +2008,9 @@ fieldset.prices {
   }
   .top,
   .tabs,
-  .subhead,
+  .subhead .back,
+  body.is-report .subhead,
+  .day-nav,
   .no-print {
     display: none !important;
   }
@@ -2004,12 +2040,6 @@ fieldset.prices {
   .table-wrap :is(th, td):first-child {
     background: var(--print-paper) !important;
   }
-  /* #903: a key of legend is a background, which a browser does not print unless told to */
-  .legend i,
-  .swatch {
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
 }
 .sub-title {
   margin: var(--space-4) 0 var(--space-1);
@@ -2028,10 +2058,26 @@ fieldset.prices {
 
 .contract-row {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-1);
-  padding: var(--space-1) 0;
+  /* two fields side by side (never more: the offer spans them), one above the other in large text */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9.5rem, 40%)), 1fr));
+  gap: var(--space-2);
+  max-width: 42rem;
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--grid);
+}
+.contract-head,
+.contract-row .contract-offer {
+  grid-column: 1 / -1;
+}
+.contract-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--target-min);
+}
+.contract-title {
+  margin: 0;
+  font-weight: 600;
 }
 .contract-row input {
   padding: var(--space-1) var(--space-2);
@@ -2039,7 +2085,10 @@ fieldset.prices {
   border-radius: var(--radius-md);
   background: var(--surface-card);
 }
+/* one column of the width of the card: an automatic one took the width of the widest period and
+   the page scrolled sideways on a phone, the ✕ out of the screen */
 fieldset.prices {
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 .contract-row input,
@@ -2061,11 +2110,13 @@ fieldset.prices input[type='checkbox'] {
 fieldset.prices label:not(.radio) {
   display: grid;
   gap: var(--space-1);
+}
+/* the label is grey and small, what is typed is not */
+fieldset.prices label:not(.radio) > span {
   font-size: var(--font-sm);
   color: var(--text-muted);
 }
 .contract-row .contract-del {
-  justify-self: end;
   color: var(--state-bad);
 }
 
@@ -2327,6 +2378,11 @@ fieldset.secrets input,
   }
   /* #733: the chevron of a fold is a mask over its background: the text colour of the system */
   details.fold > summary::before,
+  .table-details > summary::before,
+  .lower-setup > summary::before,
+  .plan-fold > summary::before,
+  .rooms-picker > summary::before,
+  .incident-month > summary::before,
   .source-quality > summary::before {
     forced-color-adjust: none;
     background: CanvasText;
@@ -2744,11 +2800,6 @@ code.hash {
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
-/* #919: the list clips what leaves it (its rounded corners), the focus ring of a row included:
-   the ring is drawn inside the row */
-.list .row:focus-visible {
-  outline-offset: -3px;
-}
 .card .list {
   border: 0;
   border-radius: 0;
@@ -2804,18 +2855,20 @@ code.hash {
 .list .row:focus-visible {
   outline-offset: -3px;
 }
-/* the ring follows the rounded corners of the frame on its first and last rows */
-.list > li:first-child > .row:focus-visible {
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-}
-.list > li:last-child > .row:focus-visible {
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-}
-.list > li:only-child > .row:focus-visible {
-  border-radius: var(--radius-lg);
-}
-.card .list > li > .row:focus-visible {
+/* the ring follows the corners of the frame on its first and last rows, rounded or not */
+.list > li,
+.list > li > .row:focus-visible {
   border-radius: 0;
+}
+.list > li:first-child,
+.list > li:first-child > .row:focus-visible {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+.list > li:last-child,
+.list > li:last-child > .row:focus-visible {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
 }
 .list {
   container-type: inline-size;
@@ -2982,7 +3035,6 @@ input[type='range'] {
 .home-tiles .kpi-sub {
   line-height: 1.45;
 }
-#gains-zone .list,
 #acts-home .list {
   margin-bottom: var(--space-4);
 }
@@ -3546,11 +3598,11 @@ body:not(.simple-nav) #view[data-page='accueil'] #counted-card > .list {
 /* ---------------------------------------------------------------- direction D, the other screens (D139)
    The same rule as the Accueil, one screen after the other (#896, point 3): the information lies
    flat, a hairline parts two sections, and an outline is kept for what is touched (a list of rows,
-   a fold, a control). Pièces, the page of a room, Historique, Usages, Air et confort, État des données, the screens of Outils; the simple
-   view keeps its cards. */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > .card:not(.fold),
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > .part > .card:not(.fold),
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > #etat-bilan > .card:not(.fold),
+   a fold, a control). Every screen but the Accueil and the two menus (Outils, Paramètres): `data-flat`,
+   set by router.ts `flatOf`; the simple view keeps its cards. */
+body:not(.simple-nav) #view[data-flat] > .card:not(.fold),
+body:not(.simple-nav) #view[data-flat] > .part > .card:not(.fold),
+body:not(.simple-nav) #view[data-flat] > #etat-bilan > .card:not(.fold),
 body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .card:not(.fold) {
   padding: var(--space-5) 0 0;
   border: 0;
@@ -3561,53 +3613,53 @@ body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .card:not(.fold) {
   margin-bottom: var(--space-5);
 }
 /* the first block of the screen needs no line above it */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > .card:not(.fold):first-child,
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > .part:first-of-type > .card:not(.fold):first-child {
+body:not(.simple-nav) #view[data-flat] > .card:not(.fold):first-child,
+body:not(.simple-nav) #view[data-flat] > .part:first-of-type > .card:not(.fold):first-child {
   padding-top: 0;
   border-top: 0;
 }
 /* under the « Liste | Plan » control the line would read as its underline */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > #pieces-plan > .card:not(.fold) {
+body:not(.simple-nav) #view[data-flat] > #pieces-plan > .card:not(.fold) {
   padding-top: var(--space-3);
   border-top: 0;
 }
 /* a list of rows is touched: it keeps its outline, and stays inside the column (in a card it ran
    to the edges of the card, which is the edge of the screen here) */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > .card:not(.fold) > .list,
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > .part > .card:not(.fold) > .list,
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > .list {
+body:not(.simple-nav) #view[data-flat] > .card:not(.fold) > .list,
+body:not(.simple-nav) #view[data-flat] > .part > .card:not(.fold) > .list,
+body:not(.simple-nav) #view[data-flat] > .list {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
 }
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > .card:not(.fold) > .list,
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > .part > .card:not(.fold) > .list,
+body:not(.simple-nav) #view[data-flat] > .card:not(.fold) > .list,
+body:not(.simple-nav) #view[data-flat] > .part > .card:not(.fold) > .list,
 body:not(.simple-nav) #view[data-page^='outils-'] > div[id] > .card:not(.fold) > .list {
   margin: var(--space-3) 0 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
 }
 /* one line a section: the « Compté » note comes without its own */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) > .counted {
+body:not(.simple-nav) #view[data-flat] .card:not(.fold) > .counted {
   padding-top: 0;
   border-top: 0;
 }
 /* a table lies on the page too: its sticky header and first column take the page's colour */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) .table-wrap {
+body:not(.simple-nav) #view[data-flat] .card:not(.fold) .table-wrap {
   background:
     linear-gradient(to left, var(--surface-page) 30%, transparent) right center / 24px 100% no-repeat local,
     radial-gradient(farthest-side at 100% 50%, var(--scroll-shadow), transparent) right center / 10px 100% no-repeat scroll;
 }
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) :is(th, .table-wrap :is(th, td):first-child) {
+body:not(.simple-nav) #view[data-flat] .card:not(.fold) :is(th, .table-wrap :is(th, td):first-child) {
   background: var(--surface-page);
 }
 /* the tiles are lines of the page, not one more outlined object (nothing there is touched) */
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis:not(.home-tiles) {
+body:not(.simple-nav) #view[data-flat] :is(#view, #etat-bilan, .card:not(.fold)) > .kpis:not(.home-tiles) {
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
-body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis > .kpi {
+body:not(.simple-nav) #view[data-flat] :is(#view, #etat-bilan, .card:not(.fold)) > .kpis > .kpi {
   padding: var(--space-3) 0;
   border: 0;
   border-top: 1px solid var(--border);
@@ -3617,10 +3669,10 @@ body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], 
 }
 /* side by side, the tiles share one line, not three with a gutter between them */
 @media (min-width: 481px) {
-  body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis:not(.home-tiles) {
+  body:not(.simple-nav) #view[data-flat] :is(#view, #etat-bilan, .card:not(.fold)) > .kpis:not(.home-tiles) {
     border-top: 1px solid var(--border);
   }
-  body:not(.simple-nav) #view:is([data-page^='piece'], [data-page^='historique'], [data-page^='usages'], [data-page^='confort'], [data-page='etat'], [data-page^='outils-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) :is(#view, #etat-bilan, .card:not(.fold)) > .kpis > .kpi {
+  body:not(.simple-nav) #view[data-flat] :is(#view, #etat-bilan, .card:not(.fold)) > .kpis > .kpi {
     border-top: 0;
   }
 }
@@ -3759,8 +3811,8 @@ body:not(.simple-nav) #view[data-page^='outils-'] :is(#view > .card:not(.fold), 
 }
 /* The sub-screens of Historique and Usages, Chauffe-eau, Ma journée, Aide. A section may sit in
    the zone its screen fills once the data is read, one or two levels down */
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > div[id] > .card:not(.fold),
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > div[id] > div[id] > .card:not(.fold) {
+body:not(.simple-nav) #view[data-flat='sub'] > div[id] > .card:not(.fold),
+body:not(.simple-nav) #view[data-flat='sub'] > div[id] > div[id] > .card:not(.fold) {
   padding: var(--space-5) 0 0;
   border: 0;
   border-top: 1px solid var(--border);
@@ -3769,35 +3821,35 @@ body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'
   box-shadow: none;
   margin-bottom: var(--space-5);
 }
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) > div[id]:first-child > div[id]:first-child > .card:not(.fold):first-child {
+body:not(.simple-nav) #view[data-flat='sub'] > div[id]:first-child > div[id]:first-child > .card:not(.fold):first-child {
   padding-top: 0;
   border-top: 0;
 }
 /* a list in a section stays in the column, wherever it sits; outlined by default (a browser
    without :has() keeps the outline), flat when its rows open nothing */
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) .list {
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) .list {
   margin: var(--space-3) 0 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
 }
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) .list:not(:has(a.row, button.row)) {
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) .list:not(:has(a.row, button.row)) {
   border: 0;
   border-radius: 0;
   background: none;
 }
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) .list:not(:has(a.row, button.row)) .row {
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) .list:not(:has(a.row, button.row)) .row {
   padding-inline: 0;
   column-gap: 0;
 }
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) .list:not(:has(a.row, button.row)) .row > :first-child:not(:empty) {
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) .list:not(:has(a.row, button.row)) .row > :first-child:not(:empty) {
   margin-right: var(--space-3);
 }
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) .list:not(:has(a.row, button.row)) .row > .v {
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) .list:not(:has(a.row, button.row)) .row > .v {
   padding-left: var(--space-3);
 }
 /* a verdict in a section, and the words of the glossary, are lines of the page */
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) > .verdict,
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) > .glossary {
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) > .verdict,
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) > .glossary {
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -3810,15 +3862,15 @@ body:not(.simple-nav) #view[data-page^='journee'] > .day-nav + .card:not(.fold) 
   border-top: 0;
 }
 /* one line a section, also when « Compté » sits in the zone the screen fills */
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) > div[id] > .counted {
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) > div[id] > .counted {
   border-top: 0;
 }
 /* the absences already counted open nothing: lines, not boxes (the probable ones keep theirs,
    they carry actions) */
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) #hist-absences .absence-list {
+body:not(.simple-nav) #view[data-flat='sub'] #hist-absences .absence-list {
   gap: 0;
 }
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) #hist-absences .absence-list > li {
+body:not(.simple-nav) #view[data-flat='sub'] #hist-absences .absence-list > li {
   padding-inline: 0;
   border: 0;
   border-bottom: 1px solid var(--border);
@@ -3826,15 +3878,15 @@ body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'
 }
 /* Paramètres and the sub-screens. What is typed in keeps a surface and a visible edge on the
    page: in a white card a field was a tinted hollow, on the page it was a pale line (1.5:1) */
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) :is(.money-field input, .contract-row input, input[type='date'], input[type='text'], input[type='number'], .chip) {
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) :is(.money-field input, .contract-row input, input[type='date'], input[type='text'], input[type='number'], .chip) {
   border-color: var(--border-strong);
   background-color: var(--surface-card);
 }
 /* the swatch of a flat row keeps its gutter (it is an empty cell) */
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) .list:not(:has(a.row, button.row)) .row > .swatch {
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) .list:not(:has(a.row, button.row)) .row > .swatch {
   margin-right: var(--space-3);
 }
-body:not(.simple-nav) #view:is([data-page^='historique-'], [data-page^='usages-'], [data-page='chauffe-eau'], [data-page^='journee'], [data-page='aide'], [data-page^='parametres-'], [data-page='rapport']) .card:not(.fold) .table-wrap + .alert {
+body:not(.simple-nav) #view[data-flat='sub'] .card:not(.fold) .table-wrap + .alert {
   margin-top: var(--space-3);
 }
 /* no line right under the « Démo » notice: its own outline parts it from the first section */
@@ -3848,8 +3900,61 @@ body:not(.simple-nav) #view[data-page^='parametres-'] > .card:not(.fold):has(+ #
   padding-bottom: var(--space-5);
   border-bottom: 1px solid var(--border);
 }
+/* #920: in the « Radiateur » section what is read is a line of the page; only a row that opens
+   something keeps the outline */
+body:not(.simple-nav) #view[data-flat] #piece-radiator > .list:not(:has(a.row, button.row)) {
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+body:not(.simple-nav) #view[data-flat] #piece-radiator > .list:not(:has(a.row, button.row)) .row {
+  padding-inline: 0;
+  column-gap: 0;
+}
+/* #921: the same space above every section of a room, whatever comes before (margins collapse) */
+body:not(.simple-nav) #view[data-page^='piece-'] > .card:not(.fold):not(:first-child) {
+  margin-top: var(--space-5);
+}
+body:not(.simple-nav) #view[data-flat] #pieces-plan .counted {
+  margin-top: var(--space-3);
+}
+/* #941: without its box a verdict is a sentence of its section, never as large as the page title */
+body:not(.simple-nav) #view[data-flat] .card:not(.fold) .verdict-title,
+body:not(.simple-nav) #view[data-flat] > .verdict .verdict-title {
+  font-size: var(--font-lg);
+}
+/* #954: on the page, a table starts where the text does */
+body:not(.simple-nav) #view[data-flat] .card:not(.fold) :is(.table-wrap, .day-table) :is(th, td):first-child {
+  padding-left: 0;
+}
+/* #970: a title inside a section stands apart from what comes before it */
+body:not(.simple-nav) #view[data-page='parametres-sources'] .card > :not(.card-head) + h3,
+body:not(.simple-nav) #view[data-page='parametres-sources'] .card div > h3 {
+  margin: var(--space-5) 0 var(--space-1);
+}
+/* #968: the four tiles of the report, two by two, a line above each row */
+@media (min-width: 481px) {
+  body:not(.simple-nav) #view[data-page='rapport'] .report > .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body:not(.simple-nav) #view[data-page='rapport'] :is(#view, .report) > .kpis > .kpi:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}
+/* #896, point 2: a sentence to read is in the size of the text (16 px); 14 px stays for what is read
+   at a glance: captions, tile labels, second lines of rows. The Accueil keeps its three screens. */
+body:not(.simple-nav) #view[data-flat] :is(p.hint:not(.chart-caption), p.card-sub, p.verdict-sub, .period-total, .sim-note) {
+  font-size: var(--font-md);
+}
+/* the answer of a screen is in ink, as on the Accueil */
+body:not(.simple-nav) #view[data-flat] p.verdict-sub {
+  color: var(--text);
+}
 /* ---------------------------------------------------------------- end of direction D, the other screens */
-
+.chart-settings[hidden] {
+  display: none;
+}
 @media print {
   /* on paper a table is ink on white, whatever the theme (the dark one printed black headers),
      and the flat page keeps a margin of its own */
@@ -3859,5 +3964,113 @@ body:not(.simple-nav) #view[data-page^='parametres-'] > .card:not(.fold):has(+ #
   }
   body:not(.simple-nav) #view[data-page='rapport'] {
     padding-inline: var(--space-4);
+  }
+  /* the sheet has one column: a chart is drawn at its width (charts.ts fitToSheet) */
+  body #view[data-page],
+  #view .cols {
+    display: block;
+  }
+  /* a card taller than a page left the first one empty */
+  #day-split-card {
+    break-inside: auto;
+  }
+  /* what a colour says is printed: a browser leaves the backgrounds out */
+  .swatch,
+  .legend i,
+  .share-legend i,
+  .hbars-legend i,
+  .hbar-track i,
+  .share-bar,
+  .share-bar > i,
+  .gauge,
+  .gauge .fill,
+  .sched .lane,
+  .sched .lane i,
+  .fires-day,
+  .switch input,
+  .month-strip,
+  .thread-bars span {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* #966: a chart drawn for the dark theme, on white paper: its light labels turned dark, its hues kept */
+  [data-print-dark] .chart canvas,
+  [data-print-dark] :is(.legend i, .swatch):is([style*='#'], [style*='rgb'], [style*='--series-measure']) {
+    filter: invert(1) hue-rotate(180deg);
+  }
+  /* its legend with it: the ink of a measure is a sand in the dark theme, a brown once inverted */
+  [data-print-dark] :is(.legend i, .swatch)[style*='--series-measure'] {
+    --series-measure: var(--brown-d11);
+  }
+  /* #984: a chart drawn for a wide screen is scaled to the sheet, not cut on its right */
+  .chart > div,
+  .chart canvas {
+    max-width: 100% !important;
+  }
+  .chart canvas {
+    height: auto !important;
+  }
+  /* #967: what is pressed on screen is not printed; a title stays with what it names */
+  .chart-settings,
+  .table-details:not([open]) {
+    display: none;
+  }
+  :is(h1, h2, h3, h4),
+  p:has(+ .chart) {
+    break-after: avoid;
+  }
+}
+
+/* ---------------------------------------------------------------- the wide screen (D163) */
+/* From 80rem (1 280 px) the five tabs stand in a rail on the left, still in sight at the end of a
+   long page; the header keeps its line above. The order on screen is the order of the document:
+   header, tabs, page. The simple view (three tabs) and a browser without :has() keep the tabs on
+   top. Never on paper. The rail is narrow enough for the page to keep the width it had under the
+   tabs: no table starts to scroll because of it. */
+@media screen and (min-width: 80rem) {
+  body:not(.simple-nav) #app:has(> .tabs) {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-5);
+    max-width: calc(var(--content-max) + 10rem + var(--space-5));
+  }
+  body:not(.simple-nav) #app:has(> .tabs) > .top {
+    grid-column: 1 / -1;
+  }
+  body:not(.simple-nav) #app:has(> .tabs) > :not(.top, .tabs) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  body:not(.simple-nav) #app:has(> .tabs) > .tabs {
+    position: sticky;
+    top: var(--space-4);
+    align-self: start;
+    flex-flow: column nowrap;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  body:not(.simple-nav) #app:has(> .tabs) > .tabs a {
+    flex: none;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-md);
+    text-align: left;
+  }
+  body:not(.simple-nav) #app:has(> .tabs) > .tabs a span {
+    font-size: var(--font-md);
+  }
+}
+/* What is read line by line stops where the eye still finds the figure at the end of its line
+   (#955: a label on the left, its value 1 000 px away). The block, not the page: a table, a chart
+   or the plan of the home keeps the whole width. The Accueil has its own columns. */
+@media screen and (min-width: 60rem) {
+  body:not(.simple-nav) .todo,
+  body:not(.simple-nav) #view:not([data-page='accueil']) :is(.list, .day-table, .sim-form, .sim-choices, .absence-list, .glossary, .source-quality) {
+    max-width: 48rem;
   }
 }

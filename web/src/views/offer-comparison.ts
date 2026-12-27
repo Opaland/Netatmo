@@ -35,7 +35,8 @@ function computeComparison() {
   const from = addDays(minusYears(last), 1);
   const priced = (s: DaySplit[], kva = kvaAt) => compareOffers(s, kva, base, hphc, ds!.tempo.rows, ds!.tempo.days);
   const lastYear = splits.filter((s) => s.day >= from && s.day <= last);
-  const year = priced(lastYear);
+  // at the power of the contract, never the one simulated in Offres: a gain announced is one to have
+  const year = priced(lastYear, contractKva);
   // #798: for an offer typed by hand, priced on the very same days. At the power of the contract, never
   // the one simulated: the subscription typed is the contract's
   const market = () => ({ year: priced(lastYear, contractKva), days: comparableDays(lastYear, (s) => priced(s, contractKva)) });

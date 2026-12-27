@@ -6,6 +6,7 @@ import { offPeakShares } from '../analysis';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { alert, list } from '../components';
 import { onCard } from '../events';
+import { silenceTodo } from './todo';
 import { dayShort, fmt1, localDay } from '../glossary';
 import { loadNote, saveNote } from '../local-store';
 import {
@@ -390,7 +391,7 @@ onCard({
 
 /**
  * The line of the Accueil, one at most: a result not seen yet, else the next one awaited; nothing
- * otherwise (the zone stays empty, and « À gagner par an » keeps its place).
+ * otherwise (the zone stays empty, and the gain keeps its row in « À faire »).
  */
 export async function fillActsHome(zone: HTMLElement | null) {
   if (!zone?.isConnected) return;
@@ -405,8 +406,7 @@ export async function fillActsHome(zone: HTMLElement | null) {
   const x = homeAct(all);
   zone.innerHTML = html(x ? list([{ title: x.act.kind === 'autre' ? 'Mon geste' : ACT_KINDS[x.act.kind], sub: `du ${dayShort(x.act.day)} · ${shortResult(x.act, x.outcome!)}`, href: '#outils-gestes' }], 'Mes gestes') : '');
   // the Accueil holds in three screens (#311) with no room for one more row: while an action has a
-  // result to show or to come, its line takes the place of « À gagner par an » (D147), which stays
-  // one touch away, at the top of « Mes gestes »
-  const gains = document.getElementById('gains-zone');
-  if (gains) gains.hidden = !!x;
+  // result to show or to come, its line takes the place of the largest gain in « À faire » (D147,
+  // D166), which stays one touch away, at the top of « Mes gestes »
+  if (x) silenceTodo('gains');
 }

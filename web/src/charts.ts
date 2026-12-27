@@ -356,6 +356,25 @@ function instance(el: HTMLElement): ChartHandle {
   return chartOf(el);
 }
 
+/**
+ * #984: the width of an A4 sheet between its margins. A canvas does not follow the paper: a chart
+ * is drawn at this width for the time of the print (the sheet has one column), then at its own again.
+ */
+const SHEET_PX = 680;
+export function fitToSheet(on: boolean) {
+  const l = lib;
+  if (!l) return;
+  document.querySelectorAll<HTMLElement>('.chart').forEach((el) => {
+    const chart = l.getInstanceByDom(el);
+    if (!chart) return;
+    if (!on) chart.resize({ width: 'auto' }); // a width once given is kept until « auto »
+    else if (el.clientWidth) {
+      chart.resize({ width: SHEET_PX, animation: { duration: 0 } });
+      chart.getZr().flush(); // painted now, not at the next frame: the page is taken before it
+    }
+  });
+}
+
 export function disposeAll(root: ParentNode) {
   const l = lib;
   if (!l) return;

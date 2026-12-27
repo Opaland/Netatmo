@@ -231,8 +231,9 @@ try {
       const fullHead = (await p.locator('#verdict-title').innerText()).trim();
       const num = (s) => Number(String(s).replace(/[\s  ]/g, '').replace('−', '-'));
       const fullGap = /^([\d\s  ]+)\s€ de (moins|plus)/.exec(fullHead);
-      const fullYoy = /([−+]?[\d\s  ]+)\s%\s*vs nov\./.exec(await p.locator('.home-tiles .kpi').first().innerText());
-      const fullMonth = (await p.locator('.home-tiles .kpi .kpi-value').first().innerText()).trim();
+      // D165: the amount of the month is in the verdict, its change on last year in the tile
+      const fullYoy = /^Par rapport à nov\. \d{4}(?: au \d+)?\s+([−+]?\d+)\s%/.exec(await p.locator('.home-tiles .kpi').first().innerText());
+      const fullMonth = (/(\d[\d\s\u00a0\u202f]*€) d.électricité/.exec(await p.locator('.verdict').innerText())?.[1] ?? '').trim();
       await p.evaluate(() => (location.hash = '#parametres-affichage'));
       await page(p, 'parametres-affichage');
       await p.check('[data-toggle=simple]');

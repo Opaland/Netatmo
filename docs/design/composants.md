@@ -80,7 +80,7 @@ doivent déjà être sûrs. Couleur : un nom de jeton (`'--usage-heating'`) ou u
 | Étiquette (#732) | classe `tag`, `tagClass(ton, état)` de `tag.ts` : cinq tons (neutre sans classe, `tag-info`, `tag-good`, `tag-warn` « attention », `tag-bad`) et deux formes (l'étiquette, fond pâle et mots dans le ton ; la pastille d'état `tag-state`, boîte neutre et rond dans le ton, D114) | le ton double toujours un mot (« confort », « à vérifier »), jamais la couleur seule ; même hauteur et même rayon partout, mesurés sur ce qui est peint dans six écrans (`web/e2e/etiquettes.mjs`, lancé par `e2e/demo.mjs`) ; la pastille d'état de l'en-tête, un lien, garde sa cible de 44 px ; contour visible en couleurs forcées. Remplace `.badge`, `.badge-ok`, `.badge-warn`, `.badge-suspect`, `.pill` et `.status-pill` |
 
 Toutes les cibles font au moins 44 × 44 px (`--target-min`, WCAG 2.5.5), en largeur comme en hauteur ;
-un bouton d'icône (`icon-btn`, dont la croix « Supprimer cette période ») aussi. Un bouton texte (`link`,
+un bouton d'icône (`icon-btn`, dont la croix « Supprimer la période 2 ») aussi. Un bouton texte (`link`,
 `term`) fait au moins 24 × 24 px (WCAG 2.5.8), sauf quand il est un mot d'une phrase (texte avant ou
 après lui dans le même bloc : l'exception « en ligne » de 2.5.8). Le balayage et la page des
 composants le mesurent par la même fonction (`web/e2e/cibles.mjs`, #744). Le focus est un contour de
