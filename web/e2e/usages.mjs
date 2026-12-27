@@ -114,7 +114,8 @@ try {
     await go(page, 'usages-flux');
     await page.waitForSelector('.flow .row', { timeout: 15000 });
     const flow = await page.evaluate(() => {
-      const num = (s) => Number(s.replace(/[\s\u202f\u00a0]/g, '').replace(',', '.').replace(/kWh.*/, ''));
+      // the figure before « kWh », whatever comes first on the line (« Chauffage · 1 234 kWh », #1015)
+      const num = (s) => Number((/([\d\s]+(?:,\d+)?)\s*kWh/.exec(s)?.[1] ?? 'x').replace(/\s/g, '').replace(',', '.'));
       const rows = [...document.querySelectorAll('.flow .row')];
       const box = document.querySelector('.flow > svg').getBoundingClientRect();
       const n = rows.length;
