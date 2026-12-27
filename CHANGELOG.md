@@ -55,6 +55,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Usages → « Puissance maximale » compte les jours proches de la puissance souscrite** (#806, D164,
+  choix fait par délégation, à confirmer) : « 12 jours sur 365 à 90 % ou plus de la puissance
+  souscrite, dont 1 au-dessus », chaque jour face à la puissance de son contrat, sur la période de
+  l'onglet. La règle est celle du Rapport annuel, désormais écrite une seule fois. Pas d'alerte.
 - **Historique → Le logement face au froid → « Vitesse de refroidissement des pièces »** (#804) : ce
   que chaque pièce perd par heure quand son radiateur s'arrête, ramené à 10 °C d'écart avec dehors
   (« la chambre perd 0,46 °C par heure, 2,7 fois plus vite que le salon »), les pièces classées de
