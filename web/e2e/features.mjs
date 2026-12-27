@@ -1002,6 +1002,10 @@ try {
           await p.emulateMedia({ colorScheme: 'light' });
           await typeDate(1, '11152023'); // the browser of the test types month first
           check((await dates())[1] === '2023-11-15', `#981 : 15/11/2023 tapé chiffre à chiffre devient ${(await dates())[1]}`);
+          // left on a year that is not whole, the date goes back to the one before, and it is said
+          await typeDate(1, '120502');
+          const back = await p.evaluate(() => ({ note: document.querySelector('.contract-back')?.textContent.replace(/\s/g, ' ') ?? '', said: document.getElementById('sr-status').textContent.replace(/\s/g, ' ') }));
+          check((await dates()).join() === `${before[0]},2023-11-15` && /reste au 15 novembre 2023/.test(back.note) && back.note === back.said, `#990 : date incomplète, ${await dates()} (${JSON.stringify(back)})`);
           await typeDate(0, '01012024');
           const moved = await p.evaluate(() => ({ row: document.activeElement?.dataset.contract, said: document.getElementById('sr-status').textContent }));
           check((await dates()).join() === '2023-11-15,2024-01-01', `#981 : périodes mal rangées après un changement d'ordre : ${await dates()}`);

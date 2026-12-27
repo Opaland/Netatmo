@@ -2066,8 +2066,11 @@ fieldset.prices {
   border-bottom: 1px solid var(--grid);
 }
 .contract-head,
-.contract-row .contract-offer {
+.contract-row :is(.contract-offer, .contract-back) {
   grid-column: 1 / -1;
+}
+.contract-back {
+  margin: 0;
 }
 .contract-head {
   display: flex;

@@ -64,8 +64,6 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   française ne se coupent plus, dans tous les textes de l'application et en un seul endroit
   (`web/src/typography.ts`). À 360 px, 25 lignes étaient mal coupées sur 46 pages, 67 à texte 200 % ;
   il n'en reste aucune (`e2e:titres` les compte). « 1 000 ppm » et « 22 h 30 » restent entiers aussi.
-- **L'onglet du navigateur dit la page ouverte** (#692, D100) : « Air et confort · Historique énergie ».
-  Le nom d'une pièce n'y figure pas : il se lirait dans l'historique ou un partage d'écran.
 - **Usages → « Où va l'électricité »** (#807, D168) : une seule image, du compteur Linky à chaque pièce
   chauffée, à l'eau chaude, aux appareils suivis, à la veille et à ce que rien n'explique. L'épaisseur
   d'un ruban est la part du compteur, chaque ligne mène à son écran, et les kWh sont ceux de
@@ -185,6 +183,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Une date de contrat laissée incomplète ne change plus rien** (#990) : « 05/12/02 » gardait le jour et
+  le mois tapés avec l'ancienne année, sans un mot. La période reprend sa date d'avant, et c'est dit. La
+  frappe n'est plus coupée non plus quand le téléphone passe en thème sombre.
+- **« Froid » dit ses mois** (#993) : « de novembre à mars », dernier écran où « hiver » n'écrivait pas
+  sa période.
 - **« Mes gestes » : une hausse de tarif ne passe plus pour un effet du geste.** Le chauffe-eau se
   mesurait en euros au prix de chaque jour : un geste noté fin janvier aurait paru coûteux dès la
   hausse du 1er février. Les jours d'avant et d'après sont maintenant comptés au prix du jour du
