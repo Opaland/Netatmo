@@ -267,7 +267,7 @@ function renderExports(view: HTMLElement) {
 }
 
 /** #314: the « et si… » tools look like simulations (dashed cards, label, assumptions recalled). */
-const SIMULATORS = new Set<Tool>(['offres', 'voiture', 'consigne', 'pac', 'teletravail', 'solaire', 'thermodynamique']);
+const SIMULATORS = new Set<Tool>(['offres', 'voiture', 'consigne', 'pac', 'teletravail', 'solaire', 'thermodynamique', 'depart']);
 
 // #337: « Expliquer un mois », loaded on demand
 const explainView = lazyView(() => import('./views/explain'));
@@ -324,6 +324,12 @@ function drawTool(view: HTMLElement, t: Tool) {
         ([bill, form]) => (bill.mountBill(document.getElementById('bill-zone')), form.fillInvoice()),
         { zone: 'bill-zone', what: 'Ma facture' },
       );
+    return;
+  }
+  if (t === 'depart') {
+    // an absence to come: what it saves, what to do before leaving (the past ones are in Historique)
+    view.innerHTML = html`<div id="depart-zone" aria-busy="true">${waiting('du simulateur')}</div>`;
+    void lazyCard(() => import('./views/depart'), (m) => m.mountDepart(document.getElementById('depart-zone')), { zone: 'depart-zone', what: 'Je pars quelques jours' });
     return;
   }
   if (t === 'plannings') {

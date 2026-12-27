@@ -128,6 +128,9 @@ try {
   check((await painted(page, '#plan-monthly')) === 'peint', 'Objectifs : champ « Mensualité » non peint');
   for (const v of await seriousAxe(page)) errors.push(`Objectifs : axe ${v.id} → ${v.targets.join(' | ')}`);
   await type(page, '#plan-monthly', '150');
+  // the months gone at 180 € are kept; emptied: the plan was always at 150 €
+  check(Number(await page.locator('#plan-paid').inputValue()) % 180 === 0 && (await page.locator('#plan-paid').inputValue()) !== '', 'mensualité de la démo changée : les mois passés ne sont pas retenus à 180 €');
+  await type(page, '#plan-paid', '');
   const said = await text(page, '#plan-result');
   const expected = tileTotal - 150 * 11;
   check(/à payer en mars/.test(said) && Math.abs(euros(said) - expected) <= 1, `150 € par mois : attendu ≈ ${expected} € à payer en mars, lu « ${said} »`);

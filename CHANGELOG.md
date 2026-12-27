@@ -120,6 +120,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **« Je pars quelques jours »** (Outils, et sous les absences passées). Deux dates et la température laissée :
+  l'appli estime ce que rapportent le chauffage baissé et le chauffe-eau coupé, sur la météo des mêmes dates les
+  années passées, puis dit quoi faire avant de fermer la porte, radiateurs hors ligne compris. Les dates ne sont
+  ni enregistrées ni envoyées.
 - **Pompe à chaleur : ce qu'un installateur demande d'abord.** En bas de l'estimation, un bloc à lui montrer :
   consommation et jour le plus gourmand (mesurés), pertes et chaleur du poêle (estimées), puissance moyenne à
   −7 °C (hypothèse, dite comme telle). Le poêle à bois n'est plus oublié : gardé, ou remplacé et à quel prix.
