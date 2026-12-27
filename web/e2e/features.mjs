@@ -770,6 +770,26 @@ try {
         const moved = await p.evaluate(() => ({ row: document.activeElement?.dataset.contract, said: document.getElementById('sr-status').textContent }));
         check((await dates()).join() === '2023-11-15,2024-01-01', `#981 : périodes mal rangées après un changement d'ordre : ${await dates()}`);
         check(moved.row === '1' && /période 2/.test(moved.said), `#981 : le focus ne suit pas la période déplacée (${JSON.stringify(moved)})`);
+        // back by Shift+Tab from the date: still on the period typed, never on the ✕ of the other one;
+        // and the first click after a date acts (the redraw took its target away)
+        await p.focus('[data-contract="1"][data-field="from"]');
+        await p.click('[data-contract="1"][data-field="from"]', { position: { x: 14, y: 22 } });
+        for (const d of '01012023') await p.keyboard.press(d);
+        for (let i = 0; i < 3; i++) await p.keyboard.press('Shift+Tab'); // year, day, month, then out
+        await p.waitForTimeout(150);
+        const behind = await p.evaluate(() => [document.activeElement?.dataset.contract, document.activeElement?.dataset.contractDel]);
+        check(behind.includes('0') && !behind.includes('1'), `#981 : Maj+Tab laisse le focus sur l'autre période (${behind})`);
+        await p.click('[data-contract="0"][data-field="from"]', { position: { x: 14, y: 22 } });
+        for (const d of '01012025') await p.keyboard.press(d);
+        const button = await p.locator('#contract-add').boundingBox();
+        await p.mouse.move(button.x + 20, button.y + button.height / 2);
+        await p.mouse.down();
+        await p.waitForTimeout(90);
+        await p.mouse.up();
+        await p.waitForTimeout(200);
+        check((await dates()).length === 3, '#981 : le premier clic après une date tapée est perdu');
+        await p.click('[data-contract-del="2"]');
+        await typeDate(1, '01012024');
         await typeDate(1, before[0].slice(5, 7) + before[0].slice(8) + before[0].slice(0, 4));
         // #983: the first stop of the Tab key goes to the content
         await p.evaluate(() => document.activeElement?.blur());

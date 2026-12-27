@@ -156,6 +156,20 @@ try {
   await page.locator('#day-pick').dispatchEvent('change');
   await ready(page);
   check((await page.evaluate(() => location.hash)) === `#journee-${minus(last, 3)}`, `sélecteur de date : ${await page.evaluate(() => location.hash)}`);
+  // #981: typed one digit at a time, the date opens its day once the field is left, not at each digit
+  {
+    const day = minus(last, 5);
+    const at = await page.evaluate(() => location.hash);
+    await page.locator('#day-pick').click({ position: { x: 14, y: 20 } });
+    for (const d of day.slice(5, 7) + day.slice(8) + day.slice(0, 4)) {
+      await page.keyboard.press(d);
+      await page.waitForTimeout(60);
+    }
+    check((await page.evaluate(() => location.hash)) === at, 'date tapée : la page change avant la fin de la saisie');
+    await page.keyboard.press('Enter');
+    await ready(page);
+    check((await page.evaluate(() => location.hash)) === `#journee-${day}`, `date tapée ${day} : ${await page.evaluate(() => location.hash)}`);
+  }
   await goto(page, `journee-${last}`);
   check((await page.locator('a[data-day-nav="next"]').count()) === 0, 'dernier jour : « Jour suivant » mène après les données');
 

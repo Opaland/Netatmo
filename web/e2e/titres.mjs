@@ -232,15 +232,22 @@ try {
   if (!(own > 700) || sheet > 680 || (await drawn()) !== own) failures.push(`rapport : graphique de ${own} px, ${sheet} px à l'impression, ${await drawn()} px ensuite (#984)`);
   await page.emulateMedia({ colorScheme: 'dark' });
   await ready(page);
-  const sections = await page.evaluate(() => {
-    window.print = () => (window.printedAs = { theme: document.documentElement.dataset.theme, titles: document.querySelectorAll('#view h3').length });
-    return document.querySelectorAll('#view h3').length;
+  const themes = () => page.evaluate(() => ({ html: document.documentElement.dataset.theme ?? 'système', kept: JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /"theme"/.test(localStorage[k])) ?? '') ?? '{}').theme ?? null }));
+  const was = await themes();
+  await page.evaluate(() => {
+    // what the browser does around the sheet, asked by the button as by its own menu
+    window.print = () => {
+      dispatchEvent(new Event('beforeprint'));
+      window.printedAs = { theme: document.documentElement.dataset.theme, charts: getComputedStyle(document.querySelector('#view .chart canvas')).filter, inked: document.documentElement.dataset.printDark !== undefined };
+      dispatchEvent(new Event('afterprint'));
+    };
   });
-  await page.click('#print');
-  await page.waitForFunction(() => window.printedAs, null, { timeout: 20000 });
-  await ready(page);
-  const paper = await page.evaluate(() => ({ ...window.printedAs, after: document.documentElement.dataset.theme ?? 'système' }));
-  if (paper.theme !== 'light' || paper.titles !== sections || paper.after !== 'système') failures.push(`rapport en thème sombre : imprimé en ${paper.theme}, ${paper.titles} titres sur ${sections}, thème ensuite ${paper.after} (#966)`);
+  await page.emulateMedia({ colorScheme: 'dark', media: 'print' });
+  await page.click('#print', { force: true }).catch(() => page.evaluate(() => document.getElementById('print').click()));
+  const paper = await page.evaluate(() => window.printedAs);
+  const back = await themes();
+  if (paper?.theme !== 'light' || !paper.inked || !/invert/.test(paper.charts) || JSON.stringify(back) !== JSON.stringify(was)) failures.push(`rapport en thème sombre : ${JSON.stringify(paper)}, avant ${JSON.stringify(was)}, après ${JSON.stringify(back)} (#966)`);
+  await page.emulateMedia({ media: null });
   await page.emulateMedia({ colorScheme: null });
   await page.setViewportSize({ width: 390, height: 800 });
   await goto(page, 'parametres-objectifs');
@@ -263,7 +270,7 @@ try {
       i.dispatchEvent(new Event('change', { bubbles: true }));
     }, value);
     await ready(page);
-    const shown = await page.evaluate(() => ({ text: !!document.getElementById('curve-day-empty')?.getClientRects().length, chart: !!document.getElementById('curve-day-chart').getClientRects().length }));
+    const shown = await page.evaluate(() => ({ text: !!document.getElementById('curve-day-empty')?.textContent, chart: !!document.getElementById('curve-day-chart').getClientRects().length }));
     if (shown.text !== empty || shown.chart === empty) failures.push(`usages-journee, ${value} : message ${shown.text ? 'affiché' : 'absent'}, graphique ${shown.chart ? 'affiché' : 'absent'} (#958)`);
   }
   // D163: from 80rem the tabs stand in a rail beside the page, still in sight at its end; below, and

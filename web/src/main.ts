@@ -4,7 +4,7 @@
 // Each view lives in src/views/, shared helpers in src/ui.ts, state in src/app.ts.
 import { toCsv } from './aggregate';
 import { type State, activeRooms, app, ds, onDatasetOpened, onLock, setDataset, setRenderer, setState, state } from './app';
-import { disposeAll, fitToSheet, useChartPrefs } from './charts';
+import { darkTheme, disposeAll, fitToSheet, useChartPrefs } from './charts';
 import { BadEnvelope, InsecureContext, WrongPassphrase } from './crypto';
 import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, openRemembered, recallKey } from './data';
 import { type Ctl, cardHandlers, dispatch } from './events';
@@ -176,7 +176,7 @@ function render() {
       )
       .join('')}
   </nav>
-  <main tabindex="-1">
+  <main>
   ${s.stale ? alertHtml('bad', `Données arrêtées au ${esc(s.date)} (il y a ${s.days} jours) : la collecte est peut-être en panne. <a href="#etat">Voir pourquoi</a>`) : ''}
   <p class="offline" id="net-status" role="status" hidden></p>
   ${
@@ -245,6 +245,7 @@ function renderView(view: HTMLElement, route: Route) {
 let deferred = false;
 let pending = false;
 let settling: HTMLElement | null = null;
+let pressed = false; // a pointer is down: what it is on must still be there when it goes up
 setRenderer(() => {
   if (!deferred) return render();
   if (pending) return;
@@ -254,6 +255,7 @@ setRenderer(() => {
     pending = false;
     // read once the change is over: Chromium has no active element while a date moves on to its next segment
     if (field && field === document.activeElement) redrawOnBlur(field);
+    else if (field && pressed) window.addEventListener('pointerup', () => setTimeout(() => field.isConnected && render()), { once: true });
     else render();
   });
 });
@@ -264,10 +266,28 @@ setRenderer(() => {
  * `data-settle` is saved at each change, but the page is drawn again only once the focus leaves it.
  */
 const redrawAt = new WeakSet<HTMLElement>();
+window.addEventListener('pointerdown', () => (pressed = true), true);
+for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => (pressed = false), true);
 function redrawOnBlur(el: HTMLElement) {
   if (redrawAt.has(el)) return;
   redrawAt.add(el);
-  el.addEventListener('blur', () => setTimeout(() => el.isConnected && render()), { once: true });
+  const draw = (byPress: boolean) => {
+    redrawAt.delete(el);
+    if (!el.isConnected) return; // drawn by something else since: a click that acts, another screen
+    // a list opened by that press would close under the finger: drawn once it is left
+    const now = document.activeElement;
+    if (byPress && now instanceof HTMLSelectElement && now !== el) redrawOnBlur(now);
+    else render();
+  };
+  el.addEventListener(
+    'blur',
+    () => {
+      // left by a press: its click must find its target still there
+      if (pressed) window.addEventListener('pointerup', () => setTimeout(() => draw(true)), { once: true });
+      else setTimeout(() => draw(false));
+    },
+    { once: true },
+  );
 }
 
 // ------------------------------------------------------------------ events (#257: one delegation)
@@ -287,7 +307,10 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
   }
   if (el.dataset.skip !== undefined) {
     // #983: a button, not a link: the address of the app is its route
-    app.querySelector<HTMLElement>('main')?.focus();
+    const main = app.querySelector<HTMLElement>('main')!;
+    main.tabIndex = -1; // for this time only: a click in the text must not give it the focus
+    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+    main.focus();
     return true;
   }
   if (el.dataset.view) {
@@ -477,9 +500,19 @@ app.addEventListener('focusout', (e) => {
 for (const q of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(forced-colors: active)']) {
   window.matchMedia(q).addEventListener('change', () => ds && render());
 }
-// #984: on paper a chart is drawn at the width of the sheet; it takes its own back after
-window.addEventListener('beforeprint', () => fitToSheet(true));
-window.addEventListener('afterprint', () => fitToSheet(false));
+// #984: on paper a chart is drawn at the width of the sheet; it takes its own back after. #966: paper
+// is light: the colours of the page are the light ones for that time, and a chart drawn for the dark
+// theme is inverted by the style sheet ([data-print-dark]); no state changes, nothing is drawn again
+window.addEventListener('beforeprint', () => {
+  if (darkTheme()) document.documentElement.dataset.printDark = '';
+  document.documentElement.dataset.theme = 'light';
+  fitToSheet(true);
+});
+window.addEventListener('afterprint', () => {
+  delete document.documentElement.dataset.printDark;
+  applyTheme();
+  fitToSheet(false);
+});
 
 app.addEventListener('keydown', (e) => {
   if (onRadioKey(e)) return; // #741: a segmented control, one Tab stop, the arrows inside

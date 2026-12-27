@@ -28,7 +28,7 @@
 .fires-fire {
   background: var(--usage-heating-soft);
   color: var(--text);
-  box-shadow: inset 0 -3px 0 var(--usage-heating);
+  border-bottom: 3px solid var(--usage-heating); /* a border, kept in forced colours */
   font-weight: 600;
 }
 .fires-calm {
