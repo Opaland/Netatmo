@@ -11,6 +11,7 @@
 // - « C'est fait » on a line of « Où sont les économies ? » opens the form on that kind;
 // - axe clean; touch targets of 44 px; nothing sticks out at 360 px with text at 200 % (DejaVu Sans).
 // Run after `npm run build`: node e2e/gestes.mjs   (port E2E_PORT)
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { smallTargets } from './cibles.mjs';
 import { frames, goto, openDemo, ready, seriousAxe, startPreview } from './lib.mjs';
@@ -106,13 +107,13 @@ try {
   const slow = await apart.newPage();
   let held = 0;
   await slow.route(/mes-gestes-[^/]*\.js/, async (r) => {
-    const res = await r.fetch();
     // (two chunks have this name: the other one is the data, which the gain needs too)
-    if (!(await res.text()).includes('résultat le')) return r.fulfill({ response: res });
+    const file = new URL(`../dist/assets/${r.request().url().split('/').pop()}`, import.meta.url);
+    if (!readFileSync(file, 'utf8').includes('résultat le')) return r.continue();
     held++;
     await slow.waitForSelector('#todo a[href="#outils-economies"]', { timeout: 15000 });
     await slow.focus('#todo a[href="#outils-economies"]');
-    await r.fulfill({ response: res });
+    await r.continue();
   });
   await openDemo(slow, base);
   await slow.waitForSelector('#acts-home a', { timeout: 20000 });
