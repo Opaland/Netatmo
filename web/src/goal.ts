@@ -95,6 +95,10 @@ export function goalProgress(records: DayRecord[], room: string, weather: Weathe
 
 const pct0 = (v: number) => `${Math.round(v * 100)} %`;
 
+/** The stops that explain a part of a fall: begun after the winter before did, and still on. */
+export const stopsOf = (runs: readonly { room: string; from: string; ongoing: boolean; stopped?: { from: string } }[], rooms: ReadonlySet<string>, p: Pick<GoalProgress, 'refFrom' | 'change'>) =>
+  p.change < 0 ? runs.filter((r) => r.stopped && r.ongoing && rooms.has(r.room) && r.stopped.from > p.refFrom) : [];
+
 /**
  * The sentence of the way to the goal: a challenge, never a reproach. `off`: since when the radiator is
  * switched off on purpose, or the one of a bedroom of the group (`part`).

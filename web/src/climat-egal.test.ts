@@ -75,6 +75,22 @@ describe('onWeather, la règle du collecteur (#841)', () => {
     const off = records.filter((r) => r.day < '2025-01-17' || r.day >= '2025-02-01');
     expect(of(off, [{ room: records[0].room, from: '2025-01-17' }])!).toBeLessThan(full * 0.6);
   });
+  it('#1033 : une seule pièce ou le chauffe-eau perd des jours, le mois ne baisse pas', () => {
+    const w: Weather = new Map();
+    const home: DayRecord[] = [];
+    for (let d = '2024-01-01'; d <= '2025-01-31'; d = addDays(d, 1)) {
+      const t = Number(d.slice(8)) % 2 ? 0 : 10; // cold every other day
+      w.set(d, [t - 5, t + 5, t]);
+      for (const [room, cat] of [['a', 'heating'], ['b', 'heating'], ['eau', 'water_heater']] as const) home.push({ day: d, room, cat, kwh: cat === 'heating' ? (18 - t) / 2 : 4 });
+    }
+    const of = (rs: DayRecord[]) => climateMonthly(rs, w, '2025-01-31', lostRoomDays(rs, '2025-01-31')).get(2025)![0]!;
+    const full = of(home);
+    const without = (room: string, from: string) => home.filter((r) => !(r.room === room && r.day >= from && r.day <= '2025-01-24'));
+    expect(of(without('b', '2025-01-10'))).toBeCloseTo(full, 6);
+    expect(of(without('eau', '2025-01-10'))).toBeCloseTo(full, 6);
+    expect(of(without('b', '2025-01-10').filter((r) => !(r.day >= '2025-01-08' && r.day <= '2025-01-14')))).toBeCloseTo(full, 6); // and a cut of the whole home
+    expect(of(without('b', '2025-01-01').filter((r) => !(r.room === 'b' && r.day > '2025-01-05')))).toBeLessThan(full * 0.8); // under a week: as measured
+  });
   it('mois par mois : des jours sans température ne gonflent pas le mois corrigé', () => {
     const full = climateMonthly(records, weather(), '2025-01-31');
     const holes = climateMonthly(records, weather(nine('2024')), '2025-01-31');
@@ -97,7 +113,8 @@ describe('onWeather, la règle du collecteur (#841)', () => {
   it('mois par mois : une archive commencée le 15 ne donne pas une économie au premier mois', () => {
     const w: Weather = new Map();
     for (let d = '2024-11-01'; d <= '2025-11-30'; d = addDays(d, 1)) w.set(d, [0, 10, 5]);
-    const got = climateMonthly([...room('2024-11-15', '2024-11-30'), ...room('2025-11-01', '2025-11-30')], w, '2025-11-30');
+    const both = (f: string, t: string) => [...room(f, t), ...room(f, t).map((r) => ({ ...r, room: 'eau', cat: 'water_heater' as const }))];
+    const got = climateMonthly([...both('2024-11-15', '2024-11-30'), ...both('2025-11-01', '2025-11-30')], w, '2025-11-30');
     expect(got.get(2024)![10]).toBeCloseTo(got.get(2025)![10]!, 9);
   });
 

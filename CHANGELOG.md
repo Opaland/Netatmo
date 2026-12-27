@@ -246,6 +246,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **L'objectif d'une pièce et les mois « à climat égal » suivent la règle des jours sans relevé** (#998, D171) : un mois
   perdu annonçait « Objectif atteint ». Quand le radiateur est arrêté volontairement, l'objectif le dit au lieu
   de féliciter ; « Chauffage par degré-jour » ne compte plus le froid des jours sans relevé.
+- **Un seul appareil qui perd des jours ne fait plus baisser son mois « à climat égal »** (#1033) : ses jours sans
+  relevé sont estimés d'après ses autres jours du mois et le froid de chacun. À moins de sept jours relevés, rien
+  n'est estimé, et la note de la carte le dit.
 - **La facture, le budget et la comparaison des offres comptent les heures creuses de la même façon** (#1020,
   D173) : 27 € les séparaient sur les douze mêmes mois.
 - **Le bois d'une saison se répartit sur toute la saison** (#1005), et non sur les seuls jours dont la météo est connue.

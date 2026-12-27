@@ -201,7 +201,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
           : "Consommation de chaque mois. Les barres hachurées sont des mois incomplets (mois en cours, début de la collecte) ou avec des jours estimés ou perdus : le détail est dans l'infobulle."
     }${
       corrected
-        ? " <strong>À climat égal</strong> : le chauffage de chaque mois est ramené aux <span class=\"term\">degrés-jours</span> d'un mois moyen (le chauffe-eau n'est pas corrigé)."
+        ? " <strong>À climat égal</strong> : le chauffage de chaque mois est ramené aux <span class=\"term\">degrés-jours</span> d'un mois moyen (le chauffe-eau n'est pas corrigé). Les jours sans relevé d'un appareil y sont estimés d'après ses autres jours du mois ; à moins de sept jours relevés, rien n'est estimé."
         : ''
     }</p></details>
   </section>`;

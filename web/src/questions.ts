@@ -2,7 +2,7 @@
 // comes from the records, the verdict (analysis.verdict), the room waterfall
 // (analysis.roomDeltas) and the degree days (analysis.djuBetween).
 import { type DayRecord, MONTHS_LONG, minusYears, onWeather, pctChange, perDjuChange, rawRecords } from './aggregate';
-import { type LostDays, type Weather, djuBetween, roomDeltas, tooFewDays, verdict } from './analysis';
+import { type LostDays, type Weather, daysRead, djuBetween, roomDeltas, tooFewDays, verdict } from './analysis';
 import { andList } from './glossary';
 import { daysBetween } from './periods';
 import { type Drops, type RoomState, coldReasons, coverage } from './windows';
@@ -39,8 +39,8 @@ export interface QuestionInput {
   drops?: Drops; // S-1.26: sharp falls of the half-hour temperature (raw rooms), when collected
   /** #570: rooms switched off on purpose: they stay in a comparison (unmeasuredRooms). */
   stopped?: Set<string>;
-  /** The raw rooms switched off on purpose, with the day declared: a cause of its own, no « usage ». */
-  stoppedSince?: Map<string, string>;
+  /** The raw rooms switched off on purpose, from the day declared to the last day off: a cause of its own, no « usage ». */
+  stops?: { room: string; from: string; to: string }[];
   /** #998: the days without a reading of each raw room (lostRoomDays). */
   lost?: LostDays;
 }
@@ -150,16 +150,15 @@ function why(month: string, first: string, end: string, input: QuestionInput): A
   const c = cost?.(first, end) ?? null;
   const cb = cost?.(pf, pe) ?? null;
   const p = pctChange(now, before)!;
+  const shown = c !== null && cb ? pctChange(c, cb)! : p; // the change as written
   if (c !== null && cb) {
     lines.push(`${capital(monthLabel(month))} a coûté environ ${eur(c)}, contre ${eur(cb)} en ${prevLabel} (${pct(pctChange(c, cb)!)}), pour ${kwh(now)} contre ${kwh(before)}.`);
   } else {
     lines.push(`${capital(monthLabel(month))} : ${kwh(now)}, contre ${kwh(before)} en ${prevLabel} (${pct(p)}). ${cut.size ? `Comparaison sur les ${compared} jours relevés les deux années.` : (out.size || silent.size) && input.cost ? 'Comparaison en kWh.' : 'Sans prix renseigné, je compare en kWh.'}`);
   }
   const price = c !== null && cb ? (input.price?.(first, end) ?? null) : null;
-  if (price) {
-    const said = priceSentence(price, ' de chauffage et d’eau chaude');
-    if (said) lines.push(said);
-  }
+  const priceSaid = priceSentence(price, ' de chauffage et d’eau chaude');
+  if (priceSaid) lines.push(priceSaid);
   const days = compared;
   const dNow = weather ? djuBetween(weather, first, end) : null;
   const dPrev = weather ? djuBetween(weather, pf, pe) : null;
@@ -168,26 +167,25 @@ function why(month: string, first: string, end: string, input: QuestionInput): A
     const r = Math.round(climate);
     lines.push(`Météo : ${nf0.format(dNow.dju)} degrés-jours contre ${nf0.format(dPrev.dju)} (${pct(climate)}) : il a fait ${r > 0 ? 'plus froid' : r < 0 ? 'plus doux' : 'aussi froid'}.`);
     // a radiator switched off on purpose since (a stove…) is a change of its own: out of the « usages »
-    const off = new Set([...(input.stoppedSince ?? [])].filter(([, day]) => day > pf && day <= end).map(([id]) => id));
+    // (it only explains a fall: a room heated more before its stop, or since, is a usage)
+    const stops = new Set((input.stops ?? []).filter((s) => s.from > pf && s.from <= end && s.to >= first).map((s) => s.room));
     const raw = rawRecords(records);
-    const moved = [...roomDeltas(raw.filter((r) => off.has(r.room)), first, end)].map(([id, d]) => ({ id, diff: d.now - d.before })).filter((d) => Math.abs(d.diff) >= 1);
+    const moved = [...roomDeltas(raw.filter((r) => stops.has(r.room)), first, end)].map(([id, d]) => ({ id, diff: d.now - d.before })).filter((d) => d.diff <= -1);
+    const off = new Set(moved.map((d) => d.id));
     const movedKwh = moved.reduce((s, d) => s + d.diff, 0);
     const measured = onWeather(raw.filter((r) => !off.has(r.room)), weather!); // #841
     const hNow = sum(measured, first, end, 'heating');
     const hPrev = sum(measured, pf, pe, 'heating');
     const usage = perDjuChange(hNow, dNow.dju, hPrev, dPrev.dju, MONTH_MIN_DJU);
-    if (usage !== null) {
-      lines.push(`À climat égal, le chauffage par degré-jour a évolué de ${pct(usage)}${moved.length ? `, hors ${andList(moved.map((d) => roomName(d.id)))}` : ''}.`);
-      const paid = price ? price.eur : 0;
-      const gap = now - before;
-      // no cause for a gap that is not there, and the price before the others when it weighs more
-      if (Math.abs(p) < 3 && Math.abs(paid) < 1) lines.push('Au total, à peu près autant que l’an dernier.');
-      else if (c !== null && cb && Math.abs(paid) >= 1 && Math.abs(paid) > Math.abs(c - cb - paid)) lines.push('L’écart vient surtout du prix du kWh.');
-      else if (moved.length && movedKwh * gap > 0 && Math.abs(movedKwh) * 2 >= Math.abs(gap)) lines.push(`L’écart vient surtout d’un radiateur arrêté volontairement : ${andList(moved.map((d) => `${roomName(d.id)} (${signedKwh(d.diff)})`))}.`);
-      else lines.push(Math.abs(climate) >= Math.abs(usage) ? 'L’écart vient surtout de la météo.' : 'L’écart vient surtout des usages (réglages, présence, aération).');
-    } else {
-      lines.push('Trop peu de chauffage pour séparer l’effet du froid de celui des usages.');
-    }
+    const paid = priceSaid && price ? price.eur : 0;
+    const gap = now - before;
+    if (usage !== null) lines.push(`À climat égal, le chauffage par degré-jour a évolué de ${pct(usage)}${moved.length ? `, hors ${andList(moved.map((d) => roomName(d.id)))}` : ''}.`);
+    // no cause for a gap that is not there, and the price before the others when it weighs more
+    if (Math.abs(shown) < 3) lines.push('Au total, à peu près autant que l’an dernier.');
+    else if (c !== null && cb && paid && Math.abs(paid) > Math.abs(c - cb - paid)) lines.push('L’écart vient surtout du prix du kWh.');
+    else if (movedKwh * gap > 0 && Math.abs(movedKwh) * 2 >= Math.abs(gap)) lines.push(`L’écart vient surtout ${moved.length > 1 ? 'de radiateurs arrêtés' : 'd’un radiateur arrêté'} volontairement : ${andList(moved.map((d) => `${roomName(d.id)} (${signedKwh(d.diff)})`))}.`);
+    else if (usage === null) lines.push('Trop peu de chauffage pour séparer l’effet du froid de celui des usages.');
+    else lines.push(Math.abs(climate) >= Math.abs(usage) ? 'L’écart vient surtout de la météo.' : 'L’écart vient surtout des usages (réglages, présence, aération).');
   } else {
     lines.push('Météo incomplète pour ces deux mois : je ne peux pas séparer l’effet du froid de celui des usages.');
   }
@@ -209,8 +207,8 @@ function normal(month: string, first: string, end: string, input: QuestionInput)
   const silent = longLosses(measured, lost, first, end); // as on the Accueil (#1000)
   const records = withoutRooms(measured, silent).records;
   const v = verdict(records, first, end, input.weather, undefined, lost);
-  const readDays = new Set(records.filter((r) => r.day >= first && r.day <= end).map((r) => r.day)).size;
-  if (!v && readDays && lost.size && tooFewDays(readDays, daysBetween(first, end))) return cannot(`trop peu de jours relevés en ${monthLabel(month)} (${readDays} sur ${daysBetween(first, end)})`);
+  const seen = daysRead(records, first, end, lost);
+  if (!v && seen.few) return cannot(`trop peu de jours relevés en ${monthLabel(month)} (${seen.read} sur ${seen.total})`);
   if (!v) return cannot(`il n’y a ni consommation en ${monthLabel(month)}, ni le même mois une année précédente pour comparer`);
   const lines = [
     ...(out.size ? [`${capital(unmeasuredPhrase(out, input.roomName))}.`] : []),

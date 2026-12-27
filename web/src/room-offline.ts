@@ -121,6 +121,17 @@ export function applyStopped(runs: OfflineRun[], stopped: StoppedRoom[], minDays
 }
 
 /**
+ * A radiator switched off on purpose may still send its days, at 0: from its last heated day on they
+ * are no reading, so that every screen says the same stop. One heated again since keeps its days.
+ */
+export function withoutIdleStops(records: DayRecord[], stopped: StoppedRoom[]): DayRecord[] {
+  if (!stopped.length) return records;
+  const idle = new Map(stopped.map((s) => [s.room, addDays(s.from, -1)])); // the last day kept
+  for (const r of records) if (r.kwh > 0 && r.day > (idle.get(r.room) ?? '9')) idle.set(r.room, r.day);
+  return records.filter((r) => r.day <= (idle.get(r.room) ?? '9'));
+}
+
+/**
  * Runs of OFFLINE_MIN_DAYS days or more where a room had no reading while at least one other
  * room had one. A room is followed from its first reading on; the days lost for every room
  * (Intuis returned nothing) are a gap of the source, not a room offline, and are skipped.

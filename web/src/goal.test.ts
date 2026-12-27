@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { type DayRecord, addDays, minusYears } from './aggregate';
 import type { Weather } from './analysis';
-import { GOAL_CHOICES, MAX_GOAL, goalOf, goalProgress as progress, goalSentence, validGoals, withGoal } from './goal';
+import { GOAL_CHOICES, MAX_GOAL, goalOf, goalProgress as progress, goalSentence, stopsOf, validGoals, withGoal } from './goal';
 import { lostRoomDays } from './room-offline';
 
 const LAST = '2026-01-31';
@@ -87,6 +87,17 @@ describe('objectif de pièce à climat égal (#152)', () => {
     expect(goalSentence(p, '1 oct.')).toMatch(/le radiateur est arrêté depuis le 1 oct\. : l’objectif ne dit plus rien/);
     expect(goalSentence(p, '1 oct.', true)).toMatch(/le radiateur d’une des chambres est arrêté depuis le 1 oct\./);
     for (const part of [false, true]) expect(goalSentence(p, '1 oct.', part)).not.toMatch(/atteint/);
+  });
+
+  it('seul un arrêt encore en cours, plus récent que l’hiver comparé, explique une baisse', () => {
+    const p = { refFrom: '2024-10-15', change: -20 };
+    const run = (from: string, ongoing = true) => [{ room: 'a', from, ongoing, stopped: { from } }];
+    const rooms = new Set(['a']);
+    expect(stopsOf(run('2025-10-01'), rooms, p)).toHaveLength(1);
+    expect(stopsOf(run('2024-06-01'), rooms, p)).toHaveLength(0); // off both winters
+    expect(stopsOf(run('2025-10-01', false), rooms, p)).toHaveLength(0); // heated again
+    expect(stopsOf(run('2025-10-01'), rooms, { ...p, change: 5 })).toHaveLength(0);
+    expect(stopsOf(run('2025-10-01'), new Set(['b']), p)).toHaveLength(0);
   });
 
   it('arrondi : −9,6 % s’affiche −10 %, et se lit comme l’objectif de −10 % atteint', () => {

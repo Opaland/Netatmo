@@ -23,7 +23,6 @@ import {
   expectedLabel,
   homeRange,
   periodPhrase,
-  missedKwh,
   restOfPeriod,
   scopeTitle,
   leftOut,
@@ -102,18 +101,18 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
 
 // ------------------------------------------------------------------ verdict and gauge
 /** Spent, expected and projected at the end of the period, in the unit of the screen. */
-function projection(records: DayRecord[], r: HomeRange, v: Verdict | null, spent: ReturnType<typeof money>): number | null {
+function projection(records: DayRecord[], r: HomeRange, v: Verdict | null, spent: ReturnType<typeof money>, missed: number): number | null {
   if (r.period === '12m') return null;
   const price = spent.unit === '€' ? (spent.kwh > 0 ? spent.value / spent.kwh : avgPrice(records)) : null;
   if (r.period === 'year') {
     const p = projectYear(records, r.to);
     if (!p) return null;
-    const projected = p.projected * (1 + missedKwh(v) / p.ytd);
+    const projected = p.projected * (1 + missed / p.ytd);
     return spent.unit === '€' ? projectedCost(spent.value, p.ytd, projected, price) : projected;
   }
   const toCome = restOfPeriod(records, r.to, r.end, firstDay(), v ? v.actual / v.expected : 1);
   if (toCome === null) return null;
-  const rest = toCome + missedKwh(v);
+  const rest = toCome + missed;
   return spent.value + (spent.unit === '€' ? (price === null ? 0 : rest * price) : rest);
 }
 
@@ -136,7 +135,7 @@ function explainLink(r: HomeRange): string {
  */
 function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number]> | null = null): string {
   const { records, spent, v, left } = sc;
-  const end = projection(records, r, v, spent);
+  const end = projection(records, r, v, spent, sc.missed);
   if (!v || !sc.m) {
     const amount = spent.unit === '€' ? fmtEur(spent.value) : fmtKwh(spent.kwh);
     const what = `<b class="num">${esc(amount)}</b>${
@@ -215,7 +214,7 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
     spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w) + (burnt ? burnt[unit === '€' ? 1 : 0] : 0), water: w, missing: !read.has(d) });
   }
   // the days without a reading are in the projection, not in the days to come
-  const missed = missedKwh(sc.v) * (unit === '€' && sc.elec.kwh > 0 ? sc.elec.value / sc.elec.kwh : 1);
+  const missed = sc.missed * (unit === '€' && sc.elec.kwh > 0 ? sc.elec.value / sc.elec.kwh : 1);
   const model = stripModel(spent, Number(r.end.slice(8, 10)), expected, end === null ? null : end - missed);
   const some = (k: 'heating' | 'water') => spent.some((x) => x[k] > 0);
   const perDay = (v: number) => (unit === '€' ? `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : fmtKwh(v));
@@ -275,11 +274,11 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
   const mv = ms.v;
   const versus = (from: string, to: string, w: Map<string, [number, number]> | null = null) => {
     const p = yoy(records, from, to, w);
-    return p === null ? `<span class="delta neutral">${NO_REFERENCE}</span>` : comparison(p, vsLabel(from, to)) + yoyGapNote(records, from, to);
+    return p === null ? `<span class="delta neutral">${(from === monthFrom ? ms : ys).few ? 'trop peu de jours relevés pour comparer' : NO_REFERENCE}</span>` : comparison(p, vsLabel(from, to)) + yoyGapNote(records, from, to);
   };
   // the year-end projection: real cost so far + the kWh still to come (#291)
   const p = projectYear(ys.records, last);
-  const end = projection(ys.records, homeRange('year', last), ys.v, yr);
+  const end = projection(ys.records, homeRange('year', last), ys.v, yr, ys.missed);
   // the year before over the same scope: the same rooms, the wood counted when it counts now
   const prev = spentIn(
     ys.records.filter((r) => r.room !== WOOD_ROOM), // the wood is added by spentIn, at its own price

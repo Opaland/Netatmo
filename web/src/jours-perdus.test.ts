@@ -2,12 +2,12 @@
 // counts the days read, and says how many are not.
 import { describe, expect, it } from 'vitest';
 import { type DayRecord, addDays, minusYears } from './aggregate';
-import { type Weather, verdict } from './analysis';
+import { type Weather, comparedToExpected, daysRead, verdict } from './analysis';
 import { answer } from './questions';
 import { explainMonth } from './explain';
 import { countedRows, missedKwh, restOfPeriod } from './home';
 import { stripModel } from './month-strip';
-import { type OfflineRun, longLosses, lostDaysIn, lostRoomDays, lostText, notComparable, pairedRecords, unreadDays } from './room-offline';
+import { type OfflineRun, type StoppedRoom, applyStopped, longLosses, lostDaysIn, lostRoomDays, lostText, notComparable, offlineRuns, pairedRecords, unreadDays, withoutIdleStops } from './room-offline';
 
 const LAST = '2026-02-28';
 /** 10 kWh a day in each room (heating), 4 of hot water, from 2024-01-01; `gone` says the days a room misses. */
@@ -212,6 +212,18 @@ describe('trop peu de jours relevés : rien n’est conclu', () => {
     expect(explainMonth({ ...base, records: all })).toBeNull();
     expect(explainMonth({ ...base, records: records().filter((r) => r.day <= to) })).not.toBeNull();
   });
+  it('ce que les jours perdus ont consommé reste connu : une projection ne s’effondre pas', () => {
+    const rs = records(between('2026-01-03', '2026-01-10')).filter((r) => r.day <= '2026-01-12');
+    const gone = lostRoomDays(rs, '2026-01-12');
+    expect(verdict(rs, '2026-01-01', '2026-01-12', weather, '2024-01-01', gone)).toBeNull();
+    expect(comparedToExpected(rs, '2026-01-01', '2026-01-12', weather, '2024-01-01', gone)!.missing).toBeCloseTo(8 * 24, 0);
+  });
+  it('un arrêt déclaré, ou la perte d’une pièce non comptée, n’est pas un jour perdu', () => {
+    const rs = records((r, d) => (r === 'chambre' && d >= '2026-02-04') || (r === 'salon' && d === '2024-05-05'));
+    const alone = rs.filter((r) => r.room === 'chambre');
+    const gone = lostRoomDays(rs, LAST, [{ room: 'chambre', from: '2026-02-04' }]);
+    expect(daysRead(alone, '2026-02-01', LAST, gone)).toEqual({ read: 28, total: 28, few: false });
+  });
   it('au tout début d’une période, un jour perdu n’efface pas le verdict', () => {
     const rs = records((_, d) => d === '2026-02-02').filter((r) => r.day <= '2026-02-03');
     expect(verdict(rs, '2026-02-01', '2026-02-03', weather, '2024-01-01', lostRoomDays(rs, '2026-02-03'))).not.toBeNull();
@@ -222,10 +234,25 @@ describe('« Pourquoi ce mois » : la cause dite est la bonne', () => {
   const input = (rs: DayRecord[], more = {}) => ({ records: rs, weather, lastDay: LAST, cost: null, roomName: (id: string) => id, ...more });
   it('un radiateur arrêté volontairement n’est pas un usage', () => {
     const rs = records().map((r) => (r.room === 'chambre' && r.day >= '2025-10-01' ? { ...r, kwh: 0 } : r));
-    const said = answer('why', '2026-02', input(rs, { stopped: new Set(['chambre']), stoppedSince: new Map([['chambre', '2025-10-01']]) })).lines.join(' ');
+    const said = answer('why', '2026-02', input(rs, { stopped: new Set(['chambre']), stops: [{ room: 'chambre', from: '2025-10-01', to: LAST }] })).lines.join(' ');
     expect(said).toMatch(/surtout d’un radiateur arrêté volontairement : chambre \(−280.kWh\)/);
     expect(said).not.toMatch(/surtout des usages/);
     expect(answer('why', '2026-02', input(rs)).lines.join(' ')).toMatch(/surtout des usages/); // not declared
+  });
+  it('un arrêt n’explique jamais une hausse, et se dit même s’il ne reste aucun chauffage', () => {
+    const more = records().map((r) => (r.room === 'chambre' && r.day >= '2026-02-01' ? { ...r, kwh: 20 } : r));
+    const stops = [{ room: 'chambre', from: '2026-02-25', to: LAST }];
+    expect(answer('why', '2026-02', input(more, { stops })).lines.join(' ')).toMatch(/surtout des usages/);
+    const alone = records((r) => r === 'salon').map((r) => (r.room === 'chambre' && r.day >= '2025-10-01' ? { ...r, kwh: 0 } : r));
+    expect(answer('why', '2026-02', input(alone, { stops: [{ room: 'chambre', from: '2025-10-01', to: LAST }] })).lines.join(' ')).toMatch(/radiateur arrêté volontairement : chambre/);
+  });
+  it('un radiateur arrêté qui envoie des 0 est arrêté partout ; rallumé, il ne l’est plus', () => {
+    const stopped = [{ room: 'chambre', from: '2025-10-01' }] as StoppedRoom[];
+    const rooms = [{ id: 'salon', category: 'heating' }, { id: 'chambre', category: 'heating' }];
+    const runs = (rs: DayRecord[]) => applyStopped(offlineRuns(withoutIdleStops(rs, stopped), rooms, LAST), stopped);
+    const off = records().map((r) => (r.room === 'chambre' && r.day >= '2025-10-01' ? { ...r, kwh: 0 } : r));
+    expect(runs(off)).toEqual([expect.objectContaining({ room: 'chambre', from: '2025-10-01', to: LAST, ongoing: true, stopped: stopped[0] })]);
+    expect(runs(off.map((r) => (r.room === 'chambre' && r.day >= '2026-02-20' ? { ...r, kwh: 5 } : r)))).toEqual([]);
   });
   it('sans écart, aucune cause', () => {
     const said = answer('why', '2026-02', input(records())).lines.join(' ');

@@ -8,7 +8,8 @@ import { activeRooms, costAvailable, costOf, esc, lastDay, offCol, priceAt, useT
 import { html } from '../trusted';
 import { loadingText } from '../components';
 import { priceChange } from '../price-change';
-import { offlineInfo, stoppedRooms, stoppedShown } from './offline-rooms';
+import { offlineInfo, stoppedShown } from './offline-rooms';
+import { runStart } from '../room-offline';
 import { type Drops, type RoomState, bedroomGrouping } from '../windows';
 
 let month: string | null = null;
@@ -65,7 +66,7 @@ export function mountQuestions(el: HTMLElement | null) {
         groupOf: bedroomGrouping((rawDataset() ?? ds).meta.rooms, false),
         drops: drops?.ds === raw ? (drops.value ?? undefined) : undefined,
         stopped: stoppedShown(),
-        stoppedSince: new Map(stoppedRooms().map((s) => [s.room, s.from])),
+        stops: offlineInfo().raw.runs.filter((r) => r.stopped).map((r) => ({ room: r.room, from: runStart(r), to: r.to })),
         lost: offlineInfo().lost,
       })
     : null;

@@ -54,7 +54,7 @@ export function renderExplain(view: HTMLElement, asked?: string) {
     .map((m) => `<option value="${m}"${m === month ? ' selected' : ''}>${esc(cap(monthLong(m)))}</option>`)
     .join('')}</select></label>`;
   if (!e) {
-    view.innerHTML = html(`<div class="periodbar">${select}</div><section class="card"><p class="hint">Pas assez de jours relevés à la fois ce mois-là et un an plus tôt pour comparer.</p></section>`);
+    view.innerHTML = html(`<div class="periodbar">${select}</div><section class="card"><p class="hint">Rien à comparer : trop peu de jours relevés à la fois ce mois-là et un an plus tôt, ou aucune consommation un an plus tôt.</p></section>`);
     return;
   }
   const price = costAvailable() ? avgPrice(d.records) : null;

@@ -41,9 +41,10 @@ import { lazyAction, lazyCard } from '../lazy';
  * of the fall is that, not the household's effort. Nothing to say of a rise: a radiator switched off
  * makes none.
  */
-function stoppedNote(from: string, to: string, change: number): string {
+function stoppedNote(from: string, to: string, change: number, deltas: Map<string, { now: number; before: number }>): string {
+  const fell = (id: string) => (deltas.get(id)?.now ?? 0) < (deltas.get(id)?.before ?? 0); // heated again since: no part of a fall
   if (change >= 0) return '';
-  const off = [...new Map([...stoppedIn(minusYears(from), minusYears(to)), ...stoppedIn(from, to)].map((s) => [s.id, s])).values()].filter((s) => runStart(s.run) > minusYears(from)); // off all along: no change
+  const off = [...new Map([...stoppedIn(minusYears(from), minusYears(to)), ...stoppedIn(from, to)].map((s) => [s.id, s])).values()].filter((s) => runStart(s.run) > minusYears(from) && fell(s.id)); // off all along: no change
   const why = off.every((s) => s.run.stopped?.reason === 'poele') ? 'd’un autre mode de chauffage' : 'de radiateurs arrêtés volontairement';
   return off.length ? ` Une partie vient ${why}, pas des réglages : ${esc(off.map((s) => `${s.name}, radiateur ${offlineText(s.run)}`).join(' ; '))}.` : '';
 }
@@ -155,7 +156,7 @@ export function renderReport(view: HTMLElement) {
       <li>Empreinte carbone : <strong>≈ ${fmtCo2(tot * co2Factor())}</strong> (${fmtKwh(tot)} × ${fmtFactor(co2Factor())}, ${co2Factor() === CO2_DEFAULT ? esc(CO2_SOURCE) : 'facteur choisi par le foyer'}).</li>
       ${peak.d ? `<li>Jour le plus consommateur : <strong>${longDate(peak.d)}</strong> (${fmtKwh(peak.v)}).</li>` : ''}
       ${roomsSorted[0] ? `<li>Pièce la plus consommatrice : <strong>${esc(roomsSorted[0].name)}</strong> (${fmtKwh(ranked.get(roomsSorted[0].id)?.now ?? 0)}).</li>` : ''}
-      ${climate !== null ? `<li>À climat égal, le chauffage${withWood !== null ? ' électrique' : ''} a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${withWood !== null ? `, et de <strong>${pct(withWood)}</strong> avec le bois du poêle (${fmtKwh(burnt[0])}, contre ${fmtKwh(burnt[1])}), qui l’a en partie remplacé` : ''}${caveat ? ` (${esc(caveat)})` : ''}.${withWood === null ? stoppedNote(cmpFrom, cmpTo, climate) : ''}</li>` : ''}
+      ${climate !== null ? `<li>À climat égal, le chauffage${withWood !== null ? ' électrique' : ''} a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${withWood !== null ? `, et de <strong>${pct(withWood)}</strong> avec le bois du poêle (${fmtKwh(burnt[0])}, contre ${fmtKwh(burnt[1])}), qui l’a en partie remplacé` : ''}${caveat ? ` (${esc(caveat)})` : ''}.${withWood === null ? stoppedNote(cmpFrom, cmpTo, climate, deltas) : ''}</li>` : ''}
       ${slope !== null ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${slope} kWh</strong>${slopeAlone ? ' d’électricité' : ''} de plus par jour pour chaque degré en moins dehors${slopeAlone ? `, ${slopeWood} kWh avec le bois du poêle` : ''}.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
