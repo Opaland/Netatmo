@@ -44,7 +44,7 @@ export function mountDepart(zone: HTMLElement | null) {
     <div id="dep-result" aria-live="polite"></div>
     <h3 class="money-h">Avant de fermer la porte</h3>
     <ol class="dep-steps">
-      <li>Passer les radiateurs en mode absence dans l’application du fabricant, avec la date du retour : la remontée commence avant vous.</li>
+      <li>Passer les radiateurs en mode absence dans l’application du fabricant, avec la date du retour si elle la demande. Sinon, compter quelques heures pour que les pièces remontent.</li>
       ${off.length ? `<li><strong>À régler sur place</strong>, hors ligne : ${esc(off.map((o) => o.name).join(', '))}. L’ordre donné à distance n’y arrivera pas.</li>` : ''}
       ${water.size ? '<li>Couper le chauffe-eau au tableau électrique. Au retour, le laisser chauffer un cycle complet avant la première douche.</li>' : ''}
       <li>Par temps de gel, garder au moins le hors-gel dans les pièces où passe l’eau.</li>
@@ -78,11 +78,11 @@ export function mountDepart(zone: HTMLElement | null) {
     const total = low.eur !== null && high.eur !== null ? range(low.eur, high.eur, fmtEur) : range(low.kwh, high.kwh, fmtKwh);
     const money = (kwh: number, price: number | null) => {
       const e = eur(kwh, price);
-      return `≈ ${fmtKwh(kwh)}${e === null ? '' : `, ${e < 1 ? 'moins de 1 €' : fmtEur(e)}`}`;
+      return `≈ ${fmtKwh(Math.round(kwh))}${e === null ? '' : `, ${e < 1 ? 'moins de 1 €' : fmtEur(e)}`}`;
     };
     result.innerHTML = html(`<p class="bill-lead">${
       worth ? `<b class="num" id="dep-total">${total}</b> d’économie` : '<b id="dep-total">Presque rien à gagner</b>'
-    } pour ${nights} nuit${nights > 1 ? 's' : ''}, du ${esc(dayShort(from.value))} au ${esc(dayShort(to.value))}.</p>
+    } du ${esc(dayShort(from.value))} au ${esc(dayShort(to.value))} (${nights} nuit${nights > 1 ? 's' : ''}).</p>
       <dl class="bill-lines">${
         heat
           ? line(

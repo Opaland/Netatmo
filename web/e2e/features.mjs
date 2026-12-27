@@ -727,6 +727,24 @@ try {
       check(/hors ligne/.test(await page.locator('#etat-todo').innerText()), '#888 : la consigne ne dit pas que la pièce est hors ligne');
     }
     await checkHeight(page, 'etat', 'iphone');
+    // « Je pars »: a longer absence saves more, crossed dates are said, the room out of reach is
+    // named, and nothing of an empty home is written on the device
+    const kept = () => page.evaluate(() => JSON.stringify({ ...localStorage }));
+    await page.evaluate(() => void (location.hash = '#outils-depart'));
+    await page.waitForSelector('#dep-total');
+    const before = await kept();
+    const total = async () => Number((await page.locator('#dep-total').innerText()).replace(/[\s\u00a0\u202f]/g, '').match(/\d+/)?.[0] ?? 0);
+    const week = await total();
+    const from = await page.locator('#dep-from').inputValue();
+    const later = (n) => new Date(Date.parse(from) + n * 86400000).toISOString().slice(0, 10);
+    await page.locator('#dep-to').fill(later(21));
+    const long = await total();
+    check(long > week, `« Je pars » : trois semaines (${long} €) ne rapportent pas plus qu'une (${week} €)`);
+    await page.locator('#dep-to').fill(later(-2));
+    check(/retour après le départ/.test(await page.locator('#dep-result').innerText()), '« Je pars » : un retour avant le départ n’est pas dit');
+    check(/hors ligne\s: \S/.test(await page.locator('.dep-steps').innerText()), '« Je pars » : la pièce hors ligne n’est pas nommée');
+    const after = await kept();
+    check(after === before && !after.includes(later(21)), '« Je pars » : des dates d’absence sont écrites sur l’appareil');
   }
 
   // #311 / #302: Accueil holds in 3 iPhone screens; one period for the screen, each comparison named

@@ -308,6 +308,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
            <ul class="absence-list">${rows.join('')}</ul>${onlyLine}`
         : '<p class="hint">Aucune absence détectée. Vous pouvez en ajouter une pour juger la consommation de cette période.</p>'
     }
+    <p><a class="link" href="#outils-depart">Préparer une absence à venir</a></p>
     <div class="absence-add">
       <label class="money-field">Du <input type="date" id="abs-from" min="${firstDay()}" max="${lastDay()}"></label>
       <label class="money-field">Au <input type="date" id="abs-to" min="${firstDay()}" max="${lastDay()}"></label>
