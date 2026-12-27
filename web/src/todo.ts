@@ -1,5 +1,7 @@
 // Direction D (D140), « À faire »: what calls for an action on the Accueil, as one
 // short list of rows to touch, in place of stacked alerts. Pure: the views give the items.
+import { BUDGET_SCOPE_WORDS, type BudgetScope } from './bill';
+import { withUnit } from './glossary';
 
 export type TodoState = 'bad' | 'warn' | 'info';
 
@@ -18,7 +20,7 @@ export interface TodoItem {
 }
 
 /** Ranks of the sources: a home that is cold, then data that stop, then money. */
-export const TODO_RANK = { cold: 1, offline: 2, renew: 3, tariff: 4 } as const;
+export const TODO_RANK = { cold: 1, offline: 2, renew: 3, tariff: 4, budget: 5 } as const;
 
 /** The items in the order of the list, one per key (the last given wins). */
 export function orderTodo(items: TodoItem[]): TodoItem[] {
@@ -47,15 +49,20 @@ export function offlineItem(rooms: { name: string; since: string; href: string }
   };
 }
 
-/** The tokens to renew as one item; `lines` are their sentences (« Linky : expire le 12 nov. »). */
+/**
+ * The tokens to renew as one item; `lines` are their sentences (« Linky : expire le 12 nov. »).
+ * #910: one source says its sentence, several say their names only (the detail is on the page
+ * the row leads to).
+ */
 export function renewItem(lines: string[], href: string): TodoItem | null {
   if (!lines.length) return null;
+  const said = lines.length > 1 ? namesList(lines.map((l) => l.split(' : ')[0])) : lines[0];
   return {
     key: 'renew',
     rank: TODO_RANK.renew,
     state: 'warn',
     title: lines.length > 1 ? `Renouveler ${lines.length} jetons` : 'Renouveler un jeton',
-    sub: `${lines.join(' ; ')}.`,
+    sub: said.endsWith('.') ? said : `${said}.`,
     href,
   };
 }
@@ -65,4 +72,23 @@ export function daysSpan(days: number[]): string {
   const lo = Math.min(...days);
   const hi = Math.max(...days);
   return lo === hi ? `${hi} jour${hi > 1 ? 's' : ''}` : `${lo} à ${hi} jours`;
+}
+
+const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const eur = (v: number) => withUnit(nf0.format(Math.round(v)), '€');
+
+/**
+ * #801: the year heads above the budget (bill.ts, budgetAlert: with its margin, so that the row
+ * does not come and go). What the budget counts is said with the amounts (#749: a total, a scope).
+ */
+export function budgetItem(o: { year: number; scope: BudgetScope; projected: number; budget: number }, href: string): TodoItem {
+  const words = BUDGET_SCOPE_WORDS[o.scope];
+  return {
+    key: 'budget',
+    rank: TODO_RANK.budget,
+    state: 'warn',
+    title: `Budget ${o.year} dépassé en projection`,
+    sub: `${words[0].toUpperCase()}${words.slice(1)}\u00a0: ≈ ${eur(o.projected)} prévus pour un budget de ${eur(o.budget)}.`,
+    href,
+  };
 }

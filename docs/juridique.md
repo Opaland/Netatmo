@@ -36,6 +36,7 @@ chaque service et on met à jour la date de lecture ci-dessous. Une date de plus
 | Meross (prises, facultatif, #701) | **API non officielle** : le cloud de l'application Meross, par la bibliothèque communautaire [`meross_iot`](https://github.com/albertogeniola/MerossIot) (licence **MIT**), avec l'e-mail et le mot de passe du compte du foyer | Meross ne publie aucune API pour ses comptes. Les conditions d'utilisation du compte Meross **n'ont pas été lues par le projet** (aucune requête vers Meross depuis une session de développement) : elles sont **à vérifier par le propriétaire**, qui seul peut dire si elles tolèrent un client non officiel pour ses propres appareils (geste G2, hypothèse H9 de l'[étude](etudes/meross-cloud.md)) | non lues | **Élevé** |
 | Home Assistant (import manuel, facultatif, S-1.18) | Logiciel libre installé **chez le foyer** ; aucun service tiers : export local, import par le collecteur sur l'ordinateur du foyer | Licence Apache 2.0 du logiciel ; pas de conditions de service. Le [jeton longue durée](https://www.home-assistant.io/docs/authentication/) sert seulement à l'export, sur le réseau local ; il n'est ni dans le dépôt ni dans les secrets GitHub | 9 nov. 2026 | Faible |
 | Anthropic (analyse IA, facultative) | API payante, clé du foyer | Conditions commerciales d'Anthropic, acceptées à la création de la clé sur platform.claude.com (anciennement console.anthropic.com) ; non relues en détail pour cette page | 9 nov. 2026 | Faible |
+| Notifications du navigateur (Web Push, facultatif, #800) : service de push de Google (Chrome, Android), d'Apple (iOS, Safari), de Mozilla (Firefox) ou de Microsoft (Edge) | Service du navigateur de chaque appareil abonné, sans compte ni clé du projet ; la collecte lui remet un message **chiffré de bout en bout** (RFC 8291), signé par une clé propre à l'abonnement (RFC 8292) | **Conditions non lues par le projet** : ce sont celles du navigateur et du système de l'appareil, déjà acceptées par son utilisateur. Le service voit l'heure, une taille toujours la même, l'adresse du site ; jamais le texte | non lues | Faible : sans lui, les issues et leurs e-mails continuent |
 | GitHub (dépôt, Actions, Pages) | Compte du foyer | Conditions de GitHub (non relues en détail pour cette page) ; un dépôt public expose le code et les fichiers **chiffrés**, jamais les secrets | 9 nov. 2026 | Faible |
 
 ### Intuis : ce qu'il faut savoir
@@ -186,6 +187,14 @@ toutes ouvertes.
     pseudonyme (« Pièce A », « Capteur B », S-5.7, `collector/insights.py` `pseudonyms()` ; « prise 1 », #717), jamais
     leurs noms ; la correspondance reste dans les données chiffrées et l'application montre
     exactement ce qui a été envoyé (#365).
+  - **notifications sur le téléphone** (#800, facultatif) : l'abonnement de chaque appareil (son
+    adresse chez le service de push de son navigateur, ses clés, les alertes choisies, la clé qui
+    signe ses messages) est scellé dans le navigateur et gardé en secret du dépôt
+    (`PUSH_SUBSCRIPTION_1` à `_6`), illisible ensuite ; le texte d'une notification ne porte **ni
+    valeur ni nom** (un titre, une phrase fixe, l'écran à ouvrir ; la date pour un jour inhabituel) ;
+    le service de push ne peut pas le lire et n'en voit que l'heure et la taille, la même pour toutes
+    les alertes ; « Désactiver » résilie l'abonnement et retire le secret
+    ([étude](etudes/web-push.md)) ;
 - Informez les membres du foyer de ce qui est archivé et de qui peut le lire (toute personne qui
   connaît la phrase de passe).
 

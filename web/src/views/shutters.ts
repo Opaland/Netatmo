@@ -123,7 +123,7 @@ function draw(zone: HTMLElement) {
       <label>Autre soir <input type="date" data-shutters="day" max="${t}" value="${addDays(t, -1)}" style="padding:var(--space-1);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-card)"></label>
       <button type="button" class="primary small" data-shutters="add">Noter</button>
     </div>
-    <p class="hint muted">${notes.length ? `${notes.length} soir${notes.length > 1 ? 's' : ''} noté${notes.length > 1 ? 's' : ''}` : 'Aucun soir noté.'}
+    <p class="hint muted">${notes.length ? `${notes.length} soir${notes.length > 1 ? 's' : ''} noté${notes.length > 1 ? 's' : ''}.` : 'Aucun soir noté.'}
       Les notes restent sur cet appareil (rien n'est envoyé) : exportez-les pour les garder ou les reprendre sur un autre appareil.</p>
     ${
       recent.length

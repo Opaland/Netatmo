@@ -12,7 +12,7 @@ import { homeAwayHours } from '../away';
 import { alert, card, legend, list, scheduleBand, tile, countedText } from '../components';
 import { loadRoom30, loadRoomState } from '../data';
 import { dayShort, fmt1, hourMin, hourRange } from '../glossary';
-import { type HcPeriod, periodsFromR30, periodsText, rangesOn, rangesText, slotMask, toHours } from '../offpeak';
+import { type HcRange, type TypedRange, declaredRangesOn, periodsFromR30, periodsText, rangesOn, rangesText, slotMask, toHours } from '../offpeak';
 import { scheduleOf } from '../piece';
 import {
   LATE_SLOTS,
@@ -33,6 +33,7 @@ import { routeKey } from '../router';
 import { tenant } from '../tenant';
 import { esc, fmtEur, fmtKwh, hcHpAt, nf0 } from '../ui';
 import '../plannings.css';
+import { typedRangesOf } from './offpeak-state';
 
 const DAYS = 28;
 const at = (slot: number) => hourMin(Math.floor(slot / 2), (slot % 2) * 30);
@@ -83,21 +84,27 @@ export async function mountPlannings(zone: HTMLElement | null) {
     );
     return;
   }
-  const [r30, rs] = await Promise.all([loadRoom30(d, addDays(d.meta.last_day, -DAYS - 14)), d.meta.has_roomstate ? loadRoomState(d).catch(() => null) : Promise.resolve(null)]);
+  const [r30, rs, typed] = await Promise.all([
+    loadRoom30(d, addDays(d.meta.last_day, -DAYS - 14)),
+    d.meta.has_roomstate ? loadRoomState(d).catch(() => null) : Promise.resolve(null),
+    typedRangesOf(d).catch(() => [] as TypedRange[]),
+  ]);
   if (ds !== d || !zone.isConnected) return;
   zone.removeAttribute('aria-busy');
-  zone.innerHTML = html(render(r30, rs ? homeAwayHours(rs) : new Map()));
+  zone.innerHTML = html(render(r30, rs ? homeAwayHours(rs) : new Map(), typed));
 }
 
-function render(r30: Room30, away: Map<string, number>): string {
+function render(r30: Room30, away: Map<string, number>, typed: TypedRange[]): string {
   const to = lastDay30(r30);
   if (!to) return card({ title: 'Mes plannings', body: '<p class="hint">Pas encore de relevé à la demi-heure.</p>' });
   const from = addDays(to, -(DAYS - 1));
   const skip = new Set([...away].filter(([day, h]) => h >= 12 && day >= from && day <= to).map(([day]) => day));
   // #428: the off-peak hours read in the half hours, shared with the simulators (offpeak.ts);
   // #441: dated, the suggestions take those in force on the last day, each band those of its day
+  // #797: the ranges typed for the season of a day win that day (D142)
   const periods = periodsFromR30(r30, from, to) ?? [];
-  const off = rangesOn(periods, to);
+  const offOn = (day: string) => declaredRangesOn(typed, day) ?? rangesOn(periods, day);
+  const off = offOn(to);
   const mask = off.length ? slotMask(off) : null;
   const p = hcHpAt(to);
   const prices = mask && p && p.hp > p.hc ? { hp: p.hp, hc: p.hc } : null;
@@ -120,7 +127,7 @@ function render(r30: Room30, away: Map<string, number>): string {
         if (x.reached !== null) res.useful += x.reached;
         else res.wasted += x.span;
       }
-      res.band = band(r30, ids[0], from, to, skip, periods, r.name);
+      res.band = band(r30, ids[0], from, to, skip, offOn, r.name);
     }
     results.push(res);
   }
@@ -164,12 +171,12 @@ function render(r30: Room30, away: Map<string, number>): string {
 }
 
 /** The schedule of the most recent day with one, over the off-peak hours. */
-function band(r30: Room30, id: string, from: string, to: string, skip: Set<string>, periods: HcPeriod[], name: string): string {
+function band(r30: Room30, id: string, from: string, to: string, skip: Set<string>, offOn: (day: string) => HcRange[], name: string): string {
   const days = [...(r30.get(id) ?? new Map()).keys()].filter((d) => d >= from && d <= to && !skip.has(d)).sort().reverse();
   for (const day of days) {
     const sched = scheduleOf(unpack(r30.get(id)!.get(day)![3]));
     if (!sched) continue;
-    const off = rangesOn(periods, day); // #441: the ranges in force that day
+    const off = offOn(day); // #441: the ranges in force that day
     const comfort = sched.slots.filter((s) => s.kind === 'comfort').map((s) => hourRange(s.from, s.to));
     return `${scheduleBand({
       slots: sched.slots,

@@ -119,7 +119,7 @@ const gridFaults = (page, { wide, pairs = 0 }) =>
       const gap = parseFloat(cs.columnGap) || 0;
       const half = (full - gap) / 2;
       const near = (a, b) => Math.abs(a - b) <= 1.5;
-      const blocks = [...view.querySelectorAll(':scope > :is(section, .card, .part, .list, .alerts, .periodbar)')]
+      const blocks = [...view.querySelectorAll(':scope > :is(section, .card, .part, .list, .periodbar)')]
         .filter((el) => !['absolute', 'fixed'].includes(getComputedStyle(el).position))
         .map((el) => ({ name: el.id || el.classList[0] || el.tagName.toLowerCase(), r: el.getBoundingClientRect() }))
         .filter(({ r }) => r.width > 0 && r.height > 0);
@@ -649,21 +649,46 @@ try {
         errors.push(`${name}: vue foyer / volets / cadre juridique (${err})`);
       }
     }
-    // S-11 / S-3.8: Air et confort (lazy chunk), bedroom detail on a deliberate gesture, other threshold
+    // S-11 / S-3.8: Air et confort (lazy chunk). #498 (D29): the page is a summary (the verdicts) and a
+    // list of sub-pages; bedroom detail on a deliberate gesture, other threshold.
     await go(page, 'pieces');
     await page.click('#view a[href="#confort"]');
+    await page.waitForSelector('#comfort-summary .verdict', { timeout: 15000 });
+    await ready(page);
+    {
+      const summary = await page.locator('#comfort-summary').innerText();
+      for (const want of ['Humidité · Cave', 'CO₂ de la nuit · Salon', 'Froid · hiver']) if (!summary.includes(want)) errors.push(`${name}/confort: synthèse sans « ${want} »`);
+      if (/Chambre enfants/.test(summary)) errors.push(`${name}/confort: la synthèse montre le CO₂ d'une chambre sans le geste`);
+      if (!/masqué par défaut/.test(summary)) errors.push(`${name}/confort: la synthèse ne dit pas qu'une chambre est masquée`);
+      const links = await page.$$eval('#comfort-more a.row', (as) => as.map((a) => a.getAttribute('href')));
+      const wanted = ['co2', 'humidite', 'froid', 'fenetres', 'niveau-inferieur', 'sondes', 'capteurs', 'pression'].map((k) => `#confort-${k}`);
+      if (links.join() !== wanted.join()) errors.push(`${name}/confort: « Pour aller plus loin » liste ${links.join(', ')}`);
+      // nothing of the former single page is drawn on the summary
+      if (await page.locator('#view canvas, #view table').count()) errors.push(`${name}/confort: un graphique ou un tableau reste sur la synthèse`);
+    }
+    await page.click('#comfort-more a[href="#confort-froid"]');
     await page.waitForSelector('#cold-chart canvas', { timeout: 15000 });
-    await page.click('[data-comfort=show-bedrooms]');
-    await page.waitForSelector('#co2-0 canvas');
     await page.selectOption('select[data-comfort=threshold]', '18');
     await page.waitForFunction(() => !document.querySelector('#view td.num')?.closest('table')?.textContent?.includes('…'), null, { timeout: 15000 });
     await ready(page);
-    for (const id of ['co2-0', 'cellar-0', 'cold-chart', 'probe-0']) {
-      if (!(await page.locator(`#${id} canvas`).count())) errors.push(`${name}/confort: graphique ${id} absent`);
-    }
+    if (!(await page.locator('#cold-chart canvas').count())) errors.push(`${name}/confort: graphique cold-chart absent`);
     if (!(await page.getByText(/Heures sous 18,0\s°C/).count())) errors.push(`${name}/confort: seuil 18 °C non appliqué`);
+    await go(page, 'confort-co2');
+    await page.click('[data-comfort=show-bedrooms]');
+    await page.waitForSelector('#co2-0 canvas');
+    await ready(page);
+    if ((await page.locator('#view [id^="co2-"] canvas').count()) < 2) errors.push(`${name}/confort: le geste n'affiche pas le CO₂ des chambres`);
+    for (const [route, id] of [['confort-humidite', 'cellar-0'], ['confort-sondes', 'probe-0']]) {
+      await go(page, route);
+      await page.waitForSelector(`#${id} canvas`, { timeout: 15000 }).catch(() => errors.push(`${name}/confort: graphique ${id} absent`));
+    }
+    // the gesture holds on the summary too, until the next lock
+    await go(page, 'confort');
+    await page.waitForSelector('#comfort-summary .verdict', { timeout: 15000 });
+    if (!/CO₂ de la nuit · Chambre enfants/.test(await page.locator('#comfort-summary').innerText())) errors.push(`${name}/confort: après le geste, la synthèse ne dit rien de la chambre`);
     // E13 (S-13.3): open windows per room (lazy document), signature without the window days
     try {
+      await go(page, 'confort-fenetres');
       await page.waitForSelector('#windows-chart canvas', { timeout: 15000 });
       if (!(await page.getByText('Pourquoi cette pièce était froide ?').count())) errors.push(`${name}/confort: question « pièce froide » absente`);
       await page.check('[data-windows=exclude]');
@@ -674,6 +699,7 @@ try {
     }
     // S-1.18: Home Assistant import, agreement between the window contact and open_window
     try {
+      await go(page, 'confort-capteurs');
       await page.waitForSelector('#ha-card table', { timeout: 15000 });
       const ha = await page.locator('#ha-card').innerText();
       for (const want of ['Fenêtre bureau', 'prise_frigo', 'Accord sur']) if (!ha.includes(want)) errors.push(`${name}/confort: Home Assistant sans « ${want} »`);
@@ -684,15 +710,20 @@ try {
     } catch (err) {
       errors.push(`${name}/confort: carte Home Assistant non rendue (${err})`);
     }
+    await go(page, 'confort');
     const overflow = await page.evaluate(() => {
       const t = document.querySelector('.tabs');
       return t ? t.scrollWidth > t.clientWidth + 1 : false;
     });
     if (overflow) errors.push(`${name}: barre d'onglets plus large que l'écran`);
     await page.screenshot({ path: `${OUT}/${SHOT}${name}-confort.png`, fullPage: true });
+    await go(page, 'confort-froid');
     await page.selectOption('select[data-comfort=threshold]', '19');
     await ready(page);
-    // #308: the back arrow of a sub-page returns to its tab
+    // #308: the back arrow of a sub-page returns to its parent (#498: the summary, then the tab)
+    await page.click('.subhead .back');
+    await page.waitForSelector('#view[data-page=confort]', { state: 'attached', timeout: 5000 }).catch(() => errors.push(`${name}: la flèche retour d'une page d'Air et confort ne revient pas à sa synthèse`));
+    await ready(page);
     await page.click('.subhead .back');
     await page.waitForSelector('#view[data-page=pieces]', { state: 'attached', timeout: 5000 }).catch(() => errors.push(`${name}: la flèche retour d'Air et confort ne revient pas à Pièces`));
 
@@ -1341,10 +1372,95 @@ try {
       await page.waitForSelector('#curve-day-chart canvas', { timeout: 20000 }).catch(() => errors.push('cycle de vie : courbe de charge absente après réouverture'));
       await page.waitForSelector('#hour-grid canvas', { timeout: 20000 }).catch(() => errors.push('cycle de vie : profil horaire absent après réouverture'));
       await go(page, 'confort');
-      await page.waitForSelector('#cold-chart canvas', { timeout: 20000 }).catch(() => errors.push('cycle de vie : vue Confort absente après réouverture'));
+      await page.waitForSelector('#comfort-summary .verdict', { timeout: 20000 }).catch(() => errors.push('cycle de vie : vue Confort absente après réouverture'));
+      await go(page, 'confort-froid');
+      await page.waitForSelector('#cold-chart canvas', { timeout: 20000 }).catch(() => errors.push('cycle de vie : « Heures sous le seuil » absente après réouverture'));
       await checkViolations(page, 'cycle de vie');
     } catch (err) {
       errors.push(`cycle de vie : ${err}`);
+    }
+    await ctx.close();
+  }
+  // #937: « ResizeObserver loop completed with undelivered notifications » made the life cycle
+  // above fail once in twenty in WebKit. WebKit runs the microtasks left pending when a callback
+  // of a resize observer returns, inside the loop that delivers the observations: a load settled
+  // just then re-rendered the page there, and the new tab bar, observed in the loop, was skipped.
+  // That moment is held here instead of waited for (docs/APPRENTISSAGES.md A13): the page's
+  // ResizeObserver is wrapped so that the test runs code of its own right after a callback
+  // returns, in both engines. Twice: the page is rendered again there (the failure of the CI),
+  // then elements that are watched are resized there. Seen red on `main` in both engines.
+  {
+    progress('observateurs : la page rendue, puis redimensionnée, au retour d’un observateur de taille (#937)');
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+    await ctx.addInitScript(() => {
+      window.__resizeLoops = [];
+      window.addEventListener('error', (e) => /ResizeObserver loop/.test(e.message) && window.__resizeLoops.push(e.message));
+      const Native = window.ResizeObserver;
+      window.ResizeObserver = class extends Native {
+        constructor(callback) {
+          super((entries, observer) => {
+            callback(entries, observer);
+            const then = window.__afterResizeCallback;
+            window.__afterResizeCallback = null;
+            then?.();
+          });
+        }
+      };
+    });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`observateurs: ${e.message}`));
+    page.on('console', (m) => m.type() === 'error' && errors.push(`observateurs: ${m.text()}`));
+    const twoFrames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    const loops = () => page.evaluate(() => window.__resizeLoops.length);
+    try {
+      await openDemo(page);
+      await go(page, 'parametres-affichage');
+      // 1. a render right after a callback: the household view toggled there, as the load that
+      // settled did. The toggle is clicked twice (here, then in the page), and ends as it began.
+      const before = await page.isChecked('[data-toggle=household]');
+      await page.evaluate(() => {
+        window.__afterResizeCallback = () => {
+          const bar = document.querySelector('.tabs');
+          document.querySelector('[data-toggle=household]').click();
+          window.__renderedInLoop = document.querySelector('.tabs') !== bar;
+        };
+      });
+      await page.click('[data-toggle=household]');
+      await page.waitForFunction(() => window.__renderedInLoop !== undefined, null, { timeout: 10000 });
+      await ready(page);
+      await twoFrames();
+      check(await page.evaluate(() => window.__renderedInLoop), 'observateurs : la bascule n’a pas rendu la page au retour de l’observateur (le test ne prouve rien)');
+      check((await page.isChecked('[data-toggle=household]')) === before, 'observateurs : la vue foyer n’est pas revenue à son état après deux bascules');
+      check((await loops()) === 0, 'observateurs : une observation sautée quand la page est rendue au retour d’un observateur (#937)');
+      // 2. watched elements resized right after a callback: the tab bar and a chart, when the
+      // window narrows. Nothing is skipped, and the height kept free under the page follows the
+      // bar's new height (a change made while nothing is observed is not lost).
+      await go(page, 'usages-journee');
+      await page.waitForSelector('#curve-day-chart canvas', { timeout: 20000 });
+      await page.waitForSelector('#curve-typical canvas', { timeout: 20000 });
+      await ready(page);
+      await twoFrames();
+      await page.evaluate(() => {
+        window.__afterResizeCallback = () => {
+          document.querySelector('.tabs').style.height = '71px';
+          document.querySelector('#curve-typical').style.height = '333px';
+          window.__resizedInLoop = true;
+        };
+      });
+      await page.setViewportSize({ width: 900, height: 900 }); // narrower than the page's content at 1 280 px
+      await page.waitForFunction(() => window.__resizedInLoop === true, null, { timeout: 10000 });
+      await twoFrames();
+      await twoFrames();
+      check((await loops()) === 0, 'observateurs : une observation sautée quand un élément suivi est redimensionné au retour d’un observateur (#937)');
+      const kept = await page.evaluate(() => [
+        document.documentElement.style.getPropertyValue('--tabbar-h'),
+        Math.round(document.querySelector('.tabs').getBoundingClientRect().height),
+        document.querySelector('#curve-typical canvas').getBoundingClientRect().height,
+      ]);
+      check(kept[0] === '71px' && kept[1] === 71, `observateurs : la hauteur gardée sous la page (${kept[0]}) ne suit pas la barre d’onglets (${kept[1]} px)`);
+      check(kept[2] === 333, `observateurs : le graphique (${kept[2]} px) n’a pas suivi son élément (333 px)`);
+    } catch (err) {
+      errors.push(`observateurs : ${err}`);
     }
     await ctx.close();
   }

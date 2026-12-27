@@ -1,0 +1,95 @@
+// #802, #801: the whole bill of the home, as the screens read it (the tile of the Accueil, the
+// page « Facture du logement et mensualités », ⚙ Objectifs et alertes, the budget): the meter,
+// the prices of the contract and the preferences of this device given to the pure rules of
+// bill.ts. One place, so that two screens never give two bills.
+import { offPeakShares } from '../analysis';
+import { ds } from '../app';
+import {
+  type BillGap,
+  type BillPeriod,
+  type BillPlan,
+  type BillProjection,
+  type BillSoFar,
+  type BudgetScope,
+  billSoFar,
+  billingPeriod,
+  calendarYear,
+  projectBill,
+} from '../bill';
+import type { InvoiceData } from '../invoice';
+import { LS_BUDGET, budgetPref, budgetScopePref, planPref, readPref } from '../money';
+import { LS_PLAN } from '../money';
+import { tenant } from '../tenant';
+import { costAvailable, dayPrices, lastDay, offCol } from '../ui';
+
+/** The page that shows the bill whole (Outils → Vérifier). */
+export const BILL_HREF = '#outils-mensualites';
+
+/**
+ * The demo (made-up home): a plan and a budget, so that its screens show a regularisation and a
+ * budget followed; they give way to what the visitor types (a field emptied stays empty).
+ */
+export const DEMO_PLAN: BillPlan = { monthly: 180, month: 3, count: 11 };
+export const DEMO_BUDGET = 2300;
+const demo = () => ds!.source === 'demo';
+
+/** The monthly payments known on this device (the demo's when nothing was typed there). */
+export const billPlan = (): BillPlan | null => (demo() && readPref(LS_PLAN) === null ? DEMO_PLAN : planPref());
+
+/** The annual budget and what it counts (the demo's, on the whole bill, when nothing was typed there). */
+export function billBudget(): { budget: number; scope: BudgetScope } | null {
+  if (demo() && readPref(LS_BUDGET) === null) return ds!.linky.size ? { budget: DEMO_BUDGET, scope: 'home' } : null;
+  const budget = budgetPref();
+  return budget ? { budget, scope: budgetScopePref() } : null;
+}
+
+/**
+ * How a kWh of the meter is priced, for the invoice check (views/invoice.ts) and for the bill: the
+ * price of each day (#252: the shared contract, the manual prices) and the off-peak share of the
+ * radiators and the water heater, the only one known (irrelevant for a single-price offer).
+ */
+export const meterPricing = (): Pick<InvoiceData, 'priceAt' | 'offShare'> => ({ priceAt: dayPrices(), offShare: offPeakShares(ds!.tariffs, offCol()).overall });
+
+/**
+ * What the bill of a period is computed from. A tenant has neither the meter nor the contract of
+ * the holder (S-12.6): no whole bill; without prices, no price row (never a bill of 0 €).
+ */
+export function billInputs(): InvoiceData {
+  const pricing = meterPricing();
+  return {
+    linky: tenant().on ? new Map() : ds!.linky,
+    heat: new Map(),
+    water: new Map(),
+    ...pricing,
+    priceAt: costAvailable() ? pricing.priceAt : () => null,
+  };
+}
+
+/** The period the bill is told over: the twelve months of the plan, else the calendar year. */
+export const billPeriod = (plan: BillPlan | null = billPlan()): BillPeriod => (plan ? billingPeriod(plan.month, lastDay()) : calendarYear(lastDay()));
+
+export interface BillNow {
+  plan: BillPlan | null;
+  period: BillPeriod;
+  /** The bill at the end of the period, or why it cannot be told. */
+  projection: BillProjection | BillGap;
+  /** The bill so far, known even without a projection. */
+  soFar: BillSoFar | BillGap;
+  /** The current month so far (null: too few days to tell). */
+  month: BillSoFar | null;
+}
+
+/** The bill of the home on the last day of the data. */
+export function billNow(): BillNow {
+  const plan = billPlan();
+  const period = billPeriod(plan);
+  const last = lastDay();
+  const d = billInputs();
+  const projection = projectBill(period, last, d);
+  const soFar = typeof projection === 'string' ? billSoFar(period.from, last, d) : projection.soFar;
+  const month = billSoFar(`${last.slice(0, 8)}01`, last, d);
+  return { plan, period, projection, soFar, month: typeof month === 'string' ? null : month };
+}
+
+/** The bill of the calendar year, the one a budget on the whole bill is set against. */
+export const yearBill = (): BillProjection | BillGap => projectBill(calendarYear(lastDay()), lastDay(), billInputs());

@@ -11,6 +11,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : enablers
 
+- **Une PR repoussée n'occupe plus la CI avec ses anciens commits** : `ci.yml` annule les exécutions
+  des commits remplacés d'une même PR (`concurrency`), jamais celles de `main` ; un test tient la règle
+  (`tests/test_ci_concurrence.py`). La file du 27/12 comptait seize exécutions, dont plusieurs périmées.
 - **La prévision d'Open-Meteo est gardée chaque nuit** (#799), dans l'appel que la collecte faisait déjà
   (aucun appel de plus, rien de plus envoyé), à part des mesures et remplacée chaque nuit : elle nourrit
   « Les jours qui viennent » de l'application.
@@ -21,6 +24,15 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   lancements : aucun depuis 32 heures, elle relance la collecte ; aucun depuis 56 heures, elle ouvre
   une issue, fermée toute seule à la collecte suivante. Elle ne lit que des états et des dates, sans
   aucun secret. Planifiée par le même GitHub, elle réduit le risque sans le supprimer.
+
+- **Les alertes de la nuit partent aussi en notification** vers les appareils abonnés (#800, D159 à
+  D162), en plus des issues : chaque étape d'alerte de la collecte dit à la dernière étape ce qu'elle
+  vient d'écrire dans son issue, et `python -m collector notifier` chiffre le message pour chaque
+  appareil (RFC 8291) et le signe (RFC 8292) avec la clé de son abonnement. Le texte ne porte ni
+  valeur ni nom ; tous les messages ont la même taille ; les envois ne partent que vers les services de
+  notification des navigateurs. Un abonnement expiré est dit dans le journal par son numéro
+  d'emplacement. Sans appareil abonné, la collecte ne change en rien. Aucune dépendance nouvelle.
+  Workflow « Notification d'essai », lancé par l'application.
 
 - **Les captures de référence ne sont plus dans git** (D149). Elles faisaient les deux tiers de la
   croissance du dépôt (170 des 246 Mo des 50 derniers commits) sans qu'aucun contrôle les compare. La CI
@@ -43,11 +55,90 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Usages → « Puissance maximale » compte les jours proches de la puissance souscrite** (#806, D164,
+  choix fait par délégation, à confirmer) : « 12 jours sur 365 à 90 % ou plus de la puissance
+  souscrite, dont 1 au-dessus », chaque jour face à la puissance de son contrat, sur la période de
+  l'onglet. La règle est celle du Rapport annuel, désormais écrite une seule fois. Pas d'alerte.
+- **Historique → Le logement face au froid → « Vitesse de refroidissement des pièces »** (#804) : ce
+  que chaque pièce perd par heure quand son radiateur s'arrête, ramené à 10 °C d'écart avec dehors
+  (« la chambre perd 0,46 °C par heure, 2,7 fois plus vite que le salon »), les pièces classées de
+  celle qui perd le plus vite à celle qui perd le moins vite, chacune liée à sa fiche ; la constante
+  de temps dans un pli. Mesuré sur les relevés à la demi-heure des douze derniers mois : les nuits
+  (21 h → 7 h) où le radiateur ne consomme rien au moins quatre heures, la première heure écartée ;
+  fenêtres ouvertes, poêle, nuits trop douces et trous écartés, changement d'heure compté en heures
+  réelles ; médiane des nuits, fourchette de la moitié des nuits, « pas assez de nuits » sous dix
+  nuits plutôt qu'un chiffre fragile. « Comment c'est calculé » écrit ce que le chiffre ne sait pas :
+  chaleur des pièces voisines, pièce non chauffée à côté, soleil, sonde du radiateur, température de
+  dehors du jour et non de l'heure. La carte et ses relevés se chargent à la demande. Choix faits par
+  délégation, à confirmer (D154 à D156). **Vérifié sur la démo seulement**, dont les pièces
+  refroidissent désormais à des vitesses fictives connues (`COOLING_TAU`, `collector/demo.py`) ; les
+  seuils restent à confronter aux vraies données.
+- **Outils → « Mes gestes »** (#808, D145 à D147) : le foyer note ce qu'il change, avec sa date (consigne
+  baissée, chauffe-eau reprogrammé, offre ou puissance changée, radiateur rebranché, autre), librement ou
+  par « C'est fait » depuis une ligne de « Où sont les économies ? ». À partir de sept jours relevés,
+  l'appli compare l'après à l'avant (7 à 28 jours) : pour le chauffage **à climat égal**, les kWh rapportés
+  à ce que la signature du logement attend par la même température ; pour le chauffe-eau, son coût par
+  jour. **Un effet n'est annoncé qu'au-delà du plus grand écart que le logement a montré de lui-même sur
+  l'année d'avant** ; en dessous, l'écran écrit « pas d'effet mesurable pour l'instant », jamais un gain.
+  Avant sept jours : « Résultat le … ». Jours sans relevé, pièces hors ligne : écartés et comptés.
+  Une offre, une puissance ou un radiateur rebranché se notent mais ne se mesurent pas, et l'écran dit
+  pourquoi. Sur l'Accueil, une ligne au plus, à la place de « À gagner par an », tant qu'un résultat est
+  attendu ou pas encore vu. Les gestes restent sur l'appareil, chiffrés, jamais envoyés à l'IA ;
+  modifiables, et retirables avec « Annuler ». La démo en contient deux, fictifs.
+- **Air et confort : une synthèse, et une page par sujet** (#498, D29, choix fait par délégation du
+  propriétaire, à confirmer) :
+  - **Air et confort répond d'abord à sa question.** La page la plus longue de l'application (10,1 écrans
+    à 360 px, 21,7 avec le texte à 200 %) tient en 2,2 écrans (6,3 à 200 %). « En bref » donne un verdict
+    par sujet — humidité de la cave, CO₂ de la nuit, froid de l'hiver en cours — le plus pressant d'abord,
+    chacun avec le lien vers son détail. Le CO₂ d'une chambre reste masqué tant que le geste n'est pas
+    fait : la synthèse dit seulement qu'il l'est.
+  - **« Pour aller plus loin » : huit sous-pages**, comme l'Historique : CO₂ de la nuit, Humidité de la
+    cave, Heures sous le seuil, Fenêtres ouvertes et radiateurs, Niveau inférieur, Radiateur et station,
+    Capteurs Home Assistant, Pression et bruit (`#confort-co2`… ; la flèche retour ramène à la synthèse).
+    Rien n'est retiré : chaque carte de l'ancienne page a la sienne, et une sous-page sans donnée (pas de
+    station, pas de cave) le dit au lieu de rester vide. Les relevés des fenêtres et de Home Assistant ne
+    se chargent plus qu'à l'ouverture de leur page.
+  - Les liens qui menaient à « Air et confort » pour y changer le module lié à une pièce (page d'une
+    pièce, ⚙ Mon logement, ⚙ Sources) ouvrent « Radiateur et station » ou « Capteurs Home Assistant ».
+  - **Limite de hauteur abaissée de 11 à 4 écrans** à 360 × 800 (`web/e2e/hauteurs-limites.mjs`), choix
+    fait par délégation du propriétaire (D29, à confirmer).
+  - Finitions (#926) : les pièces du niveau inférieur n'ont plus le cadre par défaut du navigateur,
+    « Méthode » (fenêtres) a le repli des autres explications, « Afficher le détail des chambres » n'est
+    plus collé au tableau des fenêtres.
+- **⚙ Objectifs et alertes → « Notifications sur cet appareil »** (#800) : activer, choisir parmi
+  les sept alertes, envoyer une notification d'essai, désactiver, retirer un autre appareil. La
+  notification arrive avec une pastille sur l'icône, effacée à l'ouverture, et mène à l'écran
+  concerné. Sur iPhone et iPad, l'écran dit qu'il faut d'abord installer l'appli sur l'écran d'accueil
+  (iOS 16.4 ou plus). Le code de cet écran se charge à la demande. **Non vérifié sur un vrai
+  téléphone** : les gestes à faire sont dans [`docs/etudes/web-push.md`](docs/etudes/web-push.md) § 7.
 - **Outils → « Où sont les économies ? »** : les gains que l'appli calculait déjà sur trois écrans
   séparés (comparaison des offres sur les 12 derniers mois, puissance souscrite face au pic le plus haut,
   1 °C de moins par la simulation de consigne), réunis et classés par euros par an ; la veille et les
   autres usages, dont le coût est mesuré mais pas le gain, sont listés à part. Aucune règle de calcul
   nouvelle : chaque montant vient de la fonction de son écran, lié depuis sa ligne.
+- **La facture entière du logement, les mensualités et l'alerte de budget** (#802, #801 ; D150 à D153,
+  décidées par délégation du propriétaire le 26/12/2026). L'Accueil jugeait le chauffage et l'eau chaude,
+  hors abonnement ; la facture du logement n'apparaissait que dans Outils et le Rapport.
+  - **Accueil** : la troisième tuile devient « Facture du logement, <période>, abonnement compris » :
+    la facture prévue, le mois en cours et la régularisation attendue ; elle mène à la nouvelle page
+    **Outils → « Facture du logement et mensualités »** (à ce jour, reste attendu, fourchette, détail
+    du calcul, budget). Sans compteur Linky ou sans année passée au compteur, la tuile reste « Fin
+    d'année estimée ». La carte « Budget » quitte l'Accueil pour cette page.
+  - **Mensualités** (⚙ Objectifs et alertes, gardées sur l'appareil) : montant, mois de la facture de
+    régularisation, 10, 11 ou 12 mensualités ; l'appli dit « ≈ N € à payer en mars » ou « remboursés »,
+    la fourchette, et la mensualité qui tomberait juste.
+  - **Budget** : il peut porter sur toute la facture, abonnement compris ; quand la projection le
+    dépasse de plus de 5 %, une ligne « Budget … dépassé en projection » entre dans « À faire » et y
+    reste jusqu'au retour sous le budget (pas de ligne qui clignote d'un jour à l'autre).
+  - **Aucune règle de calcul nouvelle** : la facture d'une période est le calcul de « Une facture »
+    (compteur Linky au prix de chaque jour du contrat, abonnement au prorata, jour sans relevé à la
+    moyenne des autres, jamais 0) ; les jours à venir sont la règle de « fin de période » de l'Accueil
+    (les mêmes jours des années passées, au rythme de la période). Sans compteur, sans prix, sous 7
+    jours relevés ou sans année de référence, l'appli le dit et n'estime rien.
+  - Limites : vu sur la démo seulement (mensualité et budget fictifs) ; la part en heures creuses du
+    logement est supposée égale à celle du chauffage et du chauffe-eau ; la fourchette ne couvre ni un
+    hiver hors norme ni un changement de prix non annoncé ; pas d'issue ni de notification (le budget
+    n'est connu que de l'appareil).
 - **Accueil → « Cette semaine » → « Les jours qui viennent »** (#799) : le chauffage attendu des sept
   jours suivants, en kWh et en euros au prix actuel, avec sa fourchette à 95 %, d'après la signature du
   logement et la température annoncée ; comparé aux sept jours écoulés quand ils sont tous relevés.
@@ -56,6 +147,17 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   sur les suites de jours passées du logement à température connue ; l'erreur de la météo annoncée s'y
   ajoute et l'écran le dit. Choix proposés, à confirmer (#799) : horizon de 7 jours, chauffage seul,
   dans le pli de « Cette semaine » (l'Accueil est à 22 px de sa limite de trois écrans).
+- **⚙ Contrat et prix → « Heures creuses » : des plages différentes l'été et l'hiver** (#797, D142).
+  La seconde phase de la réforme des heures creuses place d'autres plages l'été (du 1er avril au
+  31 octobre, dont l'après-midi) que l'hiver (du 1er novembre au 31 mars). Chaque plage saisie peut
+  porter une saison (« Toute l'année », « Été seulement », « Hiver seulement ») ; les plages saisies
+  avec une saison passent avant celles lues dans les relevés, que les radiateurs éteints ne montrent
+  pas l'été, et les relevés restent affichés à côté « pour contrôle ». Chaque jour est compté avec les
+  plages de sa saison : simulateur solaire, eau chaude, recharge d'une voiture, plannings et bande du
+  planning d'une pièce. Sans saison saisie, rien ne change. Choix faits par délégation du propriétaire
+  le 26/12/2026 (dates fixes, saisie à la main), à confirmer. **Vérifié sur la démo et des plages
+  fictives seulement** : les coûts des radiateurs et du chauffe-eau viennent toujours des colonnes
+  heures pleines / heures creuses relevées, que ce changement ne touche pas.
 - **Accueil recomposé** (#884) : « Le chauffage, jour après jour » (sept jours mesurés, puis les jours attendus d'après la météo annoncée, hachurés ; la température dehors écrite sous chaque jour, un seul axe) remplace « Consommation et froid », dont les douze mois restent dans Historique. Une ligne « À gagner par an » donne le plus grand gain connu et mène à « Où sont les économies ? ». Accueil mesuré à 2 464 px pour 2 532.
 - **Direction D sur tous les écrans** (#885, sur le socle « L'encre et la chaleur » de #895) : chaque repli montre son chevron (« Voir les valeurs » se lisait comme un texte), les liens ont une seule apparence, le gras est partout en graisse 600, et sur téléphone les tuiles hors Accueil sont les lignes d'un seul objet au lieu de trois cartes empilées.
 
@@ -72,12 +174,35 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   en détail » ne compte que les jours mesurés et la ligne dit « N jours sur M, incomplet ». Jusqu'ici, une
   prise Shelly comptait sa moyenne les jours manquants : ses kWh baissent quand des jours manquent, et le
   reste passe en « Veille » ou « Non attribué ».
+- **« Mes gestes » : une hausse de tarif ne passe plus pour un effet du geste.** Le chauffe-eau se
+  mesurait en euros au prix de chaque jour : un geste noté fin janvier aurait paru coûteux dès la
+  hausse du 1er février. Les jours d'avant et d'après sont maintenant comptés au prix du jour du
+  geste ; ce qui passe en heures creuses compte toujours.
+- **Le même mois ne reçoit plus deux verdicts** (#879, D148). À −5 %, l'Accueil titrait « 1 € de moins
+  que d'habitude » et la vue Proche « vous consommez comme d'habitude ». Un seul seuil, celui du verdict
+  (±10 %) : dans ce seuil le titre dit « Comme d'habitude », la phrase dessous garde les deux montants et
+  le pourcentage, et la vue Proche n'ajoute plus « cela fait environ 1 € de moins ».
+- **Volets : le point manquant après « 4 soirs notés »** (#957).
+- **Un seul marqueur pour « ça s'ouvre »** (#926, #932, en partie). Les mois du journal des incidents et « Méthode » (fenêtres ouvertes) prennent le chevron des autres replis au lieu du triangle natif ; le groupe « Pièces chauffées du niveau inférieur » perd le bord natif ; le bouton « Afficher le détail des chambres » n'est plus collé au tableau qui le précède.
+- **Au clavier, l'anneau de focus d'une ligne de liste est entier** (#919). Le cadre de la liste en rognait trois côtés sur quatre (liste de Pièces, « Pour aller plus loin ») : l'anneau est dessiné dans la ligne.
+- **Impression** (#942, #903). Les en-têtes et la première colonne d'un tableau ne gardent plus le gris de l'écran sur le papier blanc ; les clés de légende et les pastilles de couleur s'impriment avec leur couleur ; le mois en bandes n'est plus coupé entre deux feuilles.
+- **Finitions du mois en bandes** (#900, #901, #902, #905). Un jour sans relevé a un repère sous sa colonne et il est dit en toutes lettres, au lieu de passer pour un jour à zéro ; « Comment c'est calculé » dit que la ligne en tirets est une moyenne par jour ; la clé de légende d'une ligne en tirets montre deux tirets ; une eau chaude minuscule ne dessine plus un trait mordant sur le chauffage.
+- **Finitions de « À faire » et du nouveau tarif** (#908, #910, #911, #912). Avec plusieurs jetons à renouveler, la ligne ne dit plus que leurs noms (« Analyse IA et Linky ») au lieu de trois phrases sur quatre lignes, et un seul jeton ne finit plus par deux points ; après « Masquer jusqu'au prochain tarif », le focus va au titre de l'écran ; la zone du nouveau tarif est remplie au lieu d'être remplacée ; le code resté de l'ancienne alerte de l'Accueil est retiré.
+- **Finitions des formulaires d'Outils** (#938, #939, #940, #943, #944, #945). Le curseur de la consigne prend la couleur du système ; le groupe des jours de télétravail perd le bord natif du navigateur ; une question type sur plusieurs lignes n'a plus l'arrondi d'une pilule, et son contour est à 3:1 ; les champs d'un simulateur ont tous 44 px de haut ; le libellé « Puissance » des offres et le message d'erreur d'une facture ne touchent plus leur voisin.
 - **Une seule page s'appelle « Chauffe-eau »** (#887, D141). La page des heures creuses et la fiche de la pièce portaient le même titre, et la ligne de Pièces, qui affiche un coût, menait à la page sans coût. La première s'appelle « Heures du chauffe-eau » ; la ligne de Pièces ouvre la fiche (coût, période) ; chacune renvoie à l'autre sous « Pour aller plus loin ».
 - **État des données dit quoi faire** (#888). La pastille « à vérifier » de l'en-tête menait à une page sans consigne ; son alerte nomme maintenant la pièce hors ligne, dit de vérifier l'alimentation du radiateur et renvoie à la fiche de la pièce.
 - **Écran de verrou : « Déchiffrement… » n'est plus en rouge** (#890). L'attente s'affichait dans la couleur d'une erreur ; elle est maintenant en texte discret, et seul un échec garde la couleur d'erreur.
 - **Contrat et prix : un prix saisi le dit** (#889). Changer un prix recalculait tous les coûts sans un mot ; le formulaire affiche maintenant « Enregistré : les coûts sont recalculés. », l'annonce aux lecteurs d'écran et propose « Annuler », qui remet le prix d'avant et rend le focus au champ.
 - **Accueil, période « Année » : un seul total à l'écran** (#886). Le verdict disait 838 € depuis le 1er janvier et ≈ 1 106 € en fin d'année, les tuiles 891 € et ≈ 1 171 € ; les tuiles de l'année prennent le périmètre du verdict (bois compris, pièces hors ligne écartées), dit dans leur libellé, comme celle du mois (#749).
 - **Vue foyer : les montants de l'Accueil ne changent plus** (#892). Une chambre hors ligne écartait tout le groupe « Chambres » du mois (22 € au lieu de 26 € sur la démo) ; le groupe garde maintenant ses autres chambres et le verdict dit « hors Chambres (en partie) ».
+- **WebKit (Safari) : plus d'erreur « ResizeObserver loop » quand un chargement se termine pendant un
+  redimensionnement** (#937). WebKit exécute les suites de chargement en attente au retour d'un
+  observateur de taille, à l'intérieur de sa boucle de livraison : la page s'y redessinait, et la
+  nouvelle barre d'onglets, observée là, était sautée (deux fois en CI ; une fois sur vingt en local,
+  sous charge). Les trois observateurs de l'appli (graphiques, barre d'onglets, plan) passent par un
+  seul (`web/src/resize-watch.ts`), qui n'observe que depuis une image d'animation et n'observe plus
+  rien pendant que la page change. Sans effet visible ; le parcours « cycle de vie » de WebKit ne
+  rougit plus `main` à tort.
 - **Au clavier, un long tableau ne reste plus caché sous la barre d'onglets** (#914, WCAG 2.4.11).
   Sur téléphone, un tableau lu en fiches, plus haut que l'écran, pouvait recevoir le focus alors
   qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.
@@ -169,8 +294,14 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
   la page d'une pièce à plat** (#896, point 3) : les sections sont séparées par un filet, plus de cartes ;
   un contour reste à ce qui se touche. Puis **Historique, Usages et Air et confort**, de la même
   façon : les tuiles des deux hivers et les verdicts d'Air et confort perdent aussi leur boîte.
-  Puis **État des données** (bilan, sources, journal des incidents). Restent Outils et ses
-  sous-écrans, Paramètres et le bureau.
+  Puis **État des données** (bilan, sources, journal des incidents). Puis **les quatorze
+  écrans d'Outils** (simulations, facture, plannings, explication d'un mois, exports) : une liste
+  qui ouvre quelque chose garde son contour, une liste de résultats devient des lignes de la page.
+  Puis les sous-écrans
+  d'Historique et d'Usages, Chauffe-eau, Ma journée et Aide, puis les neuf écrans de Paramètres et
+  le rapport annuel : tous les écrans du téléphone sont à plat. Reste le bureau.
+- **Clavier : l'anneau de focus d'une ligne de liste se voit en entier.** La liste rognait ce qui
+  dépasse de ses coins arrondis, anneau compris : il est maintenant tracé dans la ligne (#919).
 
 `main` a reçu depuis la v3.0 d'autres travaux (fonctions IA, refonte graphique, onglet Usages, outillage),
 hors de ce cadrage : la revue v3.1 ne les juge pas.
