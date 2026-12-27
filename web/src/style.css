@@ -962,6 +962,7 @@ details.fold > summary::-webkit-details-marker,
 .table-details > summary::-webkit-details-marker,
 .lower-setup > summary::-webkit-details-marker,
 .plan-fold > summary::-webkit-details-marker,
+.incident-month > summary::-webkit-details-marker,
 .source-quality > summary::-webkit-details-marker {
   display: none;
 }
@@ -972,6 +973,7 @@ details.fold > summary::before,
 .lower-setup > summary::before,
 .plan-fold > summary::before,
 .rooms-picker > summary::before,
+.incident-month > summary::before,
 .source-quality > summary::before {
   content: '';
   flex: none;
@@ -988,6 +990,7 @@ details.fold[open] > summary::before,
 .lower-setup[open] > summary::before,
 .plan-fold[open] > summary::before,
 .rooms-picker[open] > summary::before,
+.incident-month[open] > summary::before,
 .source-quality[open] > summary::before {
   transform: rotate(90deg);
 }
@@ -1082,11 +1085,21 @@ details.fold[open] > summary {
 /* #280: incident log, one month per <details>, a timeline (decoration) and its list */
 .incident-month {
   border-top: 1px solid var(--border);
-  padding: var(--space-2) 0;
 }
-.incident-month summary {
+/* #932: the chevron of the other folds, on the line of the month */
+.incident-month > summary {
   cursor: pointer;
+  list-style: none;
+  min-height: var(--target-min);
+  padding: var(--space-2) 0;
   overflow-wrap: anywhere;
+}
+.incident-month > summary::before {
+  margin-right: var(--space-2);
+  vertical-align: -0.125em;
+}
+.incident-month[open] {
+  padding-bottom: var(--space-3);
 }
 .frise {
   margin: var(--space-3) 0 var(--space-2);
@@ -1108,6 +1121,7 @@ details.fold[open] > summary {
   min-width: 0;
   height: 1.6em;
   background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--border); /* #932: seen on the page as on a card */
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
@@ -2296,6 +2310,11 @@ fieldset.secrets input,
   }
   /* #733: the chevron of a fold is a mask over its background: the text colour of the system */
   details.fold > summary::before,
+  .table-details > summary::before,
+  .lower-setup > summary::before,
+  .plan-fold > summary::before,
+  .rooms-picker > summary::before,
+  .incident-month > summary::before,
   .source-quality > summary::before {
     forced-color-adjust: none;
     background: CanvasText;
@@ -3775,6 +3794,7 @@ body:not(.simple-nav) #view[data-page='parametres-sources'] .card div > h3 {
     border-top: 1px solid var(--border);
   }
 }
+/* ------------------------------------------ end of direction D: what follows is for every view */
 .chart-settings[hidden] {
   display: none;
 }

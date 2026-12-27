@@ -563,7 +563,7 @@ try {
     for (const [what, ok] of Object.entries(gained)) check(ok, `#554 : Accueil (iPhone 13, DejaVu Sans) : ${what}, non`);
     await dejavu.evaluate((s) => s.remove());
     const tiles = await page.locator('.home-tiles').innerText();
-    check(/vs nov\. \d{4} au \d+/.test(tiles) && /vs attendu à météo comparable/.test(tiles), `#302 : tuile du mois sans ses deux références nommées (« ${tiles.replace(/\s+/g, ' ').slice(0, 200)} »)`);
+    check(/Par rapport à nov\. \d{4} au \d+\s+[−+]?\d+\s%/.test(tiles), `#302 : tuile du mois sans sa référence nommée (« ${tiles.replace(/\s+/g, ' ').slice(0, 200)} »)`);
     const verdictText = await page.locator('.verdict').innerText();
     check(/attendus à météo comparable/.test(verdictText), '#302 : verdict sans sa référence');
     // #433: the demo's Cuisine is heated by a stove, with three fictitious purchases: the verdict
@@ -642,8 +642,16 @@ try {
     const verdict = (await p.locator('.verdict').innerText()).replace(/\s+/g, ' ');
     const spentYear = amount(/(\d[\d\s\u00a0\u202f]*\s?€) d.électricité/.exec(verdict)?.[1]);
     const endYear = amount(/fin d.année ≈ (\d[\d\s\u00a0\u202f]*\s?€)/.exec(verdict)?.[1]);
-    const ytdTile = amount(await p.locator('.home-tiles .kpi-value').nth(1).innerText());
+    // D165: the tile of the period shown says its change on last year, never the amount a second time;
+    // the amount of the tile is read with another period
+    const yearTile = await p.locator('.home-tiles .kpi').nth(1).innerText();
+    check(/^Par rapport à \d{4} à date\s+[−+]?\d+\s%/.test(yearTile) && !/€/.test(yearTile), `D165 : tuile de l'année affichée (« ${yearTile.replace(/\s+/g, ' ')} »)`);
     const endTile = amount(await p.locator('#year-end .kpi-value').innerText());
+    await p.click('.periodbar [data-value=month]');
+    await ready(p);
+    const ytdTile = amount(await p.locator('.home-tiles .kpi-value').nth(1).innerText());
+    const shown = await p.locator('.home-tiles .kpi').first().innerText();
+    check(!/€/.test(shown), `D165 : le montant du mois est écrit deux fois (« ${shown.replace(/\s+/g, ' ')} »)`);
     check(!!spentYear && spentYear === ytdTile, `#886 : depuis le 1er janvier, le verdict dit ${spentYear || '?'} € et la tuile ${ytdTile || '?'} €`);
     check(!!endYear && endYear === endTile, `#886 : fin d'année, le verdict dit ${endYear || '?'} € et la tuile ${endTile || '?'} €`);
     await c.close();
@@ -858,7 +866,7 @@ try {
       check(figure.toLowerCase().startsWith(`${words} :`), `#466 : « Hiver contre hiver » ne dit pas « ${words} » (« ${figure} »)`);
       await go(page, 'accueil');
       const scope = await page.locator('.periodbar .scope').innerText();
-      const month = await page.locator('.home-tiles .kpi .t-tile').first().innerText();
+      const month = await page.locator('.home-tiles .kpi').first().innerText();
       check(scope.includes(words) && month.includes(words), `#466 : total du mois sans « ${words} » (ligne « ${scope} », tuile « ${month} »)`);
     }
     await go(page, 'historique');

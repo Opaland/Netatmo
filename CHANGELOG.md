@@ -179,6 +179,8 @@ données** : aucun total n'a été comparé à l'application Meross, et les cond
 - **Contrat et prix : chaque période a un titre et ses champs une étiquette** (« Depuis le »,
   « Puissance », « Offre »), la croix est à côté du nom de la période qu'elle retire (#964) ; sur un
   téléphone, le contrat partagé se lit en fiches au lieu de défiler de côté (#965).
+- **Accueil : le montant du mois est écrit une fois**, dans le verdict ; la tuile dit l'écart avec l'an
+  dernier (D165). Journal des incidents : le même chevron que les autres replis (#932).
 - **Une date tapée chiffre à chiffre est la date enregistrée** : la page se redessinait à chaque chiffre
   et ramenait au mois (15/11/2023 devenait 01/03/2023) ; la période déplacée garde le focus (#981).
 - **« Aller au contenu »**, premier arrêt du clavier (#983).

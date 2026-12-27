@@ -11,8 +11,8 @@ import { type DayRecord, addDays, minusYears, pctChange, total } from '../aggreg
 import { type Verdict, projectYear } from '../analysis';
 import { activeRooms, ds, state } from '../app';
 import { comparison, gauge, howDetails, legend, list, periodBar, tile } from '../components';
-import { screenPeriod } from '../period-default';
-import { CATEGORY, NO_REFERENCE, PERIOD, dayShort, localDay, monthLong, vsLabel } from '../glossary';
+import { type HomePeriod, screenPeriod } from '../period-default';
+import { CATEGORY, NO_REFERENCE, PERIOD, dayShort, localDay, monthLong, signedPct, vsLabel } from '../glossary';
 import {
   HOME_PERIODS,
   type HomeRange,
@@ -67,7 +67,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   <h1 class="sr-only" id="page-title" tabindex="-1">Accueil</h1>
   ${periodBar({ screen: 'accueil', value: r.period, options: HOME_PERIODS, scope, after: narrowed ? ` <button type="button" class="link" data-filter-reset>Tout compter</button>` : '' })}
   ${verdictBlock(r, sc, wood)}
-  ${tiles(records, last, wood)}
+  ${tiles(records, last, wood, r.period)}
   <div id="budget-zone"></div>
   ${todoSection([offlineItem(offlineNow().map((o) => ({ name: o.name, since: dayShort(o.run.from, o.run.from.slice(0, 4) !== last.slice(0, 4)), href: `#${routeKey({ page: 'piece', room: o.id })}` })), '#pieces'), renewItem(renewLines((ds!.meta as { sources?: Record<string, SourceStatus> }).sources, localDay()), '#parametres-sources')])}
   <div id="cold-zone"></div>
@@ -218,7 +218,21 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
 }
 
 // ------------------------------------------------------------------ tiles (#302: each reference named)
-function tiles(records: DayRecord[], last: string, wood: Map<string, [number, number]> | null): string {
+/**
+ * D165: the period of the verdict has its amount and its gap to what was expected in the sentence
+ * above; its tile says the one thing left, the change on last year, over the same scope. Without a
+ * year before, null: the tile keeps its amount.
+ */
+function changeTile(p: number | null, from: string, to: string, scope: string, gaps: string): string | null {
+  if (p === null) return null;
+  return tile({
+    label: `Par rapport à ${vsLabel(from, to).replace(/^vs /, '')}`,
+    value: signedPct(p),
+    sub: `${esc(scope)}${gaps}`,
+  });
+}
+
+function tiles(records: DayRecord[], last: string, wood: Map<string, [number, number]> | null, shown: HomePeriod): string {
   const monthFrom = `${last.slice(0, 8)}01`;
   const yearFrom = `${last.slice(0, 4)}-01-01`;
   const year = Number(last.slice(0, 4));
@@ -262,15 +276,17 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
       : prevFull
         ? comparison(prev.unit === yr.unit ? pctChange(end, prev.value) : pctChange(p!.projected, prev.kwh), `vs ${year - 1} entière`)
         : '';
+  const said = (period: HomePeriod, from: string, s: Scope, words: string) =>
+    shown === period ? changeTile(yoy(records, from, last, s.wood ? wood : null), from, last, `${countedWhat(state.cat)}${words}`, yoyGapNote(records, from, last)) : null;
   return `<section class="kpis home-tiles">
-    ${tile({
+    ${said('month', monthFrom, ms, mScope) ?? tile({
       // #383: the scope in the label (beside the amount, no extra line: #311)
       // #466: and what it counts (« chauffage et eau chaude »), the words of the scope line
       label: `${PERIOD.month}, au ${ord(last)}, ${countedWhat(state.cat)}${mScope}`,
       value: fmtMoney(mo.value, mo.unit),
       sub: `${versus(monthFrom, last, ms.wood ? wood : null)}${mv ? `<br>${comparison(mv.pct, expectedLabel(mv.climate))}` : ''}`,
     })}
-    ${tile({
+    ${said('year', yearFrom, ys, yScope) ?? tile({
       label: `${PERIOD.ytd}${yScope && yScope === mScope ? ', même périmètre' : yScope}`,
       value: fmtMoney(yr.value, yr.unit),
       sub: versus(yearFrom, last, ys.wood ? wood : null),

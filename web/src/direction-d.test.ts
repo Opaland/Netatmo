@@ -1,5 +1,6 @@
 // Direction D « L'encre et la chaleur » (D139): the rules of the direction that a later change
 // could undo without any other test noticing.
+import { parse } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
 // no node types in this project: the same typed dynamic import as decisions.test.ts
@@ -44,11 +45,13 @@ describe('direction D (D139)', () => {
   });
 
   it('the flat rules of the other screens leave the simple view alone too', () => {
-    const flat = css.slice(css.indexOf('direction D, the other screens'));
-    const own = [...flat.matchAll(/^([^\n{}/]*#view(?::is\()?\[data-page[^{\n]*)[,{]$/gm)].map((m) => m[1]);
-    expect(own.length).toBeGreaterThanOrEqual(12);
-    // a rule inside an @media is indented
-    for (const sel of own) expect(sel.trim().startsWith('body:not(.simple-nav)'), sel).toBe(true);
+    // #922: the selectors as the parser reads them (several on a line, inside an @media, without
+    // #view), from the title of the block to its end
+    const own: string[] = [];
+    const block = css.slice(css.lastIndexOf('/*', css.indexOf('direction D, the other screens')), css.lastIndexOf('/*', css.indexOf('end of direction D:')));
+    parse(block).walkRules((r) => void own.push(...r.selectors));
+    expect(own.length).toBeGreaterThanOrEqual(60);
+    expect(own.filter((sel) => !sel.startsWith('body:not(.simple-nav) '))).toEqual([]);
   });
 
   it('the flat Accueil leaves the simple view alone (same #view[data-page=accueil])', () => {
