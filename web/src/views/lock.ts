@@ -106,6 +106,8 @@ async function open(source: Source, pass: string, remember: boolean) {
   } catch (err) {
     // #524: an insecure page is already said by the lock screen itself
     renderLock(err instanceof WrongPassphrase ? 'Phrase de passe incorrecte.' : err instanceof InsecureContext ? '' : `Erreur : ${(err as Error).message}`, true, '', ticked);
+    // #1145: `autofocus` only works at page load: the focus goes back to the passphrase
+    (document.getElementById('pass') ?? document.getElementById('demo'))?.focus();
     return;
   } finally {
     opening = false;

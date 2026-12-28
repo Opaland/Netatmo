@@ -347,6 +347,7 @@ try {
       await page.waitForFunction(() => document.querySelector('#lock-msg')?.textContent === 'Phrase de passe incorrecte.', null, { timeout: 30000 });
       check((await page.getAttribute('#pass', 'autocomplete')) === 'current-password', 'afficher : autocomplete non rétabli');
       check(!(await page.isChecked('#remember')), '#1138 : « Rester connecté » recoché après une phrase de passe fausse');
+      check((await page.evaluate(() => document.activeElement?.id)) === 'pass', '#1145 : le focus n’est pas revenu à la phrase de passe après un échec');
       await page.check('#remember');
 
       // #334: « Rester connecté », then reload
