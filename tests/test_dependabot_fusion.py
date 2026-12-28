@@ -1,13 +1,17 @@
 """Dependabot pull requests are merged alone, only when green on a branch up to date with main (D191)."""
 
+import importlib.util
 from pathlib import Path
 
 import pytest
 import yaml
 
-from scripts.dependabot_fusion import required_jobs, run
-
 ROOT = Path(__file__).resolve().parents[1]
+# By path: the root of the repository is not on sys.path in the CI
+_spec = importlib.util.spec_from_file_location("dependabot_fusion", ROOT / "scripts" / "dependabot_fusion.py")
+_module = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_module)
+required_jobs, run = _module.required_jobs, _module.run
 BOT = "dependabot[bot]"
 JOBS = ["collector", "web"]
 
