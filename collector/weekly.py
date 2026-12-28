@@ -329,6 +329,7 @@ def generate(store: Store, client=None) -> bool:
         **{"from": now[0], "to": now[-1]},
         markdown=restore_names(answer.text, names),
         facts=facts,
+        tool_results=answer.tool_results,
         pseudonyms=names,
     )
     log.info(

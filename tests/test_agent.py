@@ -259,7 +259,8 @@ def test_the_demo_shows_an_example_made_of_its_own_numbers(demo_dir):
     note = claude.stored(demo, weekly.WEEK_NOTE)
     assert note["model"] == "exemple (démo)" and note["period"] == weekly.week_of(weekly.week_end(demo))
     assert note["to"] == weekly.week_end(demo) and demo.meta["has_week_note"] is True
-    assert claude.unknown_numbers(note["markdown"], note["facts"]) == []
+    assert note["tool_results"][0]["outil"] == "pieces_de_la_semaine"  # #1123: the example shows the block too
+    assert claude.unknown_numbers(note["markdown"], {"faits": note["facts"], "outils": note["tool_results"]}) == []
     assert len(note["markdown"].split()) <= 60
 
 
@@ -409,3 +410,16 @@ def test_a_week_at_home_says_no_absence(store):
             cells.pop(day, None)
     facts = weekly.week_facts(store)
     assert not any("absence" in key for key in facts)
+
+
+# ------------------------------------------------------------------ #1123: what was sent is kept
+def test_the_note_keeps_what_the_tools_sent(store):
+    wrong = appel("outil_invente", id_="t2")
+    client = FauxClaude([appel("pieces_de_la_semaine"), wrong, final()])
+    assert weekly.generate(store, client=client)
+    kept = claude.stored(store, weekly.WEEK_NOTE)["tool_results"]
+    [first], [second] = results(client, 1), results(client, 2)
+    assert kept == [
+        {"outil": "pieces_de_la_semaine", "demande": {}, "reponse": json.loads(first["content"])},
+        {"outil": "outil_invente", "demande": {}, "reponse": second["content"]},
+    ]

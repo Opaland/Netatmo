@@ -402,6 +402,8 @@ class Answer:
     usage: dict
     refused: bool = False
     truncated: bool = False  # stop_reason "max_tokens": kept as before #728, said in the log (count only)
+    # #1123: every tool result that was sent, as {"outil", "demande", "reponse"}: the app shows them
+    tool_results: list[dict] = field(default_factory=list)
 
 
 class ToolArgumentError(ValueError):
@@ -445,6 +447,7 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
     check = fn.scope or unknown_numbers
     seen: list[object] = []  # the data of the tool results, facts too for contract 2
     known = facts
+    sent: list[dict] = []
     turns = rewrites = 0
     extra: dict[str, Any] = {}
     if fn.tools:
@@ -496,6 +499,8 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
                     if block.type == "tool_use":
                         result, data = _run_tool(fn, store, block)
                         results.append(result)
+                        reply = result["content"] if data is None else data
+                        sent.append({"outil": block.name, "demande": dict(block.input or {}), "reponse": reply})
                         if data is not None:
                             seen.append(data)
             except Exception:
@@ -526,7 +531,7 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
     if fn.tools and not text and period is not None:
         LEDGER.note_refusal(fn.name, period)  # #793: an investigation that ends mute is paid once
     verified = not check(text, known)  # on the text as received, before names are restored
-    return Answer(text, verified, finish_usage(usage), truncated=truncated)
+    return Answer(text, verified, finish_usage(usage), truncated=truncated, tool_results=sent)
 
 
 ENTRIES = "entries"  # the section of a document holding one text per key (`store_answer(entry=…)`)

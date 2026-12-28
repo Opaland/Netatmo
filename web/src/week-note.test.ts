@@ -35,3 +35,27 @@ describe('weekNoteHtml', () => {
     expect(weekNoteHtml({ ...note, markdown: '<img src=x onerror=1>' }, '2026-11-08')).not.toContain('<img');
   });
 });
+
+describe('weekNoteHtml : ce qui a été envoyé à l’IA (#1123)', () => {
+  const sent = {
+    ...doc,
+    facts: { chauffage_kwh: 60 },
+    tool_results: [{ outil: 'pieces_de_la_semaine', demande: {}, reponse: { pieces: [{ piece: 'Pièce A', kwh: 12 }] } }],
+    pseudonyms: { 'Pièce A': 'Salon <1>' },
+  };
+
+  it('montre les faits et les réponses des outils, et la correspondance des pseudonymes', () => {
+    const out = weekNoteHtml(weekNoteOf(sent)!, '2026-11-08');
+    expect(out).toContain("Voir exactement ce qui a été envoyé à l'IA");
+    expect(out).toContain('class="facts-json"');
+    expect(out).toContain('chauffage_kwh');
+    expect(out).toContain('pieces_de_la_semaine');
+    expect(out).toContain('Pièce A = Salon &lt;1&gt;');
+  });
+
+  it('dit que les réponses des outils d’un texte plus ancien n’ont pas été gardées', () => {
+    const out = weekNoteHtml(weekNoteOf({ ...doc, facts: { chauffage_kwh: 60 } })!, '2026-11-08');
+    expect(out).toContain('chauffage_kwh');
+    expect(out).toContain('n’ont pas été enregistrées');
+  });
+});

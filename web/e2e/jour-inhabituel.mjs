@@ -190,8 +190,8 @@ try {
       continue;
     }
     check(!(await card.evaluate((d) => d.open)), `${where} : la carte est ouverte d’emblée (l’Accueil tient en trois écrans, #311)`);
-    check((await paintedIn(other, ['#week-card summary h2']))[0] === 'peint', `${where} : titre non peint`);
-    await other.locator('#week-card summary').click();
+    check((await paintedIn(other, ['#week-card > summary h2']))[0] === 'peint', `${where} : titre non peint`);
+    await other.locator('#week-card > summary').click();
     const shown = await paintedIn(other, ['#week-card .week-figures b', '#week-card .week-climate .delta']);
     check(shown.every((s) => s === 'peint'), `${where} : chiffres non peints (${shown.join(', ')})`);
     const text = await card.innerText();
@@ -199,6 +199,12 @@ try {
     check(/vs les mêmes jours de \d{4}, à climat égal|pas de comparaison/.test(text), `${where} : écart à climat égal absent (${text})`);
     // #799: the days to come, in the same fold: kWh expected and their range, or the reason there is none
     check(/Les jours qui viennent\s+du \d[\s\S]*kWh de chauffage attendus[\s\S]*neuf fois sur dix/.test(text) || /Jours à venir\s: /.test(text), `${where} : jours à venir absents (${text})`);
+    // #1123: what was sent to the AI, opened from the demo's note (the block also stays in the window at 200 %)
+    if (!fixture) {
+      await other.locator('#week-note details > summary').click();
+      const sent = await other.locator('#week-note .facts-json').textContent();
+      check(/"outils"[\s\S]*pieces_de_la_semaine/.test(sent), `${where} : réponses des outils non montrées (${sent?.slice(0, 80)})`);
+    }
     const listed = await other.evaluate(() => [...document.querySelectorAll('#week-card .week-unusual a')].map((a) => a.getAttribute('href')));
     if (fixture) {
       const yesterday = await other.evaluate(() => document.querySelector('#day-note a[href^="#historique-jours-"]')?.getAttribute('href') ?? '');
