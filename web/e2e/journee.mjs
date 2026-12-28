@@ -99,6 +99,9 @@ try {
   const byName = (list, n) => list.find((r) => r.name === n);
   for (const n of ['Compteur Linky', 'Radiateurs', 'Reste non mesuré', 'Appareil 1', 'Appareil 2'])
     check(byName(r1, n)?.painted, `${picked} : ligne « ${n} » absente ou non peinte (${JSON.stringify(byName(r1, n))})`);
+  // m-6 (v3.2): the kitchen, switched off on purpose (a stove), is said so, as on Pièces
+  const kitchen = byName(r1, 'Cuisine');
+  check(/arrêté depuis le .*\(poêle\)/.test(kitchen?.note ?? '') && !/aucun relevé/.test(kitchen?.note ?? ''), `${picked} : radiateur arrêté, « ${kitchen?.note} »`);
   // the split is the content of the page: no row hidden in a frame that scrolls up and down
   const hidden = await page.evaluate(() => {
     const out = [];

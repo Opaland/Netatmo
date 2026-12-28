@@ -102,7 +102,9 @@ export function incidents(input: IncidentInput): Incident[] {
   for (const [a, b] of hourRuns(doc.gateway?.offline ?? [], tz)) {
     const end = nextLocalHour(tz, b); // the cut lasts until the next reading at most
     const boot = boots.find((x) => x.slice(0, 13) >= a && x.slice(0, 13) <= end);
-    const n = (localHourInstant(tz, end) - localHourInstant(tz, a)) / 3600000; // real hours
+    // real hours up to the last reading, itself counted once (#871 L17): the autumn night, the hour after
+    // a single « 02 » is 03, two hours later, and one reading does not say the repeated hour was cut too
+    const n = (localHourInstant(tz, b) - localHourInstant(tz, a)) / 3600000 + 1;
     if (boot) {
       used.add(boot);
       out.push({ kind: 'power', day: a.slice(0, 10), at: `${a}:00`, hours: n, lastHour: b, label: 'Coupure de courant', source: `maison injoignable, puis redémarrage de la passerelle Intuis (${boot.slice(11)})` });

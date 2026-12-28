@@ -13,6 +13,8 @@ import { type Dataset, loadMeross } from '../data';
 import { withUnit } from '../glossary';
 import { DAY_TOLERANCE_KWH, type DaySource, type DaySplit, daySplit } from '../journee';
 import { lazyCard } from '../lazy';
+import { offlineText } from '../room-offline';
+import { stoppedIn } from './offline-rooms';
 import { afterPress } from '../settle';
 import { html } from '../trusted';
 import { UNMEASURED, UNMEASURED_CELL, esc, firstDay, flatPriceAt, fmtKwh, lastDay, longDate } from '../ui';
@@ -90,7 +92,7 @@ function fillSplit(view: HTMLElement, day: string) {
     meross = v ?? null;
   }
   const { plugs, silent } = plugsFrom({ shelly: ds!.shelly, meross });
-  const s = daySplit({ day, linky: ds!.linky, records: ds!.records, rooms: activeRooms(), estimated: ds!.estimated, plugs, silent });
+  const s = daySplit({ day, linky: ds!.linky, records: ds!.records, rooms: activeRooms(), estimated: ds!.estimated, plugs, silent, stopped: new Map(stoppedIn(day, day).map((o) => [o.id, offlineText(o.run)])) });
   const failed = !!ds!.meta.has_meross && meross === null;
   box.innerHTML = html(splitHtml(s, flatPriceAt(day), failed));
 }
@@ -98,8 +100,8 @@ function fillSplit(view: HTMLElement, day: string) {
 const BRAND = { shelly: 'prise Shelly', meross: 'prise Meross' } as const;
 
 /** One row: the name and what it is (wrapping), then the energy with its cost under it (never pushed off screen). */
-function row(name: string, what: string, kwh: number | null, price: number | null, why?: DaySource['why'], cls = ''): string {
-  const sub = why ? `${what}, ${WHY[why]}` : what;
+function row(name: string, what: string, kwh: number | null, price: number | null, why?: DaySource['why'], cls = '', note?: string): string {
+  const sub = why ? `${what}, ${why === 'stopped' ? note : WHY[why]}` : what;
   const value = kwh === null ? UNMEASURED_CELL : `${esc(fmtKwh(kwh))}${price !== null ? `<br><small class="muted">${esc(eur(kwh * price))}</small>` : ''}`;
   return `<tr${cls ? ` class="${cls}"` : ''}><td>${esc(name)} <small class="muted">${esc(sub)}</small></td><td class="num">${value}</td></tr>`;
 }
@@ -107,12 +109,12 @@ function row(name: string, what: string, kwh: number | null, price: number | nul
 function splitHtml(s: DaySplit, price: number | null, merossFailed: boolean): string {
   const rows: string[] = [];
   rows.push(row('Compteur Linky', 'tout le logement', s.linky, price, s.linky === null ? 'absent' : undefined));
-  for (const r of s.radiators) rows.push(row(r.name, 'radiateur', r.kwh, price, r.why));
+  for (const r of s.radiators) rows.push(row(r.name, 'radiateur', r.kwh, price, r.why, '', r.note));
   if (s.radiators.length > 1) {
     const missing = s.radiators.filter((r) => r.kwh === null).length;
     rows.push(row('Radiateurs', missing ? `sous-total des ${s.radiators.length - missing} mesurés sur ${s.radiators.length}` : 'sous-total', missing === s.radiators.length ? null : s.heating, price, undefined, 'subtotal'));
   }
-  for (const w of s.water) rows.push(row(w.name, 'chauffe-eau', w.kwh, price, w.why));
+  for (const w of s.water) rows.push(row(w.name, 'chauffe-eau', w.kwh, price, w.why, '', w.note));
   for (const p of s.plugs) rows.push(row(p.name, p.brand ? BRAND[p.brand] : 'prise', p.kwh, price, p.why));
   const restWhat = s.unmeasured.length ? `le reste du compteur, dont ${s.unmeasured.join(', ')} (${UNMEASURED})` : 'le reste du compteur : éclairage, cuisson, box…';
   rows.push(row('Reste non mesuré', restWhat, s.rest, price, s.linky === null ? 'absent' : undefined));

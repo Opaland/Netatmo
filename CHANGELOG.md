@@ -454,6 +454,14 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Au clavier, un long tableau ne reste plus caché sous la barre d'onglets** (#914, WCAG 2.4.11).
   Sur téléphone, un tableau lu en fiches, plus haut que l'écran, pouvait recevoir le focus alors
   qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.
+- **Une heure hors ligne la nuit du changement d'heure d'automne n'est plus dite « environ 2 h »**
+  (revue de code du 23/12, #871 L17).
+- **« Expliquer un mois » : un jour perdu par une pièce à côté d'une coupure générale ne compte plus 0** (#871
+  L20) : les deux jours sortent des deux mois.
+- **« Ma journée » dit qu'un radiateur est arrêté, et depuis quand** (revue v3.2, m-6), comme Pièces, au lieu
+  de « aucun relevé ce jour-là » ; il n'est plus compté dans le reste du compteur.
+- **Le bilan écrit par l'IA nomme sa période** : « hiver 2025-2026, d'octobre à avril », et non « saison de
+  chauffe », qui va de septembre à août partout ailleurs (D167, à confirmer ; #828).
 
 #### Enablers techniques
 
