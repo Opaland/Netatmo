@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  '« Le mot de la semaine » : trois lignes rédigées par l’IA dans « Cette semaine », avec ce qui lui a été envoyé.',
-  '« Ma facture » compte juste avec 10 ou 11 mensualités : si vous aviez changé de montant, vérifiez « Déjà versé ».',
-  'La démonstration ne montre et ne modifie plus votre mensualité, votre budget ni vos pièces arrêtées.',
+  'Récupérer l’historique n’efface plus d’anciennes journées du chauffe-eau.',
+  'Après une panne chez Intuis ou Linky, les jours manqués sont redemandés.',
+  'Les imports Home Assistant gardent votre plan, vos réglages et vos compteurs.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

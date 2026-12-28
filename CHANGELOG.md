@@ -1,5 +1,25 @@
 # Historique des versions
 
+## v3.3.1 — 28 décembre 2026 : l'archive protégée
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Une récupération de l'historique n'efface plus les jours du chauffe-eau** que la source ne sert plus (#1130).
+- **Une panne d'Intuis ne fait plus sauter des périodes** de l'historique à la demi-heure ni le déclarer complet
+  (#1131).
+- **Une erreur sur la puissance maximale Linky ne fait plus perdre la consommation du jour** (#1132).
+- **Les jours de puissance maximale Linky manquants sont redemandés** (#1133).
+- **Le bruit d'une journée complète n'est plus remplacé par celui d'une demi-journée** (#1134).
+- **Un import Home Assistant ou une analyse ne retire plus** le plan, le tableau électrique ni les réglages
+  affichés (#1135).
+- **Ré-importer un CSV Home Assistant ne transforme plus un compteur d'énergie en simple mesure** (#1136).
+- **Les températures refusées pendant une récupération de l'historique sont redemandées** les nuits suivantes
+  (#1137).
+
+Les trous créés avant cette version ne sont pas réparés.
+
 ## v3.3.0 — 28 décembre 2026 : le mot de la semaine, et des chiffres justes
 
 ### Moteur (collecteur)
