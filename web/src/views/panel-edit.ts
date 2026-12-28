@@ -102,7 +102,7 @@ function statusHtml(repo: string): string {
 export function mountPanelEditor(card: HTMLElement, repoOf: () => string) {
   const p = currentPanel();
   card.innerHTML = html(`<section class="card" id="panel-card" aria-labelledby="panel-title">
-    <div class="card-head"><h2 id="panel-title">Tableau électrique</h2>${scopeTag('foyer')}</div>
+    <div class="card-head"><h2 id="panel-title" tabindex="-1">Tableau électrique</h2>${scopeTag('foyer')}</div>
     <p class="hint muted">Notez vos disjoncteurs : une pièce dont le circuit de chauffage est coupé exprès n’est plus dite « hors ligne ».</p>
     ${p ? boardsHtml(p) : ''}
     <div class="controls">${
@@ -133,13 +133,44 @@ function drawStatus(card: HTMLElement, repo: () => string) {
 
 const at = (s: string) => s.split('-').map(Number);
 
+/**
+ * A button pressed here may be gone or greyed once the card is redrawn: the focus goes to the first
+ * of `targets` that takes it (the pressed button first), and never stays on the page.
+ */
+function keepFocus(card: HTMLElement, targets: string[]) {
+  for (const sel of [...targets, '#panel-add-board:not(:disabled)', '#panel-start', '#panel-title']) {
+    const el = card.querySelector<HTMLElement>(sel);
+    el?.focus({ preventScroll: true });
+    if (el && el === document.activeElement) return;
+  }
+}
+
+/** Where to go when the pressed button no longer takes the focus. */
+function after(el: HTMLElement, p: Panel): string[] {
+  const d = el.dataset;
+  if (d.pnRemove) {
+    const [b, r, i] = at(d.pnRemove);
+    return [`#pn-${b}-${r}-${i - 1}-remove`, `#pn-${b}-${r}-add`, `#pn-${b}-${r}-summary`, `#pn-${b}-row`];
+  }
+  if (d.pnAdd) {
+    const [b, r] = at(d.pnAdd);
+    return [`#pn-${b}-${r}-${p.boards[b].rows[r].breakers.length - 1}-label`];
+  }
+  if (d.pnDrop) return [`#pn-${at(d.pnDrop)[0]}-row`];
+  if (d.pnAddRow) return [`#pn-${d.pnAddRow}-${p.boards[Number(d.pnAddRow)].rows.length - 1}-summary`];
+  if (el.id === 'panel-add-board') return [`#pn-${p.boards.length - 1}-name`];
+  return [];
+}
+
 function bind(card: HTMLElement, repo: () => string) {
   const on = (sel: string, run: (el: HTMLElement, p: Panel) => void) =>
     card.querySelectorAll<HTMLElement>(sel).forEach((el) =>
       el.addEventListener('click', () => {
         const p = working();
         run(el, p);
+        const next = after(el, p);
         commit(card, repo, p);
+        keepFocus(card, [`#${el.id}:not(:disabled)`, ...next]);
       }),
     );
   on('#panel-start', (_, p) => {
@@ -206,7 +237,10 @@ function bindStatus(card: HTMLElement, repo: () => string) {
   card.querySelector('#panel-reset')?.addEventListener('click', () => {
     open.clear();
     message = null;
-    void setPanelDraft(null).then(() => mountPanelEditor(card, repo));
+    void setPanelDraft(null).then(() => {
+      mountPanelEditor(card, repo);
+      keepFocus(card, []);
+    });
   });
   card.querySelector('#panel-save')?.addEventListener('click', () => {
     message = { ok: true, text: 'Envoi chiffré en cours…' };
