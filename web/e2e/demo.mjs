@@ -526,7 +526,7 @@ try {
         await page.waitForSelector('#ev-card #ev-result table', { timeout: 15000 });
         await page.waitForSelector('#ev-peak h3', { timeout: 15000 });
         const ev = await page.locator('#ev-card').innerText();
-        if (!/Avec la voiture/.test(ev) || !/demi-heure/.test(ev) || !/Comment c'est calculé/.test(ev)) errors.push(`${name}/outils-voiture: simulation de recharge incomplète`);
+        if (!/Avec la voiture/.test(ev) || !/demi-heure/.test(ev) || !/Comment c’est calculé/.test(ev)) errors.push(`${name}/outils-voiture: simulation de recharge incomplète`);
       } catch (err) {
         errors.push(`${name}/outils-voiture: simulation de recharge non rendue (${err})`);
       }

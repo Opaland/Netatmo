@@ -2,6 +2,7 @@
 // prices of an offer (week, weekend and holidays); it is priced over the last twelve months, on the
 // same days as the regulated offers (the card above covers the whole period). Kept on this device, encrypted (local-store.ts).
 import '../simulators.css';
+import { NO_BASE_TEXT } from '../analysis';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { alertHtml, countedNote, waiting } from '../components';
 import { loadNote, noteKey, writeSealed } from '../local-store';
@@ -55,7 +56,7 @@ function result(o: MarketOffer): string {
   const rows: [string, number][] = [
     [o.name, total(mine)],
     ['Heures pleines / creuses', total(year.hphc)],
-    ['Base', total(year.base)],
+    ...(year.base.days ? [['Base', total(year.base)] as [string, number]] : []),
     ['Tempo', total(year.tempo)],
   ];
   rows.sort((a, b) => a[1] - b[1]);
@@ -63,6 +64,7 @@ function result(o: MarketOffer): string {
   return `<p id="market-result">${span}, ${verdict}.</p>
     ${doubts.length ? alertHtml('warn', doubts.map(esc).join('<br>'), { id: 'market-doubts' }) : ''}
     ${table(['Offre', 'Coût, abonnement compris'], rows.map(([name, eur]) => [esc(name), fmtEur(eur)]))}
+    ${year.base.days ? '' : `<p class="hint muted">${esc(NO_BASE_TEXT)}</p>`}
     ${countedNote(
       `${scope === 'logement' ? 'tout le logement' : 'les radiateurs et le chauffe-eau seulement'}, ${days.length} jours, vos habitudes telles quelles. ${nf0.format(mine.cheap * 100)} % de votre consommation tombe ${
         o.holidays ? 'un week-end ou un jour férié' : 'un week-end'

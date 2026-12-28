@@ -15,10 +15,13 @@ export function reviewPeriodsFor(year: number): string[] {
   return [`saison-${year - 1}-${year}`, `annee-${year}`];
 }
 
-/** « Bilan de la saison de chauffe 2025-2026 », « Bilan de l’année 2025 ». */
+/**
+ * « Bilan de l’hiver 2025-2026, d’octobre à avril », « Bilan de l’année 2025 ». D167: not « saison de
+ * chauffe », the name of the screens for 1 September to 31 August (glossary.ts).
+ */
 export function reviewTitle(period: string): string {
   const season = /^saison-(\d{4})-(\d{4})$/.exec(period);
-  if (season) return `Bilan de la saison de chauffe ${season[1]}-${season[2]}`;
+  if (season) return `Bilan de l’hiver ${season[1]}-${season[2]}, d’octobre à avril`;
   const year = /^annee-(\d{4})$/.exec(period);
   return year ? `Bilan de l’année ${year[1]}` : 'Bilan';
 }

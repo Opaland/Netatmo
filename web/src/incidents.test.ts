@@ -116,6 +116,12 @@ describe('D104 : les changements d’heure', () => {
   it('à l’automne, l’heure répétée compte pour deux heures réelles', () => {
     expect(cut(['2026-10-25T01', '2026-10-25T02', '2026-10-25T03']).map((e) => e.hours)).toEqual([4]);
   });
+  it('à l’automne, un seul relevé à 2 h ne fait qu’une heure', () => {
+    // #871 L17: the next label, 03 h, is two hours after the first 02 h: one reading is not « environ 2 h »
+    expect(cut(['2026-10-25T02']).map((e) => e.hours)).toEqual([1]);
+    expect(cut(['2026-10-25T01', '2026-10-25T02']).map((e) => e.hours)).toEqual([2]);
+    expect(cut(['2026-10-25T02', '2026-10-25T03']).map((e) => e.hours)).toEqual([3]);
+  });
   it('une coupure jusqu’à 23 h ne touche pas le lendemain', () => {
     expect([...cutCauses(cut(['2026-11-05T23'])).keys()]).toEqual(['2026-11-05']);
     expect([...cutCauses(cut(['2026-11-05T23', '2026-11-06T00'])).keys()]).toEqual(['2026-11-05', '2026-11-06']);

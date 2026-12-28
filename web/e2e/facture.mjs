@@ -25,6 +25,21 @@ const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
 const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4203));
 const browser = await chromium.launch();
+// The fixtures are dated from today (collector/fixtures.py, Europe/Paris): twelve days, up to
+// yesterday. The expected words follow the same day, never a date written here.
+function readScope() {
+  const today = Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }));
+  const [first, last] = [12, 1].map((back) => new Date(today - back * 86_400_000));
+  const to = last.getUTCDate();
+  const month = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 0)).getUTCDate();
+  const ord = (d) => (d === 1 ? '1er' : String(d));
+  // twelve days that started before this month: the month is read from its first day
+  const from = first.getUTCMonth() === last.getUTCMonth() ? first.getUTCDate() : 1;
+  const span = from > 1 ? `relevé du ${from} au ${ord(to)}` : `du 1er au ${ord(to)}`;
+  const read = to - from + 1;
+  return to < month ? `${span} (${read} jour${read > 1 ? 's' : ''} sur ${month})` : span;
+}
+
 const IPHONE = { ...devices['iPhone 13'], deviceScaleFactor: 1 };
 
 /** A page of a new device (empty storage), on the demo or one of its fixtures. */
@@ -242,7 +257,7 @@ try {
     check((await p.locator('#home-bill').count()) === 0, `${fixture} : tuile « Facture du logement » sans facture`);
     // twelve days read: no screen counts the days before, compares with a year never read, or concludes
     const scope = await text(p, '#view');
-    check(/relevé du 15 au 26 \(12 jours sur 31\)/.test(scope), `${fixture} : portée de l’Accueil (« ${scope.slice(0, 200)} »)`);
+    check(scope.includes(readScope()), `${fixture} : portée de l’Accueil, « ${readScope()} » attendu (« ${scope.slice(0, 200)} »)`);
     for (const [hash, wanted] of [
       ['historique-changements', /Pas encore de comparaison : les relevés commencent le/],
       ['historique-jours', /Trop peu de jours de chauffage relevés/],
@@ -255,6 +270,11 @@ try {
       const said = await text(p, '#view');
       check(wanted.test(said), `${fixture}, #${hash} : conclusion sur douze jours (« ${said.slice(0, 300)} »)`);
     }
+    // m-1 (v3.2): the watts come from twelve nights, the amount is said as a year at that level
+    await goto(p, 'outils-economies');
+    await p.waitForFunction(() => /W en permanence/.test(document.querySelector('#view a[href="#usages-veille"] .s')?.textContent ?? ''), null, { timeout: 20000 });
+    const standby = await text(p, '#view a[href="#usages-veille"] .s');
+    check(/sur une année à ce niveau/.test(standby) && !/par an/.test(standby), `${fixture} : ligne « Veille » (« ${standby} »)`);
     await p.context().close();
   }
 

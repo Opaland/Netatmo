@@ -200,7 +200,13 @@ export function verdictHeadline(m: MoneyVerdict): string {
 
 
 /** #383: the scope of the verdict when rooms are left out: « hors Chambre enfant, hors ligne ». */
-export const leftOut = (left: string[]) => (left.length ? `hors ${andList(left)}, hors ligne` : '');
+export const leftOut = (left: string[], cut: readonly string[] = []) => {
+  if (!left.length) return '';
+  // #1054: a room cut at the panel is not « hors ligne »
+  const n = left.filter((x) => cut.includes(x)).length;
+  const why = !n ? 'hors ligne' : n < left.length ? 'hors ligne ou coupées au tableau' : n > 1 ? 'coupées au tableau' : 'coupée au tableau';
+  return `hors ${andList(left)}, ${why}`;
+};
 
 /** #433: what the verdict counts when the stove's wood is in it, after the amount (« 26 € d’électricité + bois »). */
 export const WOOD_WORDS = 'd’électricité + bois';
@@ -226,8 +232,8 @@ export interface VerdictWords {
  * one scope, whose rooms left out are named (`left`). No other figure may enter: the spent
  * amount taken over all the rooms gave « 5 € de moins » over « 26 € pour 29 € (−16 %) ».
  */
-export function verdictWords(m: MoneyVerdict, left: string[], phrase: string, ref: string, wood = false): VerdictWords {
-  const out = leftOut(left);
+export function verdictWords(m: MoneyVerdict, left: string[], phrase: string, ref: string, wood = false, cut: readonly string[] = []): VerdictWords {
+  const out = leftOut(left, cut);
   // #433: with the stove's wood, the spent amount says what it adds up (#311: no extra word, the screen holds in three)
   const verb = wood ? `${WOOD_WORDS}${m.unit === '€' ? ` (${amount(m.kwh, 'kWh')})` : ''}` : m.unit === '€' ? `(${amount(m.kwh, 'kWh')}) dépensés` : 'consommés';
   return {

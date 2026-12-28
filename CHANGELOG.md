@@ -87,6 +87,12 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   les données ont été régénérées, et les montants qui en dépendent changent. Aucune vraie donnée n'est touchée.
 - **Un interrupteur Meross sans compteur ne masque plus des prises muettes** (V3) : seule une prise qui
   rend son historique remet le décompte des nuits à zéro.
+- **Les « 3 nuits » sans prise Meross se suivent vraiment** (#871) : une nuit sans relevé des prises (connexion
+  à Meross en échec, collecte non partie) remet le décompte à zéro ; il additionnait jusqu'ici des nuits muettes
+  séparées par ces trous.
+- **Deux textes internes remis d'accord avec le code** (#871) : le seuil d'un mois « à climat égal » (20 degrés-jours
+  depuis D102, encore dit 5 à côté du seuil de la semaine et dans les décisions D90 et D126) et un renvoi du
+  collecteur vers une fonction de l'application qui n'existe plus. Aucun calcul ne change.
 - **Une prise Meross muette plusieurs mois n'est plus comptée deux fois** (#871) : l'appareil permanent qu'elle
   mesure restait dans la veille en plus de sa ligne. Le coût annuel d'une prise ajoutée récemment part de son
   premier jour, et non du début de la période.
@@ -130,6 +136,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Votre tableau électrique, et « coupée au tableau »** (#1054, première tranche de #349, D189) : ⚙ Mon
+  logement → *Tableau électrique* note les disjoncteurs, la pièce que chacun alimente et ceux qui restent
+  coupés ; chiffré et partagé comme les autres réglages du foyer. Une pièce coupée exprès n'est plus dite
+  « hors ligne » et ne déclenche plus d'alerte. Vérifié sur la démo (données fictives) seulement.
 - **« Je pars quelques jours »** (Outils, et sous les absences passées). Deux dates et la température laissée :
   l'appli estime ce que rapportent le chauffage baissé et le chauffe-eau coupé, sur la météo des mêmes dates les
   années passées, puis dit quoi faire avant de fermer la porte, radiateurs hors ligne compris. Les dates ne sont
@@ -289,6 +299,20 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **« Où va l'électricité » en très gros texte : la liste seule** (revue v3.2, m-4) : à 200 % sur
+  téléphone, les rubans serrés dans 40 px ne se lisaient plus ; la liste prend toute la largeur.
+- **Pompe à chaleur sur téléphone : la colonne « Économie » n'est plus coupée** (revue v3.2, m-3) : sous
+  600 px, le tableau se lit en fiches, comme les autres.
+- **« Comment c’est calculé » s'écrit partout de la même façon**, avec l'apostrophe typographique (revue
+  v3.2, m-7 ; revue design, #692).
+- **« Je pars », une nuit : plus de conseil de couper le chauffe-eau quand il n'y a rien à gagner** (revue
+  v3.2, m-2), et un montant nul a son unité (« ≈ 0 kWh »).
+- **La ligne « Veille » ne dit plus « par an » pour quelques nuits** (revue v3.2, m-1) : « ≈ 667 € sur une
+  année à ce niveau », comme la page Veille.
+- **Au-dessus de 15 kVA, les offres sont de nouveau comparées** (#1035) : le tarif réglementé Base n'existe pas
+  à ces puissances, et la comparaison, faite sur les seuls jours que les trois offres savent chiffrer, restait
+  vide. Heures creuses et Tempo sont comparées entre elles, et l'appli dit que Base n'est pas proposée
+  (comparateur, voiture électrique, offre de marché, rapport). Jusqu'à 15 kVA, rien ne change.
 - **Une appli qui ne reçoit plus rien ne rassure plus.** Dans la vue Proche, collecte arrêtée depuis des
   semaines, l'Accueil affichait encore « vous consommez comme d'habitude » et « Il fait bon ». Il dit maintenant le
   dernier jour reçu, qu'il ne sait rien d'aujourd'hui, et qui appeler ; une pièce muette dit aussi qui prévenir.
@@ -434,9 +458,20 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Au clavier, un long tableau ne reste plus caché sous la barre d'onglets** (#914, WCAG 2.4.11).
   Sur téléphone, un tableau lu en fiches, plus haut que l'écran, pouvait recevoir le focus alors
   qu'il commençait sous la barre : la page remonte maintenant jusqu'à son début.
+- **Une heure hors ligne la nuit du changement d'heure d'automne n'est plus dite « environ 2 h »**
+  (revue de code du 23/12, #871 L17).
+- **« Expliquer un mois » : un jour perdu par une pièce à côté d'une coupure générale ne compte plus 0** (#871
+  L20) : les deux jours sortent des deux mois.
+- **« Ma journée » dit qu'un radiateur est arrêté, et depuis quand** (revue v3.2, m-6), comme Pièces, au lieu
+  de « aucun relevé ce jour-là » ; il n'est plus compté dans le reste du compteur.
+- **Le bilan écrit par l'IA nomme sa période** : « hiver 2025-2026, d'octobre à avril », et non « saison de
+  chauffe », qui va de septembre à août partout ailleurs (D167, à confirmer ; #828).
 
 #### Enablers techniques
 
+- **Deux parcours n'attendent plus un temps fixe** (#871) : « fonctions » et « Ma journée » attendent que
+  l'application ait fait ce qu'un geste déclenche, puis que l'écran soit prêt ; un test refuse le retour d'un
+  `waitForTimeout` dans ces deux fichiers. D'autres parcours en gardent encore.
 - **Outils de l'application à jour** (remplace #874) : Playwright 1.66 (WebKit 27.2), Vite 8.4,
   TypeScript 7.1, Vitest 5.1.2, axe 4.14.1, et le correctif de `cross-spawn` (outil de développement,
   faille propre à Windows). `hash-wasm` et `libsodium-wrappers`, qui voient la phrase de passe et

@@ -10,7 +10,7 @@
 //   autres usages the meter minus heating and hot water (cooking, lights, appliances).
 // With the Linky meter the total is the whole home; without it, radiators and water heater only.
 // Pure functions, no DOM (explain.test.ts).
-import { type DayRecord, addDays, minusYears, pairOf, pctChange, rawRecords } from './aggregate';
+import { type DayRecord, WOOD_ROOM, addDays, minusYears, pairOf, pctChange, rawRecords } from './aggregate';
 import { type LostDays, type Weather, dju, tooFewDays } from './analysis';
 import { daysBetween } from './periods';
 import { ADEME_PER_DEGREE } from './checks';
@@ -76,7 +76,7 @@ export interface Explanation {
   other: { now: number; ref: number } | null;
   water: { now: number; ref: number };
   /** #570: `until` the run's last day; `unmeasured`: no reading in one of the two months, counted in « autres usages ». */
-  offline: { id: string; name: string; since: string; until: string; ongoing: boolean; estimated: number | null; unmeasured: boolean }[];
+  offline: { id: string; name: string; since: string; until: string; ongoing: boolean; cut?: boolean; estimated: number | null; unmeasured: boolean }[];
   /** #570: the rooms without readings on one side (unmeasuredPhrase, « hors … »): counted in « autres usages » with the meter, else left out. */
   unmeasured: string;
   /** Rooms switched off on purpose over the month or a year earlier. */
@@ -170,7 +170,15 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   // it leaves both months for everybody rather than count 0
   const single = (d: string) => !unread.has(d) && ((d >= from && d <= to) || (d >= refFrom && d <= refTo));
   const read = new Set(rawRecords(i.records.filter((r) => (r.day >= from && r.day <= to) || (r.day >= refFrom && r.day <= refTo))).map((r) => r.room));
-  for (const [room, lost] of i.lost ?? []) if (read.has(room)) for (const d of lost) if (single(d) && !lost.has(addDays(d, -1)) && !lost.has(addDays(d, 1))) unread.add(d);
+  // #871 L20: two days in a row are a run among the days somebody was read (offlineRuns): a day nobody was
+  // read is stepped over, or the day a room lost next to a general cut would count 0 for that room
+  const anyRead = new Set(rawRecords(i.records).filter((r) => r.room !== WOOD_ROOM).map((r) => r.day));
+  const inRun = (lost: Set<string>, d: string, step: 1 | -1) => {
+    let n = addDays(d, step);
+    while (n <= i.last && lost.has(n) && !anyRead.has(n)) n = addDays(n, step);
+    return lost.has(n);
+  };
+  for (const [room, lost] of i.lost ?? []) if (read.has(room)) for (const d of lost) if (single(d) && !inRun(lost, d, -1) && !inRun(lost, d, 1)) unread.add(d);
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const ref = pairOf(d) ?? d; // a 29 February goes alone
     const kind = i.cuts?.get(d) ?? i.cuts?.get(ref);
@@ -278,7 +286,9 @@ export function explainMonth(i: ExplainInput): Explanation | null {
     { key: 'pieces', label: STEP_LABEL.pieces, kwh: rooms.filter((r) => !r.offline && !r.stopped).reduce((s, r) => s + r.rest, 0) },
   ];
   const offRooms = rooms.filter((r) => r.offline);
-  if (offRooms.length) steps.push({ key: 'horsligne', label: STEP_LABEL.horsligne, kwh: offRooms.reduce((s, r) => s + r.rest, 0), estimated: offRooms.some((r) => r.estimated > 0) });
+  const atPanel = new Set(i.runs.filter((x) => x.cut).map((x) => x.room));
+  const allCut = offRooms.every((r) => atPanel.has(r.id)); // #1054
+  if (offRooms.length) steps.push({ key: 'horsligne', label: allCut ? 'Pièces coupées au tableau' : STEP_LABEL.horsligne, kwh: offRooms.reduce((s, r) => s + r.rest, 0), estimated: offRooms.some((r) => r.estimated > 0) });
   if (waterRooms.length) steps.push({ key: 'eau', label: STEP_LABEL.eau, kwh: water.now - water.ref });
   if (other) steps.push({ key: 'autres', label: STEP_LABEL.autres, kwh: other.now - other.ref });
   const offline = i.rooms
@@ -287,7 +297,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
       const run = i.runs.filter((x) => !x.stopped && x.room === r.id && touches(x)).pop();
       if (!run) return [];
       const out = unmeasured.has(r.id);
-      return [{ id: r.id, name: r.name, since: run.from, until: run.to, ongoing: run.ongoing, estimated: out ? null : estimatedIn(i.estimate, r.id, from, to), unmeasured: out }];
+      return [{ id: r.id, name: r.name, since: run.from, until: run.to, ongoing: run.ongoing, ...(run.cut ? { cut: true } : {}), estimated: out ? null : estimatedIn(i.estimate, r.id, from, to), unmeasured: out }];
     });
   const name = new Map(i.rooms.map((r) => [r.id, r.name]));
   const unmeasuredText = unmeasuredPhrase(unmeasured, (id) => name.get(id) ?? id);
@@ -374,7 +384,10 @@ function stepPhrase(e: Explanation, s: Step): string {
       return top.length ? `${s.kwh > 0 ? 'la hausse' : 'la baisse'} des pièces, surtout ${and(top.map((r) => r.name))}` : 'les pièces';
     }
     case 'horsligne': {
-      return `${and(e.offline.map((o) => o.name)) || 'les pièces'} hors ligne`;
+      // #1054: a room cut at the panel is not « hors ligne »
+      const cut = e.offline.filter((o) => o.cut);
+      const why = !cut.length ? 'hors ligne' : cut.length < e.offline.length ? 'hors ligne ou coupées au tableau' : cut.length > 1 ? 'coupées au tableau' : 'coupée au tableau';
+      return `${and(e.offline.map((o) => o.name)) || 'les pièces'} ${why}`;
     }
     case 'eau':
       return 'l’eau chaude';

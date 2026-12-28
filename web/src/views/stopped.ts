@@ -31,7 +31,7 @@ export function mountStopped(card: HTMLElement | null, repo: () => string) {
   const canWrite = !demo && hasToken();
   // rooms out of reach right now, not declared: maybe switched off on purpose
   const suspects = offlineInfo()
-    .raw.runs.filter((r) => r.ongoing && !r.stopped)
+    .raw.runs.filter((r) => r.ongoing && !r.stopped && !r.cut)
     .map((r) => r.room)
     .filter((id, i, a) => a.indexOf(id) === i && heated().some((h) => h.id === id));
   const free = heated().filter((r) => !list.some((x) => x.room === r.id));
