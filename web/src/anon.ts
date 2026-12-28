@@ -5,6 +5,8 @@
 // (a bedroom module tells when people sleep), room temperatures.
 import { type Category, ratioChange } from './aggregate';
 import { DJU_BASE } from './analysis';
+import { type ClimateFigures, climateSentence } from './climate-line';
+import { fmtKwh as kwh } from './glossary';
 
 export interface AnonRoomInput {
   id: string;
@@ -43,7 +45,8 @@ export interface AnonReport {
   cost: number | null;
   dju: number | null;
   djuPrev: number | null;
-  climateChange: number | null; // % change of heating kWh per degree-day vs N-1
+  /** « À climat égal », the figures of the full report (#1139). */
+  climate: ClimateFigures | null;
   peak: { day: string; kwh: number } | null;
   rooms: AnonRoomInput[];
   estimated: boolean;
@@ -58,7 +61,6 @@ export interface AnonReport {
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-const kwh = (v: number) => `${nf0.format(v)} kWh`;
 const longDate = (d: string) => `${Number(d.slice(8, 10)) === 1 ? '1er' : Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 const pct = (p: number) => {
   const r = Math.round(p);
@@ -78,9 +80,9 @@ export function anonReportHtml(r: AnonReport): string {
   const lease = !!r.lease;
   return `
   <section class="card report anon-report">
-    <style>@media print { @page { margin: 0; } .anon-report { padding: 14mm 16mm; } }</style>
+    <style>@media print { @page { margin: 0; } #view .anon-report.report { padding: 14mm 16mm !important; break-inside: auto; -webkit-box-decoration-break: clone; box-decoration-break: clone; } }</style>
     <div class="card-head no-print">
-      <h2>Rapport anonymisé</h2>
+      <h2 tabindex="-1">Rapport anonymisé</h2>
       <div class="controls">
         <label class="select"><span class="sr-only">Période</span><select data-anon-year>${r.leaseChoice ? `<option value="lease" ${lease ? 'selected' : ''}>Période du bail</option>` : ''}${r.years
           .slice()
@@ -88,7 +90,7 @@ export function anonReportHtml(r: AnonReport): string {
           .map((y) => `<option value="${y}" ${!lease && y === r.year ? 'selected' : ''}>${y}</option>`)
           .join('')}</select></label>
         <button type="button" class="primary small" id="print">Imprimer / PDF</button>
-        <a class="link" href="#rapport">Rapport complet</a>
+        <button type="button" class="link" data-anon-close>Rapport complet</button>
       </div>
     </div>
     <p class="hint muted no-print">À remettre à un tiers (chauffagiste, conseiller, futur occupant${lease ? ', bailleur' : ''}) : ni nom de logement, ni adresse, ni coordonnées, ni identifiant, ni nom de pièce, ni donnée horaire, ni relevé de la station météo. Dans la boîte d'impression, décochez « En-têtes et pieds de page » si l'adresse du site s'y affiche.</p>
@@ -106,7 +108,7 @@ export function anonReportHtml(r: AnonReport): string {
     <ul class="facts">
       ${r.peak ? `<li>Jour le plus consommateur : <strong>${longDate(r.peak.day)}</strong> (${kwh(r.peak.kwh)}).</li>` : ''}
       ${top ? `<li>Pièce la plus consommatrice : <strong>${names.get(top.id)}</strong> (${kwh(top.now)}).</li>` : ''}
-      ${r.climateChange !== null && !lease ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(r.climateChange)}</strong> par degré-jour par rapport à ${r.year - 1}.</li>` : ''}
+      ${r.climate && !lease ? `<li>${climateSentence(r.climate, r.year, false)}</li>` : ''}
       ${r.estimated ? `<li class="muted">Certains jours de ${lease ? 'la période' : r.year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
     <h3>Mois par mois</h3>

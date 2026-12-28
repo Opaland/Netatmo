@@ -2,11 +2,11 @@
 // the entry chunk):
 // - S-6.3: offer comparator and maximum power (Linky) of the report year;
 // - S-6.4: anonymised report for a third party (pseudonyms, no names, ids, hourly data or station).
-import { type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, onWeather, perDjuChange, total } from '../aggregate';
+import { type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, total } from '../aggregate';
 import { type AnonReport, anonReportHtml, leaks } from '../anon';
 import { daySplits, djuBetween, offPeakShares, roomDeltas } from '../analysis';
 import { activeRooms, ds } from '../app';
-import { barChart, cssVar, disposeAll } from '../charts';
+import { cssVar, disposeAll } from '../charts';
 import { periodAt } from '../offers';
 import { offersForYear, offersSectionHtml, pmaxForYear, pmaxSectionHtml } from '../report-sections';
 import { contracts, costOf, esc, firstDay, lastDay, offCol, yearColor } from '../ui';
@@ -15,6 +15,8 @@ import { leaseWindow, tenant } from '../tenant';
 import { alertHtml } from '../components';
 import { localDay } from '../glossary';
 import { comparedYears } from './offline-rooms';
+import { monthKeys } from '../periods';
+import { monthsChart, yearComparison } from './report';
 
 function reportWindow(year: number) {
   const last = lastDay();
@@ -68,10 +70,6 @@ function anonData(choice: number | 'lease'): AnonReport {
   const sum = (rs: DayRecord[], cat?: string) => rs.reduce((s, r) => s + (!cat || r.cat === cat ? r.kwh : 0), 0);
   // #1027: the changes on the days read in both years, as the full report says them
   const both = isLease || !prev.length ? null : comparedYears(all, from, to);
-  const weather = both?.weather ?? d.weather;
-  const w = weather ? djuBetween(weather, from, to) : null;
-  const wPrev = weather && !isLease ? djuBetween(weather, `${year - 1}-01-01`, minusYears(to)) : null;
-  const heatOf = (f: string, t: string) => sum(onWeather((both?.records ?? all).filter((r) => r.day >= f && r.day <= t), weather!), 'heating');
   const cold = d.weather ? djuBetween(d.weather, from, to) : null;
   const coldPrev = d.weather && !isLease ? djuBetween(d.weather, `${year - 1}-01-01`, minusYears(to)) : null;
   const byDay = new Map<string, number>();
@@ -96,7 +94,7 @@ function anonData(choice: number | 'lease'): AnonReport {
     cost: costOf(all, from, to, true),
     dju: cold && cold.days ? cold.dju : null, // the cold of the whole period, whatever the days compared
     djuPrev: coldPrev && coldPrev.days ? coldPrev.dju : null,
-    climateChange: w && wPrev ? perDjuChange(heatOf(from, to), w.dju, heatOf(minusYears(from), minusYears(to)), wPrev.dju) : null,
+    climate: isLease ? null : yearComparison(year).climate,
     peak,
     rooms: activeRooms()
       .filter((r) => deltas.has(r.id))
@@ -124,14 +122,14 @@ function secrets(): string[] {
 }
 
 /** S-6.4: replace the content of the report view with the anonymised report. */
-export function renderAnonymised(view: HTMLElement, year: number | 'lease') {
+export function renderAnonymised(view: HTMLElement, year: number | 'lease', chosen: (year: number | 'lease') => void) {
   disposeAll(view);
   const data = anonData(year);
   const markup = anonReportHtml(data);
   const found = leaks(markup.replace(/<[^>]+>/g, ' '), secrets());
   if (found.length) {
     // Belt and braces: the report is built from pseudonyms only, but never show a leak.
-    view.innerHTML = html`<section class="card report">${alertHtml('bad', `Rapport anonymisé non affiché : il contiendrait « ${esc(found.join(' », « '))} ». Renommez la pièce ou le logement concerné, ou signalez-le.`)}<a class="link" href="#rapport">Rapport complet</a></section>`;
+    view.innerHTML = html`<section class="card report">${alertHtml('bad', `Rapport anonymisé non affiché : il contiendrait « ${esc(found.join(' », « '))} ». Renommez la pièce ou le logement concerné, ou signalez-le.`)}<button type="button" class="link" data-anon-close>Rapport complet</button></section>`;
     return;
   }
   view.innerHTML = html(markup);
@@ -141,26 +139,28 @@ export function renderAnonymised(view: HTMLElement, year: number | 'lease') {
     const months = new Map<string, number>();
     for (const r of ds!.records) if (r.day >= data.from && r.day <= data.to) months.set(r.day.slice(0, 7), (months.get(r.day.slice(0, 7)) ?? 0) + r.kwh);
     const keys = [...months.keys()].sort();
-    barChart(chart, {
-      labels: keys.map((k) => `${MONTHS_SHORT[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`),
-      series: [{ name: 'Bail', color: cssVar('--series-measure'), data: keys.map((k) => Math.round(months.get(k)!)) }],
-      stacked: false,
-      price: null,
-    });
+    monthsChart(
+      chart,
+      keys.map((k) => `${MONTHS_SHORT[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`),
+      [{ name: 'Bail', color: cssVar('--series-measure'), keys, raw: keys.map((k) => months.get(k)!) }],
+      data,
+      null,
+    );
   } else {
     const y = data.year;
     const m = monthlyByYear(ds!.records);
-    barChart(chart, {
-      labels: MONTHS_SHORT,
-      series: [y - 1, y]
-        .filter((v) => m.has(v))
-        .map((v) => ({ name: String(v), color: yearColor(v), data: m.get(v)!.map((x) => (x === null ? null : Math.round(x))) })),
-      stacked: false,
-      price: null,
-    });
+    monthsChart(
+      chart,
+      MONTHS_SHORT,
+      [y - 1, y].filter((v) => m.has(v)).map((v) => ({ name: String(v), color: yearColor(v), keys: monthKeys(v), raw: m.get(v)! })),
+      { from: firstDay(), to: lastDay() },
+      null,
+    );
   }
   view.querySelector<HTMLSelectElement>('[data-anon-year]')!.addEventListener('change', (e) => {
     const v = (e.target as HTMLSelectElement).value;
-    renderAnonymised(view, v === 'lease' ? 'lease' : Number(v));
+    const next = v === 'lease' ? 'lease' : Number(v);
+    chosen(next);
+    renderAnonymised(view, next, chosen);
   });
 }

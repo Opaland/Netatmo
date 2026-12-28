@@ -4,6 +4,7 @@ import re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from collector.__main__ import main
 from collector.fixtures import FIXTURES, PASSPHRASE, build
 from collector.reglages import to_renew
 from collector.storage import Store
@@ -163,3 +164,10 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
             text = text.replace(name, alias)
         assert claude.unknown_numbers(text, question["faits"]) == [], answer["id"]
         assert not re.search(r"Pièce [A-Z]\b|prise \d", answer["markdown"]), "un pseudonyme reste dans la réponse"
+
+
+def test_les_fixtures_peuvent_etre_datees_d_un_jour_choisi(tmp_path):
+    """#1064 L2: the e2e play the first days of a month, whatever the day they run."""
+    main(["fixtures", "--today", "2026-12-02", "-o", str(tmp_path), "quelques-jours"])
+    meta = Store(tmp_path / "quelques-jours", PASSPHRASE).meta
+    assert (meta["first_day"], meta["last_day"]) == ("2026-11-20", "2026-12-01")

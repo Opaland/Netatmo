@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Récupérer l’historique n’efface plus d’anciennes journées du chauffe-eau.',
-  'Après une panne chez Intuis ou Linky, les jours manqués sont redemandés.',
-  'Les imports Home Assistant gardent votre plan, vos réglages et vos compteurs.',
+  'Le rapport anonymisé reste anonyme, compare à climat égal et donne ses valeurs.',
+  'Verrouiller ferme aussi les fenêtres ouvertes sur vos chiffres.',
+  '« Rester connecté » reste décoché après une phrase de passe fausse.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

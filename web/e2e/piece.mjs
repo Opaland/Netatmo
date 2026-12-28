@@ -271,6 +271,23 @@ try {
     }
     await ctx.close();
   }
+
+  // #1147: without the half hours, « Maintenant » gives the mean of the last day, in good French
+  {
+    progress('sans relevés de la demi-heure');
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    await ctx.route('**/demo/*room30*', (r) => r.fulfill({ status: 404, body: '' }));
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`${BROWSER} sans demi-heure: ${e.message}`));
+    await page.goto(base);
+    await page.click('#demo');
+    await ready(page);
+    await page.evaluate(() => (location.hash = '#piece-r-ch1'));
+    await page.waitForSelector('#view[data-page="piece-r-ch1"][data-ready] #piece-now .card-sub', { state: 'attached', timeout: 30000 });
+    const when = await page.locator('#piece-now .card-sub').innerText();
+    check(/^Dernière moyenne du \S/.test(when), `#1147 : « ${when} »`);
+    await ctx.close();
+  }
   await browser.close();
 } catch (err) {
   errors.push(`${BROWSER}: ${err}`);

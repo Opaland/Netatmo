@@ -403,7 +403,8 @@ const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} et
 export function explainSentence(e: Explanation, eurPerKwh: number | null = null): string {
   const m = MONTHS_LONG[Number(e.month.slice(5, 7)) - 1];
   const refLabel = monthLong(e.refFrom.slice(0, 7));
-  const span = e.partial ? ` (du 1er au ${Number(e.to.slice(8, 10))})` : '';
+  const day = Number(e.to.slice(8, 10));
+  const span = e.partial ? ` (${day === 1 ? 'le 1er' : `du 1er au ${day}`})` : '';
   const what = e.basis === 'linky' ? 'le logement a consommé' : 'radiateurs et chauffe-eau ont consommé';
   const eur = eurPerKwh ? `, ≈ ${nf0.format(Math.round(Math.abs(e.delta) * eurPerKwh))} €` : '';
   if (Math.abs(e.pct) < 3) return `En ${m} ${e.month.slice(0, 4)}${span}, ${what} à peu près autant qu’en ${refLabel} (${signedPct(e.pct)}).`;

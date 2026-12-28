@@ -2,7 +2,8 @@
 import { type Category, type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, onWeather, pctChange, perDjuChange, rawRecords } from '../aggregate';
 import { djuBetween, fitSeason, roomDeltas, signaturePoints } from '../analysis';
 import { djuMethodText } from '../dju';
-import { ds, setState, state } from '../app';
+import { ds, rerender, setState, state } from '../app';
+import { type ClimateFigures, climateSentence } from '../climate-line';
 import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
@@ -33,6 +34,7 @@ import {
   yearColor,
 } from '../ui';
 import { localDay } from '../glossary';
+import { tenant } from '../tenant';
 import { html } from '../trusted';
 import { lazyAction, lazyCard } from '../lazy';
 
@@ -41,8 +43,8 @@ import { lazyAction, lazyCard } from '../lazy';
  * of the fall is that, not the household's effort. Nothing to say of a rise: a radiator switched off
  * makes none.
  */
-function stoppedNote(from: string, to: string, change: number, records: DayRecord[]): string {
-  if (change >= 0) return '';
+function stoppedInFall(from: string, to: string, change: number, records: DayRecord[]): ClimateFigures['stopped'] {
+  if (change >= 0) return null;
   // each raw room, a bedroom of a group on its own: one heated again since is no part of a fall
   const deltas = roomDeltas(rawRecords(records), from, to);
   const names = new Map(activeRooms().map((r) => [r.id, r.name]));
@@ -54,11 +56,97 @@ function stoppedNote(from: string, to: string, change: number, records: DayRecor
     return x.stopped && shown(x.room) && d && d.now < d.before && runStart(x) > minusYears(from) && (touches(x, from, to) || touches(x, minusYears(from), minusYears(to)));
   });
   const off = [...new Map(runs.map((run) => [run.room, { name: shown(run.room)!, run }])).values()];
-  const why = off.every((s) => s.run.stopped?.reason === 'poele') ? 'd’un autre mode de chauffage' : 'de radiateurs arrêtés volontairement';
-  return off.length ? ` Une partie vient ${why}, pas des réglages : ${esc([...new Set(off.map((s) => `${s.name}, radiateur ${offlineText(s.run)}`))].join(' ; '))}.` : '';
+  if (!off.length) return null;
+  return { wood: off.every((s) => s.run.stopped?.reason === 'poele'), rooms: esc([...new Set(off.map((s) => `${s.name}, radiateur ${offlineText(s.run)}`))].join(' ; ')) };
+}
+
+/**
+ * The comparison of a year with the one before (#297, the same window in both years) and its figures
+ * « à climat égal », read by the full report and the anonymised one (#1139).
+ */
+export function yearComparison(year: number) {
+  const all = ds!.records;
+  const last = lastDay();
+  const first = firstDay();
+  const uncertain = uncertainDays(all, ds!.estimated, first, last);
+  const win = yoyWindow(year, first, last);
+  const cmpFrom = win?.from ?? `${year}-01-01`;
+  const cmpTo = win?.to ?? (`${year}-12-31` < last ? `${year}-12-31` : last);
+  // #570: a room without any reading on one side (the water heater all of 2024, a radiator added
+  // since) is left out of every change and named; its own line says « non mesuré », never 0
+  const both = win ? comparedYears(all, cmpFrom, cmpTo) : null;
+  // the estimated or missing days of what is compared (the rooms left out are said apart)
+  // #1027: the days without a reading are out of the comparison, no longer a doubt about it
+  const doubt = both?.names.length ? uncertainDays(both.records, ds!.estimated, first, last) : uncertain;
+  const doubts = yoyCaveat(win, both?.cut.size ? new Set([...doubt].filter((d) => !both.cut.has(d))) : doubt, { toDate: false, cuts: cutDays() });
+  const caveat = [doubts, both?.days ?? ''].filter(Boolean).join(' · ');
+  const comparable = both?.records ?? all;
+  const cmp = comparable.filter((r) => r.day >= cmpFrom && r.day <= cmpTo);
+  const prev = win ? comparable.filter((r) => r.day >= win.prevFrom && r.day <= win.prevTo) : [];
+  const weather = both ? both.weather : ds!.weather;
+  const w = weather ? djuBetween(weather, cmpFrom, cmpTo) : null;
+  const wPrev = weather && win ? djuBetween(weather, win.prevFrom, win.prevTo) : null;
+  const heat = (rs: DayRecord[]) => onWeather(rs, weather!).reduce((s, r) => s + (r.cat === 'heating' ? r.kwh : 0), 0);
+  // #638: « à climat égal » by the one rule of Année par année (null: too mild a span, or no heating
+  // the year before: the line is left out, never « +∞ % »)
+  const change = w && wPrev ? perDjuChange(heat(cmp), w.dju, heat(prev), wPrev.dju) : null;
+  // #1006: with the stove's wood, on the same days and by the same rule: its heat is no effort of the home
+  const burnt: [number, number] = win && w && wPrev && change !== null ? [woodOver(cmpFrom, cmpTo, both?.cut)?.kwh ?? 0, woodOver(win.prevFrom, win.prevTo, both?.cut)?.kwh ?? 0] : [0, 0];
+  const withWood = Math.max(...burnt) >= 1 ? perDjuChange(heat(cmp) + burnt[0], w!.dju, heat(prev) + burnt[1], wPrev!.dju) : null;
+  const climate: ClimateFigures | null =
+    change === null ? null : { change, withWood, burnt, caveat: esc(caveat), stopped: withWood === null ? stoppedInFall(cmpFrom, cmpTo, change, comparable) : null };
+  return { win, cmpFrom, cmpTo, both, doubts, caveat, comparable, cmp, prev, climate, w, wPrev };
+}
+
+/**
+ * #1140: the anonymised report asked for (its year or « lease »), null: the full report. Kept while
+ * the page is shown, so that a redraw (theme, chart setting) never puts the names back before printing.
+ */
+let anonymised: number | 'lease' | null = null;
+/** Back to the full report: the page left, or the app locked. */
+export const closeAnonymised = () => void (anonymised = null);
+
+function drawAnonymised(view: HTMLElement) {
+  return lazyCard(
+    () => import('./annual-share'),
+    (m) => {
+      if (anonymised !== null && view.isConnected) m.renderAnonymised(view, anonymised, (v) => (anonymised = v));
+    },
+    { zone: view, what: 'Rapport anonymisé' },
+  );
+}
+
+/**
+ * The months of a report, the full one as the anonymised one (#1142): partial months and months with
+ * estimated or lost days hatched with a note (#297), and the values drawn in a table below (#743).
+ * `keys`: the months (yyyy-mm) behind the labels; `from`, `to`: what the data shown covers.
+ */
+export function monthsChart(
+  chart: HTMLElement,
+  labels: string[],
+  series: { name: string; color: string; keys: string[]; raw: (number | null)[] }[],
+  { from, to }: { from: string; to: string },
+  price: number | null,
+) {
+  const uncertain = uncertainDays(ds!.records, ds!.estimated, firstDay(), lastDay());
+  barChart(chart, {
+    labels,
+    series: series.map(({ name, color, keys, raw }) => {
+      const marks = bucketMarks(keys, 'month', from, to, uncertain);
+      return { name, color, data: raw.map((v) => (v === null ? null : Math.round(v))), raw, notes: marks.map((k) => k.note), marks: marks.map((k) => k.partial || k.uncertain > 0) };
+    }),
+    stacked: false,
+    price,
+  });
+  chartValues(
+    chart,
+    ['Mois', ...series.map((s) => `${s.name} (kWh)`)],
+    labels.map((label, i) => [esc(label), ...series.map((s) => s.raw[i] ?? '—')]),
+  );
 }
 
 export function renderReport(view: HTMLElement) {
+  if (anonymised !== null) return void drawAnonymised(view);
   const years = ds!.meta.years;
   const year = state.reportYear ?? years[years.length - 1];
   const all = ds!.records;
@@ -70,41 +158,17 @@ export function renderReport(view: HTMLElement) {
   const covFrom = first > from ? first : from;
   const months = monthsCovered(covFrom, end);
   const fullYear = covFrom === from && end === `${year}-12-31`;
-  const uncertain = uncertainDays(all, ds!.estimated, first, last);
-  // Year over year on the same window in both years (#297)
-  const win = yoyWindow(year, first, last);
-  const cmpFrom = win?.from ?? from;
-  const cmpTo = win?.to ?? end;
-  // #570: a room without any reading on one side (the water heater all of 2024, a radiator added
-  // since) is left out of every change and named; its own line says « non mesuré », never 0
-  const both = win ? comparedYears(all, cmpFrom, cmpTo) : null;
-  // the estimated or missing days of what is compared (the rooms left out are said apart)
-  // #1027: the days without a reading are out of the comparison, no longer a doubt about it
-  const doubt = both?.names.length ? uncertainDays(both.records, ds!.estimated, first, last) : uncertain;
-  const doubts = yoyCaveat(win, both?.cut.size ? new Set([...doubt].filter((d) => !both.cut.has(d))) : doubt, { toDate: false, cuts: cutDays() });
-  const caveat = [doubts, both?.days ?? ''].filter(Boolean).join(' · ');
-  const comparable = both?.records ?? all;
+  const { win, cmpFrom, cmpTo, both, doubts, caveat, comparable, cmp, prev, climate, w, wPrev } = yearComparison(year);
   const unmeasured = both?.phrase ?? '';
   const unmeasuredHtml = unmeasured ? `<br><small class="muted">${esc(unmeasured)}</small>` : '';
   const yr = all.filter((r) => r.day >= from && r.day <= end);
-  const cmp = comparable.filter((r) => r.day >= cmpFrom && r.day <= cmpTo);
-  const prev = win ? comparable.filter((r) => r.day >= win.prevFrom && r.day <= win.prevTo) : [];
   const waterNone = unmeasuredIn(all.filter((r) => r.cat === 'water_heater'), from, end);
   const sum = (rs: DayRecord[], cat?: Category) => rs.reduce((s, r) => s + (!cat || r.cat === cat ? r.kwh : 0), 0);
   const tot = sum(yr);
   // the subscription is counted on the covered days only (not before the collection started)
   const cost = costOf(all, covFrom, end, true);
-  const weather = both ? both.weather : ds!.weather;
-  const w = weather ? djuBetween(weather, cmpFrom, cmpTo) : null;
-  const wPrev = weather && win ? djuBetween(weather, win.prevFrom, win.prevTo) : null;
   // the cold written is the one of the whole period, whatever the days compared
   const cold = ds!.weather && win ? { now: djuBetween(ds!.weather, cmpFrom, cmpTo).dju, before: djuBetween(ds!.weather, win.prevFrom, win.prevTo).dju } : null;
-  // #638: « à climat égal » by the one rule of Année par année and the anonymised report (null:
-  // too mild a span, or no heating the year before: the line is left out, never « +∞ % »)
-  const climate = w && wPrev ? perDjuChange(sum(onWeather(cmp, weather!), 'heating'), w.dju, sum(onWeather(prev, weather!), 'heating'), wPrev.dju) : null;
-  // #1006: with the stove's wood, on the same days and by the same rule: its heat is no effort of the home
-  const burnt = win && w && wPrev && climate !== null ? [woodOver(cmpFrom, cmpTo, both?.cut)?.kwh ?? 0, woodOver(win.prevFrom, win.prevTo, both?.cut)?.kwh ?? 0] : [0, 0];
-  const withWood = Math.max(...burnt) >= 1 ? perDjuChange(sum(onWeather(cmp, weather!), 'heating') + burnt[0], w!.dju, sum(onWeather(prev, weather!), 'heating') + burnt[1], wPrev!.dju) : null;
   const deltas = roomDeltas(all, cmpFrom, cmpTo);
   const changes = both ? roomDeltas(comparable, cmpFrom, cmpTo) : deltas; // #1027: on the days read
   const ranked = roomDeltas(all, from, end);
@@ -165,7 +229,7 @@ export function renderReport(view: HTMLElement) {
       <li>Empreinte carbone : <strong>≈ ${fmtCo2(tot * co2Factor(ds!.source))}</strong> (${fmtKwh(tot)} × ${fmtFactor(co2Factor(ds!.source))}, ${co2Factor(ds!.source) === CO2_DEFAULT ? esc(CO2_SOURCE) : 'facteur choisi par le foyer'}).</li>
       ${peak.d ? `<li>Jour le plus consommateur : <strong>${longDate(peak.d)}</strong> (${fmtKwh(peak.v)}).</li>` : ''}
       ${roomsSorted[0] ? `<li>Pièce la plus consommatrice : <strong>${esc(roomsSorted[0].name)}</strong> (${fmtKwh(ranked.get(roomsSorted[0].id)?.now ?? 0)}).</li>` : ''}
-      ${climate !== null ? `<li>À climat égal, le chauffage${withWood !== null ? ' électrique' : ''} a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${withWood !== null ? `, et de <strong>${pct(withWood)}</strong> avec le bois du poêle (${fmtKwh(burnt[0])}, contre ${fmtKwh(burnt[1])}), qui l’a en partie remplacé` : ''}${caveat ? ` (${esc(caveat)})` : ''}.${withWood === null ? stoppedNote(cmpFrom, cmpTo, climate, comparable) : ''}</li>` : ''}
+      ${climate ? `<li>${climateSentence(climate, year, true)}</li>` : ''}
       ${slope !== null ? `<li>Signature de la saison ${year - 1}–${year} : <strong>${slope} kWh</strong>${slopeAlone ? ' d’électricité' : ''} de plus par jour pour chaque degré en moins dehors${slopeAlone ? `, ${slopeWood} kWh avec le bois du poêle` : ''}.</li>` : ''}
       ${[...ds!.estimated].some((k) => k.slice(-10).startsWith(String(year))) ? `<li class="muted">Certains jours de ${year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
@@ -193,34 +257,16 @@ export function renderReport(view: HTMLElement) {
     )}
     <div id="report-extras"></div>
     <div id="report-dpe-zone"></div>
-    <p class="hint muted">Rapport généré le ${longDate(localDay())} par l'application Historique énergie. Données Intuis${ds!.weather ? ', météo ' + (ds!.meta.weather_source === 'netatmo' ? 'station Netatmo' : 'Open-Meteo') : ''}${ds!.linky.size ? ', compteur Linky' : ''}.${w && wPrev ? ` Degrés-jours : ${esc(djuMethodText(ds!.meta.weather_source))}.` : ''}</p>
+    <p class="hint muted">Rapport généré le ${longDate(localDay())} par l'application Historique énergie. Données Intuis${ds!.weather ? ', météo ' + (ds!.meta.weather_source === 'netatmo' ? 'station Netatmo' : 'Open-Meteo') : ''}${ds!.linky.size && !tenant().on ? ', compteur Linky' : ''}.${w && wPrev ? ` Degrés-jours : ${esc(djuMethodText(ds!.meta.weather_source))}.` : ''}</p>
   </section>`;
   const m = monthlyByYear(all);
-  barChart(document.getElementById('report-chart')!, {
-    labels: MONTHS_SHORT,
-    series: [year - 1, year]
-      .filter((y) => m.has(y))
-      .map((y) => {
-        // #297: partial months and months with estimated or lost days, hatched with a note
-        const marks = bucketMarks(monthKeys(y), 'month', first, last, uncertain);
-        return {
-          name: String(y),
-          color: yearColor(y),
-          data: m.get(y)!.map((v) => (v === null ? null : Math.round(v))),
-          raw: m.get(y)!,
-          notes: marks.map((k) => k.note),
-          marks: marks.map((k) => k.partial || k.uncertain > 0),
-        };
-      }),
-    stacked: false,
-    price: avgPrice(),
-  });
-  // #743: the months drawn, one column per year (the rooms have their table below)
   const shown = [year - 1, year].filter((y) => m.has(y));
-  chartValues(
+  monthsChart(
     document.getElementById('report-chart')!,
-    ['Mois', ...shown.map((y) => `${y} (kWh)`)],
-    MONTHS_SHORT.map((label, i) => [esc(label), ...shown.map((y) => m.get(y)![i] ?? '—')]),
+    MONTHS_SHORT,
+    shown.map((y) => ({ name: String(y), color: yearColor(y), keys: monthKeys(y), raw: m.get(y)! })),
+    { from: first, to: last },
+    avgPrice(),
   );
   // #570: the rooms not measured on both sides are no step of the waterfall (named above it)
   // #1016: nothing to step from without a year before (« 2025 : 0 kWh → 2026 »)
@@ -236,9 +282,26 @@ export function renderReport(view: HTMLElement) {
 // ------------------------------------------------------------------ events
 /** Print button. Returns true when the click belonged to this view. */
 export function handleClick(btn: HTMLElement): boolean {
+  if (btn.dataset.anonClose !== undefined) {
+    closeAnonymised();
+    rerender();
+    document.getElementById('report-anon')?.focus(); // #1143: where the reader left from
+    return true;
+  }
   if (btn.id === 'report-anon') {
     // S-6.4: anonymised report for a third party, lazy module
-    void lazyAction(btn, () => import('./annual-share'), (m) => m.renderAnonymised(document.getElementById('view')!, m.anonDefault(Number(btn.dataset.yearAnon))), 'Rapport anonymisé');
+    void lazyAction(
+      btn,
+      () => import('./annual-share'),
+      (m) => {
+        const view = document.getElementById('view');
+        if (!ds || !view) return; // #1144: not once locked
+        anonymised = m.anonDefault(Number(btn.dataset.yearAnon));
+        m.renderAnonymised(view, anonymised, (v) => (anonymised = v));
+        view.querySelector<HTMLElement>('.anon-report h2')?.focus(); // #1146: the button is gone
+      },
+      'Rapport anonymisé',
+    );
     return true;
   }
   if (btn.id !== 'print') return false;

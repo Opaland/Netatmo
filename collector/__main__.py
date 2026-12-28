@@ -944,7 +944,8 @@ def cmd_demo(s: Settings, args: argparse.Namespace) -> None:
 def cmd_fixtures(s: Settings, args: argparse.Namespace) -> None:
     from .fixtures import build
 
-    print("Fixtures : " + ", ".join(build(Path(args.output), args.names)))
+    today = date.fromisoformat(args.today) if args.today else None
+    print("Fixtures : " + ", ".join(build(Path(args.output), args.names, today=today)))
 
 
 def cmd_volets(s: Settings, args: argparse.Namespace) -> None:
@@ -1056,6 +1057,7 @@ def main(argv: list[str] | None = None) -> None:
     fx = sub.add_parser("fixtures", help="jeux de démo nommés pour les tests E2E (#353), jamais publiés")
     fx.add_argument("-o", "--output", default="web/dist/demo-fixtures")
     fx.add_argument("names", nargs="*", metavar="NOM")
+    fx.add_argument("--today", help="AAAA-MM-JJ : les fixtures comme ce jour-là (données jusqu'à la veille)")
     nf = sub.add_parser("notifier", help="notifications Web Push des alertes de la nuit (#800, VAPID_PRIVATE_KEY)")
     nf.add_argument("--essai", action="store_true", help="une notification d'essai au lieu des alertes")
     nf.add_argument("--emplacement", default="", metavar="N", help="avec --essai : ce seul appareil (vide : tous)")

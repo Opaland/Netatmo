@@ -6,7 +6,7 @@
 // - S-6.6: the research export is anonymised (no name, no real date) and carries its licence.
 // Run after `npm run build`: node e2e/features.mjs   (E2E_BROWSER=webkit|chromium, port E2E_PORT)
 import { readFileSync } from 'node:fs';
-import { axeAudit, axeKept, settled, startPreview, turn } from './lib.mjs';
+import { axeAudit, axeKept, frames, settled, startPreview, turn } from './lib.mjs';
 import { argon2Folder } from './argon2-data.mjs';
 import { displayOptions, measureHeight } from './hauteurs-limites.mjs';
 import { chromium, devices, webkit } from 'playwright';
@@ -340,14 +340,18 @@ try {
       check((await page.getAttribute('#pass', 'type')) === 'text' && (await toggle.getAttribute('aria-pressed')) === 'true', 'afficher : la phrase reste masquée');
       check((await page.getAttribute('#pass', 'autocomplete')) === 'off', 'afficher : autocomplétion gardée sur le champ en clair');
       await audit(page, 'verrou-phrase-affichee');
+      check(await page.isChecked('#remember'), '« Rester connecté » non coché par défaut');
+      await page.uncheck('#remember'); // #1138: a shared device
       await page.click('#unlock button.primary');
       check((await page.getAttribute('#pass', 'type')) === 'password', 'afficher : la phrase reste en clair après validation');
       await page.waitForFunction(() => document.querySelector('#lock-msg')?.textContent === 'Phrase de passe incorrecte.', null, { timeout: 30000 });
       check((await page.getAttribute('#pass', 'autocomplete')) === 'current-password', 'afficher : autocomplete non rétabli');
+      check(!(await page.isChecked('#remember')), '#1138 : « Rester connecté » recoché après une phrase de passe fausse');
+      check((await page.evaluate(() => document.activeElement?.id)) === 'pass', '#1145 : le focus n’est pas revenu à la phrase de passe après un échec');
+      await page.check('#remember');
 
       // #334: « Rester connecté », then reload
       await page.fill('#pass', 'demo');
-      check(await page.isChecked('#remember'), '« Rester connecté » non coché par défaut');
       await page.click('#unlock button.primary');
       await ready(page, 60000);
       await page.evaluate(() => localStorage.setItem('intuis-history:sentinelle', '1'));
@@ -373,6 +377,13 @@ try {
       check(!(await locked(other)), 'onglet utilisé : déconnecté au rechargement à cause de l’onglet laissé seul');
 
       // nobody for 15 min: locked, and the lock screen says why (also after a reload)
+      // #1144: windows left open (research export on one tab, chart settings on the other)
+      await page.evaluate(() => (location.hash = '#outils-exports'));
+      await page.click('[data-research]');
+      await page.waitForSelector('#research-dialog[open]', { timeout: 30000 });
+      await other.evaluate(() => (location.hash = '#historique'));
+      await other.locator('[data-chart-settings]').first().click();
+      await other.waitForSelector('#chart-sheet[open]', { timeout: 30000 });
       await ctx.clock.runFor(16 * 60_000);
       for (const p of [other, page]) {
         await p.waitForSelector('#lock-notice', { timeout: 15000 }).catch(() => {});
@@ -380,6 +391,15 @@ try {
         check(/^Verrouillé après 15\smin sans activité/.test(n), `inactivité : message attendu, lu « ${n} »`);
         const tab = await p.title();
         check(tab === 'Historique énergie', `D100 : une fois verrouillé, l’onglet dit encore « ${tab} »`);
+        const left = await p.evaluate(() => [...document.querySelectorAll('dialog')].map((d) => d.id));
+        check(!left.length, `#1144 : fenêtre laissée sur l’écran verrouillé (${left.join(', ')})`);
+        const hit = await p.evaluate(() => {
+          const input = document.getElementById('pass');
+          input?.scrollIntoView({ block: 'center' });
+          const r = input?.getBoundingClientRect();
+          return !!r && document.elementFromPoint(r.left + 20, r.top + r.height / 2) === input;
+        });
+        check(hit, '#1144 : la phrase de passe est recouverte sur l’écran verrouillé');
       }
       await other.reload();
       await other.waitForSelector('#pass', { timeout: 15000 });
@@ -390,6 +410,130 @@ try {
       errors.push(`${BROWSER} session : ${err}`);
     }
     await ctx.close();
+  }
+
+  // ---------------------------------------------------------------- the anonymised report (#1139-#1143, #1146)
+  progress('rapport anonymisé');
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`${BROWSER} rapport anonymisé: ${e.message}`));
+    p.on('console', (m) => m.type() === 'error' && errors.push(`${BROWSER} rapport anonymisé (console): ${m.text()}`));
+    try {
+      await p.goto(base);
+      await p.click('#demo');
+      await ready(p);
+      await go(p, 'rapport');
+      await p.click('#report-anon');
+      await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
+      await settled(p);
+      // #1146: opened, the focus is on the title of the new report, not lost on <body>
+      const active = () => p.evaluate(() => `${document.activeElement?.tagName} ${document.activeElement?.textContent?.trim().slice(0, 40)}`);
+      check((await active()) === 'H2 Rapport anonymisé', `#1146 : focus après l’ouverture du rapport anonymisé sur « ${await active()} »`);
+      const years = await p.locator('[data-anon-year] option').evaluateAll((o) => o.map((x) => x.value));
+      await p.focus('[data-anon-year]');
+      await p.selectOption('[data-anon-year]', years[1]);
+      await settled(p);
+      check((await p.evaluate(() => document.activeElement?.hasAttribute('data-anon-year'))) === true, `#1146 : focus perdu au changement d’année (« ${await active()} »)`);
+      // #1142: the months lost or partial are said as in the full report, and the values are in a table
+      await p.selectOption('[data-anon-year]', years[0]);
+      await settled(p);
+      const table = () => p.locator('#view details[data-values-of] tbody').first().evaluate((t) => t.textContent.replace(/\s+/g, ' '));
+      const notes = async (id) => {
+        const chart = p.locator(`#${id}`);
+        await chart.scrollIntoViewIfNeeded();
+        const box = await chart.boundingBox();
+        const seen = new Set();
+        for (let x = 0.08; x < 1; x += 0.02) {
+          await p.mouse.move(box.x + box.width * x, box.y + box.height * 0.75);
+          await frames(p);
+          for (const t of await p.locator(`#${id} .tt-note`).allTextContents()) seen.add(t);
+        }
+        await p.mouse.move(0, 0);
+        return [...seen].sort().join(' | ');
+      };
+      const anonNotes = await notes('anon-chart');
+      const anonTable = (await p.locator('#view details[data-values-of="anon-chart"]').count()) ? await table() : '';
+      check(!!anonTable, '#1142 : pas de tableau des valeurs sous le graphique anonymisé');
+      await p.locator('#view [data-anon-close]').click().catch(() => {});
+      await go(p, 'accueil');
+      await go(p, 'rapport');
+      await p.selectOption('select[data-set="reportYear"]', years[0]);
+      await settled(p);
+      const fullNotes = await notes('report-chart');
+      check(!!fullNotes && anonNotes === fullNotes, `#1142 : marques du graphique anonymisé « ${anonNotes} », du rapport complet « ${fullNotes} »`);
+      check(anonTable === (await table()), '#1142 : le tableau du graphique anonymisé ne dit pas les valeurs du rapport complet');
+      await p.click('#report-anon');
+      await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
+      await settled(p);
+      // #1139: « à climat égal » as the full report says it (the stove's wood with it)
+      const climate = () => p.locator('#view .facts li', { hasText: 'À climat égal' }).innerText().then((t) => t.replace(/\s+/g, ' '));
+      const anonClimate = await climate();
+      await p.locator('#view [data-anon-close]').click();
+      await settled(p);
+      const fullClimate = await climate();
+      check(/bois du poêle|arrêtés|autre mode/.test(fullClimate), `#1139 : la démo ne dit plus le poêle (« ${fullClimate} »)`);
+      check(anonClimate === fullClimate, `#1139 : anonymisé « ${anonClimate} », complet « ${fullClimate} »`);
+      await p.click('#report-anon');
+      await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
+      await settled(p);
+      // #1141: on paper the sheet has its margins (the page's own are 0, to leave the address out)
+      await p.emulateMedia({ media: 'print' });
+      const pad = await p.locator('.anon-report').evaluate((el) => [parseFloat(getComputedStyle(el).paddingTop), parseFloat(getComputedStyle(el).paddingLeft)]);
+      check(pad[0] >= 50 && pad[1] >= 55, `#1141 : marges du PDF anonymisé ${pad.join(' × ')} px (14 × 16 mm attendus)`);
+      await p.emulateMedia({ media: 'screen' });
+
+      // #1140: a redraw of the page (theme of the system, a chart setting) keeps the anonymised report
+      // the redraw may come after the gesture (the event of the theme): wait for a new sheet, not the old one
+      const mark = () => p.locator('#view .anon-report').evaluate((el) => (el.dataset.drawnBefore = '1'));
+      const anonymised = async (when) => {
+        const drawn = await p
+          .waitForSelector('#view[data-ready] .anon-report:not([data-drawn-before]) #anon-chart canvas', { timeout: 30000 })
+          .then(() => true, () => false);
+        check(drawn && !(await p.locator('#report-chart').count()), `#1140 : après ${when}, le rapport anonymisé n’est pas redessiné (rapport nominatif ?)`);
+      };
+      await mark();
+      await p.emulateMedia({ colorScheme: 'dark' });
+      await anonymised('le passage au thème sombre');
+      await mark();
+      await p.locator('#view [data-chart-settings]').first().click();
+      await p.locator('#chart-sheet [data-chart-pref="points"]').click();
+      await p.locator('#chart-sheet button[type=submit]').click();
+      await anonymised('un réglage de graphique');
+      // ... and only while the report is shown: left, it opens again with the full report
+      await go(p, 'accueil');
+      await go(p, 'rapport');
+      check(!(await p.locator('.anon-report').count()), '#1140 : le rapport anonymisé reste après avoir quitté la page');
+      await p.click('#report-anon');
+      await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
+      // #1143: « Rapport complet » goes back to the full report
+      await p.locator('#view .anon-report').getByText('Rapport complet').click();
+      await turn(p);
+      await ready(p);
+      check(!(await p.locator('.anon-report').count()) && (await p.locator('#report-chart').count()) === 1, '#1143 : « Rapport complet » ne ramène pas au rapport complet');
+    } catch (err) {
+      errors.push(`${BROWSER} rapport anonymisé : ${err}`);
+    }
+    await c.close();
+  }
+
+  // ---------------------------------------------------------------- #1148: tenant mode, the Linky meter is hidden
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`${BROWSER} locataire: ${e.message}`));
+    await p.goto(base);
+    await p.click('#demo');
+    await ready(p);
+    await go(p, 'rapport');
+    const foot = () => p.locator('#view .report > p.hint').last().innerText();
+    check(/compteur Linky/.test(await foot()), `#1148 : témoin, pied du rapport sans Linky (« ${await foot()} »)`);
+    await go(p, 'parametres-foyer');
+    await p.check('#tenant-on');
+    await ready(p);
+    await go(p, 'rapport');
+    check(!/Linky/.test(await foot()), `#1148 : en mode locataire, le rapport cite encore le compteur (« ${await foot()} »)`);
+    await c.close();
   }
 
   // ---------------------------------------------------------------- #301: a selection kept from the last visit

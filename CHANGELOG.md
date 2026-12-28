@@ -1,5 +1,24 @@
 # Historique des versions
 
+## v3.3.2 — 28 décembre 2026 : l'écran verrouillé et le rapport anonymisé
+
+### Application
+
+#### Bugs corrigés
+
+- **« Rester connecté » reste décoché** après une phrase de passe fausse (#1138).
+- **Au verrouillage, les fenêtres ouvertes sont fermées** et ne masquent plus la saisie (#1144).
+- **Après une phrase de passe fausse, le curseur revient dans le champ** (#1145).
+- **Le rapport anonymisé dit « à climat égal » comme le rapport complet**, sans nom de pièce (#1139).
+- **Le rapport anonymisé reste affiché** après un changement de thème ou de réglage, au lieu de redevenir
+  nominatif (#1140).
+- Son PDF garde ses marges (#1141), son graphique mensuel signale les mois incomplets et donne le tableau
+  des valeurs (#1142), et « Rapport complet » en sort bien (#1143).
+- Le focus va sur son titre à l'ouverture (#1146), il écrit les kWh comme le rapport complet (#1149) et ne
+  cite plus le compteur Linky en mode locataire (#1148).
+- « Dernière moyenne » sur la page d'une pièce (#1147).
+- Le premier jour d'un mois s'écrit « le 1er » (#1064).
+
 ## v3.3.1 — 28 décembre 2026 : l'archive protégée
 
 ### Moteur (collecteur)

@@ -669,13 +669,13 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
 }
 
 
-def build(out_dir: Path, names: list[str] | None = None) -> list[str]:
+def build(out_dir: Path, names: list[str] | None = None, today: date | None = None) -> list[str]:
     """Generate the demo once, then one folder per fixture under `out_dir`. Returns the names."""
     names = names or list(FIXTURES)
     unknown = [n for n in names if n not in FIXTURES]
     if unknown:
         raise SystemExit(f"Fixtures inconnues : {', '.join(unknown)} (connues : {', '.join(FIXTURES)})")
-    today = datetime.now(ZoneInfo("Europe/Paris")).date()
+    today = today or datetime.now(ZoneInfo("Europe/Paris")).date()
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp) / "demo"
         generate(base, PASSPHRASE, today=today)
