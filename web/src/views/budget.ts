@@ -195,7 +195,7 @@ function planCard(): string {
       <input type="number" id="plan-paid" inputmode="decimal" min="0" max="${MAX_MONTHLY * 12 - 1}" step="1" value="${plan.paid && plan.paid.on >= now.period.from ? plan.paid.eur : ''}"></label>` : ''}
     <p class="card-foot"><a class="link" href="${BILL_HREF}">Voir la facture du logement en détail</a></p>
     <details class="table-details"><summary>Comment c’est calculé</summary>
-      <p class="hint">La période va du 1<sup>er</sup> du mois de régularisation à la veille de son retour. Régularisation = facture du logement prévue sur cette période (compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les années passées) − mensualités versées. La fourchette va de « comme les années passées » à « au rythme de cette année ». Votre fournisseur peut compter autrement (relevé estimé, dates décalées, services en plus) : c’est un ordre de grandeur, pas sa facture. Gardé sur cet appareil seulement.</p>
+      <p class="hint">La période va du 1<sup>er</sup> du mois de régularisation à la veille de son retour. Régularisation = facture du logement prévue sur cette période (compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les années passées) − mensualités versées. Avec moins de 12 mensualités par an, l’appli suppose que les mois sans prélèvement sont les derniers de la période. La fourchette va de « comme les années passées » à « au rythme de cette année ». Votre fournisseur peut compter autrement (relevé estimé, dates décalées, services en plus) : c’est un ordre de grandeur, pas sa facture. Gardé sur cet appareil seulement.</p>
     </details>
   </section>`;
 }
