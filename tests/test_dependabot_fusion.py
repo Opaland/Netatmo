@@ -76,6 +76,7 @@ def test_a_branch_behind_main_is_updated_and_tested_again_not_merged():
         {"same_repo": False},
         {"authors": [BOT, "someone"]},
         {"files": ["collector/sync.py"]},
+        {"files": []},  # main already has the change: nothing left to merge
         {"checks": {"collector": "success", "web": "failure"}},
         {"checks": {"collector": "success"}},
         {"checks": {"collector": "success", "web": "success", "other": "failure"}},

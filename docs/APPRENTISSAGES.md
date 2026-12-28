@@ -502,3 +502,11 @@ quand un outil la rend impossible à refaire.
   de la session ; dix tests de l'application ont rougi sur des chiffres sans rapport avec le changement.
 - **Conduite** : la démo versionnée se termine le 8 novembre 2026 : la régénérer avec
   `python -m collector demo --today 2026-11-09`.
+
+### A45 · 28/12/2026 — Une chaîne de workflows supposée, jamais essayée
+
+- **Ce qui s'est passé** : « Fusion Dependabot » relance la CI d'une branche avec `GITHUB_TOKEN` et comptait
+  sur la fin de cette CI (`workflow_run`) pour se réveiller. Elle ne l'a pas réveillé : la CI de la PR 997
+  était verte et rien ne bougeait. Les tests du script, sans GitHub, ne pouvaient pas le voir.
+- **Conduite** : ce qui dépend du déclenchement d'un workflow par un autre s'observe sur GitHub avant d'être
+  affirmé ; un passage programmé assez fréquent ne dépend d'aucune chaîne.
