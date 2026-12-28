@@ -14,7 +14,8 @@ Le dépôt est **public** : son code, ses journaux d'Actions et ses issues sont 
 ## Périmètre
 
 - **Revue de version** (à chaque fin de version) : le diff entre l'étiquette ou le commit de la version
-  précédente et `HEAD` (`git diff <base>..HEAD`, `git log <base>..HEAD`). Ne juge que ce qui a changé,
+  précédente et `HEAD` (`git diff <base>..HEAD`, `git log <base>..HEAD` ; dans le workflow, l'agent n'a pas
+  de terminal et lit `revue-diff.patch` et `revue-journal.txt`). Ne juge que ce qui a changé,
   mais lis le code voisin pour comprendre.
 - **Revue complète** (v1.5) : tout le code, par lots (collecteur, PWA par vue, workflows, scripts,
   tests, dépendances, ADR de `docs/bmad/04-architecture.md`). Un lot par passage.
