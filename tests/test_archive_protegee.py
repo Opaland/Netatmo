@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import contextlib
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 import test_room30 as t30
 
-from collector import enedis, sync
+from collector import enedis, station, sync
 from collector.budget import METER
 from collector.model import WATER_HEATER, Home, Room
 from collector.storage import Store
@@ -130,3 +131,29 @@ def test_a_hole_in_the_maximum_power_is_asked_again(tmp_path):
     enedis.collect(store, "t", "1" * 14, first, "Europe/Paris", http=complete, min_interval=0)
     start = (datetime.now(UTC).date() - timedelta(days=11)).isoformat()
     assert all(d >= start for _endpoint, d in asked), "no hole left: only the last days again"
+
+
+@pytest.mark.parametrize("hour", [0, 13])
+def test_the_noise_re_read_starts_at_local_midnight(tmp_path, hour):
+    """#1134: a day re-read from noon would replace the count of the whole day by half of it; nor
+    does a shorter answer replace a stored day."""
+    paris = ZoneInfo("Europe/Paris")
+    store = Store(tmp_path, "pw")
+    now = int(datetime(2026, 12, 20, 20, tzinfo=paris).timestamp())
+    for day in ("2026-12-17", "2026-12-19"):
+        store.put("station", "noise", "m0", day, {"n": 24, "loud": 8})
+    st = station.Station(store, "a", "b", "c", http=object(), noise=True)  # type: ignore[arg-type]
+
+    def points(device, module, types, begin, end):
+        start = (begin // 3600 + 1) * 3600 if begin % 3600 else begin
+        rows = [
+            (t, [60.0 if 8 <= datetime.fromtimestamp(t, paris).hour < 16 else 40.0]) for t in range(start, end, 3600)
+        ]
+        return [r for r in rows if datetime.fromtimestamp(r[0], paris).day != 18 or r[0] % 86400 == hour * 3600]
+
+    st._hourly_points = points  # type: ignore[method-assign]
+    store.put("station", "noise", "m0", "2026-12-18", {"n": 24, "loud": 8})
+    st.collect_noise("m0", {"id": "x", "module": None}, paris, now)
+    noise = store.doc("station")["noise"]["m0"]
+    assert noise["2026-12-17"] == {"n": 24, "loud": 8}
+    assert noise["2026-12-18"] == {"n": 24, "loud": 8}  # one hour answered: the stored day stays

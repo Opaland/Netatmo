@@ -405,7 +405,8 @@ Pression et bruit du module principal (S-11.4, #220), dans `station.enc.json` :
   // getmeasure 1day « pressure,min_pressure,max_pressure » du NAMain (pression ramenée au niveau de
   // la mer) ; tendance = moyenne du jour − moyenne de la veille (null sans la veille).
   "pressure": {"m0": {"YYYY-MM-DD": [moyenne hPa, min, max, tendance]}},
-  // Seulement avec la variable de dépôt STATION_NOISE=true : getmeasure 1hour « noise », réduit
+  // Seulement avec la variable de dépôt STATION_NOISE=true : getmeasure 1hour « noise » relu depuis
+  // minuit (heure locale), un jour n'étant jamais remplacé par moins d'heures lues (#1134), réduit
   // aussitôt en heures dont la moyenne dépasse 55 dB (NOISY_ABOVE). Jamais l'heure.
   "noise":    {"m0": {"YYYY-MM-DD": {"n": 24, "loud": 3}}}
 ```
