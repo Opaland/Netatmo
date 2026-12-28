@@ -54,3 +54,8 @@ def test_the_older_tariffs_follow_the_share_of_the_half_hours(store):
         assert records, room
         got = _share(sum(r[1] for r in records), sum(r[2] for r in records))
         assert got == pytest.approx(want, abs=0.005), room
+
+
+def test_demo_sans_releve_par_tarif(tmp_path):
+    """#1064: a day before the half hours exist leaves no split to take; the demo is still built."""
+    demo.generate(tmp_path, today=date(2025, 1, 1))
