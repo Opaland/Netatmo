@@ -221,6 +221,11 @@ objets « à plat » portant une date (des relevés) mais qu'aucun n'est reconnu
 format, et le message liste les **noms** des champs vus (ex. `champs vus : jour, wh`). Aucun relevé :
 pas de données.
 
+**Reprise (#1132, #1133).** La consommation quotidienne reçue est enregistrée avant que la puissance
+maximale soit demandée. Celle-ci reprend au plus ancien jour (3 ans au plus) qui a une consommation
+mais pas de maximum, sinon comme la consommation (les 10 derniers jours) ; un jour pour lequel Enedis
+ne donne jamais de maximum coûte au plus une requête par année d'historique à chaque collecte.
+
 **Unité des relevés (#266).** Le contrat de Conso API est le Wh pour la consommation quotidienne et
 le VA pour la puissance maximale. L'unité est lue dans la réponse (`unite` au format 2026, `unit` de
 `reading_type` dans l'ancien) ; sinon on garde celle retenue précédemment ; à défaut, la première
@@ -287,6 +292,10 @@ Le rattrapage des jours manquants (case « rattrapage », #569, `docs/audit-donn
 la collecte, dans les mêmes plafonds : il s'arrête seul au plafond, garde ce qu'il a ajouté, et se relance
 à la main.
 
+Lors d'une récupération de l'historique, une période dont les températures sont refusées est notée
+(`meta.temps_pending`) et redemandée seule à chaque collecte suivante, une requête par période,
+jusqu'à une réponse (#1137).
+
 ## Pièces au pas de 30 minutes (S-1.26)
 
 Intuis sert `sum_energy_elec$1/$2`, `temperature` et `sp_temperature` par pièce au pas `30min`, avec au
@@ -315,6 +324,9 @@ demande ; années listées dans `meta.room30_years`) :
 - Reprise par pièce dans `room30.enc.json` : `{"newest": "YYYY-MM-DD", "progress": {"<pièce>": {"to":
   plus ancien jour demandé, "empty": fenêtres vides consécutives, "done": bool}}}`. Une pièce est
   complète après 2 fenêtres vides de suite ou à 1 830 jours ; une nouvelle pièce est rattrapée seule.
+  Une requête en échec n'est pas une fenêtre vide (#1131) : ce qui est reçu est enregistré, la
+  progression ne bouge pas et la collecte des 30 min s'arrête jusqu'à la nuit suivante (pour les
+  températures, seulement si l'archive en contient déjà : tous les comptes ne les servent pas).
 - Taille : ≈ 1,5 à 1,8 Mo chiffrés par année pour 7 pièces ; au-delà de 4 Mo, avertissement dans le
   journal (compteurs seulement). Le journal et le résumé ne contiennent que des compteurs
   (« Pièces au pas 30 min : historique complet 5/7 pièces, depuis 2023-01 »).
@@ -397,7 +409,8 @@ Pression et bruit du module principal (S-11.4, #220), dans `station.enc.json` :
   // getmeasure 1day « pressure,min_pressure,max_pressure » du NAMain (pression ramenée au niveau de
   // la mer) ; tendance = moyenne du jour − moyenne de la veille (null sans la veille).
   "pressure": {"m0": {"YYYY-MM-DD": [moyenne hPa, min, max, tendance]}},
-  // Seulement avec la variable de dépôt STATION_NOISE=true : getmeasure 1hour « noise », réduit
+  // Seulement avec la variable de dépôt STATION_NOISE=true : getmeasure 1hour « noise » relu depuis
+  // minuit (heure locale), un jour n'étant jamais remplacé par moins d'heures lues (#1134), réduit
   // aussitôt en heures dont la moyenne dépasse 55 dB (NOISY_ABOVE). Jamais l'heure.
   "noise":    {"m0": {"YYYY-MM-DD": {"n": 24, "loud": 3}}}
 ```

@@ -331,12 +331,16 @@ class Station:
 
     def collect_noise(self, key: str, m: dict, zone: ZoneInfo, now: int) -> int:
         """S-11.4 (#220), opt-in: hourly noise of the main module, turned at once into a count of
-        noisy hours per day. Nothing hourly is kept. Re-reads the last 3 days (today is partial)."""
+        noisy hours per day. Nothing hourly is kept. Re-reads the last 3 days (today is partial),
+        from local midnight: a day read from mid-day would replace its whole count (#1134), and a
+        count of fewer hours than the stored one is not written."""
         have = self.store.doc("station").get("noise", {}).get(key) or {}
         begin = now - HOURLY_DAYS_BACKFILL * DAY
         if have:
             last = int(datetime.fromisoformat(max(have)).replace(tzinfo=zone).timestamp())
             begin = max(begin, min(last, now - HOURLY_DAYS_SYNC * DAY))
+        first = datetime.fromtimestamp(begin, zone).date()
+        begin = int(datetime.combine(first, datetime.min.time(), zone).timestamp())
         try:
             points = self._hourly_points(m["id"], m["module"], "noise", begin, now)
         except (StationError, httpx.HTTPError, FormatError) as err:
@@ -344,7 +348,9 @@ class Station:
             return 0
         days = noisy_hours(points, zone)
         for day, cell in days.items():
-            self.store.put("station", "noise", key, day, cell)
+            stored = self.store.doc("station").get("noise", {}).get(key, {}).get(day)
+            if not stored or cell["n"] >= stored["n"]:
+                self.store.put("station", "noise", key, day, cell)
         return len(days)
 
     # ------------------------------------------------------------ hourly readings

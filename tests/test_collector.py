@@ -198,9 +198,9 @@ def test_water_heater_combines_room_and_module_levels_without_double_count(tmp_p
     settings = Settings(username="u", password="p", client_id="c", client_secret="s", api_base="https://x")
     client = IntuisClient(settings, http=httpx.Client(transport=httpx.MockTransport(handler)), min_interval=0)
     store = Store(tmp_path, "pw")
-    store.merge("300", "2023-06-01", 999.0)  # stale value from an older run: rebuilt on backfill
+    store.merge("300", "2023-06-01", 999.0)  # a day the source no longer serves: kept (#1130)
     Syncer(client, store).run(backfill=True)
-    assert "300" not in store.year(2023)
+    assert store.year(2023)["300"] == {"2023-06-01": 999.0}
     # day 1: room only; day 2: max(room 300, module 500); day 3: module only
     assert store.year(2024)["300"] == {"2024-01-01": 400.0, "2024-01-02": 500.0, "2024-01-03": 600.0}
 

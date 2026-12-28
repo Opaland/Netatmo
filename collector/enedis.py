@@ -222,7 +222,8 @@ def collect(
     have = store.doc("linky").get("daily", {})
     today = datetime.now(ZoneInfo(tz)).date()
     # Enedis keeps about 3 years; refresh the last 10 days, fetch the rest once.
-    start = max(date.fromisoformat(first_day), today - timedelta(days=3 * 365))
+    floor = max(date.fromisoformat(first_day), today - timedelta(days=3 * 365))
+    start = floor
     days = [d for d in have if iso_day(d) == d]  # #838: a key archived before the check never stops a night
     if days:
         start = max(start, date.fromisoformat(max(days)) - timedelta(days=10))
@@ -248,18 +249,29 @@ def collect(
             log.info("Linky : aucune mesure sur %s → %s", chunk_start, chunk_end)
         rows += found
         chunk_start = chunk_end
-    _collect_pmax(store, api, prm, start, today, tz)
-    if not rows:
-        return 0
-    factor = ENERGY_UNITS[_unit(store, "unit", bodies, rows, ENERGY_UNITS)]
-    for day, v in rows:
-        store.put("linky", "daily", day, None, round(v * factor, 1))
-    log.info("Linky : %d jours", len(rows))
+    if rows:  # stored first: an error on the maximum power below never loses them (#1132)
+        factor = ENERGY_UNITS[_unit(store, "unit", bodies, rows, ENERGY_UNITS)]
+        for day, v in rows:
+            store.put("linky", "daily", day, None, round(v * factor, 1))
+        log.info("Linky : %d jours", len(rows))
+    _collect_pmax(store, api, prm, _pmax_start(store, floor, start), today, tz)
     return len(rows)
 
 
+def _pmax_start(store: Store, floor: date, start: date) -> date:
+    """#1133: the maximum power has its own holes (a refused night, a first run without it): asked
+    again from the oldest day, within `floor`, that has a consumption and no maximum, else from
+    `start` like the daily totals. A day Enedis never gives a maximum for costs at most one request
+    per year of history each night."""
+    linky = store.doc("linky")
+    pmax = linky.get("pmax", {})
+    holes = (date.fromisoformat(d) for d in linky.get("daily", {}) if d not in pmax and iso_day(d) == d)
+    return min([start, *(d for d in holes if d >= floor)])
+
+
 def _collect_pmax(store: Store, api: _Paced, prm: str, start: date, today: date, tz: str = "Europe/Paris") -> None:
-    """Daily maximum power drawn (kVA): tells whether the subscribed power fits. Best effort."""
+    """Daily maximum power drawn (kVA): tells whether the subscribed power fits. Best effort: a
+    refused slice (a year nobody holds any more) never holds back the next ones."""
     rows: list[tuple[str, float]] = []
     bodies: list[object] = []
     chunk_start = start
@@ -270,7 +282,8 @@ def _collect_pmax(store: Store, api: _Paced, prm: str, start: date, today: date,
         )
         if resp.status_code != 200:
             log.warning("Linky : puissance max indisponible (HTTP %s)", resp.status_code)
-            return
+            chunk_start = chunk_end
+            continue
         body = _json(resp, "puissance_conso_max_quotidienne")
         bodies.append(body)
         try:
@@ -278,7 +291,8 @@ def _collect_pmax(store: Store, api: _Paced, prm: str, start: date, today: date,
             _check_found(body, len(found), "puissance_conso_max_quotidienne")
         except FormatError as err:  # best effort: the daily totals are already fetched
             log.warning("%s", err)
-            return
+            chunk_start = chunk_end
+            continue
         rows += found
         chunk_start = chunk_end
     if not rows:

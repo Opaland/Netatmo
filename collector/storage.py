@@ -82,6 +82,21 @@ Daily = dict[str, dict[str, float]]  # room_id -> day -> Wh
 # 27/12/2026 11:15 UTC; one kept open from before says « mettez l'application à jour ». An unchanged file is
 # not rewritten: it follows at its next change. False goes back the same way (both versions are read).
 COMPRESS = True
+# The keys of the meta that `Store.save` computes (see `meta_extras`).
+COMPUTED_META = frozenset(
+    [
+        "home",
+        "rooms",
+        "years",
+        "hourly_years",
+        "linky_curve_years",
+        "station_hourly_years",
+        "room30_years",
+        "first_day",
+        "last_day",
+        "updated",
+    ]
+)
 
 
 class Store:
@@ -346,6 +361,12 @@ class Store:
             self.meta = meta
             changed.append("meta.enc.json")
         return changed
+
+
+def meta_extras(meta: dict) -> dict:
+    """#1135: the keys of a meta that `save` does not compute, for a command other than sync to hand
+    back to it: all of them, so that a new key is never lost."""
+    return {k: v for k, v in meta.items() if k not in COMPUTED_META}
 
 
 class KeyMap:

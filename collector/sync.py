@@ -67,6 +67,8 @@ class Syncer:
         self.strategy: tuple[str, str] | None = None
         self.tariff_days = 0
         self.temp_days = 0
+        # #1137: [begin, end] of the backfill periods whose temperatures were refused, kept in the meta.
+        self.temps_pending: list[list[int]] = [list(p) for p in getattr(store, "meta", {}).get("temps_pending") or []]
         self.last_home: Home | None = None
         self.last_homesdata: dict = {}  # raw, for the module -> room map of the room states (E13)
         self.room30: room30.Stats | None = None  # S-1.26: last 30-min collection (counters)
@@ -259,13 +261,14 @@ class Syncer:
                 log.info("  %s : %d jours estimés à partir du total mensuel", month, len(missing))
         return filled
 
-    def _temperatures(self, home: Home, begin: int, end: int) -> int:
-        """Daily room temperature and setpoint. Best effort: not every account answers."""
+    def _temperatures(self, home: Home, begin: int, end: int) -> int | None:
+        """Daily room temperature and setpoint. Best effort: not every account answers. None when the
+        request failed."""
         try:
             cols = self._fetch_cols("home", TEMPERATURES, home, begin, end, "1day")
         except ApiError as err:
             log.info("Températures des pièces indisponibles : %s", str(err)[:120])
-            return 0
+            return None
         n = 0
         for rid, pts in cols.items():
             for ts, c in pts:
@@ -285,11 +288,14 @@ class Syncer:
         home = self.last_home = self.home()
         now = int(time.time())
         strategy = self.detect_strategy(home, now)
-        if backfill or self.store.last_day() is None:
-            # Water heater rooms are rebuilt from scratch: older runs stored room-level
-            # data there (see _fetch_cols).
-            for sid in set(home.water_heaters.values()):
-                self.store.delete_room(sid)
+        first = self.store.last_day() is None
+        if backfill or first:
+            # Only the first collection starts the water heater from scratch. A later backfill
+            # writes over the days received and keeps the others: the hourly series is only served
+            # for a year and a run stopped by the call cap would leave the heater empty (#1130).
+            if first:
+                for sid in set(home.water_heaters.values()):
+                    self.store.delete_room(sid)
             self._backfill(home, strategy, now)
             if strategy[0] == "home":
                 self._hourly(home, strategy, now - HOURLY_DAYS_BACKFILL * DAY, now)
@@ -301,7 +307,17 @@ class Syncer:
             if strategy[0] == "home":
                 self._hourly(home, strategy, now - HOURLY_DAYS_SYNC * DAY, now)
             self._room30(home, strategy, now)
+            self._retry_temperatures(home)
         return self.save(home) if save else []
+
+    def _retry_temperatures(self, home: Home) -> None:
+        """#1137: one request per period still missing its temperatures, after the rest of the night."""
+        try:
+            for period in list(self.temps_pending):
+                if self._temperatures(home, *period) is not None:
+                    self.temps_pending.remove(period)
+        except CallCapReached:
+            log.warning("Températures : plafond d'appels Intuis atteint, reprise à la prochaine collecte")
 
     def _room30(self, home: Home, strategy: tuple[str, str], now: int, backfill: bool = False) -> None:
         """S-1.26: per-room 30-min energy, temperature and setpoint, history resumed night after
@@ -316,6 +332,8 @@ class Syncer:
 
     def save(self, home: Home, extra: dict | None = None) -> list[str]:
         keep = {k: self.store.meta[k] for k in ("weather_source", "has_linky", "has_station") if k in self.store.meta}
+        if self.temps_pending:
+            keep["temps_pending"] = self.temps_pending
         progress = self.store.doc(room30.PROGRESS).get("progress", {})
         if progress:  # S-1.26: counters only (rooms whose history is complete, oldest day reached)
             keep["room30_history"] = {
@@ -340,6 +358,7 @@ class Syncer:
         """Walk back one year at a time until two consecutive years return nothing."""
         empty_streak = 0
         end = now
+        refused: list[list[int]] = []
         while empty_streak < 2:
             begin = end - 365 * DAY
             if time.gmtime(begin).tm_year < EARLIEST_YEAR:
@@ -349,7 +368,8 @@ class Syncer:
             if count:
                 empty_streak = 0
                 self._merge(home, data)
-                self._temperatures(home, begin, end)
+                if self._temperatures(home, begin, end) is None:
+                    refused.append([begin, end])
                 self._fill_from_monthly(home, strategy, begin, end)
             else:
                 empty_streak += 1
@@ -360,6 +380,7 @@ class Syncer:
                 count,
             )
             end = begin
+        self.temps_pending = refused  # a whole backfill asked every period again
 
     def catch_up(self, home: Home, missing: dict[str, set[str]], kinds: dict[str, str], tally: Tally) -> None:
         """#569: ask Intuis again, at the day scale, the room-days the archive does not have

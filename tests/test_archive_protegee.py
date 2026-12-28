@@ -1,0 +1,305 @@
+"""The owner's archive: a source that fails or returns less never removes stored data (#1130-#1137)."""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import httpx
+import pytest
+import test_room30 as t30
+
+from collector import __main__ as main
+from collector import enedis, homeassistant, insights, room30, station, sync
+from collector.api import ApiError
+from collector.budget import METER
+from collector.config import Settings
+from collector.model import HEATING, WATER_HEATER, Home, Room
+from collector.storage import Store
+
+
+def test_a_later_backfill_keeps_the_water_heater_days_no_longer_served(tmp_path):
+    """#1130: the hourly series is only served for a year, and a backfill stopped by the cap
+    must not leave an empty water heater."""
+    store = Store(tmp_path, "pw")
+    old = (datetime.now(UTC).date() - timedelta(days=600)).isoformat()
+    store.merge("W", old, 6000.0)
+    store.put(f"{old[:4]}.hourly", "hourly", "W", f"{old}T02", 2000.0)
+    home = Home("h", "n", "Europe/Paris", "b", [Room("W", "x", WATER_HEATER, [])], water_heaters={"mod": "W"})
+
+    class Stopped(sync.Syncer):
+        def home(self):
+            return home
+
+        def detect_strategy(self, h, now):
+            return ("home", "sum_energy_elec")
+
+        def _backfill(self, *args):
+            pass  # nothing served any more
+
+        def _hourly(self, *args):
+            return 0
+
+        def _room30(self, *args, **kwargs):
+            pass
+
+    Stopped(object(), store).run(backfill=True, save=False)  # type: ignore[arg-type]
+    assert store.daily()["W"] == {old: 6000.0}
+    assert store.doc(f"{old[:4]}.hourly")["hourly"]["W"] == {f"{old}T02": 2000.0}
+
+
+def test_a_failed_30_min_window_is_neither_empty_nor_done(tmp_path):
+    """#1131: an Intuis error is not an empty window: the history waits and is asked again."""
+    store = Store(tmp_path, "pw")
+    METER.reset()
+    home = t30._home(("100",))
+    down = t30.FakeIntuis(depth=200, fail="sum_energy")
+    t30._run(store, down, home)
+    t30._run(store, down, home, today=t30.TODAY + timedelta(days=1))
+    assert not store.doc("room30").get("progress", {}).get("100", {}).get("done")
+
+    t30._run(store, t30.FakeIntuis(depth=200), home, today=t30.TODAY + timedelta(days=1))
+    days = store.doc("2026.room30")["rooms"]["100"]
+    assert min(days) <= (t30.TODAY - timedelta(days=190)).isoformat()
+
+
+def test_failed_temperatures_do_not_move_the_30_min_history_on(tmp_path):
+    """#1131: an archive that holds temperatures waits for them; one that never had any goes on."""
+    METER.reset()
+    home = t30._home(("100",))
+    never = Store(tmp_path / "never", "pw")
+    t30._run(never, t30.FakeIntuis(depth=60, fail="temperature"), home)
+    assert never.doc("room30")["progress"]["100"]["done"]
+
+    had = Store(tmp_path / "had", "pw")
+    had.put("2025", "temps", "100", "2025-12-01", [19.0, 19.0])
+    t30._run(had, t30.FakeIntuis(depth=60, fail="temperature"), home)
+    assert not had.doc("room30").get("progress", {}).get("100", {}).get("done")
+    assert had.doc("2026.room30")["rooms"]["100"]  # the energy received is stored all the same
+
+
+def _linky(pmax):
+    """A Conso API answering one day of consumption per day asked; `pmax` handles the other series."""
+    asked: list[tuple[str, str]] = []
+
+    def handler(request):
+        endpoint = request.url.path.rsplit("/", 1)[-1]
+        d0 = date.fromisoformat(request.url.params["dateDebut"])
+        d1 = date.fromisoformat(request.url.params["dateFin"])
+        asked.append((endpoint, d0.isoformat()))
+        if endpoint.startswith("puissance"):
+            return pmax(request, d0, d1)
+        return httpx.Response(200, json=_days(d0, d1, "Wh"))
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), asked
+
+
+def _days(d0, d1, unit):
+    points = [{"d": (d0 + timedelta(days=i)).isoformat(), "v": "5"} for i in range((d1 - d0).days)]
+    return {"grandeur": [{"unite": unit, "points": points}]}
+
+
+def _timeout(request, d0, d1):
+    raise httpx.ReadTimeout("x", request=request)
+
+
+def _html(request, d0, d1):
+    return httpx.Response(200, text="<html>maintenance</html>")
+
+
+@pytest.mark.parametrize("pmax", [_timeout, _html])
+def test_an_error_on_the_maximum_power_keeps_the_daily_consumption(tmp_path, pmax):
+    """#1132: the daily totals received are stored before the maximum power is asked."""
+    store = Store(tmp_path, "pw")
+    first = (datetime.now(UTC).date() - timedelta(days=20)).isoformat()
+    http, _ = _linky(pmax)
+    with contextlib.suppress(Exception):
+        enedis.collect(store, "t", "1" * 14, first, "Europe/Paris", http=http, min_interval=0)
+    assert len(store.doc("linky").get("daily", {})) >= 19
+
+
+def test_a_hole_in_the_maximum_power_is_asked_again(tmp_path):
+    """#1133: the maximum power resumes from its own first hole, not from the daily totals."""
+    store = Store(tmp_path, "pw")
+    first = (datetime.now(UTC).date() - timedelta(days=100)).isoformat()
+    refused, _ = _linky(lambda request, d0, d1: httpx.Response(503))
+    enedis.collect(store, "t", "1" * 14, first, "Europe/Paris", http=refused, min_interval=0)
+    served, _ = _linky(lambda request, d0, d1: httpx.Response(200, json=_days(d0, d1, "VA")))
+    enedis.collect(store, "t", "1" * 14, first, "Europe/Paris", http=served, min_interval=0)
+    linky = store.doc("linky")
+    assert min(linky["pmax"]) == min(linky["daily"]) == first
+
+    complete, asked = _linky(lambda request, d0, d1: httpx.Response(200, json=_days(d0, d1, "VA")))
+    enedis.collect(store, "t", "1" * 14, first, "Europe/Paris", http=complete, min_interval=0)
+    start = (datetime.now(UTC).date() - timedelta(days=11)).isoformat()
+    assert all(d >= start for _endpoint, d in asked), "no hole left: only the last days again"
+
+
+@pytest.mark.parametrize("hour", [0, 13])
+def test_the_noise_re_read_starts_at_local_midnight(tmp_path, hour):
+    """#1134: a day re-read from noon would replace the count of the whole day by half of it; nor
+    does a shorter answer replace a stored day."""
+    paris = ZoneInfo("Europe/Paris")
+    store = Store(tmp_path, "pw")
+    now = int(datetime(2026, 12, 20, 20, tzinfo=paris).timestamp())
+    for day in ("2026-12-17", "2026-12-19"):
+        store.put("station", "noise", "m0", day, {"n": 24, "loud": 8})
+    st = station.Station(store, "a", "b", "c", http=object(), noise=True)  # type: ignore[arg-type]
+
+    def points(device, module, types, begin, end):
+        start = (begin // 3600 + 1) * 3600 if begin % 3600 else begin
+        rows = [
+            (t, [60.0 if 8 <= datetime.fromtimestamp(t, paris).hour < 16 else 40.0]) for t in range(start, end, 3600)
+        ]
+        return [r for r in rows if datetime.fromtimestamp(r[0], paris).day != 18 or r[0] % 86400 == hour * 3600]
+
+    st._hourly_points = points  # type: ignore[method-assign]
+    store.put("station", "noise", "m0", "2026-12-18", {"n": 24, "loud": 8})
+    st.collect_noise("m0", {"id": "x", "module": None}, paris, now)
+    noise = store.doc("station")["noise"]["m0"]
+    assert noise["2026-12-17"] == {"n": 24, "loud": 8}
+    assert noise["2026-12-18"] == {"n": 24, "loud": 8}  # one hour answered: the stored day stays
+
+
+META_OF_A_SYNC = {
+    "floor_plan": {"x": 1},
+    "electric_panel": {"y": 1},
+    "stopped_rooms": [{"room": "A"}],
+    "wood": {"purchases": []},
+    "stove_fires": {"d": 1},
+    "room30_history": {"rooms": 1},
+}
+
+
+@pytest.mark.parametrize("command", ["import-ha", "insights"])
+def test_a_command_other_than_sync_keeps_every_meta_key(tmp_path, monkeypatch, command):
+    """#1135: what only the collection computes stays until the next collection."""
+    store = Store(tmp_path / "data", "pw")
+    store.merge("A", "2026-12-01", 1.0)
+    store.save({"id": "h", "timezone": "Europe/Paris"}, [{"id": "A", "category": "heating"}], dict(META_OF_A_SYNC))
+    settings = Settings(passphrase="pw", data_dir=tmp_path / "data")
+    if command == "import-ha":
+        export = tmp_path / "export.json"
+        rows = [{"entity_id": "sensor.t", "state": "20", "last_changed": "2026-12-01T00:00:00+01:00"}]
+        rows.append({"state": "21", "last_changed": "2026-12-03T12:00:00+01:00"})
+        export.write_text(json.dumps([rows]))
+        main.cmd_import_ha(settings, argparse.Namespace(file=str(export), dry_run=False))
+    else:
+
+        def generate(store, force=False):
+            store.set_top("insights", "markdown", "x")
+            return True
+
+        monkeypatch.setattr(insights, "generate", generate)
+        main.cmd_insights(settings, argparse.Namespace(force=True))
+    meta = Store(tmp_path / "data", "pw").meta
+    assert {k: meta.get(k) for k in META_OF_A_SYNC} == META_OF_A_SYNC
+    assert meta["last_day"] == "2026-12-01"
+
+
+def test_a_re_import_without_attributes_keeps_the_type_of_the_sensor(tmp_path):
+    """#1136: a CSV holds no unit: the kWh counter imported before stays a counter."""
+    store = Store(tmp_path, "pw")
+    rows = [(1, "00", 10), (1, "12", 11), (2, "00", 12), (2, "12", 13), (3, "12", 14), (4, "00", 15)]
+    states = [
+        {"entity_id": "sensor.four", "state": str(v), "last_changed": f"2026-12-0{d}T{h}:00:00+01:00"}
+        for d, h, v in rows
+    ]
+    with_unit = [states[0] | {"attributes": {"unit_of_measurement": "Wh", "device_class": "energy"}}, *states[1:]]
+    homeassistant.import_bytes(store, json.dumps([with_unit]).encode(), "Europe/Paris")
+    before = json.loads(json.dumps(store.doc("ha")["daily"]))
+
+    lines = [f"sensor.four,{s['state']},{s['last_changed']}" for s in states]
+    csv = "\n".join(["entity_id,state,last_changed", *lines])
+    homeassistant.import_bytes(store, csv.encode(), "Europe/Paris")
+    sensor = store.doc("ha")["sensors"]["h0"]
+    assert (sensor["kind"], sensor["unit"]) == ("energy", "Wh")
+    assert store.doc("ha")["daily"] == before
+
+
+def test_temperatures_refused_during_a_backfill_are_asked_again(tmp_path):
+    """#1137: a failed request leaves its period to ask again, without redoing the whole history."""
+    store = Store(tmp_path, "pw")
+    home = Home("h", "n", "Europe/Paris", "b", [Room("A", "x", HEATING, [])])
+    now = int(datetime.now(UTC).timestamp())
+    down = {"temperatures": True}
+    asked: list[tuple[int, int]] = []
+
+    class Sy(sync.Syncer):
+        def home(self):
+            return home
+
+        def detect_strategy(self, h, now):
+            return ("home", "sum_energy_elec")
+
+        def _fetch_with(self, strategy, h, begin, end, scale="1day"):
+            return {"A": [(end - 3 * 86400, 100.0)] if end > now - 400 * 86400 else []}
+
+        def _fetch_cols(self, endpoint, mtype, h, begin, end, scale, **kwargs):
+            asked.append((begin, end))
+            if down["temperatures"]:
+                raise ApiError(endpoint="/api/gethomemeasure", status=500)
+            return {"A": [(begin + 86400, [19.0, 19.0])]}
+
+        def _fill_from_monthly(self, *args):
+            return 0
+
+        def _hourly(self, *args):
+            return 0
+
+        def _room30(self, *args, **kwargs):
+            pass
+
+    first = Sy(object(), store)  # type: ignore[arg-type]
+    first.run(backfill=True, save=False)
+    first.save(home)
+    missed = list(asked)
+    assert missed and not any(store.doc(str(y)).get("temps") for y in store.years())
+
+    for failing in (True, False):
+        down["temperatures"] = failing
+        asked.clear()
+        night = Sy(object(), Store(tmp_path, "pw"))  # type: ignore[arg-type]
+        night.run(days=35, save=False)
+        night.save(home)
+        assert set(missed) <= set(asked)
+    after = Store(tmp_path, "pw")
+    assert "temps_pending" not in after.meta
+    assert sum(len(after.doc(str(y)).get("temps", {}).get("A", {})) for y in after.years()) >= 2
+
+
+def test_a_long_outage_of_the_temperatures_never_holds_back_the_energy(tmp_path, monkeypatch):
+    """Review of lot 3: only the temperatures fail, for longer than one window."""
+    home = t30._home()
+    had = Store(tmp_path, "pw")
+    had.put("2025", "temps", "100", "2025-12-01", [19.0, 19.0])
+    t30._run(had, t30.FakeIntuis(depth=400), home)
+    later = t30.TODAY + timedelta(days=60)
+    fake = t30.FakeIntuis(depth=400, fail="temperature")
+    monkeypatch.setattr(t30, "NOW", t30.NOW + 60 * 86400)  # the fake serves up to then
+    t30._run(had, fake, home, 1000, later)
+    docs = [had.doc(room30.doc_name(y)) for y in ("2026", "2027")]
+    energy = [d for doc in docs for days in doc.get("rooms", {}).values() for d in days]
+    assert max(energy) >= (later - timedelta(days=1)).isoformat()
+
+
+def test_a_refused_old_slice_of_the_maximum_power_keeps_the_recent_one(tmp_path):
+    store, today = Store(tmp_path, "pw"), date(2026, 12, 28)
+    old = date(2024, 2, 1)
+    store.put("linky", "daily", old.isoformat(), None, 1.0)
+    asked = []
+
+    def answer(request):
+        d0, d1 = (date.fromisoformat(request.url.params[k]) for k in ("dateDebut", "dateFin"))
+        asked.append(d0)
+        if d0 == old:
+            return httpx.Response(404)
+        day = (d1 - timedelta(days=1)).isoformat()
+        return httpx.Response(200, json={"interval_reading": [{"date": day, "value": "3000"}]})
+
+    api = enedis._Paced(httpx.Client(transport=httpx.MockTransport(answer)), "t", 0)
+    enedis._collect_pmax(store, api, "1" * 14, old, today)
+    assert (today - timedelta(days=1)).isoformat() in store.doc("linky")["pmax"]

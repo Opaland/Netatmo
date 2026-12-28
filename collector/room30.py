@@ -21,7 +21,10 @@ The history is fetched progressively, newest first, in windows of whole local da
 of its own (MAX_CALLS_INTUIS_30MIN), always below the Intuis cap of the collection (#109). The
 progress is kept per room in room30.enc.json: {"newest": day refreshed last, "progress": {room:
 {"to": oldest day fetched, "empty": consecutive empty windows, "done": bool}}}. A room is done after
-two empty windows in a row or at MAX_DAYS. Logs hold counters only.
+two empty windows in a row or at MAX_DAYS. A window whose request fails is not an empty one (#1131):
+what was received is stored, the progress does not move and the window is asked again another night
+(for the temperatures, only when the archive already holds some: not every account serves them).
+Logs hold counters only.
 """
 
 from __future__ import annotations
@@ -202,6 +205,10 @@ class Collector:
         self.tz = ZoneInfo(home.timezone)
         self.max_calls = max_calls
         self.stats = Stats()
+        self.failed = False  # an energy request of the last window failed
+        self.temps_failed = False  # its temperatures failed, and are worth waiting for
+        # Temperatures already served to this account: their failure is then worth waiting for.
+        self.has_temps = any(store.doc(str(y)).get("temps") for y in store.years())
         self._meter0 = METER.calls.get("intuis", 0)
 
     # ------------------------------------------------------------ budget
@@ -221,26 +228,36 @@ class Collector:
         return 3 * per_type
 
     # ------------------------------------------------------------ one window
-    def _call(self, mtype: str, begin: int, end: int, rooms: list[str], modules: bool) -> dict:
+    def _call(self, mtype: str, begin: int, end: int, rooms: list[str], modules: bool) -> dict | None:
+        """None when the request failed, which is not an answer without data."""
         self.stats.calls += 1 if self.endpoint == "home" else len(rooms)
         try:
             return self.fetch(
                 self.endpoint, mtype, self.home, begin, end, "30min", rooms=set(rooms), with_modules=modules
             )
         except ApiError as err:
-            log.info("30 min : %s indisponible (%s)", "énergie" if "energy" in mtype else "températures", err)
-            return {}
+            log.info("30 min : %s indisponible (%s)", "températures" if mtype == TEMPS else "énergie", err)
+            return None
 
     def window(self, d0: date, d1: date, rooms: list[str], legacy_ok: bool) -> set[str]:
         """Fetch the local days [d0, d1) for `rooms`; returns the rooms that received something."""
         begin, end = _midnight(d0, self.tz), _midnight(d1, self.tz) - 1
         energy = self._call(ENERGY, begin, end, rooms, True)
+        self.failed = energy is None
         legacy = False
-        if legacy_ok and not any(any(v for v in c if v) for pts in energy.values() for _ts, c in pts):
+        if (
+            legacy_ok
+            and energy is not None
+            and not any(any(v for v in c if v) for pts in energy.values() for _ts, c in pts)
+        ):
             older = self._call(LEGACY_ENERGY, begin, end, rooms, True)
-            if any(any(v for v in c if v) for pts in older.values() for _ts, c in pts):
+            if older is None:
+                self.failed = True
+            elif any(any(v for v in c if v) for pts in older.values() for _ts, c in pts):
                 energy, legacy = older, True
         temps = self._call(TEMPS, begin, end, rooms, False)
+        self.temps_failed = temps is None and self.has_temps
+        energy, temps = energy or {}, temps or {}
         self.stats.windows += 1
         got: set[str] = set()
         first, last = d0.isoformat(), (d1 - timedelta(days=1)).isoformat()
@@ -272,7 +289,13 @@ class Collector:
                 refreshed = False
                 break
             self.window(d, d1, rooms, legacy_ok=False)
-            self.store.set_top(PROGRESS, "newest", (d1 - timedelta(days=1)).isoformat())
+            if self.failed or self.temps_failed:  # "newest" stays: these days are asked again next night
+                refreshed = False
+                self.stats.stopped = True
+                if self.failed:  # the temperatures alone never hold back the recent energy
+                    break
+            elif refreshed:
+                self.store.set_top(PROGRESS, "newest", (d1 - timedelta(days=1)).isoformat())
             d = d1
         # 2. the history, newest first, a window at a time
         if refreshed:
@@ -289,6 +312,9 @@ class Collector:
                 self.stats.stopped = True
                 break
             got = self.window(d0, d1, group, legacy_ok=True)
+            if self.failed or self.temps_failed:  # neither empty nor fetched
+                self.stats.stopped = True
+                break
             for rid in group:
                 p = progress[rid]
                 p["to"] = d0.isoformat()
@@ -313,7 +339,7 @@ def size_check(store: Store, years: set[str]) -> list[str]:
 
 
 def collect(store: Store, home: Home, fetch: Fetch, endpoint: str, today: date, max_calls: int) -> Stats:
-    """One night of 30-min collection. Best effort: an API error skips a window, never the night."""
+    """One night of 30-min collection. Best effort: an API error stops it until the next night."""
     stats = Collector(store, home, fetch, endpoint, max_calls).run(today)
     log.info(
         "30 min : %d jours-pièces, %d fenêtres, %d appels ; historique complet pour %d pièce(s) sur %d%s",
