@@ -81,6 +81,10 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **La démonstration n'a plus qu'une part d'heures creuses** (#1041) : « Mes plannings », qui lit les
+  demi-heures, et « Usages », qui lit les relevés par tarif, ne disaient pas la même chose (environ 4 % du
+  chauffage contre 32 %). Les relevés par tarif de la démonstration se calculent maintenant sur ses demi-heures ;
+  les données ont été régénérées, et les montants qui en dépendent changent. Aucune vraie donnée n'est touchée.
 - **Un interrupteur Meross sans compteur ne masque plus des prises muettes** (V3) : seule une prise qui
   rend son historique remet le décompte des nuits à zéro.
 - **Les « 3 nuits » sans prise Meross se suivent vraiment** (#871) : une nuit sans relevé des prises (connexion

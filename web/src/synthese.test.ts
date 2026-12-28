@@ -1,5 +1,6 @@
 // #290, #291, #292 on the real demo (web/public/demo, phrase « demo », last day 8 Nov 2026):
-// the numbers of docs/design/audit-graphiques.md, constats 1 to 3.
+// the numbers of docs/design/audit-graphiques.md, constats 1 to 3. #1041: the euros moved when the demo's
+// tariff records took the off-peak share of its half hours (less heating off-peak, more water heater).
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { type DayRecord, aggregate, total } from './aggregate';
 import { NO_PRICES, projectYear } from './analysis';
@@ -71,15 +72,15 @@ describe('#290: « 12 mois » is the same 365 days on the whole Synthèse', () =
 describe('#291: the euros of a selection come from the selection', () => {
   const water = () => ds.records.filter((r: DayRecord) => r.cat === 'water_heater');
 
-  it('water heater: 1 518 kWh = 250 € and the projection no longer says 283 €', () => {
+  it('water heater: 1 518 kWh = 246 € and the projection no longer says 297 €', () => {
     const recs = water();
     const [from, to] = twelveMonths(LAST);
     expect(Math.round(total(recs, from, to))).toBe(1518);
-    expect(Math.round(costOf(recs, from, to)!)).toBe(250);
+    expect(Math.round(costOf(recs, from, to)!)).toBe(246);
     const p = projectYear(recs, LAST)!;
     expect(Math.round(p.projected)).toBe(1520);
     // before: the whole home's average price
-    expect(Math.round(p.projected * avgPrice()!)).toBe(283);
+    expect(Math.round(p.projected * avgPrice()!)).toBe(297);
     // now: real cost so far + the rest at the water heater's own price (its off-peak kWh)
     expect(avgPrice(recs)!).toBeCloseTo(costOf(recs, from, to)! / total(recs, from, to), 10);
     const eur = projectedCost(costOf(recs, '2026-01-01', LAST), p.ytd, p.projected, avgPrice(recs))!;
@@ -87,10 +88,10 @@ describe('#291: the euros of a selection come from the selection', () => {
     expect(eur).toBeLessThan(260);
   });
 
-  it('without a filter, the year 2026 costs 891 € (energy only), the tooltip is an estimate (≈ 897 €)', () => {
+  it('without a filter, the year 2026 costs 935 € (energy only), the tooltip is an estimate (≈ 943 €)', () => {
     expect(Math.round(total(ds.records, '2026-01-01', LAST))).toBe(4819);
-    expect(Math.round(costOf(ds.records, '2026-01-01', LAST)!)).toBe(891);
-    expect(Math.round(4819 * avgPrice(ds.records)!)).toBe(897);
+    expect(Math.round(costOf(ds.records, '2026-01-01', LAST)!)).toBe(935);
+    expect(Math.round(4819 * avgPrice(ds.records)!)).toBe(943);
   });
 });
 
@@ -99,7 +100,7 @@ describe('#292: what the euros cover', () => {
     expect(EUROS_NOTE).toMatch(/^euros : énergie seule, hors abonnement ;/);
     expect(historyCounted({ cat: 'all', rooms: 7, allRooms: 7 })).toMatch(/radiateurs et le chauffe-eau \(pas tout le logement\)/);
     expect(historyCounted({ cat: 'water_heater', rooms: 7, allRooms: 7 })).toMatch(/chauffe-eau seul/);
-    // 1 133 € in Comparer and the report: the same energy plus the subscription
-    expect(Math.round(costOf(ds.records, '2026-01-01', LAST, true)!)).toBe(1133);
+    // 1 178 € in Comparer and the report: the same energy plus the subscription
+    expect(Math.round(costOf(ds.records, '2026-01-01', LAST, true)!)).toBe(1178);
   });
 });

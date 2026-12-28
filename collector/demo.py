@@ -873,6 +873,32 @@ def _room30(store: Store, today: date, office: dict[date, list[int]]) -> None:
                 room30.merge_day(store, rid, day, room30.to_days_from_columns(hp, hc, t, sp))
 
 
+def _tariffs(store: Store, days: list[tuple[str, str, float]]) -> None:
+    """#1041: the peak / off-peak records follow the half hours, the demo's one source of that split
+    (« Mes plannings » reads the half hours, « Usages » the records). A day with half hours takes its
+    own split; an older day, the room's share over all its half hours; a room without any, the share
+    of the other heating rooms (the water heater has its own)."""
+    split: dict[str, dict[str, tuple[float, float]]] = {}
+    for year in sorted({day[:4] for _rid, day, _wh in days}):
+        for rid, by_day in store.doc(room30.doc_name(year)).get("rooms", {}).items():
+            for day, cols in by_day.items():
+                hp, hc = (sum(v or 0 for v in room30.unpack(c)) for c in cols[:2])
+                if hp + hc:
+                    split.setdefault(rid, {})[day] = (hp, hc)
+
+    def share(values) -> float:
+        hp, hc = (sum(column) for column in zip(*values, strict=True))
+        return hc / (hp + hc)
+
+    rooms = {rid: share(by_day.values()) for rid, by_day in split.items()}
+    heating = share([v for rid, _n, cat, _w, _sp in ROOMS if cat == HEATING for v in split.get(rid, {}).values()])
+    for rid, day, wh in days:
+        own = split.get(rid, {}).get(day)
+        hc_share = share([own]) if own else rooms.get(rid, heating)
+        record = [0.0, round(wh * (1 - hc_share), 1), round(wh * hc_share, 1)]
+        store.put(day[:4], "tariffs", rid, day, record)
+
+
 HA_DAYS = 120
 
 
@@ -1096,6 +1122,7 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
     efficiency = {y: 1.0 - 0.05 * (y - start_year) for y in range(start_year, today.year + 1)}
     winter_noise: dict[int, float] = {}
     spread: dict[str, dict[str, float]] = {}  # estimated days: room -> day -> real Wh
+    tariffed: list[tuple[str, str, float]] = []  # heating + water heater days with a tariff record
     while d < today:
         doy = d.timetuple().tm_yday
         # Outdoor temperature: seasonal curve + a different winter each year + daily weather.
@@ -1158,14 +1185,7 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
             if not lost:
                 store.merge(rid, d.isoformat(), wh)
             if d >= tariffs_from and wh and not lost:
-                hc_share = 0.9 if cat == WATER_HEATER else 0.32
-                store.put(
-                    str(d.year),
-                    "tariffs",
-                    rid,
-                    d.isoformat(),
-                    [0.0, round(wh * (1 - hc_share), 1), round(wh * hc_share, 1)],
-                )
+                tariffed.append((rid, d.isoformat(), wh))  # written once the half hours are drawn
             if setpoint is not None:
                 measured = setpoint - (0.4 if dju > 12 else 0) + rnd.gauss(0, 0.3)
                 if not lost:
@@ -1220,6 +1240,7 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
     _devices(store, today)
     _linky_v15(store, today)
     _room30(store, today, office)
+    _tariffs(store, tariffed)
     _home_assistant(store, today, office)
     _solar(store, today)
     for key in ("m0", "m1", "m2", "m3"):
