@@ -6,7 +6,7 @@
 
 #### Enablers techniques
 
-- **Le SDK `anthropic` passe en 2.20.0** (#1107), verrou avec empreintes.
+- **Le SDK `anthropic` passe en 2.20.0** (#1107, fusionnée juste avant), verrou avec empreintes.
 
 ### Application
 
