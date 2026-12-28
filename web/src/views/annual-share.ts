@@ -2,7 +2,7 @@
 // the entry chunk):
 // - S-6.3: offer comparator and maximum power (Linky) of the report year;
 // - S-6.4: anonymised report for a third party (pseudonyms, no names, ids, hourly data or station).
-import { type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, onWeather, perDjuChange, total } from '../aggregate';
+import { type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, total } from '../aggregate';
 import { type AnonReport, anonReportHtml, leaks } from '../anon';
 import { daySplits, djuBetween, offPeakShares, roomDeltas } from '../analysis';
 import { activeRooms, ds } from '../app';
@@ -16,7 +16,7 @@ import { alertHtml } from '../components';
 import { localDay } from '../glossary';
 import { comparedYears } from './offline-rooms';
 import { monthKeys } from '../periods';
-import { monthsChart } from './report';
+import { monthsChart, yearComparison } from './report';
 
 function reportWindow(year: number) {
   const last = lastDay();
@@ -70,10 +70,6 @@ function anonData(choice: number | 'lease'): AnonReport {
   const sum = (rs: DayRecord[], cat?: string) => rs.reduce((s, r) => s + (!cat || r.cat === cat ? r.kwh : 0), 0);
   // #1027: the changes on the days read in both years, as the full report says them
   const both = isLease || !prev.length ? null : comparedYears(all, from, to);
-  const weather = both?.weather ?? d.weather;
-  const w = weather ? djuBetween(weather, from, to) : null;
-  const wPrev = weather && !isLease ? djuBetween(weather, `${year - 1}-01-01`, minusYears(to)) : null;
-  const heatOf = (f: string, t: string) => sum(onWeather((both?.records ?? all).filter((r) => r.day >= f && r.day <= t), weather!), 'heating');
   const cold = d.weather ? djuBetween(d.weather, from, to) : null;
   const coldPrev = d.weather && !isLease ? djuBetween(d.weather, `${year - 1}-01-01`, minusYears(to)) : null;
   const byDay = new Map<string, number>();
@@ -98,7 +94,7 @@ function anonData(choice: number | 'lease'): AnonReport {
     cost: costOf(all, from, to, true),
     dju: cold && cold.days ? cold.dju : null, // the cold of the whole period, whatever the days compared
     djuPrev: coldPrev && coldPrev.days ? coldPrev.dju : null,
-    climateChange: w && wPrev ? perDjuChange(heatOf(from, to), w.dju, heatOf(minusYears(from), minusYears(to)), wPrev.dju) : null,
+    climate: isLease ? null : yearComparison(year).climate,
     peak,
     rooms: activeRooms()
       .filter((r) => deltas.has(r.id))

@@ -40,7 +40,7 @@ describe('anonymised report', () => {
     cost: 812,
     dju: 2100,
     djuPrev: 2300,
-    climateChange: -4.2,
+    climate: { change: -4.2, withWood: null, burnt: [0, 0], caveat: '', stopped: null },
     peak: { day: '2025-01-12', kwh: 41.5 },
     rooms,
     estimated: false,
@@ -50,6 +50,16 @@ describe('anonymised report', () => {
   };
   const html = anonReportHtml(report);
   const text = html.replace(/<[^>]+>/g, ' ');
+
+  it('#1139: says the stove and the radiators switched off as the full report does, without room names', () => {
+    const line = (climate: AnonReport['climate']) => anonReportHtml({ ...report, climate }).replace(/<[^>]+>/g, '');
+    const wood = line({ change: -18, withWood: -2, burnt: [758, 119], caveat: '', stopped: null });
+    expect(wood).toContain('le chauffage électrique a évolué de −18\u00a0%');
+    expect(wood).toContain('et de −2\u00a0% avec le bois du poêle (758\u00a0kWh, contre 119\u00a0kWh)');
+    const off = line({ change: -18, withWood: null, burnt: [0, 0], caveat: '', stopped: { wood: false, rooms: 'Cuisine, radiateur arrêté' } });
+    expect(off).toContain('Une partie vient de radiateurs arrêtés volontairement, pas des réglages.');
+    expect(off).not.toContain('Cuisine');
+  });
 
   it('#1149: writes a peak under 100 kWh like the full report (one decimal)', () => {
     const t = anonReportHtml({ ...report, peak: { day: '2025-01-12', kwh: 58.6 } });

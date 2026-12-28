@@ -466,6 +466,17 @@ try {
       await p.click('#report-anon');
       await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
       await settled(p);
+      // #1139: « à climat égal » as the full report says it (the stove's wood with it)
+      const climate = () => p.locator('#view .facts li', { hasText: 'À climat égal' }).innerText().then((t) => t.replace(/\s+/g, ' '));
+      const anonClimate = await climate();
+      await p.locator('#view [data-anon-close]').click();
+      await settled(p);
+      const fullClimate = await climate();
+      check(/bois du poêle|arrêtés|autre mode/.test(fullClimate), `#1139 : la démo ne dit plus le poêle (« ${fullClimate} »)`);
+      check(anonClimate === fullClimate, `#1139 : anonymisé « ${anonClimate} », complet « ${fullClimate} »`);
+      await p.click('#report-anon');
+      await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
+      await settled(p);
       // #1141: on paper the sheet has its margins (the page's own are 0, to leave the address out)
       await p.emulateMedia({ media: 'print' });
       const pad = await p.locator('.anon-report').evaluate((el) => [parseFloat(getComputedStyle(el).paddingTop), parseFloat(getComputedStyle(el).paddingLeft)]);

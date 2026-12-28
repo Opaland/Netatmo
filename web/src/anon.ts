@@ -5,6 +5,7 @@
 // (a bedroom module tells when people sleep), room temperatures.
 import { type Category, ratioChange } from './aggregate';
 import { DJU_BASE } from './analysis';
+import { type ClimateFigures, climateSentence } from './climate-line';
 import { fmtKwh as kwh } from './glossary';
 
 export interface AnonRoomInput {
@@ -44,7 +45,8 @@ export interface AnonReport {
   cost: number | null;
   dju: number | null;
   djuPrev: number | null;
-  climateChange: number | null; // % change of heating kWh per degree-day vs N-1
+  /** « À climat égal », the figures of the full report (#1139). */
+  climate: ClimateFigures | null;
   peak: { day: string; kwh: number } | null;
   rooms: AnonRoomInput[];
   estimated: boolean;
@@ -106,7 +108,7 @@ export function anonReportHtml(r: AnonReport): string {
     <ul class="facts">
       ${r.peak ? `<li>Jour le plus consommateur : <strong>${longDate(r.peak.day)}</strong> (${kwh(r.peak.kwh)}).</li>` : ''}
       ${top ? `<li>Pièce la plus consommatrice : <strong>${names.get(top.id)}</strong> (${kwh(top.now)}).</li>` : ''}
-      ${r.climateChange !== null && !lease ? `<li>À climat égal, le chauffage a évolué de <strong>${pct(r.climateChange)}</strong> par degré-jour par rapport à ${r.year - 1}.</li>` : ''}
+      ${r.climate && !lease ? `<li>${climateSentence(r.climate, r.year, false)}</li>` : ''}
       ${r.estimated ? `<li class="muted">Certains jours de ${lease ? 'la période' : r.year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
     <h3>Mois par mois</h3>
