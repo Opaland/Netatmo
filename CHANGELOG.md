@@ -318,6 +318,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 #### Bugs corrigés
 
 - **Le 1er janvier, le rapport annuel s'ouvre sur l'année qui vient de se terminer** (#1076) quand ses données vont jusqu'au 31 décembre ; sinon sur la précédente, comme avant. Une année déjà choisie sur l'appareil reste.
+- **Mensualité en attente de réponse** : changer le mois, le nombre ou « Déjà versé » n'enregistre plus le
+  nouveau montant sans avoir répondu à « correction ou changement ? » (l'autre champ est enregistré avec
+  l'ancien). Au clavier, Tab atteint la question, et la réponse garde le focus sur la carte.
 - **Mensualité mal tapée** (#1052) : l’appli demande « correction ou changement ? » avant d’enregistrer une
   nouvelle mensualité ; une erreur corrigée n’annonce plus un faux remboursement.
 - **« Coupée au tableau » reste à sa place** (#1054, revue) : une coupure notée après coup ne renomme plus une
