@@ -143,6 +143,9 @@ try {
   check((await painted(page, '#plan-monthly')) === 'peint', 'Objectifs : champ « Mensualité » non peint');
   for (const v of await seriousAxe(page)) errors.push(`Objectifs : axe ${v.id} → ${v.targets.join(' | ')}`);
   await type(page, '#plan-monthly', '150');
+  await page.locator('#plan-change').click(); // #1052: the demo's payment changes
+  await frames(page);
+  await ready(page);
   // the months gone at 180 € are kept; emptied: the plan was always at 150 €
   check(Number(await page.locator('#plan-paid').inputValue()) % 180 === 0 && (await page.locator('#plan-paid').inputValue()) !== '', 'mensualité de la démo changée : les mois passés ne sont pas retenus à 180 €');
   await type(page, '#plan-paid', '');
@@ -172,10 +175,25 @@ try {
   // a payment above the bill: a refund
   await goto(page, 'parametres-objectifs');
   await type(page, '#plan-monthly', '250');
+  // #1052: a correction or a change? asked, painted, and nothing moves until answered
+  check((await painted(page, '#plan-change')) === 'peint', 'mensualité modifiée : « correction ou changement ? » non posée');
+  check((await text(page, '#plan-result')) === said, 'mensualité modifiée : enregistrée avant la réponse');
+  await page.locator('#plan-change').click();
+  await frames(page);
+  await ready(page);
   // the months gone stay at 150 €: said in the field, and emptied for a plan that never changed
   check((await page.locator('#plan-paid').inputValue()) !== '', 'mensualité changée en route : rien de retenu dans « Déjà versé »');
   await type(page, '#plan-paid', '');
   check(/≈\s\d[\d ]* € remboursés en mars/.test(await text(page, '#plan-result')), `250 € par mois : un remboursement attendu (« ${await text(page, '#plan-result')} »)`);
+  // #1052: a mistyped payment, corrected: nothing was ever paid at it
+  const before = await text(page, '#plan-result');
+  for (const eur of ['2500', '250']) {
+    await type(page, '#plan-monthly', eur);
+    await page.locator('#plan-fix').click();
+    await frames(page);
+    await ready(page);
+  }
+  check((await text(page, '#plan-result')) === before && (await page.locator('#plan-paid').inputValue()) === '', `mensualité mal tapée puis corrigée : « ${await text(page, '#plan-result')} » au lieu de « ${before} »`);
   // another month: another period
   await page.locator('#plan-month').selectOption('7');
   await frames(page);

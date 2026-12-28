@@ -251,6 +251,19 @@ export function changedMonthly(old: BillPlan, monthly: number, day: string): Bil
   return { ...old, monthly, paid: { eur: Math.round(eur * 100) / 100, on: day } };
 }
 
+/**
+ * #1052: whether a new payment typed for the same period is ambiguous. A correction (the old one was
+ * mistyped) and a change (it applies from `day` on) only differ when something was paid at the old amount.
+ */
+export const asksWhich = (old: BillPlan, monthly: number, day: string): boolean =>
+  old.monthly !== monthly && (changedMonthly(old, monthly, day).paid?.eur ?? 0) > 0;
+
+/** #1052: the old payment was mistyped: the new one stands for the whole period; what was said to be paid stays. */
+export function correctedMonthly(old: BillPlan, monthly: number, day: string): BillPlan {
+  const { paid, ...rest } = old;
+  return { ...rest, monthly, ...(paid && paid.on >= billingPeriod(old.month, day).from ? { paid } : {}) };
+}
+
 /** Why there is something to pay: the bill against the one of the twelve months before. Empty when it says nothing. */
 export function whyDue(r: Regularisation, total: number, before: number | null): string {
   if (r.settled || r.due <= 0 || !before) return '';

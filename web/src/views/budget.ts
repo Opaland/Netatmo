@@ -30,7 +30,7 @@ import {
 import { contracts, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
 import { html } from '../trusted';
 import { TODO_RANK, type TodoItem, budgetItem } from '../todo';
-import { BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BillPlan, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, budgetAlert, changedMonthly, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText, settleMonthly } from '../bill';
+import { BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BillPlan, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, asksWhich, budgetAlert, changedMonthly, correctedMonthly, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText, settleMonthly } from '../bill';
 import { MONTHS_LONG, dayShort } from '../glossary';
 import { BILL_HREF, billBudget, billNow, billPeriod, billPlan, yearBill } from './bill-state';
 import { addTodo } from './todo';
@@ -148,6 +148,14 @@ export function fillGoals() {
 }
 
 // ------------------------------------------------------------------ monthly payments (#802)
+/** #1052: a new payment waiting for « correction ou changement ? », valid while the saved one is `from`. */
+let asked: { eur: number; from: number } | null = null;
+
+const question = (from: number, eur: number): string => `<div id="plan-which" role="group" aria-labelledby="plan-which-q">
+    <p id="plan-which-q" role="status"><strong>De ${fmtEur(from)} à ${fmtEur(eur)} : correction ou changement ?</strong> Rien n’est enregistré tant que vous n’avez pas répondu.</p>
+    <p class="alert-actions"><button type="button" class="link" id="plan-fix">Correction : ${fmtEur(from)} était une erreur</button> <button type="button" class="link" id="plan-change">Changement : à partir de maintenant</button></p>
+  </div>`;
+
 /**
  * #802: the monthly payment and the month of the regularisation invoice, typed here; the
  * regularisation expected, its range and the payment that would fall right are said at once (the
@@ -176,7 +184,8 @@ function planCard(): string {
     <div class="card-head"><h2>Mensualités</h2><span class="tag" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span></div>
     ${said}
     <label class="money-field">Mensualité (€ par mois)
-      <input type="number" id="plan-monthly" inputmode="decimal" min="0" max="${MAX_MONTHLY - 1}" step="1" placeholder="ex. 120" value="${plan?.monthly ?? ''}"></label>
+      <input type="number" id="plan-monthly" inputmode="decimal" min="0" max="${MAX_MONTHLY - 1}" step="1" placeholder="ex. 120" value="${(asked && plan?.monthly === asked.from ? asked.eur : plan?.monthly) ?? ''}"></label>
+    ${asked && plan?.monthly === asked.from ? question(asked.from, asked.eur) : ''}
     <label class="money-field">Mois de la facture de régularisation
       <select id="plan-month">${plan ? '' : '<option value="" selected>à choisir</option>'}${months}</select></label>
     <label class="money-field">Mensualités par an
@@ -326,13 +335,17 @@ function savePlan(changed: string): boolean {
   const old = billPlan();
   const day = lastDay();
   let plan: BillPlan = { monthly: eur, month, count };
+  asked = null;
   if (changed === 'plan-paid') {
     // dated: the payments after that day are the ones of the plan
     if (typed !== '' && Number(typed) >= 0) plan.paid = { eur: Math.round(Number(typed) * 100) / 100, on: day };
   } else if (old?.month === month) {
     // another month is another period: nothing is known of what was paid on it
-    if (changed === 'plan-monthly' && old.monthly !== eur) plan = changedMonthly({ ...old, count }, eur, day);
-    else if (old.paid && old.paid.on >= billPeriod(old).from) plan.paid = old.paid;
+    if (asksWhich({ ...old, count }, eur, day)) {
+      asked = { eur, from: old.monthly };
+      return true;
+    }
+    if (old.paid && old.paid.on >= billPeriod(old).from) plan.paid = old.paid;
   }
   writePref(LS_PLAN, JSON.stringify(plan));
   return true;
@@ -374,6 +387,16 @@ onCard({
     return false;
   },
   click(el) {
+    if (el.id === 'plan-fix' || el.id === 'plan-change') {
+      const old = billPlan();
+      if (old && asked?.from === old.monthly) {
+        const made = el.id === 'plan-fix' ? correctedMonthly : changedMonthly;
+        writePref(LS_PLAN, JSON.stringify(made(old, asked.eur, lastDay())));
+      }
+      asked = null;
+      rerender();
+      return true;
+    }
     if (el.id === 'co2-reset') {
       writePref(LS_CO2, null);
       rerender();
