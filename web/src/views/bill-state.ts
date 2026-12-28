@@ -19,8 +19,7 @@ import {
 } from '../bill';
 import type { InvoiceData } from '../invoice';
 import { homeSplits } from './day-splits';
-import { LS_BUDGET, budgetPref, budgetScopePref, planPref, readPref } from '../money';
-import { LS_PLAN } from '../money';
+import { LS_BUDGET, LS_PLAN, budgetPref, budgetScopePref, planPref, readPref, sourceKey } from '../money';
 import { tenant } from '../tenant';
 import { costAvailable, dayPrices, lastDay } from '../ui';
 
@@ -36,13 +35,13 @@ export const DEMO_BUDGET = 2300;
 const demo = () => ds!.source === 'demo';
 
 /** The monthly payments known on this device (the demo's when nothing was typed there). */
-export const billPlan = (): BillPlan | null => (demo() && readPref(LS_PLAN) === null ? DEMO_PLAN : planPref());
+export const billPlan = (): BillPlan | null => (demo() && readPref(sourceKey(LS_PLAN, ds!.source)) === null ? DEMO_PLAN : planPref(ds!.source));
 
 /** The annual budget and what it counts (the demo's, on the whole bill, when nothing was typed there). */
 export function billBudget(): { budget: number; scope: BudgetScope } | null {
-  if (demo() && readPref(LS_BUDGET) === null) return ds!.linky.size ? { budget: DEMO_BUDGET, scope: 'home' } : null;
-  const budget = budgetPref();
-  return budget ? { budget, scope: budgetScopePref() } : null;
+  if (demo() && readPref(sourceKey(LS_BUDGET, ds!.source)) === null) return ds!.linky.size ? { budget: DEMO_BUDGET, scope: 'home' } : null;
+  const budget = budgetPref(ds!.source);
+  return budget ? { budget, scope: budgetScopePref(ds!.source) } : null;
 }
 
 /**

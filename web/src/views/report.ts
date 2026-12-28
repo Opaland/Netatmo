@@ -162,7 +162,7 @@ export function renderReport(view: HTMLElement) {
     </div>
     <h3>Faits marquants</h3>
     <ul class="facts">
-      <li>Empreinte carbone : <strong>≈ ${fmtCo2(tot * co2Factor())}</strong> (${fmtKwh(tot)} × ${fmtFactor(co2Factor())}, ${co2Factor() === CO2_DEFAULT ? esc(CO2_SOURCE) : 'facteur choisi par le foyer'}).</li>
+      <li>Empreinte carbone : <strong>≈ ${fmtCo2(tot * co2Factor(ds!.source))}</strong> (${fmtKwh(tot)} × ${fmtFactor(co2Factor(ds!.source))}, ${co2Factor(ds!.source) === CO2_DEFAULT ? esc(CO2_SOURCE) : 'facteur choisi par le foyer'}).</li>
       ${peak.d ? `<li>Jour le plus consommateur : <strong>${longDate(peak.d)}</strong> (${fmtKwh(peak.v)}).</li>` : ''}
       ${roomsSorted[0] ? `<li>Pièce la plus consommatrice : <strong>${esc(roomsSorted[0].name)}</strong> (${fmtKwh(ranked.get(roomsSorted[0].id)?.now ?? 0)}).</li>` : ''}
       ${climate !== null ? `<li>À climat égal, le chauffage${withWood !== null ? ' électrique' : ''} a évolué de <strong>${pct(climate)}</strong> par degré-jour par rapport à ${year - 1}${withWood !== null ? `, et de <strong>${pct(withWood)}</strong> avec le bois du poêle (${fmtKwh(burnt[0])}, contre ${fmtKwh(burnt[1])}), qui l’a en partie remplacé` : ''}${caveat ? ` (${esc(caveat)})` : ''}.${withWood === null ? stoppedNote(cmpFrom, cmpTo, climate, comparable) : ''}</li>` : ''}

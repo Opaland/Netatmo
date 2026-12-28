@@ -25,6 +25,7 @@ import {
   gridImpact,
   newGrid,
   readPref,
+  sourceKey,
   writePref,
 } from '../money';
 import { contracts, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
@@ -39,6 +40,8 @@ import { onceReady } from '../ready';
 import { alert, gauge } from '../components';
 import { GEAR } from '../icons';
 
+/** #1118: the demo keeps its settings apart from the real ones. */
+const key = (name: string) => sourceKey(name, ds!.source);
 const signedEur = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtEur(Math.abs(v))}`;
 const num = (v: number, d = 2) => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -87,9 +90,9 @@ const scopeWords = (scope: BudgetScope, capital = false) => (capital ? `${BUDGET
  * (bill.ts), kept on this device, so that the row of « À faire » does not come and go.
  */
 function alertNow(b: YearBudget | null): boolean {
-  const was = readPref(LS_BUDGET_ALERT) === '1';
+  const was = readPref(key(LS_BUDGET_ALERT)) === '1';
   const on = !!b && budgetAlert(was, b.projected, b.budget);
-  if (on !== was) writePref(LS_BUDGET_ALERT, on ? '1' : null);
+  if (on !== was) writePref(key(LS_BUDGET_ALERT), on ? '1' : null);
   return on;
 }
 
@@ -226,7 +229,7 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
   const kwhYtd = total(all, from, last);
   const from12 = addDays(minusYears(last), 1);
   const kwh12 = total(all, from12, last);
-  const f = co2Factor();
+  const f = co2Factor(ds!.source);
   let budgetHtml: string;
   if (!costAvailable()) {
     budgetHtml = `<p class="hint muted">Renseignez votre contrat ou vos prix (${GEAR}Paramètres → Contrat et prix) pour suivre un budget en euros.</p>`;
@@ -290,7 +293,7 @@ function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
   const rows = c ? ds!.offers.get(c.offer) : null;
   if (!c || !rows) return null;
   const g = newGrid(rows, c.kva, last);
-  if (!g || readPref(LS_GRID_SEEN) === g.next.from) return null;
+  if (!g || readPref(key(LS_GRID_SEEN)) === g.next.from) return null;
   const from = addDays(minusYears(last), 1);
   if (firstDay() > from) return null; // #1003: « par an » needs a year of data
   const recs = ds!.records.filter((r) => r.day >= from && r.day <= last);
@@ -337,7 +340,7 @@ function savePlan(changed: string): boolean {
   const field = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '';
   const monthly = Number(field('plan-monthly').replace(',', '.'));
   if (!(monthly > 0)) {
-    writePref(LS_PLAN, demo() ? '{}' : null);
+    writePref(key(LS_PLAN), demo() ? '{}' : null);
     return true;
   }
   const month = Number(field('plan-month'));
@@ -362,7 +365,7 @@ function savePlan(changed: string): boolean {
     }
     if (old.paid && old.paid.on >= billPeriod(old).from) plan.paid = old.paid;
   }
-  writePref(LS_PLAN, JSON.stringify(plan));
+  writePref(key(LS_PLAN), JSON.stringify(plan));
   return true;
 }
 
@@ -372,17 +375,17 @@ onCard({
     if (t.id === 'budget-input') {
       const v = Number(t.value);
       // « 0 »: emptied on purpose (in the demo, an absent budget is the demo's)
-      writePref(LS_BUDGET, v > 0 ? String(Math.round(v)) : demo() ? '0' : null);
+      writePref(key(LS_BUDGET), v > 0 ? String(Math.round(v)) : demo() ? '0' : null);
       // the scope shown is the scope kept (the demo's default budget is on the whole bill)
-      writePref(LS_BUDGET_SCOPE, scopeShown());
-      writePref(LS_BUDGET_ALERT, null); // another budget: the alert starts afresh
+      writePref(key(LS_BUDGET_SCOPE), scopeShown());
+      writePref(key(LS_BUDGET_ALERT), null); // another budget: the alert starts afresh
       rerender();
       return true;
     }
     if (t.id === 'budget-scope') {
-      if (demo() && readPref(LS_BUDGET) === null && billBudget()) writePref(LS_BUDGET, String(billBudget()!.budget));
-      writePref(LS_BUDGET_SCOPE, t.value === 'home' ? 'home' : null);
-      writePref(LS_BUDGET_ALERT, null);
+      if (demo() && readPref(key(LS_BUDGET)) === null && billBudget()) writePref(key(LS_BUDGET), String(billBudget()!.budget));
+      writePref(key(LS_BUDGET_SCOPE), t.value === 'home' ? 'home' : null);
+      writePref(key(LS_BUDGET_ALERT), null);
       rerender();
       return true;
     }
@@ -401,7 +404,7 @@ onCard({
     if (t.id === 'co2-input') {
       const v = Number(t.value.replace(',', '.'));
       if (v > 0 && v < 2) {
-        writePref(LS_CO2, v === CO2_DEFAULT ? null : String(v));
+        writePref(key(LS_CO2), v === CO2_DEFAULT ? null : String(v));
         rerender();
       }
       return true;
@@ -413,7 +416,7 @@ onCard({
       const old = billPlan();
       if (old && asked?.from === old.monthly) {
         const made = el.id === 'plan-fix' ? correctedMonthly : changedMonthly;
-        writePref(LS_PLAN, JSON.stringify(made(old, asked.eur, lastDay())));
+        writePref(key(LS_PLAN), JSON.stringify(made(old, asked.eur, lastDay())));
       }
       asked = null;
       rerender();
@@ -422,14 +425,14 @@ onCard({
       return true;
     }
     if (el.id === 'co2-reset') {
-      writePref(LS_CO2, null);
+      writePref(key(LS_CO2), null);
       rerender();
       return true;
     }
     if (el.id === 'grid-seen') {
       const c = periodAt(contracts(), lastDay());
       const g = c ? newGrid(ds!.offers.get(c.offer) ?? [], c.kva, lastDay()) : null;
-      if (g) writePref(LS_GRID_SEEN, g.next.from);
+      if (g) writePref(key(LS_GRID_SEEN), g.next.from);
       rerender();
       // #912: the button is gone with its alert: the focus goes to the title of the screen
       document.getElementById('page-title')?.focus();

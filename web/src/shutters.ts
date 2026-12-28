@@ -4,25 +4,28 @@
 // Pure functions except the two storage helpers (localStorage, never sent anywhere).
 import { addDays, isDay } from './aggregate';
 import { type Fit, type Hourly, type Weather, linearFit } from './analysis';
+import { sourceKey } from './money';
 import { lsKey } from './scope';
 
 const LS_KEY = lsKey('shutters');
+/** #1118: the evenings noted in the demo are kept apart from the real ones. */
+const keyOf = (source: string) => sourceKey(LS_KEY, source);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Evenings noted « volets fermés » on this device, sorted. */
-export function loadNotes(): string[] {
+export function loadNotes(source: string): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]');
+    const v = JSON.parse(localStorage.getItem(keyOf(source)) ?? '[]');
     return Array.isArray(v) ? [...new Set(v.filter((d): d is string => typeof d === 'string' && isDay(d)))].sort() : [];
   } catch {
     return [];
   }
 }
 
-export function saveNotes(days: Iterable<string>): string[] {
+export function saveNotes(days: Iterable<string>, source: string): string[] {
   const list = [...new Set([...days].filter(isDay))].sort();
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(list));
+    localStorage.setItem(keyOf(source), JSON.stringify(list));
   } catch {
     /* storage unavailable: kept for this visit only */
   }

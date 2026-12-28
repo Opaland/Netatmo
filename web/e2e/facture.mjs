@@ -195,7 +195,7 @@ try {
   }
   check((await text(page, '#plan-result')) === before && (await page.locator('#plan-paid').inputValue()) === '', `mensualité mal tapée puis corrigée : « ${await text(page, '#plan-result')} » au lieu de « ${before} »`);
   // #1052: while the question waits, the other fields are saved with the OLD payment
-  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(':bill-plan')))));
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(':bill-plan:demo')))));
   const settled = async () => {
     await frames(page);
     await ready(page);
@@ -280,7 +280,7 @@ try {
   await goto(page, 'accueil'); // the alert is known on this device
   await page.evaluate((near) => {
     // the budget moved without its field (the field starts the alert afresh): as a projection that came down would
-    const key = Object.keys(localStorage).find((k) => k.endsWith(':budget'));
+    const key = Object.keys(localStorage).find((k) => k.endsWith(':budget:demo'));
     localStorage.setItem(key, String(near));
   }, near);
   await page.reload();
