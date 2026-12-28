@@ -141,6 +141,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   compte à zéro.
 - **Des statistiques journalières de Home Assistant se ré-importent autour d'un changement d'heure** (#1070) :
   le jour de 23 h ou de 25 h faisait juger des jours « partiels », et leurs anciennes valeurs restaient.
+- **Plus de « repli sur Open-Meteo » annoncé sans qu'il ait lieu** (#1068) : quand les températures viennent de
+  la station Netatmo et qu'elle échoue, le journal dit qu'il n'y a pas de repli et la source Open-Meteo n'est plus
+  notée réussie. Les jours manquants ne sont toujours pas complétés.
 
 ### Application
 
