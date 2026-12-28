@@ -241,14 +241,17 @@ export function measureAct(day: string, first: string, last: string, source: Ser
   if (!c.enough) return growing ? next() : { state: 'impossible', why: 'jours-manquants' };
   if (c.pct === null) return growing ? next() : { state: 'impossible', why: 'incomparable' };
   const { noise, samples } = noiseOf(day, n, first, last, source, change);
+  // #1119: what the days after would have counted at the rate of before, asked of `change` itself
+  // with a value of 1: at −100 % the value counted after is 0 and cannot be divided back from
+  const unit = change({ ...c.after, value: 1 }, c.before);
+  const expected = unit === null ? 0 : 1 / (1 + unit / 100);
   return {
     state: 'mesure',
     n,
     before: c.before,
     after: c.after,
     pct: c.pct,
-    // what the days after would have counted at the rate of before, taken from what they did count
-    delta: c.after.value - c.after.value / (1 + c.pct / 100),
+    delta: c.after.value - expected,
     noise,
     samples,
     clear: noise !== null && Math.abs(c.pct) > noise,
