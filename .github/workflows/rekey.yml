@@ -46,6 +46,8 @@ jobs:
     concurrency:
       group: volets
       cancel-in-progress: false
+    outputs:
+      pushed: ${{ steps.commit.outputs.pushed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,6 +79,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - name: Commit
+        id: commit
         env:
           DERIVATION: ${{ inputs.derivation }}
           GIT_PUSH_TOKEN: ${{ github.token }} # #837: this step only pushes; the checkout keeps none
@@ -89,6 +92,7 @@ jobs:
           # #23: never forced, to the branch the data was read from (DATA_BRANCH, else this run's).
           . "$GITHUB_WORKSPACE/scripts/git-jeton.sh"  # #837: the token for this push only
           avec_jeton git push origin "HEAD:${DATA_BRANCH:-$GITHUB_REF_NAME}"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
       - name: Étape suivante
         env:
           NEW_DATA_PASSPHRASE: ${{ secrets.NEW_DATA_PASSPHRASE }}
@@ -104,3 +108,15 @@ jobs:
               echo "Même phrase de passe : aucun secret à changer."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # #1126: a push made with GITHUB_TOKEN does not trigger other workflows: deploy explicitly, or
+  # the site would serve the data under the former key until the next collection.
+  deploy:
+    needs: rekey
+    if: needs.rekey.outputs.pushed == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      attestations: write # S-8.10: provenance attestation of the deployed site
+    uses: ./.github/workflows/deploy.yml

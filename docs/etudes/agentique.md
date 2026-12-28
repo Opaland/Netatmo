@@ -61,5 +61,5 @@ captures d'écran dans le manifeste.
 
 ## 5. Plus tard, si le mot de la semaine sert
 
-Les idées ouvertes qui gagneraient à la même boucle : la note de la semaine avec proches (#794), la
-saisie en une phrase (#792). Les autres fonctions n'en ont pas besoin.
+Les idées ouvertes qui gagneraient à la même boucle : proposer une programmation Intuis (#792),
+expliquer un nouveau tarif (#794). Les autres fonctions n'en ont pas besoin.

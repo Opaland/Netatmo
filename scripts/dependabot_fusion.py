@@ -89,8 +89,14 @@ class GitHub:
         return json.loads(out) if out.strip() else None
 
     def main_ci(self) -> str | None:
-        runs = self.api("actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=10")["workflow_runs"]
-        return next((r["conclusion"] for r in runs if r["conclusion"] in ("success", "failure")), None)
+        runs = self.api("actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=100")["workflow_runs"]
+        # `branch=main` also matches the `main` of a fork, whose runs come from its pull request (#1127)
+        ours = (
+            r["conclusion"]
+            for r in runs
+            if r["event"] != "pull_request" and (r["head_repository"] or {}).get("full_name") == self.repo
+        )
+        return next((c for c in ours if c in ("success", "failure")), None)
 
     def open_pulls(self) -> list[dict]:
         pulls = []

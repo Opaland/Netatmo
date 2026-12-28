@@ -29,7 +29,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('money.ts (#358)', () => {
   it('préférences : budget et facteur CO₂ bornés, valeur absente ou vide = non réglée', () => {
     vi.stubGlobal('localStorage', memoryStorage());
-    expect(budgetPref()).toBeNull();
+    expect(budgetPref('data')).toBeNull();
     for (const [raw, want] of [
       ['', null],
       ['abc', null],
@@ -40,26 +40,26 @@ describe('money.ts (#358)', () => {
       ['0.5', 0.5],
     ] as const) {
       writePref(LS_BUDGET, raw);
-      expect(budgetPref(), raw).toBe(want);
+      expect(budgetPref('data'), raw).toBe(want);
     }
-    expect(co2Factor()).toBe(0.052);
-    expect(co2Custom()).toBe(false);
+    expect(co2Factor('data')).toBe(0.052);
+    expect(co2Custom('data')).toBe(false);
     for (const raw of ['0', '2', '-1', '']) {
       writePref(LS_CO2, raw);
-      expect(co2Factor(), raw).toBe(0.052);
+      expect(co2Factor('data'), raw).toBe(0.052);
     }
     writePref(LS_CO2, '1.99');
-    expect(co2Factor()).toBe(1.99);
-    expect(co2Custom()).toBe(true);
+    expect(co2Factor('data')).toBe(1.99);
+    expect(co2Custom('data')).toBe(true);
     writePref(LS_CO2, null);
     expect(readPref(LS_CO2)).toBeNull();
-    expect(co2Factor()).toBe(0.052);
+    expect(co2Factor('data')).toBe(0.052);
     // storage that refuses (private browsing, blocked site data): nothing set, no exception
     const no = () => {
       throw new Error('bloqué');
     };
     vi.stubGlobal('localStorage', { getItem: no, setItem: no, removeItem: no });
-    expect(budgetPref()).toBeNull();
+    expect(budgetPref('data')).toBeNull();
     expect(readPref(LS_BUDGET)).toBeNull();
     expect(() => writePref(LS_BUDGET, '5')).not.toThrow();
   });

@@ -125,7 +125,7 @@ sont, elles, perdues avec le stockage. Chaque version est testée sur WebKit (mo
 ### Changer de phrase de passe
 
 1. Ajoutez le secret `NEW_DATA_PASSPHRASE` (la nouvelle phrase, 5 mots ou plus).
-2. Lancez **Actions → Changer la phrase de passe** : tout est rechiffré et la robustesse vérifiée.
+2. Lancez **Actions → Changer la phrase de passe** : tout est rechiffré, la robustesse vérifiée et le site republié.
 3. Remplacez la valeur de `DATA_PASSPHRASE` par la nouvelle phrase, puis supprimez `NEW_DATA_PASSPHRASE`.
 
 En local : `python -m collector strength` estime la robustesse de la phrase actuelle.
@@ -422,7 +422,7 @@ Valeurs proposées, à confirmer (D112), réglables par variable de dépôt (ong
 | Appels par collecte | 8 | `MAX_CALLS_IA` |
 | Appels par jour (UTC) | 20 | `IA_MAX_APPELS_JOUR` |
 | Dépense estimée par mois | 2 $ | `IA_BUDGET_MOIS_USD` |
-| Disjoncteur | plus de 10 appels en une heure, plus de 4 collectes appelant Claude le même jour, ou un appel qui coûte plus de 5 fois la médiane des appels connus de la même fonction | — |
+| Disjoncteur | plus de 10 appels en une heure, plus de 4 collectes appelant Claude le même jour, ou un appel qui coûte plus de 5 fois la médiane des appels connus de la même fonction (pour un agent : du même genre, appel d’outil ou texte) | — |
 
 Le disjoncteur coupe l'IA **jusqu'à ce que vous la réarmiez** : posez la variable de dépôt
 `IA_REARMER` à la date du jour (`AAAA-MM-JJ`, une date nouvelle à chaque réarmement), puis relancez la
@@ -440,7 +440,7 @@ si un contrat est partagé, °C, degrés-jours, pourcentages), au plus cinq jour
 et la puissance maximale Linky, des compteurs de confort de la station (CO₂, humidité, heures sous
 19 °C), le total du mois et les jours mesurés de chaque prise connectée, et la couverture des
 données ; et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) : écart du chauffage, degrés-jours, pièces les plus écartées, heures de fenêtre
-ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Et, une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, jours inhabituels, un jour en détail, prises et compteur, #793). Avec ces comparaisons part la date d'arrêt d'un radiateur arrêté volontairement, jamais le motif (#1030). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
+ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Et, une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur, #793). Avec ces comparaisons part la date d'arrêt d'un radiateur arrêté volontairement, jamais le motif (#1030). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
 « prise 1 ») : leurs vrais noms sont remis dans le texte localement, avant
 l'enregistrement chiffré. Pour l'électroménager, les jours de fonctionnement, les kWh et le coût du
 lave-linge et du sèche-linge et la tendance du réfrigérateur, chaque appareil sous son pseudonyme et son

@@ -23,9 +23,13 @@ export function createDataWatch({ current, read, onNewer, now = Date.now }: Deps
     async check() {
       const ds = current();
       if (!ds || now() - last < GAP_MS) return;
+      // taken before the read: two returns at once read once
       last = now();
-      // offline, or a file half published: the next return tries again
-      const updated = await read(ds).catch(() => undefined);
+      // offline, or a file half published: the next return tries again (#1125)
+      const updated = await read(ds).catch(() => {
+        last = -Infinity;
+        return undefined;
+      });
       if (current() === ds && updated && updated > ds.meta.updated) onNewer(ds);
     },
   };

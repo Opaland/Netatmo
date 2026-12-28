@@ -17,9 +17,9 @@ describe('shutters notes (S-9.6)', () => {
   });
 
   it('keeps sorted, unique, valid dates on the device', () => {
-    expect(loadNotes()).toEqual([]);
-    saveNotes(['2025-01-03', '2025-01-01', '2025-01-03', 'nope']);
-    expect(loadNotes()).toEqual(['2025-01-01', '2025-01-03']);
+    expect(loadNotes('data')).toEqual([]);
+    saveNotes(['2025-01-03', '2025-01-01', '2025-01-03', 'nope'], 'data');
+    expect(loadNotes('data')).toEqual(['2025-01-01', '2025-01-03']);
   });
 
   it('exports and re-imports as CSV', () => {

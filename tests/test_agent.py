@@ -5,6 +5,7 @@ harness hold on every turn. No network: the fake client of tests/claude_factice.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import shutil
@@ -170,8 +171,8 @@ def test_a_number_is_checked_against_the_facts_and_the_tool_results(store):
 
 
 def test_the_follow_up_turns_have_their_own_ledger_name(store):
-    """The breaker compares a request with the median of the same name (#729): a follow-up turn, which
-    re-reads the whole conversation, is not compared with the first one."""
+    """The ledger of spending counts the follow-up turns apart; the breaker compares by kind of turn
+    (#1121, below)."""
     client = FauxClaude([appel("pieces_de_la_semaine"), final()])
     weekly.generate(store, client=client)
     day = LEDGER.state["days"][datetime.now(UTC).date().isoformat()]
@@ -258,7 +259,8 @@ def test_the_demo_shows_an_example_made_of_its_own_numbers(demo_dir):
     note = claude.stored(demo, weekly.WEEK_NOTE)
     assert note["model"] == "exemple (démo)" and note["period"] == weekly.week_of(weekly.week_end(demo))
     assert note["to"] == weekly.week_end(demo) and demo.meta["has_week_note"] is True
-    assert claude.unknown_numbers(note["markdown"], note["facts"]) == []
+    assert note["tool_results"][0]["outil"] == "pieces_de_la_semaine"  # #1123: the example shows the block too
+    assert claude.unknown_numbers(note["markdown"], {"faits": note["facts"], "outils": note["tool_results"]}) == []
     assert len(note["markdown"].split()) <= 60
 
 
@@ -336,3 +338,88 @@ def test_no_rewrite_after_a_cut_turn_holding_a_tool_call(store):
     client = FauxClaude([cut, final()])
     assert weekly.generate(store, client=client)
     assert len(client.created) == 1 and claude.stored(store, weekly.WEEK_NOTE)["verified"] is False
+
+
+# ------------------------------------------------------------------ #1121: the breaker and the kinds of turn
+def cout(r: SimpleNamespace, input_tokens: int, output_tokens: int) -> SimpleNamespace:
+    r.usage = SimpleNamespace(input_tokens=input_tokens, output_tokens=output_tokens)
+    return r
+
+
+def semaine_normale() -> list[SimpleNamespace]:
+    """Short tool turns, then a much longer text: an ordinary week."""
+    calls = [("pieces_de_la_semaine", 1200), ("meteo_de_la_semaine", 1700), ("jours_inhabituels", 2100)]
+    calls.append(("appareils_de_la_semaine", 2200))
+    turns = [cout(appel(name, id_=f"t{i}"), tokens, 80) for i, (name, tokens) in enumerate(calls)]
+    return [*turns, cout(final(), 2800, 2100)]
+
+
+def test_an_ordinary_week_note_does_not_trip_the_breaker(store):
+    assert weekly.generate(store, client=FauxClaude(semaine_normale()))
+    assert "breaker" not in LEDGER.state
+
+
+@pytest.mark.parametrize(
+    "runaway",
+    [
+        lambda: cout(appel("pieces_de_la_semaine"), 1500, 3000),  # a tool turn against the tool turns
+        lambda: cout(final(), 2800, 30000),  # a text against the texts
+    ],
+)
+def test_a_runaway_turn_of_the_agent_still_trips_the_breaker(store, runaway):
+    for _ in range(3):  # three of each kind known
+        LEDGER.state["recent"] = []  # not the hourly burst
+        client = FauxClaude([cout(appel("pieces_de_la_semaine"), 1500, 80), cout(final(), 2800, 2100)])
+        claude.ask(weekly.WEEK_NOTE, store, {"a": 1}, client)
+    assert "breaker" not in LEDGER.state
+    LEDGER.state["recent"] = []
+    bad = runaway()
+    client = FauxClaude([bad, final()])
+    with contextlib.suppress(claude.IABlocked):  # the turn after a runaway tool turn is not made
+        claude.ask(weekly.WEEK_NOTE, store, {"a": 1}, client)
+    assert LEDGER.state["breaker"]["reason"] == "cout-anormal"
+
+
+# ------------------------------------------------------------------ #1122: a week away
+def away(store, days: list[str]) -> None:
+    """Every radiator of the home in absence mode those days."""
+    rooms = store.doc("roomstate").setdefault("rooms", {})
+    heated = [r["id"] for r in store.meta["rooms"] if r.get("category") not in ("ignore", weekly.WATER_HEATER)]
+    for cells in rooms.values():
+        for day in days:
+            cells.pop(day, None)
+    for rid in heated:
+        for day in days:
+            rooms.setdefault(rid, {})[day] = {"mode_h": {"away": 24}, "boost_h": 0, "open_window_h": 0}
+
+
+def test_the_days_away_are_in_the_facts(store):
+    now, before = weekly._days(store), weekly._days(store, 1)
+    away(store, [*now[:2], before[-1]])
+    facts = weekly.week_facts(store)
+    assert facts["jours_d_absence"] == [weekly._label(d) for d in now[:2]]
+    assert facts["jours_d_absence_semaine_precedente"] == 1
+    assert "jours_d_absence" in weekly.WEEK_NOTE.system  # the prompt says how to read it
+    assert weekly._tool_day(store, {"jour": weekly._label(now[0])})["absence_logement_h"] == 24
+
+
+def test_a_week_at_home_says_no_absence(store):
+    days = [*weekly._days(store, 1), *weekly._days(store)]
+    for cells in store.doc("roomstate").get("rooms", {}).values():
+        for day in days:
+            cells.pop(day, None)
+    facts = weekly.week_facts(store)
+    assert not any("absence" in key for key in facts)
+
+
+# ------------------------------------------------------------------ #1123: what was sent is kept
+def test_the_note_keeps_what_the_tools_sent(store):
+    wrong = appel("outil_invente", id_="t2")
+    client = FauxClaude([appel("pieces_de_la_semaine"), wrong, final()])
+    assert weekly.generate(store, client=client)
+    kept = claude.stored(store, weekly.WEEK_NOTE)["tool_results"]
+    [first], [second] = results(client, 1), results(client, 2)
+    assert kept == [
+        {"outil": "pieces_de_la_semaine", "demande": {}, "reponse": json.loads(first["content"])},
+        {"outil": "outil_invente", "demande": {}, "reponse": second["content"]},
+    ]

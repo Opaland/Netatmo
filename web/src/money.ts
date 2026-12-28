@@ -18,6 +18,12 @@ export const LS_BUDGET_SCOPE = lsKey('budget-scope');
 /** #801: « 1 » while the alert « budget dépassé en projection » is on (its hysteresis: bill.ts, budgetAlert). */
 export const LS_BUDGET_ALERT = lsKey('budget-alert');
 
+/**
+ * #1118: the name a setting is kept under on this device. The demo (made-up home) has its own:
+ * it neither shows nor replaces what was typed for the real one, whose names stay as they were.
+ */
+export const sourceKey = (key: string, source: string) => (source === 'demo' ? `${key}:demo` : key);
+
 function readNumber(key: string, ok: (v: number) => boolean): number | null {
   try {
     const raw = localStorage.getItem(key);
@@ -45,11 +51,11 @@ export function readPref(key: string): string | null {
 }
 
 /** Annual budget (€; its scope: budgetScopePref), null when not set. */
-export const budgetPref = () => readNumber(LS_BUDGET, (v) => v > 0 && v < 1e6);
+export const budgetPref = (source: string) => readNumber(sourceKey(LS_BUDGET, source), (v) => v > 0 && v < 1e6);
 
 /** #802: the plan saved on this device, or null (anything unexpected reads as « none »). */
-export function planPref(): BillPlan | null {
-  const raw = readPref(LS_PLAN);
+export function planPref(source: string): BillPlan | null {
+  const raw = readPref(sourceKey(LS_PLAN, source));
   if (!raw) return null;
   try {
     return validPlan(JSON.parse(raw));
@@ -58,7 +64,7 @@ export function planPref(): BillPlan | null {
   }
 }
 /** #801: the scope of the budget saved on this device. */
-export const budgetScopePref = (): BudgetScope => validBudgetScope(readPref(LS_BUDGET_SCOPE));
+export const budgetScopePref = (source: string): BudgetScope => validBudgetScope(readPref(sourceKey(LS_BUDGET_SCOPE, source)));
 
 // ------------------------------------------------------------------ S-2.12 budget
 export interface BudgetStatus {
@@ -110,10 +116,10 @@ export function budgetStatus(
  */
 export const CO2_DEFAULT = 0.052;
 export const CO2_SOURCE = 'ADEME Base Empreinte, électricité, mix moyen France (consommation), valeur à vérifier';
-export const co2Factor = () => readNumber(LS_CO2, (v) => v > 0 && v < 2) ?? CO2_DEFAULT;
-export const co2Custom = () => co2Factor() !== CO2_DEFAULT;
+export const co2Factor = (source: string) => readNumber(sourceKey(LS_CO2, source), (v) => v > 0 && v < 2) ?? CO2_DEFAULT;
+export const co2Custom = (source: string) => co2Factor(source) !== CO2_DEFAULT;
 /** kgCO₂e for this energy. */
-export const co2Of = (kwh: number, factor = co2Factor()) => kwh * factor;
+export const co2Of = (kwh: number, factor: number) => kwh * factor;
 export function fmtCo2(kg: number): string {
   const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: kg < 10 ? 1 : 0 });
   return kg >= 1000 ? withUnit(new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(kg / 1000), 't CO₂e') : withUnit(nf.format(kg), 'kg CO₂e');

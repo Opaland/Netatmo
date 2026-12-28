@@ -6,6 +6,7 @@ import { type DayRecord, minusYears } from '../aggregate';
 import { activeRooms, ds, rawDataset } from '../app';
 import type { LostDays, Weather } from '../analysis';
 import type { Dataset } from '../data';
+import { sourceKey } from '../money';
 import {
   type OfflineEstimate,
   type OfflineRun,
@@ -39,6 +40,8 @@ import { currentPanel } from './panel-state';
 
 // ------------------------------------------------------------------ stopped on purpose (foyer)
 const LS = lsKey('stopped-draft');
+/** #1118: the demo has its own draft. */
+const draftKey = () => sourceKey(LS, (rawDataset() ?? ds)?.source ?? '');
 
 /** The list recorded by the collection (repository variable STOPPED_ROOMS_JSON → meta). */
 export const sharedStopped = (): StoppedRoom[] => parseStopped(((rawDataset() ?? ds)?.meta as { stopped_rooms?: unknown } | undefined)?.stopped_rooms);
@@ -46,7 +49,7 @@ export const sharedStopped = (): StoppedRoom[] => parseStopped(((rawDataset() ??
 /** This device's version, while it is not yet saved for the household (null: none). */
 export function stoppedDraft(): StoppedRoom[] | null {
   try {
-    const v = localStorage.getItem(LS);
+    const v = localStorage.getItem(draftKey());
     return v === null ? null : parseStopped(JSON.parse(v));
   } catch {
     return null;
@@ -54,8 +57,8 @@ export function stoppedDraft(): StoppedRoom[] | null {
 }
 export function setStoppedDraft(list: StoppedRoom[] | null) {
   try {
-    if (list === null) localStorage.removeItem(LS);
-    else localStorage.setItem(LS, JSON.stringify(parseStopped(list)));
+    if (list === null) localStorage.removeItem(draftKey());
+    else localStorage.setItem(draftKey(), JSON.stringify(parseStopped(list)));
   } catch {
     /* kept for this visit only: nothing to do */
   }

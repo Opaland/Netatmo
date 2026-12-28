@@ -22,8 +22,9 @@ describe('weekNoteHtml', () => {
     expect(out).toContain('Le chauffage a pris 60 kWh.');
   });
   it('n’est pas montré quand les données ont plus d’une semaine d’avance sur lui', () => {
-    expect(weekNoteHtml(note, '2026-11-14')).not.toBe('');
-    expect(weekNoteHtml(note, '2026-11-15')).toBe('');
+    // #1124: still there the next Sunday (age 7), before the Monday night writes the next one
+    expect(weekNoteHtml(note, '2026-11-15')).not.toBe('');
+    expect(weekNoteHtml(note, '2026-11-16')).toBe('');
   });
   it('n’est pas montré avant la fin de sa semaine (données plus anciennes)', () => {
     expect(weekNoteHtml(note, '2026-11-07')).toBe('');
@@ -33,5 +34,29 @@ describe('weekNoteHtml', () => {
   });
   it('échappe le texte', () => {
     expect(weekNoteHtml({ ...note, markdown: '<img src=x onerror=1>' }, '2026-11-08')).not.toContain('<img');
+  });
+});
+
+describe('weekNoteHtml : ce qui a été envoyé à l’IA (#1123)', () => {
+  const sent = {
+    ...doc,
+    facts: { chauffage_kwh: 60 },
+    tool_results: [{ outil: 'pieces_de_la_semaine', demande: {}, reponse: { pieces: [{ piece: 'Pièce A', kwh: 12 }] } }],
+    pseudonyms: { 'Pièce A': 'Salon <1>' },
+  };
+
+  it('montre les faits et les réponses des outils, et la correspondance des pseudonymes', () => {
+    const out = weekNoteHtml(weekNoteOf(sent)!, '2026-11-08');
+    expect(out).toContain("Voir exactement ce qui a été envoyé à l'IA");
+    expect(out).toContain('class="facts-json"');
+    expect(out).toContain('chauffage_kwh');
+    expect(out).toContain('pieces_de_la_semaine');
+    expect(out).toContain('Pièce A = Salon &lt;1&gt;');
+  });
+
+  it('dit que les réponses des outils d’un texte plus ancien n’ont pas été gardées', () => {
+    const out = weekNoteHtml(weekNoteOf({ ...doc, facts: { chauffage_kwh: 60 } })!, '2026-11-08');
+    expect(out).toContain('chauffage_kwh');
+    expect(out).toContain('n’ont pas été enregistrées');
   });
 });

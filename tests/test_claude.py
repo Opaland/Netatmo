@@ -412,7 +412,7 @@ def test_the_budget_hooks_of_729_see_every_request(tmp_path, monkeypatch):
     """#729 plugs its caps in `_before_call` (raising prevents the request) and its ledger in
     `_after_call` (the tokens and cost of each request, None for the free key check)."""
     seen = []
-    monkeypatch.setattr(claude, "_after_call", lambda name, usage: seen.append((name, usage)))
+    monkeypatch.setattr(claude, "_after_call", lambda name, usage, kind=None: seen.append((name, usage)))
     store = january(tmp_path)
     client = FauxClaude([reponse("### Bien\n999 kWh."), reponse("### Bien\n310 kWh.", input_tokens=100)])
     assert generate(store, today=date(2024, 2, 10), client=client)

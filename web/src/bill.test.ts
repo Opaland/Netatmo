@@ -28,6 +28,7 @@ import {
   validPlan,
   asksWhich,
   changedMonthly,
+  paymentsLeft,
   correctedMonthly,
   paidOver,
   settleMonthly,
@@ -218,18 +219,30 @@ describe('regularisation (#802)', () => {
   });
   const period = { from: '2026-03-01', end: '2027-02-28' };
   it('gives the payment that settles the period under way, on the payments left', () => {
-    // 11 × 110 € for 1 500 €: 290 € short; at the end of September five payments are left
-    expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2026-09-30')).toEqual({ monthly: 168, left: 5, over: 0 });
-    expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2027-01-05')).toEqual({ monthly: 400, left: 1, over: 0 });
+    // 11 × 110 € for 1 500 €: 290 € short; at the end of September four payments are left
+    expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2026-09-30')).toEqual({ monthly: 183, left: 4, over: 0 });
+    expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2026-12-05')).toEqual({ monthly: 400, left: 1, over: 0 });
     // the last month: nothing left to change; settled already: nothing to say; paid too much: never under 0
     expect(settleMonthly({ total: 1500, period }, { monthly: 110, month: 3, count: 11 }, '2027-02-10')).toBeNull();
     expect(settleMonthly({ total: 1500, period }, { monthly: 136, month: 3, count: 11 }, '2026-09-30')).toBeNull();
-    expect(settleMonthly({ total: 1500, period }, { monthly: 250, month: 3, count: 11 }, '2026-12-30')).toEqual({ monthly: 0, left: 2, over: 750 });
+    expect(settleMonthly({ total: 1500, period }, { monthly: 250, month: 3, count: 11 }, '2026-11-30')).toEqual({ monthly: 0, left: 2, over: 750 });
+  });
+  it('counts the payments by their rank in the period: the months without one are the last (#1116)', () => {
+    // March to February: with 11 payments the last is in January, with 10 in December
+    const left = (count: number, day: string) => paymentsLeft({ monthly: 100, month: 3, count }, period, day);
+    expect([left(11, '2026-03-10'), left(11, '2027-01-15'), left(11, '2027-02-10')]).toEqual([10, 0, 0]);
+    expect([left(10, '2026-11-30'), left(10, '2026-12-15'), left(10, '2027-01-15')]).toEqual([1, 0, 0]);
+    expect([left(12, '2026-03-10'), left(12, '2027-01-15'), left(12, '2027-02-10')]).toEqual([11, 1, 0]);
+    // before the period, every payment is still to come
+    expect(left(11, '2026-01-15')).toBe(11);
+    // a payment changed once all are made: nothing is left to pay at the new amount
+    const next = changedMonthly({ monthly: 100, month: 3, count: 11 }, 200, '2027-01-15');
+    expect(paidOver(next, period)).toBe(1100);
   });
   it('counts what is said to be paid, then the payments since', () => {
     const plan = { monthly: 200, month: 3, count: 11, paid: { eur: 700, on: '2026-09-30' } };
-    expect(paidOver(plan, period)).toBe(1700);
-    expect(regularisation({ ...p, period }, plan).due).toBe(-200);
+    expect(paidOver(plan, period)).toBe(1500);
+    expect(regularisation({ ...p, period }, plan).due).toBe(0);
     // said on another period: it says nothing about this one
     expect(paidOver({ ...plan, paid: { eur: 700, on: '2025-09-30' } }, period)).toBe(2200);
     expect(validPlan({ monthly: 200, month: 3, count: 11, paid: { eur: -5, on: '2026-09-30' } })).toEqual({ monthly: 200, month: 3, count: 11 });
@@ -239,7 +252,7 @@ describe('regularisation (#802)', () => {
     const p0 = { total: 2140, low: 2140, high: 2140, period };
     const advice = settleMonthly(p0, old, '2026-10-31')!;
     const next = changedMonthly(old, advice.monthly, '2026-10-31');
-    expect(next.paid).toEqual({ eur: 1260, on: '2026-10-31' });
+    expect(next.paid).toEqual({ eur: 1440, on: '2026-10-31' });
     expect(regularisation(p0, next).settled).toBe(true);
     // changed again later, over what was already said to be paid
     expect(changedMonthly({ ...old, paid: { eur: 1000, on: '2026-09-30' } }, 220, '2026-12-05').paid).toEqual({ eur: 1540, on: '2026-12-05' });

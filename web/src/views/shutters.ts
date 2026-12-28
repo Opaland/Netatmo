@@ -43,7 +43,7 @@ let autoNote = '';
 
 /** Fill the zone with the card and keep it up to date by itself (no global re-render). */
 export function renderShutters(zone: HTMLElement) {
-  notes = loadNotes();
+  notes = loadNotes(ds?.source ?? 'data');
   auto = null;
   autoNote = '';
   const d = ds;
@@ -224,7 +224,7 @@ function result(c: ShutterComparison, readings: boolean) {
 }
 
 function update(zone: HTMLElement, next: string[], text = '') {
-  notes = saveNotes(next);
+  notes = saveNotes(next, ds?.source ?? 'data');
   msg = text;
   draw(zone);
 }

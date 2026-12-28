@@ -218,10 +218,15 @@ export interface Regularisation {
   settled: boolean;
 }
 
-/** Payments still to come after the month of `day`, up to the end of the period (that month's is taken as paid). */
+/**
+ * Payments still to come after the month of `day` (that month's is taken as paid). The plan debits
+ * `count` months, taken to be the first of the period: the months without a debit are the last ones
+ * (an assumption, D193, to be confirmed by the owner).
+ */
 export function paymentsLeft(plan: BillPlan, period: BillPeriod, day: string): number {
   const rank = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
-  return Math.min(plan.count, Math.max(0, rank(period.end) - rank(day)));
+  const made = Math.max(0, rank(day) - rank(period.from) + 1);
+  return Math.max(0, plan.count - made);
 }
 
 /** What is paid over the period: every payment of the plan, or what was said to be paid and the payments since. */

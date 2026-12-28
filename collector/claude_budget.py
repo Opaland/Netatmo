@@ -9,8 +9,9 @@ Anthropic Console, three guards are checked BEFORE every request:
 - the circuit breaker: more than BURST_CALLS_HOUR requests in one hour, more than BURST_RUNS_DAY runs
   calling Claude the same day, or one request costing more than ANOMALY_FACTOR times the median of the
   known ones OF THE SAME AI FUNCTION (the monthly analysis is not compared with a short note of the
-  day). Once tripped, every request is refused until the owner sets the repository variable
-  `IA_REARMER` to a date (the day of the rearming): it never resumes by itself.
+  day) and, for an agent, of the same kind of turn (tool call or text, #1121). Once tripped, every
+  request is refused until the owner sets the repository variable `IA_REARMER` to a date (the day of
+  the rearming): it never resumes by itself.
 
 A cap or the breaker raises `IABlocked` before the request leaves: the collection goes on, the source
 `ia` says « budget atteint » or « IA coupée », and the workflow opens the issue « 🛑 IA bloquée :
@@ -251,20 +252,22 @@ class Ledger:
         hour_ago = now - timedelta(hours=1)
         return [t for t in self.state["recent"] if datetime.fromisoformat(t) > hour_ago]
 
-    def after_call(self, name: str, usage: dict | None) -> None:
+    def after_call(self, name: str, usage: dict | None, kind: str | None = None) -> None:
         """Tokens and cost of one request (None for the free key check). A cost far above the median of
-        the known ones trips the breaker: this request is made, the next ones are not."""
+        the known ones of the same `kind` (`name` by default; #1121: an agent's tool turns and its texts
+        apart) trips the breaker: this request is made, the next ones are not."""
         if not usage:
             return
         now = self._now()
         _add(_period(self.state["days"], now.date().isoformat()), name, 0, usage)
         _add(_period(self.state["months"], now.strftime("%Y-%m")), name, 0, usage)
         cost = float(usage.get("cost_usd") or 0.0)
-        known = self.state["costs"].get(name, [])
+        kind = kind or name
+        known = self.state["costs"].get(kind, [])
         if len(known) >= ANOMALY_MIN_KNOWN and cost > ANOMALY_FACTOR * statistics.median(known):
             self._trip("cout-anormal", now)
         if cost > 0:
-            self.state["costs"][name] = [*known, round(cost, 6)][-KEEP_COSTS:]
+            self.state["costs"][kind] = [*known, round(cost, 6)][-KEEP_COSTS:]
 
     def note_refusal(self, name: str, period: str) -> None:
         """#821: the model refused `name` for `period` (a month, or a day): one entry per function, the

@@ -163,6 +163,18 @@ describe('measureAct : l’effet, à climat égal', () => {
     expect(m.after.value).toBeCloseTo(358.4, 9);
     expect(m.delta).toBeCloseTo(-89.6, 9);
   });
+  it('plus rien après le geste : −100 %, et tout ce que ces jours auraient coûté, jamais « NaN » (#1119)', () => {
+    const last = addDays(DAY, 27);
+    const m = measured(measure(home(last, (d) => (d >= DAY ? 0 : 2)), last));
+    expect(m.pct).toBe(-100);
+    expect(m.delta).toBeCloseTo(-448, 9);
+    // the water heater: the same, per day counted
+    const water = new Map<string, number>();
+    for (let d = FIRST; d <= last; d = addDays(d, 1)) water.set(d, d >= DAY ? 0 : 5);
+    const w = measured(measureAct(DAY, FIRST, last, dailySeries(water), perDayChange));
+    expect(w.pct).toBe(-100);
+    expect(w.delta).toBeCloseTo(-140, 9);
+  });
   it('un froid plus vif après, le même logement : 0 %, pas une hausse', () => {
     const last = addDays(DAY, 27);
     const m = measured(measure(home(last, () => 2, (d) => cool(d) - (d >= DAY ? 5 : 0)), last));

@@ -121,3 +121,18 @@ def test_the_workflow_never_runs_the_code_of_a_pull_request():
 
 def test_an_up_to_date_branch_without_any_run_gets_one():
     assert actions(pull(checks={})) == [("dispatch", "ci.yml", "dependabot/pip/x-1")]
+
+
+def test_the_state_of_main_is_not_read_from_a_fork_or_a_pull_request():
+    """#1127: `branch=main` also matches the branch `main` of a fork."""
+
+    def ci_run(conclusion, event="push", repo="o/r"):
+        return {"conclusion": conclusion, "event": event, "head_repository": repo and {"full_name": repo}}
+
+    others = [ci_run("success", "pull_request", "x/r"), ci_run("success", "pull_request"), ci_run("success", repo=None)]
+
+    class Api(_module.GitHub):
+        def api(self, path, *args):
+            return {"workflow_runs": [*others, ci_run("success", repo="x/r"), ci_run("failure")]}
+
+    assert Api("o/r").main_ci() == "failure"

@@ -25,6 +25,7 @@ import {
   gridImpact,
   newGrid,
   readPref,
+  sourceKey,
   writePref,
 } from '../money';
 import { contracts, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
@@ -39,6 +40,8 @@ import { onceReady } from '../ready';
 import { alert, gauge } from '../components';
 import { GEAR } from '../icons';
 
+/** #1118: the demo keeps its settings apart from the real ones. */
+const key = (name: string) => sourceKey(name, ds!.source);
 const signedEur = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtEur(Math.abs(v))}`;
 const num = (v: number, d = 2) => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -87,9 +90,9 @@ const scopeWords = (scope: BudgetScope, capital = false) => (capital ? `${BUDGET
  * (bill.ts), kept on this device, so that the row of « À faire » does not come and go.
  */
 function alertNow(b: YearBudget | null): boolean {
-  const was = readPref(LS_BUDGET_ALERT) === '1';
+  const was = readPref(key(LS_BUDGET_ALERT)) === '1';
   const on = !!b && budgetAlert(was, b.projected, b.budget);
-  if (on !== was) writePref(LS_BUDGET_ALERT, on ? '1' : null);
+  if (on !== was) writePref(key(LS_BUDGET_ALERT), on ? '1' : null);
   return on;
 }
 
@@ -118,7 +121,7 @@ export function fillHome() {
 /** The annual budget on the page of the bill: spent, hatched projection, margin (maquette « Budget 2026 »). */
 export function budgetCard(): string {
   const b = yearBudget();
-  if (!b) return '';
+  if (!b) return untoldBudgetCard();
   const max = Math.max(b.budget, b.projected) * 1.02;
   return `<section class="card" id="budget-card" aria-labelledby="budget-title">
     <div class="card-head"><h2 id="budget-title">Budget ${b.year}</h2><span class="sub muted">${fmtEur(b.budget)}, ${esc(scopeWords(b.scope))}</span></div>
@@ -132,6 +135,18 @@ export function budgetCard(): string {
       scale: [`${fmtEur(b.spent)} dépensés`, `fin d'année ≈ ${fmtEur(b.projected)}`],
     })}
     <p class="delta ${b.over ? 'up' : 'down'}"><b>${fmtEur(Math.abs(b.gap))} ${b.over ? 'au-dessus du budget' : 'de marge'}</b> <span class="vs">${b.scope === 'home' ? 'si le reste de l’année ressemble aux précédentes' : "si l'hiver est normal"}</span></p>
+    <p class="card-foot"><a class="link" href="#parametres-objectifs">Changer le budget</a></p>
+  </section>`;
+}
+
+/** #1117: a saved budget that cannot be followed yet keeps its card, with why; empty without a budget. */
+function untoldBudgetCard(): string {
+  const set = billBudget();
+  if (!set) return '';
+  const bill = costAvailable() && set.scope === 'home' ? yearBill() : null;
+  return `<section class="card" id="budget-card" aria-labelledby="budget-title">
+    <div class="card-head"><h2 id="budget-title">Budget ${lastDay().slice(0, 4)}</h2><span class="sub muted">${fmtEur(set.budget)}, ${esc(scopeWords(set.scope))}</span></div>
+    <p class="hint">${esc(gapText(typeof bill === 'string' ? bill : 'no-price'))}</p>
     <p class="card-foot"><a class="link" href="#parametres-objectifs">Changer le budget</a></p>
   </section>`;
 }
@@ -151,6 +166,9 @@ export function fillGoals() {
 // ------------------------------------------------------------------ monthly payments (#802)
 /** #1052: a new payment waiting for « correction ou changement ? », valid while the saved one is `from`. */
 let asked: { eur: number; from: number } | null = null;
+
+/** #1120: the last payment typed was too large to be kept: said until the next change of the plan. */
+let refused = false;
 
 const question = (from: number, eur: number): string => `<div id="plan-which" role="group" aria-labelledby="plan-which-q">
     <p id="plan-which-q" role="status"><strong>De ${fmtEur(from)} à ${fmtEur(eur)} : correction ou changement ?</strong> Rien n’est enregistré tant que vous n’avez pas répondu.</p>
@@ -186,6 +204,7 @@ function planCard(): string {
     ${said}
     <label class="money-field">Mensualité (€ par mois)
       <input type="number" id="plan-monthly" inputmode="decimal" min="0" max="${MAX_MONTHLY - 1}" step="1" placeholder="ex. 120" value="${(asked && plan?.monthly === asked.from ? asked.eur : plan?.monthly) ?? ''}"></label>
+    ${refused ? `<p class="hint ko-red" id="plan-refused" role="alert">Mensualité non enregistrée : elle doit être inférieure à ${fmtEur(MAX_MONTHLY)}.${plan ? ` L’ancienne, ${fmtEur(plan.monthly)} par mois, est gardée.` : ''}</p>` : ''}
     ${asked && plan?.monthly === asked.from ? question(asked.from, asked.eur) : ''}
     <label class="money-field">Mois de la facture de régularisation
       <select id="plan-month">${plan ? '' : '<option value="" selected>à choisir</option>'}${months}</select></label>
@@ -195,7 +214,7 @@ function planCard(): string {
       <input type="number" id="plan-paid" inputmode="decimal" min="0" max="${MAX_MONTHLY * 12 - 1}" step="1" value="${plan.paid && plan.paid.on >= now.period.from ? plan.paid.eur : ''}"></label>` : ''}
     <p class="card-foot"><a class="link" href="${BILL_HREF}">Voir la facture du logement en détail</a></p>
     <details class="table-details"><summary>Comment c’est calculé</summary>
-      <p class="hint">La période va du 1<sup>er</sup> du mois de régularisation à la veille de son retour. Régularisation = facture du logement prévue sur cette période (compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les années passées) − mensualités versées. La fourchette va de « comme les années passées » à « au rythme de cette année ». Votre fournisseur peut compter autrement (relevé estimé, dates décalées, services en plus) : c’est un ordre de grandeur, pas sa facture. Gardé sur cet appareil seulement.</p>
+      <p class="hint">La période va du 1<sup>er</sup> du mois de régularisation à la veille de son retour. Régularisation = facture du logement prévue sur cette période (compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les années passées) − mensualités versées. Avec moins de 12 mensualités par an, l’appli suppose que les mois sans prélèvement sont les derniers de la période. La fourchette va de « comme les années passées » à « au rythme de cette année ». Votre fournisseur peut compter autrement (relevé estimé, dates décalées, services en plus) : c’est un ordre de grandeur, pas sa facture. Gardé sur cet appareil seulement.</p>
     </details>
   </section>`;
 }
@@ -214,7 +233,7 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
   const kwhYtd = total(all, from, last);
   const from12 = addDays(minusYears(last), 1);
   const kwh12 = total(all, from12, last);
-  const f = co2Factor();
+  const f = co2Factor(ds!.source);
   let budgetHtml: string;
   if (!costAvailable()) {
     budgetHtml = `<p class="hint muted">Renseignez votre contrat ou vos prix (${GEAR}Paramètres → Contrat et prix) pour suivre un budget en euros.</p>`;
@@ -278,7 +297,7 @@ function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
   const rows = c ? ds!.offers.get(c.offer) : null;
   if (!c || !rows) return null;
   const g = newGrid(rows, c.kva, last);
-  if (!g || readPref(LS_GRID_SEEN) === g.next.from) return null;
+  if (!g || readPref(key(LS_GRID_SEEN)) === g.next.from) return null;
   const from = addDays(minusYears(last), 1);
   if (firstDay() > from) return null; // #1003: « par an » needs a year of data
   const recs = ds!.records.filter((r) => r.day >= from && r.day <= last);
@@ -324,8 +343,14 @@ const scopeShown = () => ((document.getElementById('budget-scope') as HTMLSelect
 function savePlan(changed: string): boolean {
   const field = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '';
   const monthly = Number(field('plan-monthly').replace(',', '.'));
+  // #1120: an amount validPlan would reject on the next read must not replace the plan kept
+  refused = Math.round(monthly * 100) / 100 >= MAX_MONTHLY;
+  if (refused) {
+    asked = null;
+    return true;
+  }
   if (!(monthly > 0)) {
-    writePref(LS_PLAN, demo() ? '{}' : null);
+    writePref(key(LS_PLAN), demo() ? '{}' : null);
     return true;
   }
   const month = Number(field('plan-month'));
@@ -350,7 +375,7 @@ function savePlan(changed: string): boolean {
     }
     if (old.paid && old.paid.on >= billPeriod(old).from) plan.paid = old.paid;
   }
-  writePref(LS_PLAN, JSON.stringify(plan));
+  writePref(key(LS_PLAN), JSON.stringify(plan));
   return true;
 }
 
@@ -360,17 +385,17 @@ onCard({
     if (t.id === 'budget-input') {
       const v = Number(t.value);
       // « 0 »: emptied on purpose (in the demo, an absent budget is the demo's)
-      writePref(LS_BUDGET, v > 0 ? String(Math.round(v)) : demo() ? '0' : null);
+      writePref(key(LS_BUDGET), v > 0 ? String(Math.round(v)) : demo() ? '0' : null);
       // the scope shown is the scope kept (the demo's default budget is on the whole bill)
-      writePref(LS_BUDGET_SCOPE, scopeShown());
-      writePref(LS_BUDGET_ALERT, null); // another budget: the alert starts afresh
+      writePref(key(LS_BUDGET_SCOPE), scopeShown());
+      writePref(key(LS_BUDGET_ALERT), null); // another budget: the alert starts afresh
       rerender();
       return true;
     }
     if (t.id === 'budget-scope') {
-      if (demo() && readPref(LS_BUDGET) === null && billBudget()) writePref(LS_BUDGET, String(billBudget()!.budget));
-      writePref(LS_BUDGET_SCOPE, t.value === 'home' ? 'home' : null);
-      writePref(LS_BUDGET_ALERT, null);
+      if (demo() && readPref(key(LS_BUDGET)) === null && billBudget()) writePref(key(LS_BUDGET), String(billBudget()!.budget));
+      writePref(key(LS_BUDGET_SCOPE), t.value === 'home' ? 'home' : null);
+      writePref(key(LS_BUDGET_ALERT), null);
       rerender();
       return true;
     }
@@ -389,7 +414,7 @@ onCard({
     if (t.id === 'co2-input') {
       const v = Number(t.value.replace(',', '.'));
       if (v > 0 && v < 2) {
-        writePref(LS_CO2, v === CO2_DEFAULT ? null : String(v));
+        writePref(key(LS_CO2), v === CO2_DEFAULT ? null : String(v));
         rerender();
       }
       return true;
@@ -401,7 +426,7 @@ onCard({
       const old = billPlan();
       if (old && asked?.from === old.monthly) {
         const made = el.id === 'plan-fix' ? correctedMonthly : changedMonthly;
-        writePref(LS_PLAN, JSON.stringify(made(old, asked.eur, lastDay())));
+        writePref(key(LS_PLAN), JSON.stringify(made(old, asked.eur, lastDay())));
       }
       asked = null;
       rerender();
@@ -410,14 +435,14 @@ onCard({
       return true;
     }
     if (el.id === 'co2-reset') {
-      writePref(LS_CO2, null);
+      writePref(key(LS_CO2), null);
       rerender();
       return true;
     }
     if (el.id === 'grid-seen') {
       const c = periodAt(contracts(), lastDay());
       const g = c ? newGrid(ds!.offers.get(c.offer) ?? [], c.kva, lastDay()) : null;
-      if (g) writePref(LS_GRID_SEEN, g.next.from);
+      if (g) writePref(key(LS_GRID_SEEN), g.next.from);
       rerender();
       // #912: the button is gone with its alert: the focus goes to the title of the screen
       document.getElementById('page-title')?.focus();

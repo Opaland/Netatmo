@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'La bibliothèque qui protège vos données chiffrées est à jour.',
-  'Les outils qui collectent et publient vos données sont mis à jour.',
-  'La revue automatique du code ne peut plus écrire que son compte rendu.',
+  '« Le mot de la semaine » : trois lignes rédigées par l’IA dans « Cette semaine », avec ce qui lui a été envoyé.',
+  '« Ma facture » compte juste avec 10 ou 11 mensualités : si vous aviez changé de montant, vérifiez « Déjà versé ».',
+  'La démonstration ne montre et ne modifie plus votre mensualité, votre budget ni vos pièces arrêtées.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

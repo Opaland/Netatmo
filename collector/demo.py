@@ -1375,10 +1375,10 @@ def week_note(store: Store) -> str | None:
     if "chauffage_semaine_precedente_kwh" in facts:
         text += f", contre {fr(facts['chauffage_semaine_precedente_kwh'])} la semaine d'avant"
     text += ".\n"
-    rows = TOOLS[0].run(store, {})["pieces"]
+    looked = TOOLS[0].run(store, {})  # what the example looked at, as the agent would
+    rows = looked["pieces"]
     heated = next((r for r in rows if r["usage"] == "chauffage" and "kwh" in r), None)
     if heated:
-        facts["pieces"] = [heated]  # what the example looked at, as a tool result would
         text += f"{heated['piece']} en tête, avec {fr(heated['kwh'])} kWh."
     names = alias_names(store)
     last = week_end(store)
@@ -1390,6 +1390,7 @@ def week_note(store: Store) -> str | None:
             "to": last,
             "markdown": restore_names(text.strip(), names),
             "facts": facts,
+            "tool_results": [{"outil": TOOLS[0].name, "demande": {}, "reponse": looked}],
             "pseudonyms": names,
             "generated": f"{last}T04:40:00+00:00",
             "model": "exemple (démo)",

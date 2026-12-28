@@ -594,7 +594,7 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
   it('soirs volets fermés : des jours triés, sans doublon', () => {
     fuzz('loadNotes', (r) => {
       vi.stubGlobal('localStorage', storageWith(storedText(r)));
-      const days = loadNotes();
+      const days = loadNotes('data');
       assert(days.every(realDay), 'jour');
       assert(days.every((d, i) => i === 0 || days[i - 1] < d), 'ordre ou doublon');
     });
