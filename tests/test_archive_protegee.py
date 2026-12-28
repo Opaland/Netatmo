@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
+import json
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -10,8 +12,10 @@ import httpx
 import pytest
 import test_room30 as t30
 
-from collector import enedis, station, sync
+from collector import __main__ as main
+from collector import enedis, insights, station, sync
 from collector.budget import METER
+from collector.config import Settings
 from collector.model import WATER_HEATER, Home, Room
 from collector.storage import Store
 
@@ -157,3 +161,39 @@ def test_the_noise_re_read_starts_at_local_midnight(tmp_path, hour):
     noise = store.doc("station")["noise"]["m0"]
     assert noise["2026-12-17"] == {"n": 24, "loud": 8}
     assert noise["2026-12-18"] == {"n": 24, "loud": 8}  # one hour answered: the stored day stays
+
+
+META_OF_A_SYNC = {
+    "floor_plan": {"x": 1},
+    "electric_panel": {"y": 1},
+    "stopped_rooms": [{"room": "A"}],
+    "wood": {"purchases": []},
+    "stove_fires": {"d": 1},
+    "room30_history": {"rooms": 1},
+}
+
+
+@pytest.mark.parametrize("command", ["import-ha", "insights"])
+def test_a_command_other_than_sync_keeps_every_meta_key(tmp_path, monkeypatch, command):
+    """#1135: what only the collection computes stays until the next collection."""
+    store = Store(tmp_path / "data", "pw")
+    store.merge("A", "2026-12-01", 1.0)
+    store.save({"id": "h", "timezone": "Europe/Paris"}, [{"id": "A", "category": "heating"}], dict(META_OF_A_SYNC))
+    settings = Settings(passphrase="pw", data_dir=tmp_path / "data")
+    if command == "import-ha":
+        export = tmp_path / "export.json"
+        rows = [{"entity_id": "sensor.t", "state": "20", "last_changed": "2026-12-01T00:00:00+01:00"}]
+        rows.append({"state": "21", "last_changed": "2026-12-03T12:00:00+01:00"})
+        export.write_text(json.dumps([rows]))
+        main.cmd_import_ha(settings, argparse.Namespace(file=str(export), dry_run=False))
+    else:
+
+        def generate(store, force=False):
+            store.set_top("insights", "markdown", "x")
+            return True
+
+        monkeypatch.setattr(insights, "generate", generate)
+        main.cmd_insights(settings, argparse.Namespace(force=True))
+    meta = Store(tmp_path / "data", "pw").meta
+    assert {k: meta.get(k) for k in META_OF_A_SYNC} == META_OF_A_SYNC
+    assert meta["last_day"] == "2026-12-01"

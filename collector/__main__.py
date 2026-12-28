@@ -66,7 +66,7 @@ from .resume import _format_lines as _format_lines  # read by the tests (#641)
 from .review import meta_flag as review_flag
 from .schema import FormatError
 from .standby import write_standby_file
-from .storage import Store
+from .storage import Store, meta_extras
 from .sync import Syncer
 from .texte import nombre
 from .unusual import write_unusual_file, yesterday
@@ -766,19 +766,6 @@ def _station_inventory(station) -> None:
         print(f"Inventaire de la station : interrompu ({type(err).__name__})")
 
 
-# Meta keys that a command other than sync keeps as they are.
-KEPT_META = (
-    "weather_source",
-    "ia_budget",
-    "sources",
-    "contract",
-    "cold_alert",
-    "backfill_pending",
-    "intuis_contract",
-    "catch_up",
-)
-
-
 def cmd_insights(s: Settings, args: argparse.Namespace) -> None:
     from .insights import generate
 
@@ -791,7 +778,7 @@ def cmd_insights(s: Settings, args: argparse.Namespace) -> None:
         written = generate(store, force=args.force)
     finally:  # the spending is kept even when the analysis is refused or blocked
         if written or json.dumps(LEDGER.state, sort_keys=True) != before:
-            kept = {k: v for k, v in store.meta.items() if k.startswith("has_") or k in KEPT_META}
+            kept = meta_extras(store.meta)
             kept["ia_budget"] = LEDGER.snapshot()
             store.save(store.meta.get("home", {}), store.meta.get("rooms", []), kept)
     if written:
@@ -820,7 +807,7 @@ def cmd_import_ha(s: Settings, args: argparse.Namespace) -> None:
         return
     sources = Sources(store.meta.get("sources"))
     sources.ok("home-assistant", f"import manuel : {counts['sensors']} capteurs")
-    keep = {k: v for k, v in store.meta.items() if k.startswith("has_") or k in KEPT_META}
+    keep = meta_extras(store.meta)
     changed = store.save(
         store.meta.get("home", {}), store.meta.get("rooms", []), {**keep, "has_ha": True, "sources": sources.state}
     )
