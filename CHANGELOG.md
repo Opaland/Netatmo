@@ -329,6 +329,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Heures creuses** : la phrase renvoie à « Paramètres → Contrat et prix », le nom de la page (et non plus
   « Mon contrat »).
 - **Une ligne illisible des tarifs de la CRE est écartée** (#1084) : une date qui n'existe pas ou un prix qui n'est pas un nombre ne peut plus donner un coût « NaN € ». Sur les trois fichiers publiés, les lignes lues sont les mêmes en nombre qu'avant.
+- **Ce qui part à l’IA dit « une fois par hiver (d’octobre à avril) »** pour le bilan (#1074, D167), et non
+  « par saison de chauffe », que les écrans comptent du 1er septembre au 31 août.
 - **Mensualité mal tapée** (#1052) : l’appli demande « correction ou changement ? » avant d’enregistrer une
   nouvelle mensualité ; une erreur corrigée n’annonce plus un faux remboursement.
 - **« Coupée au tableau » reste à sa place** (#1054, revue) : une coupure notée après coup ne renomme plus une
