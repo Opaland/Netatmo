@@ -377,3 +377,35 @@ def test_a_runaway_turn_of_the_agent_still_trips_the_breaker(store, runaway):
     with contextlib.suppress(claude.IABlocked):  # the turn after a runaway tool turn is not made
         claude.ask(weekly.WEEK_NOTE, store, {"a": 1}, client)
     assert LEDGER.state["breaker"]["reason"] == "cout-anormal"
+
+
+# ------------------------------------------------------------------ #1122: a week away
+def away(store, days: list[str]) -> None:
+    """Every radiator of the home in absence mode those days."""
+    rooms = store.doc("roomstate").setdefault("rooms", {})
+    heated = [r["id"] for r in store.meta["rooms"] if r.get("category") not in ("ignore", weekly.WATER_HEATER)]
+    for cells in rooms.values():
+        for day in days:
+            cells.pop(day, None)
+    for rid in heated:
+        for day in days:
+            rooms.setdefault(rid, {})[day] = {"mode_h": {"away": 24}, "boost_h": 0, "open_window_h": 0}
+
+
+def test_the_days_away_are_in_the_facts(store):
+    now, before = weekly._days(store), weekly._days(store, 1)
+    away(store, [*now[:2], before[-1]])
+    facts = weekly.week_facts(store)
+    assert facts["jours_d_absence"] == [weekly._label(d) for d in now[:2]]
+    assert facts["jours_d_absence_semaine_precedente"] == 1
+    assert "jours_d_absence" in weekly.WEEK_NOTE.system  # the prompt says how to read it
+    assert weekly._tool_day(store, {"jour": weekly._label(now[0])})["absence_logement_h"] == 24
+
+
+def test_a_week_at_home_says_no_absence(store):
+    days = [*weekly._days(store, 1), *weekly._days(store)]
+    for cells in store.doc("roomstate").get("rooms", {}).values():
+        for day in days:
+            cells.pop(day, None)
+    facts = weekly.week_facts(store)
+    assert not any("absence" in key for key in facts)
