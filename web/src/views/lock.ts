@@ -13,7 +13,7 @@ import { lazyAction } from '../lazy';
 import { APP_TITLE } from '../router';
 
 /** `notice`: an information, not an error (S-7.9: key erased by the browser, data intact). */
-export function renderLock(message = '', hasRealData = true, notice = '') {
+export function renderLock(message = '', hasRealData = true, notice = '', remember = true) {
   hideUnreadableNotes(); // #139: said again at the next unlock if still there
   disposeAll(app);
   document.title = APP_TITLE; // D100: locked, the tab no longer says which view was open
@@ -36,7 +36,7 @@ export function renderLock(message = '', hasRealData = true, notice = '') {
           <input id="pass" type="password" autocomplete="current-password" required autofocus spellcheck="false" autocapitalize="off"${off}>
           ${revealButton('pass')}
         </div>
-        ${switchField('Rester connecté sur cet appareil (30 jours au plus)', true, { id: 'remember' })}
+        ${switchField('Rester connecté sur cet appareil (30 jours au plus)', remember, { id: 'remember' })}
         <button class="primary" type="submit"${off}>Déverrouiller</button>
       </form>`
           : `${alertHtml('info', "Aucune donnée n'a encore été collectée. Suivez l'assistant d'installation (ou le guide d'installation), ou essayez la démo.")}
@@ -86,6 +86,8 @@ let opening = false;
 async function open(source: Source, pass: string, remember: boolean) {
   if (opening) return;
   opening = true;
+  // #1138: the choice of the box, read before the screen is redrawn (skeleton, then the lock again)
+  const ticked = (document.getElementById('remember') as HTMLInputElement | null)?.checked ?? true;
   for (const el of app.querySelectorAll<HTMLButtonElement | HTMLInputElement>('.lock-card button, .lock-card input')) el.disabled = true;
   app.querySelector('.lock-card')?.setAttribute('aria-busy', 'true');
   // #890: a wait, not an error: said in the muted colour (the lock is drawn again on a failure)
@@ -103,7 +105,7 @@ async function open(source: Source, pass: string, remember: boolean) {
     opened = await load(source, key);
   } catch (err) {
     // #524: an insecure page is already said by the lock screen itself
-    renderLock(err instanceof WrongPassphrase ? 'Phrase de passe incorrecte.' : err instanceof InsecureContext ? '' : `Erreur : ${(err as Error).message}`);
+    renderLock(err instanceof WrongPassphrase ? 'Phrase de passe incorrecte.' : err instanceof InsecureContext ? '' : `Erreur : ${(err as Error).message}`, true, '', ticked);
     return;
   } finally {
     opening = false;

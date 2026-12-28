@@ -340,14 +340,17 @@ try {
       check((await page.getAttribute('#pass', 'type')) === 'text' && (await toggle.getAttribute('aria-pressed')) === 'true', 'afficher : la phrase reste masquée');
       check((await page.getAttribute('#pass', 'autocomplete')) === 'off', 'afficher : autocomplétion gardée sur le champ en clair');
       await audit(page, 'verrou-phrase-affichee');
+      check(await page.isChecked('#remember'), '« Rester connecté » non coché par défaut');
+      await page.uncheck('#remember'); // #1138: a shared device
       await page.click('#unlock button.primary');
       check((await page.getAttribute('#pass', 'type')) === 'password', 'afficher : la phrase reste en clair après validation');
       await page.waitForFunction(() => document.querySelector('#lock-msg')?.textContent === 'Phrase de passe incorrecte.', null, { timeout: 30000 });
       check((await page.getAttribute('#pass', 'autocomplete')) === 'current-password', 'afficher : autocomplete non rétabli');
+      check(!(await page.isChecked('#remember')), '#1138 : « Rester connecté » recoché après une phrase de passe fausse');
+      await page.check('#remember');
 
       // #334: « Rester connecté », then reload
       await page.fill('#pass', 'demo');
-      check(await page.isChecked('#remember'), '« Rester connecté » non coché par défaut');
       await page.click('#unlock button.primary');
       await ready(page, 60000);
       await page.evaluate(() => localStorage.setItem('intuis-history:sentinelle', '1'));
