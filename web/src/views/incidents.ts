@@ -67,7 +67,7 @@ function monthBlock(m: MonthIncidents, open: boolean): string {
   return `<details class="incident-month" ${open ? 'open' : ''}><summary><strong>${esc(monthName(m.month))}</strong> : ${esc(sum)}</summary>${body}</details>`;
 }
 
-export function incidentsCard(d: Pick<Dataset, 'devices' | 'station' | 'meta'>, stopped: { room: string; from: string }[], sourceName: Record<string, string>): string {
+export function incidentsCard(d: Pick<Dataset, 'devices' | 'station' | 'meta'>, stopped: { room: string; from: string }[], sourceName: Record<string, string>, cut: ReadonlySet<string> = new Set()): string {
   const last = d.meta.last_day ?? '';
   const list = incidents({
     devices: d.devices,
@@ -75,6 +75,7 @@ export function incidentsCard(d: Pick<Dataset, 'devices' | 'station' | 'meta'>, 
     stationModules: d.station?.modules,
     rooms: d.meta.rooms,
     stopped,
+    cut,
     sourceName,
     last,
     timezone: d.meta.home.timezone,
@@ -83,7 +84,7 @@ export function incidentsCard(d: Pick<Dataset, 'devices' | 'station' | 'meta'>, 
   const head = '<div class="card-head"><h2 id="incidents-title">Journal des incidents</h2></div>';
   if (state.simple) return `<section class="card" id="incidents" aria-labelledby="incidents-title">${head}<p>${esc(simpleSentence(months, last))}</p></section>`;
   return `<section class="card" id="incidents" aria-labelledby="incidents-title">${head}
-    <p class="card-sub">Coupures de courant et d’Internet, appareils muets, piles faibles et collectes en échec, mois par mois : de quoi expliquer un trou dans une courbe. Les radiateurs arrêtés volontairement n’y figurent pas.</p>
+    <p class="card-sub">Coupures de courant et d’Internet, appareils muets, piles faibles et collectes en échec, mois par mois : de quoi expliquer un trou dans une courbe. Les radiateurs arrêtés volontairement n’y figurent pas, ni le silence en cours d’une pièce coupée au tableau.</p>
     <p>${esc(simpleSentence(months, last))}</p>
     ${months.length ? months.map((m, i) => monthBlock(m, i === 0)).join('') : '<p class="hint muted">Aucun incident relevé pour l’instant.</p>'}
     <p class="hint muted">Une coupure de courant se reconnaît au redémarrage de la passerelle Intuis ; une maison injoignable sans redémarrage est une coupure Internet. Durées à l’heure près : la maison est interrogée une fois par heure.</p>

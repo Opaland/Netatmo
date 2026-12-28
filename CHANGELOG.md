@@ -295,6 +295,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **« Coupée au tableau » reste à sa place** (#1054, revue) : une coupure notée après coup ne renomme plus une
+  panne ancienne dans « Expliquer un mois », et le journal des incidents n’annonce plus « injoignable » un
+  radiateur noté coupé.
 - **« Où va l'électricité » en très gros texte : la liste seule** (revue v3.2, m-4) : à 200 % sur
   téléphone, les rubans serrés dans 40 px ne se lisaient plus ; la liste prend toute la largeur.
 - **Pompe à chaleur sur téléphone : la colonne « Économie » n'est plus coupée** (revue v3.2, m-3) : sous

@@ -161,6 +161,13 @@ describe('explain a month', () => {
     expect(sumSteps(e)).toBeCloseTo(e.delta, 6);
   });
 
+  it('#1054: a later cut at the panel does not rename the outage of the month', () => {
+    const later = { room: 'b', from: '2026-06-01', to: '2026-06-30', days: 30, ongoing: true, cut: true };
+    const i = input({ offline: true });
+    const e = explainMonth({ ...i, runs: [...i.runs, later] })!;
+    expect(e.steps.find((s) => s.key === 'horsligne')!.label).not.toBe('Pièces coupées au tableau');
+  });
+
   it('a running month is compared on the same days; no reference, no explanation', () => {
     const i = input({ cold: 1 });
     const e = explainMonth({ ...i, last: '2026-01-10' })!;

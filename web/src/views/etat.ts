@@ -126,7 +126,7 @@ export function mountEtat(el: HTMLElement | null) {
         .join('')}
       <div id="audit-card"><details class="fold"><summary><h3>Audit détaillé des données</h3> ${statusLine(pendingText(), 'fold-sub', 'span')}</summary></details></div>
     </details>
-    ${incidentsCard(rawDataset() ?? ds!, stoppedRooms(), SOURCE_NAME)}`;
+    ${incidentsCard(rawDataset() ?? ds!, stoppedRooms(), SOURCE_NAME, cutRooms(currentPanel(), (rawDataset() ?? ds!).meta.rooms))}`;
   el.removeAttribute('aria-busy'); // #579: the report (pages.ts #etat-bilan) is drawn; its late parts say their own wait
   void fine(i);
   // #532: the detailed audit (a report made by the workflow Diagnostic), loaded on demand, folded inside

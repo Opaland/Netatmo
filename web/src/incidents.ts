@@ -57,6 +57,8 @@ export interface IncidentInput {
   rooms?: { id: string; name: string }[];
   /** #346: rooms switched off on purpose, from that day. */
   stopped?: { room: string; from: string }[];
+  /** #1054: rooms cut at the panel (panel.ts cutRooms): their silence still running is no incident. */
+  cut?: ReadonlySet<string>;
   /** Names of the sources (Intuis, Linky…), by collector id. */
   sourceName?: Record<string, string>;
   last: string;
@@ -123,6 +125,8 @@ export function incidents(input: IncidentInput): Incident[] {
     if (m?.type === 'NMG' || /^m\d+$/.test(key)) continue;
     const sorted = Object.keys(days).sort();
     for (const [a, b] of dayRuns(days, (v, d) => v === 0 && !stoppedOn(input.stopped, m?.room, d))) {
+      const ongoing = b === sorted[sorted.length - 1] && b >= addDays(input.last, -1);
+      if (ongoing && input.cut?.has(m?.room ?? '')) continue;
       const name = roomName(m?.room);
       const what = typeLabel(m?.type);
       out.push({
@@ -130,7 +134,7 @@ export function incidents(input: IncidentInput): Incident[] {
         day: a,
         to: b,
         days: spanDays(a, b),
-        ongoing: b === sorted[sorted.length - 1] && b >= addDays(input.last, -1),
+        ongoing,
         label: `${what.charAt(0).toUpperCase()}${what.slice(1)}${name ? ` ${name}` : ''} injoignable`,
         source: 'relevé de nuit Intuis',
       });
