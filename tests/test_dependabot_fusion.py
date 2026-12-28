@@ -1,0 +1,118 @@
+"""Dependabot pull requests are merged alone, only when green on a branch up to date with main (D191)."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from scripts.dependabot_fusion import required_jobs, run
+
+ROOT = Path(__file__).resolve().parents[1]
+BOT = "dependabot[bot]"
+JOBS = ["collector", "web"]
+
+
+def pull(number=1, **kw):
+    pr = {
+        "number": number,
+        "author": BOT,
+        "same_repo": True,
+        "ref": f"dependabot/pip/x-{number}",
+        "sha": f"s{number}",
+        "behind": 0,
+        "authors": [BOT],
+        "files": ["requirements-lock.txt"],
+        "checks": dict.fromkeys(JOBS, "success"),
+    }
+    return pr | kw
+
+
+class Fake:
+    def __init__(self, *pulls, main="success"):
+        self.pulls, self.main, self.actions = list(pulls), main, []
+
+    def open_pulls(self):
+        return self.pulls
+
+    def main_ci(self):
+        return self.main
+
+    def update(self, pr):
+        self.actions.append(("update", pr["number"]))
+
+    def merge(self, pr):
+        self.actions.append(("merge", pr["number"]))
+
+    def dispatch(self, workflow, ref):
+        self.actions.append(("dispatch", workflow, ref))
+
+
+def actions(*pulls, main="success", own_token=False):
+    fake = Fake(*pulls, main=main)
+    run(fake, JOBS, own_token=own_token)
+    return fake.actions
+
+
+def test_a_green_pull_request_is_merged_and_main_is_checked_and_published():
+    assert actions(pull()) == [("merge", 1), ("dispatch", "ci.yml", "main"), ("dispatch", "deploy.yml", "main")]
+
+
+def test_one_merge_at_a_time():
+    assert [a for a in actions(pull(2), pull(1)) if a[0] == "merge"] == [("merge", 1)]
+
+
+def test_a_branch_behind_main_is_updated_and_tested_again_not_merged():
+    assert actions(pull(behind=2)) == [("update", 1), ("dispatch", "ci.yml", "dependabot/pip/x-1")]
+
+
+@pytest.mark.parametrize(
+    "refused",
+    [
+        {"author": "someone"},
+        {"same_repo": False},
+        {"authors": [BOT, "someone"]},
+        {"files": ["collector/sync.py"]},
+        {"checks": {"collector": "success", "web": "failure"}},
+        {"checks": {"collector": "success"}},
+        {"checks": {"collector": "success", "web": "success", "other": "failure"}},
+    ],
+)
+def test_what_is_never_merged(refused):
+    assert actions(pull(**refused)) == []
+
+
+def test_a_red_one_does_not_block_the_next():
+    red = pull(1, checks={"collector": "failure"})
+    assert ("merge", 2) in actions(red, pull(2))
+
+
+def test_a_running_one_is_waited_for():
+    assert actions(pull(1, checks={"collector": None, "web": "success"}), pull(2)) == []
+
+
+def test_nothing_is_stacked_on_a_red_main():
+    assert actions(pull(), main="failure") == []
+
+
+def test_a_workflow_change_needs_the_dedicated_token():
+    pr = pull(files=[".github/workflows/ci.yml"])
+    assert actions(pr) == []
+    # with that token the merge is a push like any other: nothing to dispatch by hand
+    assert actions(pr, own_token=True) == [("merge", 1)]
+
+
+def test_the_required_jobs_are_the_jobs_of_ci():
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert required_jobs(text) == list(yaml.safe_load(text)["jobs"])
+
+
+def test_the_workflow_never_runs_the_code_of_a_pull_request():
+    text = (ROOT / ".github" / "workflows" / "dependabot-fusion.yml").read_text(encoding="utf-8")
+    triggers = yaml.safe_load(text)[True]  # YAML reads « on » as a boolean
+    assert set(triggers) == {"workflow_run", "schedule", "workflow_dispatch"}
+    assert "ref: main" in text
+    assert "workflow_dispatch" in yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8"))[True]
+
+
+def test_an_up_to_date_branch_without_any_run_gets_one():
+    assert actions(pull(checks={})) == [("dispatch", "ci.yml", "dependabot/pip/x-1")]

@@ -1,0 +1,38 @@
+name: Fusion Dependabot
+
+# D191: Dependabot pull requests are merged once up to date with main and green (scripts/dependabot_fusion.py).
+# Every trigger runs the workflow and the script of main: a pull request cannot change what judges it.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  schedule:
+    - cron: "41 */3 * * *" # catches up when a chain of runs stops
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-fusion
+  cancel-in-progress: false
+
+jobs:
+  fusion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write # start CI and deployment, which a merge by GITHUB_TOKEN does not
+      contents: write # merge, update a branch
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python3 scripts/dependabot_fusion.py
+        env:
+          # Optional secret, to merge the updates of the actions themselves (fine-grained token of this
+          # repository: contents, pull requests and workflows in write).
+          GH_TOKEN: ${{ secrets.DEPENDABOT_FUSION_TOKEN || github.token }}
+          OWN_TOKEN: ${{ secrets.DEPENDABOT_FUSION_TOKEN != '' }}
