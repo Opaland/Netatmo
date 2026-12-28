@@ -890,6 +890,8 @@ def _tariffs(store: Store, days: list[tuple[str, str, float]]) -> None:
         hp, hc = (sum(column) for column in zip(*values, strict=True))
         return hc / (hp + hc)
 
+    if not any(rid in split for rid, _n, cat, _w, _sp in ROOMS if cat == HEATING):
+        return  # #1064: no half hours at all (a date before they exist): nothing to take a split from
     rooms = {rid: share(by_day.values()) for rid, by_day in split.items()}
     heating = share([v for rid, _n, cat, _w, _sp in ROOMS if cat == HEATING for v in split.get(rid, {}).values()])
     for rid, day, wh in days:

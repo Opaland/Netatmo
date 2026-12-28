@@ -87,6 +87,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Volets : les jours de changement d'heure ne sont plus décalés** (#1067) : ouverture, fermeture et position à
   22 h se lisent à l'heure de la pendule (elles étaient fausses d'une heure). Les jours déjà enregistrés ne sont pas
   recalculés (le journal n'est pas conservé).
+- **Bilan de l’IA : « hiver, d’octobre à avril »** (#1064, D167), comme à l’écran ; et la démonstration se
+  construit aussi à une date sans relevé par tarif.
 - **La démonstration n'a plus qu'une part d'heures creuses** (#1041) : « Mes plannings », qui lit les
   demi-heures, et « Usages », qui lit les relevés par tarif, ne disaient pas la même chose (environ 4 % du
   chauffage contre 32 %). Les relevés par tarif de la démonstration se calculent maintenant sur ses demi-heures ;

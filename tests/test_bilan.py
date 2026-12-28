@@ -211,7 +211,7 @@ def test_the_month_analysed_counts_the_same_days_on_both_sides(tmp_path):
 
 def test_climate_equal_with_the_rooms_measured_on_both_sides(tmp_path):
     facts = review_facts(home(tmp_path), SEASON)
-    assert facts["bilan"] == "saison de chauffe 2025-2026"
+    assert facts["bilan"] == "hiver 2025-2026, d’octobre à avril"  # #1064, D167
     assert facts["periode"] == "du 1er octobre 2025 au 30 avril 2026"
     n, added = len(NOW), len(NOV_ON(NOW))
     assert facts["total_kwh"] == round((9 + 6 + 4 + 4 + 5) * n + 3 * added, 1)
@@ -309,7 +309,7 @@ def test_one_review_a_night_the_season_first_then_the_year(tmp_path):
     year = review_facts(store, "annee-2025")
     client = FauxClaude([reponse(text_of(season)), reponse(text_of(year))])
     assert generate(store, today=MAY_2, client=client)
-    assert len(client.created) == 1 and "saison de chauffe" in client.created[0]["messages"][0]["content"]
+    assert len(client.created) == 1 and "d’octobre à avril" in client.created[0]["messages"][0]["content"]
     entry = claude.stored(store, SEASON_REVIEW, SEASON)
     assert entry["period"] == SEASON and entry["verified"] is True and entry["usage"]["requests"] == 1
     assert "Salon de Zoé" in entry["markdown"] and "Pièce A" not in entry["markdown"]  # names put back locally
