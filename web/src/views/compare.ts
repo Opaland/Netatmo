@@ -195,7 +195,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
     <div id="cmp-table"></div>
     ${explainLinks(records, last)}
     ${countedHtml()}
-    <details class="table-details"><summary>Comment c'est calculé</summary><p class="hint muted">${
+    <details class="table-details"><summary>Comment c’est calculé</summary><p class="hint muted">${
       mode === 'season'
         ? `Saison de chauffe : ${SEASON_DEFINITION}, pour comparer des hivers entiers. L'hiver en cours (pointillé) s'arrête au ${longDate(last)}.`
         : mode === 'cumul'

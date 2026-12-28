@@ -295,6 +295,16 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **« Où va l'électricité » en très gros texte : la liste seule** (revue v3.2, m-4) : à 200 % sur
+  téléphone, les rubans serrés dans 40 px ne se lisaient plus ; la liste prend toute la largeur.
+- **Pompe à chaleur sur téléphone : la colonne « Économie » n'est plus coupée** (revue v3.2, m-3) : sous
+  600 px, le tableau se lit en fiches, comme les autres.
+- **« Comment c’est calculé » s'écrit partout de la même façon**, avec l'apostrophe typographique (revue
+  v3.2, m-7 ; revue design, #692).
+- **« Je pars », une nuit : plus de conseil de couper le chauffe-eau quand il n'y a rien à gagner** (revue
+  v3.2, m-2), et un montant nul a son unité (« ≈ 0 kWh »).
+- **La ligne « Veille » ne dit plus « par an » pour quelques nuits** (revue v3.2, m-1) : « ≈ 667 € sur une
+  année à ce niveau », comme la page Veille.
 - **Au-dessus de 15 kVA, les offres sont de nouveau comparées** (#1035) : le tarif réglementé Base n'existe pas
   à ces puissances, et la comparaison, faite sur les seuls jours que les trois offres savent chiffrer, restait
   vide. Heures creuses et Tempo sont comparées entre elles, et l'appli dit que Base n'est pas proposée

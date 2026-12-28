@@ -32,7 +32,7 @@ export interface CardOpts {
   id?: string;
   /** Already-safe HTML of the content. */
   body: string;
-  /** « Comment c'est calculé » (already-safe HTML). */
+  /** « Comment c’est calculé » (already-safe HTML). */
   how?: string;
 }
 export function card(o: CardOpts): string {
@@ -43,7 +43,7 @@ export function card(o: CardOpts): string {
 </section>`;
 }
 /**
- * A fold with the look of « Voir les valeurs » (« Comment c'est calculé »…). Its toggle is not the
+ * A fold with the look of « Voir les valeurs » (« Comment c’est calculé »…). Its toggle is not the
  * `showTables` preference: a values table goes in `tableToggle()` (ui.ts, `data-values`, #546).
  */
 export const howDetails = (label: string, body: string) => `<details class="table-details"><summary>${esc(label)}</summary>${body}</details>`;

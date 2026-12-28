@@ -3299,13 +3299,23 @@ input[type='range'] {
 .flow-meter {
   fill: var(--text);
 }
-/* large text, or a very narrow phone: the drawing leaves its place to the words */
+/* a very narrow phone or larger text: the drawing shrinks, the words take the width */
 #flow-card {
   container-type: inline-size;
 }
 @container (max-width: 19em) {
   .flow {
     grid-template-columns: 40px minmax(0, 1fr);
+  }
+}
+/* m-4 (v3.2): at 200 % on a phone the card is about 10em wide and ribbons squeezed in 40 px cannot
+   be read; they cannot go above the list either (each one ends in the middle of its row) */
+@container (max-width: 14em) {
+  .flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .flow > svg {
+    display: none;
   }
 }
 #view #flow-card .flow > .list {

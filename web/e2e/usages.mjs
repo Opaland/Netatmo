@@ -210,8 +210,15 @@ try {
     await go(page, 'usages-flux');
     await page.waitForSelector('.flow .row', { timeout: 15000 });
     await audit(page, '360 px, texte 200 %/usages-flux');
-    const drawn = await page.evaluate(() => document.querySelector('.flow > svg').getBoundingClientRect().width);
-    check(drawn <= 44, `#807 : à 200 %, le dessin garde ${drawn} px de large`);
+    // m-4 (v3.2): in a column that narrow the ribbons cannot be read: the drawing goes, the list takes the width
+    const { drawn, spare } = await page.evaluate(() => {
+      const flow = document.querySelector('.flow');
+      return {
+        drawn: flow.querySelector(':scope > svg').getBoundingClientRect().width,
+        spare: flow.getBoundingClientRect().width - flow.querySelector(':scope > .list').getBoundingClientRect().width,
+      };
+    });
+    check(drawn === 0 && spare < 2, `m-4 : à 200 %, les rubans gardent ${drawn} px de large, la liste laisse ${spare} px`);
     await ctx.close();
   }
 

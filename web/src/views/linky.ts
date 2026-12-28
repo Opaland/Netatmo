@@ -118,7 +118,7 @@ function driftNote(d: StandbyDrift | null): string {
   );
 }
 
-/** « 235 W en permanence, sur 31 nuits · ≈ 400 € par an » (#1022: which nights the watts are from), the subtitle of the « Veille » row (null: no curve). */
+/** « 235 W en permanence, sur 31 nuits · ≈ 400 € sur une année à ce niveau » (#1022: which nights the watts are from; never « par an », a few nights are not a year), the subtitle of the « Veille » row (null: no curve). */
 export function standbyRow(el: HTMLElement, r: Range) {
   const v = loaded(() => el.isConnected && standbyRow(el, r));
   if (typeof v === 'string') return;
@@ -126,7 +126,7 @@ export function standbyRow(el: HTMLElement, r: Range) {
   const s = cov && standby(v, cov);
   if (!s) return;
   const y = standbyYear(s.watts, flatPriceAt(r.to));
-  el.textContent = frenchText(`${nf0.format(s.watts)} W en permanence, sur ${plural(cov.n, 'nuit')} · ≈ ${y.eur !== null ? `${fmtEur(y.eur)} par an` : `${nf0.format(y.kwh)} kWh par an`}`);
+  el.textContent = frenchText(`${nf0.format(s.watts)} W en permanence, sur ${plural(cov.n, 'nuit')} · ≈ ${y.eur !== null ? fmtEur(y.eur) : `${nf0.format(y.kwh)} kWh`} sur une année à ce niveau`);
 }
 
 /** The « Veille » detail page. */

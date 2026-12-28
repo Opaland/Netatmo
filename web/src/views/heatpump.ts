@@ -106,7 +106,7 @@ export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
     ${shares ? `<p class="hint muted">Part de chaque pièce dans les radiateurs, mesurée sur la saison : ${esc(shares)}.</p>` : ''}
     <div id="hp-result" class="sim-result" aria-live="polite"></div>
     ${installerBlock()}
-    <details class="table-details"><summary>Comment c'est calculé</summary>
+    <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint">Un radiateur électrique transforme 1 kWh d'électricité en 1 kWh de chaleur : la signature de la saison (pente ${num1(-ref.fit.slope)} kWh par °C, plus de chauffage au-dessus de ${num1(ref.fit.balance ?? 0)} °C) donne donc la chaleur ${stove ? 'que les radiateurs ont fournie' : 'dont le logement a besoin'} chaque jour, chaleur = pente × max(0, seuil − T<sub>ext</sub>), avec la température extérieure réelle du jour. Une pompe à chaleur fournit cette chaleur avec chaleur ÷ COP kWh d'électricité ; la part non couverte reste chauffée par les radiateurs.</p>
       <p class="hint">COP saisonnier : la fourchette saisie (le SCOP de l'étiquette énergie est mesuré en laboratoire, souvent plus haut qu'en usage réel). COP selon la température : courbe indicative d'une PAC air-air (${COP_CURVE.map(([t, c]) => `${t} °C → ${num1(c)}`).join(', ')}), interpolée chaque jour ; le bas de la fourchette retire 15 % (dégivrage, dimensionnement). <strong>Valeurs à vérifier</strong> sur la fiche du modèle proposé.</p>
       <p class="hint muted">Hypothèses : même confort (mêmes consignes), même isolation, apports inchangés ; ni le prix de l'installation, ni l'entretien, ni le changement d'abonnement, ni la climatisation d'été ne sont comptés. Le prix du kWh est celui d'aujourd'hui, avec la répartition heures pleines / creuses de votre chauffage.</p>
@@ -151,6 +151,8 @@ export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
         [`PAC favorable (COP ${num1(sim.copHigh)})`, fmtKwh(sim.lowKwh), eur(sim.lowKwh), `−${eur(sim.savedHigh)}`],
         [`PAC prudente (COP ${num1(sim.copLow)})`, fmtKwh(sim.highKwh), eur(sim.highKwh), `−${eur(sim.savedLow)}`],
       ],
+      1,
+      { stack: true },
     )}
     ${
       stove

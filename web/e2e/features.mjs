@@ -744,6 +744,13 @@ try {
     await page.locator('#dep-to').fill(later(21));
     const long = await total();
     check(long > week, `« Je pars » : trois semaines (${long} €) ne rapportent pas plus qu'une (${week} €)`);
+    // m-2 (v3.2): one night away has nothing to gain: no advice to cut the water heater, amounts with a unit
+    const tankStep = page.locator('.dep-steps li:visible', { hasText: 'chauffe-eau' });
+    check((await tankStep.count()) === 1, '« Je pars » : trois semaines, pas de conseil sur le chauffe-eau');
+    await page.locator('#dep-to').fill(later(1));
+    const night = (await page.locator('#dep-result').innerText()).replace(/[\u00a0\u202f]/g, ' ');
+    check((await tankStep.count()) === 0, '« Je pars », une nuit : conseil de couper le chauffe-eau alors qu’il n’y a rien à gagner');
+    check((night.match(/≈ 0 kWh/g) ?? []).length === 2, `« Je pars », une nuit : montants sans unité (« ${night.replace(/\s+/g, ' ')} »)`);
     await page.locator('#dep-to').fill(later(-2));
     check(/retour après le départ/.test(await page.locator('#dep-result').innerText()), '« Je pars » : un retour avant le départ n’est pas dit');
     check(/Radiateur arrêté\s: \S/.test(await page.locator('#dep-frost').innerText()), '« Je pars » : la pièce au poêle, sans radiateur, n’est pas signalée pour le gel');
@@ -889,6 +896,16 @@ try {
     await p.goto(base);
     await p.click('#demo');
     await ready(p, 60000);
+    // m-3 (v3.2): the table of the heat pump keeps its « Économie » column on screen at 390 px
+    await go(p, 'outils-pac');
+    await p.waitForSelector('#hp-result table');
+    const hidden = await p.evaluate(() => {
+      const wrap = document.querySelector('#hp-result .table-wrap');
+      const card = document.getElementById('hp-card').getBoundingClientRect();
+      const out = [...wrap.querySelectorAll('td')].filter((td) => td.getBoundingClientRect().right > card.right + 0.5).length;
+      return { out, scroll: wrap.scrollWidth - wrap.clientWidth };
+    });
+    check(!hidden.out && hidden.scroll <= 0, `m-3 : pompe à chaleur à 390 px, ${hidden.out} cellules hors de la carte, le tableau défile de ${hidden.scroll} px`);
     await p.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
     for (const tool of ['solaire', 'voiture', 'pac', 'thermodynamique', 'consigne', 'teletravail', 'depart', 'offres']) {
       await go(p, `outils-${tool}`);

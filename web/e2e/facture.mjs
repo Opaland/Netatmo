@@ -270,6 +270,11 @@ try {
       const said = await text(p, '#view');
       check(wanted.test(said), `${fixture}, #${hash} : conclusion sur douze jours (« ${said.slice(0, 300)} »)`);
     }
+    // m-1 (v3.2): the watts come from twelve nights, the amount is said as a year at that level
+    await goto(p, 'outils-economies');
+    await p.waitForFunction(() => /W en permanence/.test(document.querySelector('#view a[href="#usages-veille"] .s')?.textContent ?? ''), null, { timeout: 20000 });
+    const standby = await text(p, '#view a[href="#usages-veille"] .s');
+    check(/sur une année à ce niveau/.test(standby) && !/par an/.test(standby), `${fixture} : ligne « Veille » (« ${standby} »)`);
     await p.context().close();
   }
 

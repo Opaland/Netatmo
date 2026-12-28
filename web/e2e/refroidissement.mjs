@@ -5,7 +5,7 @@
 // - the rooms are ranked from the one that loses heat the fastest to the slowest, each figure within
 //   10 % of the demo's truth (10 / time constant), the first line names the fastest and the slowest;
 // - the kitchen (radiator stopped: no night to read) says « pas assez de nuits », never a figure;
-// - each room links to its page; the detail gives the time constant; « Comment c'est calculé »
+// - each room links to its page; the detail gives the time constant; « Comment c’est calculé »
 //   writes the three traps (rooms next door, sun, unheated room);
 // - axe clean; at 360 px with the text at 200 % (DejaVu Sans, the CI's font) nothing of the card
 //   sticks out and the table reads as cards (#914); the targets are large enough (cibles.mjs).
