@@ -24,6 +24,18 @@ async function go(page, key) {
   await page.evaluate((k) => (location.hash = `#${k}`), key);
   await page.waitForSelector(`#view[data-page="${key}"][data-ready]`, { state: 'attached', timeout: 30000 });
 }
+/** Layout at rest: the scroll, the height and the place of `sel` unchanged for ten frames (late charts and cards). */
+const still = (page, sel) =>
+  page.evaluate(async (s) => {
+    let last;
+    for (let same = 0, n = 0; same < 10; n++) {
+      if (n > 600) return; // never at rest: the checks that follow say what moved
+      await new Promise(requestAnimationFrame);
+      const now = `${window.scrollY} ${document.documentElement.scrollHeight} ${document.querySelector(s)?.getBoundingClientRect().top}`;
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+  }, sel);
 async function audit(page, where, enhanced = false) {
   progress(`axe ${where}`);
   const { violations } = await axeAudit(page, { enhanced }).analyze();
@@ -56,14 +68,14 @@ async function segmentKeepsPlace(page, where, want) {
   if (!target) return errors.push(`${BROWSER} ${where} : aucun segment`);
   const { sel, y, below } = target;
   await page.evaluate((y) => window.scrollTo(0, y), y);
-  await page.waitForTimeout(200);
+  await still(page, sel);
   const at = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? null;
   const before = await page.evaluate(() => window.scrollY);
   const top0 = await page.evaluate(at, sel);
   await page.click(sel);
   await page.waitForSelector(`${sel}[aria-checked="true"]`, { state: 'attached', timeout: 15000 });
   await ready(page);
-  await page.waitForTimeout(400); // late charts and lazy cards
+  await still(page, sel); // late charts and lazy cards
   const after = await page.evaluate(() => window.scrollY);
   const top1 = await page.evaluate(at, sel);
   const focused = await page.evaluate((s) => document.activeElement === document.querySelector(s), sel);
@@ -86,7 +98,7 @@ async function selectKeepsPlace(page, where, sel, value) {
   }, sel);
   if (y === null) return errors.push(`${BROWSER} ${where} : pas de liste ${sel}`);
   await page.evaluate((y) => window.scrollTo(0, y), y);
-  await page.waitForTimeout(200);
+  await still(page, sel);
   const at = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? null;
   const top0 = await page.evaluate(at, sel);
   // a property, not a data-* attribute: the app finds the focused control again by its data-*
@@ -96,7 +108,7 @@ async function selectKeepsPlace(page, where, sel, value) {
   // the card is redrawn: a new select, with the value chosen
   await page.waitForFunction(([s, v]) => !document.querySelector(s)?.e2eOld && document.querySelector(s)?.value === v, [sel, value], { timeout: 15000 });
   await ready(page);
-  await page.waitForTimeout(400); // late charts and lazy cards
+  await still(page, sel); // late charts and lazy cards
   const top1 = await page.evaluate(at, sel);
   const focused = await page.evaluate((s) => document.activeElement === document.querySelector(s), sel);
   check(top0 !== null && top1 !== null && Math.abs(top1 - top0) <= 5, `${where} : choisir « ${value} » dans ${sel} fait sauter la page (${Math.round(top0)} → ${Math.round(top1)} px de l'écran)`);
