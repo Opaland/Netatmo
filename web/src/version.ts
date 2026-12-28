@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  '« Je pars quelques jours » (Outils) : ce que rapporte de baisser le chauffage et de couper le chauffe-eau, et quoi faire avant de partir.',
-  '« Ma facture » réunit la prévision, les mensualités, le budget et la vérification d’une facture reçue.',
-  'Un jour sans relevé n’est plus compté comme une économie ni comme une hausse.',
+  'La bibliothèque qui protège vos données chiffrées est à jour.',
+  'Les outils qui collectent et publient vos données sont mis à jour.',
+  'La revue automatique du code ne peut plus écrire que son compte rendu.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
