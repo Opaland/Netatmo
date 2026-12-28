@@ -131,7 +131,7 @@ export function renderAnonymised(view: HTMLElement, year: number | 'lease') {
   const found = leaks(markup.replace(/<[^>]+>/g, ' '), secrets());
   if (found.length) {
     // Belt and braces: the report is built from pseudonyms only, but never show a leak.
-    view.innerHTML = html`<section class="card report">${alertHtml('bad', `Rapport anonymisé non affiché : il contiendrait « ${esc(found.join(' », « '))} ». Renommez la pièce ou le logement concerné, ou signalez-le.`)}<a class="link" href="#rapport">Rapport complet</a></section>`;
+    view.innerHTML = html`<section class="card report">${alertHtml('bad', `Rapport anonymisé non affiché : il contiendrait « ${esc(found.join(' », « '))} ». Renommez la pièce ou le logement concerné, ou signalez-le.`)}<button type="button" class="link" data-anon-close>Rapport complet</button></section>`;
     return;
   }
   view.innerHTML = html(markup);

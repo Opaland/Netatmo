@@ -2,7 +2,7 @@
 import { type Category, type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, onWeather, pctChange, perDjuChange, rawRecords } from '../aggregate';
 import { djuBetween, fitSeason, roomDeltas, signaturePoints } from '../analysis';
 import { djuMethodText } from '../dju';
-import { ds, setState, state } from '../app';
+import { ds, rerender, setState, state } from '../app';
 import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
@@ -236,6 +236,11 @@ export function renderReport(view: HTMLElement) {
 // ------------------------------------------------------------------ events
 /** Print button. Returns true when the click belonged to this view. */
 export function handleClick(btn: HTMLElement): boolean {
+  if (btn.dataset.anonClose !== undefined) {
+    rerender();
+    document.getElementById('report-anon')?.focus(); // #1143: where the reader left from
+    return true;
+  }
   if (btn.id === 'report-anon') {
     // S-6.4: anonymised report for a third party, lazy module
     void lazyAction(btn, () => import('./annual-share'), (m) => ds && m.renderAnonymised(document.getElementById('view')!, m.anonDefault(Number(btn.dataset.yearAnon))), // #1144: not once locked

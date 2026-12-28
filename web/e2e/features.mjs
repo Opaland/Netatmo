@@ -432,6 +432,12 @@ try {
       const pad = await p.locator('.anon-report').evaluate((el) => [parseFloat(getComputedStyle(el).paddingTop), parseFloat(getComputedStyle(el).paddingLeft)]);
       check(pad[0] >= 50 && pad[1] >= 55, `#1141 : marges du PDF anonymisé ${pad.join(' × ')} px (14 × 16 mm attendus)`);
       await p.emulateMedia({ media: 'screen' });
+
+      // #1143: « Rapport complet » goes back to the full report
+      await p.locator('#view .anon-report').getByText('Rapport complet').click();
+      await turn(p);
+      await ready(p);
+      check(!(await p.locator('.anon-report').count()) && (await p.locator('#report-chart').count()) === 1, '#1143 : « Rapport complet » ne ramène pas au rapport complet');
     } catch (err) {
       errors.push(`${BROWSER} rapport anonymisé : ${err}`);
     }
