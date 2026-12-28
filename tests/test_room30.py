@@ -203,7 +203,7 @@ def test_the_whole_history_takes_a_few_nights(tmp_path):
 def test_an_unanswered_measure_does_not_stop_the_night(tmp_path):
     store = Store(tmp_path, "pw")
     _run(store, FakeIntuis(depth=10, fail="sum_energy_elec"), _home(("100",)))
-    hp, hc, t, sp = store.doc("2026.room30")["rooms"]["100"]["2026-11-05"]
+    hp, hc, t, sp = store.doc("2026.room30")["rooms"]["100"]["2026-11-08"]  # the history waits (#1131)
     assert hp is None and hc is None and sp == 19
 
 

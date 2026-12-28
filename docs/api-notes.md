@@ -315,6 +315,9 @@ demande ; années listées dans `meta.room30_years`) :
 - Reprise par pièce dans `room30.enc.json` : `{"newest": "YYYY-MM-DD", "progress": {"<pièce>": {"to":
   plus ancien jour demandé, "empty": fenêtres vides consécutives, "done": bool}}}`. Une pièce est
   complète après 2 fenêtres vides de suite ou à 1 830 jours ; une nouvelle pièce est rattrapée seule.
+  Une requête en échec n'est pas une fenêtre vide (#1131) : ce qui est reçu est enregistré, la
+  progression ne bouge pas et la collecte des 30 min s'arrête jusqu'à la nuit suivante (pour les
+  températures, seulement si l'archive en contient déjà : tous les comptes ne les servent pas).
 - Taille : ≈ 1,5 à 1,8 Mo chiffrés par année pour 7 pièces ; au-delà de 4 Mo, avertissement dans le
   journal (compteurs seulement). Le journal et le résumé ne contiennent que des compteurs
   (« Pièces au pas 30 min : historique complet 5/7 pièces, depuis 2023-01 »).
