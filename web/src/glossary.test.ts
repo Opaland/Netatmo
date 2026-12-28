@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ofMonth,
+  monthLong,
+  ofMonthShort,
   agreePlurals,
   dayLong,
   fmtTemp,
@@ -131,5 +133,23 @@ describe('ofMonth : « de » élidé devant une voyelle (revue du 17/12)', () =>
     expect(ofMonth('2026-10')).toBe('d’octobre 2026');
     expect(ofMonth('2026-11')).toBe('de novembre 2026');
     expect(ofMonth('2026-01')).toBe('de janvier 2026');
+  });
+});
+
+describe('#1077: the elided « de » before a month, everywhere', () => {
+  it('ofMonth and ofMonthShort, the twelve months', () => {
+    const vowel = [4, 8, 10];
+    for (let m = 1; m <= 12; m++) {
+      const ym = `2026-${String(m).padStart(2, '0')}`;
+      const de = vowel.includes(m) ? 'd’' : 'de ';
+      expect(ofMonth(ym)).toBe(`${de}${monthLong(ym)}`);
+      expect(ofMonthShort(ym)).toBe(`${de}${monthShort(ym)}`);
+    }
+  });
+  it('no view writes « de » itself before a month name', () => {
+    const views = import.meta.glob('./views/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    expect(Object.keys(views).length).toBeGreaterThan(20);
+    const bare = Object.entries(views).flatMap(([file, src]) => (src.match(/\bde \$\{(esc\()?month(Long|Short)\(/g) ?? []).map((m) => `${file}: ${m}`));
+    expect(bare).toEqual([]);
   });
 });

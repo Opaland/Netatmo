@@ -12,7 +12,7 @@ import { type Verdict, projectYear } from '../analysis';
 import { activeRooms, ds, state } from '../app';
 import { comparison, gauge, howDetails, legend, list, periodBar, tile } from '../components';
 import { type HomePeriod, screenPeriod } from '../period-default';
-import { CATEGORY, NO_REFERENCE, PERIOD, dayShort, localDay, monthLong, signedPct, vsLabel } from '../glossary';
+import { CATEGORY, NO_REFERENCE, PERIOD, dayShort, localDay, monthLong, ofMonth, signedPct, vsLabel } from '../glossary';
 import {
   HOME_PERIODS,
   type HomeRange,
@@ -126,7 +126,7 @@ function explainLink(r: HomeRange): string {
   // #346: a radiator switched off for a stove: the fall comes from it, said in the link (#311: inline, the screen holds in three)
   const stove = [...stoppedIn(r.from, r.to), ...stoppedIn(minusYears(r.from), minusYears(r.to))].filter((x, k, a) => a.findIndex((y) => y.id === x.id) === k);
   const text = stove.length ? 'Pourquoi ? (poêle)' : 'Pourquoi ?'; // #311: short, the stove is named in the label and on the page
-  return ` <a class="link verdict-link" href="#${routeKey({ page: 'outil', tool: 'expliquer', month: ym })}">${esc(text)}<span class="sr-only">${esc(` L’écart de ${monthLong(ym)} avec ${monthLong(before)} expliqué${stove.length ? `, dont le poêle (${stove.map((x) => x.name).join(', ')})` : ''}`)}</span></a>`;
+  return ` <a class="link verdict-link" href="#${routeKey({ page: 'outil', tool: 'expliquer', month: ym })}">${esc(text)}<span class="sr-only">${esc(` L’écart ${ofMonth(ym)} avec ${monthLong(before)} expliqué${stove.length ? `, dont le poêle (${stove.map((x) => x.name).join(', ')})` : ''}`)}</span></a>`;
 }
 
 
