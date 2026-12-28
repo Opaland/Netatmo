@@ -517,6 +517,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Le balayage et le clavier dans un sixième job de la CI** (`e2e-balayage`, D95) : ils tournent en
   parallèle du job `e2e` au lieu d'en allonger la durée ; la porte locale les joue toujours.
 - **« d’octobre », « d’avr. »** (#1077) : le lien « Pourquoi ? » de l'Accueil (lecteur d'écran) l'écran « Expliquer un mois » et la liste des flambées (lecteur d'écran) élident « de » devant avril, août et octobre.
+- **Dependabot attend quatorze jours avant de proposer une version pip ou une action toute juste publiée** (#1083), comme pour npm ; les correctifs de sécurité ne sont pas retardés. Un test le vérifie.
 
 ## v3.1 — décembre 2026 : prises Meross
 
