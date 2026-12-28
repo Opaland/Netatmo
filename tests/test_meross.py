@@ -599,3 +599,18 @@ def test_an_account_without_any_plug_is_not_a_silent_night(tmp_path, monkeypatch
         sources.now = f"2026-12-0{day}T03:00:00+00:00"
         main._meross(Settings(meross_email=EMAIL, meross_password=PASSWORD), Store(tmp_path, "pw"), TZ, sources)
     assert "error" not in sources.state["meross"]
+
+
+@pytest.mark.parametrize("at", [ABILITY, CONSUMPTIONX])
+def test_the_note_names_the_kind_of_error_of_a_silent_plug_and_nothing_else(tmp_path, at):
+    acc = account()
+    acc.ask_errors[(UUIDS[1], at)] = TimeoutError(f"{NAMES[1]} {UUIDS[1]}")
+    note = meross.note(run(Store(tmp_path, "pw"), acc))
+    assert "1 prise sans réponse (TimeoutError), rattrapée demain" in note
+    assert not [w for w in FORBIDDEN if w in note]
+
+
+def test_an_unreadable_ability_answer_is_named_too(tmp_path):
+    acc = account()
+    acc.answers[(UUIDS[1], ABILITY)] = {}
+    assert "sans réponse (réponse illisible)" in meross.note(run(Store(tmp_path, "pw"), acc))
