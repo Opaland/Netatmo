@@ -108,6 +108,9 @@ jobs:
       - name: Collecte
         id: collect
         if: steps.check.outputs.configured == 'true'
+        # #1128: below the job's. A job cut by its own timeout is cancelled and opens no issue; a
+        # step cut by this one fails, and the steps after it (token, alert) still run.
+        timeout-minutes: 25
         env:
           INTUIS_USERNAME: ${{ secrets.INTUIS_USERNAME }}
           INTUIS_PASSWORD: ${{ secrets.INTUIS_PASSWORD }}
