@@ -11,3 +11,8 @@
   min-width: 0;
   box-sizing: border-box;
 }
+/* #349: « Couverture de mesure », long circuit names wrap (text at 200 %, 360 px). */
+.pn-list {
+  padding-left: var(--space-4);
+  overflow-wrap: anywhere;
+}
