@@ -125,7 +125,7 @@ sont, elles, perdues avec le stockage. Chaque version est testée sur WebKit (mo
 ### Changer de phrase de passe
 
 1. Ajoutez le secret `NEW_DATA_PASSPHRASE` (la nouvelle phrase, 5 mots ou plus).
-2. Lancez **Actions → Changer la phrase de passe** : tout est rechiffré et la robustesse vérifiée.
+2. Lancez **Actions → Changer la phrase de passe** : tout est rechiffré, la robustesse vérifiée et le site republié.
 3. Remplacez la valeur de `DATA_PASSPHRASE` par la nouvelle phrase, puis supprimez `NEW_DATA_PASSPHRASE`.
 
 En local : `python -m collector strength` estime la robustesse de la phrase actuelle.
