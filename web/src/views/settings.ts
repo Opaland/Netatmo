@@ -25,6 +25,7 @@ import { html } from '../trusted';
 import { SOURCE_REPO } from '../source-repo';
 import { lazyAction, lazyCard } from '../lazy';
 import { showBuild } from '../build';
+import { versionCard } from '../version';
 import { track } from '../ready';
 import { handleAppClick, mountAppCard } from './app-card';
 import { iaBudgetLine, iaBudgetState, loadVotes, usefulRate, votable } from '../insight';
@@ -257,6 +258,7 @@ export function renderSettings(view: HTMLElement, section: SettingsSection) {
     // #800: the notifications of this device first (every alert), then the one alert that is set here
     objectifs: '<section class="card" id="cold-card" hidden></section><section class="card" id="push-card" hidden></section>',
     apropos: `<section class="card app-card" id="app-card" aria-labelledby="app-card-title"></section>
+  ${versionCard()}
   ${publicCard}
   <section class="card" id="build-info" aria-live="polite"></section>
   ${legalCard}`,

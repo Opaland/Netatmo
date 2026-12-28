@@ -95,6 +95,9 @@ du dépôt, le confirme).
 
 ### Sur le téléphone
 
+**Version** : ⚙ Paramètres → À propos affiche le numéro ; le toucher montre trois
+nouveautés. Le numéro est celui de `web/package.json`.
+
 **Mises à jour** (#357) : une nouvelle version attend qu'on la demande ; un bandeau « Nouvelle version
 disponible » propose **Recharger** (rien ne se recharge tout seul). Une appli qui semble bloquée sur une
 ancienne version : ⚙ Paramètres → À propos → **Recharger l'application** retélécharge le code sans

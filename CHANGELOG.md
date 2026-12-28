@@ -1,6 +1,6 @@
 # Historique des versions
 
-## Après la v3.1 — 26 décembre 2026 : de l'archive au conseiller (premiers pas)
+## v3.2.0 — 28 décembre 2026 : de l'archive au conseiller (premiers pas)
 
 Demandé par le propriétaire le 26/12/2026 (« fais avancer l'appli, regarde si elle doit prendre un
 virage »). L'audit et la proposition sont dans
@@ -152,6 +152,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Le numéro de version se lit dans ⚙ À propos** : « Version 3.2.0 » ; le toucher montre trois nouveautés en clair.
 - **Couverture de mesure de votre tableau** (deuxième tranche de #349, D190) : dans la carte *Tableau
   électrique*, repliée : les circuits mesurés par Intuis (pièce ou chauffe-eau), les autres du plus gros
   calibre au plus petit, et la part de la consommation du compteur que font les pièces mesurées, sur les
