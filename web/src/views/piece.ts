@@ -456,7 +456,7 @@ function nowCard(
   if (reading && reading.temps.length) {
     day = reading.day;
     temp = reading.temps.reduce((a, b) => a + b, 0) / reading.temps.length;
-    when = `relevé du ${dayShort(day)} à ${hourMin(Math.floor(reading.slot / 2), (reading.slot % 2) * 30)}${group ? ', moyenne des chambres' : ''}`;
+    when = `Dernier relevé du ${dayShort(day)} à ${hourMin(Math.floor(reading.slot / 2), (reading.slot % 2) * 30)}${group ? ', moyenne des chambres' : ''}`;
     if (reading.setpoints.length) facts.push([TEMP.setpointShort, range(reading.setpoints)]);
     const sp = !group ? unpack(r30!.get(ids[0])?.get(day)?.[3]) : null;
     const sched = sp ? scheduleOf(sp) : null;
@@ -487,7 +487,7 @@ function nowCard(
     // no half hours: the daily mean of the last day
     const v = m.days.get(last) ?? null;
     temp = v;
-    when = `moyenne du ${dayShort(last)} (${sourceLabel(m.source)})`;
+    when = `Dernière moyenne du ${dayShort(last)} (${sourceLabel(m.source)})`;
     const sp = ds!.temps.get(ids.length === 1 ? ids[0] : (group ? BEDROOMS_ID : ids[0]))?.get(last)?.[1];
     if (sp !== null && sp !== undefined) facts.push([TEMP.setpointShort, `${fmt1(sp)}\u00a0°C (moyenne du jour)`]);
   }
@@ -506,7 +506,7 @@ function nowCard(
   const loading = r30 === undefined ? waiting('des relevés de la demi-heure') : '';
   return `<section class="card" id="piece-now" aria-labelledby="piece-now-title">
     <div class="card-head"><h2 id="piece-now-title">Maintenant</h2></div>
-    <p class="card-sub">${esc(when ? `Dernier ${when}` : 'Pas de relevé récent')}</p>
+    <p class="card-sub">${esc(when || 'Pas de relevé récent')}</p>
     <div class="now"><p class="temp">${temp === null ? '—' : esc(fmt1(temp))}<small> °C</small></p><dl>${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>${band}${loading}
   </section>`;
 }
