@@ -17,9 +17,14 @@
 // - axe on the three screens; at 360 px with text at 200 % (DejaVu Sans, the CI's font) nothing
 //   sticks out of the window.
 // Run after `npm run build`: node e2e/facture.mjs   (port E2E_PORT; the fixtures are made if absent)
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium, devices } from 'playwright';
 import { measureHeight } from './hauteurs-limites.mjs';
-import { dataFixtures, frames, goto, openDemo, ready, seriousAxe, startPreview } from './lib.mjs';
+import { dataFixtures, frames, goto, openData, openDemo, ready, seriousAxe, serveFixtureAsData, startPreview } from './lib.mjs';
 
 const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
@@ -27,8 +32,8 @@ const { base, stop } = await startPreview(Number(process.env.E2E_PORT ?? 4203));
 const browser = await chromium.launch();
 // The fixtures are dated from today (collector/fixtures.py, Europe/Paris): twelve days, up to
 // yesterday. The expected words follow the same day, never a date written here.
-function readScope() {
-  const today = Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }));
+function readScope(day = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })) {
+  const today = Date.parse(day);
   const [first, last] = [12, 1].map((back) => new Date(today - back * 86_400_000));
   const to = last.getUTCDate();
   const month = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 0)).getUTCDate();
@@ -37,7 +42,7 @@ function readScope() {
   const from = first.getUTCMonth() === last.getUTCMonth() ? first.getUTCDate() : 1;
   const span = from > 1 ? `relevé du ${from} au ${ord(to)}` : `du 1er au ${ord(to)}`;
   const read = to - from + 1;
-  return to < month ? `${span} (${read} jour${read > 1 ? 's' : ''} sur ${month})` : span;
+  return to < month ? `${read === 1 ? `le ${ord(to)}` : span} (${read} jour${read > 1 ? 's' : ''} sur ${month})` : span;
 }
 
 const IPHONE = { ...devices['iPhone 13'], deviceScaleFactor: 1 };
@@ -338,6 +343,34 @@ try {
     const standby = await text(p, '#view a[href="#usages-veille"] .s');
     check(/sur une année à ce niveau/.test(standby) && !/par an/.test(standby), `${fixture} : ligne « Veille » (« ${standby} »)`);
     await p.context().close();
+  }
+
+  // ---------------------------------------------------------------- 5 bis. the first days of a month (#1064, L2)
+  // Twelve days read on the 1st (they end with the month before) and on the 2nd (one day of the month):
+  // the fixture is made as of that day and the browser's clock set to it, whatever day the run is.
+  const tmp = mkdtempSync(join(tmpdir(), 'e2e-facture-'));
+  try {
+    for (const today of ['2026-12-01', '2026-12-02']) {
+      const what = `quelques-jours au ${today}`;
+      execFileSync('python3', ['-m', 'collector', 'fixtures', '--today', today, '-o', join(tmp, today), 'quelques-jours'], { cwd: fileURLToPath(new URL('../..', import.meta.url)), stdio: 'ignore' });
+      const context = await browser.newContext({ ...IPHONE, serviceWorkers: 'block' });
+      await serveFixtureAsData(context, base, join(tmp, today, 'quelques-jours'));
+      const p = await context.newPage();
+      p.on('console', (m) => m.type() === 'error' && errors.push(`console (${what}) : ${m.text()}`));
+      p.on('pageerror', (e) => errors.push(`erreur de page (${what}) : ${e.message}`));
+      await p.clock.setFixedTime(new Date(`${today}T12:00:00+01:00`));
+      await openData(p, base, 'demo');
+      await goto(p, 'accueil'); // real data: the first launch is shown first
+      const scope = await text(p, '#view');
+      check(scope.includes(readScope(today)), `${what} : portée de l’Accueil, « ${readScope(today)} » attendu (« ${scope.slice(0, 200)} »)`);
+      check((await p.locator('#home-bill').count()) === 0, `${what} : tuile « Facture du logement » sans facture`);
+      await goto(p, 'outils-facture');
+      check((await p.locator('#bill-total').count()) === 0 && (await p.locator('#bill-card .alert').count()) === 1, `${what} : une facture prévue est affichée, ou aucune raison n’est dite (« ${await text(p, '#bill-card')} »)`);
+      check(!/(^|[^\d])0\s€/.test(await text(p, '#view')), `${what} : un montant de 0 € sur la page de la facture (« ${await text(p, '#view')} »)`);
+      await context.close();
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 
   // ---------------------------------------------------------------- 6. 360 px, text at 200 %

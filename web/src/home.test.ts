@@ -74,6 +74,8 @@ describe('period of Accueil', () => {
     expect(phrase('month')).toBe('en décembre (du 15 au 26)');
     for (const p of ['season', 'year', '12m'] as const) expect(phrase(p)).toBe('depuis le 15 décembre (au 26 déc.)');
     expect(said('month', '2026-12-01')).toBe('Décembre 2026, du 1er au 26 (26 jours sur 31)');
+    // #1064: the month read on its first day only, never « du 1er au 1er »
+    expect(scopeTitle(homeRange('month', '2026-12-01', '2026-11-20'))).toBe('Décembre 2026, le 1er (1 jour sur 31)');
   });
 
   it('the line « ce qui est compté »', () => {

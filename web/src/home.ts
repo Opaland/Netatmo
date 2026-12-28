@@ -88,7 +88,7 @@ export function scopeTitle(r: HomeRange): string {
   switch (r.period) {
     case 'month': {
       const m = MONTHS_LONG[Number(r.to.slice(5, 7)) - 1];
-      return `${m[0].toUpperCase()}${m.slice(1)} ${r.to.slice(0, 4)}, ${r.since ? `relevé ${readDays(r)}` : `du 1er au ${ord(r.to)}`}${days}`;
+      return `${m[0].toUpperCase()}${m.slice(1)} ${r.to.slice(0, 4)}, ${r.since ? `relevé ${readDays(r)}` : r.to.endsWith('-01') ? 'le 1er' : `du 1er au ${ord(r.to)}`}${days}`;
     }
     case 'season':
       return `${PERIOD.season} ${seasonLabel(Number(r.from.slice(0, 4)))}, ${r.since ? `relevée du ${dayShort(r.since)}` : 'du 1er sept.'} au ${dayShort(r.to)}${days}`;
