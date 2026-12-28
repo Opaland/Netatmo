@@ -1,8 +1,8 @@
 name: Release
 
 # Asked by the owner on 28/12/2026: the tag and the GitHub release of a new version are created once
-# it is on main. The number is the one of web/package.json, the text the three points the
-# application shows; nothing happens when the release already exists.
+# it is on main. The number is the one of web/package.json; the text is written by
+# scripts/release.py from the CHANGELOG, and rewritten on the existing release when it changed.
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
           COMMIT: ${{ steps.version.outputs.commit }}
         run: |
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "::notice::La release v$VERSION existe déjà."
+            gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
           else
             gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$COMMIT" --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
