@@ -190,6 +190,7 @@ def test_the_questions_send_month_facts_under_pseudonyms(sent):
 APPLIANCES = "une fois par mois, les chiffres de l'électroménager"
 REVIEW = "une fois par hiver (d’octobre à avril) et par année, les totaux du bilan"
 QUESTIONS = "une fois par mois, les faits des questions toutes faites"
+WEEK = "une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande"
 
 # Every surface that says what leaves for the AI says the same thing, with the collector's number.
 SURFACES = {
@@ -208,7 +209,7 @@ def test_every_surface_promises_what_the_collector_sends(path):
     text = (ROOT / path).read_text(encoding="utf-8")
     i = text.index(SURFACES[path])
     # the sentence about the AI, wrapped lines joined (#721, #722, #727 made the README longer)
-    near = " ".join(text[i : i + 1100].split())
+    near = " ".join(text[i : i + 1500].split())
     assert f"au plus {WORDS[MAX_UNUSUAL_DAYS]} jours inhabituels" in near, f"{path} : limite des jours envoyés non dite"
     day = f"la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus {WORDS[MAX_DAY_NOTES]} par mois)"
     assert day in near, f"{path} : l'explication d'un jour inhabituel (#720) n'est pas dite"
@@ -216,6 +217,7 @@ def test_every_surface_promises_what_the_collector_sends(path):
     assert APPLIANCES in appliances, f"{path} : l'électroménager commenté (#721) n'est pas dit"
     assert REVIEW in near, f"{path} : le bilan de la saison et de l'année (#722) n'est pas dit"
     assert QUESTIONS in near, f"{path} : les questions du mois (#727) ne sont pas dites"
+    assert WEEK in near, f"{path} : le mot de la semaine (#793) n'est pas dit"
     assert "pseudonyme" in near, f"{path} : les pseudonymes ne sont pas dits"
     for wrong in ("seuls des totaux mensuels", "seuls des agrégats mensuels", "et les noms des pièces"):
         assert wrong not in near, f"{path} : « {wrong} » promet autre chose que ce qui est envoyé"

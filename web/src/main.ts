@@ -3,10 +3,10 @@
 // of the page shown (pages.ts) then those of the cards loaded on demand (events.ts); boot.
 // Each view lives in src/views/, shared helpers in src/ui.ts, state in src/app.ts.
 import { toCsv } from './aggregate';
-import { type State, activeRooms, app, ds, onDatasetOpened, onLock, setDataset, setRenderer, setState, state } from './app';
+import { type State, activeRooms, app, ds, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
 import { darkTheme, disposeAll, fitToSheet, useChartPrefs } from './charts';
 import { BadEnvelope, InsecureContext, WrongPassphrase } from './crypto';
-import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, openRemembered, recallKey } from './data';
+import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, load, openRemembered, readUpdated, recallKey } from './data';
 import { type Ctl, cardHandlers, dispatch } from './events';
 import { lazyAction } from './lazy';
 import { clearMemo } from './memo';
@@ -33,7 +33,10 @@ import * as settings from './views/settings';
 import { html } from './trusted';
 import { stateTone, tagClass } from './tag';
 import { listenInstall } from './install';
+import { createDataWatch, hideNewDataBanner, refreshData, showNewDataBanner } from './new-data';
 import { startPwa } from './pwa';
+import { APP_VERSION } from './version';
+import { seenVersionNotice, showVersionNotice } from './version-notice';
 import { nothingKept, renderOfflineScreen } from './views/offline-screen';
 import { warmViews } from './views/lazy-views';
 import { type IconName, icon, mountIcons } from './icons';
@@ -684,5 +687,32 @@ function startError(err: unknown): string {
 
 // #357: registration, « new version » banner, check on coming back to the foreground (src/pwa.ts)
 startPwa();
+if (seenVersionNotice(localStorage, APP_VERSION)) showVersionNotice(APP_VERSION);
+
+// New data since the unlock: looked for on coming back (and every half hour while looked at), offered
+// by a banner, read in place on « Actualiser » (src/new-data.ts)
+const dataWatch = createDataWatch({
+  current: rawDataset,
+  read: readUpdated,
+  onNewer: (shown) =>
+    showNewDataBanner(() =>
+      refreshData(shown, {
+        current: rawDataset,
+        load: (old) => load(old.source, old.key),
+        forget: () => {
+          clearDataCaches();
+          clearMemo();
+        },
+        show: showApp,
+      }),
+    ),
+});
+const lookForData = () => {
+  if (document.visibilityState === 'visible') void dataWatch.check();
+};
+document.addEventListener('visibilitychange', lookForData);
+window.addEventListener('online', lookForData);
+setInterval(lookForData, 30 * 60_000);
+onLock(hideNewDataBanner);
 
 start();

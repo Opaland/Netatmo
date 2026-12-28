@@ -1,5 +1,36 @@
 # Historique des versions
 
+## Après la v3.2.1
+
+### Moteur (collecteur)
+
+#### Nouveautés : fonctionnalités
+
+- **Le mot de la semaine** (#793, D192) : trois lignes sur la semaine du lundi au dimanche, écrites par un
+  **agent** qui choisit lui-même ce qu'il regarde (pièces, météo, jours inhabituels, un jour en détail,
+  appareils), pseudonymes et nombres vérifiés à chaque tour. Budget propre de 0,30 $ par mois ;
+  `MOT_DE_LA_SEMAINE=0` l'arrête. Aucun vrai appel n'a encore été fait : essayé avec un client factice.
+
+#### Nouveautés : enablers
+
+- **Le harnais IA sait utiliser des outils** (`collector/claude.py`) : boucle bornée, résultat d'outil
+  contrôlé avant de partir, dépense comptée à chaque tour, jamais commencée sans la place de finir.
+  L'audit : [`docs/etudes/agentique.md`](docs/etudes/agentique.md).
+
+### Application
+
+#### Nouveautés : fonctionnalités
+
+- **Le mot de la semaine** s'affiche dans la carte « Cette semaine », étiqueté « rédigé par l'IA » (#793).
+- **Les nouvelles données sont signalées** : au retour sur l'application, un bandeau « De nouvelles données
+  sont arrivées » et « Actualiser », qui relit sans recharger la page.
+- **Après une mise à jour**, « Application mise à jour » mène aux nouveautés (à partir de la version suivante).
+- **La fiche d'installation montre des captures** (démonstration, données fictives).
+
+#### Enablers techniques
+
+- **Des agents et des skills Claude Code** versionnés (`.claude/`), dont un test vérifie les renvois.
+
 ## v3.2.1 — 28 décembre 2026 : ménage des branches et mises à jour
 
 ### Moteur (collecteur)

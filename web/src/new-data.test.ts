@@ -1,0 +1,82 @@
+// New data since the app was opened (a nightly collection): the app is resumed rather than
+// reopened on a phone, so it looks again on coming back and offers to show it.
+import { describe, expect, it, vi } from 'vitest';
+import { createDataWatch, refreshData } from './new-data';
+
+const ds = (updated: string) => ({ source: 'data', key: {}, meta: { updated } }) as never;
+
+function setup(current: unknown, remote: () => Promise<string | undefined>) {
+  let now = 1_000_000;
+  const onNewer = vi.fn();
+  const read = vi.fn(remote);
+  const watch = createDataWatch({ current: () => current as never, read, onNewer, now: () => now });
+  return { watch, onNewer, read, later: (ms: number) => (now += ms) };
+}
+
+describe('nouvelles données', () => {
+  it('une collecte plus récente est signalée', async () => {
+    const shown = ds('2026-11-08T04:00:00+00:00');
+    const { watch, onNewer } = setup(shown, async () => '2026-11-09T04:00:00+00:00');
+    await watch.check();
+    expect(onNewer).toHaveBeenCalledWith(shown);
+  });
+  it.each(['2026-11-08T04:00:00+00:00', '2026-11-07T04:00:00+00:00', undefined])('rien pour %s', async (remote) => {
+    const { watch, onNewer } = setup(ds('2026-11-08T04:00:00+00:00'), async () => remote);
+    await watch.check();
+    expect(onNewer).not.toHaveBeenCalled();
+  });
+  it('rien quand l’application est verrouillée, et rien n’est demandé', async () => {
+    const { watch, read } = setup(null, async () => 'z');
+    await watch.check();
+    expect(read).not.toHaveBeenCalled();
+  });
+  it('une lecture qui échoue (hors connexion) est ignorée', async () => {
+    const { watch, onNewer } = setup(ds('a'), async () => Promise.reject(new Error('réseau')));
+    await watch.check();
+    expect(onNewer).not.toHaveBeenCalled();
+  });
+  it('pas plus d’une lecture toutes les cinq minutes', async () => {
+    const { watch, read, later } = setup(ds('a'), async () => 'a');
+    await watch.check();
+    later(60_000);
+    await watch.check();
+    expect(read).toHaveBeenCalledTimes(1);
+    later(5 * 60_000);
+    await watch.check();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+  it('les données affichées ont changé pendant la lecture : rien', async () => {
+    let shown: unknown = ds('a');
+    const onNewer = vi.fn();
+    const watch = createDataWatch({
+      current: () => shown as never,
+      read: async () => {
+        shown = null; // locked while reading
+        return 'z';
+      },
+      onNewer,
+      now: () => 1_000_000,
+    });
+    await watch.check();
+    expect(onNewer).not.toHaveBeenCalled();
+  });
+});
+
+describe('« Actualiser »', () => {
+  it('oublie les documents lus à la demande avant de redessiner (même clé, mêmes caches)', async () => {
+    const calls: string[] = [];
+    const shown = ds('a');
+    await refreshData(shown, {
+      current: () => shown,
+      load: async () => (calls.push('load'), ds('b')),
+      forget: () => calls.push('forget'),
+      show: () => calls.push('show'),
+    });
+    expect(calls).toEqual(['load', 'forget', 'show']);
+  });
+  it('verrouillée pendant la lecture : rien', async () => {
+    const calls: string[] = [];
+    await refreshData(ds('a'), { current: () => null, load: async () => ds('b'), forget: () => calls.push('forget'), show: () => calls.push('show') });
+    expect(calls).toEqual([]);
+  });
+});

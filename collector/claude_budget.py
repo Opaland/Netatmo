@@ -208,6 +208,27 @@ class Ledger:
         if not self.run_counted and runs >= BURST_RUNS_DAY:
             raise self._trip("runs-jour", now)
 
+    def headroom(self) -> int:
+        """#793: how many requests may still be made now, before a cap or the breaker's hourly burst:
+        0 with the breaker open, the month's budget spent, or one run too many today."""
+        now = self._now()
+        today = now.date().isoformat()
+        window = self.state["window"]
+        runs = int(window.get("runs", 0)) if window.get("day") == today else 0
+        if (
+            self.state.get("breaker")
+            or (not self.run_counted and runs >= BURST_RUNS_DAY)
+            or float(self.state["months"].get(now.strftime("%Y-%m"), {}).get("cost_usd", 0.0)) >= self.budget_month
+        ):
+            return 0
+        day = self.state["days"].get(today, {})
+        return max(0, min(self.max_day - int(day.get("calls", 0)), BURST_CALLS_HOUR - len(self._last_hour(now))))
+
+    def month_cost(self, name: str) -> float:
+        """#793: the dollars spent by the function `name` this month, its follow-up turns included."""
+        functions = self.state["months"].get(self._now().strftime("%Y-%m"), {}).get("functions", {})
+        return sum(float(v.get("cost_usd", 0.0)) for k, v in functions.items() if k in (name, f"{name}:suite"))
+
     def record(self, name: str) -> None:
         """Counts one request as made, before it leaves (a request that fails is still a request)."""
         now = self._now()

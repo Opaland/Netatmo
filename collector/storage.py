@@ -14,6 +14,8 @@ data/
   questions-ia.enc.json   #727: {period, answers: [{id, question, markdown}], facts, pseudonyms, model,
                            verified, usage, generated}, the answers of the month to fixed questions written
                            by Claude (collector/questions.py)
+  semaine.enc.json        #793: {period, from, to, markdown, facts, pseudonyms, model, verified, usage,
+                           generated}, the three lines of the week written by an agent (collector/weekly.py)
   2024.enc.json ...       {"daily":   {room: {"YYYY-MM-DD": Wh}},
                            "tariffs": {room: {"YYYY-MM-DD": [Wh $0, Wh $1, Wh $2]}},
                            "temps":   {room: {"YYYY-MM-DD": [measured °C, setpoint °C]}},

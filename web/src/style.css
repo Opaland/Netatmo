@@ -1082,12 +1082,14 @@ details.fold[open] > summary {
 .week-unusual {
   padding-left: var(--space-4);
 }
-/* #799: the days to come, under the week gone by, in the same fold */
+/* #799, #793: the days to come and the words of the week, under the week gone by, in the same fold */
+.week-note,
 .week-ahead {
   margin-top: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
+.week-note h3,
 .week-ahead h3 {
   margin: 0 0 var(--space-2);
   font-size: var(--font-md);

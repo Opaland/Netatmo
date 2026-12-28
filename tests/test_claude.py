@@ -189,6 +189,21 @@ def _scenario_questions(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxCl
     return store, claude.stored(store, questions.QUESTIONS_IA), client
 
 
+def _scenario_semaine(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
+    """#793: the week note; the agent's own loop is in tests/test_agent.py."""
+    import os
+
+    from collector import weekly
+
+    os.environ.pop(weekly.ENV_OFF, None)  # restored by the monkeypatch of tests/conftest.py
+    facts = weekly.week_facts(Store(demo_dir, "demo"))
+    client = _client(f"{MARK} : {facts['chauffage_kwh']} kWh de chauffage.")
+    store = _copy(demo_dir, path)
+    store.doc(weekly.WEEK_NOTE.document).clear()
+    assert weekly.generate(store, client=client)
+    return store, claude.stored(store, weekly.WEEK_NOTE), client
+
+
 # One scenario per declared function: how to run it on the demo with the fake client, the text of the
 # answer made of numbers of its own facts (and MARK). Returns the store, what was stored, the client. A
 # new function without its scenario fails `test_every_declared_function_has_its_contract_scenario`.
@@ -199,6 +214,7 @@ SCENARIOS = {
     "bilan-saison": _scenario_bilan("saison-2025-2026"),
     "bilan-annee": _scenario_bilan("annee-2025"),
     "questions": _scenario_questions,
+    "semaine": _scenario_semaine,
 }
 
 

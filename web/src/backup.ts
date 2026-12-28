@@ -41,6 +41,7 @@ export function backupNames(meta: BackupMeta): string[] {
     ...(meta.has_appliance_note ? ['electromenager'] : []), // #721: the appliances commented by the AI
     ...(meta.has_bilan ? ['bilan'] : []), // #722: the reviews of the seasons and years written by the AI
     ...(meta.has_ia_questions ? ['questions-ia'] : []), // #727: the answers to the fixed questions of the month
+    ...(meta.has_week_note ? ['semaine'] : []), // #793: « Le mot de la semaine »
     ...((meta.room30_years ?? []).length ? ['room30'] : []), // S-1.26: progress of the 30-min history
     ...years(meta.years, ''),
     ...years(meta.hourly_years, '.hourly'),

@@ -31,6 +31,13 @@ export const MANIFEST = {
     { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
     { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
+  categories: ['utilities', 'lifestyle'],
+  // Shown by the browser's install sheet (Android, Chrome on a computer): the demo, fictitious data.
+  // Never precached (vite.config.ts): the installed app has no use for them.
+  screenshots: [
+    { src: 'screenshots/mobile.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow' as const, label: 'Accueil : le mois en cours, comparé à une météo égale' },
+    { src: 'screenshots/bureau.png', sizes: '1280x720', type: 'image/png', form_factor: 'wide' as const, label: 'Accueil sur ordinateur' },
+  ],
   shortcuts: SHORTCUTS.map((s) => ({
     name: s.name,
     short_name: s.short_name,

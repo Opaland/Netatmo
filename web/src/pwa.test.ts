@@ -329,6 +329,15 @@ describe('manifeste (#357)', () => {
     }
     expect(SHORTCUTS.map((s) => s.hash)).toEqual(['accueil', 'pieces', 'usages', 'etat']);
   });
+  it('shows the install sheet one screenshot per form, at its real size, never precached', () => {
+    expect(MANIFEST.screenshots.map((s) => s.form_factor).sort()).toEqual(['narrow', 'wide']);
+    for (const s of MANIFEST.screenshots) {
+      const png = (readFileSync as unknown as (u: URL) => { readUInt32BE: (at: number) => number })(new URL(`../public/${s.src}`, import.meta.url));
+      expect(s.sizes).toBe(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
+    }
+    const config = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8');
+    expect(config).toContain("globIgnores: ['screenshots/**']");
+  });
   it('keeps a maskable icon', () => {
     expect(MANIFEST.icons.some((i) => 'purpose' in i && i.purpose === 'maskable')).toBe(true);
   });
