@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # D191: a branch updated by « Fusion Dependabot » starts no run by itself
 
 permissions:
   contents: read

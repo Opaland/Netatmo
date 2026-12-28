@@ -338,6 +338,8 @@ quand un outil la rend impossible à refaire.
   fusionner (liste d'inclusion), jamais celle des PR à éviter : ce qui arrive après son lancement
   doit être exclu par défaut. Une PR de Dependabot, ou de qui que ce soit d'autre que la routine,
   ne se fusionne pas sans geste du propriétaire.
+- **Depuis le 28/12** (D191, demande du propriétaire) : les PR de Dependabot sont fusionnées seules
+  par le workflow « Fusion Dependabot ». La liste d'inclusion reste la règle pour toute boucle.
 
 ### A31 · 11/12/2026 — Remettre un essai « rouge » par `git checkout` a effacé le test qu'il éprouvait
 
