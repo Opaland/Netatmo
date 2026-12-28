@@ -477,3 +477,11 @@ quand un outil la rend impossible à refaire.
   fichier, le filtre disparaît et toute la suite est lancée. La porte (`vitest run`) n'est pas touchée.
 - **Conduite** : les fichiers d'abord, les options ensuite ; et lire **le nombre de fichiers** lancés (« Test
   Files 3 passed » pour quatre demandés), pas seulement la couleur.
+
+### A42 · 28/12/2026 — Une chaîne de workflows supposée, jamais essayée
+
+- **Ce qui s'est passé** : « Fusion Dependabot » relance la CI d'une branche avec `GITHUB_TOKEN` et comptait
+  sur la fin de cette CI (`workflow_run`) pour se réveiller. Elle ne l'a pas réveillé : la CI de la PR 997
+  était verte et rien ne bougeait. Les tests du script, sans GitHub, ne pouvaient pas le voir.
+- **Conduite** : ce qui dépend du déclenchement d'un workflow par un autre s'observe sur GitHub avant d'être
+  affirmé ; un passage programmé assez fréquent ne dépend d'aucune chaîne.

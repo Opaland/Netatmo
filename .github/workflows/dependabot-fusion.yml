@@ -7,7 +7,8 @@ on:
     workflows: [CI]
     types: [completed]
   schedule:
-    - cron: "41 */3 * * *" # catches up when a chain of runs stops
+    # What a run of GITHUB_TOKEN started wakes no workflow_run (A42): this is what picks the work up again
+    - cron: "11,41 * * * *"
   workflow_dispatch:
 
 permissions:
