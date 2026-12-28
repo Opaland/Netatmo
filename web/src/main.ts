@@ -29,6 +29,7 @@ import { dismissTip, finishOnboarding, needsOnboarding, readFlags, tipPending } 
 import { onboardingHeader } from './views/onboarding';
 import { SIMPLE_PAGES } from './views/proche';
 import { followTabBar } from './tabbar';
+import { closeAnonymised } from './views/report';
 import * as settings from './views/settings';
 import { html } from './trusted';
 import { stateTone, tagClass } from './tag';
@@ -200,6 +201,7 @@ function render() {
 
 function finishRender(route: Route, key: string, changed: boolean, focus: string | null, keepTab: string | null, keepY: Anchor | null) {
   document.title = documentTitle(route); // D100
+  if (changed) closeAnonymised(); // #1140: kept while the report is shown, not beyond
   followTabBar(app.querySelector('.tabs')); // #747: the page keeps the height of the bar free
   renderView(document.getElementById('view')!, route);
   shownRoute = key;
@@ -624,6 +626,7 @@ onDatasetOpened(() => {
 // #232: the decrypted documents and what was computed from them are forgotten on lock.
 onLock(clearDataCaches);
 onLock(clearMemo);
+onLock(closeAnonymised);
 // #1144: a window left open (chart settings, research export) stays in the top layer, over the lock
 // screen: the passphrase could not be typed. Removed, not closed: nothing to give the focus back to.
 onLock(() => document.querySelectorAll('dialog').forEach((d) => d.remove()));

@@ -58,7 +58,26 @@ function stoppedNote(from: string, to: string, change: number, records: DayRecor
   return off.length ? ` Une partie vient ${why}, pas des réglages : ${esc([...new Set(off.map((s) => `${s.name}, radiateur ${offlineText(s.run)}`))].join(' ; '))}.` : '';
 }
 
+/**
+ * #1140: the anonymised report asked for (its year or « lease »), null: the full report. Kept while
+ * the page is shown, so that a redraw (theme, chart setting) never puts the names back before printing.
+ */
+let anonymised: number | 'lease' | null = null;
+/** Back to the full report: the page left, or the app locked. */
+export const closeAnonymised = () => void (anonymised = null);
+
+function drawAnonymised(view: HTMLElement) {
+  return lazyCard(
+    () => import('./annual-share'),
+    (m) => {
+      if (anonymised !== null && view.isConnected) m.renderAnonymised(view, anonymised, (v) => (anonymised = v));
+    },
+    { zone: view, what: 'Rapport anonymisé' },
+  );
+}
+
 export function renderReport(view: HTMLElement) {
+  if (anonymised !== null) return void drawAnonymised(view);
   const years = ds!.meta.years;
   const year = state.reportYear ?? years[years.length - 1];
   const all = ds!.records;
@@ -237,14 +256,24 @@ export function renderReport(view: HTMLElement) {
 /** Print button. Returns true when the click belonged to this view. */
 export function handleClick(btn: HTMLElement): boolean {
   if (btn.dataset.anonClose !== undefined) {
+    closeAnonymised();
     rerender();
     document.getElementById('report-anon')?.focus(); // #1143: where the reader left from
     return true;
   }
   if (btn.id === 'report-anon') {
     // S-6.4: anonymised report for a third party, lazy module
-    void lazyAction(btn, () => import('./annual-share'), (m) => ds && m.renderAnonymised(document.getElementById('view')!, m.anonDefault(Number(btn.dataset.yearAnon))), // #1144: not once locked
-      'Rapport anonymisé');
+    void lazyAction(
+      btn,
+      () => import('./annual-share'),
+      (m) => {
+        const view = document.getElementById('view');
+        if (!ds || !view) return; // #1144: not once locked
+        anonymised = m.anonDefault(Number(btn.dataset.yearAnon));
+        m.renderAnonymised(view, anonymised, (v) => (anonymised = v));
+      },
+      'Rapport anonymisé',
+    );
     return true;
   }
   if (btn.id !== 'print') return false;

@@ -433,6 +433,25 @@ try {
       check(pad[0] >= 50 && pad[1] >= 55, `#1141 : marges du PDF anonymisé ${pad.join(' × ')} px (14 × 16 mm attendus)`);
       await p.emulateMedia({ media: 'screen' });
 
+      // #1140: a redraw of the page (theme of the system, a chart setting) keeps the anonymised report
+      const anonymised = async (when) => {
+        await turn(p);
+        await ready(p);
+        const n = await p.locator('#view .anon-report #anon-chart canvas').count();
+        check(n > 0 && !(await p.locator('#report-chart').count()), `#1140 : après ${when}, le rapport complet (nominatif) a remplacé le rapport anonymisé`);
+      };
+      await p.emulateMedia({ colorScheme: 'dark' });
+      await anonymised('le passage au thème sombre');
+      await p.locator('#view [data-chart-settings]').first().click();
+      await p.locator('#chart-sheet [data-chart-pref="points"]').click();
+      await p.locator('#chart-sheet button[type=submit]').click();
+      await anonymised('un réglage de graphique');
+      // ... and only while the report is shown: left, it opens again with the full report
+      await go(p, 'accueil');
+      await go(p, 'rapport');
+      check(!(await p.locator('.anon-report').count()), '#1140 : le rapport anonymisé reste après avoir quitté la page');
+      await p.click('#report-anon');
+      await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
       // #1143: « Rapport complet » goes back to the full report
       await p.locator('#view .anon-report').getByText('Rapport complet').click();
       await turn(p);

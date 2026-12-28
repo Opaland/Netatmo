@@ -124,7 +124,7 @@ function secrets(): string[] {
 }
 
 /** S-6.4: replace the content of the report view with the anonymised report. */
-export function renderAnonymised(view: HTMLElement, year: number | 'lease') {
+export function renderAnonymised(view: HTMLElement, year: number | 'lease', chosen: (year: number | 'lease') => void) {
   disposeAll(view);
   const data = anonData(year);
   const markup = anonReportHtml(data);
@@ -161,6 +161,9 @@ export function renderAnonymised(view: HTMLElement, year: number | 'lease') {
   }
   view.querySelector<HTMLSelectElement>('[data-anon-year]')!.addEventListener('change', (e) => {
     const v = (e.target as HTMLSelectElement).value;
-    renderAnonymised(view, v === 'lease' ? 'lease' : Number(v));
+    const next = v === 'lease' ? 'lease' : Number(v);
+    chosen(next);
+    renderAnonymised(view, next, chosen);
+    view.querySelector<HTMLElement>('[data-anon-year]')?.focus(); // #1146: the list was drawn anew
   });
 }
