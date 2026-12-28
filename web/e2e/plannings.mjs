@@ -127,10 +127,10 @@ try {
       .catch(() => errors.push('⚙ Mon contrat : la plage d’été n’est pas relue avec sa saison'));
     const seasonal = await text(page, '#hc-now');
     check(
-      /Heures creuses selon la saison\. Du 1er avril au 31 octobre, saisies dans Paramètres → Mon contrat\s: 0\sh 20 → 5\sh 20, 12\sh → 15\sh depuis le 1er octobre 2026/.test(seasonal),
+      /Heures creuses selon la saison\. Du 1er avril au 31 octobre, saisies dans Paramètres → Contrat et prix\s: 0\sh 20 → 5\sh 20, 12\sh → 15\sh depuis le 1er octobre 2026/.test(seasonal),
       `⚙ Mon contrat : les plages d’été ne sont pas dites → ${seasonal}`,
     );
-    check(/Du 1er novembre au 31 mars, saisies dans Paramètres → Mon contrat\s: 0\sh 20 → 5\sh 20 depuis le 1er octobre 2026/.test(seasonal), `⚙ Mon contrat : les plages d’hiver ne sont pas dites → ${seasonal}`);
+    check(/Du 1er novembre au 31 mars, saisies dans Paramètres → Contrat et prix\s: 0\sh 20 → 5\sh 20 depuis le 1er octobre 2026/.test(seasonal), `⚙ Mon contrat : les plages d’hiver ne sont pas dites → ${seasonal}`);
     check(/Pour contrôle, vos relevés des jours chauffés montrent\s: 22\sh → 6\sh/.test(await text(page, '#hc-read')), '⚙ Mon contrat : les plages lues ne restent pas à l’écran pour contrôle');
     check((await rows.nth(3).locator('[data-hc=season]').inputValue()) === 'summer', '⚙ Mon contrat : la saison n’est pas remise dans le formulaire');
     // each field of a range has its label, the season too (WCAG 1.3.1, 4.1.2)

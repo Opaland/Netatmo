@@ -287,6 +287,7 @@ def _weather(s: Settings, store: Store, home, sources: Sources, keep: dict | Non
     first = store.first_day()
     if not first:
         return None
+    failure = None
     if s.netatmo_client_id and s.netatmo_refresh_token:
         from .station import Station, StationError
 
@@ -309,12 +310,23 @@ def _weather(s: Settings, store: Store, home, sources: Sources, keep: dict | Non
             return "netatmo"
         except (StationError, httpx.HTTPError, FormatError, CallCapReached) as err:
             sources.error("netatmo", err)
-            _warn(f"{redact.safe_message(err)} — repli sur Open-Meteo")
+            failure = redact.safe_message(err)
     if home.latitude is None or home.longitude is None:
+        if failure:
+            _warn(failure)
         _warn("Coordonnées de la maison inconnues : pas de météo")
         return None
-    from .weather import open_meteo
+    from .weather import open_meteo, station_provides_outdoor
 
+    # #1068: a fallback is only announced, and reported "ok", when a call is really made.
+    if station_provides_outdoor(store.doc("weather")):
+        _warn(
+            f"{failure or 'Station Netatmo non configurée'} — pas de repli sur Open-Meteo :"
+            " les températures extérieures viennent de la station"
+        )
+        return store.doc("weather").get("source")
+    if failure:
+        _warn(f"{failure} — repli sur Open-Meteo")
     try:
         open_meteo(store, home.latitude, home.longitude, home.timezone, first)
         sources.ok("open-meteo")

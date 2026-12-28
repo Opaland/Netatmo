@@ -5,7 +5,7 @@
 import { ds, rerender } from '../app';
 import { addDays } from '../aggregate';
 import { alertHtml, countedNote } from '../components';
-import { dayLong, localDay, monthLong } from '../glossary';
+import { dayLong, localDay, monthLong, ofMonth } from '../glossary';
 import { loadNote, saveNote } from '../local-store';
 import { type Answers, RISE_MIN, type StoveFires, checkAnswers, fireClarity, isCovered, parseAnswers, slotTime, spanText } from '../stove-fires';
 import { html } from '../trusted';
@@ -47,7 +47,7 @@ function monthHtml(f: StoveFires, ym: string): string {
   const n = rows.length;
   return `<h3 class="fires-month">${esc(monthLong(ym))} : ${n ? `${n} soir${n > 1 ? 's' : ''} de flambée` : 'aucune flambée trouvée'}</h3>
     <div class="fires-grid" aria-hidden="true">${cells.join('')}</div>
-    ${n ? `<ul class="fires-list" aria-label="Flambées de ${esc(monthLong(ym))}">${rows.join('')}</ul>` : ''}`;
+    ${n ? `<ul class="fires-list" aria-label="Flambées ${esc(ofMonth(ym))}">${rows.join('')}</ul>` : ''}`;
 }
 
 export function renderFires(el: HTMLElement) {

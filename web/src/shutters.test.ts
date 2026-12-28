@@ -26,6 +26,7 @@ describe('shutters notes (S-9.6)', () => {
     const csv = notesCsv(['2025-01-01', '2025-01-03']);
     expect(csv).toBe('date;volets_fermes\r\n2025-01-01;1\r\n2025-01-03;1\r\n');
     expect(parseNotesCsv(csv)).toEqual(['2025-01-01', '2025-01-03']);
+    expect(parseNotesCsv('2025-13-45\n2025-02-30;1\n2024-02-29')).toEqual(['2024-02-29']); // #1085: real days only
     expect(parseNotesCsv('2025-02-01,0\n"2025-02-02";oui\n2025-02-03')).toEqual(['2025-02-02', '2025-02-03']);
   });
 

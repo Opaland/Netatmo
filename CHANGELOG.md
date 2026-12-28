@@ -1,6 +1,6 @@
 # Historique des versions
 
-## Après la v3.1 — 26 décembre 2026 : de l'archive au conseiller (premiers pas)
+## v3.2.0 — 28 décembre 2026 : de l'archive au conseiller (premiers pas)
 
 Demandé par le propriétaire le 26/12/2026 (« fais avancer l'appli, regarde si elle doit prendre un
 virage »). L'audit et la proposition sont dans
@@ -81,9 +81,17 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un trou dans un export Home Assistant n'efface plus de consommation** (#1069) : au-delà de 45 jours entre
+  deux relevés d'un compteur, ses jours étaient écrits à 0 kWh, par-dessus les valeurs déjà enregistrées. Ils
+  restent maintenant absents. Des zéros déjà écrits ne disparaissent qu'en ré-important un export complet.
+- **Meross : une prise « sans réponse » dit le type d’erreur** (#1071), dans le journal et l’état des sources ;
+  le nom du type seulement, jamais son message, un nom ni un identifiant.
 - **Volets : les jours de changement d'heure ne sont plus décalés** (#1067) : ouverture, fermeture et position à
   22 h se lisent à l'heure de la pendule (elles étaient fausses d'une heure). Les jours déjà enregistrés ne sont pas
   recalculés (le journal n'est pas conservé).
+- **Bilan de l’IA : « hiver, d’octobre à avril »** (#1064, D167), comme à l’écran ; et la démonstration se
+  construit aussi à une date sans relevé par tarif.
+- **Les alertes de la nuit n'agissent que sur leurs propres issues** (#1082) : chaque recherche d'une alerte ouverte ne retient que les issues des workflows, et un test le vérifie. Une issue d'un tiers au même titre n'est plus prise pour l'alerte.
 - **La démonstration n'a plus qu'une part d'heures creuses** (#1041) : « Mes plannings », qui lit les
   demi-heures, et « Usages », qui lit les relevés par tarif, ne disaient pas la même chose (environ 4 % du
   chauffage contre 32 %). Les relevés par tarif de la démonstration se calculent maintenant sur ses demi-heures ;
@@ -134,11 +142,17 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Des prises Meross qui ne répondent plus se voient** (V3) : après trois nuits de suite sans aucune
   prise qui réponde, la source est dite en échec (jusqu'ici, réussie). Une nuit avec une réponse remet le
   compte à zéro.
+- **Des statistiques journalières de Home Assistant se ré-importent autour d'un changement d'heure** (#1070) :
+  le jour de 23 h ou de 25 h faisait juger des jours « partiels », et leurs anciennes valeurs restaient.
+- **Plus de « repli sur Open-Meteo » annoncé sans qu'il ait lieu** (#1068) : quand les températures viennent de
+  la station Netatmo et qu'elle échoue, le journal dit qu'il n'y a pas de repli et la source Open-Meteo n'est plus
+  notée réussie. Les jours manquants ne sont toujours pas complétés.
 
 ### Application
 
 #### Nouveautés : fonctionnalités
 
+- **Le numéro de version se lit dans ⚙ À propos** : « Version 3.2.0 » ; le toucher montre trois nouveautés en clair.
 - **Couverture de mesure de votre tableau** (deuxième tranche de #349, D190) : dans la carte *Tableau
   électrique*, repliée : les circuits mesurés par Intuis (pièce ou chauffe-eau), les autres du plus gros
   calibre au plus petit, et la part de la consommation du compteur que font les pièces mesurées, sur les
@@ -307,6 +321,17 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Le 1er janvier, le rapport annuel s'ouvre sur l'année qui vient de se terminer** (#1076) quand ses données vont jusqu'au 31 décembre ; sinon sur la précédente, comme avant. Une année déjà choisie sur l'appareil reste.
+- **Mensualité en attente de réponse** : changer le mois, le nombre ou « Déjà versé » n'enregistre plus le
+  nouveau montant sans avoir répondu à « correction ou changement ? » (l'autre champ est enregistré avec
+  l'ancien). Au clavier, Tab atteint la question, et la réponse garde le focus sur la carte.
+- **Tableau électrique au clavier** : retirer ou ajouter un disjoncteur, une rangée ou un tableau, ou
+  revenir au tableau du foyer, ne fait plus perdre le focus.
+- **Heures creuses** : la phrase renvoie à « Paramètres → Contrat et prix », le nom de la page (et non plus
+  « Mon contrat »).
+- **Une ligne illisible des tarifs de la CRE est écartée** (#1084) : une date qui n'existe pas ou un prix qui n'est pas un nombre ne peut plus donner un coût « NaN € ». Sur les trois fichiers publiés, les lignes lues sont les mêmes en nombre qu'avant.
+- **Ce qui part à l’IA dit « une fois par hiver (d’octobre à avril) »** pour le bilan (#1074, D167), et non
+  « par saison de chauffe », que les écrans comptent du 1er septembre au 31 août.
 - **Mensualité mal tapée** (#1052) : l’appli demande « correction ou changement ? » avant d’enregistrer une
   nouvelle mensualité ; une erreur corrigée n’annonce plus un faux remboursement.
 - **« Coupée au tableau » reste à sa place** (#1054, revue) : une coupure notée après coup ne renomme plus une
@@ -479,6 +504,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   de « aucun relevé ce jour-là » ; il n'est plus compté dans le reste du compteur.
 - **Le bilan écrit par l'IA nomme sa période** : « hiver 2025-2026, d'octobre à avril », et non « saison de
   chauffe », qui va de septembre à août partout ailleurs (D167, à confirmer ; #828).
+- **L'import des soirs « volets fermés » ne garde que des jours qui existent** (#1085), à l'import comme à la relecture.
 
 #### Enablers techniques
 
@@ -497,6 +523,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   jour, le mois ou l'année et non plus sur le champ.
 - **Le balayage et le clavier dans un sixième job de la CI** (`e2e-balayage`, D95) : ils tournent en
   parallèle du job `e2e` au lieu d'en allonger la durée ; la porte locale les joue toujours.
+- **« d’octobre », « d’avr. »** (#1077) : le lien « Pourquoi ? » de l'Accueil (lecteur d'écran) l'écran « Expliquer un mois » et la liste des flambées (lecteur d'écran) élident « de » devant avril, août et octobre.
+- **Dependabot attend quatorze jours avant de proposer une version pip ou une action toute juste publiée** (#1083), comme pour npm ; les correctifs de sécurité ne sont pas retardés. Un test le vérifie.
 
 ## v3.1 — décembre 2026 : prises Meross
 

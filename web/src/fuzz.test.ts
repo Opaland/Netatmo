@@ -11,6 +11,7 @@
 import { MAX_BOARDS, MAX_BREAKERS, MAX_ROWS, RATINGS, USES, breakersOf, cutRooms, panelJson, parsePanel } from './panel';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COLD_DAYS, COLD_MAX_ROOMS, parseColdConfig, parseColdDraft } from './cold';
+import { parseTempoCsv, parseTrveCsv } from './analysis';
 import { parseAuditReport } from './audit-report';
 import auditFixture from './__fixtures__/audit-report.json';
 import { ARGON2_MAX, ARGON2_MIN, BadEnvelope, checkEnvelope, checkKeyInfo, decryptEnvelope } from './crypto';
@@ -44,7 +45,7 @@ import { MAX_ANSWERS, isCovered, parseAnswers, parseFires } from './stove-fires'
 import { addDays } from './aggregate';
 import { CATCH_UP_SERIES, askedInVain, catchUpOf } from './data-quality';
 import { INPUT_FIELDS, MAX_ROOFS, ROOF_FIELDS, parseLocation, parseLocationDraft, parsePvgisFile, parseSolarDoc, parseSolarInputs } from './solar';
-import { type VoletsDoc, evenings, loadNotes, recentFailures, shutterNames, summarize } from './shutters';
+import { type VoletsDoc, evenings, loadNotes, parseNotesCsv, recentFailures, shutterNames, summarize } from './shutters';
 import { readMark } from './storage';
 import { opensWith } from './sealed-notes';
 import { parseTenant } from './tenant';
@@ -594,7 +595,14 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
     fuzz('loadNotes', (r) => {
       vi.stubGlobal('localStorage', storageWith(storedText(r)));
       const days = loadNotes();
-      assert(days.every((d) => DAY.test(d)), 'jour');
+      assert(days.every(realDay), 'jour');
+      assert(days.every((d, i) => i === 0 || days[i - 1] < d), 'ordre ou doublon');
+    });
+    fuzz('parseNotesCsv', (r) => {
+      const day = () => pick(r, ['2026-01-15', '2024-02-29', '2025-02-29', '2025-13-45', '2026-00-00', ...STRINGS]);
+      const text = r() < 0.1 ? randomString(r) : Array.from({ length: Math.floor(r() * 5) }, () => `${day()}${pick(r, ['', ';1', ';0', ',non'])}`).join('\n');
+      const days = parseNotesCsv(text);
+      assert(days.every(realDay), `jour ${days}`);
       assert(days.every((d, i) => i === 0 || days[i - 1] < d), 'ordre ou doublon');
     });
   });
@@ -876,6 +884,24 @@ describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
       const s = () => (r() < 0.5 ? pick(r, ['0,21', '0.2', '21', '', '-1', '1e-3', 'NaN', 'Infinity']) : randomString(r));
       const o = parseMarketForm({ name: s(), weekHp: s(), weekHc: s(), weekendHp: s(), weekendHc: s(), holidays: true, monthly: s() });
       assert(typeof o === 'string' ? o.length > 0 : readMarketOffer(o) !== null, 'offre acceptée puis refusée à la relecture');
+    });
+  });
+
+  it('tarifs CRE (fichier venu du web) : des jours réels et des nombres finis, ou la ligne écartée', () => {
+    const heads = [
+      'DATE_DEBUT;DATE_FIN;P_SOUSCRITE;PART_FIXE_TTC;PART_VARIABLE_TTC',
+      'DATE_DEBUT;DATE_FIN;P_SOUSCRITE;PART_FIXE_TTC;PART_VARIABLE_HC_TTC;PART_VARIABLE_HP_TTC',
+      'DATE_DEBUT;DATE_FIN;P_SOUSCRITE;PART_FIXE_TTC;PART_VARIABLE_HCBleu_TTC;PART_VARIABLE_HPBleu_TTC;PART_VARIABLE_HPRouge_TTC',
+    ];
+    const cell = (r: Rng) => (r() < 0.6 ? pick(r, ['01/02/2025', '31/07/2025', '9', '0,25', '220,1']) : pick(r, ['', '31/02/2025', '2025-02-01', 'n/d', '-1', 'Infinity', ...STRINGS]));
+    fuzz('tarifs CRE', (r) => {
+      const lines = Array.from({ length: Math.floor(r() * 4) }, () => Array.from({ length: Math.floor(r() * 9) }, () => cell(r)).join(';'));
+      const text = r() < 0.05 ? randomString(r) : [pick(r, heads), ...lines].join('\n');
+      for (const row of [...parseTrveCsv(text), ...parseTempoCsv(text)]) {
+        assert(realDay(row.from) && (row.to === null || realDay(row.to)), `jour ${row.from} ${row.to}`);
+        const numbers = 'prices' in row ? [row.kva, row.fixedYear, ...Object.values(row.prices).flat()] : [row.kva, row.fixedYear, row.hc, row.hp];
+        assert(numbers.every((x) => Number.isFinite(x) && x >= 0), `nombre ${numbers}`);
+      }
     });
   });
 

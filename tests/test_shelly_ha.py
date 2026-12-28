@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -12,7 +12,7 @@ import pytest
 from collector import shelly
 from collector.budget import METER
 from collector.config import Settings
-from collector.homeassistant import ImportFormatError, import_file, parse
+from collector.homeassistant import ImportFormatError, import_bytes, import_file, parse
 from collector.schema import FormatError
 from collector.storage import Store
 
@@ -285,6 +285,21 @@ def test_import_csv_and_statistics_and_errors_never_quote_content(tmp_path):
         assert "Secret" not in str(err.value) and "secret" not in str(err.value)
 
 
+@pytest.mark.parametrize(("month", "first_day"), [(3, 27), (10, 23)])  # 23 h day, then 25 h day
+def test_daily_statistics_across_a_dst_change_are_whole_days(tmp_path, month, first_day):
+    def export(value):
+        rows = [
+            {"start": datetime(2026, month, d, tzinfo=ZoneInfo(TZ)).isoformat(), "mean": value}
+            for d in range(first_day, first_day + 5)
+        ]
+        return json.dumps({"statistics": {"sensor.sonde": rows}, "units": {"sensor.sonde": "°C"}}).encode()
+
+    store = Store(tmp_path / "data", "pw")
+    import_bytes(store, export(19), TZ)
+    assert import_bytes(store, export(21), TZ)["partial_kept"] == 0
+    assert {v["mean"] for v in store.doc("ha")["daily"]["h0"].values()} == {21.0}
+
+
 def test_cmd_import_ha_writes_encrypted_doc_and_prints_counts_only(tmp_path, capsys):
     import collector.__main__ as main
 
@@ -313,3 +328,30 @@ def test_imported_document_follows_the_published_schema(tmp_path):
     import_file(store, f, TZ)
     schema = json.loads((Path(__file__).parent.parent / "docs" / "import-ha.schema.json").read_text())
     jsonschema.validate(store.doc("ha"), schema)
+
+
+def energy_history(rows):
+    attrs = {"unit_of_measurement": "kWh", "device_class": "energy"}
+    states = [
+        {"entity_id": "sensor.compteur", "state": str(v), "last_changed": t.isoformat(), "attributes": attrs}
+        for t, v in rows
+    ]
+    return json.dumps([states]).encode()
+
+
+def test_counter_gap_too_long_to_spread_is_left_unknown_never_zero(tmp_path):
+    # 2 kWh a day, one reading per day at noon; then the same export with a two-month hole.
+    first = datetime(2026, 1, 1, 12, tzinfo=ZoneInfo(TZ))
+    full = [(first + timedelta(days=i), 100 + 2 * i) for i in range(70)]
+    holed = [(t, v) for t, v in full if not "2026-01-05" < t.date().isoformat() < "2026-03-05"]
+    store = Store(tmp_path / "data", "pw")
+    import_bytes(store, energy_history(full), TZ)
+    before = dict(store.doc("ha")["daily"]["h0"])
+    import_bytes(store, energy_history(holed), TZ)
+    assert store.doc("ha")["daily"]["h0"] == before  # nothing overwritten, not even the two boundary days
+
+    fresh = Store(tmp_path / "fresh", "pw")
+    import_bytes(fresh, energy_history(holed), TZ)
+    days = fresh.doc("ha")["daily"]["h0"]
+    assert not [d for d in days if "2026-01-05" <= d <= "2026-03-05"]  # absent = unknown
+    assert days["2026-01-04"] == days["2026-03-06"] == {"kwh": 2.0}

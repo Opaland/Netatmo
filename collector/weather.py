@@ -150,12 +150,17 @@ def _rows(body: dict) -> list[tuple[str, list[float]]]:
     return out
 
 
+def station_provides_outdoor(doc: dict) -> bool:
+    """A Netatmo station already provides the outdoor temperature: Open-Meteo does not fill it."""
+    return doc.get("source") not in (None, "open-meteo")
+
+
 def open_meteo(store: Store, lat: float, lon: float, tz: str, first_day: str, http: httpx.Client | None = None) -> int:
     """Fill weather.outdoor from first_day to today. Only missing / recent days are fetched."""
     http = http or httpx.Client(timeout=30.0)
     doc = store.doc("weather")
-    if doc.get("source") not in (None, "open-meteo"):
-        return 0  # a Netatmo station already provides the outdoor temperature
+    if station_provides_outdoor(doc):
+        return 0
     today = datetime.now(ZoneInfo(tz)).date()
     start = date.fromisoformat(first_day)
     # Refresh the last 10 days (archive values land late), fetch everything older once; the

@@ -160,3 +160,26 @@ describe('revue de code v3.0 : une note scellée de grande taille', () => {
     expect(await openLocal(sealed, key)).toEqual(value);
   });
 });
+
+// Mutation survivors of unpackGzip: the length written ahead of the gzip stream, at its bound.
+describe('#988 la longueur écrite devant le flux compressé', () => {
+  const open = async (extra: number) => {
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const zipped = new Uint8Array(await new Response(new Blob(['{"fictif":1}']).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    const pt = new Uint8Array(4 + zipped.length); // no padding: the stream ends with the plaintext
+    new DataView(pt.buffer).setUint32(0, zipped.length + extra);
+    pt.set(zipped, 4);
+    const iv = new Uint8Array(12);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, pt));
+    const sealed: Envelope = { v: 2, kdf: 'PBKDF2-SHA256', iter: MIN_ITERATIONS, salt: 'AAAA', iv: toB64(iv), ct: toB64(ct) };
+    return decryptEnvelope(sealed, key);
+  };
+
+  it('égale à ce qui reste : le contenu est lu', async () => {
+    expect(await open(0)).toEqual({ fictif: 1 });
+  });
+
+  it('un octet de trop : fichier abîmé, même si le flux se décompresse', async () => {
+    await expect(open(1)).rejects.toThrow('abîmé');
+  });
+});

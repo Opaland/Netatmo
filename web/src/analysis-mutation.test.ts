@@ -278,6 +278,11 @@ describe('#678 : le fichier HP/HC de la CRE', () => {
     const csv = `${TRVE_HEAD}\n;;6;0;1;0;0,1;0;0,2\n01/01/2024;;6;0;1;0;;0;0,2\n01/01/2024;;6;0;1;0;0,1;0;\n01/01/2025;;6;0;1;0;0,1;0;0,2`;
     expect(parseTrveCsv(csv).map((r) => r.from)).toEqual(['2025-01-01']);
   });
+  it('une ligne à jour impossible ou à valeur qui n’est pas un nombre est laissée (#1084)', () => {
+    const csv = `${TRVE_HEAD}\n;;9;0;n/d;0;x;0;0,2\n31/02/2025;;9;0;1;0;0,1;0;0,2\n01/01/2025;n/d;9;0;1;0;0,1;0;0,2\n01/01/2025;;9;0;n/d;0;0,1;0;0,2\n01/01/2025;;9;0;1;0;0,1;0;n/d`;
+    expect(parseTrveCsv(csv)).toEqual([]);
+    expect(parseTempoCsv('DATE_DEBUT;P_SOUSCRITE;PART_FIXE_TTC;PART_VARIABLE_HPRouge_TTC\n;9;1;0,6\n01/01/2025;9;n/d;0,6\n01/01/2025;9;1;x')).toEqual([]);
+  });
   it('une offre à prix unique (Base), même en première colonne', () => {
     const rows = parseTrveCsv('PART_VARIABLE_TTC;DATE_DEBUT;DATE_FIN;P_SOUSCRITE;PART_FIXE_TTC\r\n0,2516;01/02/2025;;9;220,1\r\n');
     expect(rows).toEqual([{ from: '2025-02-01', to: null, kva: 9, fixedYear: 220.1, hc: 0.2516, hp: 0.2516 }]);

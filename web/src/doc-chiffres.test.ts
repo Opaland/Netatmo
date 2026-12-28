@@ -119,3 +119,10 @@ describe('chiffres de la documentation (#362)', () => {
     }
   });
 });
+
+describe('index BMAD (#1073)', () => {
+  it('annonce les décisions jusqu’à la dernière du tableau', () => {
+    const numbers = [...read('docs/bmad/decisions.md').matchAll(/^\| D(\d+) /gm)].map((m) => Number(m[1]));
+    expect(read('docs/bmad/00-index.md')).toContain(`D1 à D${Math.max(...numbers)}`);
+  });
+});

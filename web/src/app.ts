@@ -402,7 +402,10 @@ function initDefaults(fresh: boolean) {
   if (historyPeriod(state.period, years) !== state.period) patch.period = historyPeriod(state.period, years);
   const lastYear = years[years.length - 1];
   if (!state.analyseYear || !years.includes(state.analyseYear)) patch.analyseYear = lastYear;
-  if (!state.reportYear || !years.includes(state.reportYear)) patch.reportYear = years.length > 1 ? years[years.length - 2] : lastYear;
+  if (!state.reportYear || !years.includes(state.reportYear)) {
+    // #1076: the last year once it is complete, else the one before
+    patch.reportYear = years.length > 1 && (ds!.meta.last_day ?? '') < `${lastYear}-12-31` ? years[years.length - 2] : lastYear;
+  }
   if (!ds!.weather) patch.climate = false;
   // S-12.1: once the shared contract caught up with this device's edit, follow it again.
   const shared = validContract(ds!.meta.contract);

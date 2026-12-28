@@ -540,6 +540,31 @@ partie lue comme équivalente : une borne reprise après un filtre qui l'a déj�
 pas tranchés. Mesure prise avant les corrections de l'accord avec le collecteur (#1027) : à refaire à la
 revue de fin de version.
 
+**Vague du 28/12/2026 (#1102, #1103, #1104, #1105).** Chaque test ajouté a été vu rouge sur son mutant.
+
+- **`collector/meross.py`** : 80,0 % (75 mutants, 12 survivants, 3 non couverts) ; les 15 rejoués à la
+  main après les tests : 14 rouges, 1 équivalent. **`collector/appliances.py`** : 74,2 % (125 mutants,
+  32 survivants, 1 erreur) ; rejoués à la main : 4 restent. Pas de nouvelle mesure complète des deux.
+- **`crypto.ts`** : Stryker donnait 88,9 %. 15 des survivants sont de faux survivants du lanceur
+  (constantes et fonctions évaluées à l'import) : appliqués à la main, ils font rougir `crypto*.test.ts`,
+  ainsi que `INSECURE_DOC`. Trois mutants réels (borne de la
+  longueur écrite devant le flux compressé) sont tués par les nouveaux tests ; aucun défaut du code.
+- **`room-offline.ts`** (1 102 mutants) : 87,3 % → 89,8 % mesuré ; parmi les restants, 19 sont de faux
+  survivants (vus rouges à la main) et 2 (ancres de la date d'une déclaration) sont tués par le
+  dernier test, soit 91,7 % (calculé, non remesuré). Les autres restants n'ont pas tous été lus.
+
+| Fichier : ligne | Mutant laissé | Raison |
+|---|---|---|
+| `meross.py` `keep` | `round(float(have[day]), 1)` → `2` | équivalent : la valeur gardée a été écrite à une décimale par `keep` |
+| `appliances.py` `appliance_facts` | `month[5:7]` → `[5:8]` | équivalent : `AAAA-MM` n'a que 7 caractères |
+| `appliances.py` `appliance_facts` | `prix_kwh_eur` : `p[1]` → `p[2]` | équivalent : la branche n'est prise que si `p[1] == p[2]` |
+| `appliances.py` `last_month` | `timedelta(days=1)` → `2` | équivalent : deux jours avant le 1er sont encore dans le mois précédent |
+| `appliances.py` `APPLIANCE_NOTE` | `max_tokens=2000` → `2001` | laissé : un réglage, un test ne ferait que le recopier |
+| `crypto.ts` `checkIterations`, `intIn` | `typeof … !== 'number'` retiré | équivalent : `Number.isInteger` le refuse déjà |
+| `crypto.ts` `checkKeyInfo` | `typeof info !== 'object'` → `false` | équivalent : pas de `salt` textuel, refusé ensuite |
+| `crypto.ts` `unpackGzip` | `RangeError('length')` → `''` | équivalent : le message est remplacé par le `catch` |
+| `crypto.ts` `toB64` | `i < b.length` → `<=` | équivalent : la tranche vide n'ajoute rien |
+
 ## 8. Fuzz à graine fixe des entrées non sûres (#359)
 
 `web/src/fuzz.test.ts` essaie chaque porte d'entrée sur 2 000 valeurs générées (graine fixe,

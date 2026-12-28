@@ -6,7 +6,7 @@ import { pctChange } from '../aggregate';
 import { activeRooms, ds } from '../app';
 import { alert, howDetails, list, countedText } from '../components';
 import { type Explanation, STEP_LABEL, type Step, explainMonth, explainWood, explainSentence, explainableMonths, kwhSigned, skippedDays, stepNote } from '../explain';
-import { dayShort, monthLong, monthShort, ofMonth, rangeLabel, signedPct } from '../glossary';
+import { dayShort, monthLong, monthShort, ofMonth, ofMonthShort, rangeLabel, signedPct } from '../glossary';
 import { offlineText } from '../room-offline';
 import { routeKey } from '../router';
 import { html } from '../trusted';
@@ -80,7 +80,7 @@ export function renderExplain(view: HTMLElement, asked?: string) {
   </section>
   ${offlineBlock(e)}${stoppedBlock(e)}
   <section class="card" id="explain-steps" aria-labelledby="explain-steps-title">
-    <div class="card-head"><h2 id="explain-steps-title">D’où vient l’écart</h2><span class="sub muted">kWh, de ${esc(monthShort(e.refFrom))} à ${esc(monthShort(e.from))}</span></div>
+    <div class="card-head"><h2 id="explain-steps-title">D’où vient l’écart</h2><span class="sub muted">kWh, ${esc(ofMonthShort(e.refFrom))} à ${esc(monthShort(e.from))}</span></div>
     <p class="card-sub">Chaque barre part de 0 : à droite ce qui a fait monter la consommation, à gauche ce qui l’a fait baisser. Les barres s’additionnent : ${esc(fmtKwh(e.ref))} ${esc(kwhSigned(e.delta).replace(/^([+−])/, '$1 '))} = ${esc(fmtKwh(e.now))}${Math.round(e.now) - Math.round(e.ref) === Math.round(e.delta) ? '' : ' (aux arrondis près)'}.</p>
     ${cascade(e)}
     ${list(e.steps.map((s) => stepRow(e, s)), 'Écart par cause')}
@@ -256,7 +256,7 @@ function howText(e: Explanation): string {
   // #677: the degree days of the reference are above 5 when `weather` is set (explain.ts)
   const wPct = w ? pctChange(w.now, w.ref) : null;
   return `<ul class="hint">
-    <li><strong>${STEP_LABEL.meteo}</strong> : le chauffage de ${esc(monthLong(e.refFrom))} multiplié par le rapport des degrés-jours (base 18 °C)${
+    <li><strong>${STEP_LABEL.meteo}</strong> : le chauffage ${esc(ofMonth(e.refFrom))} multiplié par le rapport des degrés-jours (base 18 °C)${
       w && wPct !== null ? `, ${Math.round(w.now)} contre ${Math.round(w.ref)} (${esc(signedPct(wPct))})` : ' ; météo inconnue sur l’une des périodes : pas de correction'
     }.</li>
     <li><strong>${STEP_LABEL.consignes}</strong> : l’écart de température demandée aux radiateurs, pièce par pièce (moyenne du jour, absences et plannings compris), compté environ 7 % du chauffage par degré (règle de l’ADEME).</li>

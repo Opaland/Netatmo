@@ -245,14 +245,17 @@ def _energy_days(points: list[tuple[float, float]], tz: str) -> dict[str, dict]:
     if not span:
         return {}
     kwh: dict[str, float] = defaultdict(float)
+    unknown: set[str] = set()  # days of an interval too long to be spread: absent, never 0
     prev: dict | None = None
     for t, v in pts:
         wh, _est = counter_step(prev, t, v)
         if wh is not None and prev is not None:
             for day, part in spread(prev["ts"], t, wh, tz).items():
                 kwh[day] += part
+        elif prev is not None:
+            unknown.update(spread(prev["ts"], t, 0.0, tz))
         prev = {"ts": t, "total": v}
-    return {d: {"kwh": round(kwh.get(d, 0.0), 3)} for d in _days_between(*span)}
+    return {d: {"kwh": round(kwh.get(d, 0.0), 3)} for d in _days_between(*span) if d not in unknown}
 
 
 def _numeric_days(points: list[tuple[float, float]], tz: str) -> dict[str, dict]:
@@ -282,7 +285,8 @@ def _day_seconds(day: str, zone: ZoneInfo) -> float:
 def _stat_days(s: Series, k: str, tz: str) -> tuple[dict[str, dict], set[str]]:
     """(daily aggregates, days only partly covered by the export). A statistics row covers
     `step` seconds (an hour, a day…: the smallest gap between two rows; a single row counts as
-    covering its day); a day whose rows cover less than the whole day is partial (#272)."""
+    covering its day); a day whose rows cover less than the whole day is partial (#272). From 23 h
+    up, a row is a whole day: local days last 23 to 25 h (#1070)."""
     zone = ZoneInfo(tz)
     rows = sorted(s.stats, key=lambda r: _ts(r["start"]) or 0)
     starts = [_ts(r["start"]) or 0 for r in rows]
@@ -321,7 +325,8 @@ def _stat_days(s: Series, k: str, tz: str) -> tuple[dict[str, dict], set[str]]:
                 "mean": round(sum(means) / len(means), 2),
             }
             covered[day] = len(means) * (step or 0)
-    partial = set() if step is None else {d for d in out if covered[d] < _day_seconds(d, zone) - 1}
+    hourly = step is not None and step < 23 * 3600
+    partial = {d for d in out if covered[d] < _day_seconds(d, zone) - 1} if hourly else set()
     return out, partial
 
 
