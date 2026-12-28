@@ -292,6 +292,10 @@ Le rattrapage des jours manquants (case « rattrapage », #569, `docs/audit-donn
 la collecte, dans les mêmes plafonds : il s'arrête seul au plafond, garde ce qu'il a ajouté, et se relance
 à la main.
 
+Lors d'une récupération de l'historique, une période dont les températures sont refusées est notée
+(`meta.temps_pending`) et redemandée seule à chaque collecte suivante, une requête par période,
+jusqu'à une réponse (#1137).
+
 ## Pièces au pas de 30 minutes (S-1.26)
 
 Intuis sert `sum_energy_elec$1/$2`, `temperature` et `sp_temperature` par pièce au pas `30min`, avec au

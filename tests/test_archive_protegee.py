@@ -14,9 +14,10 @@ import test_room30 as t30
 
 from collector import __main__ as main
 from collector import enedis, homeassistant, insights, station, sync
+from collector.api import ApiError
 from collector.budget import METER
 from collector.config import Settings
-from collector.model import WATER_HEATER, Home, Room
+from collector.model import HEATING, WATER_HEATER, Home, Room
 from collector.storage import Store
 
 
@@ -217,3 +218,54 @@ def test_a_re_import_without_attributes_keeps_the_type_of_the_sensor(tmp_path):
     sensor = store.doc("ha")["sensors"]["h0"]
     assert (sensor["kind"], sensor["unit"]) == ("energy", "Wh")
     assert store.doc("ha")["daily"] == before
+
+
+def test_temperatures_refused_during_a_backfill_are_asked_again(tmp_path):
+    """#1137: a failed request leaves its period to ask again, without redoing the whole history."""
+    store = Store(tmp_path, "pw")
+    home = Home("h", "n", "Europe/Paris", "b", [Room("A", "x", HEATING, [])])
+    now = int(datetime.now(UTC).timestamp())
+    down = {"temperatures": True}
+    asked: list[tuple[int, int]] = []
+
+    class Sy(sync.Syncer):
+        def home(self):
+            return home
+
+        def detect_strategy(self, h, now):
+            return ("home", "sum_energy_elec")
+
+        def _fetch_with(self, strategy, h, begin, end, scale="1day"):
+            return {"A": [(end - 3 * 86400, 100.0)] if end > now - 400 * 86400 else []}
+
+        def _fetch_cols(self, endpoint, mtype, h, begin, end, scale, **kwargs):
+            asked.append((begin, end))
+            if down["temperatures"]:
+                raise ApiError(endpoint="/api/gethomemeasure", status=500)
+            return {"A": [(begin + 86400, [19.0, 19.0])]}
+
+        def _fill_from_monthly(self, *args):
+            return 0
+
+        def _hourly(self, *args):
+            return 0
+
+        def _room30(self, *args, **kwargs):
+            pass
+
+    first = Sy(object(), store)  # type: ignore[arg-type]
+    first.run(backfill=True, save=False)
+    first.save(home)
+    missed = list(asked)
+    assert missed and not any(store.doc(str(y)).get("temps") for y in store.years())
+
+    for failing in (True, False):
+        down["temperatures"] = failing
+        asked.clear()
+        night = Sy(object(), Store(tmp_path, "pw"))  # type: ignore[arg-type]
+        night.run(days=35, save=False)
+        night.save(home)
+        assert set(missed) <= set(asked)
+    after = Store(tmp_path, "pw")
+    assert "temps_pending" not in after.meta
+    assert sum(len(after.doc(str(y)).get("temps", {}).get("A", {})) for y in after.years()) >= 2
