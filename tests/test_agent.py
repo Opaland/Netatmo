@@ -5,6 +5,7 @@ harness hold on every turn. No network: the fake client of tests/claude_factice.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import shutil
@@ -170,8 +171,8 @@ def test_a_number_is_checked_against_the_facts_and_the_tool_results(store):
 
 
 def test_the_follow_up_turns_have_their_own_ledger_name(store):
-    """The breaker compares a request with the median of the same name (#729): a follow-up turn, which
-    re-reads the whole conversation, is not compared with the first one."""
+    """The ledger of spending counts the follow-up turns apart; the breaker compares by kind of turn
+    (#1121, below)."""
     client = FauxClaude([appel("pieces_de_la_semaine"), final()])
     weekly.generate(store, client=client)
     day = LEDGER.state["days"][datetime.now(UTC).date().isoformat()]
@@ -336,3 +337,43 @@ def test_no_rewrite_after_a_cut_turn_holding_a_tool_call(store):
     client = FauxClaude([cut, final()])
     assert weekly.generate(store, client=client)
     assert len(client.created) == 1 and claude.stored(store, weekly.WEEK_NOTE)["verified"] is False
+
+
+# ------------------------------------------------------------------ #1121: the breaker and the kinds of turn
+def cout(r: SimpleNamespace, input_tokens: int, output_tokens: int) -> SimpleNamespace:
+    r.usage = SimpleNamespace(input_tokens=input_tokens, output_tokens=output_tokens)
+    return r
+
+
+def semaine_normale() -> list[SimpleNamespace]:
+    """Short tool turns, then a much longer text: an ordinary week."""
+    calls = [("pieces_de_la_semaine", 1200), ("meteo_de_la_semaine", 1700), ("jours_inhabituels", 2100)]
+    calls.append(("appareils_de_la_semaine", 2200))
+    turns = [cout(appel(name, id_=f"t{i}"), tokens, 80) for i, (name, tokens) in enumerate(calls)]
+    return [*turns, cout(final(), 2800, 2100)]
+
+
+def test_an_ordinary_week_note_does_not_trip_the_breaker(store):
+    assert weekly.generate(store, client=FauxClaude(semaine_normale()))
+    assert "breaker" not in LEDGER.state
+
+
+@pytest.mark.parametrize(
+    "runaway",
+    [
+        lambda: cout(appel("pieces_de_la_semaine"), 1500, 3000),  # a tool turn against the tool turns
+        lambda: cout(final(), 2800, 30000),  # a text against the texts
+    ],
+)
+def test_a_runaway_turn_of_the_agent_still_trips_the_breaker(store, runaway):
+    for _ in range(3):  # three of each kind known
+        LEDGER.state["recent"] = []  # not the hourly burst
+        client = FauxClaude([cout(appel("pieces_de_la_semaine"), 1500, 80), cout(final(), 2800, 2100)])
+        claude.ask(weekly.WEEK_NOTE, store, {"a": 1}, client)
+    assert "breaker" not in LEDGER.state
+    LEDGER.state["recent"] = []
+    bad = runaway()
+    client = FauxClaude([bad, final()])
+    with contextlib.suppress(claude.IABlocked):  # the turn after a runaway tool turn is not made
+        claude.ask(weekly.WEEK_NOTE, store, {"a": 1}, client)
+    assert LEDGER.state["breaker"]["reason"] == "cout-anormal"

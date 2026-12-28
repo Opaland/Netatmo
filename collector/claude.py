@@ -182,10 +182,10 @@ def _before_call(name: str) -> None:
     LEDGER.before_call(name)
 
 
-def _after_call(name: str, usage: dict | None) -> None:
+def _after_call(name: str, usage: dict | None, kind: str | None = None) -> None:
     """Told after every request, with its tokens and cost (None for the free key check): the ledger of
-    spending, and the breaker on an abnormal cost (#729)."""
-    LEDGER.after_call(name, usage)
+    spending, and the breaker on an abnormal cost (#729), compared within `kind` (`name` by default)."""
+    LEDGER.after_call(name, usage, kind)
 
 
 @contextmanager
@@ -452,7 +452,7 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
             {"name": t.name, "description": t.description, "input_schema": t.input_schema} for t in fn.tools
         ]
     while True:
-        # A follow-up turn re-reads the conversation: the breaker compares it with its own kind only.
+        # The ledger counts the follow-up turns apart (`month_cost` adds them back).
         name = f"{fn.name}:suite" if turns else fn.name
         if fn.tools and turns >= fn.max_turns:
             extra["tool_choice"] = {"type": "none"}
@@ -478,7 +478,11 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
             if turns and period is not None:
                 LEDGER.note_refusal(fn.name, period)  # #793: paid once, not every night
             raise
-        _after_call(name, add_usage(usage, response))
+        cost = add_usage(usage, response)
+        # #1121: the turns of an agent are of two kinds, short tool calls and a long text, only known
+        # from the answer: the breaker compares each with its own kind (a follow-up name mixed both).
+        kind = f"{fn.name}:{'outil' if response.stop_reason == 'tool_use' else 'texte'}" if fn.tools else name
+        _after_call(name, cost, kind)
         if response.stop_reason == "refusal":
             category = getattr(getattr(response, "stop_details", None), "category", None)
             log.warning("IA « %s » refusée par le modèle (catégorie %s)", fn.name, category)
