@@ -494,6 +494,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   jour, le mois ou l'année et non plus sur le champ.
 - **Le balayage et le clavier dans un sixième job de la CI** (`e2e-balayage`, D95) : ils tournent en
   parallèle du job `e2e` au lieu d'en allonger la durée ; la porte locale les joue toujours.
+- **Dependabot attend quatorze jours avant de proposer une version pip ou une action toute juste publiée** (#1083), comme pour npm ; les correctifs de sécurité ne sont pas retardés. Un test le vérifie.
 
 ## v3.1 — décembre 2026 : prises Meross
 
