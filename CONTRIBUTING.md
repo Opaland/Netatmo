@@ -204,7 +204,7 @@ sa propre zone, graphique compris, l'écrit par `replaceHtml` (`charts.ts`), qui
 graphiques qu'elle contenait : ECharts garde une instance en mémoire jusqu'à `dispose()`, quoi que
 devienne son élément (#840, nombre d'instances vivantes vérifié par `e2e/features.mjs`).
 
-Les données de démonstration se régénèrent avec `python -m collector demo` (phrase de passe « demo »).
+Les données de démonstration se régénèrent avec `python -m collector demo --today 2026-11-09` (phrase de passe « demo » ; la date que les tests de l'application attendent).
 
 ### Ajouter une fonction IA
 
@@ -259,7 +259,7 @@ Non négociables (détails dans [`docs/PROJET.md`](docs/PROJET.md#7-règles-de-s
 - **IA** : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et
   une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type, et
   une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (pièces, chauffe-eau, prises, coût, trois pistes d'économie), et
-  une fois par mois, les faits des questions toutes faites (coût, froid, pièce, chauffe-eau, autres usages, premier geste),
+  une fois par mois, les faits des questions toutes faites (coût, froid, pièce, chauffe-eau, autres usages, premier geste), une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, jours inhabituels, un jour en détail, prises et compteur, #793),
   pièces, capteurs et
   prises sous pseudonyme, et l'application montre exactement quoi (`tests/test_promesses.py`).
 - Une faille de sécurité se signale en privé au mainteneur, jamais dans une issue publique : comment,

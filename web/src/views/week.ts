@@ -3,14 +3,16 @@
 // three iPhone screens (#311, e2e/hauteurs-limites.mjs) with too little room for an open card.
 import { daysBetween } from '../periods';
 import { type DayRecord, pctChange } from '../aggregate';
+import { loadWeekNote } from '../data';
 import { shownExpected, shownGap } from '../analysis';
-import { ds } from '../app';
+import { ds, datasetDoc } from '../app';
 import { comparison } from '../components';
 import { type NoForecast, NO_FORECAST_TEXT, type ThreadDay, type WeekForecast, readForecast, readMade, threadDays, weekForecast } from '../forecast';
 import { fmt1 } from '../glossary';
 import { html } from '../trusted';
 import { costAvailable, costOf, esc, fmtEur, fmtKwh, lastDay, longDate, nf0, table, tableToggle } from '../ui';
 import { NO_CLIMATE_TEXT, WEEK_NOISE, type WeekSummary, spanText, weekSummary } from '../week';
+import { weekNoteHtml, weekNoteOf } from '../week-note';
 import { unmeasuredPhrase } from '../room-offline';
 import { roomNameShown, stoppedShown } from './offline-rooms';
 import { judgedOut } from './quality';
@@ -73,7 +75,7 @@ function noneUnusual(w: WeekSummary): string {
     : `Un seul jour jugé sur ${days}, il n’est pas inhabituel (les autres : ${others}).`;
 }
 
-export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => string = (id) => id): string {
+export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => string = (id) => id, note = ''): string {
   const span = spanText(w.from, w.to);
   const vs = `vs les mêmes jours de ${w.beforeTo.slice(0, 4)}, à climat égal`;
   const climate = w.climate !== null ? comparison(w.climate, vs, { neutral: Math.abs(Math.round(w.climate)) < WEEK_NOISE }) : `<span class="delta neutral">${esc(NO_CLIMATE_TEXT[w.noClimate!])}</span>`;
@@ -97,14 +99,28 @@ export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => str
     ${w.climate !== null && w.leftOut.size ? `<p class="hint muted" id="week-left-out">Comparaison ${esc(unmeasuredPhrase(w.leftOut, nameOf))}.</p>` : ''}
     ${unusual}
     <p class="hint muted">Les 7 derniers jours complets des données. « À climat égal » : le chauffage par degré-jour, comparé aux mêmes dates de l’an dernier ; sur une seule semaine, un écart de moins de ${WEEK_NOISE}\u00a0% arrive souvent sans que rien n’ait changé. Un jour inhabituel s’écarte nettement de ce qu’annonçait la température dehors, la règle de l’alerte du lendemain et de l’Historique.</p>
+    ${note}
     ${ahead}
   </details>`;
 }
 
-/** Fills the zone of the Accueil. */
+const noteDoc = datasetDoc((d) => loadWeekNote(d));
+
+/** #793: the text of the week for the card, '' without one (or not yet: `redraw` when it arrives). */
+function noteHtml(redraw: () => void): string {
+  if (!ds?.meta.has_week_note) return '';
+  const note = weekNoteOf(noteDoc.get(ds, (ok) => ok && redraw()));
+  return note ? weekNoteHtml(note, lastDay()) : '';
+}
+
+/** Fills the zone of the Accueil. The card keeps its fold when the text arrives. */
 export function fillWeek(zone: HTMLElement | null, records: DayRecord[]) {
   if (!zone?.isConnected) return;
-  zone.innerHTML = html(weekHtml(summaryOf(records), aheadHtml(forecastOf(records), costAvailable() ? heatingPrice() : null, readMade(ds!.forecastMade)), roomNameShown()));
+  const open = zone.querySelector<HTMLDetailsElement>('#week-card')?.open;
+  zone.innerHTML = html(
+    weekHtml(summaryOf(records), aheadHtml(forecastOf(records), costAvailable() ? heatingPrice() : null, readMade(ds!.forecastMade)), roomNameShown(), noteHtml(() => fillWeek(zone, records))),
+  );
+  if (open) zone.querySelector<HTMLDetailsElement>('#week-card')!.open = true;
 }
 
 const WEEKDAY = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];

@@ -19,6 +19,7 @@ from .roomstate import merge_snapshots, snapshot
 from .station import NOISY_ABOVE, aggregate_days, pressure_trends
 from .storage import KeyMap, Store
 from .stove import evening_from
+from .weekly import meta_flag as week_note_flag
 
 PARIS = ZoneInfo("Europe/Paris")
 ROOMS = [
@@ -1347,9 +1348,66 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
     _volets(store, today)
     home = {"id": "demo", "name": "Maison démo", "timezone": "Europe/Paris"}
     changed = store.save(home, rooms, extra)
+    flags: dict = {}
     if day_note(store):  # #720: computed on the saved demo (its rooms are in the meta)
-        changed += [f for f in store.save(home, rooms, {**extra, **day_note_flag(store)}) if f not in changed]
+        flags |= day_note_flag(store)
+    if week_note(store):  # #793: same
+        flags |= week_note_flag(store)
+    changed += [f for f in store.save(home, rooms, {**extra, **flags}) if f not in changed]
     return changed
+
+
+def week_note(store: Store) -> str | None:
+    """#793: « Le mot de la semaine » of the demo's last week, as the night would store it: the facts the
+    collector computes, a text made of their numbers only (an example, not Claude's). Returns the week,
+    None without a reading."""
+    from .insights import alias_names, restore_names
+    from .weekly import TOOLS, WEEK_NOTE, week_end, week_facts, week_of
+
+    facts = week_facts(store)
+    if not facts or "chauffage_kwh" not in facts:
+        return None
+
+    def fr(v: float) -> str:
+        return f"{v:.1f}".replace(".", ",").removesuffix(",0")
+
+    text = f"Le chauffage a pris {fr(facts['chauffage_kwh'])} kWh cette semaine"
+    if "chauffage_semaine_precedente_kwh" in facts:
+        text += f", contre {fr(facts['chauffage_semaine_precedente_kwh'])} la semaine d'avant"
+    text += ".\n"
+    rows = TOOLS[0].run(store, {})["pieces"]
+    heated = next((r for r in rows if r["usage"] == "chauffage" and "kwh" in r), None)
+    if heated:
+        facts["pieces"] = [heated]  # what the example looked at, as a tool result would
+        text += f"{heated['piece']} en tête, avec {fr(heated['kwh'])} kWh."
+    names = alias_names(store)
+    last = week_end(store)
+    store.replace(
+        WEEK_NOTE.document,
+        {
+            "period": week_of(last),
+            "from": (date.fromisoformat(last) - timedelta(days=6)).isoformat(),
+            "to": last,
+            "markdown": restore_names(text.strip(), names),
+            "facts": facts,
+            "pseudonyms": names,
+            "generated": f"{last}T04:40:00+00:00",
+            "model": "exemple (démo)",
+            "verified": True,
+            "usage": {
+                "requests": 3,
+                "input_tokens": 5200,
+                "output_tokens": 260,
+                "cache_read_input_tokens": 0,
+                "cache_creation_input_tokens": 0,
+                "cost_usd": 0.026,
+                "cost_eur": 0.0226,
+                "eur_per_usd": 0.87,
+                "served_by": ["claude-opus-5-5"],
+            },
+        },
+    )
+    return week_of(last)
 
 
 def day_note(store: Store, day: str | None = None) -> str | None:

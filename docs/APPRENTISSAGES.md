@@ -475,3 +475,19 @@ quand un outil la rend impossible à refaire.
   fichier, le filtre disparaît et toute la suite est lancée. La porte (`vitest run`) n'est pas touchée.
 - **Conduite** : les fichiers d'abord, les options ensuite ; et lire **le nombre de fichiers** lancés (« Test
   Files 3 passed » pour quatre demandés), pas seulement la couleur.
+
+### A42 · 28/12/2026 — Un fichier de tests neuf a écrasé un fichier existant du même nom
+
+- **Ce qui s'est passé** : pour un nouveau module « freshness », `cat > src/freshness.test.ts` a remplacé
+  les tests de la pastille « Données du … » (`freshness.ts` existait déjà). Vu parce que l'erreur
+  attendue (« module introuvable ») n'était pas celle obtenue ; remis par `git checkout`.
+- **Conduite** : avant de créer un fichier par redirection, vérifier que le nom est libre (`ls`, ou
+  l'outil d'écriture qui refuse d'écraser un fichier non lu) ; un premier « rouge » qui n'est pas celui
+  attendu se lit avant de continuer.
+
+### A43 · 28/12/2026 — Une démonstration régénérée « à aujourd'hui » a déplacé tous les chiffres verrouillés
+
+- **Ce qui s'est passé** : `python -m collector demo` sans date a régénéré la démo versionnée au jour
+  de la session ; dix tests de l'application ont rougi sur des chiffres sans rapport avec le changement.
+- **Conduite** : la démo versionnée se termine le 8 novembre 2026 : la régénérer avec
+  `python -m collector demo --today 2026-11-09`.

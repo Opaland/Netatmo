@@ -18,6 +18,9 @@ pytest -m claude                  # un vrai appel à Claude (payant, à la main)
 
 - Crochets (`.claude/settings.json` → `.claude/hooks/crochet.mjs`) : la porte rapide avant
   chaque `git commit` (commit refusé si elle est rouge) ; l'état de la CI de `main` au démarrage.
+- Agents du dépôt (`.claude/agents/`) : `relecteur-adverse`, `gardien-confidentialite`,
+  `verificateur-de-tests`. Skills (`.claude/skills/`) : `nouvelle-fonction-ia`,
+  `publier-une-version`, `verifier-pwa`. `web/src/claude-config.test.ts` vérifie leurs renvois.
 - Les copies de travail des agents (`.claude/worktrees/`) et `settings.local.json` ne sont
   pas versionnées.
 

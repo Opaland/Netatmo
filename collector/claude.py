@@ -17,6 +17,11 @@ invented number (AGENTS.md §5). So the harness, not the function, holds them:
   4. the tokens and the estimated cost are stored with the text (`store_answer`);
 - the per-run call cap (`METER.call("ia")`, MAX_CALLS_IA) and the classification of the errors
   (`key_refused`: a refused key opens « Jeton à renouveler », #716);
+- the TOOL LOOP of an agent (#793): a function that declares `tools` lets Claude choose what it
+  reads, turn after turn (at most `max_turns`, then `tool_choice` « none »). Every tool is read only,
+  its result passes contract 1 before being sent, its numbers count as facts for contract 2, and
+  every request of the loop goes through the guards below. `affordable` says whether the caps leave
+  room to finish a loop before it starts;
 - the REGISTRY of the AI functions (`declare`): `ask` refuses a function that is not declared, and
   `tests/test_claude.py` fails when a module calls Claude without going through here.
 
@@ -82,6 +87,17 @@ _MIN_NAME = 3
 
 # ------------------------------------------------------------------ registry
 @dataclass(frozen=True)
+class Tool:
+    """A tool of an agent (#793): `run(store, args)` reads the store, never writes it, and returns JSON
+    with pseudonyms only. It raises ValueError on arguments it cannot use (the model is told so)."""
+
+    name: str
+    description: str
+    input_schema: dict
+    run: Callable[[Store, dict], dict]
+
+
+@dataclass(frozen=True)
 class IAFunction:
     """One AI function, declared once with `declare`. Everything the request needs except the facts."""
 
@@ -101,6 +117,10 @@ class IAFunction:
     # from the part of the facts each part of the text may use (`unknown_numbers` on each), for both the
     # rewrite and `verified`. None: the whole text against all the facts.
     scope: Callable[[str, dict], list[float]] | None = None
+    # #793: an agent. `max_turns`: the requests that may still ask for a tool.
+    tools: tuple[Tool, ...] = field(default_factory=tuple)
+    max_turns: int = 0
+    month_usd: float = 0.0  # a monthly budget of its own (checked before starting), 0: none
 
 
 REGISTRY: dict[str, IAFunction] = {}
@@ -184,6 +204,23 @@ def check_key(cl=None) -> None:
     with _guarded("verification-cle"):
         cl.models.retrieve(MODEL)
     _after_call("verification-cle", None)
+
+
+def requests_needed(fn: IAFunction) -> int:
+    """The most requests one `ask` of `fn` can make: its tool turns, its text, its rewrites."""
+    return fn.max_turns + 1 + fn.rewrites
+
+
+def affordable(fn: IAFunction) -> bool:
+    """#793: whether the caps (of the run, of the day, of the month, of the function) and the breaker
+    leave room for a whole `ask` of `fn`. A loop cut in the middle is paid for nothing, and a burst of requests trips
+    the breaker, which only the owner rearms: an agent does not start without the room."""
+    cap = METER.caps.get(SOURCE)
+    if cap is not None and cap - METER.calls.get(SOURCE, 0) < requests_needed(fn):
+        return False
+    if fn.month_usd and LEDGER.month_cost(fn.name) >= fn.month_usd:
+        return False
+    return LEDGER.headroom() >= requests_needed(fn)
 
 
 # ------------------------------------------------------------------ contract 1: no name, no id
@@ -367,12 +404,38 @@ class Answer:
     truncated: bool = False  # stop_reason "max_tokens": kept as before #728, said in the log (count only)
 
 
+class ToolArgumentError(ValueError):
+    """A call the model got wrong. Its message is written by the tool and quotes nothing: it is sent
+    back. Any other error of a tool is a bug, and nothing of it leaves."""
+
+
+def _run_tool(fn: IAFunction, store: Store, block: Any) -> tuple[dict, object]:
+    """One tool call of the model: the `tool_result` to send back, and the data it holds (None on an
+    error). A result with a real name or id is never sent (contract 1)."""
+    tool = next((t for t in fn.tools if t.name == block.name), None)
+    result: dict = {"type": "tool_result", "tool_use_id": block.id}
+    try:
+        if tool is None:
+            raise ToolArgumentError("outil inconnu")
+        data = tool.run(store, dict(block.input or {}))
+    except ToolArgumentError as err:
+        return result | {"content": str(err), "is_error": True}, None
+    content = json.dumps(data, ensure_ascii=False)
+    n = leaks(content, store, fn.labels)
+    if n:
+        raise ContractError(
+            f"{fn.name} : {n} nom(s) ou identifiant(s) réel(s) dans un résultat d'outil, rien n'est envoyé"
+        )
+    return result | {"content": content}, data
+
+
 def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None = None) -> Answer:
     """Asks `fn` about `facts`, under the contract. Raises ContractError before any request when the
     facts carry a real name or id, CallCapReached at the per-run cap, IABlocked at a budget cap or
     with the breaker open (#729), and what the SDK raises
     (`key_refused` tells a refused key apart). A refusal of the model is kept in the ledger for
-    `period` (#821, `due`). The log carries counts only."""
+    `period` (#821, `due`). With `fn.tools`, the model may call them for `fn.max_turns` requests
+    (#793). The log carries counts only."""
     _declared(fn)
     content = check_facts(fn, store, facts)
     cl = cl or client()
@@ -380,9 +443,21 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
     usage = new_usage()
     text, truncated = "", False
     check = fn.scope or unknown_numbers
-    for attempt in range(fn.rewrites + 1):
+    seen: list[object] = []  # the data of the tool results, facts too for contract 2
+    known = facts
+    turns = rewrites = 0
+    extra: dict[str, Any] = {}
+    if fn.tools:
+        extra["tools"] = [
+            {"name": t.name, "description": t.description, "input_schema": t.input_schema} for t in fn.tools
+        ]
+    while True:
+        # A follow-up turn re-reads the conversation: the breaker compares it with its own kind only.
+        name = f"{fn.name}:suite" if turns else fn.name
+        if fn.tools and turns >= fn.max_turns:
+            extra["tool_choice"] = {"type": "none"}
         try:
-            with _guarded(fn.name):
+            with _guarded(name):
                 response = cl.beta.messages.create(
                     model=MODEL,
                     max_tokens=fn.max_tokens,
@@ -390,37 +465,63 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
                     fallbacks=FALLBACKS,
                     output_config={"effort": fn.effort},
                     system=fn.system,
-                    messages=messages,
+                    # a copy: the history is only ever added to
+                    messages=list(messages),
+                    **extra,
                 )
         except (CallCapReached, IABlocked) as err:
-            if not attempt:
-                raise
-            # #841: a cap or the breaker holds the REWRITE: the first text is paid for and counted,
-            # so it is kept, unverified (dropped, the function stayed due and paid again each night).
-            log.warning("IA « %s » : réécriture non demandée (%s), 1er texte gardé", fn.name, type(err).__name__)
-            break
-        _after_call(fn.name, add_usage(usage, response))
+            if rewrites:
+                # #841: a cap or the breaker holds the REWRITE: the first text is paid for and counted,
+                # so it is kept, unverified (dropped, the function stayed due and paid again each night).
+                log.warning("IA « %s » : réécriture non demandée (%s), 1er texte gardé", fn.name, type(err).__name__)
+                break
+            if turns and period is not None:
+                LEDGER.note_refusal(fn.name, period)  # #793: paid once, not every night
+            raise
+        _after_call(name, add_usage(usage, response))
         if response.stop_reason == "refusal":
             category = getattr(getattr(response, "stop_details", None), "category", None)
             log.warning("IA « %s » refusée par le modèle (catégorie %s)", fn.name, category)
             if period is not None:
                 LEDGER.note_refusal(fn.name, period)
             return Answer("", False, finish_usage(usage), refused=True)
+        if response.stop_reason == "tool_use" and turns < fn.max_turns:
+            results = []
+            try:
+                for block in response.content:
+                    if block.type == "tool_use":
+                        result, data = _run_tool(fn, store, block)
+                        results.append(result)
+                        if data is not None:
+                            seen.append(data)
+            except Exception:
+                if period is not None:  # the same data would fail the same way tomorrow, paid again
+                    LEDGER.note_refusal(fn.name, period)
+                raise
+            messages += [{"role": "assistant", "content": response.content}, {"role": "user", "content": results}]
+            known = {"faits": facts, "outils": seen}
+            turns += 1
+            continue
         truncated = response.stop_reason == "max_tokens"
         if truncated:
             log.warning("IA « %s » : réponse coupée à %d jetons", fn.name, fn.max_tokens)
         text = "".join(b.text for b in response.content if b.type == "text").strip()
-        bad = check(text, facts)
+        bad = check(text, known)
         if not bad:
             break
         # Count only: the numbers come from the generated text (public log).
         log.warning("%d nombre(s) du texte absent(s) des données", len(bad))
-        if attempt < fn.rewrites:
-            messages += [
-                {"role": "assistant", "content": response.content},
-                {"role": "user", "content": fn.rewrite.format(bad=bad)},
-            ]
-    verified = not check(text, facts)  # on the text as received, before names are restored
+        # a tool call left unanswered (a cut turn) cannot be followed by a message: the API refuses it
+        if rewrites >= fn.rewrites or any(b.type == "tool_use" for b in response.content):
+            break
+        rewrites += 1
+        messages += [
+            {"role": "assistant", "content": response.content},
+            {"role": "user", "content": fn.rewrite.format(bad=bad)},
+        ]
+    if fn.tools and not text and period is not None:
+        LEDGER.note_refusal(fn.name, period)  # #793: an investigation that ends mute is paid once
+    verified = not check(text, known)  # on the text as received, before names are restored
     return Answer(text, verified, finish_usage(usage), truncated=truncated)
 
 
