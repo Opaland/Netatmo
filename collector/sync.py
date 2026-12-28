@@ -285,11 +285,14 @@ class Syncer:
         home = self.last_home = self.home()
         now = int(time.time())
         strategy = self.detect_strategy(home, now)
-        if backfill or self.store.last_day() is None:
-            # Water heater rooms are rebuilt from scratch: older runs stored room-level
-            # data there (see _fetch_cols).
-            for sid in set(home.water_heaters.values()):
-                self.store.delete_room(sid)
+        first = self.store.last_day() is None
+        if backfill or first:
+            # Only the first collection starts the water heater from scratch. A later backfill
+            # writes over the days received and keeps the others: the hourly series is only served
+            # for a year and a run stopped by the call cap would leave the heater empty (#1130).
+            if first:
+                for sid in set(home.water_heaters.values()):
+                    self.store.delete_room(sid)
             self._backfill(home, strategy, now)
             if strategy[0] == "home":
                 self._hourly(home, strategy, now - HOURLY_DAYS_BACKFILL * DAY, now)

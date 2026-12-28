@@ -5,7 +5,7 @@ What the nightly collection does not ask again, and the catch-up does:
 - Intuis (radiators, water heater): every room-day missing between the room's first day and the
   last day of the archive (same rule as the quality report, `quality.Report.missing`), asked at the
   day scale. The nightly collection only asks the last 35 days; the full history (« backfill »)
-  asks everything but REWRITES present days and rebuilds the water heater from scratch.
+  asks everything but REWRITES the present days the source still serves.
 - Netatmo station: the days missing between a module's first and last daily reading (the nightly
   collection resumes 10 days before its last one).
 - Linky load curve: the days of the last 24 months without any half hour (the first night only
