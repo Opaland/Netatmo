@@ -527,6 +527,8 @@ chauffe-eau) sont notés coupés, et qui n'envoie plus rien, est dite **« coup�
 (jamais 0 kWh). L'analyse par l'IA, le rattrapage et l'audit des données ne lisent pas encore le
 tableau. Appliqué aussitôt sur cet appareil (brouillon chiffré), enregistré pour le foyer dans le
 **secret** `ELECTRIC_PANEL_JSON`, scellé dans le navigateur et recopié chiffré par la collecte.
+Sous la saisie, **« Couverture de mesure »** liste les circuits mesurés par Intuis, les autres par calibre,
+et la part du compteur que font les pièces mesurées (jours tous relevés seulement, les jours comptés dits).
 
 **Radiateur arrêté ou retiré.** Une pièce chauffée autrement dont les radiateurs sont coupés ou
 démontés se déclare dans ⚙ Paramètres → Mon logement → *Radiateurs arrêtés volontairement*, avec une

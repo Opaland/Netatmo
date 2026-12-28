@@ -139,6 +139,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Couverture de mesure de votre tableau** (deuxième tranche de #349, D190) : dans la carte *Tableau
+  électrique*, repliée : les circuits mesurés par Intuis (pièce ou chauffe-eau), les autres du plus gros
+  calibre au plus petit, et la part de la consommation du compteur que font les pièces mesurées, sur les
+  seuls jours des 12 derniers mois où tout a été relevé. Les prises connectées ne sont rattachées à aucun
+  circuit. Vérifié sur la démo (données fictives) seulement.
 - **Votre tableau électrique, et « coupée au tableau »** (#1054, première tranche de #349, D189) : ⚙ Mon
   logement → *Tableau électrique* note les disjoncteurs, la pièce que chacun alimente et ceux qui restent
   coupés ; chiffré et partagé comme les autres réglages du foyer. Une pièce coupée exprès n'est plus dite
