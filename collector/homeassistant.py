@@ -285,7 +285,8 @@ def _day_seconds(day: str, zone: ZoneInfo) -> float:
 def _stat_days(s: Series, k: str, tz: str) -> tuple[dict[str, dict], set[str]]:
     """(daily aggregates, days only partly covered by the export). A statistics row covers
     `step` seconds (an hour, a day…: the smallest gap between two rows; a single row counts as
-    covering its day); a day whose rows cover less than the whole day is partial (#272)."""
+    covering its day); a day whose rows cover less than the whole day is partial (#272). From 23 h
+    up, a row is a whole day: local days last 23 to 25 h (#1070)."""
     zone = ZoneInfo(tz)
     rows = sorted(s.stats, key=lambda r: _ts(r["start"]) or 0)
     starts = [_ts(r["start"]) or 0 for r in rows]
@@ -324,7 +325,8 @@ def _stat_days(s: Series, k: str, tz: str) -> tuple[dict[str, dict], set[str]]:
                 "mean": round(sum(means) / len(means), 2),
             }
             covered[day] = len(means) * (step or 0)
-    partial = set() if step is None else {d for d in out if covered[d] < _day_seconds(d, zone) - 1}
+    hourly = step is not None and step < 23 * 3600
+    partial = {d for d in out if covered[d] < _day_seconds(d, zone) - 1} if hourly else set()
     return out, partial
 
 

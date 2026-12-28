@@ -285,6 +285,21 @@ def test_import_csv_and_statistics_and_errors_never_quote_content(tmp_path):
         assert "Secret" not in str(err.value) and "secret" not in str(err.value)
 
 
+@pytest.mark.parametrize(("month", "first_day"), [(3, 27), (10, 23)])  # 23 h day, then 25 h day
+def test_daily_statistics_across_a_dst_change_are_whole_days(tmp_path, month, first_day):
+    def export(value):
+        rows = [
+            {"start": datetime(2026, month, d, tzinfo=ZoneInfo(TZ)).isoformat(), "mean": value}
+            for d in range(first_day, first_day + 5)
+        ]
+        return json.dumps({"statistics": {"sensor.sonde": rows}, "units": {"sensor.sonde": "°C"}}).encode()
+
+    store = Store(tmp_path / "data", "pw")
+    import_bytes(store, export(19), TZ)
+    assert import_bytes(store, export(21), TZ)["partial_kept"] == 0
+    assert {v["mean"] for v in store.doc("ha")["daily"]["h0"].values()} == {21.0}
+
+
 def test_cmd_import_ha_writes_encrypted_doc_and_prints_counts_only(tmp_path, capsys):
     import collector.__main__ as main
 
