@@ -19,8 +19,9 @@ export const WEEK_KIND: WeekKind = 'glissante';
 
 /**
  * #726 (D126, proposée, à confirmer): under this many degree days on either side, a week is too mild
- * to compare its heating « à climat égal ». The month's threshold (D90: 5 DJU, `questions.ts`), kept
- * for a week rather than a new number: a week of 5 DJU is a mild week of heating already.
+ * to compare its heating « à climat égal ». 5 DJU was the month's threshold when the card was written
+ * (D90), kept for a week rather than a new number: a week of 5 DJU is a mild week of heating already.
+ * Since D102 the month's threshold is 20 DJU (`collector/climat.json`); the week was not changed.
  */
 export const WEEK_MIN_DJU = 5;
 

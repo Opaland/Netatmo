@@ -55,6 +55,7 @@ import { html } from '../trusted';
 import { alertHtml, legend, tile } from '../components';
 import { countedHtml } from './counted';
 import { comparison } from './offer-comparison';
+import { NO_BASE_TEXT, comparedOffers } from '../analysis';
 import { MIN_OFFER_DAYS, noOffersText } from '../ev';
 import { periodAt } from '../offers';
 import { lazyCard } from '../lazy';
@@ -561,7 +562,7 @@ function comparatorCard() {
   const { all, shown: year, scope } = comparison();
   // #353: a simulated power without regulated tariffs on the period: the card stays, with its list
   // (it used to vanish with it, leaving no way back)
-  // #946: nor without one: a contract above 15 kVA has no Base offer, and the page stayed empty
+  // #946: nor without one: the page stayed empty (#1035: above 15 kVA, without a Base offer, the two others are compared)
   if (all.hphc.days < MIN_OFFER_DAYS) {
     const kva = state.simKva ?? periodAt(contracts(), lastDay())?.kva ?? 9;
     const { offers, tempo } = ds!;
@@ -572,7 +573,7 @@ function comparatorCard() {
   const said = year.hphc.days ? year : all;
   const span = !year.hphc.days ? 'sur la période' : year.hphc.days >= 360 ? 'sur les 12 derniers mois' : `sur les ${year.hphc.days} jours chiffrables des 12 derniers mois`;
   const tot = (k: 'base' | 'hphc' | 'tempo') => said[k].energy + said[k].subscription;
-  const best = (['base', 'hphc', 'tempo'] as const).reduce((a, b) => (tot(b) < tot(a) ? b : a));
+  const best = comparedOffers(said).reduce<'base' | 'hphc' | 'tempo'>((a, b) => (tot(b) < tot(a) ? b : a), 'hphc');
   const names = { base: 'Base', hphc: 'Heures pleines / creuses', tempo: 'Tempo' };
   const diff = tot('hphc') - tot(best);
   return `<section class="card">
@@ -584,7 +585,8 @@ function comparatorCard() {
     }</p>
     ${powerControl()}
     ${simWarning()}
-    <div class="chart" id="offers-chart" role="img" aria-label="Écart de coût de Base et de Tempo avec votre offre heures pleines / creuses, par année"></div>
+    ${said.base.days ? '' : `<p class="hint" id="offers-nobase">${esc(NO_BASE_TEXT)}</p>`}
+    <div class="chart" id="offers-chart" role="img" aria-label="Écart de coût de ${said.base.days ? 'Base et de Tempo' : 'Tempo'} avec votre offre heures pleines / creuses, par année"></div>
     <div id="offers-table"></div>
     <p class="hint muted">Recalcul jour par jour aux tarifs réglementés en vigueur (CRE, open data), abonnement compris, ${state.simKva === null ? 'avec la puissance de votre contrat' : `à la puissance simulée (${state.simKva} kVA)`}. Périmètre : ${
       scope === 'logement'
@@ -599,13 +601,15 @@ function drawComparator() {
   if (!el) return;
   const { perYear } = comparison();
   const rows = perYear.filter((p) => p.r.hphc.days > 0);
+  // #1035: a year without a Base total (above 15 kVA) has no bar and no figure, never 0 €
   const cost = (r: (typeof rows)[number]['r'], k: 'base' | 'hphc' | 'tempo') => Math.round(r[k].energy + r[k].subscription);
+  const hasBase = rows.some((p) => p.r.base.days > 0);
   // #306: the gap to the current offer (heures pleines / creuses) is the question; grouped bars
   // of 1 800 € hid a 15 € gap. Neutral colours: no offer wears a usage or room colour (#300).
   const days = rows.map((p) => (p.r.hphc.days < 360 ? `${p.r.hphc.days} jours de données` : null));
-  const gap = (k: 'base' | 'tempo') => rows.map((p) => cost(p.r, k) - cost(p.r, 'hphc'));
+  const gap = (k: 'base' | 'tempo') => rows.map((p) => (p.r[k].days ? cost(p.r, k) - cost(p.r, 'hphc') : null));
   const ser: Series[] = [
-    { name: 'Base', color: cssVar('--series-reference'), data: gap('base'), notes: days, measure: 'sum' },
+    ...(hasBase ? [{ name: 'Base', color: cssVar('--series-reference'), data: gap('base'), notes: days, measure: 'sum' as const }] : []),
     { name: 'Tempo', color: cssVar('--series-measure'), data: gap('tempo'), notes: days, measure: 'sum' },
   ];
   barChart(el, {
@@ -620,8 +624,8 @@ function drawComparator() {
   chartCaption(el, 'Écart avec votre offre heures pleines / creuses (ligne 0) : sous zéro, l’offre aurait coûté moins cher ; au-dessus, plus cher. Barres hachurées : année incomplète.');
   document.getElementById('offers-table')!.innerHTML = html(tableToggle(
     table(
-      ['Année', 'Base', 'Heures pleines / creuses', 'Tempo'],
-      rows.map((p) => [String(p.y), fmtEur(cost(p.r, 'base')), fmtEur(cost(p.r, 'hphc')), fmtEur(cost(p.r, 'tempo'))]),
+      ['Année', ...(hasBase ? ['Base'] : []), 'Heures pleines / creuses', 'Tempo'],
+      rows.map((p) => [String(p.y), ...(hasBase ? [p.r.base.days ? fmtEur(cost(p.r, 'base')) : 'non comparée'] : []), fmtEur(cost(p.r, 'hphc')), fmtEur(cost(p.r, 'tempo'))]),
     ),
   ));
 }

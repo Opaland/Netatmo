@@ -148,7 +148,8 @@ def room_gaps(
 
 
 def _hour_add(hour: str, n: int) -> str:
-    """ "YYYY-MM-DDTHH" plus n hours (web/src/incidents.ts hourAdd, on the clock face, no time zone)."""
+    """ "YYYY-MM-DDTHH" plus n hours, on the clock face, no time zone. The app's runs of hours follow the
+    home's zone since D104 (web/src/incidents.ts hourRuns)."""
     return (datetime.fromisoformat(hour[:10]) + timedelta(hours=int(hour[11:13]) + n)).strftime("%Y-%m-%dT%H")
 
 

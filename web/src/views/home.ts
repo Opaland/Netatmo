@@ -38,7 +38,7 @@ import { projectedCost } from '../synthese';
 import { html } from '../trusted';
 import { avgPrice, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, roomColor } from '../ui';
 import { yoyGapNote } from './quality';
-import { leftName, offlineEstimate, offlineInfo, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
+import { cutNow, leftName, offlineEstimate, offlineInfo, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
 import { offlineText, pairedRecords, runStart, unreadDays, withLostDays } from '../room-offline';
 import { type Scope, fmtMoney, homeScope, money, spentIn, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
@@ -155,8 +155,8 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
   const ref = v.climate ? 'à météo comparable' : 'd’après les années passées';
   const max = Math.max(m.actual, m.expected, end ?? 0) || 1;
   const endTxt = end !== null && END_LABEL[r.period] ? `${END_LABEL[r.period]} ≈ ${fmtMoney(end, m.unit)}` : '';
-  const w = verdictWords(m, left, periodPhrase(r), ref, sc.wood);
-  const out = leftOut(left);
+  const w = verdictWords(m, left, periodPhrase(r), ref, sc.wood, cutAmong(left));
+  const out = leftOut(left, cutAmong(left));
   const label = `${scopeTitle(r)}${out ? `, ${out}` : ''} : ${w.spent} ${sc.wood ? WOOD_WORDS : m.unit === '€' ? 'dépensés' : 'consommés'}, ${w.expectedAmount} attendus à cette date${
     endTxt ? `, environ ${fmtMoney(end!, m.unit)} prévus à la ${END_LABEL[r.period]}` : ''
   }`;
@@ -266,11 +266,11 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
   // 838 € above « Depuis le 1er janvier 891 € », and ≈ 1 106 € above ≈ 1 171 €)
   const ys = homeScope(records, yearFrom, last, wood);
   const yr = ys.spent;
-  const yOut = leftOut([...ys.left, ...ys.unmeasured.names]);
-  const mOut = leftOut([...ms.left, ...ms.unmeasured.names]); // #570: the rooms out of the verdict, named
+  const yOut = leftOut([...ys.left, ...ys.unmeasured.names], cutAmong([...ys.left, ...ys.unmeasured.names]));
+  const mOut = leftOut([...ms.left, ...ms.unmeasured.names], cutAmong([...ms.left, ...ms.unmeasured.names])); // #570: the rooms out of the verdict, named
   // what a tile counts beyond the electricity of every room, in words; the year's says « même
   // périmètre » when it is the month's, written just above (#311: the screen holds in three)
-  const scopeWords = (s: Scope, out: string) => `${s.wood ? `, ${WOOD_INCLUDED}` : ''}${out ? `, ${out.replace(/, hors ligne$/, '')}` : ''}`;
+  const scopeWords = (s: Scope, out: string) => `${s.wood ? `, ${WOOD_INCLUDED}` : ''}${out ? `, ${out.replace(/, (hors ligne( ou coupées au tableau)?|coupées? au tableau)$/, '')}` : ''}`;
   const mScope = scopeWords(ms, mOut);
   const yScope = scopeWords(ys, yOut);
   const mv = ms.v;
@@ -427,16 +427,22 @@ function woodRow(records: DayRecord[], r: HomeRange, euros: boolean) {
  * matters: « ⚠ hors Chambre enfant, hors ligne depuis le 5 nov. » (D140: what to do is a row of « À faire »). One phrase for
  * the scope and the alert (#311: the screen holds in three iPhone screens).
  */
+/** #1054: the names of `left` whose room is cut at the panel now. */
+function cutAmong(left: string[]): string[] {
+  const cut = cutNow();
+  return left.filter((n) => cut.has(leftName(n)));
+}
 /** #733: the mark of a room left out, before its name (its words say it: « hors … »). */
 const WARN = `${icon('warning', 'inline')} `;
 function scopeHtml(left: string[]): string {
   if (!left.length) return '';
   const now = offlineNow();
+  const cut = cutAmong(left);
   const items = left.map((name) => {
     const o = now.find((x) => x.name === leftName(name));
     return o
       ? `<b>${esc(name)}</b>, hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4)))}`
-      : `${esc(name)}, hors ligne`;
+      : `${esc(name)}, ${cut.includes(name) ? 'coupée au tableau' : 'hors ligne'}`;
   });
   const text = `hors ${items.length < 2 ? items[0] : `${items.slice(0, -1).join(', ')} et ${items.at(-1)}`}`;
   return left.some((name) => now.some((x) => x.name === leftName(name))) ? `<span class="verdict-warn">${WARN}${text}</span>` : text;

@@ -3,7 +3,7 @@
 // energy is delivered (it may run past midnight). The off-peak hours are the shared ones of
 // offpeak.ts (#428): read in the half hours, else typed, else 22 h → 6 h stated as an assumption.
 // #441: dated: each day of the year compared is charged with the ranges in force that day.
-import type { DaySplit } from './analysis';
+import { BASE_MAX_KVA, type DaySplit } from './analysis';
 import { type Curve, SLOTS, watts } from './curve';
 import { FALLBACK_RANGES, type OffPeak, periodOfDay, slotShares } from './offpeak';
 
@@ -105,7 +105,8 @@ export function noOffersText(kva: number, base: readonly { kva: number }[], hphc
       ['Tempo', tempo],
     ] as const
   )
-    .filter(([, rows]) => !rows.some((r) => r.kva === kva))
+    // #1035: Base missing above 15 kVA prevents nothing: the two others are compared without it
+    .filter(([name, rows]) => !(name === 'Base' && kva > BASE_MAX_KVA) && !rows.some((r) => r.kva === kva))
     .map(([name]) => name);
   // the tariffs exist: with a few days of readings, another power changes nothing
   if (!none.length && read < MIN_OFFER_DAYS) return `Pas encore de comparaison : ${read} jour${read > 1 ? 's' : ''} de relevés, il en faut au moins ${MIN_OFFER_DAYS}.`;

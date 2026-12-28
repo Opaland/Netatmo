@@ -76,7 +76,7 @@ export interface Explanation {
   other: { now: number; ref: number } | null;
   water: { now: number; ref: number };
   /** #570: `until` the run's last day; `unmeasured`: no reading in one of the two months, counted in « autres usages ». */
-  offline: { id: string; name: string; since: string; until: string; ongoing: boolean; estimated: number | null; unmeasured: boolean }[];
+  offline: { id: string; name: string; since: string; until: string; ongoing: boolean; cut?: boolean; estimated: number | null; unmeasured: boolean }[];
   /** #570: the rooms without readings on one side (unmeasuredPhrase, « hors … »): counted in « autres usages » with the meter, else left out. */
   unmeasured: string;
   /** Rooms switched off on purpose over the month or a year earlier. */
@@ -278,7 +278,9 @@ export function explainMonth(i: ExplainInput): Explanation | null {
     { key: 'pieces', label: STEP_LABEL.pieces, kwh: rooms.filter((r) => !r.offline && !r.stopped).reduce((s, r) => s + r.rest, 0) },
   ];
   const offRooms = rooms.filter((r) => r.offline);
-  if (offRooms.length) steps.push({ key: 'horsligne', label: STEP_LABEL.horsligne, kwh: offRooms.reduce((s, r) => s + r.rest, 0), estimated: offRooms.some((r) => r.estimated > 0) });
+  const atPanel = new Set(i.runs.filter((x) => x.cut).map((x) => x.room));
+  const allCut = offRooms.every((r) => atPanel.has(r.id)); // #1054
+  if (offRooms.length) steps.push({ key: 'horsligne', label: allCut ? 'Pièces coupées au tableau' : STEP_LABEL.horsligne, kwh: offRooms.reduce((s, r) => s + r.rest, 0), estimated: offRooms.some((r) => r.estimated > 0) });
   if (waterRooms.length) steps.push({ key: 'eau', label: STEP_LABEL.eau, kwh: water.now - water.ref });
   if (other) steps.push({ key: 'autres', label: STEP_LABEL.autres, kwh: other.now - other.ref });
   const offline = i.rooms
@@ -287,7 +289,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
       const run = i.runs.filter((x) => !x.stopped && x.room === r.id && touches(x)).pop();
       if (!run) return [];
       const out = unmeasured.has(r.id);
-      return [{ id: r.id, name: r.name, since: run.from, until: run.to, ongoing: run.ongoing, estimated: out ? null : estimatedIn(i.estimate, r.id, from, to), unmeasured: out }];
+      return [{ id: r.id, name: r.name, since: run.from, until: run.to, ongoing: run.ongoing, ...(run.cut ? { cut: true } : {}), estimated: out ? null : estimatedIn(i.estimate, r.id, from, to), unmeasured: out }];
     });
   const name = new Map(i.rooms.map((r) => [r.id, r.name]));
   const unmeasuredText = unmeasuredPhrase(unmeasured, (id) => name.get(id) ?? id);
@@ -374,7 +376,10 @@ function stepPhrase(e: Explanation, s: Step): string {
       return top.length ? `${s.kwh > 0 ? 'la hausse' : 'la baisse'} des pièces, surtout ${and(top.map((r) => r.name))}` : 'les pièces';
     }
     case 'horsligne': {
-      return `${and(e.offline.map((o) => o.name)) || 'les pièces'} hors ligne`;
+      // #1054: a room cut at the panel is not « hors ligne »
+      const cut = e.offline.filter((o) => o.cut);
+      const why = !cut.length ? 'hors ligne' : cut.length < e.offline.length ? 'hors ligne ou coupées au tableau' : cut.length > 1 ? 'coupées au tableau' : 'coupée au tableau';
+      return `${and(e.offline.map((o) => o.name)) || 'les pièces'} ${why}`;
     }
     case 'eau':
       return 'l’eau chaude';

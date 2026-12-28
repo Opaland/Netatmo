@@ -6,7 +6,7 @@
 // - S-6.6: the research export is anonymised (no name, no real date) and carries its licence.
 // Run after `npm run build`: node e2e/features.mjs   (E2E_BROWSER=webkit|chromium, port E2E_PORT)
 import { readFileSync } from 'node:fs';
-import { axeAudit, axeKept, startPreview } from './lib.mjs';
+import { axeAudit, axeKept, settled, startPreview, turn } from './lib.mjs';
 import { argon2Folder } from './argon2-data.mjs';
 import { displayOptions, measureHeight } from './hauteurs-limites.mjs';
 import { chromium, devices, webkit } from 'playwright';
@@ -511,7 +511,7 @@ try {
       }
       // #946: a power simulated in Offres follows the user to the car: said there, and named when it has no tariff
       // (12 kVA is the contract of the demo: nothing to say)
-      for (const [kva, want] of [['15', 'Puissance souscrite simulée : 15 kVA'], ['18', 'Comparaison impossible à 18 kVA'], ['12', null], ['', null]]) {
+      for (const [kva, want] of [['15', 'Puissance souscrite simulée : 15 kVA'], ['18', 'Base n’est pas comparée'], ['12', null], ['', null]]) {
         await m('outils-offres', () => 0);
         await page.locator('[data-set=simKva]').selectOption(kva);
         const said = await m('outils-voiture', () => document.querySelector('#ev-result').innerText.replace(/\s+/g, ' '));
@@ -590,12 +590,16 @@ try {
       await page.selectOption('[data-set=simKva]', { index: 1 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
       check((await page.inputValue('[data-market="weekHp"]')) === '0,2222', '#798 : le prix tapé est perdu quand on change la puissance');
-      // #946: no Base offer above 15 kVA: said here and on the electric car, where the power simulated holds too
+      // #946, #1035: no Base offer above 15 kVA: the two others are compared, and it is said, here and on
+      // the electric car, where the power simulated holds too
       await page.selectOption('[data-set=simKva]', '18');
-      check(/18\skVA\s: aucun tarif réglementé Base/.test(await page.locator('#offers-none').innerText()), '#946 : l’offre absente à 18 kVA n’est pas nommée');
+      await ready(page);
+      const offers18 = await page.evaluate(() => ({ note: document.querySelector('#offers-nobase')?.innerText ?? '', head: [...document.querySelectorAll('#offers-table th')].map((e) => e.textContent) }));
+      check(/Base n’est pas comparée/.test(offers18.note), `#1035 : à 18 kVA, l’absence de Base n’est pas dite (${offers18.note})`);
+      check(offers18.head.length === 3 && !offers18.head.includes('Base'), `#1035 : à 18 kVA, le tableau des années garde Base (${offers18.head})`);
       await go(page, 'outils-voiture');
-      await page.waitForSelector('#ev-sim-kva', { timeout: 15000 });
-      check(/18\skVA\s: aucun tarif réglementé Base/.test(await page.locator('#ev-result').innerText()), '#946 : voiture électrique, la puissance simulée sans tarif n’est pas dite');
+      await page.waitForSelector('#ev-nobase', { timeout: 15000 });
+      check(!/(^|\n)Base\b/.test(await page.locator('#ev-result table').innerText()), '#1035 : voiture, Base reste dans le tableau à 18 kVA');
       await go(page, 'outils-offres');
       await page.selectOption('[data-set=simKva]', { index: 0 });
       await page.waitForSelector('#market-form', { timeout: 15000 });
@@ -993,11 +997,11 @@ try {
             // #990: the system turns dark (at sunset) in the middle of the typing
             if (k === 3 && flip) await p.emulateMedia({ colorScheme: flip });
             await p.keyboard.press(d);
-            await p.waitForTimeout(60);
+            await turn(p); // typed slowly: what a digit starts has run before the next one
           }
           await p.keyboard.press('Tab');
           await p.keyboard.press('Tab');
-          await p.waitForTimeout(150);
+          await settled(p);
         };
         // WebKit on Linux takes no digit in a date field (its value stayed the one of the demo, CI of
         // 27/12): typing is measured in Chromium only, and Safari's own field is not covered
@@ -1028,15 +1032,20 @@ try {
           check(closed.includes('2023-11-15') && !closed.includes('-12-05'), `#1011 : fermée en pleine frappe, l'appli garde ${closed.match(/"from":"[^"]+"/g)}`);
           await p.keyboard.press('Tab');
           await p.keyboard.press('Tab');
-          await p.waitForTimeout(150);
+          await settled(p);
           await half();
           await p.keyboard.press('Tab');
           await p.keyboard.press('Tab');
-          await p.waitForTimeout(150);
+          await settled(p);
           check((await p.evaluate(() => document.activeElement?.dataset.contract)) === '1', '#990 : Tab après une date incomplète perd le focus');
           await half();
-          await p.click('#contract-add', { delay: 90 });
-          await p.waitForTimeout(200);
+          // held while what the press starts runs: a redraw then would take the button away
+          const add = await p.locator('#contract-add').boundingBox();
+          await p.mouse.move(add.x + 20, add.y + add.height / 2);
+          await p.mouse.down();
+          await turn(p);
+          await p.mouse.up();
+          await settled(p);
           check((await dates()).length === 3 && (await dates()).includes('2023-11-15'), `#990 : le clic après une date incomplète est perdu (${await dates()})`);
           await p.click('[data-contract-del="2"]');
           await typeDate(0, '01012024');
@@ -1052,7 +1061,7 @@ try {
           for (const d of '025') await p.keyboard.press(d);
           await p.keyboard.press('Tab');
           await p.keyboard.press('Tab');
-          await p.waitForTimeout(150);
+          await settled(p);
           check((await dates()).join() === '2023-11-15,2025-01-01', `#1011 : retour après une mise de côté, les périodes deviennent ${await dates()}`);
           await typeDate(1, '01012024');
           check(moved.row === '1' && /période 2/.test(moved.said), `#981 : le focus ne suit pas la période déplacée (${JSON.stringify(moved)})`);
@@ -1062,7 +1071,7 @@ try {
           await p.click('[data-contract="1"][data-field="from"]', { position: { x: 14, y: 22 } });
           for (const d of '01012023') await p.keyboard.press(d);
           for (let i = 0; i < 3; i++) await p.keyboard.press('Shift+Tab'); // year, day, month, then out
-          await p.waitForTimeout(150);
+          await settled(p);
           const behind = await p.evaluate(() => [document.activeElement?.dataset.contract, document.activeElement?.dataset.contractDel]);
           check(behind.includes('0') && !behind.includes('1'), `#981 : Maj+Tab laisse le focus sur l'autre période (${behind})`);
           await p.click('[data-contract="0"][data-field="from"]', { position: { x: 14, y: 22 } });
@@ -1070,9 +1079,9 @@ try {
           const button = await p.locator('#contract-add').boundingBox();
           await p.mouse.move(button.x + 20, button.y + button.height / 2);
           await p.mouse.down();
-          await p.waitForTimeout(90);
+          await turn(p);
           await p.mouse.up();
-          await p.waitForTimeout(200);
+          await settled(p);
           check((await dates()).length === 3, '#981 : le premier clic après une date tapée est perdu');
           await p.click('[data-contract-del="2"]');
           await typeDate(1, '01012024');

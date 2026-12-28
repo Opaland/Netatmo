@@ -14,6 +14,9 @@ vi.mock('./app', () => ({
   },
   activeRooms: () => [],
   onLock: () => {},
+  onDatasetLoaded: () => {},
+  rawDataset: () => null,
+  rerender: () => {},
 }));
 vi.mock('./charts', () => ({ cssVar: () => '', escapeHtml: (s: string) => s, waterfallChart: () => {}, fmtKwh: String }));
 vi.mock('./tenant', () => ({ tenant: () => ({ on: h.tenant, leaseFrom: null, leaseTo: null }) }));

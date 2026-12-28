@@ -1,0 +1,13 @@
+/* #1054: the two fields outside a breaker's fieldset never widen the card (text at 200 %, 360 px). */
+.pn-field {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+}
+.pn-field input,
+.pn-field select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
