@@ -10,6 +10,7 @@ no network. Names and values are fictitious.
 from __future__ import annotations
 
 import json
+import logging
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -394,3 +395,76 @@ def test_the_demo_drift_sentence_says_the_margin_and_the_days_measured(tmp_path)
     assert "plus chaud" not in text
     assert "au plus 2 °C de plus dehors" in text and "sur 82 jours mesurés des 90 d'avant" in text
     assert claude.unknown_numbers(text, doc["facts"]) == []
+
+
+# ------------------------------------------------------------------ mutation survivors (scripts/mutation_collecteur.py)
+def _plug(tmp_path, days: dict[str, float]) -> Store:
+    store = Store(tmp_path, "pw")
+    for d, wh in days.items():
+        store.put("meross", "daily", "m0", d, wh)
+    return store
+
+
+def test_the_outdoor_mean_takes_both_bounds_of_its_window_to_a_tenth():
+    weather = {d: [0, 0, t] for d, t in [("2026-10-31", 90.0), (NOV[0], 1.0), (NOV[1], 2.04), (NOV[2], 90.0)]}
+    assert appliances._mean_outdoor(weather, NOV[0], NOV[1]) == 1.5
+
+
+def test_a_day_at_the_threshold_runs_and_kwh_are_wh_over_a_thousand(tmp_path, monkeypatch):
+    monkeypatch.setattr(appliances, "_price_at", lambda contract, day: (0.0, 0.1, 0.2))
+    days = {NOV[0]: RUN_DAY_MIN_WH, NOV[1]: RUN_DAY_MIN_WH, NOV[2]: 150_080.0, NOV[3]: 50.0}  # fictitious
+    row = appliances._cycles(_plug(tmp_path, days), "meross", "m0", NOV[0], NOV[-1], CONTRACT)
+    assert row["kwh_mois"] == 150.3
+    assert row["jours_de_fonctionnement"] == 3
+    assert row["kwh_jours_de_fonctionnement"] == 150.3
+    assert row["kwh_par_jour_de_fonctionnement"] == 50.09
+    assert row["economie_si_tout_en_heures_creuses_eur"] == 10.02
+
+
+def _cold_row(tmp_path, weather_from: str | None = None) -> dict:
+    """Exactly the minimum of measured days: 20 recent ones and 30 before them."""
+    days = {d: 151_004.0 for d in _days("2026-11-30", 20)} | {d: 100_004.0 for d in _days("2026-10-31", 30)}
+    weather = {d: [0, 0, 8.0] for d in days if d >= (weather_from or "")}
+    return appliances._cold(_plug(tmp_path, days), "meross", "m0", "2026-11-30", weather)
+
+
+def test_the_trend_is_judged_from_the_minimum_of_measured_days(tmp_path):
+    row = _cold_row(tmp_path)
+    assert (row["jours_mesures_30_derniers_jours"], row["jours_mesures_90_jours_precedents"]) == (20, 30)
+    assert row["kwh_par_jour_30_derniers_jours"] == 151.0
+    assert row["kwh_par_jour_90_jours_precedents"] == 100.0
+    assert row["evolution_pct"] == 51
+    assert row["derive_au_dela_du_seuil"] is True
+
+
+def test_the_trend_is_not_judged_when_one_window_has_no_temperature(tmp_path):
+    assert _cold_row(tmp_path, weather_from="2026-11-01")["tendance"] == "non jugée : température extérieure inconnue"
+
+
+def test_the_month_its_length_and_the_tokens_are_said(tmp_path, caplog):
+    store = home(tmp_path)
+    facts = appliance_facts(store, "2026-11")
+    assert (facts["mois"], facts["jours_du_mois"]) == ("novembre 2026", 30)
+    with caplog.at_level(logging.INFO, logger="collector.appliances"):
+        assert generate(store, today=TODAY, client=FauxClaude([reponse("Rien.", input_tokens=10, output_tokens=5)]))
+    assert "1 requête(s), 15 jetons" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("hp", "said"),
+    [
+        (0.234567, {"prix_kwh_heures_creuses_eur": 0.1235, "prix_kwh_heures_pleines_eur": 0.2346}),
+        (0.123456, {"prix_kwh_eur": 0.1235}),
+    ],
+)
+def test_the_prices_of_the_facts_have_four_decimals(tmp_path, monkeypatch, hp, said):
+    store = home(tmp_path)
+    monkeypatch.setattr(appliances, "_price_at", lambda contract, day: (0.0, 0.123456, hp))
+    facts = appliance_facts(store, "2026-11")
+    assert {k: v for k, v in facts.items() if k.startswith("prix_")} == said
+
+
+def test_a_rise_of_fifteen_percent_exactly_is_a_drift(tmp_path):
+    days = {d: 1150.0 for d in _days("2026-11-30", 30)} | {d: 1000.0 for d in _days("2026-10-31", 90)}
+    row = appliances._cold(_plug(tmp_path, days), "meross", "m0", "2026-11-30", {d: [0, 0, 8.0] for d in days})
+    assert (row["evolution_pct"], row["derive_au_dela_du_seuil"]) == (15, True)

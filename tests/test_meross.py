@@ -599,3 +599,72 @@ def test_an_account_without_any_plug_is_not_a_silent_night(tmp_path, monkeypatch
         sources.now = f"2026-12-0{day}T03:00:00+00:00"
         main._meross(Settings(meross_email=EMAIL, meross_password=PASSWORD), Store(tmp_path, "pw"), TZ, sources)
     assert "error" not in sources.state["meross"]
+
+
+# ---------------------------------------------------------------- mutation survivors (scripts/mutation_collecteur.py)
+def test_a_plug_name_is_cut_at_sixty_characters(tmp_path):
+    store = Store(tmp_path, "pw")
+    run(store, FakeAccount(devices=[(UUIDS[0], "x" * 61, False)], answers={}))
+    assert store.doc("meross")["plugs"]["m0"]["name"] == "x" * 60
+
+
+def test_a_day_is_kept_and_compared_to_a_tenth_of_wh(tmp_path):
+    store = Store(tmp_path, "pw")
+    counts = meross.Counts()
+    meross.keep(store, "m0", {"2026-12-01": 100.04}, counts)
+    assert store.doc("meross")["daily"]["m0"]["2026-12-01"] == 100.0
+    meross.keep(store, "m0", {"2026-12-01": 100.04}, counts)
+    assert (counts.added, counts.kept, counts.differ) == (1, 1, 0)
+
+
+@pytest.mark.parametrize("unread", [{"ask_errors": {(UUIDS[0], ABILITY): TimeoutError()}}, {}])
+def test_abilities_that_cannot_be_read_count_the_plug_as_failed(tmp_path, unread):
+    acc = FakeAccount(devices=[(UUIDS[0], NAMES[0], True)], answers={(UUIDS[0], ABILITY): {}}, **unread)
+    c = run(Store(tmp_path, "pw"), acc)
+    assert (c.failed, c.unmetered, c.with_history) == (1, 0, 0)
+
+
+def test_the_history_is_asked_on_channel_zero_and_an_error_names_its_namespace(tmp_path):
+    asked = []
+
+    class Recording(FakeAccount):
+        async def ask(self, device, namespace, payload):
+            asked.append(payload)
+            return await super().ask(device, namespace, payload)
+
+    acc = Recording(
+        devices=[(UUIDS[0], NAMES[0], True)],
+        answers={(UUIDS[0], ABILITY): ABILITY_X, (UUIDS[0], CONSUMPTIONX): {}},
+    )
+    with pytest.raises(FormatError) as err:
+        run(Store(tmp_path, "pw"), acc)
+    assert asked == [{}, {"channel": 0}]
+    assert err.value.endpoint == "ConsumptionX"
+
+
+@pytest.mark.parametrize(
+    ("given", "used"), [("", meross.DEFAULT_API_BASE), ("https://eu.example.org/", "https://eu.example.org")]
+)
+def test_the_api_base_is_the_one_given_else_the_default(tmp_path, monkeypatch, caplog, given, used):
+    bases = []
+
+    def cloud(email, password, api_base):
+        bases.append(api_base)
+        return account()
+
+    monkeypatch.setattr(meross, "library_installed", lambda: True)
+    monkeypatch.setattr(meross, "MerossCloud", cloud)
+    with caplog.at_level(logging.INFO, logger="collector.meross"):
+        c = meross.collect(Store(tmp_path, "pw"), EMAIL, PASSWORD, TZ, given, now=NOW)
+    assert bases == [used]
+    assert f"Meross : {meross.note(c)}" in [r.getMessage() for r in caplog.records]
+
+
+def test_the_note_agrees_with_one_or_two_silent_plugs():
+    assert "1 prise sans réponse, rattrapée demain" in meross.note(meross.Counts(plugs=2, failed=1))
+    assert "2 prises sans réponse, rattrapées demain" in meross.note(meross.Counts(plugs=2, failed=2))
+
+
+@pytest.mark.parametrize(("logout", "said"), [("", False), ("ok", False), ("timeout", True)])
+def test_the_note_says_only_a_failed_logout(logout, said):
+    assert ("déconnexion" in meross.note(meross.Counts(plugs=1, logout=logout))) is said

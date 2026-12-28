@@ -8,6 +8,11 @@ import type { Weather } from './analysis';
 import { demoDataset } from './__fixtures__/demo';
 import {
   applyStopped,
+  withoutIdleStops,
+  withLostDays,
+  unreadDays,
+  holeDays,
+  completedDays,
   displayEstimate,
   displayRuns,
   estimateOffline,
@@ -598,4 +603,95 @@ describe('#1027: two years on the days read in both (readOnBoth, the twin of rev
     const r = readOnBoth(records, lostRoomDays(records, '2025-12-31', []), '2025-01-01', '2025-12-31');
     expect([[...r.cut], r.days]).toEqual([['2024-02-29'], 365]);
   });
+});
+
+// Mutation survivors of the rules added since #637 (stops still sending, holes, estimates, references).
+describe('un radiateur arrêté qui envoie encore ses jours', () => {
+  const stop = [{ room: 'a', from: '2026-01-10', reason: 'poele' as StopReason, label: '' }];
+  // heated `n` days from the declared day + `after`, then three days at 0
+  const kept = (after: number, n: number) => {
+    const heated = days(addDays('2026-01-10', after), n).map((d) => rec(d, 'a'));
+    const idle = days(addDays('2026-01-10', after + n), 3).map((d) => rec(d, 'a', 0));
+    return withoutIdleStops([...heated, ...idle], stop).length;
+  };
+
+  it('jusqu’au 22e jour la date déclarée était approximative : six jours chauffés au-delà ne la contredisent pas, sept oui', () => {
+    expect(kept(0, 28)).toBe(28);
+    expect(kept(0, 29)).toBe(32);
+  });
+
+  it('une reprise après une pause de sept jours ou plus garde ses relevés, pas avant', () => {
+    expect(kept(6, 7)).toBe(7);
+    expect(kept(7, 7)).toBe(10);
+  });
+});
+
+describe('jours lus : trous, jours non relevés, estimation', () => {
+  it('un trou avant le dernier relevé compte toujours ; après, seulement si la pièce est lue à la date comparée', () => {
+    const rs = [rec('2026-01-10', 'a'), rec('2026-01-01', 'a')];
+    const lost = new Map([['a', new Set(['2026-01-05', '2026-01-10', '2026-01-12'])]]);
+    expect([...holeDays(rs, lost, null)]).toEqual(['2026-01-05']);
+    expect([...holeDays(rs, lost, '2026-01-10')]).toEqual(['2026-01-05', '2026-01-10', '2026-01-12']);
+    expect([...holeDays(rs, lost, '2026-01-11')]).toEqual(['2026-01-05']);
+  });
+
+  it('une période que rien n’a lue n’a pas de jour « non relevé »', () => {
+    expect(unreadDays([rec('2025-12-31', 'a'), rec('2026-02-01', 'a')], '2026-01-01', '2026-01-31').size).toBe(0);
+  });
+
+  it('un jour perdu reçoit la moyenne de sept relevés de chaque côté, quel que soit leur ordre', () => {
+    const rs = days('2026-01-01', 20).map((d, i) => rec(d, 'a', i * i)).filter((r) => r.day !== '2026-01-09').reverse();
+    const near = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15];
+    const added = (day: string) => withLostDays(rs, new Map([['a', new Set([day])]]), '2026-01-01', '2026-01-31').at(-1)?.kwh;
+    expect(added('2026-01-09')).toBeCloseTo(near.reduce((s, i) => s + i * i, 0) / near.length);
+    expect(added('2026-01-25')).toBeCloseTo([13, 14, 15, 16, 17, 18, 19].reduce((s, i) => s + i * i, 0) / 7);
+  });
+
+  it('un tiers estimé se note encore ; le bois et les jours hors période ne comptent pas dans le total', () => {
+    const lost = new Map([['a', new Set(['2026-01-05', '2026-01-06'])]]);
+    const read = (n: number) => days('2026-01-01', n).map((d) => rec(d, 'a'));
+    const many = (rs: DayRecord[]) => completedDays(rs, lost, '2026-01-01', '2026-01-10').tooMany;
+    expect(many(read(4))).toBe(false); // 2 estimated of 6
+    expect(many([...read(2), rec('2026-01-02', WOOD_ROOM, 100), rec('2025-12-01', 'a', 100)])).toBe(true); // 2 of 4
+  });
+
+  it('une pièce lue le seul dernier jour de la période est complétée', () => {
+    const lost = new Map([['a', new Set(['2026-01-05'])]]);
+    expect([...completedDays([rec('2026-01-10', 'a')], lost, '2026-01-01', '2026-01-10').dates]).toEqual(['2026-01-05']);
+  });
+});
+
+describe('années de référence d’un verdict : le bois n’est aucun relevé de pièce', () => {
+  const january = (year: number) => days(`${year}-01-01`, 31).flatMap((d) => [rec(d, 'a'), rec(d, 'b')]);
+  const left = (rs: DayRecord[]) => [...referenceUnmeasured(rs, '2026-01-01', '2026-01-31').keys()];
+
+  it('une année sans aucune pièce lue n’est pas une référence', () => {
+    expect(left([...january(2024), rec('2025-01-15', WOOD_ROOM), ...january(2026)])).toEqual([]);
+  });
+
+  it('les références commencent au premier relevé d’une pièce, pas au premier bois', () => {
+    const late = january(2025).filter((r) => r.day >= '2025-01-20');
+    expect(left([rec('2024-01-01', WOOD_ROOM), ...late, ...january(2026)])).toEqual([]);
+  });
+});
+
+describe('jours perdus par pièce', () => {
+  const rs = [rec('2026-01-03', 'a'), rec('2026-01-01', 'a')];
+  const lost = (last: string, from?: string) => [...(lostRoomDays(rs, last, from ? [{ room: 'a', from }] : []).get('a') ?? [])];
+
+  it('du premier relevé au dernier jour, quel que soit l’ordre des relevés', () => {
+    expect(lost('2026-01-04')).toEqual(['2026-01-02', '2026-01-04']);
+  });
+
+  it('un arrêt déclaré coupe à sa veille ; un arrêt à venir ne prolonge rien', () => {
+    expect(lost('2026-01-04', '2026-01-04')).toEqual(['2026-01-02']);
+    expect(lost('2026-01-04', '2026-02-01')).toEqual(['2026-01-02', '2026-01-04']);
+  });
+});
+
+it('une déclaration relue n’accepte qu’une date entière AAAA-MM-JJ, sans rien devant ni derrière', () => {
+  const read = (from: string) => parseStopped([{ room: 'a', from, reason: 'poele', label: '' }]).length;
+  expect(read('2026-01-01')).toBe(1);
+  expect(read('12026-01-01')).toBe(0);
+  expect(read('2026-01-010')).toBe(0);
 });
