@@ -81,6 +81,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un trou dans un export Home Assistant n'efface plus de consommation** (#1069) : au-delà de 45 jours entre
+  deux relevés d'un compteur, ses jours étaient écrits à 0 kWh, par-dessus les valeurs déjà enregistrées. Ils
+  restent maintenant absents. Des zéros déjà écrits ne disparaissent qu'en ré-important un export complet.
 - **Volets : les jours de changement d'heure ne sont plus décalés** (#1067) : ouverture, fermeture et position à
   22 h se lisent à l'heure de la pendule (elles étaient fausses d'une heure). Les jours déjà enregistrés ne sont pas
   recalculés (le journal n'est pas conservé).

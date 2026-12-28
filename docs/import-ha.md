@@ -72,7 +72,9 @@ Par capteur (clé `h0`, `h1`…) et par **jour local** (fuseau de la maison) :
 
 Avec les formats 1 et 2, seuls les **jours entiers** entre le premier et le dernier relevé sont
 gardés (le premier et le dernier jour d'un export sont partiels). Les états `unavailable` et
-`unknown` sont ignorés. Au plus 300 capteurs et 50 Mo par fichier.
+`unknown` sont ignorés. Un compteur d'énergie
+resté plus de 45 jours sans relevé laisse ces jours absents (inconnus), sans toucher aux valeurs déjà
+enregistrées. Au plus 300 capteurs et 50 Mo par fichier.
 
 Le document déchiffré suit le schéma publié [`import-ha.schema.json`](import-ha.schema.json) :
 
