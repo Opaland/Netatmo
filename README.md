@@ -313,9 +313,9 @@ Netatmo renouvelle le jeton à chaque utilisation : le collecteur garde le nouve
    elle est rangée chiffrée dans `data/AAAA.linky30.enc.json`. Sans cette activation, rien
    n'échoue : l'état de la source `linky-30min` l'indique.
 
-   Dès qu'elle existe, la Synthèse affiche sous la carte Linky une carte **Courbe de charge**
+   Dès qu'elle existe, Usages → **Journée type** montre la courbe de charge
    (chargée à la demande) : la journée type des 30 derniers jours (semaine ou week-end), avec le
-   chauffage et le chauffe-eau mesurés en aplats et les autres usages en différence ; le **talon de
+   chauffage et le chauffe-eau mesurés en aplats et les autres usages en différence ; dans Usages → **Veille**, le **talon de
    veille** (10ᵉ centile des demi-heures entre 1 h et 5 h, radiateurs et chauffe-eau déduits quand
    les données horaires existent) en W, kWh/an et €/an au prix du moment ; la demi-heure la plus
    chargée des 12 derniers mois face à la puissance souscrite ; et la courbe d'un jour au choix.
@@ -367,8 +367,8 @@ et toute prise ou relais Shelly qui mesure l'énergie) et en déduit les kWh par
 kWh sont comptés à partir de la première collecte, et une prise débranchée ou redémarrée est
 rattrapée (jours « estimés »). Une prise qui n'affiche que la puissance instantanée est signalée
 « non exploitable sans hub » dans Paramètres. Détails dans
-[docs/api-notes.md](docs/api-notes.md#prises-shelly-shelly-cloud-control-api-s-117). La Synthèse
-affiche alors, sous la courbe de charge, la carte **Autres usages en détail** : le reste du Linky
+[docs/api-notes.md](docs/api-notes.md#prises-shelly-shelly-cloud-control-api-s-117). Usages →
+**Autres usages en détail** montre alors le reste du Linky
 (total − chauffage − chauffe-eau, 30 derniers jours) découpé en prises mesurées, **postes saisis à la
 main** (nom, puissance, heures par jour, gardés chiffrés sur l'appareil), **talon de veille** non
 attribué (courbe de charge, appareils permanents déduits) et reste non attribué, en kWh, W moyens,
@@ -451,7 +451,7 @@ question calculés par l'application, en une seule requête ; une question sans 
 Les réponses s'affichent sous l'analyse (Outils → Analyse IA du mois), une bulle par question touchée. Ni nom du logement, ni adresse, ni coordonnées, ni identifiants, ni autre donnée
 journalière, ni heure (`tests/test_promesses.py` le vérifie sur la démonstration). La clé reste un secret GitHub : elle n'est jamais dans le site.
 
-Dans l'onglet Analyse, la carte affiche le modèle, les jetons consommés et le **coût estimé** de
+Dans Outils → Analyse IA du mois, la carte affiche le modèle, les jetons consommés et le **coût estimé** de
 l'analyse ; un bouton « Utile / Pas utile » garde votre avis sur l'appareil, et Paramètres montre la
 part des analyses des 3 derniers mois jugées utiles (règle ADR-5). Le rapport annuel propose des
 **questions types** (« ce mois est-il normal ? », « quelle pièce a le plus augmenté ? »…) répondues
@@ -470,7 +470,7 @@ l'abonnement en vigueur ce jour-là (historique officiel publié par la
 CRE en [open data](https://www.data.gouv.fr/datasets/historique-des-tarifs-reglementes-de-vente-delectricite-pour-les-consommateurs-residentiels),
 mis à jour à chaque déploiement). Pour ajouter un autre fournisseur, il suffit d'un fichier de tarifs
 au même format dans `web/public/tarifs/` et d'une ligne dans `web/src/offers.ts`. Le comparateur
-(onglet Comparer) recalcule Base, heures creuses et Tempo sur les mêmes jours, avec la couleur Tempo
+(Outils → Quelle offre coûte le moins ?) recalcule Base, heures creuses et Tempo sur les mêmes jours, avec la couleur Tempo
 réelle de chaque jour ([api-couleur-tempo.fr](https://www.api-couleur-tempo.fr)). Au-dessus de 15 kVA,
 où le tarif Base n'est pas proposé, seules les heures creuses et Tempo sont comparées. Avant
 l'activation des tarifs dans l'application Intuis (2025), la répartition heures pleines / creuses
@@ -558,16 +558,16 @@ donne l'état des pièces qu'en instantané. Pour en garder l'historique :
    GitHub), **sans aucun commit**. Chaque nuit, la collecte en tire les heures par pièce et par jour
    de fenêtre ouverte, boost, chauffe, délestage et mode de consigne (absence, hors-gel, manuel).
    Un relevé manqué est compensé au prorata et la couverture est affichée.
-3. La vue **Confort** affiche alors la carte « Fenêtres ouvertes et radiateurs » : heures par pièce
+3. La page « Fenêtres ouvertes et radiateurs » (Pièces → Air et confort) montre alors : heures par pièce
    (30 jours et par mois), « pourquoi cette pièce était froide ? », la signature énergétique sans
    les jours d'aération, l'énergie estimée pendant les boosts, les absences confirmées par le mode
    de consigne et les délestages face au pic Linky. Les chambres y sont regroupées par défaut.
 4. Ailleurs dans l'appli : « Pourquoi cette pièce était froide ? » dans les **Questions types**
    (rapport), une colonne « Explication possible » (fenêtre ouverte N h, mode absence ; et, pour un
    jour sous l'attendu, une journée ensoleillée d'après le rayonnement Open-Meteo, en hypothèse) dans
-   les **Jours inhabituels** (Analyse), les **absences confirmées par le mode de consigne** dans « Absences
+   les **Jours inhabituels** (Historique), les **absences confirmées par le mode de consigne** dans « Absences
    probables » (la détection par la consommation reste le repli), le **délestage par pièce** sous la
-   puissance maximale (Synthèse), le **mode du contacteur** dans la carte chauffe-eau (Analyse). Si
+   puissance maximale (Usages), le **mode du contacteur** dans « Heures du chauffe-eau ». Si
    l'analyse IA est activée, elle reçoit les heures de fenêtre ouverte et de boost **du mois**, par
    pseudonyme, chambres regroupées en une ligne (S-5.10).
 
@@ -712,10 +712,10 @@ période du bail, sans comparaison avec l'année d'avant.
 
 ### Simulations : voiture électrique, pompe à chaleur, panneaux solaires, eau chaude
 
-- **Voiture électrique** (onglet Comparer) : énergie rechargée par semaine, heure de début et puissance
+- **Voiture électrique** (Outils → Une voiture électrique) : énergie rechargée par semaine, heure de début et puissance
   de charge ; coût par offre (Base, heures creuses, Tempo) avec et sans voiture sur 12 mois, et, avec
   la courbe de charge Linky, le nombre de demi-heures où la puissance souscrite serait dépassée.
-- **Pompe à chaleur air-air** (onglet Analyse) : à partir de la signature énergétique de la dernière
+- **Pompe à chaleur air-air** (Outils → Une pompe à chaleur) : à partir de la signature énergétique de la dernière
   saison et de la température extérieure de chaque jour, l'électricité qu'aurait consommée une PAC
   (fourchette de COP saisonnier saisie, ou COP selon la température, valeurs indicatives à vérifier) et
   l'économie en kWh et en euros. C'est une estimation, pas une étude thermique : un conseiller
@@ -795,7 +795,7 @@ Le serveur Intuis perd parfois le détail journalier (constaté sur février et 
 - **estimé** : le jour manque mais le total du mois est connu ; l'écart entre ce total et la somme des jours présents est réparti sur les jours manquants, qui sont marqués « estimés » (`estimated` dans le fichier de l'année) ;
 - **perdu chez Intuis** : ni le jour ni le total du mois ne sont disponibles ; rien n'est reconstitué et la consommation de ces jours manque dans les totaux.
 
-À chaque enregistrement, le collecteur recalcule pour chaque pièce et chaque mois le nombre de jours réels, estimés et perdus (`coverage` dans le fichier de l'année, y compris pour les années déjà stockées). Dans l'application, la Synthèse affiche le nombre de jours estimés ou manquants de la période, une carte repliable **Qualité des données** liste les mois incomplets, et les barres des graphiques par jour et par semaine qui contiennent de tels jours sont dessinées plus pâles. Les comparaisons d'une année touchée (2024) avec les autres sont donc à lire avec prudence.
+À chaque enregistrement, le collecteur recalcule pour chaque pièce et chaque mois le nombre de jours réels, estimés et perdus (`coverage` dans le fichier de l'année, y compris pour les années déjà stockées). Dans l'application, l'onglet Historique affiche le nombre de jours estimés ou manquants de la période, avec un lien vers **État des données**, qui liste les trous source par source, et les barres des graphiques par jour et par semaine qui contiennent de tels jours sont dessinées plus pâles. Les comparaisons d'une année touchée (2024) avec les autres sont donc à lire avec prudence.
 
 Dans cette carte, la case **Reconstituer les jours perdus** (mémorisée sur l'appareil) estime à part
 la consommation des pièces perdues, jour par jour : par le **compteur Linky** du jour, moins les autres

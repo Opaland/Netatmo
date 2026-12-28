@@ -103,7 +103,7 @@ describe('#797 saisie relue : une saison ou aucune', () => {
       { since: '2026-07-01', ranges: [{ from: 700, to: 880 }] },
     ]);
     expect(dated).toContain('depuis le 1er juillet 2026 ; avant le 1er juillet 2026, ');
-    expect(offPeakSentence(o)).toBe(`Heures creuses saisies dans Paramètres → Mon contrat : ${dated}`);
+    expect(offPeakSentence(o)).toBe(`Heures creuses saisies dans Paramètres → Contrat et prix : ${dated}`);
     expect(typedText(typed)).toBe(dated);
     // every day of both seasons with the ranges in force that day, as before
     expect(shareOn(o, '2026-05-01')).toEqual(slotShares([{ from: 1390, to: 430 }]));
@@ -236,13 +236,13 @@ describe('#797 dit en mots', () => {
   it('saisies pour les deux saisons', () => {
     expect(su).toContain(', ');
     expect(offPeakSentence(resolveOffPeak(null, TYPED))).toBe(
-      `Heures creuses selon la saison. Du 1er avril au 31 octobre, saisies dans Paramètres → Mon contrat : ${su}. Du 1er novembre au 31 mars, saisies dans Paramètres → Mon contrat : ${w}`,
+      `Heures creuses selon la saison. Du 1er avril au 31 octobre, saisies dans Paramètres → Contrat et prix : ${su}. Du 1er novembre au 31 mars, saisies dans Paramètres → Contrat et prix : ${w}`,
     );
   });
 
   it('l’été saisi, l’hiver lu dans les relevés', () => {
     expect(offPeakSentence(resolveOffPeak(READ, SUMMER.map((x) => ({ ...x, season: 'summer' as const }))))).toBe(
-      `Heures creuses selon la saison. Du 1er avril au 31 octobre, saisies dans Paramètres → Mon contrat : ${su}. Du 1er novembre au 31 mars, lues dans vos relevés : ${r}`,
+      `Heures creuses selon la saison. Du 1er avril au 31 octobre, saisies dans Paramètres → Contrat et prix : ${su}. Du 1er novembre au 31 mars, lues dans vos relevés : ${r}`,
     );
   });
 
