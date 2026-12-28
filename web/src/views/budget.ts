@@ -118,7 +118,7 @@ export function fillHome() {
 /** The annual budget on the page of the bill: spent, hatched projection, margin (maquette « Budget 2026 »). */
 export function budgetCard(): string {
   const b = yearBudget();
-  if (!b) return '';
+  if (!b) return untoldBudgetCard();
   const max = Math.max(b.budget, b.projected) * 1.02;
   return `<section class="card" id="budget-card" aria-labelledby="budget-title">
     <div class="card-head"><h2 id="budget-title">Budget ${b.year}</h2><span class="sub muted">${fmtEur(b.budget)}, ${esc(scopeWords(b.scope))}</span></div>
@@ -132,6 +132,18 @@ export function budgetCard(): string {
       scale: [`${fmtEur(b.spent)} dépensés`, `fin d'année ≈ ${fmtEur(b.projected)}`],
     })}
     <p class="delta ${b.over ? 'up' : 'down'}"><b>${fmtEur(Math.abs(b.gap))} ${b.over ? 'au-dessus du budget' : 'de marge'}</b> <span class="vs">${b.scope === 'home' ? 'si le reste de l’année ressemble aux précédentes' : "si l'hiver est normal"}</span></p>
+    <p class="card-foot"><a class="link" href="#parametres-objectifs">Changer le budget</a></p>
+  </section>`;
+}
+
+/** #1117: a saved budget that cannot be followed yet keeps its card, with why; empty without a budget. */
+function untoldBudgetCard(): string {
+  const set = billBudget();
+  if (!set) return '';
+  const bill = costAvailable() && set.scope === 'home' ? yearBill() : null;
+  return `<section class="card" id="budget-card" aria-labelledby="budget-title">
+    <div class="card-head"><h2 id="budget-title">Budget ${lastDay().slice(0, 4)}</h2><span class="sub muted">${fmtEur(set.budget)}, ${esc(scopeWords(set.scope))}</span></div>
+    <p class="hint">${esc(gapText(typeof bill === 'string' ? bill : 'no-price'))}</p>
     <p class="card-foot"><a class="link" href="#parametres-objectifs">Changer le budget</a></p>
   </section>`;
 }
