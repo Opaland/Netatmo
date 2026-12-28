@@ -45,6 +45,20 @@ describe('nouvelles données', () => {
     await watch.check();
     expect(read).toHaveBeenCalledTimes(2);
   });
+  it('une lecture ratée ne retarde pas celle du retour en ligne (#1125)', async () => {
+    let online = false;
+    const { watch, onNewer, later } = setup(ds('a'), async () => (online ? 'b' : Promise.reject(new Error('hors ligne'))));
+    await watch.check();
+    online = true;
+    later(20_000);
+    await watch.check(); // the 'online' event
+    expect(onNewer).toHaveBeenCalledTimes(1);
+  });
+  it('deux retours en même temps : une seule lecture', async () => {
+    const { watch, read } = setup(ds('a'), async () => 'a');
+    await Promise.all([watch.check(), watch.check()]);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
   it('les données affichées ont changé pendant la lecture : rien', async () => {
     let shown: unknown = ds('a');
     const onNewer = vi.fn();
