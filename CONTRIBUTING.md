@@ -230,6 +230,12 @@ du texte dans les faits, texte chiffré, coût rangé) est vérifié par le harn
 4. **CI verte** obligatoire (collecteur, application, e2e, balayage).
 5. **Fusion en squash** par le mainteneur ; l'issue se ferme.
 
+**PR de Dependabot** (D191) : le workflow « Fusion Dependabot » les met à jour avec `main`, relance la
+CI et fusionne les vertes, une à la fois. Il laisse une PR rouge, ou qui porte un commit d'une autre
+main. Celles qui modifient `.github/workflows/` demandent le secret `DEPENDABOT_FUSION_TOKEN` (jeton
+à portée fine sur ce dépôt : contents, pull requests et workflows en écriture) ; sans lui, elles se
+fusionnent à la main.
+
 **Numéro de version** : écrit dans `web/package.json`, repris par `package-lock.json`, `pyproject.toml`,
 le premier titre `## vX.Y.Z` du `CHANGELOG.md` (`web/src/version.test.ts` les tient d'accord) ; à chaque
 version, les trois points de `web/src/version.ts` sont réécrits.
