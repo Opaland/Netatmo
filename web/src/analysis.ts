@@ -1,6 +1,6 @@
 // Pure analysis helpers: cost, degree days, energy signature, projection, verdict, profiles.
 
-import { type DayRecord, MIN_DJU_SPAN, WOOD_ROOM, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, kwhPerDju, minusYears, monthlyByYear, onWeather, pairOf, pctChange, rawRecords, seasonOf } from './aggregate';
+import { type DayRecord, MIN_DJU_SPAN, WOOD_ROOM, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, isDay, kwhPerDju, minusYears, monthlyByYear, onWeather, pairOf, pctChange, rawRecords, seasonOf } from './aggregate';
 import { daysBetween } from './periods';
 
 // ------------------------------------------------------------------ cost
@@ -536,8 +536,25 @@ export interface TrveRow {
   hp: number; // €/kWh heures pleines
 }
 
-const frDate = (s: string) => (s ? `${s.slice(6, 10)}-${s.slice(3, 5)}-${s.slice(0, 2)}` : null);
-const frNum = (s: string) => Number(s.replace(',', '.'));
+// The file comes from the web: a line with a day that does not exist or a value that is not a
+// number is left out, never priced.
+/** jj/mm/aaaa → aaaa-mm-jj, null when it is not a real day. */
+function frDate(s: string | undefined): string | null {
+  const m = s?.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const day = m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+  return isDay(day) ? day : null;
+}
+/** A French decimal, NaN when empty, negative or not a number. */
+function frNum(s: string | undefined): number {
+  const n = s?.trim() ? Number(s.replace(',', '.')) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+/** DATE_DEBUT and DATE_FIN (empty = still in force), null when one of them is unreadable. */
+function period(from: string | undefined, to: string | undefined): { from: string; to: string | null } | null {
+  const start = frDate(from);
+  const end = to ? frDate(to) : null;
+  return start === null || (to && end === null) ? null : { from: start, to: end };
+}
 
 export function parseTrveCsv(text: string): TrveRow[] {
   const lines = text.trim().split(/\r?\n/);
@@ -556,15 +573,11 @@ export function parseTrveCsv(text: string): TrveRow[] {
   return lines
     .slice(1)
     .map((l) => l.split(';'))
-    .filter((c) => c[iFrom] && c[iHc] && c[iHp])
-    .map((c) => ({
-      from: frDate(c[iFrom])!,
-      to: frDate(c[iTo]),
-      kva: Number(c[iKva]),
-      fixedYear: frNum(c[iFix]),
-      hc: frNum(c[iHc]),
-      hp: frNum(c[iHp]),
-    }))
+    .flatMap((c) => {
+      const days = period(c[iFrom], c[iTo]);
+      const row = { kva: frNum(c[iKva]), fixedYear: frNum(c[iFix]), hc: frNum(c[iHc]), hp: frNum(c[iHp]) };
+      return days && Object.values(row).every(Number.isFinite) ? [{ ...days, ...row }] : [];
+    })
     .sort((a, b) => (a.from < b.from ? -1 : 1));
 }
 
@@ -650,22 +663,20 @@ export function parseTempoCsv(text: string): TempoRow[] {
   const lines = text.trim().split(/\r?\n/);
   const head = lines[0].split(';');
   const c = (n: string) => head.indexOf(n);
-  const num = (s: string) => Number((s ?? '').replace(',', '.'));
   return lines
     .slice(1)
     .map((l) => l.split(';'))
-    .filter((v) => v[c('PART_FIXE_TTC')] && v[c('PART_VARIABLE_HPRouge_TTC')])
-    .map((v) => ({
-      from: frDate(v[c('DATE_DEBUT')])!,
-      to: frDate(v[c('DATE_FIN')]),
-      kva: Number(v[c('P_SOUSCRITE')]),
-      fixedYear: num(v[c('PART_FIXE_TTC')]),
-      prices: {
-        1: [num(v[c('PART_VARIABLE_HCBleu_TTC')]), num(v[c('PART_VARIABLE_HPBleu_TTC')])] as [number, number],
-        2: [num(v[c('PART_VARIABLE_HCBlanc_TTC')]), num(v[c('PART_VARIABLE_HPBlanc_TTC')])] as [number, number],
-        3: [num(v[c('PART_VARIABLE_HCRouge_TTC')]), num(v[c('PART_VARIABLE_HPRouge_TTC')])] as [number, number],
-      },
-    }))
+    .flatMap((v) => {
+      const days = period(v[c('DATE_DEBUT')], v[c('DATE_FIN')]);
+      // A colour whose column the file does not have is worth 0; a column it has must be readable.
+      const price = (n: string) => (c(n) < 0 ? 0 : frNum(v[c(n)]));
+      const pair = (colour: string): [number, number] => [price(`PART_VARIABLE_HC${colour}_TTC`), price(`PART_VARIABLE_HP${colour}_TTC`)];
+      const kva = frNum(v[c('P_SOUSCRITE')]);
+      const fixedYear = frNum(v[c('PART_FIXE_TTC')]);
+      const prices: TempoRow['prices'] = { 1: pair('Bleu'), 2: pair('Blanc'), 3: pair('Rouge') };
+      const numbers = [kva, fixedYear, ...Object.values(prices).flat()];
+      return days && c('PART_VARIABLE_HPRouge_TTC') >= 0 && numbers.every(Number.isFinite) ? [{ ...days, kva, fixedYear, prices }] : [];
+    })
     .sort((a, b) => (a.from < b.from ? -1 : 1));
 }
 
