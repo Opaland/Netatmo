@@ -198,6 +198,18 @@ describe('state fixed against a newly opened dataset', () => {
     expect(app.state.rooms).toEqual(['c1', 'c2']);
   });
 
+  it('#1076: the report opens on the last year once its data reaches 31/12, else on the year before', async () => {
+    const open = async (lastDay: string) => {
+      const { app } = await boot();
+      const d = dataset({ years: [2025, 2026] });
+      d.meta.last_day = lastDay;
+      app.setDataset(d);
+      return app.state.reportYear;
+    };
+    expect(await open('2026-12-31')).toBe(2026);
+    expect(await open('2026-12-30')).toBe(2025);
+  });
+
   it('every filtered room gone: back to all rooms', async () => {
     const { app } = await boot({ 'intuis-history:state': JSON.stringify({ rooms: ['gone'] }) });
     app.setDataset(dataset());
