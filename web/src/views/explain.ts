@@ -120,6 +120,7 @@ export function cutScope(e: Explanation, wood = false): string {
 /** Short name of a part on the chart (the full one, with its note, is in the list under it). */
 export function shortLabel(e: Explanation, s: Step): string {
   if (s.key === 'mode') return e.stopped.every((x) => x.stop.reason === 'poele') ? 'Poêle' : e.stopped.every((x) => x.stop.reason === 'retires') ? 'Retrait' : 'Arrêts';
+  if (s.key === 'horsligne' && s.label !== STEP_LABEL.horsligne) return 'Au tableau';
   return ({ meteo: 'Météo', consignes: 'Consignes', pieces: 'Pièces', horsligne: 'Hors ligne', eau: 'Eau chaude', autres: 'Autres' } as const)[s.key];
 }
 
@@ -162,9 +163,11 @@ function offlineBlock(e: Explanation): string {
   return e.offline
     .map((o) =>
       alert(
-        'warn',
-        `${o.name} : ${offlineText({ from: o.since, to: o.until, ongoing: o.ongoing })}`,
-        o.unmeasured
+        o.cut ? 'info' : 'warn',
+        `${o.name} : ${offlineText({ from: o.since, to: o.until, ongoing: o.ongoing, cut: o.cut })}`,
+        o.cut
+          ? 'Son circuit est noté coupé au tableau électrique : pas de données attendues. Ses jours sans relevé ne sont pas à 0 kWh, ils manquent.'
+          : o.unmeasured
           ? e.basis === 'linky'
             ? 'Aucun relevé sur l’un des deux mois : sa consommation est comptée avec les autres usages (compteur Linky), des deux côtés, et non comme une hausse ou une baisse.'
             : 'Aucun relevé sur l’un des deux mois : elle est laissée hors de la comparaison, des deux côtés.'

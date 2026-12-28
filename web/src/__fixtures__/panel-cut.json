@@ -1,0 +1,20 @@
+{
+  "comment": "#1054: when a room is « coupée au tableau ». Read by web/src/panel.test.ts and tests/test_tableau.py (one rule, two languages). Fictitious circuits.",
+  "rooms": [
+    { "id": "r-salon", "category": "heating" },
+    { "id": "r-bureau", "category": "heating" },
+    { "id": "r-ce", "category": "water_heater" },
+    { "id": "r-cave", "category": "ignore" }
+  ],
+  "cases": [
+    { "name": "no circuit at all", "breakers": [], "cut": [] },
+    { "name": "the radiator circuit noted off", "breakers": [{ "use": "radiateur", "room": "r-bureau", "off": true }], "cut": ["r-bureau"] },
+    { "name": "noted on", "breakers": [{ "use": "radiateur", "room": "r-bureau" }], "cut": [] },
+    { "name": "one radiator circuit of two still on", "breakers": [{ "use": "radiateur", "room": "r-bureau", "off": true }, { "use": "radiateur", "room": "r-bureau" }], "cut": [] },
+    { "name": "both off", "breakers": [{ "use": "radiateur", "room": "r-bureau", "off": true }, { "use": "radiateur", "room": "r-bureau", "off": true }], "cut": ["r-bureau"] },
+    { "name": "the sockets off say nothing of the radiator", "breakers": [{ "use": "prises", "room": "r-salon", "off": true }, { "use": "seche-serviettes", "room": "r-salon", "off": true }], "cut": [] },
+    { "name": "the water heater by its own use", "breakers": [{ "use": "chauffe-eau", "room": "r-ce", "off": true }, { "use": "radiateur", "room": "r-salon", "off": true }], "cut": ["r-ce", "r-salon"] },
+    { "name": "a radiator circuit in the water heater room is not its supply", "breakers": [{ "use": "radiateur", "room": "r-ce", "off": true }], "cut": [] },
+    { "name": "an ignored or unknown room", "breakers": [{ "use": "radiateur", "room": "r-cave", "off": true }, { "use": "radiateur", "room": "r-nulle", "off": true }], "cut": [] }
+  ]
+}

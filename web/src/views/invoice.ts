@@ -148,7 +148,7 @@ function card(): string {
         : ''
     }
     ${persisted ? '' : '<p class="hint muted">Ces factures dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
-    <details class="table-details"><summary>Comment c'est calculé</summary>
+    <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint">Chaque jour de la période, la consommation du compteur Linky est comptée au prix du tarif réglementé du contrat en vigueur ce jour-là (prix TTC publiés par la CRE : TVA, accise et contribution d'acheminement comprises), avec les heures creuses mesurées sur vos radiateurs et votre chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l'abonnement est compté au prorata des jours. Les jours sans relevé sont comptés à la moyenne des autres. L'écart est ensuite expliqué par les kWh facturés en plus ou en moins que le compteur (relevé estimé), puis le reste est jugé négligeable sous 3 % de la facture (2 € au moins).</p>
       <p class="hint muted">Les factures saisies restent sur cet appareil, chiffrées avec votre phrase de passe ; elles ne sont jamais envoyées (ni à GitHub, ni à l'IA).</p>
     </details>`

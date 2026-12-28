@@ -164,7 +164,7 @@ export function mountGestes(zone: HTMLElement | null) {
           'Rien de plus rentable à signaler',
           t
             ? 'En mode locataire, l’offre et la puissance du titulaire ne sont pas comparées, et la saison ne suffit pas encore à estimer un degré de moins.'
-            : 'Votre offre est la moins chère des trois comparées, votre puissance est adaptée, ou il manque encore des jours pour le dire (il en faut près d’un an).',
+            : 'Votre offre est la moins chère de celles comparées, votre puissance est adaptée, ou il manque encore des jours pour le dire (il en faut près d’un an).',
         )
   }
   <p class="section-title">À examiner</p>

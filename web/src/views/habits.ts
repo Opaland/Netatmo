@@ -144,7 +144,7 @@ function teleworkCard(): string {
       ['Jour', 'kWh / jour', '€ / jour', 'Jours comptés'],
       kinds.map((k) => [label[k], num1(g(k).kwh), money(g(k).kwh), g(k).n]),
     )}
-    <details class="table-details"><summary>Comment c'est calculé</summary>
+    <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint">Jours chauffés des 12 derniers mois (au moins ${MIN_DJU_DAY} degrés-jours) de la pièce choisie, classés par sorte de jour. Pour chaque sorte, une droite kWh = a + b × DJU est ajustée${[...res.groups.values()].some((x) => x.method === 'ratio') ? ' (ou, avec moins de 10 jours, le rapport kWh / DJU)' : ''}, puis lue au même climat pour toutes : ${num1(res.dju)} degrés-jours, la moyenne des ${res.days} jours. Prix : ${
         price !== null ? `${price.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} €/kWh, coût moyen de cette pièce sur la période` : 'aucun prix renseigné'
       }. Les jours fériés et les congés comptent comme des jours ouvrés : ils diluent un peu l'écart.</p>
@@ -316,7 +316,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
     </div>
     ${edits.dismissed.length ? `<button type="button" class="link" id="abs-restore">Rétablir les ${edits.dismissed.length} période${edits.dismissed.length > 1 ? 's' : ''} écartée${edits.dismissed.length > 1 ? 's' : ''}</button>` : ''}
     ${persisted ? '' : '<p class="hint muted">Vos corrections dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
-    <details class="table-details"><summary>Comment c'est calculé</summary>
+    <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint">Un jour est « vide » quand, par temps froid (moins de 12 °C dehors), le chauffage reste sous ${nf0.format(ABSENCE_RATIO * 100)} % de ce qu'annonce la signature énergétique de la saison ; hors saison de chauffe, quand les autres usages relevés par le compteur Linky (compteur moins radiateurs et chauffe-eau) tombent sous ${nf0.format(LINKY_RATIO * 100)} % de leur médiane des 60 jours précédents. ${ABSENCE_MIN_DAYS} jours vides d'affilée ou plus font une absence probable.${byMode !== null && ds!.meta.has_roomstate ? ' Quand le relevé horaire de l\'état des pièces montre le mode <strong>absence</strong> ou <strong>hors-gel</strong> (dans toutes les pièces), la période est « confirmée par le mode de consigne », même courte, et ses heures de début et de fin sont reconstituées à l\'heure près à partir des heures en mode absent du premier et du dernier jour ; la consommation reste le repli les jours sans relevé. L\'<strong>économie estimée</strong> compare le chauffage mesuré à celui qu\'annonce la signature énergétique à la même météo, au prorata des heures d\'absence, au prix moyen du kWh.' : ''} Le <strong>chauffe-eau</strong> est compté en entier pendant l\'absence (personne ne tire d\'eau chaude), au prix ${hp ? `heures creuses (${hp.hc.toLocaleString('fr-FR', { maximumFractionDigits: 4 })} €/kWh, ${esc(hp.source)})` : 'moyen du kWh'} ; sous ${num1(WATER_CUT)} kWh par jour, il est tenu pour coupé. Tout n\'est pas évitable : au retour, le ballon se réchauffe une fois.</p>
       <p class="hint muted">Les absences sont calculées sur cet appareil seulement : elles ne sont jamais écrites en clair (vos corrections sont chiffrées avec votre phrase de passe), ni envoyées à l'IA.</p>
     </details>

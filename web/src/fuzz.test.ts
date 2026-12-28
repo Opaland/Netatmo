@@ -8,6 +8,7 @@
 // Model: Mousse de Poche, tests/unit/fuzz.test.ts (S282), itself from ÉtapeForge.
 // Every invariant was seen red by removing its guard (CSV FORMULA regex, the real-day check of
 // validInvoice, Object.hasOwn in parseRoute and parseStopped, the days check of the cold draft).
+import { MAX_BOARDS, MAX_BREAKERS, MAX_ROWS, RATINGS, USES, breakersOf, cutRooms, panelJson, parsePanel } from './panel';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COLD_DAYS, COLD_MAX_ROOMS, parseColdConfig, parseColdDraft } from './cold';
 import { parseAuditReport } from './audit-report';
@@ -457,6 +458,37 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
       for (const s of woodSeasons(w)) assert([s.steres, s.left, s.kwh, s.eur, s.short].every((v) => Number.isFinite(v) && v >= -1e-9), `saison ${s.season}`);
       assert(w.efficiency >= 10 && w.efficiency <= 100, 'rendement');
       assert(Object.keys(w.kwhPerStere).every((k) => Object.hasOwn(SPECIES, k)) && Object.values(w.kwhPerStere).every((v) => v >= 500 && v <= 3000), 'kWh par stère');
+    });
+  });
+
+  it('#1054 tableau électrique : bornes, valeurs connues, noms propres, relu à l’identique ; une pièce coupée a un circuit coupé', () => {
+    fuzz('parsePanel', (r) => {
+      const some = <T>(n: number, f: () => T): (T | unknown)[] => Array.from({ length: Math.floor(r() * n) }, () => (r() < 0.1 ? anyValue(r) : f()));
+      const word = () => (r() < 0.5 ? randomString(r) : pick(r, STRINGS));
+      const raw =
+        r() < 0.2
+          ? anyValue(r)
+          : {
+              boards: some(5, () => ({
+                name: word(),
+                rows: some(r() < 0.05 ? 9 : 3, () => ({
+                  rcd: r() < 0.6 ? pick(r, ['', 'AC', 'A']) : word(),
+                  breakers: some(r() < 0.05 ? 40 : 4, () => ({ label: word(), amps: pick(r, NUMBERS), use: r() < 0.6 ? pick(r, ['radiateur', 'chauffe-eau', 'prises']) : word(), room: r() < 0.6 ? pick(r, ['r-salon', 'r-ce']) : word(), off: r() < 0.6 ? r() < 0.5 : anyValue(r) })),
+                })),
+              })),
+            };
+      const p = parsePanel(raw);
+      notPolluted();
+      if (!p) return;
+      assert(p.boards.length >= 1 && p.boards.length <= MAX_BOARDS && p.boards.every((b) => b.rows.length <= MAX_ROWS), 'bornes');
+      const all = breakersOf(p);
+      assert(all.length <= MAX_BREAKERS, `${all.length} disjoncteurs`);
+      for (const c of all) {
+        assert(isStr(c.label) && Array.from(c.label).length <= MAX_NAME && c.label.isWellFormed() && !/\p{Cc}/u.test(c.label), 'nom');
+        assert((c.amps === 0 || RATINGS.includes(c.amps)) && Object.hasOwn(USES, c.use) && typeof c.off === 'boolean' && (c.room === '' || ROOM_ID.test(c.room)), 'valeurs');
+      }
+      for (const id of cutRooms(p, [{ id: 'r-salon', category: 'heating' }, { id: 'r-ce', category: 'water_heater' }])) assert(all.some((c) => c.room === id && c.off), `coupée sans circuit coupé : ${id}`);
+      assert(panelJson(p) === panelJson(parsePanel(JSON.parse(panelJson(p)))!), 'relecture différente');
     });
   });
 

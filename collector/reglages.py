@@ -277,6 +277,22 @@ def floor_plan(previous: dict | None) -> dict | None:
         return previous
 
 
+def electric_panel(previous: dict | None, warn: bool = True) -> dict | None:
+    """#1054: ELECTRIC_PANEL_JSON (the electrical panel) if valid; the previous panel if invalid;
+    None when the secret is unset."""
+    from .panel import PanelError, parse_panel
+
+    raw = os.environ.get("ELECTRIC_PANEL_JSON", "").strip()
+    if not raw:
+        return None
+    try:
+        return parse_panel(raw)
+    except PanelError as err:
+        if warn:
+            _warn(f"Secret ELECTRIC_PANEL_JSON ignoré ({err}) : le tableau précédent est conservé")
+        return previous
+
+
 def write_renew_file(alerts: list[str]) -> None:
     """S-1.12: credentials to renew, one per line, for the workflow's alert issue (never a value)."""
     path = os.environ.get("RENEW_FILE")

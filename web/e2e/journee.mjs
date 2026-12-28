@@ -16,7 +16,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { frames, goto, openDemo, ready, seriousAxe, startPreview } from './lib.mjs';
+import { frames, goto, openDemo, ready, seriousAxe, settled, startPreview, turn } from './lib.mjs';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = 'prises-meross';
@@ -166,7 +166,7 @@ try {
     await page.locator('#day-pick').click({ position: { x: 14, y: 20 } });
     for (const d of day.slice(5, 7) + day.slice(8) + day.slice(0, 4)) {
       await page.keyboard.press(d);
-      await page.waitForTimeout(60);
+      await turn(page); // typed slowly: what a digit starts has run before the next one
     }
     check((await page.evaluate(() => location.hash)) === at, 'date tapée : la page change avant la fin de la saisie');
     await page.keyboard.press('Enter');
@@ -177,8 +177,7 @@ try {
     await page.locator('#day-pick').click({ position: { x: 14, y: 20 } });
     for (const d of other.slice(5, 7) + other.slice(8) + other.slice(0, 4)) await page.keyboard.press(d);
     for (let i = 0; i < 2; i++) await page.keyboard.press('Tab');
-    await page.waitForTimeout(100);
-    await ready(page);
+    await settled(page);
     check((await page.evaluate(() => location.hash)) === `#journee-${other}`, `date tapée puis Tab : ${await page.evaluate(() => location.hash)}`);
     // left by a press, the press acts: the link followed wins, and so does the Back of the browser
     const type = async (d) => {
@@ -190,16 +189,14 @@ try {
     const link = await page.locator('.tabs a[href="#pieces"]').boundingBox();
     await page.mouse.move(link.x + link.width / 2, link.y + link.height / 2);
     await page.mouse.down();
-    await page.waitForTimeout(90);
+    await turn(page);
     await page.mouse.up();
-    await page.waitForTimeout(200);
-    await ready(page);
+    await settled(page);
     check((await here()) === '#pieces pieces', `date tapée puis clic sur Pièces : ${await here()}`);
     await goto(page, `journee-${other}`);
     await type(day);
     await page.goBack();
-    await page.waitForTimeout(300);
-    await ready(page);
+    await settled(page);
     check((await here()) === '#pieces pieces', `date tapée puis Retour : ${await here()}`);
     // a press that becomes a drag gives no click: the date typed opens its day all the same
     await goto(page, `journee-${other}`);
@@ -210,8 +207,9 @@ try {
       document.activeElement.blur();
       to.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
     });
-    await page.waitForTimeout(200);
-    await ready(page);
+    // the date opens once the drag is handled: wait for the day, the check says it when it never comes
+    await page.waitForFunction((h) => location.hash === h, `#journee-${day}`, { timeout: 10000 }).catch(() => {});
+    await settled(page);
     check((await here()).startsWith(`#journee-${day} `), `date tapée puis glisser : ${await here()}`);
     // Escape gives the day back; a date after the readings is never left above another day
     await goto(page, `journee-${other}`);
@@ -220,7 +218,7 @@ try {
     check((await page.locator('#day-pick').inputValue()) === other, `Échap : la date reste ${await page.locator('#day-pick').inputValue()}`);
     await type('2099-01-01');
     for (let i = 0; i < 2; i++) await page.keyboard.press('Tab');
-    await page.waitForTimeout(100);
+    await settled(page);
     check((await page.locator('#day-pick').inputValue()) === other && (await here()).startsWith(`#journee-${other} `), `date hors des relevés : ${await page.locator('#day-pick').inputValue()}, ${await here()}`);
   }
   await goto(page, `journee-${last}`);

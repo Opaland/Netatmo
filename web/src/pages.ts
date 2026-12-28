@@ -512,6 +512,8 @@ function renderSettingsPage(view: HTMLElement, route: Route) {
           ${list(activeRooms().map((r) => ({ title: r.name, sub: CATEGORY_LABEL[r.category], color: roomColor(r.id), href: `#${routeKey({ page: 'piece', room: r.id })}` })))}</section>`)),
         // #202: the plan of the house, drawn here, read in Pièces (secret FLOOR_PLAN_JSON), lazy
         (el) => void lazyCard(() => import('./views/plan-edit'), (m) => m.mountPlanEditor(el, settings.currentRepo), { zone: el, what: 'Plan de la maison' }),
+        // #1054: the electrical panel (secret ELECTRIC_PANEL_JSON): a room cut there is not « hors ligne », lazy
+        (el) => void lazyCard(() => import('./views/panel-edit'), (m) => m.mountPanelEditor(el, settings.currentRepo), { zone: el, what: 'Tableau électrique' }),
         // #346: a radiator switched off on purpose (a stove…) is not « hors ligne »
         (el) => mountStopped(el, settings.currentRepo),
         // #204: location and roofs (secret HOME_LOCATION_JSON), lazy
