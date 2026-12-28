@@ -461,3 +461,21 @@ def test_script_nas_ne_fait_que_lire_la_passerelle():
     hub_calls = [line for line in text.splitlines() if "$url" in line and "curl" in line]
     assert hub_calls and all("-X" not in c and "--data" not in c for c in hub_calls)
     assert text.count("-X POST") == 1 and "dispatches" in text
+
+
+# ------------------------------------------------------------------ clock changes (#1067)
+@pytest.mark.parametrize("day", ["2026-03-29", "2026-10-25"], ids=["ete", "hiver"])
+def test_les_jours_de_changement_d_heure_gardent_l_heure_murale(day):
+    lines = (
+        f"S;{at('00:30', day)};1;0;Stopped;Manual",
+        f"S;{at('07:30', day)};1;100;Stopped;Manual",
+        f"S;{at('20:00', day)};1;0;Stopped;Manual",
+        f"S;{at('22:30', day)};1;100;Stopped;Manual",
+    )
+    agg = aggregate(parse(journal(*lines, day=day, c=counts(day=day)), day, TZ), TZ)
+    rec = agg["shutters"]["1"]
+    assert (rec["open"], rec["close"], rec["at22"]) == ("07:30", "20:00", 0)
+    # the mean weighs the hours that really passed: 23 h in spring, 25 h in autumn
+    elapsed = {"2026-03-29": 23, "2026-10-25": 25}[day] * 60 - 30
+    opened = (20 * 60 - 7 * 60 - 30) + 90  # 07:30-20:00, then 22:30-midnight
+    assert rec["mean"] == round(100 * opened / elapsed, 1)
