@@ -6,7 +6,7 @@
 // - S-6.6: the research export is anonymised (no name, no real date) and carries its licence.
 // Run after `npm run build`: node e2e/features.mjs   (E2E_BROWSER=webkit|chromium, port E2E_PORT)
 import { readFileSync } from 'node:fs';
-import { axeAudit, axeKept, settled, startPreview, turn } from './lib.mjs';
+import { axeAudit, axeKept, frames, settled, startPreview, turn } from './lib.mjs';
 import { argon2Folder } from './argon2-data.mjs';
 import { displayOptions, measureHeight } from './hauteurs-limites.mjs';
 import { chromium, devices, webkit } from 'playwright';
@@ -435,6 +435,37 @@ try {
       await p.selectOption('[data-anon-year]', years[1]);
       await settled(p);
       check((await p.evaluate(() => document.activeElement?.hasAttribute('data-anon-year'))) === true, `#1146 : focus perdu au changement d’année (« ${await active()} »)`);
+      // #1142: the months lost or partial are said as in the full report, and the values are in a table
+      await p.selectOption('[data-anon-year]', years[0]);
+      await settled(p);
+      const table = () => p.locator('#view details[data-values-of] tbody').first().evaluate((t) => t.textContent.replace(/\s+/g, ' '));
+      const notes = async (id) => {
+        const chart = p.locator(`#${id}`);
+        await chart.scrollIntoViewIfNeeded();
+        const box = await chart.boundingBox();
+        const seen = new Set();
+        for (let x = 0.08; x < 1; x += 0.02) {
+          await p.mouse.move(box.x + box.width * x, box.y + box.height * 0.75);
+          await frames(p);
+          for (const t of await p.locator(`#${id} .tt-note`).allTextContents()) seen.add(t);
+        }
+        await p.mouse.move(0, 0);
+        return [...seen].sort().join(' | ');
+      };
+      const anonNotes = await notes('anon-chart');
+      const anonTable = (await p.locator('#view details[data-values-of="anon-chart"]').count()) ? await table() : '';
+      check(!!anonTable, '#1142 : pas de tableau des valeurs sous le graphique anonymisé');
+      await p.locator('#view [data-anon-close]').click().catch(() => {});
+      await go(p, 'accueil');
+      await go(p, 'rapport');
+      await p.selectOption('select[data-set="reportYear"]', years[0]);
+      await settled(p);
+      const fullNotes = await notes('report-chart');
+      check(!!fullNotes && anonNotes === fullNotes, `#1142 : marques du graphique anonymisé « ${anonNotes} », du rapport complet « ${fullNotes} »`);
+      check(anonTable === (await table()), '#1142 : le tableau du graphique anonymisé ne dit pas les valeurs du rapport complet');
+      await p.click('#report-anon');
+      await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
+      await settled(p);
       // #1141: on paper the sheet has its margins (the page's own are 0, to leave the address out)
       await p.emulateMedia({ media: 'print' });
       const pad = await p.locator('.anon-report').evaluate((el) => [parseFloat(getComputedStyle(el).paddingTop), parseFloat(getComputedStyle(el).paddingLeft)]);

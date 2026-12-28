@@ -6,7 +6,7 @@ import { type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, onWeather, per
 import { type AnonReport, anonReportHtml, leaks } from '../anon';
 import { daySplits, djuBetween, offPeakShares, roomDeltas } from '../analysis';
 import { activeRooms, ds } from '../app';
-import { barChart, cssVar, disposeAll } from '../charts';
+import { cssVar, disposeAll } from '../charts';
 import { periodAt } from '../offers';
 import { offersForYear, offersSectionHtml, pmaxForYear, pmaxSectionHtml } from '../report-sections';
 import { contracts, costOf, esc, firstDay, lastDay, offCol, yearColor } from '../ui';
@@ -15,6 +15,8 @@ import { leaseWindow, tenant } from '../tenant';
 import { alertHtml } from '../components';
 import { localDay } from '../glossary';
 import { comparedYears } from './offline-rooms';
+import { monthKeys } from '../periods';
+import { monthsChart } from './report';
 
 function reportWindow(year: number) {
   const last = lastDay();
@@ -141,23 +143,23 @@ export function renderAnonymised(view: HTMLElement, year: number | 'lease', chos
     const months = new Map<string, number>();
     for (const r of ds!.records) if (r.day >= data.from && r.day <= data.to) months.set(r.day.slice(0, 7), (months.get(r.day.slice(0, 7)) ?? 0) + r.kwh);
     const keys = [...months.keys()].sort();
-    barChart(chart, {
-      labels: keys.map((k) => `${MONTHS_SHORT[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`),
-      series: [{ name: 'Bail', color: cssVar('--series-measure'), data: keys.map((k) => Math.round(months.get(k)!)) }],
-      stacked: false,
-      price: null,
-    });
+    monthsChart(
+      chart,
+      keys.map((k) => `${MONTHS_SHORT[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`),
+      [{ name: 'Bail', color: cssVar('--series-measure'), keys, raw: keys.map((k) => months.get(k)!) }],
+      data,
+      null,
+    );
   } else {
     const y = data.year;
     const m = monthlyByYear(ds!.records);
-    barChart(chart, {
-      labels: MONTHS_SHORT,
-      series: [y - 1, y]
-        .filter((v) => m.has(v))
-        .map((v) => ({ name: String(v), color: yearColor(v), data: m.get(v)!.map((x) => (x === null ? null : Math.round(x))) })),
-      stacked: false,
-      price: null,
-    });
+    monthsChart(
+      chart,
+      MONTHS_SHORT,
+      [y - 1, y].filter((v) => m.has(v)).map((v) => ({ name: String(v), color: yearColor(v), keys: monthKeys(v), raw: m.get(v)! })),
+      { from: firstDay(), to: lastDay() },
+      null,
+    );
   }
   view.querySelector<HTMLSelectElement>('[data-anon-year]')!.addEventListener('change', (e) => {
     const v = (e.target as HTMLSelectElement).value;

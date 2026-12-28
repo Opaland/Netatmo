@@ -76,6 +76,35 @@ function drawAnonymised(view: HTMLElement) {
   );
 }
 
+/**
+ * The months of a report, the full one as the anonymised one (#1142): partial months and months with
+ * estimated or lost days hatched with a note (#297), and the values drawn in a table below (#743).
+ * `keys`: the months (yyyy-mm) behind the labels; `from`, `to`: what the data shown covers.
+ */
+export function monthsChart(
+  chart: HTMLElement,
+  labels: string[],
+  series: { name: string; color: string; keys: string[]; raw: (number | null)[] }[],
+  { from, to }: { from: string; to: string },
+  price: number | null,
+) {
+  const uncertain = uncertainDays(ds!.records, ds!.estimated, firstDay(), lastDay());
+  barChart(chart, {
+    labels,
+    series: series.map(({ name, color, keys, raw }) => {
+      const marks = bucketMarks(keys, 'month', from, to, uncertain);
+      return { name, color, data: raw.map((v) => (v === null ? null : Math.round(v))), raw, notes: marks.map((k) => k.note), marks: marks.map((k) => k.partial || k.uncertain > 0) };
+    }),
+    stacked: false,
+    price,
+  });
+  chartValues(
+    chart,
+    ['Mois', ...series.map((s) => `${s.name} (kWh)`)],
+    labels.map((label, i) => [esc(label), ...series.map((s) => s.raw[i] ?? '—')]),
+  );
+}
+
 export function renderReport(view: HTMLElement) {
   if (anonymised !== null) return void drawAnonymised(view);
   const years = ds!.meta.years;
@@ -215,31 +244,13 @@ export function renderReport(view: HTMLElement) {
     <p class="hint muted">Rapport généré le ${longDate(localDay())} par l'application Historique énergie. Données Intuis${ds!.weather ? ', météo ' + (ds!.meta.weather_source === 'netatmo' ? 'station Netatmo' : 'Open-Meteo') : ''}${ds!.linky.size ? ', compteur Linky' : ''}.${w && wPrev ? ` Degrés-jours : ${esc(djuMethodText(ds!.meta.weather_source))}.` : ''}</p>
   </section>`;
   const m = monthlyByYear(all);
-  barChart(document.getElementById('report-chart')!, {
-    labels: MONTHS_SHORT,
-    series: [year - 1, year]
-      .filter((y) => m.has(y))
-      .map((y) => {
-        // #297: partial months and months with estimated or lost days, hatched with a note
-        const marks = bucketMarks(monthKeys(y), 'month', first, last, uncertain);
-        return {
-          name: String(y),
-          color: yearColor(y),
-          data: m.get(y)!.map((v) => (v === null ? null : Math.round(v))),
-          raw: m.get(y)!,
-          notes: marks.map((k) => k.note),
-          marks: marks.map((k) => k.partial || k.uncertain > 0),
-        };
-      }),
-    stacked: false,
-    price: avgPrice(),
-  });
-  // #743: the months drawn, one column per year (the rooms have their table below)
   const shown = [year - 1, year].filter((y) => m.has(y));
-  chartValues(
+  monthsChart(
     document.getElementById('report-chart')!,
-    ['Mois', ...shown.map((y) => `${y} (kWh)`)],
-    MONTHS_SHORT.map((label, i) => [esc(label), ...shown.map((y) => m.get(y)![i] ?? '—')]),
+    MONTHS_SHORT,
+    shown.map((y) => ({ name: String(y), color: yearColor(y), keys: monthKeys(y), raw: m.get(y)! })),
+    { from: first, to: last },
+    avgPrice(),
   );
   // #570: the rooms not measured on both sides are no step of the waterfall (named above it)
   // #1016: nothing to step from without a year before (« 2025 : 0 kWh → 2026 »)
