@@ -248,13 +248,12 @@ def collect(
             log.info("Linky : aucune mesure sur %s → %s", chunk_start, chunk_end)
         rows += found
         chunk_start = chunk_end
+    if rows:  # stored first: an error on the maximum power below never loses them (#1132)
+        factor = ENERGY_UNITS[_unit(store, "unit", bodies, rows, ENERGY_UNITS)]
+        for day, v in rows:
+            store.put("linky", "daily", day, None, round(v * factor, 1))
+        log.info("Linky : %d jours", len(rows))
     _collect_pmax(store, api, prm, start, today, tz)
-    if not rows:
-        return 0
-    factor = ENERGY_UNITS[_unit(store, "unit", bodies, rows, ENERGY_UNITS)]
-    for day, v in rows:
-        store.put("linky", "daily", day, None, round(v * factor, 1))
-    log.info("Linky : %d jours", len(rows))
     return len(rows)
 
 

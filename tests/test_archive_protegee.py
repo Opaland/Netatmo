@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+import contextlib
+from datetime import UTC, date, datetime, timedelta
 
+import httpx
+import pytest
 import test_room30 as t30
 
-from collector import sync
+from collector import enedis, sync
 from collector.budget import METER
 from collector.model import WATER_HEATER, Home, Room
 from collector.storage import Store
@@ -70,3 +73,43 @@ def test_failed_temperatures_do_not_move_the_30_min_history_on(tmp_path):
     t30._run(had, t30.FakeIntuis(depth=60, fail="temperature"), home)
     assert not had.doc("room30").get("progress", {}).get("100", {}).get("done")
     assert had.doc("2026.room30")["rooms"]["100"]  # the energy received is stored all the same
+
+
+def _linky(pmax):
+    """A Conso API answering one day of consumption per day asked; `pmax` handles the other series."""
+    asked: list[tuple[str, str]] = []
+
+    def handler(request):
+        endpoint = request.url.path.rsplit("/", 1)[-1]
+        d0 = date.fromisoformat(request.url.params["dateDebut"])
+        d1 = date.fromisoformat(request.url.params["dateFin"])
+        asked.append((endpoint, d0.isoformat()))
+        if endpoint.startswith("puissance"):
+            return pmax(request, d0, d1)
+        return httpx.Response(200, json=_days(d0, d1, "Wh"))
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), asked
+
+
+def _days(d0, d1, unit):
+    points = [{"d": (d0 + timedelta(days=i)).isoformat(), "v": "5"} for i in range((d1 - d0).days)]
+    return {"grandeur": [{"unite": unit, "points": points}]}
+
+
+def _timeout(request, d0, d1):
+    raise httpx.ReadTimeout("x", request=request)
+
+
+def _html(request, d0, d1):
+    return httpx.Response(200, text="<html>maintenance</html>")
+
+
+@pytest.mark.parametrize("pmax", [_timeout, _html])
+def test_an_error_on_the_maximum_power_keeps_the_daily_consumption(tmp_path, pmax):
+    """#1132: the daily totals received are stored before the maximum power is asked."""
+    store = Store(tmp_path, "pw")
+    first = (datetime.now(UTC).date() - timedelta(days=20)).isoformat()
+    http, _ = _linky(pmax)
+    with contextlib.suppress(Exception):
+        enedis.collect(store, "t", "1" * 14, first, "Europe/Paris", http=http, min_interval=0)
+    assert len(store.doc("linky").get("daily", {})) >= 19
