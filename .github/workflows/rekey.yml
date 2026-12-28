@@ -47,7 +47,7 @@ jobs:
       group: volets
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
@@ -70,7 +70,7 @@ jobs:
           set -- --sauvegarde "$RUNNER_TEMP/avant-rekey"
           if [ "$DERIVATION" = "argon2id" ]; then set -- "$@" --kdf argon2id; fi
           python -m collector rekey "$@"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: avant-rekey
           path: ${{ runner.temp }}/avant-rekey
