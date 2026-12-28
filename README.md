@@ -440,7 +440,7 @@ si un contrat est partagé, °C, degrés-jours, pourcentages), au plus cinq jour
 et la puissance maximale Linky, des compteurs de confort de la station (CO₂, humidité, heures sous
 19 °C), le total du mois et les jours mesurés de chaque prise connectée, et la couverture des
 données ; et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) : écart du chauffage, degrés-jours, pièces les plus écartées, heures de fenêtre
-ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Avec ces comparaisons part la date d'arrêt d'un radiateur arrêté volontairement, jamais le motif (#1030). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
+ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Et, une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, jours inhabituels, un jour en détail, prises et compteur, #793). Avec ces comparaisons part la date d'arrêt d'un radiateur arrêté volontairement, jamais le motif (#1030). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
 « prise 1 ») : leurs vrais noms sont remis dans le texte localement, avant
 l'enregistrement chiffré. Pour l'électroménager, les jours de fonctionnement, les kWh et le coût du
 lave-linge et du sèche-linge et la tendance du réfrigérateur, chaque appareil sous son pseudonyme et son
@@ -452,7 +452,7 @@ questions toutes faites (« Pourquoi ce mois coûte plus (ou moins) que l'an der
 dérivé ? », « Le chauffe-eau est-il normal ? »…), la nuit qui suit l'analyse du mois, les faits de chaque
 question calculés par l'application, en une seule requête ; une question sans assez de faits n'est pas posée.
 Les réponses s'affichent sous l'analyse (Outils → Analyse IA du mois), une bulle par question touchée. Ni nom du logement, ni adresse, ni coordonnées, ni identifiants, ni autre donnée
-journalière, ni heure (`tests/test_promesses.py` le vérifie sur la démonstration). La clé reste un secret GitHub : elle n'est jamais dans le site.
+journalière que celles-là, ni date en chiffres, ni heure (`tests/test_promesses.py` le vérifie sur la démonstration). La clé reste un secret GitHub : elle n'est jamais dans le site.
 
 Dans Outils → Analyse IA du mois, la carte affiche le modèle, les jetons consommés et le **coût estimé** de
 l'analyse ; un bouton « Utile / Pas utile » garde votre avis sur l'appareil, et Paramètres montre la
@@ -667,6 +667,21 @@ Le texte, chiffré (`daynotes.enc.json`), s'affiche sur le jour signalé (`#hist
 sur l'Accueil le lendemain, carte « Pourquoi ce jour-là ? » étiquetée « rédigée par l'IA ». Aucun
 appel un jour ordinaire, un seul par jour, et au plus **8 par mois** (variable `MAX_DAY_NOTES`, 0 pour
 n'en faire aucune ; valeur proposée, à confirmer, D121), dans les plafonds de dépense ci-dessus.
+
+### Le mot de la semaine (#793)
+
+Avec la clé `ANTHROPIC_API_KEY`, la nuit du dimanche au lundi (ou la suivante), un **agent** écrit
+trois lignes sur la semaine du lundi au dimanche, affichées dans la carte « Cette semaine » de l'Accueil, étiquetées « rédigé par
+l'IA ». Les autres textes reçoivent des faits que le code a choisis ; ici Claude reçoit les totaux
+de la semaine, puis regarde ce qu'il veut comprendre avec des outils **en lecture seule** (les
+pièces, la météo, les jours inhabituels, un jour en détail, les appareils), en quatre tours au plus.
+Les garanties sont les mêmes à chaque tour : pseudonymes seulement, chaque nombre du texte retrouvé
+dans les données ou dans un résultat d'outil, refus écarté, coût compté. L'agent ne démarre que si
+les plafonds de dépense laissent la place de toute son enquête (sinon il attend la nuit suivante) ;
+il passe après les autres textes et a son propre
+budget, 0,30 $ par mois. Variable `MOT_DE_LA_SEMAINE=0` pour l'arrêter. Coût estimé :
+quelques centimes par semaine, dans les plafonds ci-dessus. Le texte est chiffré
+(`semaine.enc.json`).
 
 ### Alerte veille en hausse (#724)
 

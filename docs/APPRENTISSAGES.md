@@ -487,7 +487,23 @@ quand un outil la rend impossible à refaire.
   dans une PR fusionnée (`git for-each-ref --contains <tête> refs/remotes/pr`, après avoir récupéré
   `refs/pull/*/head`) ; sinon relire ce qu'elle porte contre `main`, ligne à ligne.
 
-### A43 · 28/12/2026 — Une chaîne de workflows supposée, jamais essayée
+### A43 · 28/12/2026 — Un fichier de tests neuf a écrasé un fichier existant du même nom
+
+- **Ce qui s'est passé** : pour un nouveau module « freshness », `cat > src/freshness.test.ts` a remplacé
+  les tests de la pastille « Données du … » (`freshness.ts` existait déjà). Vu parce que l'erreur
+  attendue (« module introuvable ») n'était pas celle obtenue ; remis par `git checkout`.
+- **Conduite** : avant de créer un fichier par redirection, vérifier que le nom est libre (`ls`, ou
+  l'outil d'écriture qui refuse d'écraser un fichier non lu) ; un premier « rouge » qui n'est pas celui
+  attendu se lit avant de continuer.
+
+### A44 · 28/12/2026 — Une démonstration régénérée « à aujourd'hui » a déplacé tous les chiffres verrouillés
+
+- **Ce qui s'est passé** : `python -m collector demo` sans date a régénéré la démo versionnée au jour
+  de la session ; dix tests de l'application ont rougi sur des chiffres sans rapport avec le changement.
+- **Conduite** : la démo versionnée se termine le 8 novembre 2026 : la régénérer avec
+  `python -m collector demo --today 2026-11-09`.
+
+### A45 · 28/12/2026 — Une chaîne de workflows supposée, jamais essayée
 
 - **Ce qui s'est passé** : « Fusion Dependabot » relance la CI d'une branche avec `GITHUB_TOKEN` et comptait
   sur la fin de cette CI (`workflow_run`) pour se réveiller. Elle ne l'a pas réveillé : la CI de la PR 997

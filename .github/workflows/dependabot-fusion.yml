@@ -7,7 +7,7 @@ on:
     workflows: [CI]
     types: [completed]
   schedule:
-    # What a run of GITHUB_TOKEN started wakes no workflow_run (A43): this is what picks the work up again
+    # What a run of GITHUB_TOKEN started wakes no workflow_run (A45): this is what picks the work up again
     - cron: "11,41 * * * *"
   workflow_dispatch:
 

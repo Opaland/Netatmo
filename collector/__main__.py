@@ -70,6 +70,7 @@ from .storage import Store
 from .sync import Syncer
 from .texte import nombre
 from .unusual import write_unusual_file, yesterday
+from .weekly import meta_flag as week_note_flag
 
 
 def _client(s: Settings) -> IntuisClient:
@@ -490,7 +491,7 @@ def _ia(store: Store, key: str, sources: Sources, client=None, day: str | None =
     """#716: the AI step of the night (analysis of the month when due, #720 the explanation of `day`,
     the home's day before, when it is unusual, #721 the appliances of the month when due, #722 the review
     of the latest season or year when due, #727 the answers to the questions of the month the night after
-    its analysis; else a free
+    its analysis, and #793 the week note; else a free
     check of the key). Never fatal. A key
     refused by Anthropic (401, 403, no credit) opens the renewal alert; a transient failure (429, 5xx,
     network) does not. Returns the row of the job summary (no value)."""
@@ -600,6 +601,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     extra.update(appliance_note_flag(store))  # #721: electromenager.enc.json, read only when it has a text
     extra.update(review_flag(store))  # #722: bilan.enc.json, read only when it has a text
     extra.update(questions_flag(store))  # #727: questions-ia.enc.json, read only when it has an answer
+    extra.update(week_note_flag(store))  # #793: semaine.enc.json, read only when it has a text
     if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
         extra["ia_budget"] = LEDGER.snapshot()  # #729: encrypted meta only; the log and the issue get counts
     write_alert_file(LEDGER.alert_lines())
