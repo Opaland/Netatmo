@@ -1,6 +1,6 @@
 # Historique des versions
 
-## Après la v3.2.0
+## Après la v3.2.1
 
 ### Moteur (collecteur)
 
@@ -31,10 +31,32 @@
 
 - **Des agents et des skills Claude Code** versionnés (`.claude/`), dont un test vérifie les renvois.
 
+## v3.2.1 — 28 décembre 2026 : ménage des branches et mises à jour
+
+### Moteur (collecteur)
+
+#### Enablers techniques
+
+- **Le SDK `anthropic` passe en 2.20.0** (#1107, fusionnée juste avant), verrou avec empreintes.
+
+### Application
+
+#### Bugs corrigés
+
+- **L'agent de revue n'a plus de terminal et n'écrit que ses constats** (#841) : le correctif était resté sur
+  une branche jamais fusionnée, retrouvée au ménage. Avec `Write` et `git log --output=`, il pouvait écrire
+  un crochet dans le job qui tient la clé d'API. Le diff à relire est écrit avant son démarrage. Le workflow
+  n'a pas tourné sur GitHub depuis ce changement (appel payant, à la main).
+
+#### Enablers techniques
+
+- **`hash-wasm` passe en 4.13.0** (#997) : la dérivation PBKDF2 et les hachages utilisés par l'appli gardent
+  leur interface ; la correction de `bcrypt` ne la concerne pas.
+- **`terser` passe en 5.51.4** (#1112), l'outil qui réduit le code publié.
 - **Le tag et la release GitHub se créent seuls** quand une version arrive sur `main` (workflow « Release »,
   `scripts/release.py`) : même numéro que l'application, et ses 3 points.
 - **Les mises à jour de dépendances vertes se fusionnent seules** (Dependabot, #1110), et les actions des
-  workflows passent à leurs dernières versions majeures.
+  workflows passent à leurs dernières versions majeures (#710, #711, #712).
 - **La page d'une release se lit** : les 3 points, puis l'application et le moteur séparés, chacun rangé par
   type (nouveautés, corrections, technique repliée), un titre et son ticket par ligne.
 

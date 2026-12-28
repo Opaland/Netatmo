@@ -226,8 +226,9 @@ ou non les issues). Il demande un secret `ANTHROPIC_API_KEY` ; sans lui, il s'ar
 la procédure locale reste la voie normale. Moindre privilège :
 
 - le job de l'agent n'a que `contents: read`, ne reçoit **que** la clé d'API (aucun secret Intuis,
-  Netatmo ni clé des données) et ne peut que lire, lancer `git diff / log / show` et écrire dans sa copie
-  de travail : pas d'autre commande, pas de réseau, pas de push ;
+  Netatmo ni clé des données) et ne peut que lire et écrire un seul fichier,
+  `revue-constats.json` : aucun terminal (le diff et le journal à relire sont écrits avant son démarrage),
+  pas de réseau, pas de push ;
 - les issues sont ouvertes par un **second job sans modèle ni clé d'API**, par le script fixe, qui
   valide chaque champ et retire les mentions `@` ;
 - le dépôt est public : le journal du run l'est aussi ; les consignes interdisent toute donnée

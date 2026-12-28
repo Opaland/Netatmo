@@ -478,7 +478,16 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : les fichiers d'abord, les options ensuite ; et lire **le nombre de fichiers** lancés (« Test
   Files 3 passed » pour quatre demandés), pas seulement la couleur.
 
-### A42 · 28/12/2026 — Un fichier de tests neuf a écrasé un fichier existant du même nom
+### A42 · 28/12/2026 — Une branche « fusionnée dans le train » qui ne l'était pas
+
+- **Ce qui s'est passé** : `claude/restes-de-revue` portait un durcissement de l'agent de revue (#841). Les
+  trains suivants sont partis de branches voisines, pas d'elle ; une autre PR a repris une partie de ses
+  restes, pas celui-là, et l'issue #841 a été fermée. `main` gardait la faille sans que rien ne le dise.
+- **Conduite** : avant de fermer une issue ou de supprimer une branche, vérifier que sa **tête** est contenue
+  dans une PR fusionnée (`git for-each-ref --contains <tête> refs/remotes/pr`, après avoir récupéré
+  `refs/pull/*/head`) ; sinon relire ce qu'elle porte contre `main`, ligne à ligne.
+
+### A43 · 28/12/2026 — Un fichier de tests neuf a écrasé un fichier existant du même nom
 
 - **Ce qui s'est passé** : pour un nouveau module « freshness », `cat > src/freshness.test.ts` a remplacé
   les tests de la pastille « Données du … » (`freshness.ts` existait déjà). Vu parce que l'erreur
@@ -487,7 +496,7 @@ quand un outil la rend impossible à refaire.
   l'outil d'écriture qui refuse d'écraser un fichier non lu) ; un premier « rouge » qui n'est pas celui
   attendu se lit avant de continuer.
 
-### A43 · 28/12/2026 — Une démonstration régénérée « à aujourd'hui » a déplacé tous les chiffres verrouillés
+### A44 · 28/12/2026 — Une démonstration régénérée « à aujourd'hui » a déplacé tous les chiffres verrouillés
 
 - **Ce qui s'est passé** : `python -m collector demo` sans date a régénéré la démo versionnée au jour
   de la session ; dix tests de l'application ont rougi sur des chiffres sans rapport avec le changement.
