@@ -412,6 +412,32 @@ try {
     await ctx.close();
   }
 
+  // ---------------------------------------------------------------- the anonymised report (#1139-#1143, #1146)
+  progress('rapport anonymisé');
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`${BROWSER} rapport anonymisé: ${e.message}`));
+    p.on('console', (m) => m.type() === 'error' && errors.push(`${BROWSER} rapport anonymisé (console): ${m.text()}`));
+    try {
+      await p.goto(base);
+      await p.click('#demo');
+      await ready(p);
+      await go(p, 'rapport');
+      await p.click('#report-anon');
+      await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
+      await settled(p);
+      // #1141: on paper the sheet has its margins (the page's own are 0, to leave the address out)
+      await p.emulateMedia({ media: 'print' });
+      const pad = await p.locator('.anon-report').evaluate((el) => [parseFloat(getComputedStyle(el).paddingTop), parseFloat(getComputedStyle(el).paddingLeft)]);
+      check(pad[0] >= 50 && pad[1] >= 55, `#1141 : marges du PDF anonymisé ${pad.join(' × ')} px (14 × 16 mm attendus)`);
+      await p.emulateMedia({ media: 'screen' });
+    } catch (err) {
+      errors.push(`${BROWSER} rapport anonymisé : ${err}`);
+    }
+    await c.close();
+  }
+
   // ---------------------------------------------------------------- #301: a selection kept from the last visit
   progress('sélection gardée');
   for (const answer of ['Réinitialiser', 'Garder']) {

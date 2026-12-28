@@ -78,7 +78,7 @@ export function anonReportHtml(r: AnonReport): string {
   const lease = !!r.lease;
   return `
   <section class="card report anon-report">
-    <style>@media print { @page { margin: 0; } .anon-report { padding: 14mm 16mm; } }</style>
+    <style>@media print { @page { margin: 0; } #view .anon-report.report { padding: 14mm 16mm !important; break-inside: auto; -webkit-box-decoration-break: clone; box-decoration-break: clone; } }</style>
     <div class="card-head no-print">
       <h2>Rapport anonymisé</h2>
       <div class="controls">
