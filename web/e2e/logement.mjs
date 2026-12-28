@@ -252,6 +252,15 @@ try {
     await panel.locator('#panel-cut b').waitFor(SHORT);
     check(/Chambre enfant/.test(await panel.locator('#panel-cut b').innerText()), 'tableau : la pièce coupée n’est pas nommée');
     check(await page.locator('#pn-0-0-3-off').evaluate((el) => el === document.activeElement), 'tableau : le focus quitte la case cochée');
+    // #349: what measures each circuit, and the share of the meter, in the fold of the same card
+    const cov = panel.locator('#panel-coverage');
+    await cov.locator('summary').click();
+    await ready(page);
+    const said = await cov.innerText();
+    check(/Couverture de mesure\s:\s\d+ circuits mesurés sur \d+/.test(said), 'couverture : compte des circuits absent');
+    check(/Radiateur salon · 16 A · Intuis, Salon/.test(said), 'couverture : le radiateur du salon non dit mesuré');
+    check(said.indexOf('Plaques · 32 A') < said.indexOf('Réserve · 16 A') && said.includes('Plaques · 32 A'), 'couverture : non mesurés mal classés');
+    check(/font \d+\s% de la consommation du compteur/.test(said) && /Jours comptés\s:\s\d+ sur les \d+ du /.test(said), `couverture : part du compteur ou jours non dits (${said.match(/Part de[^\n]*/)?.[0] ?? ''})`);
     check((await page.locator('[data-pn-row="0-0"]').getAttribute('open')) !== null, 'tableau : la rangée se referme');
     for (const v of await seriousAxe(page)) errors.push(`${BROWSER} tableau : axe « ${v.id} » → ${v.targets.join(' | ')}`);
     await panel.screenshot({ path: `${OUT}/logement-${BROWSER}-tableau.png` });

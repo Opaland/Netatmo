@@ -12,6 +12,7 @@ import { andList, plural } from '../glossary';
 import { type Breaker, MAX_BOARDS, MAX_BREAKERS, MAX_ROWS, type Panel, RATINGS, RCD_TYPES, type Row, USES, type Use, breakersOf, cutRooms, panelJson, parsePanel } from '../panel';
 import { hasToken, putSecret } from '../settings';
 import { scopeTag } from './settings';
+import { coverageHtml } from './panel-coverage-view';
 import { html } from '../trusted';
 import { esc } from '../ui';
 import { secretWhere, tokenHint } from './household-secret';
@@ -87,6 +88,7 @@ function statusHtml(repo: string): string {
       ? 'Tableau du foyer, enregistré.'
       : '';
   return `${p ? `<p class="hint" id="panel-cut">${cut.length ? `Coupé au tableau : <b>${esc(andList(cut))}</b>. Sans relevé, ${cut.length > 1 ? 'ces pièces sont dites' : 'cette pièce est dite'} « coupée au tableau », pas « hors ligne ».` : 'Aucune pièce n’a tous ses circuits de chauffage notés coupés.'}</p>` : ''}
+    ${coverageHtml(p, open.has('coverage'))}
     <p class="hint muted">${esc(state)}${panelPersisted() ? '' : ' Ce navigateur n’a pas pu le garder : il dure jusqu’au verrouillage.'}</p>
     ${
       draft
@@ -199,6 +201,8 @@ function bind(card: HTMLElement, repo: () => string) {
 }
 
 function bindStatus(card: HTMLElement, repo: () => string) {
+  const cov = card.querySelector<HTMLDetailsElement>('#panel-coverage');
+  cov?.addEventListener('toggle', () => (cov.open ? open.add('coverage') : open.delete('coverage')));
   card.querySelector('#panel-reset')?.addEventListener('click', () => {
     open.clear();
     message = null;
