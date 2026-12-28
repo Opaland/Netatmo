@@ -37,6 +37,9 @@ PROJET.md §2 et CONTRIBUTING.md §3, en bref :
   corrige pas dans le travail en cours.
 - **Un correctif = une PR** : une branche `claude/<sujet>` partie de `main` à jour, un seul sujet,
   `Closes #n`. **Jamais de commit direct sur `main`.**
+- **La routine quotidienne fait exception** (demande du propriétaire, 28/12) : **une seule PR par
+  routine**, qui rassemble les correctifs du jour, une branche `claude/routine-<jj-mm>`, un `Closes #n`
+  par issue.
 - `main` rouge : ne rien empiler dessus, corriger d'abord. Le crochet de démarrage
   (`.claude/hooks/crochet.mjs demarrage`) en donne l'état.
 - Juste avant la fusion : `main` à jour fusionné dans la branche, puis la CI verte sur **ce**
