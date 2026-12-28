@@ -1,3 +1,4 @@
+# D191: these pull requests are merged by themselves when green (workflows/dependabot-fusion.yml).
 version: 2
 updates:
   - package-ecosystem: pip
@@ -17,7 +18,7 @@ updates:
     cooldown:
       default-days: 14
     # The libraries that see the passphrase or seal the repository's secrets come in a PR of their
-    # own: read one by one (D33), they no longer hold back the tools, nor pass in among them.
+    # own (D33): they do not hold back the tools, nor pass in among them.
     groups:
       chiffrement:
         patterns: ["hash-wasm", "libsodium*"]
