@@ -5,6 +5,7 @@
 // (a bedroom module tells when people sleep), room temperatures.
 import { type Category, ratioChange } from './aggregate';
 import { DJU_BASE } from './analysis';
+import { fmtKwh as kwh } from './glossary';
 
 export interface AnonRoomInput {
   id: string;
@@ -58,7 +59,6 @@ export interface AnonReport {
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-const kwh = (v: number) => `${nf0.format(v)} kWh`;
 const longDate = (d: string) => `${Number(d.slice(8, 10)) === 1 ? '1er' : Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 const pct = (p: number) => {
   const r = Math.round(p);

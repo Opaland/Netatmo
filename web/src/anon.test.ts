@@ -1,6 +1,7 @@
 // S-6.4 (anonymised report) and S-6.3 (offers and maximum power in the annual report).
 import { describe, expect, it } from 'vitest';
 import { type AnonReport, anonReportHtml, leaks, pseudonyms } from './anon';
+import { fmtKwh } from './glossary';
 import type { TempoRow, TrveRow } from './analysis';
 import { offersForYear, offersSectionHtml, pmaxForYear, pmaxSectionHtml } from './report-sections';
 
@@ -49,6 +50,12 @@ describe('anonymised report', () => {
   };
   const html = anonReportHtml(report);
   const text = html.replace(/<[^>]+>/g, ' ');
+
+  it('#1149: writes a peak under 100 kWh like the full report (one decimal)', () => {
+    const t = anonReportHtml({ ...report, peak: { day: '2025-01-12', kwh: 58.6 } });
+    expect(t).toContain('(58,6\u00a0kWh)');
+    expect(t).toContain(`(${fmtKwh(58.6)})`);
+  });
 
   it('states the period and uses pseudonyms only', () => {
     expect(text).toContain('du 1er janvier 2025 au 31 décembre 2025 (365 jours)');

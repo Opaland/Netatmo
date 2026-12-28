@@ -79,6 +79,9 @@ export function signedPct(p: number): string {
  * « 135 € »): a narrow screen or a large text never leaves the unit alone on its line. */
 export const NBSP = '\u00a0';
 export const withUnit = (n: string, unit: string) => `${n}${NBSP}${unit}`;
+const nf1max = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+/** « 58,6 kWh », « 2 080 kWh »: one decimal under 100 (#1149: every report writes it this way). */
+export const fmtKwh = (v: number) => withUnit((Math.abs(v) < 100 ? nf1max : nf0).format(v), 'kWh');
 /**
  * #258: one decimal, French style, typographic minus: « 19,5 », « −2,5 », « 0,0 » (never « -0,0 »).
  * The one copy of the app (temperatures, kWh/°C, hours, kVA).
