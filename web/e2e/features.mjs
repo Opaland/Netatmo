@@ -377,6 +377,13 @@ try {
       check(!(await locked(other)), 'onglet utilisé : déconnecté au rechargement à cause de l’onglet laissé seul');
 
       // nobody for 15 min: locked, and the lock screen says why (also after a reload)
+      // #1144: windows left open (research export on one tab, chart settings on the other)
+      await page.evaluate(() => (location.hash = '#outils-exports'));
+      await page.click('[data-research]');
+      await page.waitForSelector('#research-dialog[open]', { timeout: 30000 });
+      await other.evaluate(() => (location.hash = '#historique'));
+      await other.locator('[data-chart-settings]').first().click();
+      await other.waitForSelector('#chart-sheet[open]', { timeout: 30000 });
       await ctx.clock.runFor(16 * 60_000);
       for (const p of [other, page]) {
         await p.waitForSelector('#lock-notice', { timeout: 15000 }).catch(() => {});
@@ -384,6 +391,15 @@ try {
         check(/^Verrouillé après 15\smin sans activité/.test(n), `inactivité : message attendu, lu « ${n} »`);
         const tab = await p.title();
         check(tab === 'Historique énergie', `D100 : une fois verrouillé, l’onglet dit encore « ${tab} »`);
+        const left = await p.evaluate(() => [...document.querySelectorAll('dialog')].map((d) => d.id));
+        check(!left.length, `#1144 : fenêtre laissée sur l’écran verrouillé (${left.join(', ')})`);
+        const hit = await p.evaluate(() => {
+          const input = document.getElementById('pass');
+          input?.scrollIntoView({ block: 'center' });
+          const r = input?.getBoundingClientRect();
+          return !!r && document.elementFromPoint(r.left + 20, r.top + r.height / 2) === input;
+        });
+        check(hit, '#1144 : la phrase de passe est recouverte sur l’écran verrouillé');
       }
       await other.reload();
       await other.waitForSelector('#pass', { timeout: 15000 });

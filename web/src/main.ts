@@ -327,7 +327,7 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
   if (el.dataset.chartSettings !== undefined) {
     // #20: the « Réglages du graphique » sheet, loaded on first use
     const at = [...app.querySelectorAll('[data-chart-settings]')].indexOf(el);
-    void track(import('./chart-sheet')).then((m) => m.openChartSheet(at));
+    void track(import('./chart-sheet')).then((m) => ds && m.openChartSheet(at)); // #1144: not once locked
     return true;
   }
   if (el.dataset.filterReset !== undefined) {
@@ -624,6 +624,9 @@ onDatasetOpened(() => {
 // #232: the decrypted documents and what was computed from them are forgotten on lock.
 onLock(clearDataCaches);
 onLock(clearMemo);
+// #1144: a window left open (chart settings, research export) stays in the top layer, over the lock
+// screen: the passphrase could not be typed. Removed, not closed: nothing to give the focus back to.
+onLock(() => document.querySelectorAll('dialog').forEach((d) => d.remove()));
 
 // ------------------------------------------------------------------ boot
 async function start() {

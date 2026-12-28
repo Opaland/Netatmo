@@ -238,7 +238,8 @@ export function renderReport(view: HTMLElement) {
 export function handleClick(btn: HTMLElement): boolean {
   if (btn.id === 'report-anon') {
     // S-6.4: anonymised report for a third party, lazy module
-    void lazyAction(btn, () => import('./annual-share'), (m) => m.renderAnonymised(document.getElementById('view')!, m.anonDefault(Number(btn.dataset.yearAnon))), 'Rapport anonymisé');
+    void lazyAction(btn, () => import('./annual-share'), (m) => ds && m.renderAnonymised(document.getElementById('view')!, m.anonDefault(Number(btn.dataset.yearAnon))), // #1144: not once locked
+      'Rapport anonymisé');
     return true;
   }
   if (btn.id !== 'print') return false;
