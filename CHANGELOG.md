@@ -1,6 +1,6 @@
 # Historique des versions
 
-## Après la v3.2.1
+## v3.3.0 — 28 décembre 2026 : le mot de la semaine, et des chiffres justes
 
 ### Moteur (collecteur)
 
@@ -17,6 +17,20 @@
   contrôlé avant de partir, dépense comptée à chaque tour, jamais commencée sans la place de finir.
   L'audit : [`docs/etudes/agentique.md`](docs/etudes/agentique.md).
 
+#### Bugs corrigés
+
+- **Une note hebdomadaire ordinaire ne coupe plus l'IA** (#1121) : le disjoncteur compare les appels d'outils
+  entre eux et les textes entre eux. Si l'IA est déjà coupée, `IA_REARMER` la relance.
+- **Le mot de la semaine connaît les jours d'absence** (#1122) et ne prend plus une semaine vide pour une
+  économie ; les textes de confidentialité le disent.
+- **Changer la phrase de passe republie le site** (#1126), sans attendre la collecte suivante.
+- **Une collecte bloquée échoue au bout de 25 minutes et ouvre son issue** (#1128), au lieu d'être annulée
+  en silence.
+
+#### Enablers techniques
+
+- **La fusion Dependabot lit l'état du seul `main` du dépôt** (#1127), ni d'un fork ni d'une pull request.
+
 ### Application
 
 #### Nouveautés : fonctionnalités
@@ -26,6 +40,21 @@
   sont arrivées » et « Actualiser », qui relit sans recharger la page.
 - **Après une mise à jour**, « Application mise à jour » mène aux nouveautés (à partir de la version suivante).
 - **La fiche d'installation montre des captures** (démonstration, données fictives).
+
+#### Bugs corrigés
+
+- **Avec 10 ou 11 mensualités, « Ma facture » ne compte plus des mensualités qui n'existent pas** (#1116). Les
+  mois sans prélèvement sont supposés être les derniers de la période (D193, à confirmer).
+  **Si vous aviez changé de mensualité avant cette version, vérifiez « Déjà versé »** : l'ancien calcul pouvait
+  y avoir compté une mensualité de moins (deux avec 10 par an).
+- **Un budget enregistré reste affiché** (#1117), avec la raison quand il ne peut pas encore être suivi.
+- **La démonstration ne lit ni n'écrase les réglages de l'appareil** (#1118) : mensualité, budget, facteur
+  CO₂, soirs « volets fermés », pièces arrêtées exprès.
+- **« Mes gestes » n'affiche plus « NaN € »** (#1119) quand la consommation tombe à zéro.
+- **Une mensualité de 10 000 € ou plus est refusée avec un message** (#1120) au lieu d'effacer le plan.
+- **Le mot de la semaine montre ce qui a été envoyé à l'IA** (#1123), réponses des outils comprises.
+- **Il reste affiché jusqu'au dimanche suivant inclus** (#1124).
+- **Un contrôle raté hors ligne ne retarde plus celui du retour en ligne** (#1125).
 
 #### Enablers techniques
 
