@@ -138,6 +138,8 @@ class Counts:
     current: int = 0  # days of the answer not finished yet (the current day), not written
     zeros: int = 0  # days reported at 0 Wh, not written
     failed: int = 0  # online plugs whose abilities or history could not be read
+    # ... why: class names only, never a message (public log: no name, no identifier)
+    failures: set[str] = field(default_factory=set)
     unmetered: int = 0  # online devices without any consumption history (a switch)
     logout: str = ""
     format_error: FormatError | None = field(default=None, repr=False)
@@ -180,13 +182,15 @@ async def _plug(
         abilities = abilities_of(await _call(lambda: cloud.ask(d, ABILITY, {}), timeout))
     except CallCapReached:
         raise
-    except Exception:  # noqa: BLE001 - the days stay absent and are asked again tomorrow
+    except Exception as err:  # noqa: BLE001 - the days stay absent and are asked again tomorrow
         counts.failed += 1
+        counts.failures.add(type(err).__name__)
         return
     wanted = history_namespace(abilities) if abilities is not None else None
     if wanted is None:
         if abilities is None:
             counts.failed += 1
+            counts.failures.add("réponse illisible")
         else:
             counts.unmetered += 1
         return
@@ -195,8 +199,9 @@ async def _plug(
         answer = await _call(lambda: cloud.ask(d, namespace, {"channel": 0}), timeout)
     except CallCapReached:
         raise
-    except Exception:  # noqa: BLE001
+    except Exception as err:  # noqa: BLE001
         counts.failed += 1
+        counts.failures.add(type(err).__name__)
         return
     counts.with_history += 1
     try:
@@ -274,7 +279,8 @@ def note(c: Counts) -> str | None:
     if c.zeros:
         parts.append(f"{c.zeros} à 0 Wh non gardés")
     if c.failed:
-        parts.append(f"{nombre(c.failed, 'prise')} sans réponse, rattrapée{'s' if c.failed > 1 else ''} demain")
+        why = f" ({', '.join(sorted(c.failures))})" if c.failures else ""
+        parts.append(f"{nombre(c.failed, 'prise')} sans réponse{why}, rattrapée{'s' if c.failed > 1 else ''} demain")
     if c.logout and c.logout != "ok":
         parts.append(f"déconnexion en échec ({c.logout})")
     return " ; ".join(parts)

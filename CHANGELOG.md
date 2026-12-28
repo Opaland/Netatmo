@@ -84,6 +84,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Un trou dans un export Home Assistant n'efface plus de consommation** (#1069) : au-delà de 45 jours entre
   deux relevés d'un compteur, ses jours étaient écrits à 0 kWh, par-dessus les valeurs déjà enregistrées. Ils
   restent maintenant absents. Des zéros déjà écrits ne disparaissent qu'en ré-important un export complet.
+- **Meross : une prise « sans réponse » dit le type d’erreur** (#1071), dans le journal et l’état des sources ;
+  le nom du type seulement, jamais son message, un nom ni un identifiant.
 - **Volets : les jours de changement d'heure ne sont plus décalés** (#1067) : ouverture, fermeture et position à
   22 h se lisent à l'heure de la pendule (elles étaient fausses d'une heure). Les jours déjà enregistrés ne sont pas
   recalculés (le journal n'est pas conservé).
