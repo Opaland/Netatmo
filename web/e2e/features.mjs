@@ -513,6 +513,25 @@ try {
     await c.close();
   }
 
+  // ---------------------------------------------------------------- #1148: tenant mode, the Linky meter is hidden
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`${BROWSER} locataire: ${e.message}`));
+    await p.goto(base);
+    await p.click('#demo');
+    await ready(p);
+    await go(p, 'rapport');
+    const foot = () => p.locator('#view .report > p.hint').last().innerText();
+    check(/compteur Linky/.test(await foot()), `#1148 : témoin, pied du rapport sans Linky (« ${await foot()} »)`);
+    await go(p, 'parametres-foyer');
+    await p.check('#tenant-on');
+    await ready(p);
+    await go(p, 'rapport');
+    check(!/Linky/.test(await foot()), `#1148 : en mode locataire, le rapport cite encore le compteur (« ${await foot()} »)`);
+    await c.close();
+  }
+
   // ---------------------------------------------------------------- #301: a selection kept from the last visit
   progress('sélection gardée');
   for (const answer of ['Réinitialiser', 'Garder']) {
