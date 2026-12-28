@@ -7,9 +7,10 @@ name: Revue par agents
 # - manual trigger only (workflow_dispatch: people with write access to the repository);
 # - the agent job can only READ the repository (contents: read) and has a single secret,
 #   ANTHROPIC_API_KEY, given to the action step alone; no Intuis / Netatmo / data key here;
-# - the agent may read files, run read-only git commands (diff, log, show) and write files
-#   in the runner's checkout (only revue-constats.json is kept): no other shell command, no
-#   network tool, no push (read-only token, credentials not persisted), no GitHub API;
+# - the agent may read files and write one file, revue-constats.json (#841: an Edit rule bounds
+#   every tool that writes; « Write » alone let it write .git/config or a hook, so run a command): no
+#   shell at all (`git log --output=<file>` writes anywhere too: the diff and the log are made before
+#   it runs), no network tool, no push (read-only token, credentials not persisted), no GitHub API;
 # - nothing is installed in that job: the screenshots of a design review come from a job without the key;
 # - issues are opened by a last job, without the model and without the API key, by a
 #   fixed script that validates every field (scripts/revue_issues.py), and only when asked.
@@ -90,7 +91,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -107,7 +108,7 @@ jobs:
           npm run build
           npm run e2e
         working-directory: web
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: captures-design
           path: web/e2e/screenshots/*.png
@@ -138,20 +139,25 @@ jobs:
         run: |
           [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+$ ]] || { echo "::error::version attendue au format vX.Y"; exit 1; }
           [[ -z "$BASE" || "$BASE" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::base invalide"; exit 1; }
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Captures de la démo
         if: inputs.revue == 'design'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: captures-design
           path: web/e2e/screenshots
+      - name: Diff et journal à relire
+        if: inputs.base != ''
+        run: |
+          git diff "$BASE..HEAD" > revue-diff.patch
+          git log --stat "$BASE..HEAD" > revue-journal.txt
       - name: Consigne
         id: consigne
         run: |
-          if [ -n "$BASE" ]; then scope="le diff git $BASE..HEAD (git diff $BASE..HEAD, git log $BASE..HEAD)"; else scope="tout le code, par lots"; fi
+          if [ -n "$BASE" ]; then scope="le diff git $BASE..HEAD, déjà écrit dans revue-diff.patch, et ses commits dans revue-journal.txt, à la racine (tu n'as pas de terminal : lis-les avec Read et Grep)"; else scope="tout le code, par lots"; fi
           {
             echo "prompt<<FIN_CONSIGNE"
             echo "Suis exactement la consigne du fichier docs/revues-agents/revue-$REVUE.md."
@@ -171,10 +177,10 @@ jobs:
           prompt: ${{ steps.consigne.outputs.prompt }}
           claude_args: >-
             --max-turns 80
-            --allowedTools "Read,Glob,Grep,Write,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
+            --allowedTools "Read,Glob,Grep,Edit(revue-constats.json)"
       - name: Constats valides
         run: python3 -I "$RUNNER_TEMP/revue_issues.py" revue-constats.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: revue-${{ inputs.revue }}-${{ inputs.version }}
           path: revue-constats.json
@@ -190,10 +196,10 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: revue-${{ inputs.revue }}-${{ inputs.version }}
       - name: Ouvrir les issues (gh, script fixe)

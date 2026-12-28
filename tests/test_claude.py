@@ -699,8 +699,18 @@ def review_rules(text: str) -> list[str]:
     if not turns or not 1 <= int(turns.group(1)) <= MAX_TURNS:
         bad.append(f"--max-turns absent ou au-delà de {MAX_TURNS}")
     tools = re.search(r'--allowedTools "([^"]*)"', action)
-    if not tools or any(t.strip() == "Bash" or t.strip().startswith("Bash(*") for t in tools.group(1).split(",")):
-        bad.append("l'agent a un terminal sans limite")
+    allowed_tools = [t.strip() for t in tools.group(1).split(",")] if tools else []
+    # #841: no shell at all: `git log --output=<file>` writes any file, a hook included
+    if not tools or any(t.startswith("Bash") for t in allowed_tools):
+        bad.append("l'agent a un terminal")
+    # #841: one file to write, named: an Edit rule bounds every tool that writes
+    writers = [t for t in allowed_tools if re.match(r"(Write|Edit|MultiEdit|NotebookEdit)\b", t)]
+    if writers != ["Edit(revue-constats.json)"]:
+        bad.append(f"l'agent peut écrire autre chose que ses constats : {writers}")
+    # without a shell, the diff to review must be on disk before the agent starts
+    before = "\n".join("\n".join(s) for s in steps[:a])
+    if 'git diff "$BASE..HEAD" > revue-diff.patch' not in before:
+        bad.append("le diff à relire n'est pas écrit avant l'agent")
     return bad
 
 
@@ -741,6 +751,10 @@ def _broken(old: str, new: str) -> str:
         ("--max-turns 80", "--max-turns 500"),
         ("            --max-turns 80\n", ""),
         ('--allowedTools "Read,', '--allowedTools "Bash,Read,'),
+        ("Edit(revue-constats.json)", "Edit(revue-constats.json),Bash(git log:*)"),
+        ("Edit(revue-constats.json)", "Write"),
+        ("Edit(revue-constats.json)", "Edit(revue-constats.json),Write"),
+        ('git diff "$BASE..HEAD" > revue-diff.patch', "true"),
     ],
 )
 def test_each_rule_of_the_review_workflow_is_seen_red(old, new):
