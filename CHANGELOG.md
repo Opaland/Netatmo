@@ -21,13 +21,11 @@
 
 - **`hash-wasm` passe en 4.13.0** (#997) : la dérivation PBKDF2 et les hachages utilisés par l'appli gardent
   leur interface ; la correction de `bcrypt` ne la concerne pas.
-- **Actions GitHub mises à jour** (#710, #711, #712) : `checkout` 7, `upload-artifact` 7,
-  `download-artifact` 8, épinglées par SHA.
-
+- **`terser` passe en 5.51.4** (#1112), l'outil qui réduit le code publié.
 - **Le tag et la release GitHub se créent seuls** quand une version arrive sur `main` (workflow « Release »,
   `scripts/release.py`) : même numéro que l'application, et ses 3 points.
 - **Les mises à jour de dépendances vertes se fusionnent seules** (Dependabot, #1110), et les actions des
-  workflows passent à leurs dernières versions majeures.
+  workflows passent à leurs dernières versions majeures (#710, #711, #712).
 - **La page d'une release se lit** : les 3 points, puis l'application et le moteur séparés, chacun rangé par
   type (nouveautés, corrections, technique repliée), un titre et son ticket par ligne.
 
