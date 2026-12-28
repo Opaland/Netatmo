@@ -477,3 +477,12 @@ quand un outil la rend impossible à refaire.
   fichier, le filtre disparaît et toute la suite est lancée. La porte (`vitest run`) n'est pas touchée.
 - **Conduite** : les fichiers d'abord, les options ensuite ; et lire **le nombre de fichiers** lancés (« Test
   Files 3 passed » pour quatre demandés), pas seulement la couleur.
+
+### A42 · 28/12/2026 — Une branche « fusionnée dans le train » qui ne l'était pas
+
+- **Ce qui s'est passé** : `claude/restes-de-revue` portait un durcissement de l'agent de revue (#841). Les
+  trains suivants sont partis de branches voisines, pas d'elle ; une autre PR a repris une partie de ses
+  restes, pas celui-là, et l'issue #841 a été fermée. `main` gardait la faille sans que rien ne le dise.
+- **Conduite** : avant de fermer une issue ou de supprimer une branche, vérifier que sa **tête** est contenue
+  dans une PR fusionnée (`git for-each-ref --contains <tête> refs/remotes/pr`, après avoir récupéré
+  `refs/pull/*/head`) ; sinon relire ce qu'elle porte contre `main`, ligne à ligne.
