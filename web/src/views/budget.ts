@@ -35,6 +35,7 @@ import { MONTHS_LONG, dayShort } from '../glossary';
 import { BILL_HREF, billBudget, billNow, billPeriod, billPlan, yearBill } from './bill-state';
 import { addTodo } from './todo';
 import { onCard } from '../events';
+import { onceReady } from '../ready';
 import { alert, gauge } from '../components';
 import { GEAR } from '../icons';
 
@@ -181,7 +182,7 @@ function planCard(): string {
   const months = MONTHS_LONG.map((m, i) => `<option value="${i + 1}"${(plan?.month ?? 0) === i + 1 ? ' selected' : ''}>${m}</option>`).join('');
   const counts = PLAN_COUNTS.map((c) => `<option value="${c}"${(plan?.count ?? DEFAULT_COUNT) === c ? ' selected' : ''}>${c}</option>`).join('');
   return `<section class="card" id="plan-card">
-    <div class="card-head"><h2>Mensualités</h2><span class="tag" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span></div>
+    <div class="card-head"><h2 id="plan-title" tabindex="-1">Mensualités</h2><span class="tag" title="Cet appareil : gardé dans ce navigateur seulement">ce téléphone</span></div>
     ${said}
     <label class="money-field">Mensualité (€ par mois)
       <input type="number" id="plan-monthly" inputmode="decimal" min="0" max="${MAX_MONTHLY - 1}" step="1" placeholder="ex. 120" value="${(asked && plan?.monthly === asked.from ? asked.eur : plan?.monthly) ?? ''}"></label>
@@ -331,11 +332,13 @@ function savePlan(changed: string): boolean {
   if (!month) return false;
   const typed = field('plan-paid').replace(',', '.');
   const count = Number(field('plan-count')) || DEFAULT_COUNT;
-  const eur = Math.round(monthly * 100) / 100;
   const old = billPlan();
+  // #1052: while the question waits, another field is saved with the old payment; the new one stays held
+  const held = changed !== 'plan-monthly' && asked && asked.from === old?.monthly ? asked : null;
+  const eur = held ? held.from : Math.round(monthly * 100) / 100;
   const day = lastDay();
   let plan: BillPlan = { monthly: eur, month, count };
-  asked = null;
+  asked = held;
   if (changed === 'plan-paid') {
     // dated: the payments after that day are the ones of the plan
     if (typed !== '' && Number(typed) >= 0) plan.paid = { eur: Math.round(Number(typed) * 100) / 100, on: day };
@@ -374,6 +377,13 @@ onCard({
     if (t.id === 'plan-monthly' || t.id === 'plan-month' || t.id === 'plan-count' || t.id === 'plan-paid') {
       // a payment typed before its month is kept in the field: nothing is redrawn until both are known
       if (savePlan(t.id)) rerender();
+      // #1052: the Tab that typed the payment left before the question was drawn: back to it
+      // (the redraw is deferred by main.ts, and this card is drawn lazily: once the view is ready)
+      if (t.id === 'plan-monthly' && asked)
+        onceReady(() =>
+          // after the focus given back to the field reached by Tab (main.ts restoreFocus)
+          queueMicrotask(() => document.activeElement?.id === 'plan-month' && document.getElementById('plan-fix')?.focus()),
+        );
       return true;
     }
     if (t.id === 'co2-input') {
@@ -395,6 +405,8 @@ onCard({
       }
       asked = null;
       rerender();
+      // the button is gone with its question: the focus goes to the title of the card (no keyboard opens)
+      onceReady(() => document.getElementById('plan-title')?.focus());
       return true;
     }
     if (el.id === 'co2-reset') {

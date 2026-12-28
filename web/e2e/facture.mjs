@@ -194,6 +194,50 @@ try {
     await ready(page);
   }
   check((await text(page, '#plan-result')) === before && (await page.locator('#plan-paid').inputValue()) === '', `mensualité mal tapée puis corrigée : « ${await text(page, '#plan-result')} » au lieu de « ${before} »`);
+  // #1052: while the question waits, the other fields are saved with the OLD payment
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(':bill-plan')))));
+  const settled = async () => {
+    await frames(page);
+    await ready(page);
+  };
+  const focused = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+  // typed at the keyboard: Tab reaches the question, though it was drawn after the Tab
+  await page.locator('#plan-monthly').fill('2500');
+  await page.locator('#plan-monthly').press('Tab');
+  await settled();
+  check((await focused()) === 'plan-fix', `Tab après la mensualité : focus sur « ${await focused()} » au lieu de la question`);
+  for (const [what, act, field, value] of [
+    ['le mois', () => page.locator('#plan-month').selectOption('5'), 'month', 5],
+    ['le nombre', () => page.locator('#plan-count').selectOption('12'), 'count', 12],
+    ['« Déjà versé »', () => type(page, '#plan-paid', '500'), 'paid', 500],
+  ]) {
+    await act();
+    await settled();
+    const s = await saved();
+    check(s.monthly === 250 && (field === 'paid' ? s.paid?.eur : s[field]) === value, `question en attente, ${what} changé : enregistré ${JSON.stringify(s)}`);
+    check((await painted(page, '#plan-which')) === 'peint' && (await page.locator('#plan-monthly').inputValue()) === '2500', `question en attente, ${what} changé : la question ou la saisie a disparu`);
+  }
+  // answered at the keyboard: the focus goes to the title of the card, not to <body>
+  for (const button of ['#plan-fix', '#plan-change']) {
+    if (button === '#plan-change') await type(page, '#plan-monthly', '2500');
+    await page.locator(button).press('Enter');
+    await settled();
+    check((await focused()) === 'plan-title', `réponse ${button} : focus sur « ${await focused()} »`);
+    check((await saved()).monthly === 2500, `réponse ${button} : la saisie n'est pas enregistrée`);
+    if (button === '#plan-fix') {
+      await type(page, '#plan-monthly', '250');
+      await page.locator('#plan-fix').click();
+      await settled();
+    }
+  }
+  await type(page, '#plan-monthly', '250');
+  await page.locator('#plan-fix').click();
+  await settled();
+  await type(page, '#plan-paid', '');
+  await page.locator('#plan-count').selectOption('11');
+  await settled();
+  await page.locator('#plan-month').selectOption('3');
+  await settled();
   // another month: another period
   await page.locator('#plan-month').selectOption('7');
   await frames(page);
