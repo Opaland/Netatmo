@@ -27,8 +27,9 @@ export function weekNoteOf(doc: unknown): WeekNote | null {
   return ok ? (note as WeekNote) : null;
 }
 
-/** The days a note stays shown after its week: the next one comes within seven. */
-const FRESH_DAYS = 6;
+/** The days a note stays shown after its week: up to the next Sunday included, the next one being written
+ * the night after it. */
+const FRESH_DAYS = 7;
 
 /** #1123: the facts and the tool results, as every AI text shows them. */
 function sentHtml(note: WeekNote): string {

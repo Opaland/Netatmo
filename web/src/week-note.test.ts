@@ -22,8 +22,9 @@ describe('weekNoteHtml', () => {
     expect(out).toContain('Le chauffage a pris 60 kWh.');
   });
   it('n’est pas montré quand les données ont plus d’une semaine d’avance sur lui', () => {
-    expect(weekNoteHtml(note, '2026-11-14')).not.toBe('');
-    expect(weekNoteHtml(note, '2026-11-15')).toBe('');
+    // #1124: still there the next Sunday (age 7), before the Monday night writes the next one
+    expect(weekNoteHtml(note, '2026-11-15')).not.toBe('');
+    expect(weekNoteHtml(note, '2026-11-16')).toBe('');
   });
   it('n’est pas montré avant la fin de sa semaine (données plus anciennes)', () => {
     expect(weekNoteHtml(note, '2026-11-07')).toBe('');
