@@ -484,14 +484,18 @@ try {
       await p.emulateMedia({ media: 'screen' });
 
       // #1140: a redraw of the page (theme of the system, a chart setting) keeps the anonymised report
+      // the redraw may come after the gesture (the event of the theme): wait for a new sheet, not the old one
+      const mark = () => p.locator('#view .anon-report').evaluate((el) => (el.dataset.drawnBefore = '1'));
       const anonymised = async (when) => {
-        await turn(p);
-        await ready(p);
-        const n = await p.locator('#view .anon-report #anon-chart canvas').count();
-        check(n > 0 && !(await p.locator('#report-chart').count()), `#1140 : après ${when}, le rapport complet (nominatif) a remplacé le rapport anonymisé`);
+        const drawn = await p
+          .waitForSelector('#view[data-ready] .anon-report:not([data-drawn-before]) #anon-chart canvas', { timeout: 30000 })
+          .then(() => true, () => false);
+        check(drawn && !(await p.locator('#report-chart').count()), `#1140 : après ${when}, le rapport anonymisé n’est pas redessiné (rapport nominatif ?)`);
       };
+      await mark();
       await p.emulateMedia({ colorScheme: 'dark' });
       await anonymised('le passage au thème sombre');
+      await mark();
       await p.locator('#view [data-chart-settings]').first().click();
       await p.locator('#chart-sheet [data-chart-pref="points"]').click();
       await p.locator('#chart-sheet button[type=submit]').click();
