@@ -504,13 +504,15 @@ function pageChecks() {
 }
 
 /** Tables and charts of each card, by card (explorer: what a control must not make vanish). */
-function dataDisplays() {
+/** The tables and charts of each card; given what was there (`was`), whether none of it is gone. */
+function dataDisplays(was) {
   const out = {};
   document.querySelectorAll('#view .card').forEach((card, i) => {
     const key = card.id || card.querySelector('h2, h3')?.textContent.trim() || `#${i}`;
     out[key] = { tables: card.querySelectorAll('table tbody tr, table tr').length > 1 ? 1 : 0, charts: card.querySelectorAll('canvas, .chart svg').length };
   });
-  return out;
+  if (!was) return out;
+  return !Object.entries(was).some(([card, w]) => out[card] && ((w.tables && !out[card].tables) || (w.charts && !out[card].charts)));
 }
 
 // ------------------------------------------------------------------ one browser context
@@ -801,12 +803,13 @@ async function scrollAndFocus(s) {
       focused: !!a && a !== document.body && (a.matches(css) || !!a.closest('label')?.querySelector(css)),
     };
   };
-  let now = await s.page.evaluate(look, css);
-  // a card drawn late gives the focus back late: a second look within a second
-  for (let i = 0; i < 4 && !now.focused; i++) {
-    await s.page.waitForTimeout(250);
-    now = await s.page.evaluate(look, css);
-  }
+  // a card drawn late gives the focus back late: wait for it, a second at most
+  const back = (css) => {
+    const a = document.activeElement;
+    return !!a && a !== document.body && (a.matches(css) || !!a.closest('label')?.querySelector(css));
+  };
+  await s.page.waitForFunction(back, css, { timeout: 1000 }).catch(() => {}); // not back: reported below
+  const now = await s.page.evaluate(look, css);
   const out = [];
   if (y > 100 && now.y < y - 50 && (now.top === null || now.top - top > 150)) out.push({ kind: 'defilement-saute', detail: `${Math.round(y)} → ${Math.round(now.y)} px` });
   if (!now.focused) out.push({ kind: 'focus-perdu', detail: css });
@@ -848,8 +851,8 @@ async function exploreJob(browser, job) {
           let now = await s.page.evaluate(dataDisplays);
           const vanished = () => Object.entries(baseline).some(([card, was]) => now[card] && ((was.tables && !now[card].tables) || (was.charts && !now[card].charts)));
           if (watchLoss && richData && vanished()) {
-            // a second look, a moment later (a chart drawn late is not a lost chart)
-            await s.page.waitForTimeout(1500);
+            // a second look, once it is back (a chart drawn late is not a lost chart)
+            await s.page.waitForFunction(dataDisplays, baseline, { timeout: 3000 }).catch(() => {}); // still gone: reported below
             await ready(s.page, 20000).catch(() => {});
             now = await s.page.evaluate(dataDisplays);
             if (vanished() && SOURCE === 'demo' && env.SWEEP_DEBUG) console.log(JSON.stringify({ what, baseline, now }));
