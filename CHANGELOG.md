@@ -131,6 +131,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Des prises Meross qui ne répondent plus se voient** (V3) : après trois nuits de suite sans aucune
   prise qui réponde, la source est dite en échec (jusqu'ici, réussie). Une nuit avec une réponse remet le
   compte à zéro.
+- **Plus de « repli sur Open-Meteo » annoncé sans qu'il ait lieu** (#1068) : quand les températures viennent de
+  la station Netatmo et qu'elle échoue, le journal dit qu'il n'y a pas de repli et la source Open-Meteo n'est plus
+  notée réussie. Les jours manquants ne sont toujours pas complétés.
 
 ### Application
 
