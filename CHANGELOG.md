@@ -81,6 +81,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Les alertes de la nuit n'agissent que sur leurs propres issues** (#1082) : chaque recherche d'une alerte ouverte ne retient que les issues des workflows, et un test le vérifie. Une issue d'un tiers au même titre n'est plus prise pour l'alerte.
 - **La démonstration n'a plus qu'une part d'heures creuses** (#1041) : « Mes plannings », qui lit les
   demi-heures, et « Usages », qui lit les relevés par tarif, ne disaient pas la même chose (environ 4 % du
   chauffage contre 32 %). Les relevés par tarif de la démonstration se calculent maintenant sur ses demi-heures ;
