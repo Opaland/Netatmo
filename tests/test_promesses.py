@@ -188,7 +188,7 @@ def test_the_questions_send_month_facts_under_pseudonyms(sent):
 
 
 APPLIANCES = "une fois par mois, les chiffres de l'électroménager"
-REVIEW = "une fois par saison de chauffe et par année, les totaux du bilan"
+REVIEW = "une fois par hiver (d’octobre à avril) et par année, les totaux du bilan"
 QUESTIONS = "une fois par mois, les faits des questions toutes faites"
 
 # Every surface that says what leaves for the AI says the same thing, with the collector's number.

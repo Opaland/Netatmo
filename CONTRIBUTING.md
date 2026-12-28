@@ -254,7 +254,7 @@ Non négociables (détails dans [`docs/PROJET.md`](docs/PROJET.md#7-règles-de-s
   (le seul appel réel : `pytest -m claude`, à la main).
 - **IA** : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et
   une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type, et
-  une fois par saison de chauffe et par année, les totaux du bilan (pièces, chauffe-eau, prises, coût, trois pistes d'économie), et
+  une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (pièces, chauffe-eau, prises, coût, trois pistes d'économie), et
   une fois par mois, les faits des questions toutes faites (coût, froid, pièce, chauffe-eau, autres usages, premier geste),
   pièces, capteurs et
   prises sous pseudonyme, et l'application montre exactement quoi (`tests/test_promesses.py`).
