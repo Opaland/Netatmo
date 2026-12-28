@@ -84,6 +84,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Un trou dans un export Home Assistant n'efface plus de consommation** (#1069) : au-delà de 45 jours entre
   deux relevés d'un compteur, ses jours étaient écrits à 0 kWh, par-dessus les valeurs déjà enregistrées. Ils
   restent maintenant absents. Des zéros déjà écrits ne disparaissent qu'en ré-important un export complet.
+- **Volets : les jours de changement d'heure ne sont plus décalés** (#1067) : ouverture, fermeture et position à
+  22 h se lisent à l'heure de la pendule (elles étaient fausses d'une heure). Les jours déjà enregistrés ne sont pas
+  recalculés (le journal n'est pas conservé).
 - **La démonstration n'a plus qu'une part d'heures creuses** (#1041) : « Mes plannings », qui lit les
   demi-heures, et « Usages », qui lit les relevés par tarif, ne disaient pas la même chose (environ 4 % du
   chauffage contre 32 %). Les relevés par tarif de la démonstration se calculent maintenant sur ses demi-heures ;
@@ -139,6 +142,11 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Nouveautés : fonctionnalités
 
+- **Couverture de mesure de votre tableau** (deuxième tranche de #349, D190) : dans la carte *Tableau
+  électrique*, repliée : les circuits mesurés par Intuis (pièce ou chauffe-eau), les autres du plus gros
+  calibre au plus petit, et la part de la consommation du compteur que font les pièces mesurées, sur les
+  seuls jours des 12 derniers mois où tout a été relevé. Les prises connectées ne sont rattachées à aucun
+  circuit. Vérifié sur la démo (données fictives) seulement.
 - **Votre tableau électrique, et « coupée au tableau »** (#1054, première tranche de #349, D189) : ⚙ Mon
   logement → *Tableau électrique* note les disjoncteurs, la pièce que chacun alimente et ceux qui restent
   coupés ; chiffré et partagé comme les autres réglages du foyer. Une pièce coupée exprès n'est plus dite
