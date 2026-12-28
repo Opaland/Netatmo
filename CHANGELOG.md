@@ -131,6 +131,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 - **Des prises Meross qui ne répondent plus se voient** (V3) : après trois nuits de suite sans aucune
   prise qui réponde, la source est dite en échec (jusqu'ici, réussie). Une nuit avec une réponse remet le
   compte à zéro.
+- **Des statistiques journalières de Home Assistant se ré-importent autour d'un changement d'heure** (#1070) :
+  le jour de 23 h ou de 25 h faisait juger des jours « partiels », et leurs anciennes valeurs restaient.
 
 ### Application
 
