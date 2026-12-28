@@ -13,7 +13,7 @@ import pytest
 import test_room30 as t30
 
 from collector import __main__ as main
-from collector import enedis, homeassistant, insights, station, sync
+from collector import enedis, homeassistant, insights, room30, station, sync
 from collector.api import ApiError
 from collector.budget import METER
 from collector.config import Settings
@@ -269,3 +269,37 @@ def test_temperatures_refused_during_a_backfill_are_asked_again(tmp_path):
     after = Store(tmp_path, "pw")
     assert "temps_pending" not in after.meta
     assert sum(len(after.doc(str(y)).get("temps", {}).get("A", {})) for y in after.years()) >= 2
+
+
+def test_a_long_outage_of_the_temperatures_never_holds_back_the_energy(tmp_path, monkeypatch):
+    """Review of lot 3: only the temperatures fail, for longer than one window."""
+    home = t30._home()
+    had = Store(tmp_path, "pw")
+    had.put("2025", "temps", "100", "2025-12-01", [19.0, 19.0])
+    t30._run(had, t30.FakeIntuis(depth=400), home)
+    later = t30.TODAY + timedelta(days=60)
+    fake = t30.FakeIntuis(depth=400, fail="temperature")
+    monkeypatch.setattr(t30, "NOW", t30.NOW + 60 * 86400)  # the fake serves up to then
+    t30._run(had, fake, home, 1000, later)
+    docs = [had.doc(room30.doc_name(y)) for y in ("2026", "2027")]
+    energy = [d for doc in docs for days in doc.get("rooms", {}).values() for d in days]
+    assert max(energy) >= (later - timedelta(days=1)).isoformat()
+
+
+def test_a_refused_old_slice_of_the_maximum_power_keeps_the_recent_one(tmp_path):
+    store, today = Store(tmp_path, "pw"), date(2026, 12, 28)
+    old = date(2024, 2, 1)
+    store.put("linky", "daily", old.isoformat(), None, 1.0)
+    asked = []
+
+    def answer(request):
+        d0, d1 = (date.fromisoformat(request.url.params[k]) for k in ("dateDebut", "dateFin"))
+        asked.append(d0)
+        if d0 == old:
+            return httpx.Response(404)
+        day = (d1 - timedelta(days=1)).isoformat()
+        return httpx.Response(200, json={"interval_reading": [{"date": day, "value": "3000"}]})
+
+    api = enedis._Paced(httpx.Client(transport=httpx.MockTransport(answer)), "t", 0)
+    enedis._collect_pmax(store, api, "1" * 14, old, today)
+    assert (today - timedelta(days=1)).isoformat() in store.doc("linky")["pmax"]

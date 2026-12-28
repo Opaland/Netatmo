@@ -270,7 +270,8 @@ def _pmax_start(store: Store, floor: date, start: date) -> date:
 
 
 def _collect_pmax(store: Store, api: _Paced, prm: str, start: date, today: date, tz: str = "Europe/Paris") -> None:
-    """Daily maximum power drawn (kVA): tells whether the subscribed power fits. Best effort."""
+    """Daily maximum power drawn (kVA): tells whether the subscribed power fits. Best effort: a
+    refused slice (a year nobody holds any more) never holds back the next ones."""
     rows: list[tuple[str, float]] = []
     bodies: list[object] = []
     chunk_start = start
@@ -281,7 +282,8 @@ def _collect_pmax(store: Store, api: _Paced, prm: str, start: date, today: date,
         )
         if resp.status_code != 200:
             log.warning("Linky : puissance max indisponible (HTTP %s)", resp.status_code)
-            return
+            chunk_start = chunk_end
+            continue
         body = _json(resp, "puissance_conso_max_quotidienne")
         bodies.append(body)
         try:
@@ -289,7 +291,8 @@ def _collect_pmax(store: Store, api: _Paced, prm: str, start: date, today: date,
             _check_found(body, len(found), "puissance_conso_max_quotidienne")
         except FormatError as err:  # best effort: the daily totals are already fetched
             log.warning("%s", err)
-            return
+            chunk_start = chunk_end
+            continue
         rows += found
         chunk_start = chunk_end
     if not rows:

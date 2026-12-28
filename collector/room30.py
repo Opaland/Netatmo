@@ -205,7 +205,8 @@ class Collector:
         self.tz = ZoneInfo(home.timezone)
         self.max_calls = max_calls
         self.stats = Stats()
-        self.failed = False  # a request of the last window failed
+        self.failed = False  # an energy request of the last window failed
+        self.temps_failed = False  # its temperatures failed, and are worth waiting for
         # Temperatures already served to this account: their failure is then worth waiting for.
         self.has_temps = any(store.doc(str(y)).get("temps") for y in store.years())
         self._meter0 = METER.calls.get("intuis", 0)
@@ -255,8 +256,7 @@ class Collector:
             elif any(any(v for v in c if v) for pts in older.values() for _ts, c in pts):
                 energy, legacy = older, True
         temps = self._call(TEMPS, begin, end, rooms, False)
-        if temps is None and self.has_temps:
-            self.failed = True
+        self.temps_failed = temps is None and self.has_temps
         energy, temps = energy or {}, temps or {}
         self.stats.windows += 1
         got: set[str] = set()
@@ -289,11 +289,13 @@ class Collector:
                 refreshed = False
                 break
             self.window(d, d1, rooms, legacy_ok=False)
-            if self.failed:  # "newest" stays: these days are asked again next night
+            if self.failed or self.temps_failed:  # "newest" stays: these days are asked again next night
                 refreshed = False
                 self.stats.stopped = True
-                break
-            self.store.set_top(PROGRESS, "newest", (d1 - timedelta(days=1)).isoformat())
+                if self.failed:  # the temperatures alone never hold back the recent energy
+                    break
+            elif refreshed:
+                self.store.set_top(PROGRESS, "newest", (d1 - timedelta(days=1)).isoformat())
             d = d1
         # 2. the history, newest first, a window at a time
         if refreshed:
@@ -310,7 +312,7 @@ class Collector:
                 self.stats.stopped = True
                 break
             got = self.window(d0, d1, group, legacy_ok=True)
-            if self.failed:  # neither empty nor fetched
+            if self.failed or self.temps_failed:  # neither empty nor fetched
                 self.stats.stopped = True
                 break
             for rid in group:
