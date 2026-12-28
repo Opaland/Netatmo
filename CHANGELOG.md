@@ -1,5 +1,16 @@
 # Historique des versions
 
+## Après la v3.2.0
+
+### Application
+
+#### Enablers techniques
+
+- **Le tag et la release GitHub se créent seuls** quand une version arrive sur `main` (workflow « Release »,
+  `scripts/release.py`) : même numéro que l'application, et ses 3 points.
+- **La page d'une release se lit** : les 3 points, puis l'application et le moteur séparés, chacun rangé par
+  type (nouveautés, corrections, technique repliée), un titre et son ticket par ligne.
+
 ## v3.2.0 — 28 décembre 2026 : de l'archive au conseiller (premiers pas)
 
 Demandé par le propriétaire le 26/12/2026 (« fais avancer l'appli, regarde si elle doit prendre un
