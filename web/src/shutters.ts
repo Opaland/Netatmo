@@ -2,7 +2,7 @@
 // comparison that makes the S-9.0 measurement possible: night heating with / without
 // closed shutters, as a gap to the night signature, with its uncertainty.
 // Pure functions except the two storage helpers (localStorage, never sent anywhere).
-import { addDays } from './aggregate';
+import { addDays, isDay } from './aggregate';
 import { type Fit, type Hourly, type Weather, linearFit } from './analysis';
 import { lsKey } from './scope';
 
@@ -13,14 +13,14 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function loadNotes(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]');
-    return Array.isArray(v) ? [...new Set(v.filter((d): d is string => typeof d === 'string' && DAY.test(d)))].sort() : [];
+    return Array.isArray(v) ? [...new Set(v.filter((d): d is string => typeof d === 'string' && isDay(d)))].sort() : [];
   } catch {
     return [];
   }
 }
 
 export function saveNotes(days: Iterable<string>): string[] {
-  const list = [...new Set([...days].filter((d) => DAY.test(d)))].sort();
+  const list = [...new Set([...days].filter(isDay))].sort();
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(list));
   } catch {
@@ -34,12 +34,12 @@ export function notesCsv(days: string[]): string {
   return ['date;volets_fermes', ...days.map((d) => `${d};1`)].join('\r\n') + '\r\n';
 }
 
-/** Dates found in an exported CSV (or any text: one YYYY-MM-DD per line, value 0 drops it). */
+/** Real days found in an exported CSV (or any text: one YYYY-MM-DD per line, value 0 drops it). */
 export function parseNotesCsv(text: string): string[] {
   const out: string[] = [];
   for (const line of text.split(/\r?\n/)) {
     const m = line.match(/^\s*"?(\d{4}-\d{2}-\d{2})"?\s*(?:[;,]\s*"?(\w+)"?)?/);
-    if (m && !['0', 'non', 'false'].includes((m[2] ?? '1').toLowerCase())) out.push(m[1]);
+    if (m && isDay(m[1]) && !['0', 'non', 'false'].includes((m[2] ?? '1').toLowerCase())) out.push(m[1]);
   }
   return [...new Set(out)].sort();
 }

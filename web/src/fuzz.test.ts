@@ -45,7 +45,7 @@ import { MAX_ANSWERS, isCovered, parseAnswers, parseFires } from './stove-fires'
 import { addDays } from './aggregate';
 import { CATCH_UP_SERIES, askedInVain, catchUpOf } from './data-quality';
 import { INPUT_FIELDS, MAX_ROOFS, ROOF_FIELDS, parseLocation, parseLocationDraft, parsePvgisFile, parseSolarDoc, parseSolarInputs } from './solar';
-import { type VoletsDoc, evenings, loadNotes, recentFailures, shutterNames, summarize } from './shutters';
+import { type VoletsDoc, evenings, loadNotes, parseNotesCsv, recentFailures, shutterNames, summarize } from './shutters';
 import { readMark } from './storage';
 import { opensWith } from './sealed-notes';
 import { parseTenant } from './tenant';
@@ -595,7 +595,14 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
     fuzz('loadNotes', (r) => {
       vi.stubGlobal('localStorage', storageWith(storedText(r)));
       const days = loadNotes();
-      assert(days.every((d) => DAY.test(d)), 'jour');
+      assert(days.every(realDay), 'jour');
+      assert(days.every((d, i) => i === 0 || days[i - 1] < d), 'ordre ou doublon');
+    });
+    fuzz('parseNotesCsv', (r) => {
+      const day = () => pick(r, ['2026-01-15', '2024-02-29', '2025-02-29', '2025-13-45', '2026-00-00', ...STRINGS]);
+      const text = r() < 0.1 ? randomString(r) : Array.from({ length: Math.floor(r() * 5) }, () => `${day()}${pick(r, ['', ';1', ';0', ',non'])}`).join('\n');
+      const days = parseNotesCsv(text);
+      assert(days.every(realDay), `jour ${days}`);
       assert(days.every((d, i) => i === 0 || days[i - 1] < d), 'ordre ou doublon');
     });
   });

@@ -499,6 +499,7 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
   de « aucun relevé ce jour-là » ; il n'est plus compté dans le reste du compteur.
 - **Le bilan écrit par l'IA nomme sa période** : « hiver 2025-2026, d'octobre à avril », et non « saison de
   chauffe », qui va de septembre à août partout ailleurs (D167, à confirmer ; #828).
+- **L'import des soirs « volets fermés » ne garde que des jours qui existent** (#1085), à l'import comme à la relecture.
 
 #### Enablers techniques
 
