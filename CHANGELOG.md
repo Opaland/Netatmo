@@ -6,7 +6,7 @@
 
 #### Nouveautés : fonctionnalités
 
-- **Le mot de la semaine** (#793, D191) : trois lignes sur la semaine du lundi au dimanche, écrites par un
+- **Le mot de la semaine** (#793, D192) : trois lignes sur la semaine du lundi au dimanche, écrites par un
   **agent** qui choisit lui-même ce qu'il regarde (pièces, météo, jours inhabituels, un jour en détail,
   appareils), pseudonymes et nombres vérifiés à chaque tour. Budget propre de 0,30 $ par mois ;
   `MOT_DE_LA_SEMAINE=0` l'arrête. Aucun vrai appel n'a encore été fait : essayé avec un client factice.
@@ -33,6 +33,8 @@
 
 - **Le tag et la release GitHub se créent seuls** quand une version arrive sur `main` (workflow « Release »,
   `scripts/release.py`) : même numéro que l'application, et ses 3 points.
+- **Les mises à jour de dépendances vertes se fusionnent seules** (Dependabot, #1110), et les actions des
+  workflows passent à leurs dernières versions majeures.
 - **La page d'une release se lit** : les 3 points, puis l'application et le moteur séparés, chacun rangé par
   type (nouveautés, corrections, technique repliée), un titre et son ticket par ligne.
 

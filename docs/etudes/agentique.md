@@ -2,7 +2,7 @@
 
 Étude du 28/12/2026, demandée par le propriétaire (« ajouter de l'agentic dans le projet et peut-être
 des agents/skills : un audit, puis l'implémenter »), qui a délégué les choix
-([D191](../bmad/decisions.md)).
+([D192](../bmad/decisions.md)).
 
 ## 1. Ce qui existait
 
