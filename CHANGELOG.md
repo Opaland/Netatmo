@@ -81,6 +81,9 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Un trou dans un export Home Assistant n'efface plus de consommation** (#1069) : au-delà de 45 jours entre
+  deux relevés d'un compteur, ses jours étaient écrits à 0 kWh, par-dessus les valeurs déjà enregistrées. Ils
+  restent maintenant absents. Des zéros déjà écrits ne disparaissent qu'en ré-important un export complet.
 - **La démonstration n'a plus qu'une part d'heures creuses** (#1041) : « Mes plannings », qui lit les
   demi-heures, et « Usages », qui lit les relevés par tarif, ne disaient pas la même chose (environ 4 % du
   chauffage contre 32 %). Les relevés par tarif de la démonstration se calculent maintenant sur ses demi-heures ;

@@ -245,14 +245,17 @@ def _energy_days(points: list[tuple[float, float]], tz: str) -> dict[str, dict]:
     if not span:
         return {}
     kwh: dict[str, float] = defaultdict(float)
+    unknown: set[str] = set()  # days of an interval too long to be spread: absent, never 0
     prev: dict | None = None
     for t, v in pts:
         wh, _est = counter_step(prev, t, v)
         if wh is not None and prev is not None:
             for day, part in spread(prev["ts"], t, wh, tz).items():
                 kwh[day] += part
+        elif prev is not None:
+            unknown.update(spread(prev["ts"], t, 0.0, tz))
         prev = {"ts": t, "total": v}
-    return {d: {"kwh": round(kwh.get(d, 0.0), 3)} for d in _days_between(*span)}
+    return {d: {"kwh": round(kwh.get(d, 0.0), 3)} for d in _days_between(*span) if d not in unknown}
 
 
 def _numeric_days(points: list[tuple[float, float]], tz: str) -> dict[str, dict]:
