@@ -167,6 +167,9 @@ export function fillGoals() {
 /** #1052: a new payment waiting for « correction ou changement ? », valid while the saved one is `from`. */
 let asked: { eur: number; from: number } | null = null;
 
+/** #1120: the last payment typed was too large to be kept: said until the next change of the plan. */
+let refused = false;
+
 const question = (from: number, eur: number): string => `<div id="plan-which" role="group" aria-labelledby="plan-which-q">
     <p id="plan-which-q" role="status"><strong>De ${fmtEur(from)} à ${fmtEur(eur)} : correction ou changement ?</strong> Rien n’est enregistré tant que vous n’avez pas répondu.</p>
     <p class="alert-actions"><button type="button" class="link" id="plan-fix">Correction : ${fmtEur(from)} était une erreur</button> <button type="button" class="link" id="plan-change">Changement : à partir de maintenant</button></p>
@@ -201,6 +204,7 @@ function planCard(): string {
     ${said}
     <label class="money-field">Mensualité (€ par mois)
       <input type="number" id="plan-monthly" inputmode="decimal" min="0" max="${MAX_MONTHLY - 1}" step="1" placeholder="ex. 120" value="${(asked && plan?.monthly === asked.from ? asked.eur : plan?.monthly) ?? ''}"></label>
+    ${refused ? `<p class="hint ko-red" id="plan-refused" role="alert">Mensualité non enregistrée : elle doit être inférieure à ${fmtEur(MAX_MONTHLY)}.${plan ? ` L’ancienne, ${fmtEur(plan.monthly)} par mois, est gardée.` : ''}</p>` : ''}
     ${asked && plan?.monthly === asked.from ? question(asked.from, asked.eur) : ''}
     <label class="money-field">Mois de la facture de régularisation
       <select id="plan-month">${plan ? '' : '<option value="" selected>à choisir</option>'}${months}</select></label>
@@ -339,6 +343,12 @@ const scopeShown = () => ((document.getElementById('budget-scope') as HTMLSelect
 function savePlan(changed: string): boolean {
   const field = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '';
   const monthly = Number(field('plan-monthly').replace(',', '.'));
+  // #1120: an amount validPlan would reject on the next read must not replace the plan kept
+  refused = Math.round(monthly * 100) / 100 >= MAX_MONTHLY;
+  if (refused) {
+    asked = null;
+    return true;
+  }
   if (!(monthly > 0)) {
     writePref(key(LS_PLAN), demo() ? '{}' : null);
     return true;

@@ -28,7 +28,7 @@ const { billInputs, billNow, meterEnergy, meterPricing } = await import('./views
 const { billCard } = await import('./views/bill');
 const { homeSplits } = await import('./views/day-splits');
 const { reconcile } = await import('./invoice');
-const { LS_BUDGET, LS_BUDGET_SCOPE } = await import('./money');
+const { LS_BUDGET, LS_BUDGET_SCOPE, LS_PLAN } = await import('./money');
 
 const PRICES: TrveRow[] = [
   { from: '2024-01-01', to: '2025-12-31', kva: 9, fixedYear: 100, hc: 0.2, hp: 0.3 },
@@ -150,5 +150,32 @@ describe('the Budget card of « Ma facture » (#1117)', () => {
   it('still says there is none when none was saved', async () => {
     mem.clear();
     expect(await page('2027-01-03')).toContain('Aucun budget fixé');
+  });
+});
+
+describe('a monthly payment too large (#1120)', () => {
+  const real = { monthly: 97, month: 6, count: 11 };
+  /** Types a payment in the card « Mensualités » of ⚙ Objectifs, then reads the card again. */
+  const type = async (monthly: string) => {
+    const { fillGoals } = await import('./views/budget');
+    const { cardHandlers, dispatch } = await import('./events');
+    const fields: Record<string, string> = { 'plan-monthly': monthly, 'plan-month': '6', 'plan-count': '11' };
+    let out = '';
+    vi.stubGlobal('document', { getElementById: (id: string) => (id === 'money-zone' ? { set outerHTML(v: string) { out = String(v); } } : id in fields ? { value: fields[id] } : null) });
+    dispatch(cardHandlers(), 'change', { id: 'plan-monthly', value: monthly });
+    fillGoals();
+    return out;
+  };
+  beforeEach(() => void mem.set(LS_PLAN, JSON.stringify(real)));
+
+  it.each(['10000', '12000', '9999.999'])('%s € is refused with a message, and the plan saved before stays', async (eur) => {
+    const out = await type(eur);
+    expect(JSON.parse(mem.get(LS_PLAN)!)).toEqual(real);
+    expect(out).toContain('Mensualité non enregistrée');
+    expect(out).toContain('L’ancienne, 97');
+  });
+  it('the message leaves with the next payment accepted', async () => {
+    await type('12000');
+    expect(await type('97')).not.toContain('Mensualité non enregistrée');
   });
 });
