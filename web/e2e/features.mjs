@@ -427,6 +427,14 @@ try {
       await p.click('#report-anon');
       await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
       await settled(p);
+      // #1146: opened, the focus is on the title of the new report, not lost on <body>
+      const active = () => p.evaluate(() => `${document.activeElement?.tagName} ${document.activeElement?.textContent?.trim().slice(0, 40)}`);
+      check((await active()) === 'H2 Rapport anonymisé', `#1146 : focus après l’ouverture du rapport anonymisé sur « ${await active()} »`);
+      const years = await p.locator('[data-anon-year] option').evaluateAll((o) => o.map((x) => x.value));
+      await p.focus('[data-anon-year]');
+      await p.selectOption('[data-anon-year]', years[1]);
+      await settled(p);
+      check((await p.evaluate(() => document.activeElement?.hasAttribute('data-anon-year'))) === true, `#1146 : focus perdu au changement d’année (« ${await active()} »)`);
       // #1141: on paper the sheet has its margins (the page's own are 0, to leave the address out)
       await p.emulateMedia({ media: 'print' });
       const pad = await p.locator('.anon-report').evaluate((el) => [parseFloat(getComputedStyle(el).paddingTop), parseFloat(getComputedStyle(el).paddingLeft)]);

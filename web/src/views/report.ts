@@ -271,6 +271,7 @@ export function handleClick(btn: HTMLElement): boolean {
         if (!ds || !view) return; // #1144: not once locked
         anonymised = m.anonDefault(Number(btn.dataset.yearAnon));
         m.renderAnonymised(view, anonymised, (v) => (anonymised = v));
+        view.querySelector<HTMLElement>('.anon-report h2')?.focus(); // #1146: the button is gone
       },
       'Rapport anonymisé',
     );

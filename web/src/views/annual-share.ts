@@ -164,6 +164,5 @@ export function renderAnonymised(view: HTMLElement, year: number | 'lease', chos
     const next = v === 'lease' ? 'lease' : Number(v);
     chosen(next);
     renderAnonymised(view, next, chosen);
-    view.querySelector<HTMLElement>('[data-anon-year]')?.focus(); // #1146: the list was drawn anew
   });
 }
