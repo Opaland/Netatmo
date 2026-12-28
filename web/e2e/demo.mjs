@@ -1098,7 +1098,8 @@ try {
         let last = null;
         for (const el of view.querySelectorAll('*')) {
           const r = el.getBoundingClientRect();
-          if (r.height && r.width && getComputedStyle(el).visibility !== 'hidden' && (!last || r.bottom > last.bottom)) last = r;
+          // a closed fold keeps the boxes of its content, which is not painted: checkVisibility
+          if (r.height && r.width && el.checkVisibility() && getComputedStyle(el).visibility !== 'hidden' && (!last || r.bottom > last.bottom)) last = r;
         }
         return last && last.bottom > bar.top + 0.5 ? `${Math.round(last.bottom - bar.top)} px du bas de la page sous la barre (${Math.round(bar.height)} px de haut)` : '';
       });
