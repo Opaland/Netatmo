@@ -230,6 +230,10 @@ du texte dans les faits, texte chiffré, coût rangé) est vérifié par le harn
 4. **CI verte** obligatoire (collecteur, application, e2e, balayage).
 5. **Fusion en squash** par le mainteneur ; l'issue se ferme.
 
+**Numéro de version** : écrit dans `web/package.json`, repris par `package-lock.json`, `pyproject.toml`,
+le premier titre `## vX.Y.Z` du `CHANGELOG.md` (`web/src/version.test.ts` les tient d'accord) ; à chaque
+version, les trois points de `web/src/version.ts` sont réécrits.
+
 **Plan du `CHANGELOG.md`** (à partir de la v3.1 ; les versions précédentes gardent leur forme). Chaque
 version a deux parties, `### Moteur (collecteur)` puis `### Application`, et dans chacune, sans les
 rubriques vides et dans cet ordre : `#### Nouveautés : fonctionnalités`, `#### Nouveautés : enablers`,

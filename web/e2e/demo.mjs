@@ -614,6 +614,12 @@ try {
         await page.screenshot({ path: `${OUT}/${SHOT}${name}-pieces.png`, fullPage: true });
         // S-8.14: « Cadre juridique » from ⚙ À propos (lazy module)
         await go(page, 'parametres-apropos');
+        // v3.2.0: the version number, closed; a click opens the three points of the release
+        const news = page.locator('#app-version li');
+        if (!(await page.locator('#app-version summary').innerText()).includes(`Version ${JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version}`)) errors.push('à propos : numéro de version absent');
+        if (await news.first().isVisible()) errors.push('à propos : nouveautés ouvertes avant le clic');
+        await page.click('#app-version summary');
+        if ((await news.count()) !== 3 || !(await news.first().isVisible())) errors.push('à propos : trois nouveautés attendues après le clic');
         await page.click('#legal-open');
         await page.waitForSelector('#legal-card .legal-list', { timeout: 10000 });
         await page.screenshot({ path: `${OUT}/${SHOT}${name}-juridique.png`, fullPage: true });
