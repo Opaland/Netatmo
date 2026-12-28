@@ -44,6 +44,8 @@ def run(gh, jobs: list[str], *, own_token: bool) -> None:
         if any(a != BOT for a in pr["authors"]):
             print(f"#{number} : un commit qui n'est pas de Dependabot, laissée.")
             continue
+        if not pr["files"]:
+            continue  # main already has it: Dependabot closes the pull request
         if not all(ALLOWED.fullmatch(f) for f in pr["files"]):
             print(f"#{number} : un fichier inattendu, laissée.")
             continue
