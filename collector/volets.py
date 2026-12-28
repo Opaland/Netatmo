@@ -221,15 +221,35 @@ def _hhmm(minute: int) -> str:
 def aggregate(j: Journal, tz: str) -> dict:
     """{hub id: daily figures} and the evening counts, from the changes of one day."""
     zone = ZoneInfo(tz)
-    midnight = datetime.combine(date.fromisoformat(j.day), datetime.min.time(), zone)
+    d0 = date.fromisoformat(j.day)
+
+    # Two scales, which differ on the clock-change days (#1067): the minutes that really passed
+    # weigh the mean; the wall clock gives the times shown, noon and 22 h.
+    def elapsed(wall: datetime) -> int:
+        return int(wall.timestamp() - datetime.combine(d0, datetime.min.time(), zone).timestamp()) // 60
+
+    day_length = elapsed(datetime.combine(d0 + timedelta(days=1), datetime.min.time(), zone))
     covered = [h for h in range(24) if j.cov[h] > 0]
     # The day is observed up to the end of the last hour with a successful reading.
-    end = (covered[-1] + 1) * 60 if covered else 0
+    if not covered:
+        end = 0
+    elif covered[-1] == 23:
+        end = day_length
+    else:
+        end = elapsed(datetime(d0.year, d0.month, d0.day, covered[-1] + 1, tzinfo=zone))
     evening_known = j.cov[21] > 0 and j.cov[22] > 0
-    per: dict[str, list[tuple[int, int, str]]] = {}
+    per: dict[str, list[tuple[int, int, str, int]]] = {}  # elapsed, lift, src, wall-clock minute
     for t, sid, lift, _move, src in j.events:
-        minute = max(0, min(24 * 60 - 1, int((t - midnight.timestamp()) // 60)))
-        per.setdefault(sid, []).append((minute, lift, src))
+        local = datetime.fromtimestamp(t, zone)
+        # a reading of the hour of slack stays on the edge of its day
+        if local.date() < d0:
+            wall = 0
+        elif local.date() > d0:
+            wall = 24 * 60 - 1
+        else:
+            wall = local.hour * 60 + local.minute
+        minute = max(0, min(day_length - 1, elapsed(local)))
+        per.setdefault(sid, []).append((minute, lift, src, wall))
     out: dict[str, dict] = {}
     closed = known = 0
     for sid, evs in per.items():
@@ -237,17 +257,17 @@ def aggregate(j: Journal, tz: str) -> dict:
         # time-weighted mean from the first reading to the end of the observed day
         stop = max(end, evs[-1][0] + 1)
         ends = [e[0] for e in evs[1:]] + [stop]
-        total = sum(lift * (max(nxt, m) - m) for (m, lift, _), nxt in zip(evs, ends, strict=True))
+        total = sum(lift * (max(nxt, m) - m) for (m, lift, *_), nxt in zip(evs, ends, strict=True))
         span = stop - evs[0][0]
         rec["mean"] = round(total / span, 1) if span > 0 else float(evs[-1][1])
-        for (_m0, l0, _), (m1, l1, src) in zip(evs, evs[1:], strict=False):
+        for (_, l0, *_), (_, l1, src, m1) in zip(evs, evs[1:], strict=False):
             if l0 > CLOSED and l1 == CLOSED and m1 >= NOON:
                 rec["close"], rec["close_src"] = _hhmm(m1), src
             if l0 == CLOSED and l1 > CLOSED and m1 < NOON and "open" not in rec:
                 rec["open"] = _hhmm(m1)
         at22 = None
         if evening_known:
-            before = [lift for m, lift, _ in evs if m <= EVENING_MINUTE]
+            before = [lift for _, lift, _, m in evs if m <= EVENING_MINUTE]
             at22 = before[-1] if before else None
         rec["at22"] = at22
         if at22 is not None:
