@@ -113,3 +113,20 @@ def test_an_error_on_the_maximum_power_keeps_the_daily_consumption(tmp_path, pma
     with contextlib.suppress(Exception):
         enedis.collect(store, "t", "1" * 14, first, "Europe/Paris", http=http, min_interval=0)
     assert len(store.doc("linky").get("daily", {})) >= 19
+
+
+def test_a_hole_in_the_maximum_power_is_asked_again(tmp_path):
+    """#1133: the maximum power resumes from its own first hole, not from the daily totals."""
+    store = Store(tmp_path, "pw")
+    first = (datetime.now(UTC).date() - timedelta(days=100)).isoformat()
+    refused, _ = _linky(lambda request, d0, d1: httpx.Response(503))
+    enedis.collect(store, "t", "1" * 14, first, "Europe/Paris", http=refused, min_interval=0)
+    served, _ = _linky(lambda request, d0, d1: httpx.Response(200, json=_days(d0, d1, "VA")))
+    enedis.collect(store, "t", "1" * 14, first, "Europe/Paris", http=served, min_interval=0)
+    linky = store.doc("linky")
+    assert min(linky["pmax"]) == min(linky["daily"]) == first
+
+    complete, asked = _linky(lambda request, d0, d1: httpx.Response(200, json=_days(d0, d1, "VA")))
+    enedis.collect(store, "t", "1" * 14, first, "Europe/Paris", http=complete, min_interval=0)
+    start = (datetime.now(UTC).date() - timedelta(days=11)).isoformat()
+    assert all(d >= start for _endpoint, d in asked), "no hole left: only the last days again"

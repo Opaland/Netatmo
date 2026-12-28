@@ -221,6 +221,11 @@ objets « à plat » portant une date (des relevés) mais qu'aucun n'est reconnu
 format, et le message liste les **noms** des champs vus (ex. `champs vus : jour, wh`). Aucun relevé :
 pas de données.
 
+**Reprise (#1132, #1133).** La consommation quotidienne reçue est enregistrée avant que la puissance
+maximale soit demandée. Celle-ci reprend au plus ancien jour (3 ans au plus) qui a une consommation
+mais pas de maximum, sinon comme la consommation (les 10 derniers jours) ; un jour pour lequel Enedis
+ne donne jamais de maximum coûte au plus une requête par année d'historique à chaque collecte.
+
 **Unité des relevés (#266).** Le contrat de Conso API est le Wh pour la consommation quotidienne et
 le VA pour la puissance maximale. L'unité est lue dans la réponse (`unite` au format 2026, `unit` de
 `reading_type` dans l'ancien) ; sinon on garde celle retenue précédemment ; à défaut, la première

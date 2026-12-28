@@ -222,7 +222,8 @@ def collect(
     have = store.doc("linky").get("daily", {})
     today = datetime.now(ZoneInfo(tz)).date()
     # Enedis keeps about 3 years; refresh the last 10 days, fetch the rest once.
-    start = max(date.fromisoformat(first_day), today - timedelta(days=3 * 365))
+    floor = max(date.fromisoformat(first_day), today - timedelta(days=3 * 365))
+    start = floor
     days = [d for d in have if iso_day(d) == d]  # #838: a key archived before the check never stops a night
     if days:
         start = max(start, date.fromisoformat(max(days)) - timedelta(days=10))
@@ -253,8 +254,19 @@ def collect(
         for day, v in rows:
             store.put("linky", "daily", day, None, round(v * factor, 1))
         log.info("Linky : %d jours", len(rows))
-    _collect_pmax(store, api, prm, start, today, tz)
+    _collect_pmax(store, api, prm, _pmax_start(store, floor, start), today, tz)
     return len(rows)
+
+
+def _pmax_start(store: Store, floor: date, start: date) -> date:
+    """#1133: the maximum power has its own holes (a refused night, a first run without it): asked
+    again from the oldest day, within `floor`, that has a consumption and no maximum, else from
+    `start` like the daily totals. A day Enedis never gives a maximum for costs at most one request
+    per year of history each night."""
+    linky = store.doc("linky")
+    pmax = linky.get("pmax", {})
+    holes = (date.fromisoformat(d) for d in linky.get("daily", {}) if d not in pmax and iso_day(d) == d)
+    return min([start, *(d for d in holes if d >= floor)])
 
 
 def _collect_pmax(store: Store, api: _Paced, prm: str, start: date, today: date, tz: str = "Europe/Paris") -> None:
