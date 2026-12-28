@@ -69,7 +69,8 @@ def january(tmp_path) -> Store:
 # ------------------------------------------------------------------ non-regression of the migration
 def test_the_analysis_sends_the_same_request_as_before_the_harness(demo_dir, tmp_path):
     """The request of the analysis of the demo, recorded with the code of before #728
-    (tests/fixtures/claude-analyse-demo.json): same facts, same parameters, same system prompt."""
+    (tests/fixtures/claude-analyse-demo.json): same facts, same parameters, same system prompt. #1041: the
+    demo's tariff records changed, so the four cost and tariff facts of the record were updated by hand."""
     import shutil
 
     shutil.copytree(demo_dir, tmp_path / "d")
