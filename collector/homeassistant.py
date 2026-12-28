@@ -330,8 +330,8 @@ def _stat_days(s: Series, k: str, tz: str) -> tuple[dict[str, dict], set[str]]:
     return out, partial
 
 
-def aggregate(s: Series, tz: str) -> tuple[str, dict[str, dict]]:
-    k = kind(s)
+def aggregate(s: Series, tz: str, k: str | None = None) -> tuple[str, dict[str, dict]]:
+    k = k or kind(s)
     if s.stats:
         return k, _stat_days(s, k, tz)[0]
     if k in ("opening", "binary"):
@@ -359,14 +359,19 @@ def import_bytes(store: Store, raw: bytes, tz: str) -> dict[str, int]:
     counts = {"sensors": 0, "days": 0, "skipped": 0, "partial_kept": 0}
     for entity in sorted(series):
         s = series[entity]
-        k = kind(s)
-        days, partial = _stat_days(s, k, tz) if s.stats else (aggregate(s, tz)[1], set())
+        old = doc.get("sensors", {}).get(known.get(entity), {})
+        k = None
+        if old and not s.unit and not s.device_class:
+            # #1136: an export without attributes (CSV, bare statistics) says nothing about the
+            # sensor: its unit and type stay those of the earlier import, never guessed again.
+            s.unit, k = old.get("unit", ""), old.get("kind")
+        k = k or kind(s)
+        days, partial = _stat_days(s, k, tz) if s.stats else (aggregate(s, tz, k)[1], set())
         if not days:
             counts["skipped"] += 1
             continue
         key = known.get(entity) or f"h{len(doc.get('sensors', {}))}"
         known[entity] = key
-        old = doc.get("sensors", {}).get(key, {})
         name = s.name or old.get("name") or entity
         sensor = {"entity": entity, "name": name, "kind": k, "unit": s.unit or old.get("unit", "")}
         store.put(DOC, "sensors", key, None, sensor)

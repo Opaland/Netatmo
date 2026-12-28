@@ -13,7 +13,7 @@ import pytest
 import test_room30 as t30
 
 from collector import __main__ as main
-from collector import enedis, insights, station, sync
+from collector import enedis, homeassistant, insights, station, sync
 from collector.budget import METER
 from collector.config import Settings
 from collector.model import WATER_HEATER, Home, Room
@@ -197,3 +197,23 @@ def test_a_command_other_than_sync_keeps_every_meta_key(tmp_path, monkeypatch, c
     meta = Store(tmp_path / "data", "pw").meta
     assert {k: meta.get(k) for k in META_OF_A_SYNC} == META_OF_A_SYNC
     assert meta["last_day"] == "2026-12-01"
+
+
+def test_a_re_import_without_attributes_keeps_the_type_of_the_sensor(tmp_path):
+    """#1136: a CSV holds no unit: the kWh counter imported before stays a counter."""
+    store = Store(tmp_path, "pw")
+    rows = [(1, "00", 10), (1, "12", 11), (2, "00", 12), (2, "12", 13), (3, "12", 14), (4, "00", 15)]
+    states = [
+        {"entity_id": "sensor.four", "state": str(v), "last_changed": f"2026-12-0{d}T{h}:00:00+01:00"}
+        for d, h, v in rows
+    ]
+    with_unit = [states[0] | {"attributes": {"unit_of_measurement": "Wh", "device_class": "energy"}}, *states[1:]]
+    homeassistant.import_bytes(store, json.dumps([with_unit]).encode(), "Europe/Paris")
+    before = json.loads(json.dumps(store.doc("ha")["daily"]))
+
+    lines = [f"sensor.four,{s['state']},{s['last_changed']}" for s in states]
+    csv = "\n".join(["entity_id,state,last_changed", *lines])
+    homeassistant.import_bytes(store, csv.encode(), "Europe/Paris")
+    sensor = store.doc("ha")["sensors"]["h0"]
+    assert (sensor["kind"], sensor["unit"]) == ("energy", "Wh")
+    assert store.doc("ha")["daily"] == before

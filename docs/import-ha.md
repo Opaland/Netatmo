@@ -74,7 +74,8 @@ Avec les formats 1 et 2, seuls les **jours entiers** entre le premier et le dern
 gardés (le premier et le dernier jour d'un export sont partiels). Les états `unavailable` et
 `unknown` sont ignorés. Un compteur d'énergie
 resté plus de 45 jours sans relevé laisse ces jours absents (inconnus), sans toucher aux valeurs déjà
-enregistrées. Au plus 300 capteurs et 50 Mo par fichier.
+enregistrées. Un export sans attributs (CSV, statistiques sans `units`) d'un capteur déjà importé garde
+son unité et son type. Au plus 300 capteurs et 50 Mo par fichier.
 
 Le document déchiffré suit le schéma publié [`import-ha.schema.json`](import-ha.schema.json) :
 
