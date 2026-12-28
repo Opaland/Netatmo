@@ -26,7 +26,9 @@ import {
   regularisationText,
   validBudgetScope,
   validPlan,
+  asksWhich,
   changedMonthly,
+  correctedMonthly,
   paidOver,
   settleMonthly,
   whyDue,
@@ -336,5 +338,20 @@ describe('gapText: why there is no bill, in words', () => {
     }
     expect(gapText('no-meter')).toMatch(/Linky/);
     expect(gapText('too-few-days')).toMatch(/7 jours/);
+  });
+});
+
+describe('#1052: a mistyped payment, corrected', () => {
+  const wrong = { monthly: 1800, month: 3, count: 12 };
+
+  it('asks when months were already paid at the old amount', () => {
+    expect(asksWhich(wrong, 180, '2026-10-31')).toBe(true);
+    expect(asksWhich(wrong, 1800, '2026-10-31')).toBe(false);
+  });
+
+  it('a correction leaves nothing paid at the wrong amount; what was said to be paid stays', () => {
+    expect(correctedMonthly(wrong, 180, '2026-10-31')).toEqual({ monthly: 180, month: 3, count: 12 });
+    const said = { ...wrong, paid: { eur: 700, on: '2026-09-30' } };
+    expect(correctedMonthly(said, 180, '2026-10-31').paid).toEqual(said.paid);
   });
 });
