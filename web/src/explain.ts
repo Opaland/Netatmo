@@ -286,7 +286,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
     { key: 'pieces', label: STEP_LABEL.pieces, kwh: rooms.filter((r) => !r.offline && !r.stopped).reduce((s, r) => s + r.rest, 0) },
   ];
   const offRooms = rooms.filter((r) => r.offline);
-  const atPanel = new Set(i.runs.filter((x) => x.cut).map((x) => x.room));
+  const atPanel = new Set(i.runs.filter((x) => x.cut && touches(x)).map((x) => x.room));
   const allCut = offRooms.every((r) => atPanel.has(r.id)); // #1054
   if (offRooms.length) steps.push({ key: 'horsligne', label: allCut ? 'Pièces coupées au tableau' : STEP_LABEL.horsligne, kwh: offRooms.reduce((s, r) => s + r.rest, 0), estimated: offRooms.some((r) => r.estimated > 0) });
   if (waterRooms.length) steps.push({ key: 'eau', label: STEP_LABEL.eau, kwh: water.now - water.ref });

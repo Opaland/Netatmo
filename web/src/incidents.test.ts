@@ -73,6 +73,16 @@ describe('incident log (#280)', () => {
   });
 });
 
+describe('#1054: a room cut at the panel', () => {
+  const doc = { ...base.devices, reach: { i0: { '2026-10-01': 0, '2026-10-02': 1, '2026-11-07': 0, '2026-11-08': 0 } } };
+  const days = (cut: Set<string>) => incidents({ ...base, devices: doc, cut }).filter((e) => e.kind === 'module').map((e) => e.day);
+
+  it('its silence still running is no incident; the one that is over stays', () => {
+    expect(days(new Set())).toEqual(['2026-11-07', '2026-10-01']);
+    expect(days(new Set(['r1']))).toEqual(['2026-10-01']);
+  });
+});
+
 describe('#394: days touched by a cut', () => {
   it('dates each cut day with its cause, a power cut winning the same day, a cut past midnight on both days', () => {
     const causes = cutCausesOf({
