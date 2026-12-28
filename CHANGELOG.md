@@ -307,6 +307,8 @@ propositions, à confirmer. **Vérifié sur la démo seulement** (données ficti
 
 #### Bugs corrigés
 
+- **Tableau électrique au clavier** : retirer ou ajouter un disjoncteur, une rangée ou un tableau, ou
+  revenir au tableau du foyer, ne fait plus perdre le focus.
 - **Mensualité mal tapée** (#1052) : l’appli demande « correction ou changement ? » avant d’enregistrer une
   nouvelle mensualité ; une erreur corrigée n’annonce plus un faux remboursement.
 - **« Coupée au tableau » reste à sa place** (#1054, revue) : une coupure notée après coup ne renomme plus une

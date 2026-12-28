@@ -285,6 +285,42 @@ try {
     await ctx.close();
   });
 
+  // ------------------------------------------------------------ Tableau électrique : focus au clavier
+  await part('tableau, clavier', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'parametres-logement');
+    await page.locator('#panel-cut').waitFor(SHORT);
+    await page.locator('#pn-0-0-summary').click();
+    // Enter on the button: the focus must not fall on <body>, whatever becomes of the button
+    const enter = async (sel, what) => {
+      await page.locator(sel).focus();
+      await page.keyboard.press('Enter');
+      await frames(page);
+      await ready(page);
+      const on = await page.evaluate(() => (document.activeElement && document.activeElement !== document.body ? document.activeElement.id : null));
+      check(on !== null, `tableau, ${what} : le focus tombe sur la page`);
+      return on;
+    };
+    const last = (await page.locator('[data-pn-row="0-0"] [data-pn-remove]').count()) - 1;
+    await enter(`#pn-0-0-${last}-remove`, 'dernier disjoncteur retiré');
+    // up to the limit: the button that adds turns disabled
+    for (let i = 0; i < 6 && !(await page.locator('#pn-0-row').isDisabled()); i++) await enter('#pn-0-row', 'rangée ajoutée');
+    for (let i = 0; i < 2 && !(await page.locator('#panel-add-board').isDisabled()); i++) await enter('#panel-add-board', 'tableau ajouté');
+    check((await page.locator('#panel-add-board').isDisabled()) && (await page.locator('#pn-0-row').isDisabled()), 'tableau : limites non atteintes, le cas « bouton grisé » n’est pas éprouvé');
+    await enter('#panel-drop-board', 'tableau retiré');
+    await enter('#panel-drop-board', 'dernier tableau ajouté retiré'); // the button goes with it
+    await page.locator('#pn-0-0-summary').evaluate((e) => (e.parentElement.open = true));
+    await enter('#pn-0-0-drop', 'rangée retirée');
+    await enter('#panel-reset', 'retour au tableau du foyer');
+    // emptied row by row until nothing is left to drop
+    while ((await page.locator('[data-pn-drop]').count()) > 0) {
+      await page.locator('[data-pn-row]').first().evaluate((e) => (e.open = true));
+      await enter('[data-pn-drop] >> nth=0', 'rangées retirées');
+    }
+    if ((await page.locator('#panel-start').count()) > 0) await enter('#panel-start', 'saisie commencée');
+    await ctx.close();
+  });
+
 } catch (e) {
   errors.push(`${BROWSER}: ${e.stack ?? e}`);
 } finally {
