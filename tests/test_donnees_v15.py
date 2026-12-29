@@ -230,6 +230,14 @@ def test_nightly_sync_reads_status_once_and_reports_counts_only(tmp_path, monkey
         assert leak not in text
 
 
+def test_a_night_without_reading_does_not_restart_the_count():
+    """#1176: homestatus failed on the 3rd; only the 30th, when the module answered, ends the count."""
+    reach = {"2026-11-29": 0, "2026-11-30": 1, "2026-12-01": 0, "2026-12-02": 0, "2026-12-04": 0, "2026-12-05": 0}
+    assert devices.since_day(reach, "2026-12-05") == "2026-12-01"
+    assert devices.since_day({**reach, "2026-12-04": 1}, "2026-12-05") == "2026-12-05"
+    assert devices.since_day({"2026-12-05": 0}, "2026-12-05") == "2026-12-05"
+
+
 @pytest.mark.parametrize(
     ("answer", "kept", "said"),
     [

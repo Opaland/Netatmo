@@ -206,14 +206,14 @@ def answering(m: dict, now: float) -> bool | None:
 
 
 def since_day(reach: dict[str, int], day: str) -> str:
-    """First day of the current run of "not answering" days ending on `day`."""
+    """First day of the current run of "not answering" days ending on `day`. #1176: only a day when the
+    module answered ends it; a night without a reading says nothing (web/src/devices.ts offlineModules)."""
     start = day
-    d = datetime.fromisoformat(day).date()
-    while True:
-        d -= timedelta(days=1)
-        if reach.get(d.isoformat()) != 0:
-            return start
-        start = d.isoformat()
+    for d in sorted((d for d in reach if d < day), reverse=True):
+        if reach[d] != 0:
+            break
+        start = d
+    return start
 
 
 def collect_status(
