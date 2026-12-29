@@ -89,7 +89,11 @@ application ──▶ carte « Volets fermés le soir » (Historique › Volets 
   heure, pour savoir quels moments sont connus.
 - Chaque nuit, il chiffre le journal de la veille avec un **certificat public** : même si quelqu'un
   le récupère, il ne peut pas le lire. Seul le workflow, avec la clé privée rangée dans un secret
-  GitHub, l'ouvre. Le NAS rattrape jusqu'à 7 nuits non envoyées (coupure Internet).
+  GitHub, l'ouvre. Après une coupure Internet, le NAS rattrape les nuits non envoyées : la
+  veille et la plus ancienne à chaque passage, deux envois au plus, car GitHub ne garde qu'une
+  exécution en attente
+  ([documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax),
+  `concurrency`, #1187). Un journal est gardé 30 jours.
 - Si le NAS n'a rien à envoyer (passerelle injoignable, tâche arrêtée, certificat absent), il envoie
   **un code d'erreur** plutôt que rien : l'exécution du workflow « Volets » échoue alors en rouge et
   GitHub vous prévient par e-mail ; la carte de l'application affiche le message.
