@@ -117,6 +117,7 @@ const DESTINATIONS = {
   'parametres-objectifs': ['#money-card #budget-input', '#co2-input', '[data-threshold]', '#cold-card [data-cold-room]'],
   'parametres-affichage': ['[data-set=theme]', '[data-toggle=simple]', 'select[data-pin]', '[data-toggle=household]'],
   'parametres-foyer': ['#invite-open', '#tenant-card #tenant-on'],
+  'parametres-reprise': ['#handover-print', '#handover-phrase .handwrite', '#handover-accounts table'], // #1198
   'parametres-securite': ['select[data-lock-after]', '#backup', '#lock'],
   'parametres-apropos': ['#legal-open', '#build-info', 'text:Ce qui est public'],
 };

@@ -49,6 +49,7 @@ export const SETTINGS = {
   objectifs: 'Objectifs et alertes',
   affichage: 'Affichage et accessibilité',
   foyer: 'Foyer et partage',
+  reprise: 'Fiche de reprise', // #1198: two pages to print for whoever takes over
   securite: 'Sécurité',
   apropos: 'À propos et confidentialité',
   aide: 'Aide et lexique',
