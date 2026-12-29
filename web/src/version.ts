@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Le rapport anonymisé reste anonyme, compare à climat égal et donne ses valeurs.',
-  'Verrouiller ferme aussi les fenêtres ouvertes sur vos chiffres.',
-  '« Rester connecté » reste décoché après une phrase de passe fausse.',
+  'L’alerte froid attend la fin de la journée avant de compter sa température.',
+  'Le rapport anonymisé ne montre plus ni le nom du logement ni vos pièces gardées.',
+  'Décocher « Rester connecté » oublie la clé mémorisée sur l’appareil.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
