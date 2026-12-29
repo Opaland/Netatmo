@@ -14,6 +14,9 @@ data/
   questions-ia.enc.json   #727: {period, answers: [{id, question, markdown}], facts, pseudonyms, model,
                            verified, usage, generated}, the answers of the month to fixed questions written
                            by Claude (collector/questions.py)
+  reglages-ia.enc.json    #792: {period, month, proposals: [{room, name, moment, when, from_c, to_c, kwh, eur?,
+                           markdown}], facts, pseudonyms, model, verified, usage, generated}, at most three
+                           changes of the schedule chosen by Claude (collector/programmation.py)
   semaine.enc.json        #793: {period, from, to, markdown, facts, tool_results (#1123), pseudonyms,
                            model, verified, usage, generated}, the three lines of the week written by an
                            agent (collector/weekly.py)

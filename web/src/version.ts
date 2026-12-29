@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'L’alerte froid ne compte plus un jour mesuré quelques heures seulement.',
-  'Après une longue panne des températures, les jours manquants sont redemandés.',
-  'Rien à faire de votre côté : la prochaine collecte s’en charge.',
+  'Mes plannings peut proposer des réglages de chauffage, avec le gain estimé.',
+  'Un nouveau tarif partagé est expliqué : ce qu’il change pour ce foyer.',
+  'L’alerte froid et les températures ne se trompent plus après une panne.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

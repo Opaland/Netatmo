@@ -10,9 +10,10 @@ import { addDays } from '../aggregate';
 import { activeRooms, ds } from '../app';
 import { homeAwayHours } from '../away';
 import { alert, card, legend, list, scheduleBand, tile, countedText } from '../components';
-import { loadRoom30, loadRoomState } from '../data';
+import { loadIaReglages, loadRoom30, loadRoomState } from '../data';
 import { dayShort, fmt1, hourMin, hourRange } from '../glossary';
 import { type HcRange, type TypedRange, declaredRangesOn, periodsFromR30, periodsText, rangesOn, rangesText, slotMask, toHours } from '../offpeak';
+import { REGLAGES_TITLE, reglagesHtml, reglagesOf } from '../ia-reglages';
 import { scheduleOf } from '../piece';
 import {
   LATE_SLOTS,
@@ -84,17 +85,25 @@ export async function mountPlannings(zone: HTMLElement | null) {
     );
     return;
   }
-  const [r30, rs, typed] = await Promise.all([
+  const [r30, rs, typed, ia] = await Promise.all([
     loadRoom30(d, addDays(d.meta.last_day, -DAYS - 14)),
     d.meta.has_roomstate ? loadRoomState(d).catch(() => null) : Promise.resolve(null),
     typedRangesOf(d).catch(() => [] as TypedRange[]),
+    // #792: a failed read says so (A2), the schedules stay
+    loadIaReglages(d).then(reglagesOf, () => 'failed' as const),
   ]);
   if (ds !== d || !zone.isConnected) return;
   zone.removeAttribute('aria-busy');
-  zone.innerHTML = html(render(r30, rs ? homeAwayHours(rs) : new Map(), typed));
+  const proposed =
+    ia === 'failed'
+      ? card({ id: 'ia-reglages', title: REGLAGES_TITLE, body: `<p class="hint muted">${navigator.onLine ? 'Les propositions n’ont pas pu être lues.' : 'Disponible au prochain accès réseau.'}</p>` })
+      : ia
+        ? reglagesHtml(ia, d.meta.last_day, d.roomMap?.size ? (room) => d.roomMap!.has(room) : undefined)
+        : '';
+  zone.innerHTML = html(render(r30, rs ? homeAwayHours(rs) : new Map(), typed, proposed));
 }
 
-function render(r30: Room30, away: Map<string, number>, typed: TypedRange[]): string {
+function render(r30: Room30, away: Map<string, number>, typed: TypedRange[], proposed = ''): string {
   const to = lastDay30(r30);
   if (!to) return card({ title: 'Mes plannings', body: '<p class="hint">Pas encore de relevé à la demi-heure.</p>' });
   const from = addDays(to, -(DAYS - 1));
@@ -167,7 +176,7 @@ function render(r30: Room30, away: Map<string, number>, typed: TypedRange[]): st
     )}
     ${alert('info', 'Lecture seule', 'L’application ne modifie jamais les plannings de vos radiateurs : appliquez vous-même une suggestion dans l’application des radiateurs, puis revenez dans quelques semaines pour en voir l’effet ici.')}`,
   });
-  return `${head}${results.map((r) => roomCard(r, !!mask)).join('')}${method(!!mask, prices)}`;
+  return `${head}${proposed}${results.map((r) => roomCard(r, !!mask)).join('')}${method(!!mask, prices)}`;
 }
 
 /** The schedule of the most recent day with one, over the off-peak hours. */
@@ -254,6 +263,6 @@ function method(offPeak: boolean, prices: { hp: number; hc: number } | null): st
         ? `<p class="hint">Les <strong>heures creuses</strong> sont lues dans les relevés eux-mêmes (là où le compteur range l'énergie). La <strong>suggestion</strong> avance la relance pour que la montée se termine à la fin des heures creuses : ses kWh passent au prix heures creuses${prices ? ` (${fmtP(prices.hc)} €/kWh au lieu de ${fmtP(prices.hp)} €/kWh)` : ''}, mais la pièce est ensuite tenue au confort plus longtemps, en heures pleines. La fourchette prend 70 à 100 % de la montée déplacée et 70 à 130 % de ce maintien supplémentaire (écart entre le maintien au confort et l'économie, mesuré dans la pièce) ; elle est ramenée à un mois de chauffe de 30 jours.</p>`
         : ''
     }
-    <p class="hint muted">Les jours d'absence (mode absent des radiateurs au moins 12 h) sont mis de côté. Les couleurs Tempo ne sont pas encore prises en compte. Rien n'est envoyé : tout est calculé sur cet appareil, et l'application ne modifie jamais les radiateurs.</p>
+    <p class="hint muted">Les jours d'absence (mode absent des radiateurs au moins 12 h) sont mis de côté. Les couleurs Tempo ne sont pas encore prises en compte. Rien n'est envoyé d'ici : tout est calculé sur cet appareil, et l'application ne modifie jamais les radiateurs.</p>
   </details></section>`;
 }

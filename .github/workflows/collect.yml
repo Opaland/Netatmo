@@ -164,6 +164,8 @@ jobs:
           MAX_DAY_NOTES: ${{ vars.MAX_DAY_NOTES }}
           # #793: 0 stops « Le mot de la semaine » (empty = one note a week)
           MOT_DE_LA_SEMAINE: ${{ vars.MOT_DE_LA_SEMAINE }}
+          # #792: 0 stops the proposed changes of the heating schedule (empty = once a month)
+          PROPOSITIONS_REGLAGE: ${{ vars.PROPOSITIONS_REGLAGE }}
           # #794: 0 stops the explanation of a new tariff (empty = one text per change)
           EXPLICATION_TARIF: ${{ vars.EXPLICATION_TARIF }}
           IA_ALERT_FILE: ${{ runner.temp }}/ia.txt

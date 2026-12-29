@@ -443,7 +443,7 @@ si un contrat est partagé, °C, degrés-jours, pourcentages), au plus cinq jour
 et la puissance maximale Linky, des compteurs de confort de la station (CO₂, humidité, heures sous
 19 °C), le total du mois et les jours mesurés de chaque prise connectée, et la couverture des
 données ; et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) : écart du chauffage, degrés-jours, pièces les plus écartées, heures de fenêtre
-ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Et, une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur, #793), et à chaque changement de tarif, les totaux des douze derniers mois avec l’ancien et le nouveau tarif (jour du changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, chauffe-eau, appareils à recaler ; jamais l’heure des plages) (#794). Avec ces comparaisons part la date d'arrêt d'un radiateur arrêté volontairement, jamais le motif (#1030). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
+ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Et, une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur, #793), et une fois par mois de chauffe, les pistes de réglage (consigne, température et kWh de chaque pièce la nuit et en journée, nombre de jours d’absence, #792), et à chaque changement de tarif, les totaux des douze derniers mois avec l’ancien et le nouveau tarif (jour du changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, chauffe-eau, appareils à recaler ; jamais l’heure des plages) (#794). Avec ces comparaisons part la date d'arrêt d'un radiateur arrêté volontairement, jamais le motif (#1030). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
 « prise 1 ») : leurs vrais noms sont remis dans le texte localement, avant
 l'enregistrement chiffré. Pour l'électroménager, les jours de fonctionnement, les kWh et le coût du
 lave-linge et du sèche-linge et la tendance du réfrigérateur, chaque appareil sous son pseudonyme et son
@@ -687,6 +687,21 @@ il passe après les autres textes et a son propre
 budget, 0,30 $ par mois. Variable `MOT_DE_LA_SEMAINE=0` pour l'arrêter. Coût estimé :
 quelques centimes par semaine, dans les plafonds ci-dessus. Le texte est chiffré
 (`semaine.enc.json`).
+
+### Réglages proposés (#792)
+
+Avec la clé `ANTHROPIC_API_KEY`, la nuit qui suit l'analyse du mois, la collecte cherche dans les relevés à la
+demi-heure les pièces dont la programmation **ne baisse pas** la nuit (de 22 h à 7 h) ou en journée du lundi au
+vendredi (de 9 h à 17 h) : elle y reste à la consigne la plus haute de la pièce. Pour chacune elle calcule ce qu'un degré de
+moins ferait gagner à ce moment-là (environ 7 % de sa consommation, au prix du contrat). Claude en choisit **trois au
+plus** et les explique ; les chiffres affichés sont ceux du code. Rien n'est proposé sous 17 °C, ni pour une pièce
+déjà plus froide que la consigne proposée, ni pour un radiateur arrêté exprès ; les jours d'absence sont écartés.
+
+L'occupation des pièces n'est pas mesurée : une proposition de journée dit « si la pièce est vide ». Le gain est un
+ordre de grandeur, qui ne déduit pas la remontée en température. **L'application ne modifie jamais la
+programmation** : à vous de la changer dans l'application Intuis. Les propositions s'affichent dans
+Outils → Mes plannings jusqu'à la fin du mois suivant. Sans piste, aucun appel. Budget propre : 0,30 $ par mois, dans les
+plafonds ci-dessus ; variable `PROPOSITIONS_REGLAGE=0` pour l'arrêter. Texte chiffré (`reglages-ia.enc.json`).
 
 ### Un nouveau tarif expliqué (#794)
 
