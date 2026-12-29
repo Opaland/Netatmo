@@ -8,7 +8,6 @@ import { localDay } from '../glossary';
 import { INSTALL_HASH, inviteUrl } from '../invite';
 import { plugConfigured } from '../plug-sources';
 import { type SourceStatus, expiryInfo, repoFromLocation } from '../settings';
-import { SOURCE_REPO } from '../source-repo';
 import { html } from '../trusted';
 import { esc, longDate, table } from '../ui';
 
@@ -24,7 +23,8 @@ interface HandoverMeta {
 export interface Handover {
   /** The address the app is open at: only its public part is written (inviteUrl). */
   href: string;
-  repo: string;
+  /** Null when the address does not name it (not on github.io): a line to fill. */
+  repo: string | null;
   today: string;
   meta: HandoverMeta;
   /** An analysis by the AI is in the data. */
@@ -63,6 +63,9 @@ function expiry(a: Account, o: Handover): string {
   return e?.date ? `<strong>${e.daysLeft! < 0 ? 'Expiré depuis le' : 'Expire le'} ${longDate(e.date)}</strong>${e.estimated ? ' (date estimée)' : ''}` : a.expiry;
 }
 
+/** The other scheduled workflows, by their name on GitHub (a test reads .github/workflows). */
+export const OTHER_SCHEDULED = ['Veille de la collecte', 'Relevé horaire des pièces', 'Fusion Dependabot', 'Balayage E2E complet'];
+
 const blank = (label: string) => `<span class="handwrite"><span class="sr-only">${label}, emplacement vide à remplir à la main</span></span>`;
 
 /** The sheet (HTML). */
@@ -79,7 +82,7 @@ export function handoverHtml(o: Handover): string {
     <p>Une application garde l’historique du chauffage et de l’électricité de cette maison. Chaque nuit, un programme lit les relevés et les range, chiffrés, sur GitHub, un service en ligne. Aucun ordinateur de la maison n’a besoin de rester allumé. L’application lit les radiateurs, elle ne les commande pas : sans elle, ils chauffent comme avant.</p>
     <ul>
       <li><strong>Le site, pour voir les relevés</strong> : ${site ? `<span class="handover-address">${esc(site)}</span>` : blank('Adresse du site')}</li>
-      <li><strong>Le dépôt, le dossier en ligne du programme et des relevés</strong> : <span class="handover-address">https://github.com/${esc(o.repo)}</span></li>
+      <li><strong>Le dépôt, le dossier en ligne du programme et des relevés</strong> : ${o.repo ? `<span class="handover-address">https://github.com/${esc(o.repo)}</span>` : blank('Adresse du dépôt')}</li>
     </ul></section>
   <section class="card" id="handover-phrase"><h2>La phrase de passe</h2>
     <p>Le site la demande à l’ouverture. Sans elle, les relevés sont perdus : personne ne peut la retrouver, pas même GitHub.</p>
@@ -94,14 +97,14 @@ export function handoverHtml(o: Handover): string {
     <ol>
       <li>Ouvrir le site et toucher la date des données, en haut : la page « État des données » dit quel service ne répond plus.</li>
       <li>Si un accès est à renouveler : Paramètres, puis « Sources de données ». La page guide pas à pas ; il faut le compte GitHub.</li>
-      <li>Pour relancer : sur la page du dépôt, « Actions », « Collecte quotidienne », puis « Run workflow ». Si GitHub a mis le programme en pause, toucher d’abord « Enable workflow ».</li>
+      <li>Pour relancer : sur la page du dépôt, « Actions », « Collecte quotidienne », puis « Run workflow ». Si GitHub a mis le programme en pause, toucher d’abord « Enable workflow », puis vérifier de même ${OTHER_SCHEDULED.map((n) => `« <span translate="no">${n}</span> »`).join(', ')}.</li>
     </ol></section>
   <section class="card" id="handover-stop"><h2>Pour tout arrêter</h2>
     <ol>
-      <li><strong>Garder une copie</strong> : sur le site, Outils, « Exporter mes données », « Export long (CSV) ». Ce fichier s’ouvre dans un tableur, sans phrase de passe.</li>
-      <li><strong>Arrêter le programme</strong> : sur la page du dépôt, « Settings », « Actions », « General », puis « Disable actions ». Le site reste lisible.</li>
+      <li><strong>Garder une copie</strong> : sur le site, Outils, « Exporter mes données », « Export long (CSV) ». Ce fichier s’ouvre dans un tableur, sans phrase de passe. Sans onglet Outils (vue simple) : d’abord « Voir plus de détails », en bas de l’Accueil.</li>
+      <li><strong>Arrêter le programme</strong> : sur la page du dépôt, « Settings », « Actions », « General », « Disable actions », puis « Save ». Le site reste lisible.</li>
       ${stops.length ? `<li><strong>Retirer les accès</strong> :<ul>${stops.map((s) => `<li>${s}.</li>`).join('')}</ul></li>` : ''}
-      <li><strong>Tout effacer</strong>, sans retour possible : sur la page du dépôt, « Settings », tout en bas, « Delete this repository ». Le site et les relevés disparaissent.</li>
+      <li><strong>Tout effacer</strong>, sans retour possible : sur la page du dépôt, « Settings », tout en bas, « Delete this repository ». Le site et le dépôt disparaissent ; les copies d’un dépôt public faites par d’autres (« forks ») restent, relevés chiffrés compris.</li>
     </ol>
     <p>Le compte Intuis sert aussi à l’application des radiateurs : gardez-le.</p>
     <p class="hint muted">Fiche préparée le ${longDate(o.today)}. À réimprimer si un compte change.</p></section>
@@ -109,8 +112,8 @@ export function handoverHtml(o: Handover): string {
 }
 
 export function mountHandover(el: HTMLElement) {
-  // never the repository typed in ⚙ Sources de données: a token pasted in the wrong field would be printed
-  el.innerHTML = html(handoverHtml({ href: location.href, repo: repoFromLocation() ?? SOURCE_REPO, today: localDay(), meta: ds!.meta as HandoverMeta, ai: !!ds!.insights }));
+  // never the repository of origin (a copy elsewhere is not it), nor the one typed in ⚙ Sources de données: a token pasted in the wrong field would be printed
+  el.innerHTML = html(handoverHtml({ href: location.href, repo: repoFromLocation(), today: localDay(), meta: ds!.meta as HandoverMeta, ai: !!ds!.insights }));
 }
 
 onCard({

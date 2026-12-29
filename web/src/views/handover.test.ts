@@ -1,12 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { leaks } from '../anon';
+import { NOT_HERE } from '../lexicon';
 import type { SourceStatus } from '../settings';
 import type { Handover } from './handover';
 
 // app.ts reads the page: an empty one is enough, the sheet is built from its input alone
 vi.stubGlobal('document', { getElementById: () => null, addEventListener: () => undefined });
+const mocks = vi.hoisted(() => ({ ds: { meta: { sources: {} }, insights: null } }));
+vi.mock('../app', async (load) => ({ ...(await load<object>()), ds: mocks.ds }));
 vi.stubGlobal('window', { addEventListener: () => undefined, matchMedia: () => ({ matches: false, addEventListener: () => undefined }) });
-const { handoverHtml } = await import('./handover');
+const { OTHER_SCHEDULED, handoverHtml, mountHandover } = await import('./handover');
+
+const fsName = 'node:fs';
+const { readFileSync, readdirSync } = (await import(/* @vite-ignore */ fsName)) as { readFileSync(p: URL, e: string): string; readdirSync(p: URL): string[] };
 
 const ok = '2026-12-28T04:12:00+00:00';
 /** A made-up home where every source is on, with everything the sheet must not repeat. */
@@ -45,6 +51,9 @@ describe('fiche de reprise (#1198)', () => {
     expect(h).toContain('>https://github.com/exemple/maison<');
     // an address that means nothing elsewhere: a line to fill
     expect(handoverHtml({ ...FULL, href: 'http://192.168.0.9/app/' })).toContain('Adresse du site, emplacement vide');
+    const elsewhere = handoverHtml({ ...FULL, repo: null });
+    expect(elsewhere).toContain('Adresse du dépôt, emplacement vide');
+    expect(elsewhere).not.toContain('https://github.com/');
   });
 
   it('lists the accounts of this home only, by the name of their service', () => {
@@ -67,9 +76,36 @@ describe('fiche de reprise (#1198)', () => {
     expect(linky({})).toContain('date inconnue');
   });
 
+  it('off github.io, the repository of origin is never printed as the one of the home', () => {
+    const location = { href: 'https://maison.exemple.fr/', hostname: 'maison.exemple.fr', pathname: '/' };
+    vi.stubGlobal('location', location);
+    vi.stubGlobal('window', { location });
+    const el = { innerHTML: '' };
+    mountHandover(el as unknown as HTMLElement);
+    expect(String(el.innerHTML)).toContain('Adresse du dépôt, emplacement vide');
+    expect(String(el.innerHTML).toLowerCase()).not.toContain('opaland');
+  });
+
+  it('after a pause, names every other scheduled program of the repository', () => {
+    const dir = new URL('../../../.github/workflows/', import.meta.url);
+    const scheduled = readdirSync(dir)
+      .map((f) => readFileSync(new URL(f, dir), 'utf8'))
+      .filter((y) => /^ {2}schedule:/m.test(y))
+      .map((y) => /^name: (.+)$/m.exec(y)![1]);
+    expect([...OTHER_SCHEDULED, 'Collecte quotidienne'].sort()).toEqual(scheduled.sort());
+    const broken = handoverHtml(FULL).split('id="handover-broken"')[1].split('</section>')[0];
+    for (const n of scheduled) expect(broken.replace(/<[^>]+>/g, '')).toContain(`« ${n} »`);
+    // a proper name: its « Veille » is not the standby power of the lexicon
+    expect(broken).toContain('<span translate="no">Veille de la collecte</span>');
+    expect(NOT_HERE).toContain('[translate=no]');
+  });
+
   it('says how to stop everything, the accesses of this home included', () => {
     const stop = (o: Handover) => handoverHtml(o).split('id="handover-stop"')[1];
     for (const w of ['Garder une copie', 'Disable actions', 'Enedis :', 'Netatmo :', 'Delete this repository']) expect(stop(FULL)).toContain(w);
+    expect(stop(FULL)).toMatch(/« Disable actions », puis « Save »/);
+    expect(stop(FULL)).toContain('« Voir plus de détails »'); // the export is out of the simple view
+    expect(stop(FULL)).toMatch(/copies d’un dépôt public .* restent, relevés chiffrés compris/);
     expect(stop(BARE)).not.toContain('Retirer les accès');
   });
 });
