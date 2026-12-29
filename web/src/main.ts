@@ -397,6 +397,9 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     return true;
   }
   if (el.id === 'backup') {
+    // #1172: a second click is ignored until the button says its own label again
+    if (el.getAttribute('aria-disabled') === 'true') return true;
+    el.setAttribute('aria-disabled', 'true');
     // S-1.15: lazy module, the envelopes are copied as served (never decrypted).
     const label = el.textContent;
     el.textContent = 'Sauvegarde en cours…';
@@ -408,7 +411,10 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     } catch (err) {
       el.textContent = `Sauvegarde impossible : ${err instanceof Error ? err.message : err}`;
     }
-    setTimeout(() => (el.textContent = label), 4000);
+    setTimeout(() => {
+      el.textContent = label;
+      el.removeAttribute('aria-disabled');
+    }, 4000);
     return true;
   }
   if (el.id === 'lock') {

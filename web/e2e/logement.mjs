@@ -13,6 +13,7 @@
 // - ⚙ Foyer, « Mode locataire » (#1167): a lease date typed digit by digit is the one saved; left
 //   incomplete or the wrong way round, it goes back and the card says why.
 // - Outils › Absences (#1171): two days the wrong way round, or one missing, are said and not noted.
+// - « Télécharger une sauvegarde chiffrée » pressed twice (#1172): one file, and the button says its label again.
 // Run after `npm run build`: node e2e/logement.mjs (port: E2E_PORT; E2E_BROWSER=webkit|chromium).
 // Captures in e2e/screenshots/logement-*.png.
 import { chromium, webkit } from 'playwright';
@@ -477,6 +478,24 @@ try {
     await add('2026-03-20', '2026-03-20');
     await list.filter({ hasText: 'ajoutée' }).first().waitFor(SHORT).catch(() => {});
     check(/\b1 jour, ajoutée/.test((await added()).join()) && !/\b1 jours/.test((await added()).join()) && !(await page.locator('#abs-refused').innerText()), `#1171 : absence d'un jour : ${await added()}`);
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ Sauvegarde chiffrée : deux touches (#1172)
+  await part('sauvegarde', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'outils-exports');
+    const button = page.locator('#backup');
+    const label = await button.innerText();
+    let files = 0;
+    page.on('download', () => files++);
+    await button.evaluate((b) => (b.click(), b.click()));
+    await page.waitForFunction(() => /téléchargée|impossible/.test(document.getElementById('backup').textContent), null, { timeout: 30000 });
+    await button.evaluate((b) => b.click()); // while it still says the result
+    // the label comes back by itself (after 4 s), and the button acts again
+    await page.waitForFunction((l) => document.getElementById('backup').innerText === l, label, { timeout: 10000 }).catch(() => {});
+    check((await button.innerText()) === label && files === 1, `#1172 : deux touches, ${files} sauvegarde(s), le bouton dit « ${await button.innerText()} »`);
+    check((await button.getAttribute('aria-disabled')) === null, '#1172 : le bouton reste inactif');
     await ctx.close();
   });
 
