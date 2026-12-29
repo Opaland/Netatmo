@@ -42,6 +42,7 @@
     "e2e:journee": "node --import ./e2e/dist-a-jour.mjs e2e/journee.mjs",
     "e2e:gestes": "node --import ./e2e/dist-a-jour.mjs e2e/gestes.mjs",
     "e2e:bilan": "node --import ./e2e/dist-a-jour.mjs e2e/bilan.mjs",
+    "e2e:reglages-ia": "node --import ./e2e/dist-a-jour.mjs e2e/reglages-ia.mjs",
     "e2e:questions-ia": "node --import ./e2e/dist-a-jour.mjs e2e/questions-ia.mjs",
     "e2e:facture": "node --import ./e2e/dist-a-jour.mjs e2e/facture.mjs",
     "e2e:refroidissement": "node --import ./e2e/dist-a-jour.mjs e2e/refroidissement.mjs",
