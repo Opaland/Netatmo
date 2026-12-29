@@ -510,3 +510,11 @@ quand un outil la rend impossible à refaire.
   était verte et rien ne bougeait. Les tests du script, sans GitHub, ne pouvaient pas le voir.
 - **Conduite** : ce qui dépend du déclenchement d'un workflow par un autre s'observe sur GitHub avant d'être
   affirmé ; un passage programmé assez fréquent ne dépend d'aucune chaîne.
+
+### A46 · 28/12/2026 — Une question posée à l'écran, contournée par les autres champs (#1052, PR #1065, #1106)
+
+- **Ce qui s'est passé** : le correctif demandait « correction ou changement ? » avant d'enregistrer une
+  mensualité, mais modifier un autre champ pendant la question enregistrait la nouvelle valeur quand même.
+  Les tests ne jouaient que le champ interrogé ; la fusion s'est faite sur une suite verte.
+- **Conduite** : une saisie en attente d'une réponse se teste aussi par tous les autres chemins
+  d'enregistrement du même formulaire (autre champ, « Fermer », changement d'écran).
