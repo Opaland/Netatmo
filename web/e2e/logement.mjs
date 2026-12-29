@@ -381,7 +381,7 @@ try {
     await openDemo(page, base, null, 'parametres-foyer');
     await page.locator('#tenant-on').check();
     await settled(page);
-    const lease = () => page.evaluate(() => JSON.parse(localStorage.getItem('intuis-history:tenant')));
+    const lease = () => page.evaluate(() => JSON.parse(localStorage.getItem('intuis-history:tenant:demo')));
     const why = () => page.locator('#tenant-refused').innerText(SHORT).catch(() => '');
     const shown = async () => `${await value(page, '#tenant-from')} → ${await value(page, '#tenant-to')}`;
     const set = async (sel, v) => {
