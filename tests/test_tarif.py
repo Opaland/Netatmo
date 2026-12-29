@@ -211,6 +211,26 @@ def test_unknown_ranges_before_write_nothing_typed_ones_do(tmp_path):
     assert f["ecart_eur"] == 146
 
 
+def test_ranges_typed_for_a_season_win_over_those_read_as_in_the_app(tmp_path):
+    """Typed for both seasons before the change, 10:00 → 18:00: the half hours (22:00 → 6:00) do not count."""
+    old = [typed(600, 1080, None, "summer"), typed(600, 1080, None, "winter")]
+    f = facts_of(home(tmp_path, offpeak=[*old, typed(1320, 360)]))
+    assert f["chauffe_eau"]["kwh_en_heures_pleines_avant"] == 1460 and f["ecart_eur"] == -146
+
+
+def test_after_the_change_the_ranges_before_are_read_before_it(tmp_path):
+    """The change is 19 days old: the half hours since then already show the new ranges."""
+    day = (LAST - timedelta(days=19)).isoformat()
+    store = home(tmp_path, offpeak=[typed(600, 1080, day)])
+    for i in range(20):
+        d = (LAST - timedelta(days=i)).isoformat()
+        off = [500 if 20 <= j < 36 else 0 for j in range(48)]
+        store.put(f"{d[:4]}.room30", "rooms", "r1", d, [[500 - v for v in off], off, None, None])
+    f = facts_of(store)
+    assert f["deja_en_vigueur"] is True and f["ecart_eur"] == 146
+    assert f["avant"]["heures_creuses_par_jour"] == {"toute_l_annee": {"heures_la_nuit": 8.0, "heures_en_journee": 0.0}}
+
+
 # ------------------------------------------------------------------ the text
 def test_one_text_per_change_and_one_more_when_corrected(tmp_path):
     store = home(tmp_path, offpeak=[typed(600, 1080)])
