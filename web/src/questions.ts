@@ -27,7 +27,8 @@ export interface QuestionInput {
   weather: Weather | null;
   lastDay: string; // last day with data
   cost: ((from: string, to: string) => number | null) | null; // energy cost in €, null without prices
-  roomName: (id: string) => string;
+  /** `out`: the rooms left out with it (unmeasuredPhrase). */
+  roomName: (id: string, out?: ReadonlySet<string>) => string;
   /** #999: what the price of the kWh alone did to a period against a year earlier (priceChange). */
   price?: ((from: string, to: string) => PriceChange | null) | null;
   // S-13.3, question « cold »: radiator probe temperatures, room states (undefined: not loaded yet,
@@ -118,7 +119,7 @@ export function answer(q: QuestionId, month: string, input: QuestionInput): Answ
 }
 
 /** « Hors Bureau et Salon : trop de jours sans relevé. » */
-const silentText = (rooms: Set<string>, name: (id: string) => string) => `Hors ${andList([...rooms].map(name).sort((a, b) => a.localeCompare(b, 'fr')))} : trop de jours sans relevé.`;
+const silentText = (rooms: Set<string>, name: QuestionInput['roomName']) => `Hors ${andList([...new Set([...rooms].map((id) => name(id, rooms)))].sort((a, b) => a.localeCompare(b, 'fr')))} : trop de jours sans relevé.`;
 
 /** « Comparaison sur les 24 jours relevés les deux années. » */
 const daysText = (n: number) => `Comparaison sur les ${n} jours relevés les deux années.`;

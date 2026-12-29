@@ -36,7 +36,7 @@ import { askedRoomName } from './views/questions';
 import { splitHtml, splitOf } from './views/journee';
 import { renderExplain } from './views/explain';
 import { homeScope } from './views/verdict-scope';
-import { summaryOf } from './views/week';
+import { summaryOf, weekHtml } from './views/week';
 
 const FIRST = '2024-01-01';
 const LAST = '2026-01-31';
@@ -112,7 +112,22 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
   it('toutes les chambres sans relevé l’an dernier : « Chambres » sort en entier', () => {
     const c = inBoth({ salon: [all], enfant: ADDED.enfant }, [], (d) => comparedYears(d.records, ...JAN));
     expect(c.map((x) => [...x.ids])).toEqual([['enfant'], ['__bedrooms__']]);
-    expect(c[1].phrase).toBe(named(PHRASE));
+    expect(c[1].phrase).toBe('hors Chambres (ajouté le 1er juin 2025)');
+  });
+
+  it('tout le groupe écarté : « Chambres », une seule fois, sur chaque écran (#1190)', () => {
+    const TEXT = 'hors Chambres (ajouté le 1er juin 2025)';
+    const spans = { salon: [all], parents: ADDED.enfant, enfant: ADDED.enfant };
+    const d = load(spans, [], true);
+    expect(homeScope(d.records, ...JAN).unmeasured).toEqual({ names: ['Chambres'], phrase: TEXT });
+    expect(comparedYears(d.records, ...JAN)).toMatchObject({ names: ['Chambres'], phrase: TEXT });
+    expect(text(weekHtml(summaryOf(d.records), '', roomNameShown()))).toContain(`Comparaison ${TEXT}.`);
+    const input = { records: d.records, weather: d.weather, lastDay: LAST, cost: null, roomName: askedRoomName(), stopped: stoppedIds(), lost: offlineInfo().lost };
+    for (const q of ['normal', 'why', 'room'] as QuestionId[]) expect(answer(q, '2026-01', input).lines).toContain('Hors Chambres (ajouté le 1er juin 2025).');
+    // silent for long, not added since
+    const gone: Span[] = [[FIRST, '2026-01-10']];
+    const s = load({ salon: [all], parents: gone, enfant: gone }, [], true);
+    expect(answer('why', '2026-01', { ...input, records: s.records, roomName: askedRoomName(), lost: offlineInfo().lost }).lines[0]).toMatch(/^Hors Chambres\s: trop de jours sans relevé\.$/);
   });
 
   it('« Cette semaine »', () => {

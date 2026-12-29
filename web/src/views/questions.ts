@@ -25,11 +25,11 @@ onLock(() => (drops = null));
 
 /** The name of a room in the answers: a bedroom of « Chambres » named alone (left out, stopped) keeps its own name
  * to itself, as on the other screens (#1182). */
-export function askedRoomName(): (id: string) => string {
+export function askedRoomName(): (id: string, out?: ReadonlySet<string>) => string {
   const shown = roomNameShown();
-  return (id) => {
+  return (id, out) => {
     if (id === BEDROOMS_ID) return 'Chambres (regroupées)';
-    const name = shown(id);
+    const name = shown(id, out);
     return name === id ? 'pièce inconnue' : name;
   };
 }
