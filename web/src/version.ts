@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Entretien du code : un même calcul n’est plus écrit à plusieurs endroits.',
-  'Rien ne change à l’écran ni dans les chiffres.',
-  'Vos données ne sont pas touchées.',
+  'Une nuit de collecte perdue ne fait plus oublier la dépense de l’IA.',
+  'Un jour sans relevé n’interrompt plus une alerte de froid.',
+  'Volets : après une coupure, tous les jours sont rattrapés.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
