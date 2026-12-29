@@ -285,7 +285,10 @@ part pas (`IABlocked`), la source `ia` passe en « budget atteint » ou « IA co
 Le disjoncteur ne se réarme que par la variable `IA_REARMER` (une date au moins égale au jour de la
 coupure, jamais deux fois la même). Le grand livre (`meta.ia_budget`, chiffré : requêtes, jetons et coût
 par jour, par mois et par fonction ; 62 jours et 24 mois gardés) n'apparaît dans le journal public et
-dans l'issue « 🛑 IA bloquée : budget ou rafale » que par des comptes, jamais par un montant. La revue
+dans l'issue « 🛑 IA bloquée : budget ou rafale » que par des comptes, jamais par un montant.
+Il est aussi écrit, chiffré comme `data/`, à chaque appel (`IA_LEDGER_FILE`) : si la nuit n'est pas enregistrée
+(écriture ou envoi raté), `collect.yml` garde ce fichier dans un cache Actions et la collecte suivante repart de
+la plus avancée des deux dépenses (#1185). Le texte, lui, est perdu et redemandé, dans les mêmes plafonds. La revue
 par agents compte ses runs du mois (API Actions, `actions: read`, sans secret) et refuse au-delà de
 `IA_MAX_REVUES_MOIS` (6).
 Le rattrapage des jours manquants (case « rattrapage », #569, `docs/audit-donnees.md` § 10) passe après

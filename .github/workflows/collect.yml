@@ -111,6 +111,15 @@ jobs:
           done
           echo "$n relevés horaires téléchargés"
           echo "ROOM_STATE_DIR=$DEST" >> "$GITHUB_ENV"
+      # #1185: the spending of the calls to Claude of a night that could not be saved (see below).
+      - name: Dépense IA d'une nuit non enregistrée
+        if: steps.check.outputs.configured == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ia-depense.enc.json
+          key: ia-depense-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ia-depense-
       - name: Collecte
         id: collect
         if: steps.check.outputs.configured == 'true'
@@ -170,6 +179,8 @@ jobs:
           # #794: 0 stops the explanation of a new tariff (empty = one text per change)
           EXPLICATION_TARIF: ${{ vars.EXPLICATION_TARIF }}
           IA_ALERT_FILE: ${{ runner.temp }}/ia.txt
+          # #1185: the ledger of these calls, encrypted like data/, written at every call
+          IA_LEDGER_FILE: ${{ runner.temp }}/ia-depense.enc.json
           # Optional: Netatmo weather station (see README)
           NETATMO_CLIENT_ID: ${{ secrets.NETATMO_CLIENT_ID }}
           NETATMO_CLIENT_SECRET: ${{ secrets.NETATMO_CLIENT_SECRET }}
@@ -225,6 +236,17 @@ jobs:
         run: |
           cd "$DATA_REPO"
           "$GITHUB_WORKSPACE/scripts/commit-data.sh" "data: jeton Netatmo renouvelé ($(date -u +%Y-%m-%d))" data/netatmo-token.enc.json
+
+      # #1185: the night is not on the branch (collection cut, write or push refused): what Claude cost
+      # is kept in a cache, encrypted, and the next collection starts from it. Not in git, so that a
+      # refused push does not lose it too.
+      - name: Dépense IA gardée malgré l'échec
+        if: always() && steps.check.outputs.configured == 'true' && steps.commit.outcome != 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ia-depense.enc.json
+          key: ia-depense-${{ github.run_id }}-${{ github.run_attempt }}
 
       # #855: a document refused by the collector leaves the night green (the rest is committed and
       # published), but opens the same issue as a failure, and keeps it open.

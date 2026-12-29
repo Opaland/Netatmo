@@ -8,6 +8,7 @@ No network: the client is the harness's FAKE (tests/claude_factice.py); the cloc
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import subprocess
@@ -15,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import yaml
 from claude_factice import KEY, FauxClaude, erreur, reponse
 from test_claude import _block, _code, _job, _steps
 
@@ -557,3 +559,90 @@ def test_the_collection_keeps_the_ledger_and_writes_the_alert(tmp_path, monkeypa
     assert meta["sources"]["ia"]["message"].startswith("budget atteint")
     assert "plafond d'appels du jour" in alert.read_text(encoding="utf-8")
     assert meta["ia_budget"]["alerts"] == [line[2:] for line in alert.read_text(encoding="utf-8").splitlines()]
+
+
+# ------------------------------------------------------------------ a night that is not saved (#1185)
+def test_the_spending_survives_nights_that_are_not_saved(tmp_path, monkeypatch):
+    """The meta is written at the end: with the save failing every night, each one started from zero and
+    the caps never held. The ledger kept aside is what the next night starts from."""
+    import argparse
+
+    from test_robustesse import intuis, intuis_handler
+
+    from collector.config import Settings
+
+    monkeypatch.setattr(main, "_client", lambda s: intuis(intuis_handler()))
+    client = FauxClaude()
+    monkeypatch.setattr(claude, "client", lambda: client)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
+    monkeypatch.setenv(cb.ENV_DAY, "2")
+    kept = tmp_path / "ia-depense.enc.json"
+    monkeypatch.setenv(cb.ENV_FILE, str(kept))
+    settings = Settings(passphrase="pw", data_dir=tmp_path / "data")
+
+    def refused_write(*a, **k):
+        raise OSError("disque plein")
+
+    with monkeypatch.context() as m:
+        m.setattr(Store, "save", refused_write)
+        for _ in range(3):
+            with pytest.raises(OSError):
+                main.cmd_sync(settings, argparse.Namespace(days=10))
+    assert client.retrieved == [claude.MODEL] * 2  # the third night is held by the cap of the day
+    assert set(json.loads(kept.read_text(encoding="utf-8"))) == {"v", "kdf", "iter", "salt", "iv", "ct"}
+    # the first night that is saved takes the spending into the meta
+    main.cmd_sync(settings, argparse.Namespace(days=10))
+    meta = Store(tmp_path / "data", "pw").meta
+    assert sum(m["calls"] for m in meta["ia_budget"]["months"].values()) == 2
+    assert "budget atteint" in meta["sources"]["ia"]["message"]
+
+
+def test_the_ledger_furthest_ahead_is_the_one_opened(tmp_path, monkeypatch):
+    path = tmp_path / "ia-depense.enc.json"
+    monkeypatch.setenv(cb.ENV_FILE, str(path))
+    store = january(tmp_path / "data")
+    cb.open_ledger(store)  # no file yet
+    LEDGER.record("analyse")
+    LEDGER.after_call("analyse", {"cost_usd": 0.5})
+    LEDGER.note_refusal("analyse", "2024-01")
+    written = LEDGER.snapshot()
+
+    cb.open_ledger(store)  # the meta knows nothing: the file
+    assert LEDGER.month_cost("analyse") == 0.5 and LEDGER.refused("analyse") == "2024-01"
+
+    store.meta["ia_budget"] = {**written, "at": "2999-01-01T00:00:00+00:00", "refusals": {}}
+    cb.open_ledger(store)  # an old file (a later night was saved): the meta
+    assert LEDGER.refused("analyse") is None
+
+    del store.meta["ia_budget"]
+    other = january(tmp_path / "autre")
+    other.passphrase = "autre phrase"
+    cb.open_ledger(other)  # sealed with another passphrase: ignored, the night goes on
+    assert LEDGER.state["days"] == {}
+    path.write_text("pas du json")
+    cb.open_ledger(store)
+    assert LEDGER.state["days"] == {}
+
+
+def test_a_ledger_that_cannot_be_kept_aside_does_not_stop_the_night(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv(cb.ENV_FILE, str(tmp_path / "absent" / "ia.enc.json"))
+    cb.open_ledger(january(tmp_path / "data"))
+    client = FauxClaude()
+    check(client)
+    assert client.retrieved == [claude.MODEL] and "Dépense IA non gardée à part" in caplog.text
+
+
+def test_the_workflow_keeps_the_spending_when_the_night_is_not_committed():
+    steps = yaml.safe_load((WF / "collect.yml").read_text(encoding="utf-8"))["jobs"]["collect"]["steps"]
+    names = [s.get("name") for s in steps]
+    collect = steps[names.index("Collecte")]
+    before = steps[names.index("Dépense IA d'une nuit non enregistrée")]
+    after = steps[names.index("Dépense IA gardée malgré l'échec")]
+    commit = names.index("Commit des données chiffrées")
+    assert steps.index(before) < steps.index(collect) < commit < steps.index(after)
+    assert before["uses"].startswith("actions/cache/restore@") and after["uses"].startswith("actions/cache/save@")
+    assert collect["env"][cb.ENV_FILE] == before["with"]["path"] == after["with"]["path"]
+    assert after["with"]["key"] == before["with"]["key"] and "github.run_attempt" in after["with"]["key"]
+    assert after["with"]["key"].startswith(before["with"]["restore-keys"])
+    assert after["if"].startswith("always()") and "steps.commit.outcome != 'success'" in after["if"]
+    assert before["continue-on-error"] is after["continue-on-error"] is True  # never the reason of a lost night
