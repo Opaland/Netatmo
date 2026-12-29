@@ -5,7 +5,7 @@
 import { toCsv } from './aggregate';
 import { type State, activeRooms, app, ds, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
 import { darkTheme, disposeAll, fitToSheet, useChartPrefs } from './charts';
-import { BadEnvelope, InsecureContext, WrongPassphrase } from './crypto';
+import { BadEnvelope, InsecureContext, WrongPassphrase, decryptEnvelope } from './crypto';
 import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, load, openRemembered, readUpdated, recallKey } from './data';
 import { type Ctl, cardHandlers, dispatch } from './events';
 import { lazyAction } from './lazy';
@@ -392,7 +392,8 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     el.textContent = 'Sauvegarde en cours…';
     try {
       const { downloadBackup } = await import('./backup');
-      const n = await downloadBackup(dataDir(ds.source), ds.meta);
+      const { key } = ds;
+      const n = await downloadBackup(dataDir(ds.source), (env) => decryptEnvelope(env, key));
       el.textContent = `Sauvegarde téléchargée (${n} fichiers)`;
     } catch (err) {
       el.textContent = `Sauvegarde impossible : ${err instanceof Error ? err.message : err}`;

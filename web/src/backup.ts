@@ -83,13 +83,19 @@ export const backupFileName = (d = new Date()) =>
   `sauvegarde-energie-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
 
 /** Browser side: fetch the encrypted files of `source` and save the bundle. */
-export async function downloadBackup(source: string, meta: BackupMeta): Promise<number> {
-  const bundle = await buildBundle(async (name) => {
+export async function downloadBackup(source: string, openMeta: (env: Envelope) => Promise<BackupMeta>): Promise<number> {
+  const fetchJson = async (name: string) => {
     const resp = await fetch(`${source}/${name}`, { cache: 'no-cache' });
     if (resp.status === 404 || (resp.headers.get('content-type') ?? '').includes('text/html')) return null;
     if (!resp.ok) throw new Error(`${name} : HTTP ${resp.status}`);
     return resp.json();
-  }, meta);
+  };
+  // #988: the meta as published now, not as read at the unlock (a month may be new since): the list
+  // of files comes from the very envelope that is saved.
+  const envelope = await fetchJson('meta.enc.json');
+  if (!envelope) throw new Error('meta.enc.json introuvable');
+  const meta = await openMeta(envelope as Envelope);
+  const bundle = await buildBundle(async (name) => (name === 'meta.enc.json' ? envelope : fetchJson(name)), meta);
   const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
   downloadBlob(blob, backupFileName());
   return Object.keys(bundle.files).length;
