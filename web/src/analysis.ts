@@ -96,8 +96,12 @@ export function djuBetween(weather: Weather, from: string, to: string): { dju: n
   return { dju: s, days: n };
 }
 
-/** DJU per (year, month) and the average month over all complete years. */
-export function monthlyDju(weather: Weather): { byYear: Map<number, number[]>; normal: number[] } {
+/**
+ * DJU per (year, month) and the average month over the months with 28 days of weather at least. The
+ * month still running on `last` (the last day of the data; never before the last day of the weather)
+ * is no average month yet: it enters once over (#1173).
+ */
+export function monthlyDju(weather: Weather, last = ''): { byYear: Map<number, number[]>; normal: number[] } {
   const byYear = new Map<number, number[]>();
   const count = new Map<number, number[]>();
   for (const [day, w] of weather) {
@@ -106,9 +110,11 @@ export function monthlyDju(weather: Weather): { byYear: Map<number, number[]>; n
     if (!byYear.has(y)) byYear.set(y, new Array(12).fill(0)), count.set(y, new Array(12).fill(0));
     byYear.get(y)![m] += dju(w);
     count.get(y)![m]++;
+    if (day > last) last = day;
   }
+  const running = last && addDays(last, 1).slice(0, 7) === last.slice(0, 7) ? last.slice(0, 7) : '';
   const normal = new Array(12).fill(0).map((_, m) => {
-    const full = [...byYear.keys()].filter((y) => count.get(y)![m] >= 28);
+    const full = [...byYear.keys()].filter((y) => count.get(y)![m] >= 28 && `${y}-${String(m + 1).padStart(2, '0')}` !== running);
     return full.length ? full.reduce((s, y) => s + byYear.get(y)![m], 0) / full.length : 0;
   });
   return { byYear, normal };
@@ -179,7 +185,7 @@ export function climateMonthly(measuredRecords: DayRecord[], weather: Weather, l
   const heat = monthlyByYear(heating);
   const measured = monthlyByYear(onWeather(heating, weather));
   const other = monthlyByYear(records.filter((r) => r.cat !== 'heating'));
-  const { normal } = monthlyDju(weather);
+  const { normal } = monthlyDju(weather, last);
   const read = new Set(heating.map((r) => r.day));
   const radiators = new Set(rawRecords(heating).map((r) => r.room));
   const unread = new Set([...lost].filter(([room]) => radiators.has(room)).flatMap(([, days]) => [...days].filter((d) => !read.has(d))));
