@@ -951,7 +951,7 @@ docs/               notes sur l'API, étude de l'existant, feuille de route, rè
                     virage de l'archive au conseiller)
   design/           inventaire de l'interface (couleurs, typographie, composants), base du design system
   revues-agents/    consignes des revues de code, design et promesses par agents (à chaque version)
-  bmad/             cadrage BMAD : brief, revue des 72 personas, PRD, architecture, epics, QA
+  bmad/             cadrage BMAD : brief, revue des 81 personas, PRD, architecture, epics, QA
 .github/workflows/  CI, collecte quotidienne et sa veille (relance si elle ne démarre pas), déploiement
                     GitHub Pages, revue par agents (à la demande)
 scripts/            outils ponctuels (jours Tempo, constats de revue → issues), commit et branche

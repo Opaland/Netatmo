@@ -201,3 +201,21 @@ code complète sont des issues `revue-code` du jalon v1.5.
 | S-1.25 | E1 | Heure du pic de puissance Linky | #219 |
 | — | E7 | Budget de taille honnête | #227 |
 | — | E8 | Cadre juridique : Shelly Cloud et Home Assistant | #228 |
+
+## Proposés le 29/12/2026 (relecture des personas)
+
+Issus du [§ 14 de la revue des personas](02-revue-50-personas.md). Priorité proposée (S = should, C = could) ;
+l'ordre et les choix de produit restent au propriétaire, les critères d'acceptation sont dans les issues.
+
+| ID | Épopée | Récit (abrégé) | Taille | Prio | Issue | Persona |
+|---|---|---|---|---|---|---|
+| S-1.33 | E1 | Emporter ses saisies d'un appareil à l'autre | M | S | #1194 | 76 |
+| S-4.16 | E4 | Ne pas féliciter une économie faite en ayant froid | M | S | #1195 | 73 |
+| S-11.5 | E11 | Humidité des pièces de vie | S | C | #1196 | 74 |
+| S-11.6 | E11 | Pièces trop chaudes l'été | M | C | #1197 | 75 |
+| S-8.15 | E8 | Fiche de reprise pour un proche | S | S | #1198 | 77 |
+| S-12.7 | E12 | Choisir l'heure des notifications | S | S | #1199 | 78 |
+| S-4.17 | E4 | Dire quand lancer une machine | S | C | #1200 | 79 |
+| S-7.28 | E7 | Garder les commandes nommées comme elles s'affichent | XS | S | #1201 | 81 |
+| — | E12 | Étude : foyer Linky sans radiateurs Intuis | M | C | #1202 | 80 |
+| S-4.18 | E4 | « Ma journée » : dire qu'une pièce est arrêtée exprès | XS | S | #1203 | 69 |
