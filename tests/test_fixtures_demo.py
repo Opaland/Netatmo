@@ -164,6 +164,18 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
             text = text.replace(name, alias)
         assert claude.unknown_numbers(text, question["faits"]) == [], answer["id"]
         assert not re.search(r"Pièce [A-Z]\b|prise \d", answer["markdown"]), "un pseudonyme reste dans la réponse"
+    # #792: the proposed changes of the last month, found by the collector's own rule on two drawn rooms;
+    # only this fixture has them, every number of each text is a number of its own track
+    doc = store("reglages-proposes").doc("reglages-ia")
+    assert meta["reglages-proposes"]["has_ia_reglages"] is True
+    assert not any(m.get("has_ia_reglages") for n, m in meta.items() if n != "reglages-proposes")
+    assert {(p["room"], p["moment"]) for p in doc["proposals"]} >= {("r-salon", "nuit"), ("r-ch1", "journee-semaine")}
+    assert len(doc["proposals"]) == 3
+    for p, track in zip(doc["proposals"], doc["facts"]["pistes"], strict=False):
+        text = p["markdown"]
+        for alias, name in doc["pseudonyms"].items():
+            text = text.replace(name, alias)
+        assert claude.unknown_numbers(text, track) == [] and "Pièce" not in p["markdown"]
 
 
 def test_les_fixtures_peuvent_etre_datees_d_un_jour_choisi(tmp_path):

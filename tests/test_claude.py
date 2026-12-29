@@ -204,6 +204,19 @@ def _scenario_semaine(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClau
     return store, claude.stored(store, weekly.WEEK_NOTE), client
 
 
+def _scenario_programmation(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
+    """#792: the changes of the schedule of the demo's last month, the night after its analysis."""
+    from collector import programmation
+
+    facts, _rooms = programmation.find_tracks(Store(demo_dir, "demo"), DEMO_MONTH)
+    track = facts["pistes"][0]
+    client = _client(f"### {track['id']}\n{MARK} : {track['piece']}, environ {track['kwh_economises']} kWh.")
+    store = _copy(demo_dir, path)
+    store.replace("insights", {"period": DEMO_MONTH, "generated": "2026-11-08T04:30:00+00:00", "markdown": "Écrit."})
+    assert programmation.generate(store, today=TODAY, client=client)
+    return store, claude.stored(store, programmation.PROGRAMMATION), client
+
+
 def _scenario_tarif(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
     """#794: the new off-peak hours of the demo; the computation is in tests/test_tarif.py."""
     import os
@@ -230,6 +243,7 @@ SCENARIOS = {
     "bilan-annee": _scenario_bilan("annee-2025"),
     "questions": _scenario_questions,
     "semaine": _scenario_semaine,
+    "programmation": _scenario_programmation,
     "tarif": _scenario_tarif,
 }
 

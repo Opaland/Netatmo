@@ -40,6 +40,7 @@ from .daynote import meta_flag as day_note_flag
 from .errors import SourceError
 from .insights import plugs_measured
 from .panel import cut_stops
+from .programmation import meta_flag as settings_flag
 from .questions import meta_flag as questions_flag
 from .reglages import HOUSEHOLD_SETTINGS as HOUSEHOLD_SETTINGS  # read by the tests (#641)
 from .reglages import (
@@ -615,6 +616,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     extra.update(appliance_note_flag(store))  # #721: electromenager.enc.json, read only when it has a text
     extra.update(review_flag(store))  # #722: bilan.enc.json, read only when it has a text
     extra.update(questions_flag(store))  # #727: questions-ia.enc.json, read only when it has an answer
+    extra.update(settings_flag(store))  # #792: reglages-ia.enc.json, read only when it has a proposal
     extra.update(tariff_note_flag(store))  # #794: tarif.enc.json, read only when it has a text
     extra.update(week_note_flag(store))  # #793: semaine.enc.json, read only when it has a text
     if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
