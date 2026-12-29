@@ -659,7 +659,9 @@ jour d'absence du logement (mode absence ou hors-gel au moins 6 h sur tous les r
 un jour perdu, estimé ou de coupure ; l'issue se ferme seule après 7 jours sans nouveau jour
 inhabituel (D120). La **variable** facultative `APP_URL` donne l'adresse de l'application quand elle
 n'est pas celle de GitHub Pages (pour les liens de toutes les alertes, « jeton à renouveler »
-comprise).
+comprise). La **variable** facultative `ALERT_LOGIN` nomme la personne que les issues d'alerte
+mentionnent (un identifiant GitHub, sans `@`) ; sans elle, c'est le compte du dépôt. À poser quand le
+dépôt appartient à une organisation (#229) : mentionner une organisation ne prévient personne.
 
 **Pourquoi ce jour-là ? (#720)** Avec la clé `ANTHROPIC_API_KEY`, la même nuit, Claude explique ce
 jour en deux ou trois phrases. Le **code** calcule les faits du jour (écart du chauffage à l'attendu,
