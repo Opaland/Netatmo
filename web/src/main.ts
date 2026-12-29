@@ -721,5 +721,9 @@ document.addEventListener('visibilitychange', lookForData);
 window.addEventListener('online', lookForData);
 setInterval(lookForData, 30 * 60_000);
 onLock(hideNewDataBanner);
+// #1164: opened on a slow network, a part of the screen may be older: offered at once
+onDatasetOpened(() => {
+  if (rawDataset()?.reading?.mixed) lookForData();
+});
 
 start();

@@ -99,7 +99,7 @@ export async function build(
 ): Promise<{ body: string; rows: number; note: string } | null> {
   const d = ds!;
   const missing: string[] = [];
-  const partial: string[] = []; // #1165: read offline without a month never downloaded
+  const partial: string[] = []; // #1165: read offline without a month never downloaded, or from an older copy (#1164)
   const opt = <T extends object>(p: Promise<T>, what: string) =>
     p.then(
       (doc) => {
@@ -143,7 +143,8 @@ export async function build(
   }
   const note = [
     ...(missing.length ? [` Hors ligne ou indisponible : ${missing.join(', ')}.`] : []),
-    ...(partial.length ? [` Incomplet hors ligne (des mois jamais téléchargés manquent) : ${partial.join(', ')}.`] : []),
+    ...(partial.length ? [` Incomplet hors ligne (mois jamais téléchargés, ou copie ancienne) : ${partial.join(', ')}.`] : []),
+    ...(d.reading?.mixed ? [' Une partie des données vient d’une copie plus ancienne : actualisez, puis recommencez l’export.'] : []),
   ].join('');
   return { body, rows: doc.rows.length, note };
 }

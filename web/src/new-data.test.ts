@@ -76,6 +76,27 @@ describe('nouvelles données', () => {
   });
 });
 
+describe('#1164 un écran servi en partie par la copie de cet appareil', () => {
+  const mixed = { source: 'data', key: {}, meta: { updated: 'b' }, reading: { metaKept: false, mixed: true } } as never;
+  it('même collecte : « Actualiser » est proposé quand même', async () => {
+    const { watch, onNewer } = setup(mixed, async () => 'b');
+    await watch.check();
+    expect(onNewer).toHaveBeenCalledWith(mixed);
+  });
+  it.each([
+    ['mêlées', { metaKept: false, mixed: true }],
+    ['toutes en cache', { metaKept: true, mixed: false }],
+  ])('« Actualiser » avec des données %s échoue sans rien changer', async (_, reading) => {
+    const calls: string[] = [];
+    const shown = ds('a');
+    const next = { source: 'data', key: {}, meta: { updated: 'b' }, reading } as never;
+    await expect(
+      refreshData(shown, { current: () => shown, load: async () => next, forget: () => calls.push('forget'), show: () => calls.push('show') }),
+    ).rejects.toThrow('copie de cet appareil');
+    expect(calls).toEqual([]);
+  });
+});
+
 describe('« Actualiser »', () => {
   it('oublie les documents lus à la demande avant de redessiner (même clé, mêmes caches)', async () => {
     const calls: string[] = [];

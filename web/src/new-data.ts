@@ -30,7 +30,9 @@ export function createDataWatch({ current, read, onNewer, now = Date.now }: Deps
         last = -Infinity;
         return undefined;
       });
-      if (current() === ds && updated && updated > ds.meta.updated) onNewer(ds);
+      if (current() !== ds || !updated) return;
+      // #1164: same collection, but a part of the screen came from the older copy of this device
+      if (updated > ds.meta.updated || (ds.reading?.mixed && updated === ds.meta.updated)) onNewer(ds);
     },
   };
 }
@@ -38,6 +40,8 @@ export function createDataWatch({ current, read, onNewer, now = Date.now }: Deps
 /**
  * « Actualiser »: the documents are read again with the same key. The documents read on demand are
  * cached under that key, so they are forgotten before the redraw, or the screen would keep them.
+ * #1164: a reading answered, even in part, from the copy of this device is a failure: the screen stays
+ * as it was and the banner offers to try again (the worker goes on downloading meanwhile).
  */
 export async function refreshData(
   shown: Dataset,
@@ -45,6 +49,7 @@ export async function refreshData(
 ) {
   const next = await load(shown);
   if (current() !== shown) return; // locked meanwhile: nothing to redraw
+  if (next.reading?.metaKept || next.reading?.mixed) throw new Error('copie de cet appareil');
   forget();
   show(next);
 }
@@ -78,7 +83,7 @@ export function showNewDataBanner(apply: () => Promise<void>, doc: Document = do
     apply().then(
       () => box.remove(),
       () => {
-        strong.textContent = 'Actualisation impossible. Réessayez une fois en ligne.';
+        strong.textContent = `Actualisation impossible. Réessayez ${navigator.onLine === false ? 'une fois en ligne' : 'dans un instant'}.`;
         b.disabled = false;
         b.textContent = 'Actualiser';
       },

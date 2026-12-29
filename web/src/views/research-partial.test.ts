@@ -51,7 +51,7 @@ describe('#1165 export recherche hors ligne', () => {
   it('un mois jamais téléchargé manque : le dit', async () => {
     shown.ds = dataset();
     offline(year);
-    expect(await note()).toBe(' Incomplet hors ligne (des mois jamais téléchargés manquent) : courbe de charge Linky.');
+    expect(await note()).toBe(' Incomplet hors ligne (mois jamais téléchargés, ou copie ancienne) : courbe de charge Linky.');
   });
   it('tout est sur l’appareil : rien à dire', async () => {
     shown.ds = dataset();

@@ -10,6 +10,9 @@
 // - Installer: a button once `beforeinstallprompt` has arrived (even before the card exists),
 //   gone after the choice; the Safari gesture on iPhone; nothing when opened from the icon.
 // - Offline with nothing kept: a screen that says so.
+// - #1164: a year slower than the worker's 4 s comes from its cache beside a new meta: the banner
+//   offers « Actualiser », which fails and says so until the year is really read; everything from
+//   the cache (server gone): the app opens as before, without a banner.
 // Run after `npm run build`: node e2e/pwa.mjs (serves dist/ itself, data/ answered by the demo
 // files, passphrase « demo »; port: E2E_PORT; E2E_BROWSER=webkit|chromium). Captures in
 // e2e/screenshots/pwa-*.png.
@@ -41,8 +44,21 @@ if (!existsSync(join(DIST, 'sw.js'))) {
 // ------------------------------------------------------------------ server: dist/, two versions of sw.js
 let version = 1;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.csv': 'text/csv' };
+/** #1164: data files answered only once released (a slow network), and no data at all (server gone). */
+let slow = null;
+let released = [];
+let gone = false;
+const release = () => {
+  slow = null;
+  released.splice(0).forEach((f) => f());
+};
 const server = createServer((req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (gone && path.startsWith('/data/')) return void res.destroy();
+  if (slow?.test(path)) return void released.push(() => answer(path, res));
+  answer(path, res);
+});
+function answer(path, res) {
   if (path.endsWith('/')) path += 'index.html';
   if (path.startsWith('/data/')) path = `/demo/${path.slice(6)}`; // the demo answers as real data
   const file = normalize(join(DIST, path));
@@ -55,7 +71,7 @@ const server = createServer((req, res) => {
   if (path === '/sw.js' && version > 1) body = Buffer.concat([body, Buffer.from(`\n// version ${version}\n`)]);
   res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
   res.end(body);
-});
+}
 await new Promise((ok, ko) => server.once('error', ko).listen(PORT, ok)).catch((e) => {
   console.error(`E2E : port ${PORT} indisponible (${e.code}), définir E2E_PORT.`);
   process.exit(1);
@@ -312,6 +328,40 @@ try {
     const after = await kept(page);
     check(after.marker && after.dataEntries >= before.dataEntries, `#639 en attente : cache des données ${before.dataEntries} → ${after.dataEntries} entrées`);
     check(JSON.stringify(after.ls) === JSON.stringify(before.ls), '#639 en attente : notes changées');
+    await ctx.close();
+  }
+
+  // ---------------------------------------------------------------- #1164: a slow year beside a new meta
+  {
+    progress('#1164 réseau lent : une année vient du cache, « Actualiser » est proposé');
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(`#1164 : ${e.message}`));
+    await page.goto(base);
+    check(await controlled(page), '#1164 : la page n’est pas contrôlée par le service worker');
+    await page.fill('#pass', 'demo');
+    await page.click('#unlock button.primary');
+    await ready(page);
+    check((await page.locator('#data-banner').count()) === 0, '#1164 : bandeau alors que tout vient du réseau');
+    slow = /^\/data\/\d{4}\.enc\.json$/;
+    await page.reload();
+    await ready(page);
+    await page.waitForSelector('#data-banner #data-refresh', { timeout: 15000 }).catch(() => errors.push('#1164 : données mêlées sans bandeau'));
+    check(released.length > 0, '#1164 : aucune année retenue, le scénario ne prouve rien');
+    await page.click('#data-refresh');
+    await page.waitForFunction(() => /Réessayez dans un instant/.test(document.getElementById('data-banner')?.textContent ?? ''), null, { timeout: 20000 }).catch(() => errors.push('#1164 : « Actualiser » a fait passer des données mêlées pour complètes'));
+    release();
+    await page.click('#data-refresh');
+    await page.waitForSelector('#data-banner', { state: 'detached', timeout: 20000 }).catch(() => errors.push('#1164 : le bandeau reste une fois tout relu'));
+    await ready(page);
+
+    progress('#1164 serveur injoignable : tout vient du cache, comme avant');
+    gone = true;
+    await page.reload();
+    await ready(page);
+    check((await page.locator('#pass').count()) === 0, '#1164 : hors ligne, les données ne s’ouvrent plus');
+    check((await page.locator('#data-banner').count()) === 0, '#1164 : bandeau alors que tout vient du cache');
+    gone = false;
     await ctx.close();
   }
 
