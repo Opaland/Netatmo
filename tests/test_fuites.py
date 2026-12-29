@@ -227,6 +227,27 @@ def test_collection_with_every_source_failing_leaks_nothing(tmp_path, monkeypatc
     assert sources["open-meteo"]["message"].startswith("Open-Meteo : /v1/archive → HTTP 429")
 
 
+def test_a_source_removed_after_a_refusal_asks_for_nothing(tmp_path, monkeypatch, all_sources):
+    """#1186: the refused Netatmo token was asked for every night, its secrets deleted."""
+    from collector.__main__ import main
+    from collector.storage import Store
+
+    def night() -> tuple[str, dict]:
+        main(["sync"])
+        return (tmp_path / "renew.txt").read_text(encoding="utf-8"), Store(tmp_path / "data", "pw").meta["sources"]
+
+    all_sources(router())
+    renew, state = night()
+    assert "Renouveler le jeton netatmo" in renew and state["netatmo"]["auth_expired"] and "linky" in state
+    renew, state = night()  # the secrets are still there: still asked for
+    assert "Renouveler le jeton netatmo" in renew and state["netatmo"]["auth_expired"]
+    for name in ("NETATMO_CLIENT_ID", "NETATMO_CLIENT_SECRET", "NETATMO_REFRESH_TOKEN"):
+        monkeypatch.delenv(name)
+    renew, state = night()
+    assert renew == "" and "netatmo" not in state
+    assert state["linky"]["credential"] and state["linky"]["error"]  # a source still there keeps its state
+
+
 @pytest.mark.parametrize("layers", ["errors seulement", "errors + redact"])
 def test_compatibility_report_leaks_nothing(tmp_path, monkeypatch, capsys, caplog, all_sources, layers):
     """S-10.4 (#144): `diagnose --report` is pasted into a public issue by a candidate household:

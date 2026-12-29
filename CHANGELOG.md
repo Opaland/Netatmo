@@ -1,5 +1,28 @@
 # Historique des versions
 
+## v3.5.4 — 29 décembre 2026 : une nuit perdue n'efface plus rien
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Les plafonds de dépense de l'IA** tiennent même quand une nuit de collecte n'a pas pu être enregistrée (#1185,
+  D201).
+- **Une source dont vous supprimez les secrets après un refus** ne réclame plus son jeton et n'est plus signalée en
+  échec (#1186).
+- **Volets** : après une coupure, le NAS envoie deux jours au plus par nuit ; aucun jour n'est perdu ni marqué envoyé
+  à tort (#1187).
+- **Une alerte ouverte depuis longtemps** (plus de 30 commentaires) n'est plus répétée chaque nuit (#1190).
+- **Réécriture vide ou refusée par Claude** : le premier texte, déjà payé, est gardé et marqué non vérifié, au lieu
+  d'être perdu pour le mois (#1190).
+
+### Application
+
+#### Bugs corrigés
+
+- **Alerte froid sur 2 ou 3 jours** : un ou deux jours sans relevé au milieu d'un froid n'interrompent plus l'alerte ;
+  elle compte les jours relevés (#1190, D200).
+
 ## v3.5.3 — 29 décembre 2026 : une seule médiane
 
 ### Application

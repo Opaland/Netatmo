@@ -430,6 +430,7 @@ Si Claude refuse de rédiger un texte, ou répond sans aucun texte lisible (comp
 #1178), le résumé du run le dit (« analyse du mois : refus du modèle ») et la demande payante n'est
 pas refaite les nuits suivantes pour le même mois (le même jour, pour un jour inhabituel) : elle
 repart avec le mois suivant, ou à la main pour l'analyse (`python -m collector insights --force`).
+Si seule la réécriture demandée revient sans texte ou est refusée, le premier texte est gardé, marqué non vérifié (#1190).
 Règle proposée, à confirmer (#821, `REFUSAL_HOLDS_PERIOD` dans `collector/claude.py`).
 
 **Protections budgétaires (#729)**, en plus de la limite de dépense que vous posez dans la Console
@@ -761,7 +762,8 @@ navigateur et enregistré dans le **secret** du dépôt `COLD_ALERT_JSON` (#497)
 (identifiants Intuis ou de modules de la station, dans l'ordre des pseudonymes). L'issue étant
 publique, elle ne donne **ni température ni nom de pièce** : seulement « Pièce A », « Pièce B »… dans
 l'ordre de la liste ; la correspondance n'est affichée que dans l'application. Le journal public
-n'indique que des nombres (pièces suivies, sous le seuil, sans mesure récente). La vue Confort
+n'indique que des nombres (pièces suivies, sous le seuil, sans mesure récente). Sur une durée de 2 ou
+3 jours, un jour sans mesure ne compte pas et ne coupe pas la série ; trois de suite la coupent. La vue Confort
 affiche aussi l'alerte, avec les vrais noms. Une pièce suivie sans mesure récente n'est pas jugée :
 l'issue ouverte le reste jusqu'à une nouvelle mesure. Si la sonde ou le radiateur est retiré pour de
 bon, déclarez la pièce arrêtée (⚙ Mon logement) ou retirez-la des pièces suivies.

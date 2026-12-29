@@ -312,6 +312,7 @@ SHELLS = [s for s in (["dash"], ["busybox", "sh"]) if shutil.which(s[0])] or [["
 class Fake(BaseHTTPRequestHandler):
     hub_body = b""
     hub_status = 200
+    github_status = 204
     requests: list = []
 
     def log_message(self, *a):
@@ -327,7 +328,7 @@ class Fake(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         Fake.requests.append(("POST", self.path, dict(self.headers), body))
-        self.send_response(204)
+        self.send_response(Fake.github_status)
         self.end_headers()
 
 
@@ -335,6 +336,7 @@ class Fake(BaseHTTPRequestHandler):
 def server():
     Fake.requests = []
     Fake.hub_status = 200
+    Fake.github_status = 204
     Fake.hub_body = FIX.read_bytes()
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
     th = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -449,13 +451,40 @@ def test_script_nas_note_une_panne_de_plusieurs_jours_chaque_jour(tmp_path, serv
         lines = (home / "donnees" / f"journal-{d}.txt").read_text().splitlines()
         assert lines == [f"J;1;{d}", f"E;{at('08:00', d)};http_erreur"]
     Fake.requests = []
-    r = run(shell, home, "envoi", at("00:30", "2026-01-18"))
-    assert r.returncode == 0, r.stderr
+    for minute in ("00:30", "00:50"):  # two days at most each time (#1187)
+        r = run(shell, home, "envoi", at(minute, "2026-01-18"))
+        assert r.returncode == 0, r.stderr
     sent = [json.loads(q[3])["inputs"] for q in Fake.requests if q[0] == "POST"]
-    assert [x["jour"] for x in sent] == days and all("erreur" not in x for x in sent)
+    assert sorted(x["jour"] for x in sent) == days and all("erreur" not in x for x in sent)
     for x in sent:  # and the workflow reads the cause in each of them
         _, rec = receive(store(tmp_path), x["jour"], x["journal"], "", key_pem + cert_pem, None, TZ)
         assert rec["err"] == ["http_erreur"] and rec["ko"] == 3
+
+
+@pytest.mark.parametrize("shell", SHELLS, ids=lambda s: s[0])
+def test_script_nas_rattrape_deux_jours_par_nuit_sans_en_perdre(tmp_path, server, pair, shell):
+    """#1187: GitHub keeps one run waiting per group: at most two sends a night, yesterday first, and a
+    day is marked as sent only once GitHub accepted it."""
+    home = nas(tmp_path, server, pair[1])
+
+    def night(d: int) -> list[int]:
+        """The readings of the day before, then the sending of the night: the days asked for."""
+        assert run(shell, home, "releve", at("12:00", f"2026-01-{d - 1:02d}")).returncode == 0
+        Fake.requests = []
+        r = run(shell, home, "envoi", at("00:30", f"2026-01-{d:02d}"))
+        assert r.returncode == (0 if Fake.github_status == 204 else 3), r.stderr
+        return [int(json.loads(q[3])["inputs"]["jour"][-2:]) for q in Fake.requests if q[0] == "POST"]
+
+    def marked() -> list[int]:
+        return sorted(int(f.name[-2:]) for f in (home / "donnees").glob("envoye-*"))
+
+    Fake.github_status = 503
+    tried = [night(d) for d in range(2, 11)]  # nine nights refused: the days 1 to 9
+    assert all(len(t) <= 2 for t in tried) and tried[-1][0] == 9 and marked() == []
+    Fake.github_status = 204
+    assert night(11) == [10, 1] and marked() == [1, 10]
+    later = [night(d) for d in range(12, 21)]
+    assert later[0] == [11, 2] and later[-1] == [19] and marked() == list(range(1, 20))
 
 
 @pytest.mark.parametrize("shell", SHELLS, ids=lambda s: s[0])

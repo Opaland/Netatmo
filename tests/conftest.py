@@ -3,12 +3,12 @@ import importlib.util
 import pytest
 
 from collector import redact
-from collector.claude_budget import ENV_DAY, ENV_MONTH, ENV_REARM, LEDGER
+from collector.claude_budget import ENV_DAY, ENV_FILE, ENV_MONTH, ENV_REARM, LEDGER
 from collector.daynote import ENV_MAX as ENV_DAY_NOTES
 
 # #729, #782: the caps of the calls to Claude that a variable of the environment changes; a local value
 # (an export left in the shell) must not change what the tests see.
-IA_ENV = (ENV_DAY, ENV_MONTH, ENV_REARM, ENV_DAY_NOTES)
+IA_ENV = (ENV_DAY, ENV_MONTH, ENV_REARM, ENV_FILE, ENV_DAY_NOTES)
 
 
 def drop_ia_env(monkeypatch) -> None:

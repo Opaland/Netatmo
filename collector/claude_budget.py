@@ -22,16 +22,26 @@ per AI function: requests, tokens and estimated cost. Nothing of it reaches the 
 keeps, per AI function, the last period the model refused (`refusals`, #821): `claude.due` does not ask
 it again for that period, so a refusal is paid once, not every night until the end of the month.
 
+The meta is written at the end of the collection only. So that a night that is not saved does not forget
+what it spent (#1185), the ledger is also written, encrypted like data/, at every change to IA_LEDGER_FILE:
+collect.yml keeps that file in an Actions cache when the night's commit failed, and `open_ledger` starts
+from it when it is ahead of the meta (`at`, the time of the last change).
+
 The values are proposals (D112, « proposée, à confirmer »): repository variables override them.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import statistics
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+from .crypto import decrypt_json, encrypt_json
+from .storage import Store
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +60,7 @@ TOKENS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_cre
 ENV_DAY = "IA_MAX_APPELS_JOUR"
 ENV_MONTH = "IA_BUDGET_MOIS_USD"
 ENV_REARM = "IA_REARMER"
+ENV_FILE = "IA_LEDGER_FILE"  # #1185: where the ledger is kept during the run (collect.yml)
 
 # What each guard says in the public log, the issue and the app: counts and names, never an amount.
 REASONS = {
@@ -135,9 +146,15 @@ class Ledger:
     def __init__(self) -> None:
         self.open(None)
 
-    def open(self, previous: dict | None, now: Callable[[], datetime] | None = None) -> None:
+    def open(
+        self,
+        previous: dict | None,
+        now: Callable[[], datetime] | None = None,
+        keep: Callable[[dict], None] | None = None,
+    ) -> None:
         """Starts a run: the previous ledger, the caps of the environment, and the rearming
-        (`IA_REARMER`) applied when it is a new date not older than the trip."""
+        (`IA_REARMER`) applied when it is a new date not older than the trip. `keep` is given the
+        state at every change (#1185)."""
         prev = previous if isinstance(previous, dict) else {}
         self.state: dict = {
             "days": {k: dict(v) for k, v in (prev.get("days") or {}).items() if isinstance(v, dict)},
@@ -151,16 +168,23 @@ class Ledger:
                 if isinstance(k, str) and isinstance(v, str)
             },
         }
-        for k in ("breaker", "rearmed"):
+        for k in ("breaker", "rearmed", "at"):
             if prev.get(k):
                 self.state[k] = prev[k]
         self._now = now or (lambda: datetime.now(UTC))
+        self._keep = keep
         self.max_day = _int_env(ENV_DAY, DEFAULT_MAX_CALLS_DAY)
         self.budget_month = _float_env(ENV_MONTH, DEFAULT_BUDGET_MONTH_USD)
         self.state["limits"] = {"day_calls": self.max_day, "month_usd": self.budget_month}
         self.run_counted = False
         self.blocked: IABlocked | None = None
         self.rearmed_now = self._rearm(os.environ.get(ENV_REARM, "").strip())
+
+    def _changed(self) -> None:
+        """#1185: dates the state, and keeps it at once."""
+        self.state["at"] = self._now().isoformat(timespec="seconds")
+        if self._keep:
+            self._keep(self.state)
 
     # ------------------------------------------------------------------ rearming
     def _rearm(self, raw: str) -> bool:
@@ -178,6 +202,7 @@ class Ledger:
         del self.state["breaker"]
         self.state["rearmed"] = day
         self.state["recent"], self.state["window"] = [], {}
+        self._changed()
         log.info("IA réarmée par %s", ENV_REARM)
         return True
 
@@ -188,6 +213,7 @@ class Ledger:
 
     def _trip(self, guard: str, now: datetime) -> IABlocked:
         self.state["breaker"] = {"since": now.isoformat(timespec="seconds"), "reason": guard}
+        self._changed()
         log.warning("IA coupée par le disjoncteur : %s", REASONS[guard])
         return self._block(guard)
 
@@ -247,6 +273,7 @@ class Ledger:
         _add(day, name, 1, None)
         _add(_period(self.state["months"], now.strftime("%Y-%m")), name, 1, None)
         self._prune()
+        self._changed()
 
     def _last_hour(self, now: datetime) -> list[str]:
         hour_ago = now - timedelta(hours=1)
@@ -268,11 +295,13 @@ class Ledger:
             self._trip("cout-anormal", now)
         if cost > 0:
             self.state["costs"][kind] = [*known, round(cost, 6)][-KEEP_COSTS:]
+        self._changed()
 
     def note_refusal(self, name: str, period: str) -> None:
         """#821: the model refused `name` for `period` (a month, or a day), or gave no text (#1178):
         one entry per function, the last one. A period, never a text nor a value."""
         self.state["refusals"][name] = period
+        self._changed()
 
     def refused(self, name: str) -> str | None:
         """The last period the model refused for `name`, None when none."""
@@ -330,6 +359,44 @@ class Ledger:
 
 # One collection per process: a single ledger (opened by the collection, like METER).
 LEDGER = Ledger()
+
+
+def _read_kept(store: Store, path: Path) -> dict | None:
+    """The ledger of a run that could not be saved; None when absent or unreadable (another passphrase)."""
+    try:
+        kept = decrypt_json(json.loads(path.read_text(encoding="utf-8")), store.passphrase)
+    except FileNotFoundError:
+        return None
+    except Exception as err:  # noqa: BLE001 - never lose the night because of it (the type only)
+        log.info("Dépense IA gardée à part illisible (%s) : ignorée", type(err).__name__)
+        return None
+    return kept if isinstance(kept, dict) else None
+
+
+def _write_kept(store: Store, path: Path, state: dict) -> None:
+    try:
+        sealed = json.dumps(encrypt_json(state, store.passphrase, store.salt, store.kdf))
+        part = path.with_name(path.name + ".part")  # whole or absent: the step may be cut at any time
+        part.write_text(sealed + "\n", encoding="utf-8")
+        part.replace(path)
+    except Exception as err:  # noqa: BLE001 - never lose the night because of it (the type only)
+        log.warning("Dépense IA non gardée à part (%s)", type(err).__name__)
+
+
+def open_ledger(store: Store) -> None:
+    """Opens LEDGER for a run: from the meta, or from IA_LEDGER_FILE when a run that was not saved
+    went further (#1185), and keeps it there at every change. Without the variable: the meta alone."""
+    saved = store.meta.get("ia_budget")
+    name = os.environ.get(ENV_FILE, "").strip()
+    if not name:
+        LEDGER.open(saved)
+        return
+    path = Path(name)
+    kept = _read_kept(store, path)
+    if kept and str(kept.get("at") or "") > str((saved or {}).get("at") or ""):
+        log.info("Dépense IA reprise d'une collecte non enregistrée")
+        saved = kept
+    LEDGER.open(saved, keep=lambda state: _write_kept(store, path, state))
 
 
 def write_alert_file(lines: list[str]) -> None:

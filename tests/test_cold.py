@@ -64,7 +64,6 @@ def test_status_counts_consecutive_days_below_the_threshold():
     assert cold_status(means, 14, 1, "2025-01-04") == ("cold", 2)
     assert cold_status(means, 14, 3, "2025-01-04") == ("ok", 2)
     assert cold_status(means, 10, 1, "2025-01-04") == ("ok", 0)
-    assert cold_status({"2025-01-01": 10.0, "2025-01-03": 10.0}, 14, 2, "2025-01-03") == ("ok", 1)  # gap
     assert cold_status(means, 14, 1, "2025-01-09") == ("stale", 0)
     assert cold_status({}, 14, 1, "2025-01-09") == ("stale", 0)
 
@@ -118,13 +117,13 @@ def test_alert_file_has_pseudonyms_only(tmp_path, monkeypatch):
     assert daily_means(store, "100") == {"2025-01-02": 12.4, "2025-01-03": 12.4}
     cfg = {"threshold": 14, "days": 2, "rooms": ["200", "100", "70:ee:50:aa:bb:cc", "300"]}
     lines, counts = cold_alerts(store, cfg)
-    assert lines == ["Pièce B : sous le seuil choisi depuis 2 jours (moyenne journalière)"]
+    assert lines == ["Pièce B : sous le seuil choisi depuis 2 jours relevés (moyenne journalière)"]
     assert counts == {"suivies": 4, "froides": 1, "sans_mesure": 1}  # module: 1 day only (ok); 300: no reading
     path = tmp_path / "cold.txt"
     monkeypatch.setenv("COLD_FILE", str(path))
     write_cold_file(lines, counts)
     text = path.read_text()
-    assert text == "- Pièce B : sous le seuil choisi depuis 2 jours (moyenne journalière)\n"
+    assert text == "- Pièce B : sous le seuil choisi depuis 2 jours relevés (moyenne journalière)\n"
     for secret in ("100", "12,4", "12.4", "14", "70:ee"):
         assert secret not in text
     write_cold_file([], {"suivies": 0, "sans_mesure": 0}, unreadable=cold_unreadable("{oops"))
@@ -155,7 +154,7 @@ def test_a_followed_room_without_recent_reading_is_not_judged(tmp_path, monkeypa
     assert night(["200"]) == "normale\n"  # the silent room taken out of the list
     # another room is cold: it is told, the silent one is not
     store.put("2025", "temps", "300", "2025-01-08", [9.0, 19.0])
-    assert night(["100", "300"]) == "- Pièce B : sous le seuil choisi depuis 1 jour (moyenne journalière)\n"
+    assert night(["100", "300"]) == "- Pièce B : sous le seuil choisi depuis 1 jour relevé (moyenne journalière)\n"
     # a radiator removed for good, declared stopped: it holds the alert no more
     stop = {"room": "100", "from": "2025-01-04", "reason": "retires", "label": ""}
     assert night(["100", "200"], [stop]) == "normale\n"

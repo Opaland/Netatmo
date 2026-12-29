@@ -322,20 +322,24 @@ envoi() {
 	auj=$(quand +%Y-%m-%d)
 	echec=0
 	fait=
-	# The last 7 finished days not sent yet (a night without network is caught up the next one).
+	# The finished days not sent yet, oldest first (a journal is kept GARDER_JOURS days).
 	jours=$(
 		for f in "$DOSSIER"/journal-*.txt "$DOSSIER"/releves-*.txt; do
 			[ -f "$f" ] || continue
 			b=${f##*/}
 			b=${b#*-}
-			echo "${b%.txt}"
-		done | sort -u | awk -v a="$auj" '$0 < a' | tail -n 7
+			b=${b%.txt}
+			[ -f "$DOSSIER/envoye-$b" ] || echo "$b"
+		done | sort -u | awk -v a="$auj" '$0 < a'
 	)
-	# Yesterday is always sent, even with no journal at all (an error line rather than nothing).
+	# Yesterday comes first, even with no journal at all (an error line rather than nothing).
 	hier=$(date -d "@$(($(quand +%s) - 86400))" +%Y-%m-%d 2>/dev/null || true)
-	for j in $jours $hier; do
+	# #1187: two at most, failures included. GitHub keeps one run under way and one waiting in the group
+	# of volets.yml: a third would cancel the waiting one, its day already marked as sent.
+	for j in $hier $jours; do
 		[ -f "$DOSSIER/envoye-$j" ] && continue
 		case " $fait " in *" $j "*) continue ;; esac
+		[ "$(echo $fait | wc -w)" -lt 2 ] || break
 		fait="$fait $j"
 		envoyer_jour "$j" || echec=1
 	done

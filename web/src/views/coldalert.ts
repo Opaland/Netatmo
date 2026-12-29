@@ -66,8 +66,8 @@ function describe(s: Sensor, c: ColdConfig): string {
   if (r.status === 'stale') return `<span class="muted">aucun relevé récent${r.lastDay ? ` (dernier le ${longDate(r.lastDay)})` : ''}</span>`;
   const last = `${num1(r.lastMean!)}\u00a0°C en moyenne le ${longDate(r.lastDay!)}`;
   return r.status === 'cold'
-    ? `<strong class="ko-red">sous ${num1(c.threshold)}\u00a0°C depuis ${r.streak} jour${r.streak > 1 ? 's' : ''}</strong> (${last})`
-    : `${r.streak ? `sous le seuil depuis ${r.streak} jour${r.streak > 1 ? 's' : ''}, ` : ''}${last}`;
+    ? `<strong class="ko-red">sous ${num1(c.threshold)}\u00a0°C depuis ${r.streak} jour${r.streak > 1 ? 's relevés' : ' relevé'}</strong> (${last})`
+    : `${r.streak ? `sous le seuil depuis ${r.streak} jour${r.streak > 1 ? 's relevés' : ' relevé'}, ` : ''}${last}`;
 }
 
 // ------------------------------------------------------------------ Confort: the row of « À faire » (D140)
@@ -89,7 +89,7 @@ export function mountColdTodo() {
     rank: TODO_RANK.cold,
     state: 'bad',
     title: `Froid prolongé\u00a0: ${namesList(names)}`,
-    sub: `Sous ${num1(c.threshold)}\u00a0°C depuis ${daysSpan(streaks)}.`,
+    sub: `Sous ${num1(c.threshold)}\u00a0°C depuis ${daysSpan(streaks)} relevé${Math.max(...streaks) > 1 ? 's' : ''}.`,
     // each room, its days and its last mean are where the alert is set
     href: '#parametres-objectifs',
   });

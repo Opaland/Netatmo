@@ -165,12 +165,11 @@ describe('prolonged cold', () => {
     expect(collectedDay({ updated: '2025-01-03T04:17:00+00:00', home, partial_means: {} })).toBeUndefined();
   });
 
-  it('breaks the streak on a missing day, and reports old readings as stale', () => {
+  it('reports old readings as stale', () => {
     const m = new Map([
       ['2025-01-01', 10],
       ['2025-01-03', 10],
     ]);
-    expect(coldStatus(m, 14, 2, '2025-01-03').streak).toBe(1);
     expect(coldStatus(m, 14, 1, '2025-01-09').status).toBe('stale');
     expect(coldStatus(new Map(), 14, 1, '2025-01-09').status).toBe('stale');
   });

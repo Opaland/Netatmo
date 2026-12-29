@@ -138,9 +138,11 @@ class Sources:
     def __init__(self, previous: dict | None) -> None:
         self.state: dict[str, dict] = {k: dict(v) for k, v in (previous or {}).items()}
         self.now = datetime.now(UTC).isoformat(timespec="seconds")
+        self.used: set[str] = set()  # the sources whose secret was given to this collection
 
     def credential(self, name: str, secret: str) -> None:
         """A new secret (hash changed) starts a new lifetime."""
+        self.used.add(name)
         digest = hashlib.sha256(secret.encode()).hexdigest()[:12]
         st = self.state.setdefault(name, {})
         if st.get("credential") != digest:
@@ -186,6 +188,20 @@ class Sources:
         elif start and days:
             st["expires"] = (date.fromisoformat(start) + timedelta(days=days)).isoformat()
             st["expires_estimated"] = True
+
+    def forget_removed(self) -> None:
+        """#1186: a source whose secret is gone (not `used` by this collection) asks for nothing more:
+        neither its token nor its last failure is kept, only its last success. The Linky curve goes with
+        the Linky token."""
+        for name in list(self.state):
+            token = name.removesuffix("-30min")
+            if token not in RENEW or token in self.used:
+                continue
+            kept = {k: v for k, v in self.state[name].items() if k in ("ok", "note")}
+            if "ok" in kept:
+                self.state[name] = kept
+            else:
+                del self.state[name]
 
     def alerts(self, today: date | None = None) -> list[str]:
         return expiry_alerts(self.state, today or datetime.now(UTC).date())

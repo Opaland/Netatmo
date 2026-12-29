@@ -2,7 +2,8 @@
 // (collector/cold.py): a room is « cold » when its daily mean temperature stayed below the
 // threshold on its last `days` measured days (a daily mean = 24 h; a day read while it was under way
 // is not one of them), and « without recent
-// reading » when its last reading is more than 2 days older than the archive.
+// reading » when its last reading is more than 2 days older than the archive. A day without a reading
+// counts neither for nor against, up to 2 in a row (#1190).
 import type { Dataset } from './data';
 
 export interface Sensor {
@@ -48,6 +49,8 @@ export interface ColdConfig {
 export const COLD_THRESHOLDS = [8, 10, 12, 14, 16, 17, 18];
 export const COLD_DAYS = [1, 2, 3];
 export const COLD_MAX_ROOMS = 10;
+/** Days in a row without a reading before nothing is said of a room (collector MAX_SILENT_DAYS). */
+export const COLD_MAX_SILENT_DAYS = 2;
 
 /** Validated configuration, or null (disabled, unset or invalid). Mirrors parse_cold_alert. */
 export function parseColdConfig(raw: unknown): ColdConfig | null {
@@ -93,7 +96,7 @@ export type ColdStatus = 'cold' | 'ok' | 'stale';
 export interface ColdResult {
   status: ColdStatus;
   lastDay: string | null;
-  streak: number; // consecutive days below the threshold, ending on lastDay
+  streak: number; // measured days below the threshold in a row, ending on lastDay
   lastMean: number | null;
 }
 
@@ -116,14 +119,14 @@ export function coldStatus(means: Map<string, number>, threshold: number, days: 
   const list = [...means].filter(([d, v]) => Number.isFinite(v) && (collected === undefined || d < collected)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   if (!list.length) return { status: 'stale', lastDay: null, streak: 0, lastMean: null };
   const [lastDay, lastMean] = list[list.length - 1];
-  if (lastDay < addDays(archiveLast, -2)) return { status: 'stale', lastDay, streak: 0, lastMean };
+  if (lastDay < addDays(archiveLast, -COLD_MAX_SILENT_DAYS)) return { status: 'stale', lastDay, streak: 0, lastMean };
   let streak = 0;
-  let expected = lastDay;
+  let after = lastDay;
   for (let i = list.length - 1; i >= 0; i--) {
     const [d, v] = list[i];
-    if (d !== expected || v >= threshold) break;
+    if (d < addDays(after, -1 - COLD_MAX_SILENT_DAYS) || v >= threshold) break;
     streak++;
-    expected = addDays(d, -1);
+    after = d;
   }
   return { status: streak >= days ? 'cold' : 'ok', lastDay, streak, lastMean };
 }

@@ -33,7 +33,7 @@ from . import redact
 from .api import IntuisClient
 from .appliances import meta_flag as appliance_note_flag
 from .budget import METER, CallCapReached, caps_from_env
-from .claude_budget import LEDGER, IABlocked, write_alert_file
+from .claude_budget import LEDGER, IABlocked, open_ledger, write_alert_file
 from .cold import cold_alerts, cold_config, cold_unreadable, write_cold_file
 from .config import Settings
 from .daynote import meta_flag as day_note_flag
@@ -544,7 +544,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     backfill = backfill or bool(store.meta.get("backfill_pending"))
     first_run = backfill or store.last_day() is None
     METER.reset(caps_from_env(backfill=first_run))
-    LEDGER.open(store.meta.get("ia_budget"))  # #729: spending so far, caps, rearming (IA_REARMER)
+    open_ledger(store)  # #729: spending so far (#1185: of a night not saved too), caps, rearming (IA_REARMER)
     pending = False
     try:
         syncer.run(days=args.days, backfill=backfill, save=False)
@@ -622,6 +622,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
         extra["ia_budget"] = LEDGER.snapshot()  # #729: encrypted meta only; the log and the issue get counts
     write_alert_file(LEDGER.alert_lines())
+    sources.forget_removed()
     extra["sources"] = sources.state
     _note_failures(store, sources, home.timezone)
     if pending:
@@ -787,7 +788,7 @@ def cmd_insights(s: Settings, args: argparse.Namespace) -> None:
 
     s.require("passphrase")
     store = Store(s.data_dir, s.passphrase)
-    LEDGER.open(store.meta.get("ia_budget"))  # #729: the same caps and breaker as the collection
+    open_ledger(store)  # #729: the same caps and breaker as the collection
     before = json.dumps(LEDGER.state, sort_keys=True)
     written = False
     try:

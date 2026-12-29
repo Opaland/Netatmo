@@ -149,12 +149,23 @@ def test_an_answer_without_text_counts_as_a_refusal(tmp_path, empty):
     assert store.doc("insights")["markdown"] == "Rien."
 
 
-def test_an_empty_rewrite_counts_as_a_refusal(tmp_path):
+@pytest.mark.parametrize(
+    "empty", [tronquee(""), reponse(" \n"), refus()], ids=["cut before any text", "blank", "refused by the model"]
+)
+def test_an_empty_rewrite_keeps_the_first_text_unverified(tmp_path, empty):
+    """#1190: it counted as a refusal, and the first text, paid for, was lost for the month. Same rule as
+    a rewrite held by a cap (#841)."""
     store = january(tmp_path)
-    client = FauxClaude([reponse("98765 kWh."), tronquee("")])
-    assert not insights.generate(store, today=date(2024, 2, 10), client=client)
-    assert len(client.created) == 2 and store.doc("insights") == {}
-    assert LEDGER.refused("analyse") == "2024-01"
+    client = FauxClaude([reponse("98765 kWh."), empty])
+    night = date(2024, 2, 10)
+    assert insights.generate(store, today=night, client=client)
+    doc = store.doc("insights")
+    assert doc["markdown"] == "98765 kWh." and doc["verified"] is False
+    assert doc["usage"]["requests"] == 2  # both are paid, so both are counted
+    assert LEDGER.refused("analyse") is None
+    next_night()
+    assert not insights.generate(store, today=night + timedelta(days=1), client=client)
+    assert len(client.created) == 2  # written: not asked again
 
 
 def test_a_day_or_an_appliance_comment_without_text_is_not_stored(tmp_path):

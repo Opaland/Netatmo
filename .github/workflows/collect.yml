@@ -111,6 +111,15 @@ jobs:
           done
           echo "$n relevés horaires téléchargés"
           echo "ROOM_STATE_DIR=$DEST" >> "$GITHUB_ENV"
+      # #1185: the spending of the calls to Claude of a night that could not be saved (see below).
+      - name: Dépense IA d'une nuit non enregistrée
+        if: steps.check.outputs.configured == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ia-depense.enc.json
+          key: ia-depense-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ia-depense-
       - name: Collecte
         id: collect
         if: steps.check.outputs.configured == 'true'
@@ -170,6 +179,8 @@ jobs:
           # #794: 0 stops the explanation of a new tariff (empty = one text per change)
           EXPLICATION_TARIF: ${{ vars.EXPLICATION_TARIF }}
           IA_ALERT_FILE: ${{ runner.temp }}/ia.txt
+          # #1185: the ledger of these calls, encrypted like data/, written at every call
+          IA_LEDGER_FILE: ${{ runner.temp }}/ia-depense.enc.json
           # Optional: Netatmo weather station (see README)
           NETATMO_CLIENT_ID: ${{ secrets.NETATMO_CLIENT_ID }}
           NETATMO_CLIENT_SECRET: ${{ secrets.NETATMO_CLIENT_SECRET }}
@@ -225,6 +236,17 @@ jobs:
         run: |
           cd "$DATA_REPO"
           "$GITHUB_WORKSPACE/scripts/commit-data.sh" "data: jeton Netatmo renouvelé ($(date -u +%Y-%m-%d))" data/netatmo-token.enc.json
+
+      # #1185: the night is not on the branch (collection cut, write or push refused): what Claude cost
+      # is kept in a cache, encrypted, and the next collection starts from it. Not in git, so that a
+      # refused push does not lose it too.
+      - name: Dépense IA gardée malgré l'échec
+        if: always() && steps.check.outputs.configured == 'true' && steps.commit.outcome != 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ia-depense.enc.json
+          key: ia-depense-${{ github.run_id }}-${{ github.run_attempt }}
 
       # #855: a document refused by the collector leaves the night green (the rest is committed and
       # published), but opens the same issue as a failure, and keeps it open.
@@ -302,8 +324,7 @@ jobs:
               echo jeton >> "$PUSH_FILE"
             else
               # Comment only when the list changed, not every night.
-              last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
-              [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+              last=$(scripts/dernier-dit.sh "$num")
               case "$last" in
                 *"$body"*) echo "Alerte déjà ouverte (#$num), inchangée." ;;
                 *)
@@ -340,8 +361,7 @@ jobs:
           Le reste de la collecte continue. L'application (État des données → État des sources) montre la dépense du mois face au plafond. Cette issue se fermera toute seule quand l'IA repartira."
               echo ia >> "$PUSH_FILE"
             else
-              last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
-              [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+              last=$(scripts/dernier-dit.sh "$num")
               case "$last" in
                 *"$body"*) echo "Alerte IA déjà ouverte (#$num), inchangée." ;;
                 *)
@@ -389,8 +409,7 @@ jobs:
           L'application (Paramètres → Alerte froid prolongé) indique quelle pièce correspond à chaque pseudonyme. Avec une collecte par nuit, l'alerte peut arriver jusqu'à 24 h après la journée froide : ce n'est pas un dispositif de sécurité. Cette issue se fermera toute seule au retour au-dessus du seuil."
               echo froid >> "$PUSH_FILE"
             else
-              last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
-              [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+              last=$(scripts/dernier-dit.sh "$num")
               case "$last" in
                 *"$body"*) echo "Alerte froid déjà ouverte (#$num), inchangée." ;;
                 *)
@@ -526,8 +545,7 @@ jobs:
           L'application (Paramètres → État des appareils) indique la pièce et le module concernés. Cette issue se fermera toute seule quand tout répondra de nouveau."
               echo appareil >> "$PUSH_FILE"
             else
-              last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
-              [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+              last=$(scripts/dernier-dit.sh "$num")
               if [ "$state" = partiel ] && [ -z "$(printf '%s\n' "$body" | grep -vxF -e "$last")" ]; then
                 echo "Alerte appareil déjà ouverte (#$num), inchangée : relevé partiel."; exit 0
               fi
