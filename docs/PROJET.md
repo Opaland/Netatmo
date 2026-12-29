@@ -55,10 +55,10 @@ qui travaillent sur le dépôt.
 
 ## 5. Revue multi-personas (obligatoire à chaque version)
 
-- **72 personas** depuis la fin de la v1.6 (50 initiaux, 2 ajoutés en v1.2, 10 en v1.4, 10 en fin de v1.6), répartis en
+- **81 personas** depuis le 29/12/2026 (50 initiaux, 2 ajoutés en v1.2, 10 en v1.4, 10 en fin de v1.6, 9 le 29/12), répartis en
   familles (foyer, énergie, domotique, UX et accessibilité, sécurité et juridique, dev et exploitation,
   diffusion, IA et données). La liste de référence est dans `docs/bmad/02-revue-50-personas.md`
-  (§ 12 et § 13 pour les ajouts) ; on peut en ajouter, jamais en retirer sans le noter.
+  (§ 12 à § 14 pour les ajouts) ; on peut en ajouter, jamais en retirer sans le noter.
 - À chaque version : un fichier `docs/bmad/revues/vX.Y.md` avec, pour chaque persona, son verdict sur
   la version livrée (👍/👎) et une proposition ; puis la synthèse « besoins × impact ».
 - **Chaque persona a son issue** (étiquette `persona` + famille, titre « Persona #N · … ») : elle porte
@@ -155,7 +155,7 @@ Pendant la v1.5 et la v1.6, les revues multi-personas continuent (cadrage et fin
 propositions de **nouvelles fonctions** vont au jalon suivant (v1.7 ou v2), pas à la version en cours.
 
 La suite (v1.8 à v3.1, ce qui pourrait venir après, à décider par le propriétaire, jalon « Matériel (attend le propriétaire) ») et la **règle de passage d'une
-version à la suivante** (12/11/2026 : revue par les 72 personas et revue design obligatoires, défauts
+version à la suivante** (12/11/2026 : revue par les 81 personas et revue design obligatoires, défauts
 bloquants corrigés avant la clôture, version suivante sans validation explicite, choix de produit,
 design et architecture au propriétaire sans bloquer l'enchaînement) sont dans
 [`bmad/feuille-de-route.md`](bmad/feuille-de-route.md).

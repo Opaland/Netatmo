@@ -211,3 +211,48 @@ porte sur l'application v1.6 ; chaque persona a son issue (« Persona #N · … 
 - **70 · Testeur QA exigeant (balayage e2e)** — Ne croit un test que s'il l'a vu rouge ; lance le balayage sur tous les jeux de données, compare la démo et le site publié, et lit chaque échec attendu.
 - **71 · Propriétaire d'une voiture électrique qui recharge en heures creuses** — Recharge sa voiture la nuit en heures creuses sur une prise renforcée ; veut le coût réel par mois et la preuve que la recharge ne déborde pas en heures pleines.
 - **72 · Aidant qui installe la vue Proche à un parent** — Installe l'appli sur le téléphone de sa mère : premier lancement, vue simple, invitation par QR ; veut que sa mère ne se perde jamais et qu'il sache si le logement reste froid.
+
+## 14. Personas ajoutés le 29/12/2026
+
+Ajoutés à la demande du propriétaire, après une relecture des 72 personas face à la v3.5.3 : la liste
+couvrait bien la technique et l'énergie, peu la santé, l'été, les petits budgets et ce qui se passe hors de
+l'application (la nuit, sur un autre appareil, si le propriétaire n'est plus là). Le panel passe à
+**81 personas**. Verdicts rendus sur le code et la démonstration, sans vraies données ni vrai téléphone ;
+➖ = répond en partie. La dernière colonne est la fiche du persona ; le récit est après la proposition.
+
+| # | Persona | Famille | Besoin principal | Verdict v3.5.3 | Proposition concrète | Issue |
+|---|---|---|---|---|---|---|
+| 73 | Foyer au budget serré qui baisse le chauffage | Foyer et famille | Payer moins sans vivre dans le froid, et savoir quand l'économie est une privation | 👎 | Dire sous le verdict quand la baisse vient de pièces restées froides (#1195) | #1204 |
+| 74 | Personne asthmatique ou allergique | Foyer et famille | Savoir quelles pièces restent humides avant que des moisissures s'installent | 👎 | Même verdict sur 90 jours pour les pièces de vie qui ont un module (#1196) | #1205 |
+| 75 | Occupant d'une chambre sous les toits l'été | Foyer et famille | Savoir quelles pièces surchauffent, combien de temps, et si la nuit les rafraîchit | 👎 | Heures trop chaudes par pièce, jour et nuit, comparées à l'été précédent (#1197) | #1206 |
+| 76 | Membre du foyer qui passe d'un appareil à l'autre | Foyer et famille | Retrouver sur l'ordinateur ce qui a été saisi sur le téléphone | 👎 | Un export chiffré des saisies, relu sur l'autre appareil (#1194) | #1207 |
+| 77 | Proche qui reprend la maison sans connaître GitHub | Foyer et famille | Savoir ce qui tourne, où, ce que cela coûte et comment l'arrêter ou le garder | 👎 | Une fiche de deux pages à imprimer, sans aucun secret (#1198) | #1208 |
+| 78 | Personne réveillée par une notification | UX et accessibilité | Recevoir les alertes utiles sans être dérangée la nuit | ➖ | Une plage calme par appareil (#1199) | #1209 |
+| 79 | Personne qui lance les lessives | Énergie et climat | Savoir si c'est le bon moment pour lancer une machine, et ce que l'attente rapporte | ➖ | La plage en cours ou la prochaine, et le gain en euros (#1200) | #1210 |
+| 80 | Foyer équipé d'un Linky, sans radiateurs Intuis | Business et diffusion | Suivre sa facture et sa veille avec son seul compteur | 👎 | Une étude avant de construire : quels écrans tiennent avec le seul Linky (#1202) | #1211 |
+| 81 | Personne qui commande son téléphone à la voix ou au contacteur | UX et accessibilité | Atteindre chaque commande sans toucher l'écran, en disant le mot affiché | 👍 | Activer la règle dans le balayage (#1201) | #1212 |
+
+**Fiches.**
+
+- **73 · Foyer au budget serré qui baisse le chauffage** — Baisse les radiateurs dès que la mensualité monte. Lit « moins que d'habitude » comme une bonne note, alors que le salon est resté à 16 °C. Constat : le verdict félicite une baisse sans regarder la température des pièces.
+- **74 · Personne asthmatique ou allergique** — Respire mal dans une pièce qui condense. Veut savoir où aérer et si cela a suffi, pas recevoir un avis médical. Constat : l'humidité n'est suivie que dans une cave ; une pièce de vie n'a qu'une moyenne.
+- **75 · Occupant d'une chambre sous les toits l'été** — Dort mal pendant les vagues de chaleur. Hésite entre fermer les volets, aérer la nuit et isoler les combles. Constat : aucun écran ne compte les heures trop chaudes : le confort n'est jugé que l'hiver.
+- **76 · Membre du foyer qui passe d'un appareil à l'autre** — Saisit une facture sur le téléphone, veut la comparer le soir sur grand écran et trouve une page vide. Constat : factures, travaux, gestes, budget et mensualités restent sur l'appareil ; la sauvegarde chiffrée ne les contient pas.
+- **77 · Proche qui reprend la maison sans connaître GitHub** — N'a jamais ouvert GitHub. Doit reprendre la maison du jour au lendemain et ne sait pas que l'appli existe, ni que l'historique dépend d'une phrase. Constat : la reprise n'est écrite que pour un développeur ; rien n'aide à transmettre la phrase de passe.
+- **78 · Personne réveillée par une notification** — Dort avec le téléphone à côté du lit. Au deuxième réveil avant l'aube, elle coupera toutes les notifications, y compris celle du froid. Constat : on choisit quelles alertes recevoir, pas à quelle heure ; la collecte part avant l'aube.
+- **79 · Personne qui lance les lessives** — Lance trois ou quatre cycles par semaine entre deux occupations. Veut une réponse en une ligne, et savoir quand le gain ne vaut pas l'attente. Constat : les prises donnent les kWh par jour et le contrat ses plages, mais rien ne dit « maintenant » ni « à partir de ».
+- **80 · Foyer équipé d'un Linky, sans radiateurs Intuis** — A vu l'appli chez un proche. Chauffage au gaz ou radiateurs ordinaires, un Linky, parfois deux prises connectées. Constat : la collecte s'arrête sans identifiants Intuis.
+- **81 · Personne qui commande son téléphone à la voix ou au contacteur** — Mains qui tremblent ou bras immobilisé. Dit « Toucher Pièces » et attend que l'onglet s'ouvre ; un glisser sans autre moyen l'arrête. Constat : 63 pages mesurées sans écart entre le mot affiché et le nom lu, mais aucun test ne le garde ; aucun essai sur un vrai téléphone.
+
+**Les 72 autres, relus sur la v3.5.3.** Un seul verdict change depuis la
+[revue de la v3.2](revues/v3.2.md) : l'électricien qui lit les tableaux (66) passe de ➖ à 👍, l'inventaire des tableaux et la
+couverture de mesure étant livrés (#1054, #1066). Le total est de 56 👍, 18 ➖ et 7 👎 sur 81. Ce n'est pas une
+revue de fin de version : le besoin restant de chacun est écrit en tête de sa fiche GitHub.
+
+**Personas proches, gardés.** 56 et 66 (électriciens), 60 et 71 (voiture électrique), 36 et 70 (testeurs),
+55 et 72 (aidants) se recouvrent en partie : les juger ensemble évite de compter deux fois le même besoin.
+Aucune voiture électrique n'est prévue dans ce foyer (#350) : 60 et 71 ne pèsent que pour d'autres foyers.
+
+**Envisagés, non retenus.** Lecteur non francophone et acheteur ou vendeur du logement (aucun besoin constaté) ;
+enfant (couvert par 3 et 59) ; responsable du budget de l'IA (couvert par 48) ; foyer dont les heures creuses
+changent (couvert par 12 et 56).

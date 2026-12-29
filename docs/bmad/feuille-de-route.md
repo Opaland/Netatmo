@@ -66,7 +66,7 @@ version ne le prend tant que la condition n'est pas levée) :
 Demandée par le propriétaire le 12/11/2026.
 
 1. À la fin de chaque version, deux revues sont **obligatoires** :
-   - une **revue par personas**, les 72, sur le modèle de [`revues/v1.7.md`](revues/v1.7.md) ;
+   - une **revue par personas**, les 81, sur le modèle de [`revues/v1.7.md`](revues/v1.7.md) ;
    - une **revue design** des écrans nouveaux ou changés.
 
    Le tableau des hauteurs d'écran de la revue et les marges sous les limites se mesurent par

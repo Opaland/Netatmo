@@ -10,14 +10,14 @@ agents IA autour de rôles successifs, chacun produisant un artefact qui sert d'
 **Analyst** (brief) → **PM** (PRD) → **Architect** (architecture) → **PO / Scrum Master** (épopées et
 récits) → **Dev** → **QA**. Les artefacts sont versionnés avec le code et restent la source de vérité :
 un agent ou un humain qui reprend le projet part de ces fichiers, pas de l'historique d'une conversation.
-Ce dossier ajoute une revue par 72 personas pour mesurer les besoins avant de construire.
+Ce dossier ajoute une revue par 81 personas pour mesurer les besoins avant de construire.
 
 ## Fichiers
 
 | # | Fichier | Rôle BMAD | Contenu |
 |---|---|---|---|
 | 01 | [01-project-brief.md](01-project-brief.md) | Analyst | Problème, utilisateurs, objectifs, KPI, contraintes, risques |
-| 02 | [02-revue-50-personas.md](02-revue-50-personas.md) | Analyst / UX | 50 personas, verdicts, propositions, synthèse des 15 besoins, mesure du besoin domotique et IA ; § 12 : personas 51 à 62 ajoutés ; § 13 : personas 63 à 72 (fin de v1.6) |
+| 02 | [02-revue-50-personas.md](02-revue-50-personas.md) | Analyst / UX | 50 personas, verdicts, propositions, synthèse des 15 besoins, mesure du besoin domotique et IA ; § 12 : personas 51 à 62 ajoutés ; § 13 : personas 63 à 72 (fin de v1.6) ; § 14 : personas 73 à 81 (29/12/2026) |
 | — | [revues/](revues/) | Analyst / PO | Revue de cadrage et de fin de chaque version (v1.2 à v3.1), puis [v3.2](revues/v3.2.md) pour les travaux d’après la v3.1 |
 | 03 | [03-prd.md](03-prd.md) | PM | Vision, personas retenus, exigences FR / NFR, hors périmètre, plan de versions |
 | 04 | [04-architecture.md](04-architecture.md) | Architect | Architecture actuelle, modèle de données chiffré, couche IA, pont local, ADR |
