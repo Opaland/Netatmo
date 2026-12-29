@@ -223,6 +223,26 @@ def test_an_invalid_subscription_is_refused_without_being_quoted(case):
     assert not any(part in str(err.value) for part in ("fictif", "BCVx", "BTBZ", "yfWP"))
 
 
+@pytest.mark.parametrize("calme", CASES["quiet"]["valid"], ids=str)
+def test_the_quiet_range_of_a_device_goes_back_to_it_inside_the_encrypted_message(calme):
+    """#1199: its service worker, which knows the local time, decides (web/public/sw-push.js)."""
+    got = push.parse_subscription(json.dumps({**json.loads(sub()), "calme": calme}))
+    assert got.quiet == (calme["from"], calme["to"])
+    service = Service()
+    push.send([(1, push.Event("veille")), (1, push.TRIAL)], {1: got}, SITE, service.client())
+    for request in service.requests:
+        assert message(decrypt(request.content))["calme"] == calme
+        assert len(request.content) == 86 + push.PADDED + 16  # the size does not tell that there is one
+
+
+@pytest.mark.parametrize("calme", CASES["quiet"]["none"], ids=str)
+def test_without_a_readable_quiet_range_the_message_is_the_one_of_before(calme):
+    got = push.parse_subscription(json.dumps({**json.loads(sub()), "calme": calme}))
+    assert got.quiet is None and push.parse_subscription(sub()).quiet is None
+    assert push.payload(push.Event("veille"), got.quiet) == push.payload(push.Event("veille"))
+    assert "calme" not in json.loads(push.payload(push.Event("veille")))
+
+
 def test_a_point_that_is_not_on_the_curve_is_refused():
     off = unb64(b"\x04" + b"\x01" * 64)
     with pytest.raises(push.PushError):
@@ -382,6 +402,20 @@ def test_the_command_sends_what_the_alert_steps_wrote(env, capsys):
     out = capsys.readouterr().out
     assert "3 notifications envoyées" in out
     assert not any(part in out for part in ("fictif", RFC_AUTH, RFC_UA_PUBLIC, VAPID))
+
+
+def test_the_quiet_range_is_never_in_the_log(env, capsys):
+    """#1199: read or not, sent or refused, the log does not say that a device has a range."""
+    logs = set()
+    for calme in (None, {"from": 1317, "to": 433}, {"from": 1317, "to": "433"}):
+        for status in (201, 410, 403, 500):
+            use(env, Service(status))
+            env.setenv("PUSH_SUBSCRIPTION_1", json.dumps({**json.loads(sub()), "calme": calme}))
+            cli.main(["notifier"])
+            out = capsys.readouterr()
+            assert not any(part in out.out + out.err for part in ("1317", "433", "calme"))
+            logs.add((status, out.out + out.err))
+    assert len(logs) == 4  # the same words with and without a range
 
 
 def test_no_alert_tonight_means_no_call(env, capsys):

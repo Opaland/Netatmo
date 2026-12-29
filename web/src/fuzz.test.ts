@@ -805,17 +805,20 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
 describe('#800 fuzz : notifications (préférence relue, abonnement du navigateur, message du service worker)', () => {
   const codes: readonly string[] = ALERTES.map((a) => a.code);
   const good = pushCases.subscriptions.valid[0].raw;
+  const calme = (r: Rng) => (r() < 0.5 ? anyValue(r) : { from: pick(r, [...NUMBERS, 1320, 480]), to: pick(r, [...NUMBERS, 480, 0]) });
+  const quietOk = (q?: { from: number; to: number }) => q === undefined || ([q.from, q.to].every((m) => Number.isInteger(m) && m >= 0 && m < 1440) && q.from !== q.to);
   const HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com)$/;
 
   it('préférence de l’appareil : null, ou un emplacement de 1 à SLOTS, des alertes connues une fois, une marque en hexadécimal', () => {
     fuzz('parseDevicePref', (r) => {
-      const raw = r() < 0.5 ? anyValue(r) : { slot: pick(r, [...NUMBERS, 1, 2, 6]), alertes: r() < 0.5 ? anyValue(r) : [pick(r, codes), pick(r, STRINGS), pick(r, codes)], id: r() < 0.6 ? '0123456789abcdef' : anyValue(r) };
+      const raw = r() < 0.5 ? anyValue(r) : { slot: pick(r, [...NUMBERS, 1, 2, 6]), alertes: r() < 0.5 ? anyValue(r) : [pick(r, codes), pick(r, STRINGS), pick(r, codes)], id: r() < 0.6 ? '0123456789abcdef' : anyValue(r), calme: calme(r) };
       const p = parseDevicePref(raw);
       notPolluted();
       if (p === null) return;
       assert(Number.isInteger(p.slot) && p.slot >= 1 && p.slot <= SLOTS, `emplacement ${p.slot}`);
       assert(/^[0-9a-f]{16}$/.test(p.id), `marque ${p.id}`);
       assert(p.alertes.every((a) => codes.includes(a)) && new Set(p.alertes).size === p.alertes.length, 'alertes');
+      assert(quietOk(p.calme), 'plage calme');
       assert(JSON.stringify(parseDevicePref(JSON.parse(JSON.stringify(p)))) === JSON.stringify(p), 'relue différente');
     });
   });
@@ -831,6 +834,7 @@ describe('#800 fuzz : notifications (préférence relue, abonnement du navigateu
               keys: r() < 0.7 ? { p256dh: r() < 0.7 ? good.keys.p256dh : anyValue(r), auth: r() < 0.7 ? good.keys.auth : anyValue(r) } : anyValue(r),
               vapid: r() < 0.7 ? good.vapid : anyValue(r),
               alertes: r() < 0.4 ? undefined : r() < 0.5 ? [pick(r, codes), pick(r, STRINGS)] : anyValue(r),
+              calme: calme(r),
             };
       const s = parseSubscription(raw);
       notPolluted();
@@ -840,6 +844,7 @@ describe('#800 fuzz : notifications (préférence relue, abonnement du navigateu
       assert(s.endpoint.length <= 2000, 'adresse trop longue');
       assert(keyBytes(s.keys.p256dh)?.length === 65 && keyBytes(s.keys.auth)?.length === 16 && keyBytes(s.vapid)?.length === 32, 'tailles des clés');
       assert(s.alertes.every((a) => codes.includes(a)) && new Set(s.alertes).size === s.alertes.length, 'alertes');
+      assert(quietOk(s.calme), 'plage calme');
       assert(JSON.stringify(parseSubscription(JSON.parse(subscriptionJson(s)))) === JSON.stringify(s), 'relu différent');
     });
   });

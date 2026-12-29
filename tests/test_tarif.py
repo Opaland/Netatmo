@@ -171,6 +171,30 @@ def test_each_season_has_its_ranges(tmp_path):
     assert set(f["apres"]["heures_creuses_par_jour"]) == {"été", "hiver"}
 
 
+def test_an_hour_cut_by_a_range_is_split_as_its_half_hours_were_read(tmp_path):
+    """#1217: off-peak from 22:30, the water heater (1 kWh) from 22:30 to 23:00: nothing in peak hours."""
+    store = home(tmp_path, offpeak=[typed(1350, 390)])
+    days = [(LAST - timedelta(days=i)).isoformat() for i in range(365)]
+    for d in days:
+        for h in range(4):
+            store.doc(f"{d[:4]}.hourly")["hourly"]["r2"].pop(f"{d}T{h:02d}")
+        store.put(f"{d[:4]}.hourly", "hourly", "r2", f"{d}T22", 4000)
+
+    def in_peak() -> int:
+        return facts_of(store)["chauffe_eau"]["kwh_en_heures_pleines_apres_sans_recalage"]
+
+    assert in_peak() == 2 * 365  # no half hour read: an even split
+    for i, d in enumerate(days):  # its energy is off-peak, or peak months ago: both columns count
+        cols = [[0] * 48, [0] * 48, None, None]
+        cols[1 if i < 100 else 0][45] = 4000
+        store.put(f"{d[:4]}.room30", "rooms", "r2", d, cols)
+    assert in_peak() == 0 and facts_of(store)["chauffe_eau"]["kwh"] == 4 * 365
+    for d in days:  # one half hour of the two unknown: an even split again
+        for col in store.doc(f"{d[:4]}.room30")["rooms"]["r2"][d][:2]:
+            col[44] = None
+    assert in_peak() == 2 * 365
+
+
 def test_another_offer_and_another_power(tmp_path):
     f = facts_of(home(tmp_path, contract=[*HPHC, {"from": DAY, "offer": "edf-trv-base", "kva": 9}]))
     assert f["ce_qui_change"] == ["l'offre"] and "part_heures_creuses_pct" not in f["apres"]
@@ -221,7 +245,7 @@ def test_ranges_typed_for_a_season_win_over_those_read_as_in_the_app(tmp_path):
 def test_after_the_change_the_ranges_before_are_read_before_it(tmp_path):
     """The change is 19 days old: the half hours since then already show the new ranges."""
     day = (LAST - timedelta(days=19)).isoformat()
-    store = home(tmp_path, offpeak=[typed(600, 1080, day)])
+    store = home(tmp_path, days=385, offpeak=[typed(600, 1080, day)])
     for i in range(20):
         d = (LAST - timedelta(days=i)).isoformat()
         off = [500 if 20 <= j < 36 else 0 for j in range(48)]
@@ -229,6 +253,30 @@ def test_after_the_change_the_ranges_before_are_read_before_it(tmp_path):
     f = facts_of(store)
     assert f["deja_en_vigueur"] is True and f["ecart_eur"] == 146
     assert f["avant"]["heures_creuses_par_jour"] == {"toute_l_annee": {"heures_la_nuit": 8.0, "heures_en_journee": 0.0}}
+
+
+def test_the_year_priced_stops_on_the_eve_of_a_past_change(tmp_path):
+    """#1214: moved 59 days ago, the water heater reset to the new hours since: those days are not « before »."""
+    day = (LAST - timedelta(days=59)).isoformat()
+    store = home(tmp_path, days=430, half_hours=False, offpeak=[typed(600, 1080, day)])
+    half_hours(store, range(60, 430), NIGHT_OFF)
+    for i in range(60):
+        d = (LAST - timedelta(days=i)).isoformat()
+        for h in range(4):
+            store.doc(f"{d[:4]}.hourly")["hourly"]["r2"].pop(f"{d}T{h:02d}")
+            store.put(f"{d[:4]}.hourly", "hourly", "r2", f"{d}T{h + 10:02d}", 1000)
+    f = facts_of(store)
+    assert f["ecart_eur"] == 146 and f["jours_comptes"] == 365
+    assert f["chauffe_eau"]["kwh_en_heures_pleines_avant"] == 0
+
+
+def test_the_highest_power_is_the_one_of_the_year_priced(tmp_path):
+    day = (LAST - timedelta(days=9)).isoformat()
+    store = home(tmp_path, days=380, contract=[*HPHC, {**HPHC[0], "from": day, "kva": 6}])
+    store.put("linky", "pmax", LAST.isoformat(), None, 7.9)
+    store.put("linky", "pmax", (LAST - timedelta(days=10)).isoformat(), None, 7.4)
+    store.put("linky", "pmax", (LAST - timedelta(days=375)).isoformat(), None, 8.8)
+    assert facts_of(store)["puissance_maximale_relevee_kva"] == 7.4
 
 
 # ------------------------------------------------------------------ the text
@@ -241,6 +289,71 @@ def test_one_text_per_change_and_one_more_when_corrected(tmp_path):
     assert len(client.created) == 1
     store.meta["offpeak"] = [typed(660, 1140)]
     assert tariff.generate(store, client=client) and len(client.created) == 2
+
+
+def test_the_same_ranges_in_another_order_are_one_change(tmp_path):
+    ranges = [typed(600, 780), typed(60, 360, season="summer"), typed(60, 360, season="winter"), typed(1320, 360, None)]
+    store, client = home(tmp_path, offpeak=ranges), FauxClaude([reponse("Rien.")])
+    assert tariff.generate(store, client=client)
+    store.meta["offpeak"] = ranges[::-1]
+    assert not tariff.generate(store, client=client) and len(client.created) == 1 and tariff.meta_flag(store)
+
+
+def test_the_note_of_the_published_demo_is_the_one_of_its_change():
+    assert tariff.meta_flag(Store(ROOT / "web/public/demo", "demo"))
+
+
+def test_the_card_goes_with_its_change(tmp_path):
+    """#1216: the change explained is cancelled, or corrected without a new text yet."""
+    base = {"from": DAY, "offer": "edf-trv-base", "kva": 9}
+    store = home(tmp_path, contract=[*HPHC, base])
+    assert tariff.generate(store, client=FauxClaude([reponse("Rien.")])) and tariff.meta_flag(store)
+    store.meta["contract"] = [*HPHC, {**base, "kva": 6}]
+    assert tariff.meta_flag(store) == {}
+    store.meta["contract"] = HPHC
+    assert tariff.meta_flag(store) == {}
+    del store.meta["contract"]
+    assert tariff.meta_flag(store) == {}
+
+
+def test_the_card_stays_when_only_older_ranges_change(tmp_path):
+    """#1216: 9 → 6 kVA is still the change, whatever becomes of the ranges typed; the text is due again."""
+    store = home(tmp_path, contract=[*HPHC, {**HPHC[0], "from": DAY, "kva": 6}], offpeak=[typed(1320, 360, None)])
+    assert tariff.generate(store, client=FauxClaude([reponse("Rien.")])) and tariff.meta_flag(store)
+    for others in ([], [typed(60, 540, "2025-01-01")]):
+        store.meta["offpeak"] = others
+        assert tariff.meta_flag(store)
+        assert claude.due(store, tariff.TARIFF_NOTE, tariff.latest_change(store).period)
+    store.meta["offpeak"] = [typed(600, 1080)]  # the ranges move that day too: no longer the change explained
+    assert tariff.meta_flag(store) == {}
+
+
+def test_the_card_of_moved_ranges_follows_those_of_its_day(tmp_path):
+    store = home(tmp_path, offpeak=[typed(1320, 360, None), typed(600, 1080)])
+    assert tariff.generate(store, client=FauxClaude([reponse("Rien.")]))
+    store.meta["offpeak"] = [typed(600, 1080)]
+    assert tariff.meta_flag(store)
+    store.meta["offpeak"] = [typed(660, 1140)]
+    assert tariff.meta_flag(store) == {}
+
+
+def test_a_text_stored_without_its_subject_is_held_to_its_period(tmp_path):
+    store = home(tmp_path, offpeak=[typed(600, 1080)])
+    assert tariff.generate(store, client=FauxClaude([reponse("Rien.")]))
+    del store.doc(tariff.TARIFF_NOTE.document)["subject"]
+    assert tariff.meta_flag(store)
+    store.meta["offpeak"].append(typed(1320, 360, None))
+    assert tariff.meta_flag(store) == {}
+
+
+def test_the_card_stays_past_two_months_and_after_a_later_change(tmp_path):
+    """The app shows it six months: `latest_change` no longer sees it, or sees another one."""
+    store = home(tmp_path, offpeak=[typed(600, 1080)])
+    assert tariff.generate(store, client=FauxClaude([reponse("Rien.")]))
+    store.put("2027", "daily", "r1", "2027-06-01", 24000)
+    assert tariff.latest_change(store) is None and tariff.meta_flag(store)
+    store.meta["offpeak"].append(typed(660, 1140, "2027-07-01"))
+    assert tariff.latest_change(store).day == "2027-07-01" and tariff.meta_flag(store)
 
 
 def test_an_invented_number_is_rewritten_once(tmp_path):

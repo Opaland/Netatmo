@@ -182,14 +182,14 @@ toutes ouvertes.
   - **IA** : seuls les totaux du mois et au plus cinq jours inhabituels partent chez Anthropic, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et
     une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type (#721), et
     une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (pièces, chauffe-eau, prises, compteur Linky, degrés-jours, comparaison à la même période un an avant, coût, pistes d'économie, #722), et
-    une fois par mois, les faits des questions toutes faites (coût, froid, pièce, chauffe-eau, autres usages, premier geste, #727), une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur, #793), une fois par mois de chauffe, les pistes de réglage (consigne, température et kWh de chaque pièce la nuit et en journée, nombre de jours d’absence, #792), à chaque changement de tarif, les totaux des douze derniers mois avec l’ancien et le nouveau tarif (jour du changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, chauffe-eau, appareils à recaler ; jamais l’heure des plages) (#794), et,
+    une fois par mois, les faits des questions toutes faites (coût, froid, pièce, chauffe-eau, autres usages, premier geste, #727), une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur, #793), une fois par mois de chauffe, les pistes de réglage (consigne, température et kWh de chaque pièce la nuit et en journée, nombre de jours d’absence, #792), à chaque changement de tarif, les totaux des douze derniers mois d’avant le changement, avec l’ancien et le nouveau tarif (jour du changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, chauffe-eau, appareils à recaler ; jamais l’heure des plages) (#794), et,
     avec ces comparaisons, la date d'arrêt d'un radiateur arrêté volontairement, jamais le motif ni le texte saisi (#1030)
     (#720), les pièces, capteurs et prises sous
     pseudonyme (« Pièce A », « Capteur B », S-5.7, `collector/insights.py` `pseudonyms()` ; « prise 1 », #717), jamais
     leurs noms ; la correspondance reste dans les données chiffrées et l'application montre
     exactement ce qui a été envoyé (#365).
   - **notifications sur le téléphone** (#800, facultatif) : l'abonnement de chaque appareil (son
-    adresse chez le service de push de son navigateur, ses clés, les alertes choisies, la clé qui
+    adresse chez le service de push de son navigateur, ses clés, les alertes choisies, sa plage calme, la clé qui
     signe ses messages) est scellé dans le navigateur et gardé en secret du dépôt
     (`PUSH_SUBSCRIPTION_1` à `_6`), illisible ensuite ; le texte d'une notification ne porte **ni
     valeur ni nom** (un titre, une phrase fixe, l'écran à ouvrir ; la date pour un jour inhabituel) ;

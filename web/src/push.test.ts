@@ -12,7 +12,9 @@ import {
   generateVapid,
   keyBytes,
   parseDevicePref,
+  parseQuiet,
   parseSubscription,
+  quietTyped,
   slotOf,
   slotSecret,
   subscriptionJson,
@@ -102,6 +104,36 @@ describe('#800 choix gardé sur l’appareil', () => {
     expect(id).toMatch(/^[0-9a-f]{16}$/);
     expect(await endpointId(cases.endpoints.allowed[0])).toBe(id);
     expect(await endpointId(cases.endpoints.allowed[1])).not.toBe(id);
+  });
+});
+
+describe('#1199 plage calme', () => {
+  const raw = cases.subscriptions.valid[0].raw;
+
+  it.each(cases.quiet.valid)('read, sealed and read back: %j', (calme) => {
+    expect(parseQuiet(calme)).toEqual(calme);
+    const sub = parseSubscription({ ...raw, calme })!;
+    expect(sub.calme).toEqual(calme);
+    expect(JSON.parse(subscriptionJson(sub)).calme).toEqual(calme);
+    expect(parseDevicePref({ slot: 1, alertes: [], id: '0'.repeat(16), calme })?.calme).toEqual(calme);
+  });
+
+  it.each(cases.quiet.none.map((calme) => ({ calme })))('no range, and the subscription stays valid: %j', ({ calme }) => {
+    expect(parseQuiet(calme)).toBeNull();
+    expect(parseSubscription({ ...raw, calme })).toEqual(parseSubscription(raw));
+    expect(parseDevicePref({ slot: 1, alertes: [], id: '0'.repeat(16), calme })).toEqual({ slot: 1, alertes: [], id: '0'.repeat(16) });
+  });
+
+  it('none by default: a subscription and a choice made before it are read, without a range', () => {
+    expect(parseSubscription(raw)).not.toBeNull();
+    expect(parseSubscription(raw)).not.toHaveProperty('calme');
+    expect(parseDevicePref({ slot: 1, alertes: [], id: '0'.repeat(16) })).not.toHaveProperty('calme');
+  });
+
+  it('the form: two empty fields are no range; one alone, two equal or a half-typed one is told', () => {
+    expect(quietTyped(NaN, NaN)).toBeNull();
+    expect(quietTyped(1320, 480)).toEqual({ from: 1320, to: 480 });
+    for (const [from, to] of [[1320, NaN], [NaN, 480], [480, 480], [-1, NaN], [-1, -1]]) expect(quietTyped(from, to), `${from} ${to}`).toMatch(/Plage calme/);
   });
 });
 
@@ -214,6 +246,17 @@ describe('#800 activer les notifications sur cet appareil', () => {
     expect(done).toEqual({ ok: true, slot: 4 });
     expect(f.log).toEqual(['permission', 'names', 'unsubscribe', 'subscribe', 'seal PUSH_SUBSCRIPTION_4']);
     expect(parseSubscription(JSON.parse(f.sealed.get(slotSecret(4))!))!.alertes).toEqual([]);
+  });
+
+  it('#1199: the quiet range is sealed with the subscription and remembered here; none unless given', async () => {
+    const f = fakes();
+    await activate(f.deps, ['jour'], null, { from: 1320, to: 480 });
+    expect(parseSubscription(JSON.parse(f.sealed.get(slotSecret(1))!))!.calme).toEqual({ from: 1320, to: 480 });
+    expect(f.pref()?.calme).toEqual({ from: 1320, to: 480 });
+    const none = fakes();
+    await activate(none.deps, ['jour'], null);
+    expect(JSON.parse(none.sealed.get(slotSecret(1))!)).not.toHaveProperty('calme');
+    expect(none.pref()).not.toHaveProperty('calme');
   });
 
   it('refused by the reader: nothing is asked of GitHub, nothing is subscribed', async () => {

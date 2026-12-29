@@ -5,11 +5,13 @@ off-peak ranges « à compter du » a day (`meta.offpeak`, collector/offpeak.py)
 when its day is still to come or at most `RECENT_DAYS` old: before it costs anything, when it was typed in
 time. One text per change, none on an ordinary night.
 
-The CODE computes every number: the last twelve months are priced twice, with the tariff before the change
-and with the one after it, on the same kWh and AT THE SAME PRICE LIST (the one in force on the last day of
+The CODE computes every number: the last twelve months before the change (up to its eve once it is in force:
+the days after it already hold the new habits, #1214) are priced twice, with the tariff before the change and
+with the one after it, on the same kWh and AT THE SAME PRICE LIST (the one in force on the last day of
 data), so that the difference is the change alone and never a rise of the prices.
 
-- The radiators and the water heater: their hourly readings, each hour under the ranges of its season.
+- The radiators and the water heater: their hourly readings, each hour under the ranges of its season, split
+  between its two half hours as those were read (evenly without them, #1217).
 - The rest of the home (Linky minus them): spread evenly over the day, the app's own assumption
   (web/src/analysis.ts `daySplits`): its off-peak share only moves with the number of off-peak hours.
 - The ranges before: those typed for a season, else those read in the half hours of the radiators (where
@@ -29,6 +31,7 @@ import hashlib
 import json
 import logging
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -49,10 +52,10 @@ OFFER_NAMES = {HPHC: "heures pleines / heures creuses", "edf-trv-base": "prix un
 SEASON_NAMES = {"summer": "été", "winter": "hiver"}
 
 # Proposed: a change older than two months has shown on a bill already.
-RECENT_DAYS = 60
+RECENT_DAYS = 60  # web/src/tariff-note.ts EXPLAINED_DAYS, held by tariff-note.test.ts
 YEAR = 365
 # Proposed: under 300 priced days a season weighs too little to call the total « a year ».
-MIN_DAYS = 300
+MIN_DAYS = 300  # web/src/tariff-note.ts PRICED_MIN_DAYS, held by tariff-note.test.ts
 # The hourly readings of a day must hold at least this share of its daily total, room by room.
 HOURLY_MIN_SHARE = 0.9
 # Days of half hours read before the change to know the old ranges, then the whole year if they leave a
@@ -67,8 +70,8 @@ MAX_UNDECIDED = 6
 NIGHT = [i >= 44 or i < 16 for i in range(SLOTS)]  # 22:00 → 08:00, the rest is « en journée »
 
 SYSTEM = """Tu expliques à un foyer français, en français simple, ce que change pour lui un nouveau tarif \
-d'électricité. Les données (en JSON) sont calculées par l'application sur ses 12 derniers mois : le même \
-usage, compté avec l'ancien tarif puis avec le nouveau, aux mêmes prix officiels.
+d'électricité. Les données (en JSON) sont calculées par l'application sur les 12 derniers mois d'avant le \
+changement : le même usage, compté avec l'ancien tarif puis avec le nouveau, aux mêmes prix officiels.
 
 Règles impératives :
 - 90 mots au plus, en deux courts paragraphes, sans titre, sans liste, sans formule de politesse.
@@ -84,7 +87,8 @@ négatif une économie. Un écart de quelques euros par an est négligeable : di
 (contacteur heures creuses), il suit seul ; s'il a sa propre programmation, il faut la changer. Tu ne sais \
 pas lequel des deux s'applique : dis les deux.
 - « jours_comptes » : quand il en manque, dis que le total ne porte pas sur une année entière.
-- « deja_en_vigueur » : faux, le changement est à venir, parle au futur.
+- « deja_en_vigueur » : faux, le changement est à venir, parle au futur ; vrai, l'année comptée s'arrête à la \
+veille du changement, ne l'appelle pas « vos 12 derniers mois ».
 - « perimetre » dit ce qui est compté ; si ce n'est pas tout le logement, dis-le.
 - Ne conseille pas de changer d'offre. Les heures exactes sont affichées par l'application, pas dans les données.
 - Les prises ont des pseudonymes (« prise 1 ») : reprends-les tels quels."""
@@ -121,12 +125,25 @@ class Change:
     @property
     def period(self) -> str:
         """The key of its text: the same change typed again is not paid twice, a corrected one is."""
-        said = json.dumps([self.before, self.after, self.typed], sort_keys=True)
+        return self._key(self.typed)
+
+    @property
+    def subject(self) -> str:
+        """What its text is about: the ranges count only when they moved that day, never the older ones."""
+        return self._key([r for r in self.typed if self.ranges_moved and r.get("since") == self.day])
+
+    def _key(self, ranges: Sequence[dict]) -> str:
+        said = json.dumps([self.before, self.after, ranges], sort_keys=True)
         return f"{self.day}-{hashlib.sha256(said.encode()).hexdigest()[:10]}"
 
 
 def _day_before(day: str) -> str:
     return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+
+
+def _last_before(store: Store, day: str) -> str:
+    """The last day of data under the tariff before `day`: its eve, or the last reading for a change to come."""
+    return min(_day_before(day), store.last_day())
 
 
 def _contract_on(contract: list[dict], day: str) -> dict:
@@ -135,6 +152,25 @@ def _contract_on(contract: list[dict], day: str) -> dict:
         if p["from"] <= day:
             found = p
     return {"offer": found["offer"], "kva": found["kva"]}
+
+
+def _range_order(r: dict) -> tuple:
+    return r.get("since") or "", r["from"], r["to"], r.get("season") or ""
+
+
+def change_on(store: Store, day: str) -> Change | None:
+    """The change of tariff that starts on `day`, as the contract and the typed ranges tell it now; None when
+    nothing changes that day. Ranges that start later are not part of it."""
+    contract, typed = store.meta.get("contract"), store.meta.get("offpeak") or []
+    if not contract:
+        return None
+    before, after = _contract_on(contract, _day_before(day)), _contract_on(contract, day)
+    moved = any(r.get("since") == day for r in typed) and after["offer"] == HPHC
+    if before == after and not moved:
+        return None
+    # in one order: the same ranges typed in another one are the same change, not paid twice (#1218)
+    known = sorted((r for r in typed if (r.get("since") or "") <= day), key=_range_order)
+    return Change(day, before, after, tuple(known), moved)
 
 
 def latest_change(store: Store) -> Change | None:
@@ -149,10 +185,8 @@ def latest_change(store: Store) -> Change | None:
     for day in sorted({p["from"] for p in contract[1:]} | starts, reverse=True):
         if day < oldest:
             return None
-        before, after = _contract_on(contract, _day_before(day)), _contract_on(contract, day)
-        moved = day in starts and after["offer"] == HPHC
-        if before != after or moved:
-            return Change(day, before, after, tuple(typed), moved)
+        if change := change_on(store, day):
+            return change
     return None
 
 
@@ -192,7 +226,7 @@ def read_before(store: Store, day: str) -> list[float] | None:
     """The ranges read just before `day` (or on the last days of data, for a change to come). The year only
     fills the half hours the last weeks leave unknown: contradicted by one of them, or when they hold a
     move themselves, it tells an older placement, and nothing is known."""
-    end = min(_day_before(day), store.last_day())
+    end = _last_before(store, day)
     recent, year = (
         _read_share(store, (date.fromisoformat(end) - timedelta(days=back - 1)).isoformat(), end)
         for back in (READ_DAYS, YEAR)
@@ -259,11 +293,22 @@ def _hours(store: Store, first: str, last: str) -> dict[str, dict[str, list[floa
     return out
 
 
-def year_of(store: Store) -> Year | None:
-    """The last twelve months of data; with the Linky when it covers enough of them. A day a room in
+def _first_halves(store: Store, room: str, day: str) -> list[float]:
+    """The share of each hour's energy in its first half hour: as the half hours read it (#1217), an even split
+    without them. The hourly reading stays the total."""
+    cols = store.doc(doc_name(day[:4])).get("rooms", {}).get(room, {}).get(day)
+    if not cols:
+        return [0.5] * 24
+    peak, off = unpack(cols[0]), unpack(cols[1])
+    half = [None if p is None and o is None else (p or 0) + (o or 0) for p, o in zip(peak, off, strict=True)]
+    pairs = zip(half[::2], half[1::2], strict=True)
+    return [0.5 if a is None or b is None or not a + b else a / (a + b) for a, b in pairs]
+
+
+def year_of(store: Store, last: str) -> Year | None:
+    """The twelve months up to `last`; with the Linky when it covers enough of them. A day a room in
     service (`rooms_due`) is missing or not wholly read by the hour, or without the meter when it is counted,
     is left out: never a 0."""
-    last = store.last_day()
     first = (date.fromisoformat(last) - timedelta(days=YEAR - 1)).isoformat()
     rooms = {r["id"]: r.get("category") for r in store.meta.get("rooms", []) if r.get("category") != "ignore"}
     daily, hourly, due = store.daily(), _hours(store, first, last), rooms_due(store)
@@ -293,11 +338,11 @@ def year_of(store: Store) -> Year | None:
         for i in range(SLOTS):
             out.home[season][i] += rest
         for room, hours in good[day].items():
-            for h, wh in enumerate(hours):
-                for i in (2 * h, 2 * h + 1):
-                    out.home[season][i] += wh * scale / 2
+            for h, (wh, share) in enumerate(zip(hours, _first_halves(store, room, day), strict=True)):
+                for i, part in ((2 * h, share), (2 * h + 1, 1 - share)):
+                    out.home[season][i] += wh * scale * part
                     if rooms[room] == WATER_HEATER:
-                        out.water[season][i] += wh * scale / 2
+                        out.water[season][i] += wh * scale * part
     return out
 
 
@@ -331,7 +376,8 @@ def _ranges_said(by_season: dict[str, list[float]]) -> dict:
 
 def tariff_facts(store: Store, change: Change) -> dict | None:
     """Every number of the text, None when the ranges, the prices or a year of readings are missing."""
-    by_side, year = shares(store, change), year_of(store)
+    last = _last_before(store, change.day)
+    by_side, year = shares(store, change), year_of(store, last)
     if by_side is None or year is None:
         return None
     r1 = lambda v: round(v, 1)  # noqa: E731
@@ -377,7 +423,7 @@ def tariff_facts(store: Store, change: Change) -> dict | None:
         "ecart_eur": sides["apres"]["cout_total_eur"] - sides["avant"]["cout_total_eur"],
     }
     if change.before["kva"] != change.after["kva"]:
-        pmax = [v for d, v in store.doc("linky").get("pmax", {}).items() if d > _year_before(store.last_day())]
+        pmax = [v for d, v in store.doc("linky").get("pmax", {}).items() if _year_before(last) < d <= last]
         if pmax:
             facts["puissance_maximale_relevee_kva"] = r1(max(pmax))
     if change.before["offer"] == change.after["offer"] == HPHC and change.ranges_moved:
@@ -417,8 +463,18 @@ def _machines(store: Store) -> list[dict]:
 
 # ------------------------------------------------------------------ the night
 def meta_flag(store: Store) -> dict:
-    """{"has_tariff_note": True} once tarif.enc.json holds a text (the night and the demo, one rule)."""
-    return {"has_tariff_note": True} if claude.stored(store, TARIFF_NOTE).get("markdown") else {}
+    """{"has_tariff_note": True} once tarif.enc.json holds a text (the night and the demo, one rule) and as long
+    as its change is still the one of the contract (#1216). Not `latest_change`: the app shows the card for
+    longer than `RECENT_DAYS`. Ranges older than the change may go or come (`Change.subject`); a text stored
+    without its subject is held to its whole period."""
+    note = claude.stored(store, TARIFF_NOTE)
+    if not note.get("markdown"):
+        return {}
+    change = change_on(store, note["day"])
+    if change is None:
+        return {}
+    same = change.subject == note["subject"] if "subject" in note else change.period == note["period"]
+    return {"has_tariff_note": True} if same else {}
 
 
 def generate(store: Store, client=None) -> bool:
@@ -445,6 +501,7 @@ def generate(store: Store, client=None) -> bool:
         answer,
         period=change.period,
         day=change.day,
+        subject=change.subject,
         markdown=restore_names(answer.text, names),
         facts=facts,
         pseudonyms=names,

@@ -1,6 +1,10 @@
 // #794: « Votre nouveau tarif », the card of what the collector computed and the AI explained.
 import { describe, expect, it } from 'vitest';
-import { explainHtml, tariffNoteHtml, tariffNoteOf } from './tariff-note';
+import { addDays } from './aggregate';
+import { EXPLAINED_DAYS, PRICED_MIN_DAYS, explainHtml, tariffNoteHtml, tariffNoteOf } from './tariff-note';
+
+const fsName = 'node:fs';
+const { readFileSync } = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL, enc: 'utf8') => string };
 
 const doc = {
   period: '2027-04-01-abc',
@@ -37,6 +41,7 @@ describe('tariffNoteHtml', () => {
     expect(out).toContain('34\u00a0%');
     expect(out).toContain('rédigée par l&#39;IA');
     expect(out).toContain('Les chiffres font foi');
+    expect(out.match(/Vos 12 derniers mois d’avant le changement/g)).toHaveLength(2); // #1214: caption and note
   });
   it('une économie, un coût égal', () => {
     expect(tariffNoteHtml(facts({ ecart_eur: -20 }), '2026-11-08')).toContain('20\u00a0€ de moins');
@@ -58,22 +63,57 @@ describe('tariffNoteHtml', () => {
 });
 
 describe('faire expliquer un changement de plages', () => {
+  const LAST = '2026-12-20';
+  const daysTo = (end: string, n: number) => Array.from({ length: n }, (_, i) => addDays(end, -i));
+  const READ = daysTo('2027-03-31', 800);
   const dated = [{ from: 600, to: 1080, since: '2027-01-15' }];
 
   it('sans plage datée, ou sans contrat partagé : dit quoi faire d’abord, sans bouton', () => {
-    expect(explainHtml([], true, null)).toBe('');
-    expect(explainHtml([{ from: 600, to: 1080 }], true, null)).toMatch(/à compter du/);
-    const first = explainHtml(dated, false, null);
+    expect(explainHtml([], LAST, READ, true, null)).toBe('');
+    expect(explainHtml([{ from: 600, to: 1080 }], LAST, READ, true, null)).toMatch(/à compter du/);
+    const first = explainHtml(dated, LAST, READ, false, null);
     expect(first).toContain('partagez d’abord votre contrat');
     expect(first).not.toContain('hc-explain');
   });
 
   it('prêt : le bouton, et ce que l’effacement ne retire pas ; sans jeton il est inactif', () => {
-    const ready = explainHtml(dated, true, null);
+    const ready = explainHtml(dated, LAST, READ, true, null);
     expect(ready).toContain('id="hc-explain">');
     expect(ready).toMatch(/ne retire pas cette copie/);
-    const off = explainHtml(dated, true, 'Connectez un jeton');
+    const off = explainHtml(dated, LAST, READ, true, 'Connectez un jeton');
     expect(off).toContain('id="hc-explain" disabled');
     expect(off).toContain('Connectez un jeton');
+  });
+
+  it('#1218 : un changement trop ancien pour la collecte : une phrase, pas de bouton', () => {
+    expect(explainHtml(dated, '2027-03-16', READ, true, null)).toContain('id="hc-explain"'); // 60 days
+    for (const shared of [true, false]) {
+      const old = explainHtml(dated, '2027-03-17', READ, shared, null);
+      expect(old).toContain('Ce changement a plus de 60 jours');
+      expect(old).not.toMatch(/hc-explain|partagez/);
+    }
+    // an old change and one to come: the second is explained
+    expect(explainHtml([...dated, { from: 60, to: 360, since: '2027-06-01' }], '2027-03-17', READ, true, null)).toContain('id="hc-explain"');
+  });
+
+  it('moins de 300 jours relevés dans l’année d’avant : une phrase, pas de bouton', () => {
+    // to come: the year up to the last day of data; a day read in several rooms counts once
+    const read = daysTo(LAST, 299);
+    for (const shared of [true, false]) {
+      const few = explainHtml(dated, LAST, [...read, ...read], shared, null);
+      expect(few).toMatch(/au moins 300 jours relevés.* en ont 299 pour l’instant\./);
+      expect(few).not.toMatch(/hc-explain|partagez/);
+    }
+    expect(explainHtml(dated, LAST, daysTo(LAST, 300), true, null)).toContain('id="hc-explain"');
+    // in force: the days after it do not count, nor those older than a year
+    expect(explainHtml(dated, '2027-02-13', daysTo('2027-02-13', 329), true, null)).toMatch(/en ont 299\./);
+    expect(explainHtml(dated, '2027-02-13', daysTo('2027-02-13', 330), true, null)).toContain('id="hc-explain"');
+    expect(explainHtml(dated, LAST, daysTo(addDays(LAST, -66), 800), true, null)).toMatch(/en ont 299 /);
+  });
+
+  it('#1218 : la limite est celle de la collecte', () => {
+    const py = readFileSync(new URL('../../collector/tariff.py', import.meta.url), 'utf8');
+    expect(Number(/^RECENT_DAYS = (\d+)/m.exec(py)?.[1])).toBe(EXPLAINED_DAYS);
+    expect(Number(/^MIN_DAYS = (\d+)/m.exec(py)?.[1])).toBe(PRICED_MIN_DAYS);
   });
 });

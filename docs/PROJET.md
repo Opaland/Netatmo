@@ -101,7 +101,7 @@ sans jalon.
   `HOUSEHOLD_SECRETS` dans `web/src/settings.ts`, `tests/test_reglages_foyer.py`). L'application
   n'écrit plus aucune variable du dépôt ; elle ne fait que lire puis supprimer, en les migrant, les
   anciennes variables en clair.
-- Notifications sur le téléphone (#800) : l'abonnement de chaque appareil et la clé qui signe ses
+- Notifications sur le téléphone (#800) : l'abonnement de chaque appareil (sa plage calme comprise, #1199) et la clé qui signe ses
   messages, faite sur l'appareil, sont scellés dans son navigateur et gardés en secrets
   (`PUSH_SUBSCRIPTION_1` à `_6`), lus par la seule étape d'envoi ; le texte d'une notification ne
   porte ni valeur ni nom, le journal ne dit qu'un compte et un numéro d'emplacement
@@ -121,7 +121,7 @@ sans jalon.
 - IA : seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et
   une fois par mois, les chiffres de l'électroménager (jours de fonctionnement, kWh et coût du lave-linge et du sèche-linge, tendance du réfrigérateur), l'appareil désigné par son type (#721), et
   une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (pièces, chauffe-eau, prises, compteur Linky, degrés-jours, comparaison à la même période un an avant, coût, pistes d'économie, #722), et
-  une fois par mois, les faits des questions toutes faites (coût, froid, pièce, chauffe-eau, autres usages, premier geste, #727), une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur, #793), une fois par mois de chauffe, les pistes de réglage (consigne, température et kWh de chaque pièce la nuit et en journée, nombre de jours d’absence, #792), à chaque changement de tarif, les totaux des douze derniers mois avec l’ancien et le nouveau tarif (jour du changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, chauffe-eau, appareils à recaler ; jamais l’heure des plages) (#794),
+  une fois par mois, les faits des questions toutes faites (coût, froid, pièce, chauffe-eau, autres usages, premier geste, #727), une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur, #793), une fois par mois de chauffe, les pistes de réglage (consigne, température et kWh de chaque pièce la nuit et en journée, nombre de jours d’absence, #792), à chaque changement de tarif, les totaux des douze derniers mois d’avant le changement, avec l’ancien et le nouveau tarif (jour du changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, chauffe-eau, appareils à recaler ; jamais l’heure des plages) (#794),
   pièces, capteurs et prises sous
   pseudonyme ; l'application montre exactement ce qui a été envoyé.
 - Origine de l'application (#229) : sur `<compte>.github.io`, l'origine est **partagée** par tous les

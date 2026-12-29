@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Un formulaire commencé n’est plus vidé quand le réseau revient.',
-  'Une sauvegarde interrompue par un réseau trop lent le dit, au lieu de mélanger des fichiers d’âges différents.',
-  'Aucun calcul ne change.',
+  'Notifications : choisissez des heures calmes, les alertes s’affichent alors sans son.',
+  '« Votre nouveau tarif » compare sur l’année d’avant le changement.',
+  'Un réglage déjà baissé n’est plus proposé à la baisse.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

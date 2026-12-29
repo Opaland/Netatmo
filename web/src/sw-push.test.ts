@@ -2,6 +2,7 @@
 // generated worker by `importScripts`, vite.config.ts). The file is run here with a fake worker
 // scope: what it shows for a message, a badge on the icon, the page a click opens.
 import { describe, expect, it, vi } from 'vitest';
+import cases from './__fixtures__/push-cases.json';
 import { openFromWorker } from './pwa';
 import { parseRoute } from './router';
 
@@ -12,10 +13,18 @@ const SCOPE = 'https://exemple.github.io/energie/';
 
 interface Shown {
   title: string;
-  options: { body: string; tag: string; data: { hash: string }; icon: string; badge: string };
+  options: { body: string; tag: string; data: { hash: string }; icon: string; badge: string; silent?: boolean };
 }
 
-function worker(o: { badge?: boolean; pages?: { url: string }[] } = {}) {
+/** The clock of a device: an instant, read in the time zone of the device. */
+const clock = (at: string, zone: string) =>
+  class {
+    private part = (type: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at)).find((p) => p.type === type)!.value);
+    getHours = () => this.part('hour');
+    getMinutes = () => this.part('minute');
+  };
+
+function worker(o: { clock?: unknown; badge?: boolean; pages?: { url: string }[] } = {}) {
   const listeners = new Map<string, (e: unknown) => void>();
   const shown: Shown[] = [];
   const setAppBadge = vi.fn(async (_n?: number) => undefined);
@@ -31,7 +40,7 @@ function worker(o: { badge?: boolean; pages?: { url: string }[] } = {}) {
     clients: { matchAll: async () => pages, openWindow: async (url: string) => void opened.push(url) },
     navigator: o.badge === false ? {} : { setAppBadge },
   };
-  new Function('self', 'navigator', SOURCE)(self, self.navigator);
+  new Function('self', 'navigator', 'Date', SOURCE)(self, self.navigator, o.clock ?? Date);
   const fire = async (type: string, event: Record<string, unknown>) => {
     const waits: Promise<unknown>[] = [];
     listeners.get(type)!({ ...event, waitUntil: (p: Promise<unknown>) => waits.push(p) });
@@ -102,6 +111,45 @@ describe('#800 le service worker reçoit une notification', () => {
     expect(w.shown[0].title.length).toBeLessThanOrEqual(80);
     expect(w.shown[0].options.body.length).toBeLessThanOrEqual(240);
     expect(w.shown[0].options.tag).toBe('alerte');
+  });
+});
+
+describe('#1199 plage calme : silencieuse, jamais absente', () => {
+  const show = async (at: string, zone: string, calme: unknown) => {
+    const w = worker({ clock: clock(at, zone) });
+    await w.push({ title: 'Jour inhabituel', body: 'Hier…', url: '#etat', tag: 'jour', calme });
+    expect(w.shown, 'toujours affichée').toHaveLength(1);
+    expect(w.shown[0].title).toBe('Jour inhabituel');
+    return w.shown[0].options;
+  };
+  const NIGHT = { from: 1320, to: 480 }; // 22 h → 8 h
+
+  it.each([
+    ['2026-01-10T20:59:00Z', false], // 21 h 59 in Paris
+    ['2026-01-10T21:00:00Z', true], // 22 h
+    ['2026-01-10T23:30:00Z', true], // past midnight
+    ['2026-01-10T06:59:00Z', true], // 7 h 59
+    ['2026-01-10T07:00:00Z', false], // 8 h: over
+  ])('22 h → 8 h, at %s: silent %s', async (at, silent) => {
+    expect((await show(at, 'Europe/Paris', NIGHT)).silent ?? false).toBe(silent);
+  });
+
+  it('a range within the day', async () => {
+    const nap = { from: 780, to: 840 };
+    expect((await show('2026-01-10T12:30:00Z', 'Europe/Paris', nap)).silent).toBe(true);
+    expect(await show('2026-01-10T13:00:00Z', 'Europe/Paris', nap)).not.toHaveProperty('silent');
+    expect(await show('2026-01-10T11:59:00Z', 'Europe/Paris', nap)).not.toHaveProperty('silent');
+  });
+
+  it('follows the clock of the device: the clock change, and a trip', async () => {
+    const early = { from: 1320, to: 360 }; // 22 h → 6 h; the collection leaves at 4:17 UTC
+    expect((await show('2026-03-28T04:17:00Z', 'Europe/Paris', early)).silent).toBe(true); // 5 h 17, winter time
+    expect(await show('2026-03-29T04:17:00Z', 'Europe/Paris', early)).not.toHaveProperty('silent'); // 6 h 17, summer time
+    expect((await show('2026-03-29T04:17:00Z', 'America/Montreal', early)).silent).toBe(true); // 0 h 17
+  });
+
+  it('no range (a subscription made before), or one that cannot be read: as today', async () => {
+    for (const calme of [undefined, ...cases.quiet.none]) expect(await show('2026-01-10T23:30:00Z', 'Europe/Paris', calme), JSON.stringify(calme)).not.toHaveProperty('silent');
   });
 });
 

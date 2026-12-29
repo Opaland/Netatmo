@@ -1,5 +1,28 @@
 # Historique des versions
 
+## v3.6.0 — 29 décembre 2026 : une plage calme pour les notifications
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **« Votre nouveau tarif »** compte les douze mois d'avant le changement : les jours d'après ne faussent plus l'écart
+  (#1214). La carte disparaît quand le changement expliqué est annulé ou corrigé (#1216).
+- **Une consigne déjà baissée en fin de mois** n'est plus proposée à la baisse (#1215).
+- **Une heure coupée par une plage à la demie** est comptée selon les demi-heures relevées (#1217).
+
+### Application
+
+#### Nouveautés : fonctionnalités
+
+- **Notifications** : une plage calme facultative par appareil (22 h à 8 h, par exemple) ; les alertes s'y affichent
+  sans son ni vibration, à l'heure de l'appareil. Aucune plage par défaut (#1199).
+
+#### Bugs corrigés
+
+- **« Faire expliquer ce changement »** ne s'affiche plus pour un changement de plus de 60 jours ou sans assez de jours
+  relevés avant lui, et les mêmes plages saisies dans un autre ordre ne sont plus expliquées deux fois (#1218).
+
 ## v3.5.6 — 29 décembre 2026 : sauvegarde et saisies sur un réseau faible
 
 ### Application

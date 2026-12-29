@@ -143,6 +143,22 @@ def test_a_night_warmer_than_the_evening_is_found(tmp_path):
     assert (night["consigne_du_moment_c"], night["consigne_la_plus_haute_c"]) == (21, 21)
 
 
+def test_a_night_lowered_during_the_month_is_not_proposed_again(tmp_path):
+    """#1215: 20 °C at night, 17 °C from the 19th on: the usual of the month is still 20."""
+    store = home(tmp_path, r1=plan(20, work=17))
+    assert [t["moment"] for t in tracks(store)] == [MOMENTS[0].label]
+    draw(store, "r1", plan(20, night=17, work=17), days=DAYS[18:])
+    assert tracks(store) == []
+
+
+def test_one_lowered_night_or_a_raised_month_end_is_still_proposed(tmp_path):
+    store = home(tmp_path, r1=plan(20, work=17))
+    draw(store, "r1", plan(20, night=17, work=17), days=DAYS[-1:])
+    assert [t["consigne_du_moment_c"] for t in tracks(store)] == [20]
+    draw(store, "r1", plan(21, work=17), days=DAYS[-7:])
+    assert [t["consigne_du_moment_c"] for t in tracks(store)] == [20]
+
+
 def test_never_under_17_degrees(tmp_path):
     assert tracks(home(tmp_path, r1=plan(17.5))) == []
     assert tracks(home(tmp_path / "2", r1=plan(18)))[0]["consigne_proposee_c"] == 17

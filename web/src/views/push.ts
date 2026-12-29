@@ -4,12 +4,13 @@
 // ../push.ts, the worker's part in public/sw-push.js; the collection sends (collector/push.py).
 //
 // What is written: this device's subscription (its address at its browser's push service, its
-// keys, its own VAPID private key, the alerts chosen), sealed in this browser into one secret of
+// keys, its own VAPID private key, the alerts chosen, its quiet range), sealed in this browser into one secret of
 // the repository; on the device, its slot number, its choice and a mark of the subscription.
 import { ds, rerender } from '../app';
 import { alertHtml, switchField } from '../components';
 import { IOS_GESTURE, isStandalone } from '../install';
 import { term } from '../lexicon';
+import { minuteField, minuteText } from '../offpeak';
 import {
   ALERTES,
   type Alerte,
@@ -23,6 +24,7 @@ import {
   deactivate,
   deviceStatus,
   parseDevicePref,
+  quietTyped,
   settledWithin,
   slotSecret,
   support,
@@ -45,6 +47,8 @@ let message: { ok: boolean; text: string } | null = null;
 let busy = false;
 /** The alerts ticked on screen, before they are saved (kept while the card redraws). */
 let draft: Alerte[] | null = null;
+/** #1199: the quiet range typed, before it is saved (minutes; NaN: empty field). */
+let quietDraft: { from: number; to: number } | null = null;
 /** Slots taken in the repository, read with the token (names of secrets only). */
 let taken: number[] | null = null;
 
@@ -139,15 +143,22 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
   const canWrite = !demo && hasToken();
   const usable = sup === 'ok' && canWrite && !busy;
   const chosen = draft ?? pref?.alertes ?? ALL;
+  const quiet = quietDraft ?? pref?.calme ?? { from: NaN, to: NaN };
+  const time = (m: number) => (m >= 0 ? minuteField(m) : '');
   const others = (taken ?? []).filter((n) => n !== pref?.slot);
   card.hidden = false;
   card.innerHTML = html`<div class="card-head"><h2>Notifications sur cet appareil</h2>${scopeTag('appareil')}</div>
     <p class="hint">Les alertes de la collecte de la nuit (un échec, un jeton à renouveler, une ${term('veille')} en hausse…) arrivent aussi ici, en notification, avec une pastille sur l'icône de l'appli. Le texte ne donne <strong>ni valeur ni nom</strong> : il mène à l'écran qui les montre. Les issues GitHub et leurs e-mails continuent.</p>
     ${sup === 'ok' ? '' : alertHtml(sup === 'ios-installer' ? 'info' : 'warn', SUPPORT_TEXT[sup])}
-    <p class="hint" id="push-status">${STATUS_TEXT[status](pref?.slot ?? 0)}</p>
+    <p class="hint" id="push-status">${STATUS_TEXT[status](pref?.slot ?? 0)}${status === 'active' && pref?.calme ? ` Sans son ni vibration de ${minuteText(pref.calme.from)} à ${minuteText(pref.calme.to)}.` : ''}</p>
     <fieldset class="sim-choices"><legend>Alertes reçues sur cet appareil</legend>
       ${ALERTES.map((a) => switchField(a.label, chosen.includes(a.code), { 'data-push-alert': a.code }, { sub: a.sub })).join('')}
     </fieldset>
+    <div class="sim-form" role="group" aria-label="Plage calme" aria-describedby="push-quiet-hint">
+      <label>Plage calme, début (facultatif)<input type="time" step="60" data-push-quiet="from" value="${time(quiet.from)}"></label>
+      <label>Plage calme, fin<input type="time" step="60" data-push-quiet="to" value="${time(quiet.to)}"></label>
+    </div>
+    <p class="hint muted" id="push-quiet-hint">Pendant cette plage, à l'heure de cet appareil, une alerte s'affiche tout de suite mais sans son ni vibration ; elle peut passer minuit (22 h à 8 h). Les deux champs vides : aucune plage. Un navigateur ancien peut sonner quand même (Safari avant 16.6, Firefox avant 132).</p>
     <div class="controls">
       <button type="button" class="primary small" id="push-on" ${usable ? '' : 'disabled'}>${status === 'inactive' ? 'Activer les notifications' : status === 'active' ? 'Enregistrer ce choix' : 'Réactiver les notifications'}</button>
       <button type="button" class="btn secondary small" id="push-trial" ${usable && status === 'active' ? '' : 'disabled'}>Envoyer une notification d'essai</button>
@@ -157,7 +168,7 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
       demo
         ? "Mode démonstration : rien n'est enregistré."
         : canWrite
-          ? "L'essai est envoyé par GitHub, par le même chemin que les alertes : il arrive en une à deux minutes."
+          ? "L'essai est envoyé par GitHub, par le même chemin que les alertes : il arrive en une à deux minutes, sans son pendant la plage calme."
           : `${tokenHint} Sur le téléphone d'un proche, le propriétaire saisit son jeton le temps de l'activation : il n'y est pas gardé.`
     }</p>
     ${
@@ -168,12 +179,29 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
         : ''
     }
     <details class="table-details"><summary>Ce qui est enregistré, et ce qui part chez des tiers</summary>
-      <p class="hint muted">L'abonnement de cet appareil (son adresse chez le service de notification de son navigateur, ses clés, les alertes choisies) est scellé dans ce navigateur et rangé dans un secret du dépôt, <code>PUSH_SUBSCRIPTION_1</code> à <code>PUSH_SUBSCRIPTION_${SLOTS}</code> : personne ne peut le relire, pas même cette appli. Cet appareil ne garde que son numéro et son choix.</p>
+      <p class="hint muted">L'abonnement de cet appareil (son adresse chez le service de notification de son navigateur, ses clés, les alertes choisies, la plage calme) est scellé dans ce navigateur et rangé dans un secret du dépôt, <code>PUSH_SUBSCRIPTION_1</code> à <code>PUSH_SUBSCRIPTION_${SLOTS}</code> : personne ne peut le relire, pas même cette appli. Cet appareil ne garde que son numéro, les alertes choisies, la plage calme et une empreinte de l'abonnement.</p>
       <p class="hint muted">À chaque alerte, la collecte remet au service de notification du navigateur (Apple, Google, Mozilla ou Microsoft) un message chiffré pour cet appareil : ce service voit l'heure de l'envoi et une taille, toujours la même, jamais le texte. Comme les alertes, une notification peut arriver jusqu'à 24 h après les faits : ce n'est pas un dispositif de sécurité.</p>
     </details>
     ${message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status', id: 'push-msg' }) : ''}`;
   if (focus) card.querySelector<HTMLElement>(focus)?.focus();
 
+  /** The hours on screen, read now: clearing the last part of an hour, or typing half of one, sends no
+   * `input` event. -1: a half-typed hour, that the redraw empties; it is kept as the empty field it becomes. */
+  const keepQuiet = () => {
+    const at = (end: string) => {
+      const f = card.querySelector<HTMLInputElement>(`[data-push-quiet="${end}"]`)!;
+      return f.validity.badInput ? -1 : f.valueAsNumber / 60_000;
+    };
+    const typed = { from: at('from'), to: at('to') };
+    quietDraft = { from: typed.from < 0 ? NaN : typed.from, to: typed.to < 0 ? NaN : typed.to };
+    return typed;
+  };
+  /** Before a redraw that is not a save: a half-typed hour it empties is told, never lost in silence. */
+  const halfTyped = () => {
+    const typed = keepQuiet();
+    const why = typed.from < 0 || typed.to < 0 ? quietTyped(typed.from, typed.to) : null;
+    return typeof why === 'string' ? { ok: false, text: why } : null;
+  };
   const again = (from?: string) => (card.isConnected ? track(render(card, repo, from)) : (rerender(), Promise.resolve()));
   if (canWrite && taken === null) {
     taken = [];
@@ -181,17 +209,22 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
       listSecrets(repo())
         .then((names) => (taken = usedSlots(names)))
         .catch(() => (taken = [])) // the activation will name the missing permission
-        .then(() => again()),
+        .then(() => {
+          if (card.querySelector('[data-push-quiet]')) message = halfTyped() ?? message;
+          return again();
+        }),
     );
   }
   for (const box of card.querySelectorAll<HTMLInputElement>('[data-push-alert]')) {
     box.addEventListener('change', () => {
       const code = box.dataset.pushAlert as Alerte;
       draft = ALL.filter((c) => (c === code ? box.checked : chosen.includes(c)));
-      message = null;
+      message = halfTyped();
       void again(`[data-push-alert="${code}"]`);
     });
   }
+  // no redraw: the field being typed in keeps its focus
+  for (const field of card.querySelectorAll('[data-push-quiet]')) field.addEventListener('input', keepQuiet);
   const run = (from: string, action: () => Promise<string>) => {
     busy = true;
     message = { ok: true, text: 'En cours…' };
@@ -209,10 +242,18 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
   card.querySelector('#push-on')!.addEventListener('click', () => {
     // the permission is asked inside activate(), first, still within this click
     const wanted = chosen;
+    const typed = keepQuiet();
+    const calme = quietTyped(typed.from, typed.to);
+    if (typeof calme === 'string') {
+      message = { ok: false, text: calme };
+      void again('[data-push-quiet="from"]');
+      return;
+    }
     run('#push-on', async () => {
-      const done = await activate(deps(repo()), wanted, pref);
+      const done = await activate(deps(repo()), wanted, pref, calme);
       if (!done.ok) throw new Error(done.why);
       draft = null;
+      quietDraft = null;
       return `Notifications activées sur cet appareil (n°\u00a0${done.slot}), scellées en secret : elles partiront à la prochaine alerte de la collecte. « Envoyer une notification d'essai » le vérifie tout de suite.`;
     });
   });
@@ -224,6 +265,7 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
     run('#push-on', async () => {
       const freed = await deactivate(deps(repo()), pref, canWrite);
       draft = null;
+      quietDraft = null;
       return freed
         ? 'Notifications désactivées sur cet appareil ; son abonnement est retiré du dépôt.'
         : `Notifications désactivées sur cet appareil. Son emplacement n°\u00a0${pref.slot} reste dans le dépôt : le propriétaire peut le retirer depuis cet écran (${slotSecret(pref.slot)}).`;

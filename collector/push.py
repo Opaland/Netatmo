@@ -6,7 +6,8 @@ into notifications for the devices that asked for them (`plan`, pure). One rule,
 
 - A device is a browser's push subscription (its address at the push service of Apple, Google,
   Mozilla or Microsoft, and two keys), sealed by the app into one of SLOTS repository secrets,
-  with the alerts chosen on that device.
+  with the alerts chosen on that device, and its quiet range (#1199): that range goes back to the
+  device inside the encrypted message, and its service worker, which knows the local time, decides.
 - A message is encrypted for the device (RFC 8291, aes128gcm): the push service relays bytes it
   cannot read. Every message is padded to the same size, so that its size does not tell one alert
   from another. The text carries no value and no name, like the issues: a title, a sentence and
@@ -159,10 +160,13 @@ def parse_events(text: str) -> tuple[list[Event], int]:
     return events, ignored
 
 
-def payload(event: Event) -> bytes:
-    """What the service worker of the app shows: a title, a sentence, the page to open."""
+def payload(event: Event, quiet: tuple[int, int] | None = None) -> bytes:
+    """What the service worker of the app shows: a title, a sentence, the page to open; and the
+    quiet range of the device, when it has one."""
     title, body, url = MESSAGES[event.kind]
-    message = {"title": title, "body": body, "url": url.format(day=event.day or ""), "tag": event.kind}
+    message: dict[str, Any] = {"title": title, "body": body, "url": url.format(day=event.day or ""), "tag": event.kind}
+    if quiet:
+        message["calme"] = {"from": quiet[0], "to": quiet[1]}
     return json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode()
 
 
@@ -174,6 +178,7 @@ class Subscription:
     auth: bytes  # its authentication secret (16 bytes)
     vapid: ec.EllipticCurvePrivateKey  # signs the requests to this subscription, and to no other
     alertes: tuple[str, ...] = KINDS
+    quiet: tuple[int, int] | None = None  # #1199: minutes of the device's day
 
 
 # The whole address: https, a lower-case host, no port, no user, a path of printable ASCII.
@@ -191,8 +196,20 @@ def allowed_endpoint(url: Any) -> bool:
     return host in HOSTS or any(host.endswith(suffix) and len(host) > len(suffix) for suffix in HOST_SUFFIXES)
 
 
+def parse_quiet(raw: Any) -> tuple[int, int] | None:
+    """The quiet range of a device; None when there is none or it cannot be read: the alert then
+    arrives with its sound, never lost."""
+    if not isinstance(raw, dict):
+        return None
+    bounds = (raw.get("from"), raw.get("to"))
+    if any(isinstance(m, bool) or not isinstance(m, int) or not 0 <= m < 24 * 60 for m in bounds):
+        return None
+    return bounds if bounds[0] != bounds[1] else None
+
+
 def parse_subscription(raw: str) -> Subscription:
-    """A slot's secret: {"endpoint", "keys": {"p256dh", "auth"}, "vapid", "alertes"?}; raises PushError."""
+    """A slot's secret: {"endpoint", "keys": {"p256dh", "auth"}, "vapid", "alertes"?,
+    "calme"?}; raises PushError."""
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
@@ -221,7 +238,7 @@ def parse_subscription(raw: str) -> Subscription:
         alertes = tuple(k for k in KINDS if k in [c for c in chosen if isinstance(c, str)])
     else:
         raise PushError("liste d'alertes attendue")
-    return Subscription(data["endpoint"], p256dh, auth, vapid, alertes)
+    return Subscription(data["endpoint"], p256dh, auth, vapid, alertes, parse_quiet(data.get("calme")))
 
 
 def plan(events: list[Event], subs: dict[int, Subscription], only: int | None = None) -> list[tuple[int, Event]]:
@@ -357,7 +374,7 @@ def send(
         }
         try:
             status = http.post(
-                sub.endpoint, content=encrypt(payload(event), sub.p256dh, sub.auth), headers=headers
+                sub.endpoint, content=encrypt(payload(event, sub.quiet), sub.p256dh, sub.auth), headers=headers
             ).status_code
         except httpx.HTTPError:  # its message holds the address: only counted
             report.failed.append(slot)

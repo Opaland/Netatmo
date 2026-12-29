@@ -13,6 +13,8 @@
 //   shared between devices, nothing has to be read back, and the app writes no repository
 //   variable (#497).
 
+import type { HcRange } from './offpeak';
+
 /** Alerts of the collection, in the order of its « Alerte … » steps (collect.yml). */
 export const ALERTES = [
   { code: 'collecte', label: 'Collecte en échec', sub: 'la collecte de la nuit n’a pas abouti' },
@@ -84,7 +86,30 @@ export interface PushSub {
   /** The private scalar of this subscription's VAPID pair (32 bytes, base64url). */
   vapid: string;
   alertes: Alerte[];
+  /** #1199: the quiet range of this device; absent: none (every subscription made before it). */
+  calme?: HcRange;
 }
+
+const DAY = 24 * 60;
+const minute = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < DAY;
+/** #1199: a quiet range, in minutes of the device's day (it may pass midnight); null when there is
+ *  none or it cannot be read: the alert then arrives with its sound, never lost. */
+export function parseQuiet(raw: unknown): HcRange | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  const from = Object.hasOwn(o, 'from') ? o.from : undefined;
+  const to = Object.hasOwn(o, 'to') ? o.to : undefined;
+  return minute(from) && minute(to) && from !== to ? { from, to } : null;
+}
+/** The two fields of the form (minutes, NaN when empty): both empty, no range; a text says what is wrong. */
+export function quietTyped(from: number, to: number): HcRange | null | string {
+  if (Number.isNaN(from) && Number.isNaN(to)) return null;
+  return parseQuiet({ from, to }) ?? 'Plage calme : donnez une heure de début et une heure de fin différentes, ou laissez les deux vides.';
+}
+const quietPart = (raw: unknown): { calme?: HcRange } => {
+  const calme = parseQuiet(raw);
+  return calme ? { calme } : {};
+};
 
 const chosenAlerts = (raw: unknown): Alerte[] | null => {
   if (raw === undefined || raw === null) return ALERTES.map((a) => a.code);
@@ -107,11 +132,11 @@ export function parseSubscription(raw: unknown): PushSub | null {
   const vapid = Object.hasOwn(o, 'vapid') ? o.vapid : undefined;
   if (typeof vapid !== 'string' || keyBytes(vapid)?.length !== 32) return null;
   const alertes = chosenAlerts(Object.hasOwn(o, 'alertes') ? o.alertes : undefined);
-  return alertes ? { endpoint, keys: { p256dh, auth }, vapid, alertes } : null;
+  return alertes ? { endpoint, keys: { p256dh, auth }, vapid, alertes, ...quietPart(Object.hasOwn(o, 'calme') ? o.calme : undefined) } : null;
 }
 
 /** What is sealed into the slot's secret, and what the collector reads. */
-export const subscriptionJson = (s: PushSub) => JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, vapid: s.vapid, alertes: s.alertes });
+export const subscriptionJson = (s: PushSub) => JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, vapid: s.vapid, alertes: s.alertes, ...quietPart(s.calme) });
 
 /** What this device remembers (localStorage): its slot, its choice, a mark of its subscription. */
 export interface DevicePref {
@@ -119,6 +144,7 @@ export interface DevicePref {
   alertes: Alerte[];
   /** First 16 hex digits of SHA-256 of the address: tells a changed subscription, never the address. */
   id: string;
+  calme?: HcRange;
 }
 export function parseDevicePref(raw: unknown): DevicePref | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
@@ -128,7 +154,7 @@ export function parseDevicePref(raw: unknown): DevicePref | null {
   const list = Object.hasOwn(o, 'alertes') ? o.alertes : undefined;
   if (typeof slot !== 'number' || !Number.isInteger(slot) || slot < 1 || slot > SLOTS) return null;
   if (typeof id !== 'string' || !/^[0-9a-f]{16}$/.test(id) || !Array.isArray(list)) return null;
-  return { slot, alertes: CODES.filter((c) => list.includes(c)) as Alerte[], id };
+  return { slot, alertes: CODES.filter((c) => list.includes(c)) as Alerte[], id, ...quietPart(Object.hasOwn(o, 'calme') ? o.calme : undefined) };
 }
 export async function endpointId(endpoint: string): Promise<string> {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint)));
@@ -183,12 +209,12 @@ export interface PushRegistration {
 export type Activation = { ok: true; slot: number } | { ok: false; why: string };
 
 /**
- * Subscribe this device and seal its subscription into its slot. Also how a choice of alerts is
- * changed: the private key is kept nowhere, so a new subscription and a new pair are made.
+ * Subscribe this device and seal its subscription into its slot. Also how a choice of alerts or a
+ * quiet range is changed: the private key is kept nowhere, so a new subscription and a new pair are made.
  * A failure after the subscription ends it again: nothing half-done is left. Rejects with
  * GitHub's message when a call is refused.
  */
-export async function activate(deps: PushDeps, alertes: readonly string[], pref: DevicePref | null): Promise<Activation> {
+export async function activate(deps: PushDeps, alertes: readonly string[], pref: DevicePref | null, calme: HcRange | null = null): Promise<Activation> {
   const permission = await deps.permission();
   if (permission !== 'granted')
     return { ok: false, why: permission === 'denied' ? 'Notifications refusées pour ce site : autorisez-les dans les réglages du navigateur (ou de l’appli installée), puis réessayez.' : 'Autorisation non donnée : rien n’est activé.' };
@@ -201,7 +227,7 @@ export async function activate(deps: PushDeps, alertes: readonly string[], pref:
   const pair = await generateVapid();
   const live = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(pair.publicKey)!.buffer as ArrayBuffer });
   const json = live.toJSON() as Record<string, unknown> | null;
-  const sub = parseSubscription({ endpoint: json?.endpoint, keys: json?.keys, vapid: pair.privateKey, alertes: [...alertes] });
+  const sub = parseSubscription({ endpoint: json?.endpoint, keys: json?.keys, vapid: pair.privateKey, alertes: [...alertes], calme });
   if (!sub) {
     await live.unsubscribe().catch(() => false);
     return { ok: false, why: 'Ce navigateur passe par un service de notification que la collecte ne connaît pas (Apple, Google, Mozilla et Microsoft sont reconnus) : rien n’est activé.' };
@@ -212,7 +238,7 @@ export async function activate(deps: PushDeps, alertes: readonly string[], pref:
     await live.unsubscribe().catch(() => false);
     throw err;
   }
-  deps.remember({ slot, alertes: sub.alertes, id: await endpointId(sub.endpoint) });
+  deps.remember({ slot, alertes: sub.alertes, id: await endpointId(sub.endpoint), ...quietPart(sub.calme) });
   return { ok: true, slot };
 }
 

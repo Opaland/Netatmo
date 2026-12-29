@@ -1,7 +1,7 @@
 // #800: what the service worker does with a Web Push (loaded into the generated worker by
 // `importScripts`, vite.config.ts; tested by src/sw-push.test.ts).
 //
-// The collection sends an encrypted message {title, body, url, tag}: a title, a sentence without
+// The collection sends an encrypted message {title, body, url, tag, calme?}: a title, a sentence without
 // any value or name, and the page of the app that shows the rest. The browser decrypts it; here
 // it becomes a notification and a badge on the app's icon. Touching the notification opens that
 // page. The badge is cleared when the app is opened (src/pwa.ts).
@@ -9,11 +9,23 @@
 // A push must always show a notification (browsers withdraw the permission of a worker that
 // receives pushes silently): an unreadable message is shown with the default text. Nothing of a
 // message is trusted: texts are cut, the address must be a page of this app (« #usages-veille »).
+//
+// #1199: `calme` is the quiet range chosen on this device ({from, to}, minutes of the day). It is
+// compared here with the device's own clock, so a clock change or a trip needs nothing. In the
+// range the notification is still shown, without sound or vibration; an unreadable range is none.
 (() => {
   const TITLE = 'Historique énergie';
   const BODY = 'Une alerte de la collecte attend dans l’application.';
   const text = (v, max, fallback) => (typeof v === 'string' && v.trim() ? v.slice(0, max) : fallback);
   const pageOf = (v) => (typeof v === 'string' && /^#[a-z0-9-]{1,80}$/.test(v) ? v : '');
+
+  const minute = (v) => Number.isInteger(v) && v >= 0 && v < 1440;
+  function quietNow(q) {
+    if (typeof q !== 'object' || q === null || !minute(q.from) || !minute(q.to)) return false;
+    const d = new Date();
+    const now = d.getHours() * 60 + d.getMinutes();
+    return q.from <= q.to ? now >= q.from && now < q.to : now >= q.from || now < q.to;
+  }
 
   async function badge() {
     try {
@@ -38,6 +50,7 @@
       data: { hash: pageOf(m.url) },
       icon: 'icons/icon-192.png',
       badge: 'icons/icon-192.png',
+      ...(quietNow(m.calme) ? { silent: true } : {}),
     };
     event.waitUntil(self.registration.showNotification(text(m.title, 80, TITLE), options).then(badge));
   });

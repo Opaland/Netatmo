@@ -417,6 +417,8 @@ export function resolveOffPeak(read: readonly (HcRange | HcPeriod)[] | null | un
   return pick([{ since: null, ranges: [...FALLBACK_RANGES] }], 'supposees');
 }
 
+/** « 02:15 », the value of a time field. */
+export const minuteField = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 /** « 2 h 15 », « 22 h ». */
 export function minuteText(m: number): string {
   const h = Math.floor(m / 60) % 24;
