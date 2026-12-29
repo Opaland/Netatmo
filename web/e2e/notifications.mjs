@@ -205,6 +205,20 @@ try {
     await quiet('from').fill('22:00');
     await page.locator('#push-on').click();
     check(/Plage calme/.test(await settled(page)) && gh.puts.length === 0, 'une plage calme sans heure de fin est acceptée');
+    // an hour typed without its minutes sends no `input` event: told, never saved as « no range »
+    const HALF = /Plage calme\s: donnez/;
+    await quiet('from').fill('');
+    await quiet('from').focus();
+    await page.keyboard.type('10');
+    await page.locator('#push-on').click();
+    check(HALF.test(await settled(page)) && gh.puts.length === 0, 'une heure à demi tapée est perdue sans rien dire à l’enregistrement');
+    await quiet('from').focus();
+    await page.keyboard.type('10');
+    await card(page).locator('[data-push-alert="jour"]').uncheck();
+    await card(page).locator('#push-msg').waitFor({ timeout: 5000 }).catch(() => errors.push('une heure à demi tapée est effacée sans rien dire par un interrupteur'));
+    await card(page).locator('[data-push-alert="jour"]').check();
+    await page.locator('#push-msg').waitFor({ state: 'detached', timeout: 5000 }).catch(() => errors.push('le message de la plage calme reste après un autre choix'));
+    await quiet('from').fill('22:00');
     await quiet('to').fill('08:00');
     await card(page).locator('[data-push-alert="jour"]').uncheck();
     await card(page).locator('[data-push-alert="jour"]').check();
@@ -237,6 +251,7 @@ try {
     check(collector === `${given} collecte,jeton,froid,jour,appareil (1320, 480)`, `le collecteur ne lit pas ce que l’appli a scellé : « ${collector} »`);
     // the device: its slot, its choice and a mark, never the address nor a key
     const stored = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.endsWith(':push')));
+    check(/ne garde que [^.]*plage calme/.test(await card(page).locator('.table-details').textContent()), 'la plage calme gardée sur l’appareil n’est pas dite');
     check(stored.length === 1 && JSON.parse(stored[0][1]).slot === 2, `préférence gardée sur l’appareil : ${JSON.stringify(stored)}`);
     const everything = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
     for (const secret of ['abonnement-fictif', 'fcm.googleapis', UA_KEYS.auth, String(sealed.vapid), TOKEN]) check(!everything.includes(secret), `l’appareil garde « ${secret} » dans son stockage`);
@@ -258,10 +273,20 @@ try {
 
     // the choice is changed: a new subscription and a new key in the same slot
     await card(page).locator('[data-push-alert="jour"]').uncheck();
-    await quiet('from').fill('');
-    await quiet('to').fill('');
+    // #1199: emptied with the keyboard, part by part (the end of it sends no `input` event); a click in
+    // the middle is refused, and the empty fields it leaves are then saved as no range
+    await quiet('from').focus();
+    await page.keyboard.press('Backspace');
     await page.locator('#push-on').click();
-    await settled(page);
+    check(HALF.test(await settled(page)) && gh.puts.length === 1, 'une heure à demi effacée est enregistrée');
+    check((await quiet('from').inputValue()) === '' && (await quiet('to').inputValue()) === '08:00', 'après le refus, les champs ne disent pas ce qui sera enregistré');
+    await quiet('to').focus();
+    for (let i = 0; i < 3; i++) { // hour, minutes, and AM/PM in an English browser
+      await page.keyboard.press('Backspace');
+      await page.keyboard.press('ArrowRight');
+    }
+    await page.locator('#push-on').click();
+    check(/activées/.test(await settled(page)), 'plage calme vidée au clavier : l’enregistrement est refusé');
     const again = gh.puts.length === 2 ? JSON.parse(opened(gh.puts[1])) : {};
     check(gh.puts[1]?.name === 'PUSH_SUBSCRIPTION_2' && JSON.stringify(again.alertes) === JSON.stringify(['collecte', 'jeton', 'froid', 'appareil']), `choix changé : ${gh.puts[1]?.name}, ${JSON.stringify(again.alertes)}`);
     check(!('calme' in again) && !/Sans son/.test(await statusText(page)), `plage calme effacée, encore scellée : ${JSON.stringify(again.calme)}`);

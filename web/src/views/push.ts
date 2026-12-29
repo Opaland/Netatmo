@@ -179,12 +179,29 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
         : ''
     }
     <details class="table-details"><summary>Ce qui est enregistré, et ce qui part chez des tiers</summary>
-      <p class="hint muted">L'abonnement de cet appareil (son adresse chez le service de notification de son navigateur, ses clés, les alertes choisies, la plage calme) est scellé dans ce navigateur et rangé dans un secret du dépôt, <code>PUSH_SUBSCRIPTION_1</code> à <code>PUSH_SUBSCRIPTION_${SLOTS}</code> : personne ne peut le relire, pas même cette appli. Cet appareil ne garde que son numéro et son choix.</p>
+      <p class="hint muted">L'abonnement de cet appareil (son adresse chez le service de notification de son navigateur, ses clés, les alertes choisies, la plage calme) est scellé dans ce navigateur et rangé dans un secret du dépôt, <code>PUSH_SUBSCRIPTION_1</code> à <code>PUSH_SUBSCRIPTION_${SLOTS}</code> : personne ne peut le relire, pas même cette appli. Cet appareil ne garde que son numéro, les alertes choisies, la plage calme et une empreinte de l'abonnement.</p>
       <p class="hint muted">À chaque alerte, la collecte remet au service de notification du navigateur (Apple, Google, Mozilla ou Microsoft) un message chiffré pour cet appareil : ce service voit l'heure de l'envoi et une taille, toujours la même, jamais le texte. Comme les alertes, une notification peut arriver jusqu'à 24 h après les faits : ce n'est pas un dispositif de sécurité.</p>
     </details>
     ${message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status', id: 'push-msg' }) : ''}`;
   if (focus) card.querySelector<HTMLElement>(focus)?.focus();
 
+  /** The hours on screen, read now: clearing the last part of an hour, or typing half of one, sends no
+   * `input` event. -1: a half-typed hour, that the redraw empties; it is kept as the empty field it becomes. */
+  const keepQuiet = () => {
+    const at = (end: string) => {
+      const f = card.querySelector<HTMLInputElement>(`[data-push-quiet="${end}"]`)!;
+      return f.validity.badInput ? -1 : f.valueAsNumber / 60_000;
+    };
+    const typed = { from: at('from'), to: at('to') };
+    quietDraft = { from: typed.from < 0 ? NaN : typed.from, to: typed.to < 0 ? NaN : typed.to };
+    return typed;
+  };
+  /** Before a redraw that is not a save: a half-typed hour it empties is told, never lost in silence. */
+  const halfTyped = () => {
+    const typed = keepQuiet();
+    const why = typed.from < 0 || typed.to < 0 ? quietTyped(typed.from, typed.to) : null;
+    return typeof why === 'string' ? { ok: false, text: why } : null;
+  };
   const again = (from?: string) => (card.isConnected ? track(render(card, repo, from)) : (rerender(), Promise.resolve()));
   if (canWrite && taken === null) {
     taken = [];
@@ -192,25 +209,22 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
       listSecrets(repo())
         .then((names) => (taken = usedSlots(names)))
         .catch(() => (taken = [])) // the activation will name the missing permission
-        .then(() => again()),
+        .then(() => {
+          if (card.querySelector('[data-push-quiet]')) message = halfTyped() ?? message;
+          return again();
+        }),
     );
   }
   for (const box of card.querySelectorAll<HTMLInputElement>('[data-push-alert]')) {
     box.addEventListener('change', () => {
       const code = box.dataset.pushAlert as Alerte;
       draft = ALL.filter((c) => (c === code ? box.checked : chosen.includes(c)));
-      message = null;
+      message = halfTyped();
       void again(`[data-push-alert="${code}"]`);
     });
   }
-  const fields = [...card.querySelectorAll<HTMLInputElement>('[data-push-quiet]')];
-  for (const field of fields) {
-    // no redraw: the field being typed in keeps its focus; a half-typed time (-1) is not an empty one
-    field.addEventListener('input', () => {
-      const [from, to] = fields.map((f) => (f.validity.badInput ? -1 : f.valueAsNumber / 60_000));
-      quietDraft = { from, to };
-    });
-  }
+  // no redraw: the field being typed in keeps its focus
+  for (const field of card.querySelectorAll('[data-push-quiet]')) field.addEventListener('input', keepQuiet);
   const run = (from: string, action: () => Promise<string>) => {
     busy = true;
     message = { ok: true, text: 'En cours…' };
@@ -228,7 +242,7 @@ async function render(card: HTMLElement, repo: () => string, focus?: string): Pr
   card.querySelector('#push-on')!.addEventListener('click', () => {
     // the permission is asked inside activate(), first, still within this click
     const wanted = chosen;
-    const typed = quietDraft ?? quiet;
+    const typed = keepQuiet();
     const calme = quietTyped(typed.from, typed.to);
     if (typeof calme === 'string') {
       message = { ok: false, text: calme };
