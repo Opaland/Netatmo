@@ -7,7 +7,7 @@ import { type DayRecord, addDays, minusYears, perDjuChange, total } from './aggr
 import { type Anomaly, type Weather, anomalies, judgedDays, judgedSeasons, MIN_SEASON_DAYS, signaturePoints } from './analysis';
 import { djuSpan } from './dju';
 import { dayShort } from './glossary';
-import { unmeasuredReasons } from './room-offline';
+import { unmeasuredReasons, withoutRooms } from './room-offline';
 
 /**
  * #726 (D126, proposée, à confirmer): which seven days. « glissante »: the seven days that end on the
@@ -70,7 +70,7 @@ export interface WeekSummary extends WeekSpan {
   /** Change of heating kWh per degree day against the same dates a year before, in %. */
   climate: number | null;
   noClimate: NoClimate | null;
-  /** #782: the rooms left out of both sides of `climate` (unmeasuredReasons, #570), each with its reason. */
+  /** #782: the rooms left out of both sides of `climate` (unmeasuredReasons, #570; raw ids), each with its reason. */
   leftOut: Map<string, string | null>;
   /** The unusual days of the week, the most recent first (the rule of the alert of the day after). */
   unusual: Anomaly[];
@@ -85,7 +85,7 @@ export interface WeekSummary extends WeekSpan {
 /**
  * The card's figures. `exclude`: the days not judged (lost, estimated, cut: `judgedOut`), left out
  * of the unusual days as on every screen; `cost(from, to)`: the cost of the records shown.
- * `rooms`: the rooms stopped on purpose, kept in the comparison (#346), and the days not judged once
+ * `rooms`: the rooms stopped on purpose (raw ids), kept in the comparison (#346), and the days not judged once
  * the rooms left out are gone (a hole of theirs no longer matters).
  */
 export function weekSummary(
@@ -113,7 +113,7 @@ export function weekSummary(
   // #782: a radiator added since, or offline all week, would make a rise or a fall out of a measure
   // that does not exist: out of both sides, and named (the rule of every comparison, #570)
   const leftOut = unmeasuredReasons(allHeat, s.from, s.to, s.beforeFrom, s.beforeTo, rooms.keep);
-  const heat = allHeat.filter((r) => !leftOut.has(r.room));
+  const heat = withoutRooms(allHeat, new Set(leftOut.keys())).records;
   const judged = leftOut.size && rooms.excludeWithout ? rooms.excludeWithout(new Set(leftOut.keys())) : exclude;
   const now = djuSpan(weather, s.from, s.to);
   const before = djuSpan(weather, s.beforeFrom, s.beforeTo);

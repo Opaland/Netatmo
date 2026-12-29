@@ -13,8 +13,8 @@ import { html } from '../trusted';
 import { costAvailable, costOf, esc, fmtEur, fmtKwh, lastDay, longDate, nf0, table, tableToggle } from '../ui';
 import { NO_CLIMATE_TEXT, WEEK_NOISE, type WeekSummary, spanText, weekSummary } from '../week';
 import { weekNoteHtml, weekNoteOf } from '../week-note';
-import { unmeasuredPhrase } from '../room-offline';
-import { roomNameShown, stoppedShown } from './offline-rooms';
+import { unmeasuredPhrase, withoutRooms } from '../room-offline';
+import { roomNameShown, stoppedIds } from './offline-rooms';
 import { judgedOut } from './quality';
 import { heatingPrice } from './setpoint';
 
@@ -23,8 +23,8 @@ export function summaryOf(records: DayRecord[]): WeekSummary {
   const last = lastDay();
   const exclude = ds!.weather ? judgedOut(ds!.records, '0000-01-01', last) : new Set<string>();
   return weekSummary(records, ds!.weather ?? null, exclude, last, (from, to) => (costAvailable() ? costOf(records, from, to) : null), undefined, {
-    keep: stoppedShown(),
-    excludeWithout: (out) => judgedOut(ds!.records.filter((r) => !out.has(r.room)), '0000-01-01', last),
+    keep: stoppedIds(),
+    excludeWithout: (out) => judgedOut(withoutRooms(ds!.records, out).records, '0000-01-01', last),
   });
 }
 

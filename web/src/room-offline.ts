@@ -574,11 +574,13 @@ export function incompleteParts(records: DayRecord[], from: string, to: string, 
  * earlier year: a radiator switched off on purpose is a change of heating (#346), its fall is real; one
  * added since has nothing to fall from, stopped or not. Day records that are no
  * room (the stove's wood, WOOD_ROOM) stay too. One rule for every comparison of two periods.
+ * #1182: judged on the raw rooms, a bedroom of « Chambres » on its own: `keep` and the ids returned are
+ * raw ones, taken out with withoutRooms.
  */
 export function unmeasuredReasons(records: DayRecord[], from: string, to: string, prevFrom: string, prevTo: string, keep: Set<string> = new Set()): Map<string, string | null> {
   const byRoom = new Map<string, DayRecord[]>();
   let dataFirst = '';
-  for (const r of records) {
+  for (const r of rawRecords(records)) {
     if (r.room === WOOD_ROOM) continue;
     if (!dataFirst || r.day < dataFirst) dataFirst = r.day;
     (byRoom.get(r.room) ?? byRoom.set(r.room, []).get(r.room)!).push(r);

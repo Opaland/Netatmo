@@ -1,0 +1,192 @@
+// #1182: a bedroom without readings on one side of a comparison leaves it alone, whether the bedrooms are shown one
+// by one or grouped (« Chambres »): every screen that asks unmeasuredReasons gives the same change in both views.
+import { describe, expect, it, vi } from 'vitest';
+import { NO_PRICES } from './analysis';
+
+const h = vi.hoisted(() => ({ ds: null as unknown, raw: null as unknown, state: null as unknown }));
+vi.mock('./app', () => ({
+  get ds() {
+    return h.ds;
+  },
+  get state() {
+    return h.state;
+  },
+  rawDataset: () => h.raw,
+  rawRooms: () => (h.raw as Dataset).meta.rooms,
+  activeRooms: () => (h.ds as Dataset).meta.rooms,
+  datasetDoc: () => Object.assign(() => null, { status: () => 'loaded', get: () => null }),
+  onDatasetLoaded: () => {},
+  onLock: () => {},
+  onDatasetChange: () => {},
+  rerender: () => {},
+  setState: () => {},
+}));
+
+// the colours of the rooms are read from the page
+vi.stubGlobal('document', { documentElement: {} });
+vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
+
+import { type DayRecord, addDays, minusYears, pctChange, total } from './aggregate';
+import type { Dataset } from './data';
+import { householdView } from './household';
+import { heatingSeries, measureAct, signatureChange } from './mes-gestes';
+import { type QuestionId, answer } from './questions';
+import { cutNow, comparedYears, offlineInfo, roomNameShown, stoppedIds } from './views/offline-rooms';
+import { renderExplain } from './views/explain';
+import { homeScope } from './views/verdict-scope';
+import { summaryOf } from './views/week';
+
+const FIRST = '2024-01-01';
+const LAST = '2026-01-31';
+const JAN = ['2026-01-01', LAST] as const;
+const NAMES: Record<string, string> = { salon: 'Salon', parents: 'Chambre parents', enfant: 'Chambre enfant' };
+type Span = [string, string];
+
+/** Every room 10 kWh a day over its spans; 8 °C outdoors every day. */
+function load(spans: Record<string, Span[]>, stopped: { room: string; from: string }[], grouped: boolean) {
+  const records: DayRecord[] = [];
+  const weather = new Map<string, [number, number, number]>();
+  for (let day = FIRST; day <= LAST; day = addDays(day, 1)) {
+    weather.set(day, [8, 8, 8]);
+    for (const [room, on] of Object.entries(spans)) if (on.some(([a, b]) => day >= a && day <= b)) records.push({ day, room, cat: 'heating', kwh: 10 });
+  }
+  const rooms = Object.keys(spans).map((id) => ({ id, name: NAMES[id], category: 'heating', module_types: [] }));
+  const raw = {
+    source: 'demo', records, weather, temps: new Map(), linky: new Map(), offers: new Map(), tariffs: new Map(), estimated: new Set(), devices: null, station: null, insights: null,
+    meta: { home: { id: 'h', name: 'Maison' }, last_day: LAST, stopped_rooms: stopped.map((s) => ({ ...s, reason: 'poele', label: '' })), years: [], rooms },
+  } as unknown as Dataset;
+  h.state = { priceMode: 'manual', prices: NO_PRICES, contracts: [], contractLocalEdit: false, kva: 9, cat: 'all' };
+  h.raw = raw;
+  h.ds = grouped ? householdView(raw) : raw;
+  return h.ds as Dataset;
+}
+
+const text = (s: string) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+
+/** The same home in both views; what `read` says of each. */
+const inBoth = <T>(spans: Record<string, Span[]>, stopped: { room: string; from: string }[], read: (d: Dataset) => T): [T, T] => [read(load(spans, stopped, false)), read(load(spans, stopped, true))];
+
+const all: Span = [FIRST, LAST];
+/** The child's radiator is read since June 2025 only: counted, it made « +50 % » of a home that changed nothing. */
+const ADDED = { salon: [all], parents: [all], enfant: [['2025-06-01', LAST] as Span] };
+const PHRASE = 'hors Chambre enfant (ajouté le 1er juin 2025)';
+/** The parents' radiator switched off on purpose since: a real fall, which does not keep the child's. */
+const ONE_OFF = { ...ADDED, parents: [[FIRST, '2025-12-31'] as Span] };
+const STOP = [{ room: 'parents', from: '2026-01-01' }];
+
+describe('une chambre non mesurée d’un côté : la même comparaison par pièce et en vue « Chambres » (#1182)', () => {
+  it('verdict de l’Accueil', () => {
+    const read = (d: Dataset) => {
+      const s = homeScope(d.records, ...JAN);
+      return { pct: s.v!.pct, spent: s.spent.kwh, unmeasured: s.unmeasured };
+    };
+    const [rooms, grouped] = inBoth(ADDED, [], read);
+    expect(rooms).toEqual({ pct: 0, spent: 620, unmeasured: { names: ['Chambre enfant'], phrase: PHRASE } });
+    expect(grouped).toEqual(rooms);
+    const [off, offGrouped] = inBoth(ONE_OFF, STOP, read);
+    expect(off).toMatchObject({ pct: -50, unmeasured: { phrase: PHRASE } });
+    expect(offGrouped).toEqual(off);
+  });
+
+  it('deux périodes comparées (rapport, Année par année, hivers, Pièces)', () => {
+    const read = (d: Dataset) => {
+      const c = comparedYears(d.records, ...JAN);
+      return { pct: pctChange(total(c.records, ...JAN), total(c.records, minusYears(JAN[0]), minusYears(JAN[1]))), phrase: c.phrase, names: c.names, ids: [...c.ids] };
+    };
+    const [rooms, grouped] = inBoth(ADDED, [], read);
+    expect(rooms).toEqual({ pct: 0, phrase: PHRASE, names: ['Chambre enfant'], ids: ['enfant'] });
+    // the row « Chambres » is still compared, on the other bedroom
+    expect(grouped).toEqual({ ...rooms, ids: [] });
+    const [off, offGrouped] = inBoth(ONE_OFF, STOP, read);
+    expect(off).toMatchObject({ pct: -50, phrase: PHRASE });
+    expect(offGrouped.pct).toBe(-50);
+    expect(offGrouped.phrase).toBe(PHRASE);
+  });
+
+  it('toutes les chambres sans relevé l’an dernier : « Chambres » sort en entier', () => {
+    const c = inBoth({ salon: [all], enfant: ADDED.enfant }, [], (d) => comparedYears(d.records, ...JAN));
+    expect(c.map((x) => [...x.ids])).toEqual([['enfant'], ['__bedrooms__']]);
+    expect(c[1].phrase).toBe(PHRASE);
+  });
+
+  it('« Cette semaine »', () => {
+    const read = (d: Dataset) => {
+      const w = summaryOf(d.records);
+      return { climate: w.climate, noClimate: w.noClimate, leftOut: [...w.leftOut] };
+    };
+    const [rooms, grouped] = inBoth(ADDED, [], read);
+    expect(rooms).toEqual({ climate: 0, noClimate: null, leftOut: [['enfant', '2025-06-01']] });
+    expect(grouped).toEqual(rooms);
+    expect(roomNameShown()('enfant')).toBe('Chambre enfant');
+    // the days the room left out lost do not take the week away, grouped or not
+    const holed = { ...ADDED, enfant: [['2025-06-01', '2026-01-27'], ['2026-01-29', LAST]] as Span[] };
+    const [h1, h2] = inBoth(holed, [], read);
+    expect(h1).toEqual(rooms);
+    expect(h2).toEqual(rooms);
+  });
+
+  it.each(['normal', 'why'] as QuestionId[])('question « %s »', (q) => {
+    const read = (d: Dataset) =>
+      answer(q, '2026-01', { records: d.records, weather: d.weather, lastDay: LAST, cost: null, roomName: roomNameShown(), stopped: stoppedIds(), lost: offlineInfo().lost }).lines.slice(0, 2);
+    const [rooms, grouped] = inBoth(ADDED, [], read);
+    expect(rooms[0]).toBe('Hors Chambre enfant (ajouté le 1er juin 2025).');
+    expect(rooms[1]).toMatch(/0\s%/);
+    expect(rooms[1]).not.toMatch(/50\s%/);
+    expect(grouped).toEqual(rooms);
+    const [off, offGrouped] = inBoth(ONE_OFF, STOP, read);
+    expect(off[1]).toMatch(/−50\s%/);
+    expect(offGrouped).toEqual(off);
+  });
+
+  it('question « quelle pièce » : les chambres comparées sans celle qui n’était pas relevée', () => {
+    const read = (d: Dataset) => answer('room', '2026-01', { records: d.records, weather: d.weather, lastDay: LAST, cost: null, roomName: roomNameShown(), stopped: stoppedIds(), lost: offlineInfo().lost }).lines;
+    const [rooms, grouped] = inBoth(ADDED, [], read);
+    expect(rooms[0]).toMatch(/^Aucune pièce n’a augmenté/);
+    expect(rooms[2]).toBe('Hors Chambre enfant (ajouté le 1er juin 2025).');
+    expect(grouped).toEqual(rooms.map((l) => l.replace('Chambre parents', 'Chambres')));
+  });
+
+  it('« Mes gestes »', () => {
+    const DAY = '2026-01-04';
+    const read = (d: Dataset) => {
+      const o = measureAct(DAY, FIRST, LAST, heatingSeries(d.records, d.weather!, new Set(), stoppedIds(), () => 1), signatureChange);
+      return o.state === 'mesure' ? { pct: o.pct, leftOut: [...o.leftOut] } : o;
+    };
+    // the radiator added on the day of the act
+    const [rooms, grouped] = inBoth({ ...ADDED, enfant: [[DAY, LAST]] }, [], read);
+    expect(rooms).toEqual({ pct: 0, leftOut: [['enfant', DAY]] });
+    expect(grouped).toEqual(rooms);
+    const [off, offGrouped] = inBoth({ ...ADDED, parents: [[FIRST, '2026-01-03']], enfant: [[DAY, LAST]] }, [{ room: 'parents', from: DAY }], read);
+    expect(off).toMatchObject({ pct: -50 });
+    expect(offGrouped).toEqual(off);
+  });
+
+  it('« Expliquer un mois »', () => {
+    const page = () => {
+      const view = { innerHTML: '' };
+      renderExplain(view as unknown as HTMLElement, '2026-01');
+      return String(view.innerHTML);
+    };
+    const read = () => text(/id="explain-sentence">(.*?)<\/p>/s.exec(page())![1]);
+    const [rooms, grouped] = inBoth(ADDED, [], read);
+    expect(rooms).toMatch(/à peu près autant qu’en janvier 2025 \(0 %\)/);
+    expect(grouped).toBe(rooms);
+    // with the meter, the bedroom is counted in the other usages, and named there
+    const metered = (d: Dataset) => {
+      for (const day of d.weather!.keys()) d.linky.set(day, 50);
+      return text(page());
+    };
+    for (const shown of inBoth(ADDED, [], metered)) expect(shown).toContain('dont Chambre enfant (ajouté le 1er juin 2025)');
+    // the other bedroom out of reach a few days does not bring the one added back
+    const [h1, h2] = inBoth({ ...ADDED, parents: [[FIRST, '2026-01-09'], ['2026-01-15', LAST]] }, [], () => /\((−\d+ %)/.exec(read())![1]);
+    expect(h1).toBe('−8 %');
+    expect(h2).toBe(h1);
+  });
+
+  it('une chambre coupée au tableau est reconnue par son nom', () => {
+    const d = load({ ...ADDED, enfant: [['2025-06-01', '2026-01-28']] }, [], true);
+    Object.assign((h.raw as Dataset).meta, { electric_panel: { boards: [{ name: 'T', rows: [{ rcd: '', breakers: [{ label: 'x', amps: 16, use: 'radiateur', room: 'enfant', off: true }] }] }] } });
+    expect(homeScope(d.records, ...JAN).unmeasured.names).toEqual(['Chambre enfant']);
+    expect([...cutNow()]).toEqual(['Chambres', 'Chambre enfant']);
+  });
+});

@@ -28,7 +28,7 @@ import { goalProgress } from './goal';
 import { restOfPeriod } from './home';
 import { type QuestionId, answer } from './questions';
 import { withLostDays } from './room-offline';
-import { comparedYears, offlineInfo, stoppedShown } from './views/offline-rooms';
+import { comparedYears, offlineInfo, stoppedIds } from './views/offline-rooms';
 import { homeScope, roomChange, yoy } from './views/verdict-scope';
 
 type Hole = [string, string];
@@ -41,7 +41,7 @@ function home(last: string, records: DayRecord[], stopped: { room: string; from:
   const rooms = [...new Set(records.map((r) => r.room))].map((id) => ({ id, name: id, category: 'heating' }));
   h.state = { priceMode: 'manual', prices: NO_PRICES, contracts: [], contractLocalEdit: false, kva: 9, cat: 'all' };
   h.ds = { records, weather, temps: new Map(), linky: new Map(), offers: new Map(), tariffs: new Map(), estimated: new Set(), meta: { last_day: last, stopped_rooms: stopped.map((s) => ({ ...s, reason: 'poele', label: '' })), years: [], rooms } };
-  const ask = (q: QuestionId, month: string) => answer(q, month, { records, weather, lastDay: last, cost: null, roomName: (x) => x, stopped: stoppedShown(), lost: offlineInfo().lost });
+  const ask = (q: QuestionId, month: string) => answer(q, month, { records, weather, lastDay: last, cost: null, roomName: (x) => x, stopped: stoppedIds(), lost: offlineInfo().lost });
   return { records, ask, say: (q: QuestionId, month: string) => ask(q, month).lines.join(' ') };
 }
 const explained = (records: DayRecord[], month: string, last: string) => {

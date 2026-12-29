@@ -131,10 +131,11 @@ export function comparableRecords(records: DayRecord[], from: string, to: string
   return { records: w.records, left: [...named(w.whole), ...named(w.partial, PARTLY)] };
 }
 
-/** #1054: names shown of the rooms cut at the panel right now. */
+/** #1054: names of the rooms cut at the panel right now, a bedroom of « Chambres » on its own too (#1182). */
 export function cutNow(): Set<string> {
-  const names = new Map(activeRooms().map((r) => [r.id, r.name]));
-  return new Set(offlineInfo().runs.filter((r) => r.cut && names.has(r.room)).map((r) => names.get(r.room)!));
+  const shown = new Set([...activeRooms().map((r) => r.id), ...(ds!.roomMap?.keys() ?? [])]);
+  const { runs, raw } = offlineInfo();
+  return new Set([...runs, ...raw.runs].filter((r) => r.cut && shown.has(r.room)).map((r) => roomNameShown()(r.room)));
 }
 
 /** Rooms shown out of reach right now (ongoing run, not switched off on purpose): the alerts. */
@@ -153,24 +154,28 @@ export function stoppedIn(from: string, to: string): { id: string; name: string;
     .map((run) => ({ id: run.room, name: names.get(run.room)!, run }));
 }
 
-/** Ids shown of the rooms switched off on purpose: they stay in every comparison (#346). */
+/** Raw ids of the rooms switched off on purpose: they stay in every comparison (#346, #1182). */
+export const stoppedIds = (): Set<string> => new Set(stoppedRooms().map((s) => s.room));
+
+/** The same with the ids shown. */
 export const stoppedShown = (): Set<string> => new Set(stoppedRooms().map((s) => ds!.roomMap?.get(s.room) ?? s.room));
 
-/** The name shown of a room, from its display id. */
+/** The name of a room, from the id shown or the raw one (a bedroom of « Chambres » left out alone, #1182). */
 export function roomNameShown(): (id: string) => string {
-  const name = new Map(activeRooms().map((r) => [r.id, r.name]));
+  const name = new Map([...(rawDataset() ?? ds!).meta.rooms, ...activeRooms()].map((r) => [r.id, r.name]));
   return (id) => name.get(id) ?? id;
 }
 
-/** The rooms of `reasons` out of `records`, their names and the sentence that says so (#570). */
+/** The raw rooms of `reasons` out of `records`, the ids shown left out entirely, the names and the sentence that says so (#570). */
 function leftOutOf(records: DayRecord[], reasons: Map<string, string | null>): { records: DayRecord[]; ids: Set<string>; names: string[]; phrase: string } {
-  const ids = new Set(reasons.keys());
-  if (!ids.size) return { records, ids, names: [], phrase: '' };
+  const out = new Set(reasons.keys());
+  const { records: kept, whole: ids } = withoutRooms(records, out, ds!.roomMap);
+  if (!out.size) return { records, ids, names: [], phrase: '' };
   const nameOf = roomNameShown();
   return {
-    records: records.filter((r) => !ids.has(r.room)),
+    records: kept,
     ids,
-    names: [...ids].map(nameOf).sort((a, b) => a.localeCompare(b, 'fr')),
+    names: [...out].map(nameOf).sort((a, b) => a.localeCompare(b, 'fr')),
     phrase: unmeasuredPhrase(reasons, nameOf),
   };
 }
@@ -181,10 +186,10 @@ function leftOutOf(records: DayRecord[], reasons: Map<string, string | null>): {
  * added since), the records without them, and the sentence that names them.
  */
 export const measuredOnBoth = (records: DayRecord[], from: string, to: string, prevFrom: string, prevTo: string) =>
-  leftOutOf(records, unmeasuredReasons(records, from, to, prevFrom, prevTo, stoppedShown()));
+  leftOutOf(records, unmeasuredReasons(records, from, to, prevFrom, prevTo, stoppedIds()));
 
 /** #570: the same over every reference window of a verdict of [from, to] (referenceUnmeasured). */
-export const referenceLeftOut = (records: DayRecord[], from: string, to: string) => leftOutOf(records, referenceUnmeasured(records, from, to, stoppedShown()));
+export const referenceLeftOut = (records: DayRecord[], from: string, to: string) => leftOutOf(records, referenceUnmeasured(records, from, to, stoppedIds()));
 
 export interface ComparedYears extends ReturnType<typeof leftOutOf> {
   /** The weather of the days compared. */
