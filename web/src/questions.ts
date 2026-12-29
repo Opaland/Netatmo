@@ -191,7 +191,7 @@ function why(month: string, first: string, end: string, input: QuestionInput): A
     const usage = perDjuChange(hNow, dNow.dju, hPrev, dPrev.dju, MONTH_MIN_DJU);
     const paid = priceSaid && price ? price.eur : 0;
     const gap = now - before;
-    if (usage !== null) lines.push(`À climat égal, le chauffage par degré-jour a évolué de ${pct(usage)}${moved.length ? `, hors ${andList(moved.map((d) => roomName(d.id)))}` : ''}.`);
+    if (usage !== null) lines.push(`À climat égal, le chauffage par degré-jour a évolué de ${pct(usage)}${moved.length ? `, hors ${andList([...new Set(moved.map((d) => roomName(d.id)))])}` : ''}.`);
     // no cause for a gap that is not there, and the price before the others when it weighs more
     if (Math.abs(shown) < 3) lines.push('Au total, à peu près autant que l’an dernier.');
     else if (c !== null && cb && paid && Math.abs(paid) > Math.abs(c - cb - paid)) lines.push('L’écart vient surtout du prix du kWh.');

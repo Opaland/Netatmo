@@ -4,11 +4,11 @@ import { datasetDoc, ds, onLock, rawDataset } from '../app';
 import { type Dataset, loadRoom30, loadRoomState } from '../data';
 import { BEDROOMS_ID } from '../household';
 import { QUESTIONS, type QuestionId, answer, answerableMonths, defaultMonth, monthLabel } from '../questions';
-import { activeRooms, costAvailable, costOf, esc, lastDay, offCol, priceAt, useTrve } from '../ui';
+import { costAvailable, costOf, esc, lastDay, offCol, priceAt, useTrve } from '../ui';
 import { html } from '../trusted';
 import { loadingText } from '../components';
 import { priceChange } from '../price-change';
-import { offlineInfo, stoppedIds } from './offline-rooms';
+import { offlineInfo, roomNameShown, stoppedIds } from './offline-rooms';
 import { runStart } from '../room-offline';
 import { type Drops, type RoomState, bedroomGrouping } from '../windows';
 
@@ -23,6 +23,17 @@ const states = datasetDoc((d) => loadRoomState(d));
 let drops: { ds: Dataset; year: string; value: Drops | null } | null = null;
 onLock(() => (drops = null));
 
+/** The name of a room in the answers: a bedroom of « Chambres » named alone (left out, stopped) keeps its own name
+ * to itself, as on the other screens (#1182). */
+export function askedRoomName(): (id: string) => string {
+  const shown = roomNameShown();
+  return (id) => {
+    if (id === BEDROOMS_ID) return 'Chambres (regroupées)';
+    const name = shown(id);
+    return name === id ? 'pièce inconnue' : name;
+  };
+}
+
 export function mountQuestions(el: HTMLElement | null) {
   if (!el || !ds) return;
   const last = lastDay();
@@ -33,8 +44,6 @@ export function mountQuestions(el: HTMLElement | null) {
     el.innerHTML = html('<h2>Questions types</h2><p class="hint muted">Je ne peux pas répondre : aucune consommation relevée pour l’instant.</p>');
     return;
   }
-  // the bedrooms of a group too: one of them can be named alone (longLosses)
-  const names = new Map([...(rawDataset() ?? ds).meta.rooms, ...activeRooms()].map((r) => [r.id, r.name]));
   const records = ds.records.filter((r) => r.cat !== 'ignore');
   let roomState: RoomState | null = null;
   if (question === 'cold' && ds.meta.has_roomstate) roomState = states.get(ds, () => el.isConnected && mountQuestions(el)) ?? null;
@@ -50,7 +59,7 @@ export function mountQuestions(el: HTMLElement | null) {
       .finally(() => el.isConnected && (rawDataset() ?? ds) === forDs && mountQuestions(el));
   }
   const waiting = question === 'cold' && ds.meta.has_roomstate && states.status(ds) === 'loading';
-  const roomName = (id: string) => (id === BEDROOMS_ID ? 'Chambres (regroupées)' : (names.get(id) ?? 'pièce inconnue'));
+  const roomName = askedRoomName();
   const res = waiting
     ? { ok: true, lines: [loadingText('des relevés de l’état des pièces')] }
     : question

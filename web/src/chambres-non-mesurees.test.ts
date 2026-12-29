@@ -32,6 +32,7 @@ import { householdView } from './household';
 import { heatingSeries, measureAct, signatureChange } from './mes-gestes';
 import { type QuestionId, answer } from './questions';
 import { cutNow, comparedYears, offlineInfo, roomNameShown, stoppedIds } from './views/offline-rooms';
+import { askedRoomName } from './views/questions';
 import { renderExplain } from './views/explain';
 import { homeScope } from './views/verdict-scope';
 import { summaryOf } from './views/week';
@@ -130,7 +131,7 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
 
   it.each(['normal', 'why'] as QuestionId[])('question « %s »', (q) => {
     const read = (d: Dataset) =>
-      answer(q, '2026-01', { records: d.records, weather: d.weather, lastDay: LAST, cost: null, roomName: roomNameShown(), stopped: stoppedIds(), lost: offlineInfo().lost }).lines.slice(0, 2);
+      answer(q, '2026-01', { records: d.records, weather: d.weather, lastDay: LAST, cost: null, roomName: askedRoomName(), stopped: stoppedIds(), lost: offlineInfo().lost }).lines.slice(0, 2);
     const [rooms, grouped] = inBoth(ADDED, [], read);
     expect(rooms[0]).toBe('Hors Chambre enfant (ajouté le 1er juin 2025).');
     expect(rooms[1]).toMatch(/0\s%/);
@@ -141,12 +142,21 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     expect(offGrouped).toEqual(named(off));
   });
 
+  it('question « why » : une chambre arrêtée exprès n’est pas nommée non plus', () => {
+    const read = (d: Dataset) =>
+      answer('why', '2026-01', { records: d.records, weather: d.weather, lastDay: LAST, cost: null, roomName: askedRoomName(), stopped: stoppedIds(), stops: [{ room: 'parents', from: '2026-01-02', to: LAST }], lost: offlineInfo().lost }).lines.join(' ');
+    const [rooms, grouped] = inBoth({ salon: [all], parents: [[FIRST, '2026-01-01']], enfant: [all] }, [{ room: 'parents', from: '2026-01-02' }], read);
+    expect(rooms).toContain('Chambre parents');
+    expect(grouped).toContain('Chambres (en partie)');
+    expect(grouped).not.toContain('Chambre parents');
+  });
+
   it('question « quelle pièce » : les chambres comparées sans celle qui n’était pas relevée', () => {
-    const read = (d: Dataset) => answer('room', '2026-01', { records: d.records, weather: d.weather, lastDay: LAST, cost: null, roomName: roomNameShown(), stopped: stoppedIds(), lost: offlineInfo().lost }).lines;
+    const read = (d: Dataset) => answer('room', '2026-01', { records: d.records, weather: d.weather, lastDay: LAST, cost: null, roomName: askedRoomName(), stopped: stoppedIds(), lost: offlineInfo().lost }).lines;
     const [rooms, grouped] = inBoth(ADDED, [], read);
     expect(rooms[0]).toMatch(/^Aucune pièce n’a augmenté/);
     expect(rooms[2]).toBe('Hors Chambre enfant (ajouté le 1er juin 2025).');
-    expect(grouped).toEqual(named(rooms).map((l) => l.replace('Chambre parents', 'Chambres')));
+    expect(grouped).toEqual(named(rooms).map((l) => l.replace('Chambre parents', 'Chambres (regroupées)')));
   });
 
   it('« Mes gestes »', () => {
