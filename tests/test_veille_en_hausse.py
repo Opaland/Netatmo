@@ -234,6 +234,7 @@ def _run(tmp_path: Path, content: str | None, num: str = "", app_url: str = "") 
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "GITHUB_REPOSITORY": "fictif/depot",
         "OWNER": "fictif",
+        "MENTION": "fictif",
         "APP_URL": app_url,
         "STANDBY_FILE": str(file),
         "GH_LOG": str(log),

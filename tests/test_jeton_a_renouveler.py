@@ -49,8 +49,7 @@ def test_an_unreadable_date_is_not_a_crash():
 def _step(name: str) -> str:
     workflow = yaml.safe_load((ROOT / ".github/workflows/collect.yml").read_text(encoding="utf-8"))
     steps = workflow["jobs"]["collect"]["steps"]
-    run = next(s for s in steps if s.get("name") == name)["run"]
-    return run.replace("${{ github.repository_owner }}", "Opaland")
+    return next(s for s in steps if s.get("name") == name)["run"]
 
 
 def test_the_issue_links_to_the_sources_page(tmp_path):
@@ -71,6 +70,7 @@ def test_the_issue_links_to_the_sources_page(tmp_path):
         **os.environ,
         "PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}",
         "GITHUB_REPOSITORY": "Opaland/Netatmo",
+        "MENTION": "personne-fictive",  # #229: ALERT_LOGIN, not the account of the repository
         "RENEW_FILE": str(renew),
         "GH_OUT": str(out),
         "PUSH_FILE": str(tmp_path / "push.txt"),  # #800: the word for the phones
@@ -79,4 +79,5 @@ def test_the_issue_links_to_the_sources_page(tmp_path):
     body = out.read_text(encoding="utf-8")
     assert "🔑 Jeton à renouveler" in body
     assert SITE in body
+    assert "@personne-fictive un jeton" in body
     assert "Renouveler le jeton linky" in body

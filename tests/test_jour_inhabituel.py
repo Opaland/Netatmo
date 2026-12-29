@@ -260,6 +260,7 @@ def _run(tmp_path: Path, day: str = "", **fake: str) -> str:
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "GITHUB_REPOSITORY": "fictif/depot",
         "OWNER": "fictif",
+        "MENTION": "fictif",
         "APP_URL": fake.pop("APP_URL", ""),
         "UNUSUAL_FILE": str(file),
         "GH_LOG": str(log),
