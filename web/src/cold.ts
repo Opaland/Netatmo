@@ -1,6 +1,7 @@
 // S-12.5: prolonged cold in a living room. Pure functions, same rule as the collector
 // (collector/cold.py): a room is « cold » when its daily mean temperature stayed below the
-// threshold on its last `days` measured days (a daily mean = 24 h), and « without recent
+// threshold on its last `days` measured days (a daily mean = 24 h; the day of the collection, still
+// under way, is not one of them), and « without recent
 // reading » when its last reading is more than 2 days older than the archive.
 import type { Dataset } from './data';
 
@@ -93,9 +94,17 @@ export interface ColdResult {
 
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
-/** Status of one room from its daily means (day -> °C). `archiveLast`: last day of the archive. */
-export function coldStatus(means: Map<string, number>, threshold: number, days: number, archiveLast: string): ColdResult {
-  const list = [...means].filter(([, v]) => Number.isFinite(v)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+/** The home's local day of the last collection (`meta.updated`): its means cover a few hours only. */
+export function collectedDay(meta: { updated?: string; home?: { timezone?: string } }): string | undefined {
+  if (!meta.updated) return undefined;
+  const timeZone = meta.home?.timezone || 'Europe/Paris';
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(meta.updated));
+}
+
+/** Status of one room from its daily means (day -> °C). `archiveLast`: last day of the archive.
+ *  `collected`: day of the collection, partial, hence not a reading (#1150). */
+export function coldStatus(means: Map<string, number>, threshold: number, days: number, archiveLast: string, collected?: string): ColdResult {
+  const list = [...means].filter(([d, v]) => Number.isFinite(v) && (collected === undefined || d < collected)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   if (!list.length) return { status: 'stale', lastDay: null, streak: 0, lastMean: null };
   const [lastDay, lastMean] = list[list.length - 1];
   if (lastDay < addDays(archiveLast, -2)) return { status: 'stale', lastDay, streak: 0, lastMean };

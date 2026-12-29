@@ -6,7 +6,8 @@ for example ``{"threshold": 14, "days": 1, "rooms": ["1234567890", "70:ee:50:00:
 Intuis room ids (radiator probe, daily mean) or indoor station modules (daily mean).
 
 A room is « cold » when its daily mean stayed below the threshold on its last ``days``
-measured days (a daily mean covers 24 h). Same rule as the web app (web/src/cold.ts).
+measured days (a daily mean covers 24 h; the day of the collection, still under way, is not one of
+them). Same rule as the web app (web/src/cold.ts).
 
 Public output only: the alert file lists pseudonyms (« Pièce A » = first room of the list),
 never a room name, an id or a temperature; the log prints counts. The real names are shown
@@ -18,8 +19,9 @@ from __future__ import annotations
 import json
 import math
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from .storage import Store
 
@@ -84,10 +86,13 @@ def daily_means(store: Store, room: str) -> dict[str, float]:
     return out
 
 
-def cold_status(means: dict[str, float], threshold: float, days: int, archive_last: str) -> tuple[str, int]:
+def cold_status(
+    means: dict[str, float], threshold: float, days: int, archive_last: str, collected: str | None = None
+) -> tuple[str, int]:
     """("cold" | "ok" | "stale", consecutive days below the threshold ending on the last reading).
-    A mean that is not a finite number is no reading (web/src/cold.ts coldStatus, #841)."""
-    means = {d: v for d, v in means.items() if math.isfinite(v)}
+    A mean that is not a finite number is no reading (web/src/cold.ts coldStatus, #841), nor is the one
+    of `collected`, the home's day of the collection: a few hours, not 24 (#1150)."""
+    means = {d: v for d, v in means.items() if math.isfinite(v) and (collected is None or d < collected)}
     if not means:
         return "stale", 0
     ordered = sorted(means)
@@ -104,16 +109,18 @@ def cold_status(means: dict[str, float], threshold: float, days: int, archive_la
     return ("cold" if streak >= days else "ok"), streak
 
 
-def cold_alerts(store: Store, cfg: dict | None) -> tuple[list[str], dict[str, int]]:
+def cold_alerts(store: Store, cfg: dict | None, today: date | None = None) -> tuple[list[str], dict[str, int]]:
     """Lines for the public issue (pseudonyms only) and counts for the log."""
     counts = {"suivies": 0, "froides": 0, "sans_mesure": 0}
     last = store.last_day()
     if not cfg or not last:
         return [], counts
+    zone = store.meta.get("home", {}).get("timezone") or "Europe/Paris"
+    collected = (today or datetime.now(ZoneInfo(zone)).date()).isoformat()
     lines = []
     for i, room in enumerate(cfg["rooms"]):
         counts["suivies"] += 1
-        status, streak = cold_status(daily_means(store, room), cfg["threshold"], cfg["days"], last)
+        status, streak = cold_status(daily_means(store, room), cfg["threshold"], cfg["days"], last, collected)
         if status == "stale":
             counts["sans_mesure"] += 1
         elif status == "cold":

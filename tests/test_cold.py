@@ -1,6 +1,7 @@
 """S-12.5: prolonged cold alert, from the repository secret COLD_ALERT_JSON (#497)."""
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,7 @@ STATUS = json.loads(
 @pytest.mark.parametrize("case", STATUS["cases"], ids=lambda c: c["name"])
 def test_cold_status_is_the_app_s_rule(case):
     means = {d: float("nan") if v is None else v for d, v in case["means"].items()}
-    got = cold_status(means, case["threshold"], case["days"], case["archive_last"])
+    got = cold_status(means, case["threshold"], case["days"], case["archive_last"], case.get("collected"))
     assert got == (case["status"], case["streak"])
 
 
@@ -65,6 +66,18 @@ def test_status_counts_consecutive_days_below_the_threshold():
     assert cold_status({"2025-01-01": 10.0, "2025-01-03": 10.0}, 14, 2, "2025-01-03") == ("ok", 1)  # gap
     assert cold_status(means, 14, 1, "2025-01-09") == ("stale", 0)
     assert cold_status({}, 14, 1, "2025-01-09") == ("stale", 0)
+
+
+def test_the_day_of_the_collection_is_not_a_full_day(tmp_path):
+    """#1150: the night run reads a few cold hours of the day under way."""
+    store = Store(tmp_path, "pw")
+    store.meta = {"home": {"timezone": "Europe/Paris"}}
+    for day, mean in (("2025-01-02", 18.0), ("2025-01-03", 9.0)):
+        store.merge("100", day, 1000.0)
+        store.put("2025", "temps", "100", day, [mean, 19.0])
+    cfg = {"threshold": 14, "days": 1, "rooms": ["100"]}
+    assert cold_alerts(store, cfg, date(2025, 1, 3))[1] == {"suivies": 1, "froides": 0, "sans_mesure": 0}
+    assert cold_alerts(store, cfg, date(2025, 1, 4))[1] == {"suivies": 1, "froides": 1, "sans_mesure": 0}
 
 
 def test_alert_file_has_pseudonyms_only(tmp_path, monkeypatch):
