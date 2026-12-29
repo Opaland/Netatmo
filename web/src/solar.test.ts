@@ -176,6 +176,18 @@ describe('#356 simulation d’un jour', () => {
     expect(r.bought).toBeCloseTo(0);
   });
 
+  it('pilotage avec des heures creuses l’après-midi : achats + autoconsommation = consommation (#1220)', () => {
+    const wh = new Array(48).fill(100);
+    for (let i = 0; i < 6; i++) wh[i] = 700; // the water heater, at night
+    const prod = zeros();
+    for (let i = 24; i < 32; i++) prod[i] = 600; // 12:00–16:00
+    const afternoon = nightSlot.map((x, i) => (i >= 26 && i < 32 ? 1 : x)); // off-peak at night and 13:00–16:00
+    const r = simulate({ days: [day(wh, prod, 3000)] }, { ...base, pilotKw: 2, offPeak: afternoon, scenario: { pilot: true, battery: 0 } });
+    expect(r.moved).toBeCloseTo(3);
+    expect(r.boughtBefore).toBeCloseTo(8.4);
+    expect(r.bought + r.selfConsumed).toBeCloseTo(r.boughtBefore, 9);
+  });
+
   it('batterie : le surplus de midi rendu le soir, rendement appliqué', () => {
     const wh = zeros();
     wh[40] = 3000; // 20:00
