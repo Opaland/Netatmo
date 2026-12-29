@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Une nuit de collecte perdue ne fait plus oublier la dépense de l’IA.',
-  'Un jour sans relevé n’interrompt plus une alerte de froid.',
-  'Volets : après une coupure, tous les jours sont rattrapés.',
+  'Vue « Chambres » : une chambre sans relevé est signalée, avec le nombre de chambres qui manquent.',
+  '« Expliquer un mois » nomme la pièce laissée de côté, même sans compteur Linky.',
+  'Les pourcentages sont les mêmes pièce par pièce et en vue « Chambres ».',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

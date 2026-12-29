@@ -5,17 +5,16 @@
 // Loaded on demand (import(), AGENTS.md § 8). The figures are pure and tested (journee.ts
 // `daySplit`, on `breakdown`, `appliances` and `plugsFrom`: no new sum, AGENTS.md § 5).
 // A source without a reading that day says « non mesuré », never 0 (A22).
-import { addDays } from '../aggregate';
+import { addDays, rawRecords } from '../aggregate';
 import { activeRooms, datasetDoc, ds } from '../app';
-import { plugsFrom } from '../breakdown';
+import { type Plug, plugsFrom } from '../breakdown';
 import { readShellyPrefs } from '../shelly-prefs';
 import { countedNote, legend, statusLine, waiting } from '../components';
 import { type Dataset, loadMeross } from '../data';
 import { withUnit } from '../glossary';
 import { DAY_TOLERANCE_KWH, type DaySource, type DaySplit, daySplit } from '../journee';
 import { lazyCard } from '../lazy';
-import { offlineText } from '../room-offline';
-import { stoppedIn } from './offline-rooms';
+import { roomNameShown, stoppedNotes } from './offline-rooms';
 import { afterPress } from '../settle';
 import { html } from '../trusted';
 import { UNMEASURED, UNMEASURED_CELL, esc, firstDay, flatPriceAt, fmtKwh, lastDay, longDate } from '../ui';
@@ -83,6 +82,14 @@ export function renderDay(view: HTMLElement, day: string = lastDay()) {
   if (zone) void lazyCard(() => import('./linky'), (m) => zone.isConnected && m.renderDayCurve(zone, day), { zone, what: 'Courbe de la journée' });
 }
 
+/** The split of `day` for the rooms shown; a room switched off on purpose says what Pièces says (offlineText). */
+export function splitOf(day: string, plugs: Plug[] = [], silent: string[] = []): DaySplit {
+  const d = ds!;
+  const read = new Set((d.roomMap ? rawRecords(d.records) : []).map((r) => r.room));
+  const grouped = d.roomMap && { roomMap: new Map([...d.roomMap].filter(([id]) => read.has(id))), nameOf: roomNameShown() };
+  return daySplit({ day, linky: d.linky, records: d.records, rooms: activeRooms(), estimated: d.estimated, plugs, silent, stopped: stoppedNotes(day), grouped });
+}
+
 function fillSplit(view: HTMLElement, day: string) {
   const box = view.querySelector<HTMLElement>('#day-split');
   if (!box) return;
@@ -93,7 +100,7 @@ function fillSplit(view: HTMLElement, day: string) {
     meross = v ?? null;
   }
   const { plugs, silent } = plugsFrom({ shelly: ds!.shelly, meross }, readShellyPrefs(ds!.source));
-  const s = daySplit({ day, linky: ds!.linky, records: ds!.records, rooms: activeRooms(), estimated: ds!.estimated, plugs, silent, stopped: new Map(stoppedIn(day, day).map((o) => [o.id, offlineText(o.run)])) });
+  const s = splitOf(day, plugs, silent);
   const failed = !!ds!.meta.has_meross && meross === null;
   box.innerHTML = html(splitHtml(s, flatPriceAt(day), failed));
 }
@@ -107,13 +114,18 @@ function row(name: string, what: string, kwh: number | null, price: number | nul
   return `<tr${cls ? ` class="${cls}"` : ''}><td>${esc(name)} <small class="muted">${esc(sub)}</small></td><td class="num">${value}</td></tr>`;
 }
 
-function splitHtml(s: DaySplit, price: number | null, merossFailed: boolean): string {
+/** #1183: « 1 chambre sur 2 non mesurée ce jour-là ». */
+const partText = ({ missing, of }: { missing: number; of: number }) => `${missing} chambre${missing > 1 ? 's' : ''} sur ${of} ${UNMEASURED}e${missing > 1 ? 's' : ''} ce jour-là`;
+
+export function splitHtml(s: DaySplit, price: number | null, merossFailed: boolean): string {
   const rows: string[] = [];
   rows.push(row('Compteur Linky', 'tout le logement', s.linky, price, s.linky === null ? 'absent' : undefined));
-  for (const r of s.radiators) rows.push(row(r.name, 'radiateur', r.kwh, price, r.why, '', r.note));
+  for (const r of s.radiators) rows.push(row(r.name, r.partial ? `radiateurs, ${partText(r.partial)}` : 'radiateur', r.kwh, price, r.why, '', r.note));
   if (s.radiators.length > 1) {
-    const missing = s.radiators.filter((r) => r.kwh === null).length;
-    rows.push(row('Radiateurs', missing ? `sous-total des ${s.radiators.length - missing} mesurés sur ${s.radiators.length}` : 'sous-total', missing === s.radiators.length ? null : s.heating, price, undefined, 'subtotal'));
+    // « Chambres » measured in part counts its bedrooms, as in the detail
+    const of = s.radiators.reduce((n, r) => n + (r.partial?.of ?? 1), 0);
+    const missing = s.radiators.reduce((n, r) => n + (r.partial?.missing ?? (r.kwh === null ? 1 : 0)), 0);
+    rows.push(row('Radiateurs', missing ? `sous-total des ${of - missing} mesurés sur ${of}` : 'sous-total', s.radiators.every((r) => r.kwh === null) ? null : s.heating, price, undefined, 'subtotal'));
   }
   for (const w of s.water) rows.push(row(w.name, 'chauffe-eau', w.kwh, price, w.why, '', w.note));
   for (const p of s.plugs) rows.push(row(p.name, p.brand ? BRAND[p.brand] : 'prise', p.kwh, price, p.why));

@@ -3,7 +3,7 @@
 // the change drawn from 0 (no zoomed axis), the rooms, the rooms offline (#346), and how it is
 // computed. Loaded on demand (pages.ts); the computations are in explain.ts.
 import { pctChange } from '../aggregate';
-import { activeRooms, ds } from '../app';
+import { ds, rawDataset } from '../app';
 import { alert, howDetails, list, countedText } from '../components';
 import { type Explanation, STEP_LABEL, type Step, explainMonth, explainWood, explainSentence, explainableMonths, kwhSigned, skippedDays, stepNote } from '../explain';
 import { dayShort, monthLong, monthShort, ofMonth, ofMonthShort, rangeLabel, signedPct } from '../glossary';
@@ -37,20 +37,23 @@ export function renderExplain(view: HTMLElement, asked?: string) {
     return;
   }
   const off = offlineInfo();
+  // #1183: explained on the raw rooms, whatever is displayed; only the result is grouped
+  const raw = rawDataset() ?? d;
+  const read = new Set(raw.records.map((r) => r.room));
   const e = explainMonth({
     month,
     last,
-    records: d.records,
-    rooms: activeRooms(),
+    records: raw.records,
+    rooms: raw.meta.rooms.filter((r) => read.has(r.id)),
     weather: d.weather,
     linky: d.linky,
-    temps: d.temps,
-    runs: off.runs,
-    estimate: off.estimate,
+    temps: raw.temps,
+    runs: off.raw.runs,
+    estimate: off.raw.estimate,
     lost: off.lost,
     cuts: cutDays(),
     stopped: stoppedIds(),
-    raw: { roomMap: d.roomMap, runs: off.raw.runs, nameOf: roomNameShown() },
+    shown: { roomMap: d.roomMap, nameOf: roomNameShown() },
   });
   const select = `<label class="select"><span>Mois expliqué</span> <select data-explain-month>${months
     .map((m) => `<option value="${m}"${m === month ? ' selected' : ''}>${esc(cap(monthLong(m)))}</option>`)
@@ -70,7 +73,7 @@ export function renderExplain(view: HTMLElement, asked?: string) {
   // #423: the wood on the same days as the electricity (the cuts left out of both)
   const w = woodSettings().purchases.length ? explainWood(woodDays(), e) : null;
   const wood = w && (w.now.kwh >= 1 || w.ref.kwh >= 1) ? w : null;
-  const counted = countedText(`${e.basis === 'linky' ? 'tout le logement (compteur Linky)' : 'radiateurs et chauffe-eau (sans compteur Linky)'}, ${rangeLabel(e.from, e.to)}, comparé aux mêmes jours ${ofMonth(e.refFrom.slice(0, 7))}${cutScope(e, !!wood)}`);
+  const counted = countedText(`${e.basis === 'linky' ? 'tout le logement (compteur Linky)' : `radiateurs et chauffe-eau (sans compteur Linky)${e.unmeasured ? `, ${e.unmeasured}` : ''}`}, ${rangeLabel(e.from, e.to)}, comparé aux mêmes jours ${ofMonth(e.refFrom.slice(0, 7))}${cutScope(e, !!wood)}`);
   const up = e.delta >= 0;
   const head = Math.abs(e.pct) < 3 ? 'Comme l’an dernier' : `${kwhSigned(e.delta)} vs ${monthShort(e.refFrom)}`;
   view.innerHTML = html(`<div class="periodbar">${select}<p class="scope" aria-live="polite">${esc(counted)}</p></div>
@@ -235,7 +238,7 @@ function roomsCard(e: Explanation): string {
         sub: r.stopped
           ? `radiateur ${offlineText({ from: r.stopped.from, to: e.to, ongoing: true, stopped: r.stopped })} · changement de mode de chauffage`
           : r.offline
-          ? `${offlineText(offlineInfo().runs.filter((x) => x.room === r.id).pop() ?? { from: e.from, to: e.to, ongoing: false })}${r.estimated ? ` · ≈ ${fmtKwh(r.estimated)} estimés` : ' · plus mesurée'}`
+          ? `${offlineText(r.run ?? { from: e.from, to: e.to, ongoing: false })}${r.estimated ? ` · ≈ ${fmtKwh(r.estimated)} estimés` : ' · plus mesurée'}`
           : `${fmtKwh(r.now)} contre ${fmtKwh(r.ref)}${r.setpoint ? ` · températures demandées ${kwhSigned(r.setpoint)}` : ''}`,
         value: kwhSigned(r.rest),
         color: roomColor(r.id), // #731 (D114): the colour of the room, as everywhere

@@ -78,7 +78,8 @@ describe('#771 daySplit', () => {
     expect(est.heating).toBeCloseTo(3.15, 6);
     // a merged « Chambres » record (vue foyer) is estimated when one of its rooms is
     const merged: DayRecord = { day: DAY, room: 'r-salon', cat: 'heating', kwh: 9.4, parts: [rec('r-a', 'heating', 9.4)] };
-    const est2 = daySplit({ ...base, records: [merged, ...records.slice(1)], estimated: new Set([`r-a|${DAY}`]) });
+    const grouped = { roomMap: new Map([['r-a', 'r-salon']]), nameOf: () => 'Salon (en partie)' };
+    const est2 = daySplit({ ...base, records: [merged, ...records.slice(1)], estimated: new Set([`r-a|${DAY}`]), grouped });
     expect(est2.radiators[0].kwh).toBeNull();
   });
 

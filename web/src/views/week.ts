@@ -75,7 +75,7 @@ function noneUnusual(w: WeekSummary): string {
     : `Un seul jour jugé sur ${days}, il n’est pas inhabituel (les autres : ${others}).`;
 }
 
-export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string) => string = (id) => id, note = ''): string {
+export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string, out?: ReadonlySet<string>) => string = (id) => id, note = ''): string {
   const span = spanText(w.from, w.to);
   const vs = `vs les mêmes jours de ${w.beforeTo.slice(0, 4)}, à climat égal`;
   const climate = w.climate !== null ? comparison(w.climate, vs, { neutral: Math.abs(Math.round(w.climate)) < WEEK_NOISE }) : `<span class="delta neutral">${esc(NO_CLIMATE_TEXT[w.noClimate!])}</span>`;

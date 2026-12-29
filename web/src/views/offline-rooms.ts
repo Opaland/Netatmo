@@ -154,6 +154,10 @@ export function stoppedIn(from: string, to: string): { id: string; name: string;
     .map((run) => ({ id: run.room, name: names.get(run.room)!, run }));
 }
 
+/** What Pièces says of each room (raw id) switched off on purpose on `day`. */
+export const stoppedNotes = (day: string): Map<string, string> =>
+  new Map(offlineInfo().raw.runs.filter((r) => r.stopped && r.to >= day && r.from <= day).map((r) => [r.room, offlineText(r)]));
+
 /** Raw ids of the rooms switched off on purpose: they stay in every comparison (#346, #1182). */
 export const stoppedIds = (): Set<string> => new Set(stoppedRooms().map((s) => s.room));
 
@@ -161,12 +165,14 @@ export const stoppedIds = (): Set<string> => new Set(stoppedRooms().map((s) => s
 export const stoppedShown = (): Set<string> => new Set(stoppedRooms().map((s) => ds!.roomMap?.get(s.room) ?? s.room));
 
 /** The name of a room, from the id shown or the raw one: a bedroom of « Chambres » left out alone (#1182) is said
- * « Chambres (en partie) », as when it is silent for long: this view does not follow the bedrooms one by one. */
-export function roomNameShown(): (id: string) => string {
+ * « Chambres (en partie) », as when it is silent for long: this view does not follow the bedrooms one by one.
+ * `out`: all the rooms left out with it; « Chambres » when no bedroom is kept (#1190). */
+export function roomNameShown(): (id: string, out?: ReadonlySet<string>) => string {
   const name = new Map([...(rawDataset() ?? ds!).meta.rooms, ...activeRooms()].map((r) => [r.id, r.name]));
-  return (id) => {
+  return (id, out) => {
     const group = ds!.roomMap?.get(id);
-    return group && group !== id && name.has(group) ? name.get(group)! + PARTLY : (name.get(id) ?? id);
+    if (!group || group === id || !name.has(group)) return name.get(id) ?? id;
+    return name.get(group)! + (out && withoutRooms(ds!.records, new Set(out), ds!.roomMap).whole.has(group) ? '' : PARTLY);
   };
 }
 
@@ -179,7 +185,7 @@ function leftOutOf(records: DayRecord[], reasons: Map<string, string | null>): {
   return {
     records: kept,
     ids,
-    names: [...out].map(nameOf).sort((a, b) => a.localeCompare(b, 'fr')),
+    names: [...new Set([...out].map((id) => nameOf(id, out)))].sort((a, b) => a.localeCompare(b, 'fr')),
     phrase: unmeasuredPhrase(reasons, nameOf),
   };
 }
@@ -214,7 +220,7 @@ export function comparedYears(all: DayRecord[], from: string, to: string, years 
   const r = readOnBoth(both.records, offlineInfo().lost, from, to, years);
   const nameOf = roomNameShown();
   const silent = withoutRooms(both.records, r.silent, ds!.roomMap);
-  const gone = [...[...silent.whole].map(nameOf), ...[...silent.partial].map((id) => nameOf(id) + PARTLY)];
+  const gone = [...[...silent.whole].map((id) => nameOf(id)), ...[...silent.partial].map((id) => nameOf(id) + PARTLY)];
   const n = [...r.cut].filter((d) => d >= from && d <= to).length;
   const enough = !r.cut.size || r.days >= MIN_COMPARED_DAYS; // the first days of January are few, not missing
   const w = ds!.weather;
