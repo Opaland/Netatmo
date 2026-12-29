@@ -99,6 +99,14 @@ def test_a_mean_never_read_again_once_the_day_is_over_stays_partial(tmp_path):
     assert Store(tmp_path, "pw").meta["partial_means"] == {}
 
 
+def test_a_command_that_collects_nothing_does_not_say_every_mean_is_whole(tmp_path):
+    """#1157: an import run first after the update; the app still leaves the day of the collection out."""
+    store = Store(tmp_path, "pw")
+    store.merge("100", "2025-01-02", 1000.0)
+    store.save({"id": "h"}, [])
+    assert "partial_means" not in store.meta
+
+
 def test_alert_file_has_pseudonyms_only(tmp_path, monkeypatch):
     store = Store(tmp_path, "pw")
     for day in ("2025-01-02", "2025-01-03"):

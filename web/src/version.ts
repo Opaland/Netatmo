@@ -8,7 +8,7 @@ export const APP_VERSION = version;
 export const WHATS_NEW = [
   'L’alerte froid ne compte plus un jour mesuré quelques heures seulement.',
   'Après une longue panne des températures, les jours manquants sont redemandés.',
-  'L’historique détaillé des pièces ne reste plus bloqué sur d’anciennes mesures.',
+  'Rien à faire de votre côté : la prochaine collecte s’en charge.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

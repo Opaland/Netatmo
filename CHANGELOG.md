@@ -10,8 +10,6 @@
   suivantes n'ont pas relu (#1157).
 - **Une panne des températures de plus de 35 jours** ne laisse plus de trou : les jours refusés sont redemandés
   au retour de la source, et une période que la source refuse toujours est abandonnée après 30 nuits (#1150).
-- **L'historique à la demi-heure** n'est plus bloqué quand la source refuse toujours les anciennes mesures
-  d'énergie : il continue sans elles après 5 nuits (#1150).
 
 ### Application
 

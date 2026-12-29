@@ -48,6 +48,7 @@ def _fresh_ia_budget(monkeypatch):
     # #793: the week note is off unless a test is about it (tests/test_agent.py): the other tests of the
     # night count their own requests
     monkeypatch.setenv("MOT_DE_LA_SEMAINE", "0")
+    monkeypatch.setenv("EXPLICATION_TARIF", "0")  # #794: same (tests/test_tarif.py)
     LEDGER.open(None)
     yield
     LEDGER.open(None)
