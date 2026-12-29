@@ -1,5 +1,14 @@
 # Historique des versions
 
+## v3.5.3 — 29 décembre 2026 : une seule médiane
+
+### Application
+
+#### Enablers techniques
+
+- **La médiane n'est plus écrite qu'à un endroit** (refonte mensuelle) : cinq copies remplacées, aucun calcul
+  ne change.
+
 ## v3.5.2 — 29 décembre 2026 : des alertes qui ne se taisent plus à tort
 
 ### Moteur (collecteur)

@@ -7,6 +7,7 @@
 // one hour when it is 10 °C warmer than outdoors. One k per night, then the median of the nights
 // (D154, D155). What the model does not see is written for the reader in the card (views/cooling.ts):
 // the heat of the rooms next door, the sun, an unheated room on the other side of the wall.
+import { median } from './median';
 import { addDays } from './aggregate';
 import type { Weather } from './analysis';
 import { localMidnight } from './curve';
@@ -80,14 +81,6 @@ export function nightOutdoor(weather: Weather | null): (night: string) => number
   };
 }
 
-function quantile(sorted: number[], q: number): number {
-  const pos = (sorted.length - 1) * q;
-  const lo = Math.floor(pos);
-  const hi = Math.ceil(pos);
-  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
-}
-const median = (xs: number[]) => quantile([...xs].sort((a, b) => a - b), 0.5);
-
 interface Point {
   day: string;
   slot: number;
@@ -159,6 +152,13 @@ function runs(days: Map<string, Day30>, shift: (day: string) => number): Run[] {
   return out;
 }
 
+function quantile(sorted: number[], q: number): number {
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
 /** k of one stretch: the median, over the pairs of points an hour apart or more, of fall / ∫ (T - outdoors) dt. */
 function fit(points: Point[], outdoors: number): number {
   const area = [0]; // ∫ (T - outdoors) dt up to each point (trapezes), in °C·h
@@ -169,7 +169,7 @@ function fit(points: Point[], outdoors: number): number {
       const a = area[j] - area[i];
       if (a > 0) ks.push((points[i].t - points[j].t) / a);
     }
-  return median(ks);
+  return median(ks) ?? NaN; // no falling pair: no k, as before
 }
 
 /** The nights of one room that can be read, with their k, and how many were left out and why. */

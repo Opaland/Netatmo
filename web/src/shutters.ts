@@ -2,6 +2,7 @@
 // comparison that makes the S-9.0 measurement possible: night heating with / without
 // closed shutters, as a gap to the night signature, with its uncertainty.
 // Pure functions except the two storage helpers (localStorage, never sent anywhere).
+import { median } from './median';
 import { addDays, isDay } from './aggregate';
 import { type Fit, type Hourly, type Weather, linearFit } from './analysis';
 import { sourceKey } from './money';
@@ -163,11 +164,6 @@ export interface ShutterSummary {
 }
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
-};
-
 /** Per shutter, over the `n` days of readings up to `until` (included): what the card shows. */
 export function summarize(doc: VoletsDoc | null, until: string, n = 14): ShutterSummary[] {
   const names = shutterNames(doc);
@@ -194,7 +190,7 @@ export function summarize(doc: VoletsDoc | null, until: string, n = 14): Shutter
     return {
       key,
       name,
-      close: closes.length ? Math.round(median(closes)) : null,
+      close: closes.length ? Math.round(median(closes)!) : null,
       closedAt22,
       knownAt22,
       mean: means.length ? means.reduce((a, b) => a + b, 0) / means.length : null,

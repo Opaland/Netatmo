@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Les alertes de froid et d’appareil ne se ferment plus faute de mesure.',
-  'Une réponse vide de l’IA n’est plus présentée comme un texte.',
-  'Vue « Chambres » : les comparaisons donnent le même résultat que pièce par pièce.',
+  'Entretien du code : un même calcul n’est plus écrit à plusieurs endroits.',
+  'Rien ne change à l’écran ni dans les chiffres.',
+  'Vos données ne sont pas touchées.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

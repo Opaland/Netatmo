@@ -2,6 +2,7 @@
 // from the decrypted documents already loaded (the same logic as `diagnose --qualite`,
 // collector/quality.py). Pure: no DOM, no state, unit-tested. For each source and each year:
 // days covered, gaps with their probable cause when it is known, and what can be recovered.
+import { median } from './median';
 import { type DayRecord, MONTHS_SHORT, addDays, rawRecords } from './aggregate';
 import { dayShort, plural, rangeLabel, withUnit } from './glossary';
 import type { CutKind } from './periods';
@@ -731,12 +732,8 @@ export function lowYears(records: DayRecord[], linkyDaily: Map<string, number>, 
   }
   const shares = [...per].filter(([, c]) => c[2] >= 30).map(([y, c]) => ({ year: y, share: c[0] / c[1] }));
   if (shares.length < 2) return [];
-  const median = (v: number[]) => {
-    const s = [...v].sort((a, b) => a - b);
-    return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
-  };
   return shares
-    .map((s) => ({ ...s, usual: median(shares.filter((o) => o.year !== s.year).map((o) => o.share)) }))
+    .map((s) => ({ ...s, usual: median(shares.filter((o) => o.year !== s.year).map((o) => o.share)) ?? 0 }))
     .filter((s) => s.usual > 0 && s.share < 0.6 * s.usual);
 }
 
