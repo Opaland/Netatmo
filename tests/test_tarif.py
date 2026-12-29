@@ -316,6 +316,36 @@ def test_the_card_goes_with_its_change(tmp_path):
     assert tariff.meta_flag(store) == {}
 
 
+def test_the_card_stays_when_only_older_ranges_change(tmp_path):
+    """#1216: 9 → 6 kVA is still the change, whatever becomes of the ranges typed; the text is due again."""
+    store = home(tmp_path, contract=[*HPHC, {**HPHC[0], "from": DAY, "kva": 6}], offpeak=[typed(1320, 360, None)])
+    assert tariff.generate(store, client=FauxClaude([reponse("Rien.")])) and tariff.meta_flag(store)
+    for others in ([], [typed(60, 540, "2025-01-01")]):
+        store.meta["offpeak"] = others
+        assert tariff.meta_flag(store)
+        assert claude.due(store, tariff.TARIFF_NOTE, tariff.latest_change(store).period)
+    store.meta["offpeak"] = [typed(600, 1080)]  # the ranges move that day too: no longer the change explained
+    assert tariff.meta_flag(store) == {}
+
+
+def test_the_card_of_moved_ranges_follows_those_of_its_day(tmp_path):
+    store = home(tmp_path, offpeak=[typed(1320, 360, None), typed(600, 1080)])
+    assert tariff.generate(store, client=FauxClaude([reponse("Rien.")]))
+    store.meta["offpeak"] = [typed(600, 1080)]
+    assert tariff.meta_flag(store)
+    store.meta["offpeak"] = [typed(660, 1140)]
+    assert tariff.meta_flag(store) == {}
+
+
+def test_a_text_stored_without_its_subject_is_held_to_its_period(tmp_path):
+    store = home(tmp_path, offpeak=[typed(600, 1080)])
+    assert tariff.generate(store, client=FauxClaude([reponse("Rien.")]))
+    del store.doc(tariff.TARIFF_NOTE.document)["subject"]
+    assert tariff.meta_flag(store)
+    store.meta["offpeak"].append(typed(1320, 360, None))
+    assert tariff.meta_flag(store) == {}
+
+
 def test_the_card_stays_past_two_months_and_after_a_later_change(tmp_path):
     """The app shows it six months: `latest_change` no longer sees it, or sees another one."""
     store = home(tmp_path, offpeak=[typed(600, 1080)])

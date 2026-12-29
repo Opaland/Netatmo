@@ -31,6 +31,7 @@ import hashlib
 import json
 import logging
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -124,7 +125,15 @@ class Change:
     @property
     def period(self) -> str:
         """The key of its text: the same change typed again is not paid twice, a corrected one is."""
-        said = json.dumps([self.before, self.after, self.typed], sort_keys=True)
+        return self._key(self.typed)
+
+    @property
+    def subject(self) -> str:
+        """What its text is about: the ranges count only when they moved that day, never the older ones."""
+        return self._key([r for r in self.typed if self.ranges_moved and r.get("since") == self.day])
+
+    def _key(self, ranges: Sequence[dict]) -> str:
+        said = json.dumps([self.before, self.after, ranges], sort_keys=True)
         return f"{self.day}-{hashlib.sha256(said.encode()).hexdigest()[:10]}"
 
 
@@ -456,12 +465,16 @@ def _machines(store: Store) -> list[dict]:
 def meta_flag(store: Store) -> dict:
     """{"has_tariff_note": True} once tarif.enc.json holds a text (the night and the demo, one rule) and as long
     as its change is still the one of the contract (#1216). Not `latest_change`: the app shows the card for
-    longer than `RECENT_DAYS`."""
+    longer than `RECENT_DAYS`. Ranges older than the change may go or come (`Change.subject`); a text stored
+    without its subject is held to its whole period."""
     note = claude.stored(store, TARIFF_NOTE)
     if not note.get("markdown"):
         return {}
     change = change_on(store, note["day"])
-    return {"has_tariff_note": True} if change and change.period == note["period"] else {}
+    if change is None:
+        return {}
+    same = change.subject == note["subject"] if "subject" in note else change.period == note["period"]
+    return {"has_tariff_note": True} if same else {}
 
 
 def generate(store: Store, client=None) -> bool:
@@ -488,6 +501,7 @@ def generate(store: Store, client=None) -> bool:
         answer,
         period=change.period,
         day=change.day,
+        subject=change.subject,
         markdown=restore_names(answer.text, names),
         facts=facts,
         pseudonyms=names,
