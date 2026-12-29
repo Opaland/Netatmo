@@ -936,6 +936,24 @@ try {
   {
     await go(page, 'accueil');
     await checkHeight(page, 'accueil', 'iphone');
+    // #1195: the demo's month is « comme d'habitude »: a saving made in the cold is laid out here (a title
+    // on two lines, the sentence of the colder room where home.ts writes it), then put back
+    await page.evaluate(() => {
+      const title = document.querySelector('#verdict-title');
+      title.dataset.was = title.textContent;
+      title.textContent = "3 € de moins que d'habitude";
+      const room = Object.assign(document.createElement('a'), { className: 'link', href: '#pieces', textContent: 'Chambre parentale' });
+      const said = Object.assign(document.createElement('span'), { id: 'verdict-cold' });
+      said.append('Plus froid : ', room, ', 128\u00a0h sous 19\u00a0°C (12\u00a0h l’an dernier).');
+      document.querySelector('.verdict .verdict-link').before(' ', said);
+    });
+    await checkHeight(page, 'accueil', 'iphone');
+    await page.evaluate(() => {
+      const title = document.querySelector('#verdict-title');
+      title.textContent = title.dataset.was;
+      delete title.dataset.was;
+      document.querySelector('#verdict-cold').remove();
+    });
     // D139, « le mois en bandes »: the columns add up to the amount the verdict says (the stove's
     // wood counts for what it cost, not at the price of electricity)
     const strip = await page.evaluate(() => ({

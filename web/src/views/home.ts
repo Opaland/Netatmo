@@ -44,6 +44,7 @@ import { offlineText, pairedRecords, runStart, unreadDays, withLostDays } from '
 import { type Scope, fmtMoney, homeScope, money, spentIn, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
 import { WOOD_ROOM, woodSpread } from '../wood';
+import { colderSentence } from './cold-verdict';
 import { renewLines } from './renew';
 import { todoSection } from './todo';
 import { namesList, offlineItem, renewItem } from '../todo';
@@ -170,13 +171,15 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
     // #749: the gauge starts at a bare « 0 »: « 0 € » read as one more amount of the month
     scale: ['0', `attendu au ${dayShort(r.to)} : ${w.expectedAmount}`, ...(endTxt ? [endTxt] : [])],
   });
+  // #1195: said of a month announced as a saving (#311: inline, the screen holds in three)
+  const colder = r.period === 'month' && gap < 0 ? colderSentence(sc, r.from, r.to) : '';
   // direction D (D139): on « Mois », the month as one column a day in place of the gauge
   const body = r.period === 'month' ? monthStrip(r, sc, sc.wood ? wood : null, m.expected, end, label, endTxt) : g;
   return `<section class="verdict verdict-${m.level}" aria-labelledby="verdict-title">
     <span class="verdict-icon" aria-hidden="true">${mark}</span>
     <div>
       <h2 class="verdict-title" id="verdict-title">${esc(w.headline)}</h2>
-      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${sc.lost ? ` ${esc(sc.lost)}.` : ''}${offlineNote(left)}${explainLink(r)}</p>
+      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${sc.lost ? ` ${esc(sc.lost)}.` : ''}${offlineNote(left)}${colder ? ` <span id="verdict-cold">${colder}</span>` : ''}${explainLink(r)}</p>
       ${body}
       ${howDetails(
         'Comment c’est calculé',
