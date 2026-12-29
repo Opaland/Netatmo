@@ -54,7 +54,7 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
         ${typed.length ? '<button type="button" class="link" id="hc-clear">Effacer les plages saisies</button>' : ''}
       </div>
     </details>
-    ${ds.source === 'demo' ? '' : explainHtml(typed, lastDay(), contractInfo().shared, hasToken() && !!repo() ? null : tokenHint)}
+    ${ds.source === 'demo' ? '' : explainHtml(typed, lastDay(), ds.records.map((r) => r.day), contractInfo().shared, hasToken() && !!repo() ? null : tokenHint)}
     ${message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : ''}
   </section>`);
   const keep = (ranges: TypedRange[], done: string) =>

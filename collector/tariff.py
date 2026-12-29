@@ -55,7 +55,7 @@ SEASON_NAMES = {"summer": "été", "winter": "hiver"}
 RECENT_DAYS = 60  # web/src/tariff-note.ts EXPLAINED_DAYS, held by tariff-note.test.ts
 YEAR = 365
 # Proposed: under 300 priced days a season weighs too little to call the total « a year ».
-MIN_DAYS = 300
+MIN_DAYS = 300  # web/src/tariff-note.ts PRICED_MIN_DAYS, held by tariff-note.test.ts
 # The hourly readings of a day must hold at least this share of its daily total, room by room.
 HOURLY_MIN_SHARE = 0.9
 # Days of half hours read before the change to know the old ranges, then the whole year if they leave a

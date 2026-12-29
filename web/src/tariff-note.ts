@@ -1,6 +1,7 @@
 // #794: what the last change of tariff changes for this home (collector/tariff.py): the figures computed by
 // the collection, before and after, then the text the AI wrote around them. Pure, tested in
 // tariff-note.test.ts; mounted by views/tariff-note.ts (⚙ Contrat et prix).
+import { addDays } from './aggregate';
 import { escapeHtml as esc } from './charts';
 import { AI_TAG } from './daynote';
 import { dayLong } from './glossary';
@@ -87,13 +88,22 @@ export const OFFPEAK_SECRET = 'OFFPEAK_JSON';
 /** Days after a change during which the collection still explains it (collector/tariff.py RECENT_DAYS). */
 export const EXPLAINED_DAYS = 60;
 
+/** Days read in the year before a change, under which the collection computes nothing (collector/tariff.py MIN_DAYS). */
+export const PRICED_MIN_DAYS = 300;
+
 /** #794: hand the typed ranges to the collection, for the text of a change of tariff; '' when none is typed.
- * `last`: the last day of data; `shared`: the contract is shared; `tokenHint`: why nothing can be saved from here, null when it can. */
-export function explainHtml(typed: readonly TypedRange[], last: string, shared: boolean, tokenHint: string | null): string {
+ * `last`: the last day of data; `read`: the days with a reading; `shared`: the contract is shared; `tokenHint`: why nothing can be saved from here, null when it can. */
+export function explainHtml(typed: readonly TypedRange[], last: string, read: Iterable<string>, shared: boolean, tokenHint: string | null): string {
   if (!typed.length) return '';
   if (!typed.some((r) => r.since)) return '<p class="hint muted">Pour faire expliquer un changement de plages par l’IA, saisissez les nouvelles « à compter du » jour annoncé.</p>';
   // #1218: the collection leaves an older change alone, a button would promise a text that never comes
   if (!typed.some((r) => r.since && daysSince(r.since, last) <= EXPLAINED_DAYS)) return `<p class="hint muted" id="hc-too-old">Ce changement a plus de ${EXPLAINED_DAYS} jours : l’IA n’explique qu’un changement à venir ou plus récent.</p>`;
+  // the year priced ends on the eve of the latest change, or on the last day of data (collector/tariff.py year_of)
+  const day = typed.reduce((max, r) => (r.since && r.since > max ? r.since : max), '');
+  const end = day <= last ? addDays(day, -1) : last;
+  const start = addDays(end, -364);
+  const days = new Set([...read].filter((d) => d >= start && d <= end)).size;
+  if (days < PRICED_MIN_DAYS) return `<p class="hint muted" id="hc-too-few">Pas assez de relevés pour expliquer ce changement : il faut au moins ${PRICED_MIN_DAYS} jours relevés dans l’année qui le précède, vos données en ont ${days}${day > last ? ' pour l’instant' : ''}.</p>`;
   // the collection prices the shared contract only (collector/tariff.py latest_change)
   if (!shared) return '<p class="hint muted" id="hc-share-first">Pour faire expliquer ce changement par l’IA, partagez d’abord votre contrat (« Contrat partagé », dans Paramètres) : la collecte calcule avec lui.</p>';
   return `<div class="controls"><button type="button" class="btn secondary" id="hc-explain"${tokenHint === null ? '' : ' disabled'}>Faire expliquer ce changement</button></div>
