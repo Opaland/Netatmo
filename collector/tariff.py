@@ -10,7 +10,8 @@ the days after it already hold the new habits, #1214) are priced twice, with the
 with the one after it, on the same kWh and AT THE SAME PRICE LIST (the one in force on the last day of
 data), so that the difference is the change alone and never a rise of the prices.
 
-- The radiators and the water heater: their hourly readings, each hour under the ranges of its season.
+- The radiators and the water heater: their hourly readings, each hour under the ranges of its season, split
+  between its two half hours as those were read (evenly without them, #1217).
 - The rest of the home (Linky minus them): spread evenly over the day, the app's own assumption
   (web/src/analysis.ts `daySplits`): its off-peak share only moves with the number of off-peak hours.
 - The ranges before: those typed for a season, else those read in the half hours of the radiators (where
@@ -277,6 +278,18 @@ def _hours(store: Store, first: str, last: str) -> dict[str, dict[str, list[floa
     return out
 
 
+def _first_halves(store: Store, room: str, day: str) -> list[float]:
+    """The share of each hour's energy in its first half hour: as the half hours read it (#1217), an even split
+    without them. The hourly reading stays the total."""
+    cols = store.doc(doc_name(day[:4])).get("rooms", {}).get(room, {}).get(day)
+    if not cols:
+        return [0.5] * 24
+    peak, off = unpack(cols[0]), unpack(cols[1])
+    half = [None if p is None and o is None else (p or 0) + (o or 0) for p, o in zip(peak, off, strict=True)]
+    pairs = zip(half[::2], half[1::2], strict=True)
+    return [0.5 if a is None or b is None or not a + b else a / (a + b) for a, b in pairs]
+
+
 def year_of(store: Store, last: str) -> Year | None:
     """The twelve months up to `last`; with the Linky when it covers enough of them. A day a room in
     service (`rooms_due`) is missing or not wholly read by the hour, or without the meter when it is counted,
@@ -310,11 +323,11 @@ def year_of(store: Store, last: str) -> Year | None:
         for i in range(SLOTS):
             out.home[season][i] += rest
         for room, hours in good[day].items():
-            for h, wh in enumerate(hours):
-                for i in (2 * h, 2 * h + 1):
-                    out.home[season][i] += wh * scale / 2
+            for h, (wh, share) in enumerate(zip(hours, _first_halves(store, room, day), strict=True)):
+                for i, part in ((2 * h, share), (2 * h + 1, 1 - share)):
+                    out.home[season][i] += wh * scale * part
                     if rooms[room] == WATER_HEATER:
-                        out.water[season][i] += wh * scale / 2
+                        out.water[season][i] += wh * scale * part
     return out
 
 

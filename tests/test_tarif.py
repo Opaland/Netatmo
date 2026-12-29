@@ -171,6 +171,30 @@ def test_each_season_has_its_ranges(tmp_path):
     assert set(f["apres"]["heures_creuses_par_jour"]) == {"été", "hiver"}
 
 
+def test_an_hour_cut_by_a_range_is_split_as_its_half_hours_were_read(tmp_path):
+    """#1217: off-peak from 22:30, the water heater (1 kWh) from 22:30 to 23:00: nothing in peak hours."""
+    store = home(tmp_path, offpeak=[typed(1350, 390)])
+    days = [(LAST - timedelta(days=i)).isoformat() for i in range(365)]
+    for d in days:
+        for h in range(4):
+            store.doc(f"{d[:4]}.hourly")["hourly"]["r2"].pop(f"{d}T{h:02d}")
+        store.put(f"{d[:4]}.hourly", "hourly", "r2", f"{d}T22", 4000)
+
+    def in_peak() -> int:
+        return facts_of(store)["chauffe_eau"]["kwh_en_heures_pleines_apres_sans_recalage"]
+
+    assert in_peak() == 2 * 365  # no half hour read: an even split
+    for i, d in enumerate(days):  # its energy is off-peak, or peak months ago: both columns count
+        cols = [[0] * 48, [0] * 48, None, None]
+        cols[1 if i < 100 else 0][45] = 4000
+        store.put(f"{d[:4]}.room30", "rooms", "r2", d, cols)
+    assert in_peak() == 0 and facts_of(store)["chauffe_eau"]["kwh"] == 4 * 365
+    for d in days:  # one half hour of the two unknown: an even split again
+        for col in store.doc(f"{d[:4]}.room30")["rooms"]["r2"][d][:2]:
+            col[44] = None
+    assert in_peak() == 2 * 365
+
+
 def test_another_offer_and_another_power(tmp_path):
     f = facts_of(home(tmp_path, contract=[*HPHC, {"from": DAY, "offer": "edf-trv-base", "kva": 9}]))
     assert f["ce_qui_change"] == ["l'offre"] and "part_heures_creuses_pct" not in f["apres"]
