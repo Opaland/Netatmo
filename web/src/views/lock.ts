@@ -2,7 +2,7 @@
 import { app, rerender, setDataset } from '../app';
 import { disposeAll, escapeHtml as esc } from '../charts';
 import { INSECURE_DOC, INSECURE_MESSAGE, InsecureContext, WrongPassphrase, insecureContext } from '../crypto';
-import { type Dataset, type Source, load, rememberKey, unlock } from '../data';
+import { type Dataset, type Source, forgetKeys, load, rememberKey, unlock } from '../data';
 import { html } from '../trusted';
 import { INSTALL_HASH, installSteps } from '../invite';
 import { clearLockNotice } from '../session';
@@ -96,6 +96,9 @@ async function open(source: Source, pass: string, remember: boolean) {
   msg.textContent = 'Déchiffrement…';
   let opened: Dataset;
   try {
+    // « Rester connecté » unticked: a key kept earlier (its opening failed for another reason than
+    // a wrong passphrase) is forgotten now, whatever the outcome of this unlock
+    if (!remember && source === 'data') await forgetKeys();
     const key = await unlock(source, pass);
     clearLockNotice(); // #334: unlocked again, the « locked after N min » notice has done its job
     if (remember) await rememberKey(source, key);
