@@ -58,6 +58,7 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         with:
           persist-credentials: false
+          ref: ${{ github.ref }} # #1177: the branch as it is now, not the commit of the trigger (a run may wait)
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
       - name: Données (branche choisie)
         if: steps.check.outputs.configured == 'true'

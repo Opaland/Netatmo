@@ -71,6 +71,29 @@ def test_every_push_goes_through_the_token_of_its_own_step():
             )
 
 
+def _stale_writers(name: str, text: str) -> list[str]:
+    """The checkouts, without the up-to-date branch, of a workflow that pushes data/."""
+    if "GIT_PUSH_TOKEN" not in text:
+        return []
+    checkouts = re.findall(r"^( *)- uses: actions/checkout@.*\n((?:\1 .*\n)*)", text, re.M)
+    assert checkouts, f"{name} : aucun checkout lu"
+    up_to_date = r"^\s*ref: \$\{\{ github\.ref \}\}(\s+#.*)?$"
+    return [name for _, block in checkouts if not re.search(up_to_date, block, re.M)]
+
+
+def test_a_workflow_that_writes_the_data_starts_from_the_branch_as_it_is_now():
+    """#1177: the default checkout is the commit of the trigger. A run that waited for its turn (concurrency)
+    then rewrote older encrypted files and ended in a conflict. `github.ref` is the full name of the branch the
+    run was started on (schedule: the default one), where commit-data.sh pushes too (GITHUB_REF_NAME)."""
+    texts = {p.name: p.read_text(encoding="utf-8") for p in WORKFLOWS}
+    writers = {name for name, text in texts.items() if "GIT_PUSH_TOKEN" in text}
+    assert writers == {"collect.yml", "volets.yml", "rekey.yml", "branche-donnees.yml"}
+    for name, text in texts.items():
+        assert _stale_writers(name, text) == [], f"{name} part du commit du déclenchement"
+    for name in writers:  # seen red: without its line, each of them is named
+        assert _stale_writers(name, re.sub(r"\n +ref: .*", "", texts[name])) == [name]
+
+
 def test_an_action_given_a_secret_is_pinned_by_sha():
     for path in WORKFLOWS:
         for s in steps(path):
