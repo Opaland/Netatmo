@@ -49,6 +49,7 @@ export const SETTINGS = {
   objectifs: 'Objectifs et alertes',
   affichage: 'Affichage et accessibilité',
   foyer: 'Foyer et partage',
+  reprise: 'Fiche de reprise', // #1198: two pages to print for whoever takes over
   securite: 'Sécurité',
   apropos: 'À propos et confidentialité',
   aide: 'Aide et lexique',
@@ -89,7 +90,7 @@ export type HistoryPage = keyof typeof HISTORY_PAGES;
  */
 export const COMFORT_PAGES = {
   co2: 'CO₂ de la nuit',
-  humidite: 'Humidité de la cave',
+  humidite: 'Humidité des pièces',
   froid: 'Heures sous le seuil',
   fenetres: 'Fenêtres ouvertes et radiateurs',
   'niveau-inferieur': 'Niveau inférieur',

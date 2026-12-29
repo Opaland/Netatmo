@@ -81,7 +81,7 @@ const DESTINATIONS = {
   // #498 (D29): the summary and its list, then one sub-page per card of the former single page
   confort: ['#comfort-summary .verdict', '#comfort-summary .verdict a[href="#confort-humidite"]', 'text:Humidité · Cave', 'text:Froid · hiver', '#comfort-more a[href="#confort-co2"]', '#comfort-more a[href="#confort-pression"]'],
   'confort-co2': ['[data-comfort=show-bedrooms]', '#co2-1 canvas'],
-  'confort-humidite': ['#cellar-0 canvas', 'text:point de rosée'],
+  'confort-humidite': ['#humid-0 canvas', '#humid-1 canvas', '#humid-bedrooms [data-comfort=show-bedrooms]', 'text:point de rosée'],
   'confort-froid': ['#cold-chart canvas', 'select[data-comfort=threshold]'],
   'confort-fenetres': ['#windows-chart canvas', '#windows-card table'],
   'confort-niveau-inferieur': ['#lower-card #lower-setup', '#lower-card [data-lower-room]'],
@@ -117,6 +117,7 @@ const DESTINATIONS = {
   'parametres-objectifs': ['#money-card #budget-input', '#co2-input', '[data-threshold]', '#cold-card [data-cold-room]'],
   'parametres-affichage': ['[data-set=theme]', '[data-toggle=simple]', 'select[data-pin]', '[data-toggle=household]'],
   'parametres-foyer': ['#invite-open', '#tenant-card #tenant-on'],
+  'parametres-reprise': ['#handover-print', '#handover-phrase .handwrite', '#handover-accounts table'], // #1198
   'parametres-securite': ['select[data-lock-after]', '#backup', '#lock'],
   'parametres-apropos': ['#legal-open', '#build-info', 'text:Ce qui est public'],
 };

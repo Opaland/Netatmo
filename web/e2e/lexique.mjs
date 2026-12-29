@@ -4,7 +4,8 @@
 // the page: every text the reader sees counts (a label, an option, a button too), but not a
 // definition already opened, what is hidden, nor what only a screen reader reads. A link counts
 // for the page it opens, not this one (« Veille » in the list of the Usages tab opens the page
-// Veille, where the term is touchable, and the sweep checks it there): no button fits in a link.
+// Veille, where the term is touchable, and the sweep checks it there): no button fits in a link. Nor does a name written as such count
+// (translate=no, as in NOT_HERE of lexicon.ts): « Veille de la collecte » is a program of GitHub.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +33,7 @@ export function untermed(page, quiet = false) {
     ({ matches, quiet }) => {
       const view = document.getElementById('view');
       if (!view) return [];
-      const SKIP = 'a[href], .term-def, [hidden], .sr-only, [aria-hidden="true"], script, style, template, [_echarts_instance_]';
+      const SKIP = 'a[href], .term-def, [hidden], .sr-only, [aria-hidden="true"], [translate=no], script, style, template, [_echarts_instance_]';
       const units = new Map();
       const walk = document.createTreeWalker(view, NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {

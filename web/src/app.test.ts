@@ -234,6 +234,27 @@ describe('state fixed against a newly opened dataset', () => {
 });
 
 describe('S-12.2 household view (opt-in, display only)', () => {
+  it('#1196: a module with a neutral name linked to a bedroom joins « Chambres », its humidity and CO₂ with it', async () => {
+    const { app } = await boot({ 'intuis-history:state': JSON.stringify({ groupBedrooms: true, roomModuleMap: { c1: 'm9', s: 'm1' } }) });
+    const day = '2026-01-15';
+    const night = { n: 9, co2_max: 1500, h_co2_1000: 5, h_co2_1400: 2, h_co2_1500: 0 };
+    app.setDataset({
+      ...dataset(),
+      station: {
+        modules: { m1: { name: 'Module 1', type: 'NAMain', indoor: true }, m9: { name: 'Module 9', type: 'NAModule4', indoor: true } },
+        daily: { m1: { [day]: [19, 21, 20, 50, 600] }, m9: { [day]: [17, 19, 18, 75, 900] } },
+        hours: { m9: { [day]: { n: 24, humid: 24 } } },
+        nightly: { m9: { [day]: night } },
+      },
+    });
+    const st = () => app.ds!.station!;
+    expect(Object.values(st().modules).map((m) => m.name)).toEqual(['Module 1', 'Chambres']);
+    for (const doc of [st().daily, st().hours!, st().nightly!]) expect(doc).not.toHaveProperty('m9');
+    expect(st().nightly!.__bedrooms__[day]).toEqual(night);
+    app.revealBedrooms(true); // the detail, on demand
+    expect(st().modules.m9.name).toBe('Module 9');
+  });
+
   it('merges the bedrooms, translates the room choices, and gives the detail back', async () => {
     const { app } = await boot({ 'intuis-history:state': JSON.stringify({ rooms: ['s', 'c1'], pinnedRoom: 'c1' }) });
     app.setRenderer(() => {});

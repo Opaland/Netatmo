@@ -6,6 +6,7 @@
 //   again; « 1 234 kWh » made touchable stays on one line with its number (#389);
 // - no term of the lexicon without its touchable definition in its card on the pages seen here (the
 //   sweep checks every page: e2e/lexique.mjs).
+// - #1198: ⚙ « Fiche de reprise », printed to PDF: two A4 pages, a blank line for the passphrase.
 // Run after `npm run build`: node e2e/aide.mjs   (port E2E_PORT, default 4198)
 import { chromium } from 'playwright';
 import { frames, goto, openDemo, ready, seedStorage, seriousAxe, startPreview } from './lib.mjs';
@@ -92,6 +93,46 @@ try {
   );
   check(split.length, 'Historique : aucun nombre suivi d’un terme touchable');
   for (const [t, same] of split) check(same, `« ${t} » : le nombre et son unité sur deux lignes`);
+  await goto(page, 'accueil');
+
+  // #1198: « Fiche de reprise » from ⚙, on two A4 pages: the demo has every account, the font is
+  // the widest one (A6) and the margins are wide (15 mm)
+  await gesture(page, 'header a[href="#parametres"]', 'parametres');
+  await gesture(page, '#view a[href="#parametres-reprise"]', 'parametres-reprise');
+  await page.waitForSelector('#handover-accounts table');
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(over <= 1, `Fiche de reprise (360 px, 200 %) : défilement horizontal de ${over} px`);
+  for (const v of await seriousAxe(page)) errors.push(`Fiche de reprise : axe ${v.id} → ${v.targets.join(' | ')}`);
+  check(!(await page.locator('#view :is(input, textarea, [contenteditable])').count()), 'Fiche de reprise : un champ de saisie sur la page');
+  await page.evaluate(() => (window.print = () => (window.printAsked = true)));
+  await page.click('#handover-print');
+  check(await page.evaluate(() => window.printAsked), 'Fiche de reprise : « Imprimer / PDF » n’imprime pas');
+  // the paper is not read at 200 %: the ordinary size, in DejaVu Sans, from the full and the simple view
+  for (const isSimple of [false, true]) {
+    const view = isSimple ? 'vue simple' : 'vue complète';
+    const own = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await seedStorage(own, { 'state:demo': JSON.stringify({ simple: isSimple }) });
+    const paper = await own.newPage();
+    await openDemo(paper, base, null, 'parametres-reprise');
+    await paper.waitForSelector('#handover-accounts table');
+    check((await paper.evaluate(() => document.body.classList.contains('simple-nav'))) === isSimple, `Fiche de reprise : ${view} non appliquée`);
+    await paper.addStyleTag({ content: "* { font-family: 'DejaVu Sans' !important; }" });
+    const margin = { top: '15mm', bottom: '15mm', left: '15mm', right: '15mm' };
+    const pdf = await paper.pdf({ format: 'A4', margin, path: process.env.HANDOVER_PDF && `${process.env.HANDOVER_PDF}-${isSimple ? 'simple' : 'complete'}.pdf` });
+    const sheets = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length ?? 0;
+    check(sheets === 2, `Fiche de reprise (${view}) : ${sheets} page(s) A4 à l’impression, 2 attendues`);
+    // the width of the sheet between its margins: 180 mm
+    await paper.setViewportSize({ width: 680, height: 1009 });
+    await paper.emulateMedia({ media: 'print' });
+    const sheet = await paper.evaluate(() => ({
+      title: !!document.querySelector('.handover-title').getClientRects().length,
+      line: document.querySelector('#handover-phrase .handwrite').getBoundingClientRect().height,
+      cut: [...document.querySelectorAll('#handover td, #handover th, #handover p, #handover li')].filter((e) => e.getBoundingClientRect().right > 681).map((e) => e.textContent.slice(0, 30)),
+      screenOnly: [...document.querySelectorAll('#view .no-print, header, nav, main > :not(#view)')].filter((e) => e.getClientRects().length).length,
+    }));
+    check(sheet.title && sheet.line >= 30 && !sheet.cut.length && !sheet.screenOnly, `Fiche de reprise imprimée (${view}) : ${JSON.stringify(sheet)}`);
+    await own.close();
+  }
   await goto(page, 'accueil');
 
   // two gestures from the Accueil: ⚙, then « Aide et lexique »

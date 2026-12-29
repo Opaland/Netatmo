@@ -40,7 +40,7 @@ Onglets (bas sur mobile, haut ≥ 760 px)
 │     └── Chauffe-eau (sous-page) : heures creuses, mode du contacteur, conso
 │     └── Air et confort du logement (sous-page ; #498, D29 : une synthèse, le reste en sous-pages)
 │           En bref : un verdict par sujet (humidité, CO₂ de la nuit, froid), le plus pressant d'abord
-│           Pour aller plus loin → CO₂ de la nuit · Humidité de la cave · Heures sous le seuil
+│           Pour aller plus loin → CO₂ de la nuit · Humidité des pièces · Heures sous le seuil
 │           · Fenêtres ouvertes et radiateurs · Niveau inférieur · Radiateur et station
 │           · Capteurs Home Assistant · Pression et bruit
 ├── 3. Historique                     (#386, v1.7 : deux questions sur l'onglet, le reste en sous-pages)
@@ -231,6 +231,7 @@ dans le dépôt, visible sur tous les appareils). Une modification locale d'un r
 | **Objectifs et alertes** | budget annuel, seuil de confort (19 °C), seuils CO₂ / humidité, alerte froid prolongé, facteur CO₂ (avancé) | appareil ; alerte froid = foyer |
 | **Affichage et accessibilité** | mode (complet / simple), thème (système, clair, sombre), taille du texte, motifs dans les graphiques, réduire les animations | appareil |
 | **Foyer et partage** | inviter (QR), vue foyer (chambres regroupées), mode locataire et bail, IA (activer, avis) | appareil / foyer |
+| **Fiche de reprise** (#1198) | deux pages à imprimer pour un proche : ce qui tourne et où, comptes, coûts, expirations, que faire en cas d'arrêt, tout arrêter ; la phrase de passe est une ligne vide | — |
 | **Sécurité** | verrouillage automatique, rester connecté, sauvegarde chiffrée, changer de phrase (procédure), verrouiller maintenant | appareil |
 | **À propos et confidentialité** | ce qui est public, services tiers, cadre juridique, version, démo | — |
 | **Aide et lexique** (#748) | chaque terme du lexique et sa définition (`web/src/lexicon.ts`), guide d'installation (`docs/INSTALLER.md`), revoir la présentation ; en vue complète comme en vue simple | — |

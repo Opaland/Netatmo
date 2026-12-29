@@ -1951,6 +1951,64 @@ fieldset.prices {
   margin: 0 0 var(--space-2);
   padding-left: 2em; /* the markers « 1. » grow with the text (200 %): inside the card */
 }
+/* #1198: the takeover sheet: a line to write on, and addresses that break rather than overflow */
+.handwrite {
+  display: block;
+  height: 3rem;
+  border-bottom: 1px solid currentColor;
+}
+.handover-address {
+  overflow-wrap: anywhere;
+  font: inherit; /* a <samp>: an identifier, not words */
+}
+/* large text only (the rule of .sim-assumptions): in the simple view « programme » is wider than a line */
+@container (max-width: 17.5rem) {
+  #handover li {
+    hyphens: auto;
+  }
+}
+/* its table is made of words: they wrap, a column past the edge would be missing on paper */
+#handover td {
+  white-space: normal;
+}
+.handover-title {
+  display: none;
+}
+@media print {
+  .handover-title {
+    display: block;
+  }
+  /* two pages, whatever the view: the text of a table, and a table that goes on over the page,
+     between two rows (the passphrase stays whole) */
+  body #handover :is(p, li) {
+    max-width: none;
+    margin-block: var(--space-1);
+    font-size: var(--font-sm);
+    line-height: 1.4;
+  }
+  #handover :is(th, td) {
+    padding-block: var(--space-1);
+  }
+  #handover li .handwrite {
+    height: 2rem;
+  }
+  body #handover .card {
+    padding: var(--space-2) 0;
+  }
+  body #handover .card:not(#handover-phrase) {
+    break-inside: auto;
+  }
+  #handover :is(tr, li) {
+    break-inside: avoid;
+  }
+  #handover h2 {
+    break-after: avoid;
+  }
+  /* the sheet alone: no alert, no selection kept, no banner of the app */
+  main:has(#handover) > :not(#view) {
+    display: none !important;
+  }
+}
 .report-title {
   font-size: var(--font-xl);
   margin: var(--space-2) 0 var(--space-3);

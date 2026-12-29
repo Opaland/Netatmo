@@ -120,7 +120,7 @@ export const UNIT = '.card';
  * whose term is only in such a table says it in a sentence (term()).
  */
 export const NOT_HERE =
-  '.table-wrap, button, a, label, select, option, textarea, input, summary, [role=button], [role=tab], [role=radio], [contenteditable], script, style, svg, canvas, pre, code, kbd, [hidden], [aria-hidden="true"], .sr-only, .term-def, .term-wrap, dfn, [_echarts_instance_]';
+  '.table-wrap, button, a, label, select, option, textarea, input, summary, [role=button], [role=tab], [role=radio], [contenteditable], script, style, svg, canvas, pre, code, kbd, [hidden], [aria-hidden="true"], .sr-only, .term-def, .term-wrap, dfn, [translate=no], [_echarts_instance_]';
 const HEADING = 'h1, h2, h3, h4, h5, h6, .card-head';
 
 /**

@@ -22,7 +22,7 @@ const SCREENS = ['accueil', 'pieces', 'piece', 'historique', 'usages', 'outils',
 const SUB_SCREENS = ['outils-economies', 'outils-offres', 'outils-consigne', 'outils-voiture', 'outils-pac', 'outils-teletravail', 'outils-depart', 'outils-solaire', 'outils-thermodynamique', 'outils-facture', 'outils-plannings', 'outils-expliquer', 'outils-analyse', 'outils-questions', 'outils-exports',
   'historique-annees', 'historique-changements', 'historique-froid', 'historique-jours', 'historique-calendrier', 'historique-volets', 'historique-flambees', 'historique-station',
   'usages-flux', 'usages-journee', 'usages-veille', 'usages-autres', 'usages-electromenager', 'usages-heures-creuses', 'journee', 'journee-2026-11-07', 'chauffe-eau', 'aide',
-  'parametres-contrat', 'parametres-logement', 'parametres-sources', 'parametres-objectifs', 'parametres-affichage', 'parametres-foyer', 'parametres-securite', 'parametres-apropos', 'parametres-aide', 'rapport'];
+  'parametres-contrat', 'parametres-logement', 'parametres-sources', 'parametres-objectifs', 'parametres-affichage', 'parametres-foyer', 'parametres-reprise', 'parametres-securite', 'parametres-apropos', 'parametres-aide', 'rapport'];
 /** On a flat screen a list stays inside the column: in a card it ran to the card's edges, which
  *  are the screen's edges once the card is gone. How far each visible list sticks out, in px. */
 const listsOut = (page) =>
