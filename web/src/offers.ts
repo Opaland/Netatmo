@@ -9,11 +9,12 @@ export interface Offer {
   supplier: string;
   label: string;
   file: string; // under public/tarifs/
+  offPeak: boolean; // an off-peak and a peak price
 }
 
 export const OFFERS: Offer[] = [
-  { id: 'edf-trv-hphc', supplier: 'EDF', label: 'Tarif Bleu — Heures pleines / creuses', file: 'Option_HPHC.csv' },
-  { id: 'edf-trv-base', supplier: 'EDF', label: 'Tarif Bleu — Base', file: 'Option_Base.csv' },
+  { id: 'edf-trv-hphc', supplier: 'EDF', label: 'Tarif Bleu — Heures pleines / creuses', file: 'Option_HPHC.csv', offPeak: true },
+  { id: 'edf-trv-base', supplier: 'EDF', label: 'Tarif Bleu — Base', file: 'Option_Base.csv', offPeak: false },
 ];
 
 /** One contract period: from that day on (until the next period), this offer and power. */

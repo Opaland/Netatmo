@@ -74,10 +74,15 @@ describe('la plage en cours ou la prochaine (#1200)', () => {
 
 describe('un contrat avec heures creuses (#1200)', () => {
   it('a deux prix ; sans prix, seules des plages lues ou saisies le disent', () => {
-    expect(hasOffPeak({ hp: 0.21, hc: 0.15 }, false)).toBe(true);
-    expect(hasOffPeak({ hp: 0.2, hc: 0.2 }, true)).toBe(false);
-    expect(hasOffPeak(null, true)).toBe(true);
-    expect(hasOffPeak(null, false)).toBe(false);
+    expect(hasOffPeak({ hp: 0.21, hc: 0.15 }, false, null)).toBe(true);
+    expect(hasOffPeak({ hp: 0.2, hc: 0.2 }, true, null)).toBe(false);
+    expect(hasOffPeak(null, true, null)).toBe(true);
+    expect(hasOffPeak(null, true, 'edf-trv-hphc')).toBe(true);
+    expect(hasOffPeak(null, false, null)).toBe(false);
+  });
+  it('jamais avec une offre Base, même sans prix connu et avec d’anciennes plages', () => {
+    expect(hasOffPeak(null, true, 'edf-trv-base')).toBe(false);
+    expect(hasOffPeak({ hp: 0.21, hc: 0.15 }, true, 'edf-trv-base')).toBe(false);
   });
 });
 

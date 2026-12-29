@@ -8,6 +8,7 @@ import { type Plug, STEADY_MIN_DAYS, alwaysOn } from './breakdown';
 import { localNow } from './curve';
 import { dayLong, fmtKwh, withUnit } from './glossary';
 import { type HcRange, minuteText, minutes } from './offpeak';
+import { OFFERS } from './offers';
 import type { HcHp } from './pricing';
 
 const MINUTE = 60_000;
@@ -69,10 +70,13 @@ export function momentText(m: OffPeakMoment): { title: string; sub: string } {
 }
 
 /**
- * Whether the contract has off-peak hours: two different prices that day. Prices unknown (none
- * typed, tariffs not loaded): only ranges read or typed say so, never the assumed ones.
+ * Whether the contract has off-peak hours: never with a single-price offer (`offer`: the one of the
+ * day, null with typed prices), whatever ranges were read or typed before it; else two different
+ * prices that day. Prices unknown (none typed, tariffs not loaded): only ranges read or typed say
+ * so, never the assumed ones.
  */
-export const hasOffPeak = (price: Pick<HcHp, 'hp' | 'hc'> | null, rangesKnown: boolean): boolean => (price ? price.hp > price.hc : rangesKnown);
+export const hasOffPeak = (price: Pick<HcHp, 'hp' | 'hc'> | null, rangesKnown: boolean, offer: string | null): boolean =>
+  OFFERS.find((o) => o.id === offer)?.offPeak !== false && (price ? price.hp > price.hc : rangesKnown);
 
 /** A day of use: at least this much; the collector's threshold (appliances.py RUN_DAY_MIN_WH, held by machine.test.ts). */
 export const RUN_DAY_MIN_KWH = 0.1;

@@ -10,10 +10,11 @@ import { localNow } from '../curve';
 import { fmtKwh, withUnit } from '../glossary';
 import { GEAR, icon } from '../icons';
 import { RUN_DAY_MIN_KWH, gainText, hasOffPeak, momentText, offPeakMoment, shiftGains } from '../machine';
+import { periodAt } from '../offers';
 import { offPeakSentence, rangesOfDay } from '../offpeak';
 import { tenant } from '../tenant';
 import { html } from '../trusted';
-import { esc, hcHpAt, lastDay } from '../ui';
+import { contracts, esc, hcHpAt, lastDay, priceMode } from '../ui';
 import { offPeakNow } from './offpeak-state';
 
 export const MACHINE_ZONE = '<div id="machine-zone"></div>';
@@ -45,9 +46,11 @@ export function mountMachine(plugs: Plug[]) {
   };
   const tz = ds.meta.home.timezone || 'Europe/Paris';
   const now = Date.now();
-  const price = hcHpAt(localNow(tz, now).day);
+  const today = localNow(tz, now).day;
+  const price = hcHpAt(today);
+  const offer = priceMode() === 'trve' ? (periodAt(contracts(), today)?.offer ?? null) : null;
   // the contract alone may already say « no off-peak hours »: nothing is then read nor shown
-  if (tenant().on || !hasOffPeak(price, true)) {
+  if (tenant().on || !hasOffPeak(price, true, offer)) {
     zone.replaceChildren();
     return;
   }
@@ -57,7 +60,7 @@ export function mountMachine(plugs: Plug[]) {
     return;
   }
   const known = hc.source !== 'supposees';
-  if (!hasOffPeak(price, known)) {
+  if (!hasOffPeak(price, known, offer)) {
     zone.replaceChildren();
     return;
   }
