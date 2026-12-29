@@ -24,13 +24,14 @@ export const RENEW_FIELD: Record<string, string> = {
 
 const fieldLabel = (name: string) => GROUPS.flatMap((g) => g.fields).find((f) => f.name === name)?.label ?? name;
 
-type Source = TokenState & { ok?: string; error?: string; expires_estimated?: boolean };
+type Source = TokenState & { ok?: string; error?: string; refused_since?: string; expires_estimated?: boolean };
 
 /** « Linky : refusé depuis le 8 nov. », « analyse IA : expire le 1er déc. (date estimée) ». */
 export function renewLine(name: string, s: Source, today: string): string {
   const who = SOURCE_NAME[name] ?? name;
   const cap = who.charAt(0).toUpperCase() + who.slice(1);
-  if (s.auth_expired) return `${cap} : refusé par la source${s.error && /^\d{4}-\d{2}-\d{2}/.test(s.error) ? ` depuis le ${dayShort(s.error.slice(0, 10))}` : ''}`;
+  const refused = s.refused_since ?? s.error; // #1175: the first refusal; before it, only the last failure was kept
+  if (s.auth_expired) return `${cap} : refusé par la source${refused && /^\d{4}-\d{2}-\d{2}/.test(refused) ? ` depuis le ${dayShort(refused.slice(0, 10))}` : ''}`;
   const left = daysLeft(s, today) ?? 0;
   const est = s.expires_estimated ? ' (date estimée)' : '';
   return `${cap} : ${left < 0 ? `expiré depuis le ${dayShort(s.expires!)}` : left === 0 ? "expire aujourd'hui" : `expire le ${dayShort(s.expires!)}`}${est}`;

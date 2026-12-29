@@ -13,6 +13,7 @@ describe('the alert « jeton à renouveler » (#750)', () => {
 
   it('says what happened to each token', () => {
     expect(renewLine('ia', sources.ia, today)).toBe('Analyse IA : refusé par la source depuis le 8 nov.');
+    expect(renewLine('ia', { ...sources.ia, refused_since: '2026-11-02' }, today)).toBe('Analyse IA : refusé par la source depuis le 2 nov.'); // #1175
     expect(renewLine('linky', sources.linky, today)).toBe('Linky : expire le 1er déc. (date estimée)');
     expect(renewLine('linky', { expires: '2026-11-09' }, today)).toBe("Linky : expire aujourd'hui");
     expect(renewLine('netatmo', { expires: '2026-10-01' }, today)).toBe('Station Netatmo : expiré depuis le 1er oct.');
