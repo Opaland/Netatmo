@@ -43,7 +43,7 @@ import { lastReadingAfterStop, offlineText } from '../room-offline';
 import { heatedRooms, links, measured, stationKey } from './room-temps';
 import { offlineEstimate, offlineInfo, offlineLine, offlineRun } from './offline-rooms';
 import { roomChange } from './verdict-scope';
-import { MATCH_DAYS, type ModuleMatch, declinedPairs, linkRoom, pairKey, trackingModules } from '../module-match';
+import { MATCH_DAYS, type ModuleMatch, declinedPairs, hiddenLinks, linkRoom, pairKey, trackingModules } from '../module-match';
 import { roomPerM2Text } from '../isolation';
 import { stoveRooms, woodDays, woodSettings } from './wood-state';
 import { stoveWarm, stoveWarmText, woodSeasons } from '../wood';
@@ -782,7 +782,7 @@ export function handleClick(el: HTMLElement): boolean {
   const { room, module } = el.dataset;
   if (el.dataset.piece === 'link-module' && room && module) {
     // #467: from now on the module's reading is the room's (measured(), effectiveMapping)
-    setState({ roomModuleMap: linkRoom(links(), heatedRooms().map((r) => r.id), room, module) });
+    setState({ roomModuleMap: { ...hiddenLinks(state.roomModuleMap, ds!.roomMap), ...linkRoom(links(), heatedRooms().map((r) => r.id), room, module) } });
     return true;
   }
   if (el.dataset.piece === 'goal' && room) {

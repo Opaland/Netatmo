@@ -17,7 +17,7 @@ vi.mock('./app', () => ({
   onLock: () => {},
   onDatasetChange: () => {},
   rerender: () => {},
-  setState: () => {},
+  setState: (p: object) => Object.assign(h.state, p),
 }));
 vi.stubGlobal('document', { documentElement: {}, getElementById: () => null });
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
@@ -25,8 +25,8 @@ vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
 import { addDays } from './aggregate';
 import { humidityModules } from './comfort';
 import type { Station } from './data';
-import { householdStation } from './household';
-import { handleClick, renderComfort } from './views/comfort';
+import { BEDROOMS_ID, householdStation } from './household';
+import { handleChange, handleClick, renderComfort } from './views/comfort';
 
 const LAST = '2026-01-31';
 const MODULES = {
@@ -114,6 +114,22 @@ describe('humidité des pièces où l’on vit (#1196)', () => {
     load({ salon: 50, cave: 75 }, [{ id: 'r1', name: 'Chambre bleue' }]);
     expect(show('humidite')).toContain('Humidité — Chambres');
     expect(show('humidite')).not.toMatch(/Cave|Chambre bleue/);
+  });
+
+  it('un module lié à la fois au salon et à une chambre reste masqué', () => {
+    h.state.roomModuleMap = { r0: 'cave', r1: 'cave' };
+    load({ cave: 75 }, [{ id: 'r0', name: 'Salon' }, { id: 'r1', name: 'Chambre bleue' }]);
+    for (const text of [show('humidite'), show(null)]) expect(text).not.toContain('risque de moisissure');
+  });
+
+  it('vue « Chambres » : changer ou remettre à zéro les liens affichés garde ceux des chambres', () => {
+    h.state.roomModuleMap = { r1: 'cave', r0: 'garage' };
+    load({ salon: 50, garage: 50 }, [{ id: 'r0', name: 'Salon' }]);
+    (h.ds as { roomMap: Map<string, string> }).roomMap = new Map([['r1', BEDROOMS_ID]]);
+    handleChange({ dataset: { mapRoom: 'r0' }, value: 'salon' } as unknown as HTMLSelectElement);
+    expect(h.state.roomModuleMap).toEqual({ r1: 'cave', r0: 'salon' });
+    handleClick({ dataset: { comfort: 'reset-map' } } as unknown as HTMLElement);
+    expect(h.state.roomModuleMap).toEqual({ r1: 'cave' });
   });
 
   it('un module extérieur n’est jamais jugé, ni un garage sans pièce liée', () => {

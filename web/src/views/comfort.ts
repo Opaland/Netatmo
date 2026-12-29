@@ -40,7 +40,7 @@ import { alertHtml, howDetails, list, statusLine, waiting as waitingLine } from 
 import { COMFORT_PAGES, type ComfortPage, onComfort, routeKey } from '../router';
 import { pressureCard } from './pressure';
 import { lazyCard } from '../lazy';
-import { linkRoom } from '../module-match';
+import { hiddenLinks, linkRoom } from '../module-match';
 import { icon } from '../icons';
 
 // #247: station hourly readings of the dataset shown; `hourly` / `hourlyFailed` refreshed from it.
@@ -74,6 +74,7 @@ function heatingRooms() {
   return activeRooms().filter((r) => r.category === 'heating');
 }
 const mapping = stationMapping;
+const hidden = () => hiddenLinks(state.roomModuleMap, ds!.roomMap);
 /**
  * Name shown for a station module: the room it is linked to when the names differ (a module
  * « Cave » placed in « Chambre bleue » reads « Chambre bleue (module Cave) »), else its own name.
@@ -83,6 +84,10 @@ function moduleLabel(st: Station, map: Map<string, string>, k: string): string {
   const room = heatingRooms().find((r) => map.get(r.id) === k);
   return room && nameSimilarity(room.name, name) < 1 ? `${room.name} (module ${name})` : name;
 }
+
+/** A module of a bedroom: by its name, or linked to one (even when another room has it too). */
+const inBedroom = (st: Station, map: Map<string, string>, k: string) =>
+  isBedroom(st.modules[k].name) || heatingRooms().some((r) => map.get(r.id) === k && isBedroom(r.name));
 
 const address = (sub: ComfortPage) => `#${routeKey({ page: 'confort-detail', sub })}`;
 
@@ -183,7 +188,7 @@ function coldRooms(st: Station | null, map: Map<string, string>): [string, numbe
 function maskedNote(st: Station | null, map: Map<string, string>): string {
   const n = st ? humidityKeys(st, map).masked.length : 0;
   if (!st || !n) return '';
-  const co2 = co2Modules(st.modules, st.nightly ?? {}, map.values()).some((k) => isBedroom(moduleLabel(st, map, k)));
+  const co2 = co2Modules(st.modules, st.nightly ?? {}, map.values()).some((k) => inBedroom(st, map, k));
   const link = (p: ComfortPage) => `<a href="${address(p)}">« ${esc(COMFORT_PAGES[p])} »</a>`;
   return `<p class="hint muted">L’air ${n > 1 ? `de ${n} chambres` : 'd’une chambre'} (${co2 ? 'CO₂ de la nuit, ' : ''}humidité) est masqué par défaut, par respect pour ${n > 1 ? 'leurs occupants' : 'son occupant'} ; il s’affiche à la demande dans ${co2 ? `${link('co2')} ou ` : ''}${link('humidite')}.</p>`;
 }
@@ -194,7 +199,7 @@ function findings(st: Station | null, map: Map<string, string>): Finding[] {
   if (st) {
     for (const k of co2Modules(st.modules, st.nightly ?? {}, map.values())) {
       const name = moduleLabel(st, map, k);
-      if (isBedroom(name) && !showBedrooms) continue; // S-11.1: said under the verdicts, without a figure
+      if (inBedroom(st, map, k) && !showBedrooms) continue; // S-11.1: said under the verdicts, without a figure
       const v = nightVerdict(summarizeNights(nightsOf(st, k) ?? []));
       out.push({ level: v.level, title: `CO₂ de la nuit · ${name}`, text: v.text, page: 'co2', link: 'Voir les 30 dernières nuits' });
     }
@@ -282,7 +287,7 @@ function co2Cards(st: Station, map: Map<string, string>) {
     .map((k, i) => {
       const name = moduleLabel(st, map, k);
       const head = `<h2>CO₂ de la nuit — ${esc(name)} <small class="muted">22 h → 7 h, 30 dernières nuits</small></h2>`;
-      if (isBedroom(name) && !showBedrooms)
+      if (inBedroom(st, map, k) && !showBedrooms)
         return `<section class="card">${head}
         <p class="hint muted">Le détail des chambres est masqué par défaut, par respect pour leurs occupants. Il reste affiché jusqu'au prochain verrouillage.</p>
         <button type="button" class="btn secondary" data-comfort="show-bedrooms">Afficher le détail des chambres</button></section>`;
@@ -347,7 +352,7 @@ function drawCo2(st: Station, map: Map<string, string>) {
 /** #1196: the modules judged, the bedrooms apart until the deliberate gesture (S-11.1). */
 function humidityKeys(st: Station, map: Map<string, string>): { shown: string[]; masked: string[] } {
   const keys = humidityModules(st.modules, map.values());
-  const masked = showBedrooms ? [] : keys.filter((k) => isBedroom(moduleLabel(st, map, k)));
+  const masked = showBedrooms ? [] : keys.filter((k) => inBedroom(st, map, k));
   return { shown: keys.filter((k) => !masked.includes(k)), masked };
 }
 
@@ -635,7 +640,7 @@ function probeCard(st: Station, map: Map<string, string>) {
       ]),
       2,
     )}
-    ${Object.keys(state.roomModuleMap).length ? '<p><button type="button" class="link" data-comfort="reset-map">Revenir aux suggestions</button></p>' : ''}
+    ${Object.keys(state.roomModuleMap).length > Object.keys(hidden()).length ? '<p><button type="button" class="link" data-comfort="reset-map">Revenir aux suggestions</button></p>' : ''}
     </details>
   </section>`;
 }
@@ -676,7 +681,7 @@ export function handleClick(btn: HTMLElement): boolean {
   }
   if (btn.dataset.comfort === 'reset-map') {
     linksOpen = true;
-    setState({ roomModuleMap: {} });
+    setState({ roomModuleMap: hidden() });
     return true;
   }
   return false;
@@ -692,7 +697,7 @@ export function handleChange(t: HTMLInputElement | HTMLSelectElement): boolean {
   if (t.dataset.mapRoom !== undefined) {
     // Freeze the current links so that unlinking one room does not re-suggest its module elsewhere.
     linksOpen = true;
-    setState({ roomModuleMap: linkRoom(mapping(ds!.station), heatingRooms().map((r) => r.id), t.dataset.mapRoom, t.value) });
+    setState({ roomModuleMap: { ...hidden(), ...linkRoom(mapping(ds!.station), heatingRooms().map((r) => r.id), t.dataset.mapRoom, t.value) } });
     return true;
   }
   return false;

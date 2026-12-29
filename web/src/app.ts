@@ -5,6 +5,7 @@ import { forgetPartialLoads } from './data';
 import type { Category, Granularity } from './aggregate';
 import { NO_PRICES, type Prices } from './analysis';
 import type { Dataset } from './data';
+import { effectiveMapping } from './comfort';
 import { bedroomIds, householdView, translateRooms } from './household';
 import { KVAS, sameContract, validContract, validPeriod } from './contract';
 import type { ContractPeriod } from './offers';
@@ -364,9 +365,16 @@ export function setDataset(next: Dataset | null) {
   applyDisplay(fresh);
 }
 
+/** Links room → station module in force on the raw rooms, read or suggested (#1196). */
+function rawLinks(d: Dataset): Map<string, string> {
+  if (!d.station) return new Map();
+  const read = new Set(d.records.map((r) => r.room));
+  return effectiveMapping(d.meta.rooms.filter((r) => r.category === 'heating' && read.has(r.id)), d.station.modules, state.roomModuleMap);
+}
+
 /** Apply the display transform (household view) to the raw dataset and run the hooks. */
 function applyDisplay(fresh: boolean) {
-  ds = raw && state.groupBedrooms && !revealed ? householdView(raw) : raw;
+  ds = raw && state.groupBedrooms && !revealed ? householdView(raw, rawLinks(raw)) : raw;
   if (ds) initDefaults(fresh);
   else {
     roomsWithData = new Set();

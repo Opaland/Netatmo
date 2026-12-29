@@ -80,9 +80,10 @@ export function displaySurfaces(ds: Pick<Dataset, 'roomMap' | 'records'>, surfac
  * The dataset seen in household view: the bedrooms (a single bedroom too, under the generic
  * name) become one room « Chambres ». Returns the dataset unchanged when it has no bedroom.
  * Totals are preserved by construction: a merged day sums the bedrooms and keeps their raw
- * records in `parts`; tariff detail and estimated days are the raw ones.
+ * records in `parts`; tariff detail and estimated days are the raw ones. `links`: raw room → station
+ * module; a module linked to a bedroom joins the group whatever its own name (#1196).
  */
-export function householdView(ds: Dataset): Dataset {
+export function householdView(ds: Dataset, links: Map<string, string> = new Map()): Dataset {
   const ids = new Set(bedroomIds(ds.meta.rooms));
   if (!ids.size) return ds;
   const first = ds.meta.rooms.findIndex((r) => ids.has(r.id));
@@ -116,7 +117,7 @@ export function householdView(ds: Dataset): Dataset {
     records,
     temps: groupTemps(ds.temps, ids),
     coverage: groupCoverage(ds.coverage ?? computeCoverage(ds.records, ds.estimated, last), ds.records, ds.estimated, ids, last),
-    station: ds.station ? householdStation(ds.station) : null,
+    station: ds.station ? householdStation(ds.station, [...links].filter(([room]) => ids.has(room)).map(([, k]) => k)) : null,
     insights: ds.insights ? hideNames(ds.insights, ds.meta.rooms.filter((r) => ids.has(r.id)).map((r) => r.name)) : null,
     roomMap: new Map([...ids].map((id) => [id, BEDROOMS_ID])),
   };
@@ -187,9 +188,9 @@ function groupCoverage(
   return out;
 }
 
-/** Station modules in bedrooms become one « Chambres » module (means, min of minima, max of maxima). */
-export function householdStation(st: Station): Station {
-  const keys = Object.keys(st.modules).filter((k) => st.modules[k].indoor && isBedroom(st.modules[k].name));
+/** Station modules in bedrooms (by their name, or `linked` to one) become one « Chambres » module (means, min of minima, max of maxima). */
+export function householdStation(st: Station, linked: string[] = []): Station {
+  const keys = Object.keys(st.modules).filter((k) => st.modules[k].indoor && (isBedroom(st.modules[k].name) || linked.includes(k)));
   if (!keys.length) return st;
   const modules: Station['modules'] = {};
   const daily: Station['daily'] = {};

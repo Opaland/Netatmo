@@ -121,6 +121,10 @@ export function declinedPairs(v: unknown): Set<string> {
   return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 }
 
+/** Saved links of the bedrooms merged by the household view: a choice made there keeps them (#1196). */
+export const hiddenLinks = (saved: Record<string, string>, roomMap?: Map<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(saved).filter(([room]) => roomMap?.has(room)));
+
 /**
  * New saved mapping after linking `room` to `module` ('' = no module): the links in force are
  * frozen first, so that this choice does not re-suggest a module elsewhere (S-3.8).
