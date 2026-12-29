@@ -2,14 +2,14 @@
 // days is wrong by hundreds of euros when the hole is in winter and the period a year: such a day counts
 // as the same days a year earlier (or two, up to four), at the pace of the days read both years (the rule of the heating, #1001).
 import { addDays, minusYears } from './aggregate';
-import { paceRatio } from './periods';
+import { PACE_MAX, paceRatio } from './periods';
 
 /** Days read both years under which no pace is told. */
 export const MIN_PACE_DAYS = 7;
 
 type DayValue = (day: string) => number | undefined;
 
-/** The ratio of pairedPace as it is: a home left empty uses nothing, its lost days neither. */
+/** The ratio of pairedPace without its floor: a home left empty uses nothing, its lost days neither. */
 function rawPace(valueOf: DayValue, from: string, to: string, minDays: number): number | null {
   let now = 0;
   let before = 0;
@@ -73,7 +73,9 @@ export function missedMeter(valueOf: DayValue, from: string, to: string): Missed
       read++;
     }
   }
-  const pace = holes.length ? rawPace(valueOf, from, to, MIN_PACE_DAYS) : null;
+  const raw = holes.length ? rawPace(valueOf, from, to, MIN_PACE_DAYS) : null;
+  // #1219: the ceiling of the projection holds here too (a home empty last year told twenty times too much)
+  const pace = raw === null ? null : Math.min(PACE_MAX, raw);
   const mean = read ? sum / read : 0;
   let kwh = 0;
   let asYearBefore = 0;

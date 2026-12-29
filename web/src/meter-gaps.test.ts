@@ -58,6 +58,17 @@ describe('jours de compteur perdus : la facture ne bouge pas', () => {
     }
   });
 
+  it('un logement vide l’an dernier : le rythme des jours perdus est plafonné comme celui de la projection (#1219)', () => {
+    const l = new Map<string, number>();
+    // last year: empty (1 kWh a day) but for the five days lost this year, 20 kWh a day; this year: 20 every day
+    const lost = (d: string) => d.slice(5) >= '02-20' && d.slice(5) <= '02-24';
+    for (let d = '2025-01-01'; d <= '2025-04-30'; d = addDays(d, 1)) l.set(d, d >= '2025-02-17' && d <= '2025-02-27' ? 20 : 1);
+    for (let d = '2026-01-01'; d <= '2026-02-28'; d = addDays(d, 1)) if (!lost(d)) l.set(d, 20);
+    const m = missedMeter((d) => l.get(d), '2026-01-01', '2026-02-28');
+    expect(m).toMatchObject({ days: 5, asYearBefore: 5 });
+    expect(m.kwh).toBeCloseTo(5 * 20 * 2, 6); // 643 kWh without the ceiling, 100 used
+  });
+
   it('dit comment chaque jour est compté', () => {
     expect(missedWords({ days: 1, kwh: 0, asYearBefore: 1 })).toBe('compté comme les mêmes jours d’une année passée, au rythme des jours relevés');
     expect(missedWords({ days: 5, kwh: 0, asYearBefore: 3 })).toBe('comptés comme les mêmes jours d’une année passée, au rythme des jours relevés (3), ou à la moyenne des autres jours (2)');
