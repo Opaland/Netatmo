@@ -49,6 +49,8 @@ STRATEGIES = [("home", ALL)] + [("home", t) for t in MEASURE_TYPES] + [("room", 
 TEMPERATURES = "temperature,sp_temperature"
 HOURLY_DAYS_BACKFILL = 365
 HOURLY_DAYS_SYNC = 4
+TEMPS_NIGHTS = 30  # nights a period whose temperatures are refused is asked again, while the others answer
+TEMPS_PENDING_DAYS = 365  # longest period noted for an outage; a longer one goes on in the next period
 # A month whose days fall short of its total by no more than this is complete (the two scales of the
 # same backend agree within rounding and late values). Also the tolerance of the data audit (#532)
 # when it compares two scales of one series (collector/audit.py).
@@ -67,7 +69,7 @@ class Syncer:
         self.strategy: tuple[str, str] | None = None
         self.tariff_days = 0
         self.temp_days = 0
-        # #1137: [begin, end] of the backfill periods whose temperatures were refused, kept in the meta.
+        # #1137: [begin, end, nights asked again] of the periods whose temperatures were refused, in the meta.
         self.temps_pending: list[list[int]] = [list(p) for p in getattr(store, "meta", {}).get("temps_pending") or []]
         self.last_home: Home | None = None
         self.last_homesdata: dict = {}  # raw, for the module -> room map of the room states (E13)
@@ -305,19 +307,38 @@ class Syncer:
         else:
             # Re-download a few weeks: the backend fills values in late (up to a day).
             self._merge(home, self._fetch_with(strategy, home, now - days * DAY, now))
-            self._temperatures(home, now - days * DAY, now)
+            answered = self._temperatures(home, now - days * DAY, now) is not None
+            if not answered:
+                self._note_outage(now - days * DAY, now)
             if strategy[0] == "home":
                 self._hourly(home, strategy, now - HOURLY_DAYS_SYNC * DAY, now)
             self._room30(home, strategy, now)
-            self._retry_temperatures(home)
+            if answered:  # else the source is down: no request, and no night counted
+                self._retry_temperatures(home)
         return self.save(home) if save else []
 
+    def _note_outage(self, begin: int, end: int) -> None:
+        """#1150: the nightly request only covers the last weeks: an outage longer than that would leave
+        a hole. The refused days are noted, one period per outage (or year of it), asked again once the
+        source answers."""
+        if not (self.temp_days or self.store.meta.get("has_temps")):
+            return  # an account that never served them has nothing to wait for
+        for period in self.temps_pending:
+            if period[0] <= begin <= period[1] and end - period[0] <= TEMPS_PENDING_DAYS * DAY:
+                period[:] = [period[0], end]
+                return
+        self.temps_pending.append([begin, end])
+
     def _retry_temperatures(self, home: Home) -> None:
-        """#1137: one request per period still missing its temperatures, after the rest of the night."""
+        """#1137: one request per period still missing its temperatures, after the rest of the night.
+        A period refused TEMPS_NIGHTS times while the recent days answer is given up (#1150)."""
         try:
             for period in list(self.temps_pending):
-                if self._temperatures(home, *period) is not None:
+                begin, end, nights = (*period, 0)[:3]
+                if self._temperatures(home, begin, end) is not None or nights + 1 >= TEMPS_NIGHTS:
                     self.temps_pending.remove(period)
+                else:
+                    period[:] = [begin, end, nights + 1]
         except CallCapReached:
             log.warning("Températures : plafond d'appels Intuis atteint, reprise à la prochaine collecte")
 

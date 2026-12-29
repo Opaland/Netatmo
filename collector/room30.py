@@ -24,6 +24,8 @@ progress is kept per room in room30.enc.json: {"newest": day refreshed last, "pr
 two empty windows in a row or at MAX_DAYS. A window whose request fails is not an empty one (#1131):
 what was received is stored, the progress does not move and the window is asked again another night
 (for the temperatures, only when the archive already holds some: not every account serves them).
+When only the older energy families are refused, LEGACY_NIGHTS nights in a row ("legacy_refused"), the
+history goes on without them until they answer again (#1150).
 Logs hold counters only.
 """
 
@@ -52,6 +54,7 @@ REFRESH_DAYS = 2  # every night, the last days again (values arrive late)
 EMPTY_STOP = 2  # consecutive empty windows before a room's history is considered complete
 DEFAULT_CALLS = 50  # per nightly collection (≈ 3 nights for the 4 years of a 7-room home)
 BACKFILL_CALLS = 200  # during a full backfill (the Intuis cap is 3 000 then)
+LEGACY_NIGHTS = 5  # nights the history waits for the older energy families alone
 RESERVE = 10  # Intuis calls always left to the rest of the collection
 # Size watch: a year of a 7-room home is ≈ 1.5 MB encrypted. Past this, a warning (counters only).
 DOC_BUDGET_BYTES = 4_000_000
@@ -209,6 +212,7 @@ class Collector:
         self.temps_failed = False  # its temperatures failed, and are worth waiting for
         # Temperatures already served to this account: their failure is then worth waiting for.
         self.has_temps = any(store.doc(str(y)).get("temps") for y in store.years())
+        self.today = ""  # the home's day of the run
         self._meter0 = METER.calls.get("intuis", 0)
 
     # ------------------------------------------------------------ budget
@@ -252,9 +256,11 @@ class Collector:
         ):
             older = self._call(LEGACY_ENERGY, begin, end, rooms, True)
             if older is None:
-                self.failed = True
-            elif any(any(v for v in c if v) for pts in older.values() for _ts, c in pts):
-                energy, legacy = older, True
+                self.failed = self._legacy_refused() < LEGACY_NIGHTS
+            else:
+                self.store.drop_top(PROGRESS, "legacy_refused")
+                if any(any(v for v in c if v) for pts in older.values() for _ts, c in pts):
+                    energy, legacy = older, True
         temps = self._call(TEMPS, begin, end, rooms, False)
         self.temps_failed = temps is None and self.has_temps
         energy, temps = energy or {}, temps or {}
@@ -270,8 +276,17 @@ class Collector:
                     got.add(rid)
         return got
 
+    def _legacy_refused(self) -> int:
+        """Nights in a row the older families were refused, this one included (counted once a night)."""
+        nights, last = self.store.doc(PROGRESS).get("legacy_refused") or (0, None)
+        if last != self.today:
+            nights += 1
+            self.store.set_top(PROGRESS, "legacy_refused", [nights, self.today])
+        return nights
+
     # ------------------------------------------------------------ the night
     def run(self, today: date) -> Stats:
+        self.today = today.isoformat()
         rooms = [r.id for r in self.home.rooms if r.category != IGNORE]
         state = self.store.doc(PROGRESS)
         progress: dict[str, dict] = {k: dict(v) for k, v in state.get("progress", {}).items()}

@@ -294,7 +294,10 @@ la collecte, dans les mêmes plafonds : il s'arrête seul au plafond, garde ce q
 
 Lors d'une récupération de l'historique, une période dont les températures sont refusées est notée
 (`meta.temps_pending`) et redemandée seule à chaque collecte suivante, une requête par période,
-jusqu'à une réponse (#1137).
+jusqu'à une réponse (#1137). La collecte de nuit y note aussi les jours refusés d'une panne, une période
+par panne : au-delà de 35 jours, ils ne seraient plus redemandés (#1150). Rien n'est redemandé tant que
+les températures récentes sont refusées ; une période refusée 30 nuits alors que les récentes répondent
+est abandonnée.
 
 `meta.partial_means` (#1157) : `{"<pièce ou module de la station>": ["YYYY-MM-DD", …]}`, les jours dont la
 moyenne de température a été lue avant la fin du jour et jamais relue depuis. Ce ne sont pas des moyennes
@@ -331,6 +334,8 @@ listées dans `meta.room30_years` ; [un fichier par mois](#un-fichier-par-mois-p
   Une requête en échec n'est pas une fenêtre vide (#1131) : ce qui est reçu est enregistré, la
   progression ne bouge pas et la collecte des 30 min s'arrête jusqu'à la nuit suivante (pour les
   températures, seulement si l'archive en contient déjà : tous les comptes ne les servent pas).
+  Quand seules les familles anciennes sont refusées 5 nuits de suite (`legacy_refused`), l'historique
+  continue sans elles (#1150).
 - Taille : ≈ 1,5 à 1,8 Mo chiffrés par année pour 7 pièces ; au-delà de 4 Mo, avertissement dans le
   journal (compteurs seulement). Le journal et le résumé ne contiennent que des compteurs
   (« Pièces au pas 30 min : historique complet 5/7 pièces, depuis 2023-01 »).

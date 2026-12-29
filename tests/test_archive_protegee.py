@@ -265,10 +265,118 @@ def test_temperatures_refused_during_a_backfill_are_asked_again(tmp_path):
         night = Sy(object(), Store(tmp_path, "pw"))  # type: ignore[arg-type]
         night.run(days=35, save=False)
         night.save(home)
-        assert set(missed) <= set(asked)
+        # #1150: while the source is down, the night asks its own days only
+        assert set(missed).isdisjoint(asked) if failing else set(missed) <= set(asked)
     after = Store(tmp_path, "pw")
     assert "temps_pending" not in after.meta
     assert sum(len(after.doc(str(y)).get("temps", {}).get("A", {})) for y in after.years()) >= 2
+
+
+class _Nights(sync.Syncer):
+    """The nightly collection with only the temperatures answered: `refused(begin, end)` says which are not."""
+
+    refused = staticmethod(lambda begin, end: False)
+    asked: list[tuple[int, int]]
+
+    def home(self):
+        return Home("h", "n", "Europe/Paris", "b", [Room("A", "x", HEATING, [])])
+
+    def detect_strategy(self, h, now):
+        return ("home", "sum_energy_elec")
+
+    def _fetch_with(self, *args, **kwargs):
+        return {"A": [(int(sync.time.time()) - 2 * 86400, 100.0)]}
+
+    def _fetch_cols(self, endpoint, mtype, h, begin, end, scale, **kwargs):
+        self.asked.append((begin, end))
+        if self.refused(begin, end):
+            raise ApiError(endpoint="/api/gethomemeasure", status=500)
+        return {"A": [(ts, [19.0, 19.0]) for ts in range(begin, end, 86400)]}
+
+    def _hourly(self, *args):
+        return 0
+
+    def _room30(self, *args, **kwargs):
+        pass
+
+
+def _night(tmp_path, monkeypatch, at: datetime, refused) -> _Nights:
+    monkeypatch.setattr(sync.time, "time", lambda: at.timestamp())
+    night = _Nights(object(), Store(tmp_path, "pw"))  # type: ignore[arg-type]
+    night.asked, night.refused = [], refused
+    night.run(save=False)
+    night.save(night.last_home)
+    return night
+
+
+def _archive_with_temperatures(tmp_path):
+    store = Store(tmp_path, "pw")
+    store.merge("A", "2026-01-01", 100.0)
+    store.meta = {"has_temps": True}
+    store.save({"id": "h"}, [], {"has_temps": True})
+
+
+def test_an_outage_of_the_temperatures_longer_than_the_nightly_window_leaves_no_hole(tmp_path, monkeypatch):
+    """#1150: the night only asks 35 days again."""
+    _archive_with_temperatures(tmp_path)
+    start = datetime(2026, 2, 10, 5, tzinfo=UTC)
+    for n in range(60):
+        _night(tmp_path, monkeypatch, start + timedelta(days=n), lambda b, e: True)
+    assert len(Store(tmp_path, "pw").meta["temps_pending"]) == 1  # one outage, one period
+    back = _night(tmp_path, monkeypatch, start + timedelta(days=60), lambda b, e: False)
+    days = set(Store(tmp_path, "pw").doc("2026")["temps"]["A"])
+    want = {(start.date() + timedelta(days=i)).isoformat() for i in range(-30, 60)}
+    assert want <= days
+    assert "temps_pending" not in back.store.meta
+
+
+def test_an_outage_never_shortens_a_period_of_the_backfill(tmp_path, monkeypatch):
+    _archive_with_temperatures(tmp_path)
+    start = datetime(2026, 2, 10, 5, tzinfo=UTC)
+    year = [int(start.timestamp()) - 366 * 86400, int(start.timestamp()) - 86400]
+    Store(tmp_path, "pw").save({"id": "h"}, [], {"has_temps": True, "temps_pending": [year]})
+    for n in range(3):
+        _night(tmp_path, monkeypatch, start + timedelta(days=n), lambda b, e: True)
+    kept, outage = Store(tmp_path, "pw").meta["temps_pending"]
+    assert kept == year
+    assert outage[1] == int((start + timedelta(days=2)).timestamp()) and outage[0] <= year[1]
+
+
+def test_an_account_without_temperatures_notes_no_outage(tmp_path, monkeypatch):
+    store = Store(tmp_path, "pw")
+    store.merge("A", "2026-01-01", 100.0)
+    store.save({"id": "h"}, [])
+    night = _night(tmp_path, monkeypatch, datetime(2026, 2, 10, 5, tzinfo=UTC), lambda b, e: True)
+    assert "temps_pending" not in night.store.meta
+
+
+def test_a_period_always_refused_is_given_up_after_a_while(tmp_path, monkeypatch):
+    """#1150: one request a night, for ever, for temperatures the source no longer has."""
+    _archive_with_temperatures(tmp_path)
+    start = datetime(2026, 2, 10, 5, tzinfo=UTC)
+    old = [int(start.timestamp()) - 800 * 86400, int(start.timestamp()) - 435 * 86400]
+    store = Store(tmp_path, "pw")
+    store.save({"id": "h"}, [], {"has_temps": True, "temps_pending": [old]})  # as version 3.3.1 wrote it
+    asked = 0
+    for n in range(sync.TEMPS_NIGHTS + 5):
+        night = _night(tmp_path, monkeypatch, start + timedelta(days=n), lambda b, e: b == old[0])
+        asked += tuple(old) in night.asked
+    assert asked == sync.TEMPS_NIGHTS
+    assert "temps_pending" not in Store(tmp_path, "pw").meta
+
+
+def test_the_older_energy_families_always_refused_do_not_block_the_history(tmp_path):
+    """#1150: only the request of the older families fails, on the first window without consumption."""
+    METER.reset()
+    store, home = Store(tmp_path, "pw"), t30._home(("100",))
+    client = t30.FakeIntuis(depth=30, fail=room30.LEGACY_ENERGY)
+    for n in range(room30.LEGACY_NIGHTS):
+        assert not store.doc("room30").get("progress", {}).get("100", {}).get("done"), n
+        t30._run(store, client, home, today=t30.TODAY + timedelta(days=n))
+    assert store.doc("room30")["progress"]["100"]["done"]
+    # answered again: the next refusal starts the count over
+    t30._run(store, t30.FakeIntuis(depth=30), t30._home(("100", "200")), today=t30.TODAY + timedelta(days=9))
+    assert "legacy_refused" not in store.doc("room30")
 
 
 def test_a_long_outage_of_the_temperatures_never_holds_back_the_energy(tmp_path, monkeypatch):
