@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from collector import __main__ as cli
 from collector.audit import audit, public_lines
 from collector.backup import FORMAT, restore
 from collector.compare import compare_dirs
@@ -287,3 +288,76 @@ def test_a_year_without_a_yearly_file_rewrites_only_the_month_that_changed(tmp_p
     again.put("2027.hourly", "hourly", "r1", "2027-03-02T00", 2.0)
     again.save(HOME, ROOMS)
     assert changed(before, tmp_path) - {"meta"} == {"2027-03.hourly"}
+
+
+# ------------------------------------------------------------ restoring a backup (#988)
+def bundle_of(folder: Path, out: Path, names: list[str]) -> Path:
+    """What the app downloads: the envelopes `names` of the folder, as they are."""
+    out.write_text(
+        json.dumps(
+            {
+                "format": FORMAT,
+                "keyinfo": json.loads((folder / "keyinfo.json").read_text()),
+                "files": {f"{n}.enc.json": json.loads((folder / f"{n}.enc.json").read_text()) for n in names},
+            }
+        )
+    )
+    return out
+
+
+def later_months(tmp_path: Path) -> tuple[Path, Store, Store]:
+    """data/ with a yearly file and November, then two more months collected after the backup."""
+    data = tmp_path / "data"
+    frozen(data)
+    night = Store(data, PASS)
+    night.put("2026.hourly", "hourly", "r1", "2026-11-29T00", 1.0)
+    night.put("2027.hourly", "hourly", "r1", "2027-01-01T00", 1.0)
+    night.save(HOME, ROOMS)
+    old = Store(data, PASS)
+    later = Store(data, PASS)
+    later.put("2026.hourly", "hourly", "r1", "2026-12-09T00", 9.0)
+    later.put("2027.hourly", "hourly", "r1", "2027-02-01T00", 9.0)
+    later.put("2027.linky30", "curve", "2027-02-01T00:00", None, 9.0)  # a document the backup has not at all
+    return data, old, later
+
+
+@pytest.mark.parametrize("names", ["all", "yearly only"])
+def test_restoring_over_newer_months_sets_them_aside_and_deletes_nothing(tmp_path, names):
+    data, old, later = later_months(tmp_path)
+    saved = sorted(files(data))
+    if names == "yearly only":  # a backup of an app of before the change
+        saved = [n for n in saved if "-" not in n]
+    path = bundle_of(data, tmp_path / "s.json", saved)
+    later.save(HOME, ROOMS)
+    before = files(data)
+    restore(path, data, PASS, dry_run=True)
+    assert files(data) == before
+    restore(path, data, PASS)
+    aside = tmp_path / "data-avant-restauration"
+    moved = files(aside)
+    assert {"2026-12.hourly", "2027-02.linky30"} & set(moved) == {"2026-12.hourly"}
+    assert "2027-02.linky30" in files(data)  # its document is not in the backup: left where it is
+    assert all(moved[n] == before[n] for n in moved)
+    back = Store(data, PASS)
+    assert "2026-12-09T00" not in back.doc("2026.hourly")["hourly"]["r1"]
+    if names == "all":
+        assert set(moved) == {"2026-12.hourly", "2027-02.hourly"}
+        assert back.doc("2026.hourly") == old.doc("2026.hourly")
+        assert back.doc("2027.hourly") == old.doc("2027.hourly")
+
+
+def test_the_command_says_what_it_sets_aside_and_what_the_backup_lacks(tmp_path, monkeypatch, capsys):
+    data, _old, later = later_months(tmp_path)
+    saved = [n for n in files(data) if n != "2027-01.hourly"]  # listed by the meta, not in the bundle
+    path = bundle_of(data, tmp_path / "s.json", saved)
+    later.save(HOME, ROOMS)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DATA_PASSPHRASE", PASS)
+    monkeypatch.setenv("DATA_DIR", str(data))
+    cli.main(["restore-backup", str(path), "--dry-run"])
+    out = capsys.readouterr().out
+    lines = {line.split(" : ")[0]: line for line in out.splitlines() if " : " in line}
+    moved = next(v for k, v in lines.items() if "plus récents que la sauvegarde" in k)
+    assert "2026-12.hourly.enc.json" in moved and "data-avant-restauration" in moved
+    missing = next(v for k, v in lines.items() if "incomplète" in k)
+    assert "2027-01.hourly.enc.json" in missing and "2026-11.hourly.enc.json" not in missing
