@@ -6,7 +6,7 @@ vi.mock('./crypto', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./crypto')>()),
   decryptEnvelope: async (env: unknown) => ({ ...(env as object) }), // another object, as in reality
 }));
-const { clearDataCaches, forgetPartialLoads, isPartial, load, loadCurve, loadRoomState, readUpdated } = await import('./data');
+const { clearDataCaches, forgetPartialLoads, isPartial, load, loadCurve, loadIaQuestions, loadRoomState, loadSolarDoc, loadTariffNote, readUpdated } = await import('./data');
 
 const meta = { home: { id: 'h', name: 'Maison fictive' }, rooms: [], years: [2025, 2026], updated: '2026-12-29', linky_curve_years: [2026] };
 const files: Record<string, unknown> = {
@@ -81,6 +81,27 @@ describe('#1164 le jeu de données', () => {
     expect(isPartial(await loadCurve(d))).toBe(false);
     await loadRoomState(d);
     expect(asked).toEqual(['2026.linky30', 'roomstate']);
+  });
+
+  it.each([
+    ['tarif', { has_tariff_note: true }, loadTariffNote],
+    ['solar', { has_solar: true }, loadSolarDoc],
+    ['questions-ia', { has_ia_questions: true }, loadIaQuestions],
+  ] as [string, object, (d: Awaited<ReturnType<typeof open>>) => Promise<unknown>][])('« %s » suit la même règle : mêlé en ligne, redemandé hors ligne', async (name, flag, read) => {
+    files[name] = { period: '2026-11', model: 'm', generated: 'g', answers: [{ id: 'cher', question: 'Q ?', markdown: 'Texte.' }] };
+    serve((n) => n === name);
+    const d = await open();
+    Object.assign(d.meta, flag);
+    await read(d);
+    expect(d.reading!.mixed).toBe(true);
+    clearDataCaches();
+    d.reading!.mixed = false;
+    serve(() => true, false);
+    await read(d);
+    serve(() => false);
+    expect(forgetPartialLoads()).toBe(true);
+    await read(d);
+    expect(asked).toEqual([name]);
   });
 
   it('ouvert hors ligne, tout en cache : rien de partiel, rien à redemander', async () => {

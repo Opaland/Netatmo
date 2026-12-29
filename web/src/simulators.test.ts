@@ -180,6 +180,8 @@ describe('tenant mode', () => {
   it('validates the stored settings', () => {
     expect(parseTenant(null)).toEqual({ on: false, leaseFrom: null, leaseTo: null });
     expect(parseTenant({ on: true, leaseFrom: '2024-09-01', leaseTo: '2024-01-01' })).toEqual({ on: true, leaseFrom: '2024-09-01', leaseTo: null });
+    // #1167: a year half typed before the fix is dropped, not kept in silence
+    expect(parseTenant({ on: true, leaseFrom: '0002-11-15' }).leaseFrom).toBeNull();
     expect(parseTenant({ on: 'yes', leaseFrom: 'hier' })).toEqual({ on: false, leaseFrom: null, leaseTo: null });
   });
 

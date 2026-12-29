@@ -96,6 +96,18 @@ describe('#1165 en ligne', () => {
     expect((await loadCurve(d)).size).toBe(2);
   });
 
+  it('un seul échec : la demande est refaite, rien ne manque et rien n’est dit', async () => {
+    serve({ ...annual, ...december }, false);
+    const served = fetch;
+    let drops = 1;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('2026-12') && drops-- > 0) throw new TypeError('Failed to fetch');
+      return served(url);
+    });
+    expect((await loadCurve(ds())).size).toBe(2);
+    expect(drops).toBe(-1); // asked twice, not more
+  });
+
   it('le réseau revient pendant le chargement : le mois est redemandé, le résultat est entier', async () => {
     serve(annual);
     const d = ds();

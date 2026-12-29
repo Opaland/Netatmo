@@ -12,7 +12,8 @@ interface Deps {
   current: () => Dataset | null;
   /** `meta.updated` as published now. */
   read: (ds: Dataset) => Promise<string | undefined>;
-  onNewer: (ds: Dataset) => void;
+  /** `mixed`: no newer collection, but a part of the screen may be older than it (#1164). */
+  onNewer: (ds: Dataset, mixed: boolean) => void;
   now?: () => number;
 }
 
@@ -32,7 +33,9 @@ export function createDataWatch({ current, read, onNewer, now = Date.now }: Deps
       });
       if (current() !== ds || !updated) return;
       // #1164: same collection, but a part of the screen came from the older copy of this device
-      if (updated > ds.meta.updated || (ds.reading?.mixed && updated === ds.meta.updated)) onNewer(ds);
+      // (offered once: a document slow each time would bring the banner back for ever)
+      if (updated > ds.meta.updated) onNewer(ds, false);
+      else if (ds.reading?.mixed && !ds.reading.refreshed && updated === ds.meta.updated) onNewer(ds, true);
     },
   };
 }
@@ -41,7 +44,8 @@ export function createDataWatch({ current, read, onNewer, now = Date.now }: Deps
  * « Actualiser »: the documents are read again with the same key. The documents read on demand are
  * cached under that key, so they are forgotten before the redraw, or the screen would keep them.
  * #1164: a reading answered, even in part, from the copy of this device is a failure: the screen stays
- * as it was and the banner offers to try again (the worker goes on downloading meanwhile).
+ * as it was and the banner offers to try again (the worker goes on downloading meanwhile). Unless that
+ * copy is of a newer collection than the screen: shown, and « Actualiser » stays offered for the rest.
  */
 export async function refreshData(
   shown: Dataset,
@@ -49,7 +53,11 @@ export async function refreshData(
 ) {
   const next = await load(shown);
   if (current() !== shown) return; // locked meanwhile: nothing to redraw
-  if (next.reading?.metaKept || next.reading?.mixed) throw new Error('copie de cet appareil');
+  const { reading } = next;
+  const newer = (next.meta.updated ?? '') > (shown.meta.updated ?? '');
+  if (reading?.mixed || (reading?.metaKept && !newer)) throw new Error('copie de cet appareil');
+  if (reading?.metaKept) reading.mixed = true;
+  else if (reading && !newer) reading.refreshed = true;
   forget();
   show(next);
 }
@@ -62,7 +70,7 @@ export function hideNewDataBanner(doc: Document = document) {
 }
 
 /** « Actualiser » runs `apply`; a failure (the network just left) keeps the banner and says so. */
-export function showNewDataBanner(apply: () => Promise<void>, doc: Document = document) {
+export function showNewDataBanner(apply: () => Promise<void>, mixed = false, doc: Document = document) {
   if (doc.getElementById(ID)) return;
   const box = doc.createElement('div');
   box.id = ID;
@@ -70,7 +78,7 @@ export function showNewDataBanner(apply: () => Promise<void>, doc: Document = do
   box.setAttribute('role', 'status');
   const p = doc.createElement('p');
   const strong = doc.createElement('strong');
-  strong.textContent = 'De nouvelles données sont arrivées.';
+  strong.textContent = mixed ? 'Une partie des données affichées est peut-être ancienne.' : 'De nouvelles données sont arrivées.';
   p.append(strong);
   const b = doc.createElement('button');
   b.type = 'button';

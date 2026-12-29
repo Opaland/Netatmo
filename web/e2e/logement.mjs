@@ -451,6 +451,15 @@ try {
     await page.locator('#wood-price').blur();
     await settled(page);
     check(asked > 0, '#1168 : champ quitté, le document manquant n’est pas redemandé');
+    // #1165: a failure the network never announced is tried again on coming back to the app
+    cut = true;
+    await page.reload();
+    await openDemo(page, base, null, 'parametres-logement');
+    cut = false;
+    asked = 0;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await settled(page);
+    check(asked > 0, '#1165 : retour dans l’application, le document en échec n’est pas redemandé');
     for (let i = errors.length - 1; i >= 0; i--) if (/console .*503/.test(errors[i])) errors.splice(i, 1); // the failure asked for
     await ctx.close();
   });

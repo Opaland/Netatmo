@@ -710,17 +710,19 @@ if (seenVersionNotice(localStorage, APP_VERSION)) showVersionNotice(APP_VERSION)
 const dataWatch = createDataWatch({
   current: rawDataset,
   read: readUpdated,
-  onNewer: (shown) =>
-    showNewDataBanner(() =>
-      refreshData(shown, {
-        current: rawDataset,
-        load: (old) => load(old.source, old.key),
-        forget: () => {
-          clearDataCaches();
-          clearMemo();
-        },
-        show: showApp,
-      }),
+  onNewer: (shown, mixed) =>
+    showNewDataBanner(
+      () =>
+        refreshData(shown, {
+          current: rawDataset,
+          load: (old) => load(old.source, old.key),
+          forget: () => {
+            clearDataCaches();
+            clearMemo();
+          },
+          show: showApp,
+        }),
+      mixed,
     ),
 });
 const lookForData = () => {

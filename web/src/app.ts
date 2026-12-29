@@ -336,6 +336,13 @@ if (typeof window !== 'undefined') {
     for (const d of docs) partial ? d.reset() : d.retry();
     unasked(); // #1168: not under the fingers of who is typing
   });
+  // #1165: online, a failure the network never announced is tried again on coming back to the app
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || navigator.onLine === false || !ds) return;
+    const failed = docs.filter((d) => d.status(ds) === 'failed');
+    failed.forEach((d) => d.retry());
+    if (failed.length) unasked();
+  });
 }
 
 /** Rooms shown in the app: not ignored, and with at least one record. */

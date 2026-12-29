@@ -15,7 +15,7 @@ export interface Tenant {
 
 const KEY = lsKey('tenant');
 const OFF: Tenant = { on: false, leaseFrom: null, leaseTo: null };
-const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^(19|20)\d{2}-\d{2}-\d{2}$/.test(v);
 
 /** Validated tenant settings (anything unexpected falls back to « off »). */
 export function parseTenant(raw: unknown): Tenant {

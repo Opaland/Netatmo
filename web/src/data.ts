@@ -40,6 +40,8 @@ export function dataDir(source: Source, search: string = typeof location === 'un
 export interface Reading {
   metaKept: boolean;
   mixed: boolean;
+  /** « Actualiser » already done for this collection: not offered a second time for it. */
+  refreshed?: boolean;
 }
 
 export interface Dataset {
@@ -259,12 +261,28 @@ async function optional<T>(source: Source, name: string, key: CryptoKey): Promis
  * read again when the network comes back, as a load without a month (#988).
  */
 async function onDemand<T>(ds: Dataset, name: string): Promise<T | null> {
-  const doc = await optional<T>(ds.source, name, ds.key);
+  const read = () => optional<T>(ds.source, name, ds.key);
+  const doc = await read().catch(async (err: unknown) => {
+    // #1165: online, a request the network dropped is made once more before the failure is said
+    if (!(err instanceof TypeError) || !online()) throw err;
+    await new Promise((done) => setTimeout(done, RETRY_MS));
+    return read();
+  });
   if (isKept(doc) && ds.reading && !ds.reading.metaKept) {
     if (online()) ds.reading.mixed = true;
-    else incomplete.add(doc as object);
+    else {
+      incomplete.add(doc as object);
+      partial.push(() => {}); // a document kept by its view only (loadSolarDoc) is read again too
+    }
   }
   return doc;
+}
+const RETRY_MS = 1000;
+
+/** What is read in a document keeps its mark (`isPartial`). */
+function shaped<T extends object>(doc: unknown, out: T | null): T | null {
+  if (out && isPartial(doc as object | null)) incomplete.add(out);
+  return out;
 }
 
 /** #988: the document of each year of a fine series: its yearly file and its monthly files. */
@@ -567,7 +585,7 @@ export function loadDayNotes(ds: Dataset): Promise<DayNotes | null> {
 /** #721: the appliances of the last month commented by the AI (electromenager.enc.json), once written. */
 export function loadApplianceNote(ds: Dataset): Promise<ApplianceNote | null> {
   if (!ds.meta.has_appliance_note) return Promise.resolve(null);
-  return once(caches.applianceNote, ds, 'electromenager', async () => applianceNoteOf(await onDemand<unknown>(ds, 'electromenager')));
+  return once(caches.applianceNote, ds, 'electromenager', () => onDemand<unknown>(ds, 'electromenager').then((d) => shaped(d, applianceNoteOf(d))));
 }
 
 /** #722: the reviews of the seasons and years written by the AI (bilan.enc.json), once written. */
@@ -579,7 +597,7 @@ export function loadReviews(ds: Dataset): Promise<ReviewNotes | null> {
 /** #727: the answers of the month to the fixed questions, written by the AI (questions-ia.enc.json), once written. */
 export function loadIaQuestions(ds: Dataset): Promise<IaQuestions | null> {
   if (!ds.meta.has_ia_questions) return Promise.resolve(null);
-  return once(caches.iaQuestions, ds, 'questions-ia', async () => iaQuestionsOf(await onDemand<unknown>(ds, 'questions-ia')));
+  return once(caches.iaQuestions, ds, 'questions-ia', () => onDemand<unknown>(ds, 'questions-ia').then((d) => shaped(d, iaQuestionsOf(d))));
 }
 
 /** #793: « Le mot de la semaine » (semaine.enc.json), once written; its shape is checked by
@@ -593,7 +611,7 @@ export function loadWeekNote(ds: Dataset): Promise<unknown> {
  * tariff-note.ts, loaded with the card. */
 export function loadTariffNote(ds: Dataset): Promise<unknown> {
   if (!ds.meta.has_tariff_note) return Promise.resolve(null);
-  return once(caches.tariffNote, ds, 'tarif', () => optional<unknown>(ds.source, 'tarif', ds.key));
+  return once(caches.tariffNote, ds, 'tarif', () => onDemand<unknown>(ds, 'tarif'));
 }
 
 export function loadMeross(ds: Dataset): Promise<ShellyDoc | null> {
