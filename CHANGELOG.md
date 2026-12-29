@@ -1,5 +1,23 @@
 # Historique des versions
 
+## v3.5.5 — 29 décembre 2026 : la vue « Chambres » dit qui manque
+
+### Application
+
+#### Bugs corrigés
+
+- **« Expliquer un mois », vue « Chambres »** : la hausse des autres chambres n'est plus mise sur le compte d'une seule
+  chambre arrêtée ou hors ligne (#1183).
+- **« Ma journée », vue « Chambres »** : quand une chambre n'a pas de relevé, la ligne dit « Chambres (en partie) » et
+  combien de chambres manquent (#1183).
+- **« Expliquer un mois » sans compteur Linky** nomme la pièce écartée de la comparaison, et pourquoi (#1190).
+- **Toutes les chambres sorties d'une comparaison** : l'application dit « Chambres », et non « Chambres (en partie) »
+  (#1190).
+
+#### Enablers techniques
+
+- **« Ma journée »** : l'arrêt volontaire d'une pièce, dit comme dans Pièces, est tenu par un test (#1203).
+
 ## v3.5.4 — 29 décembre 2026 : une nuit perdue n'efface plus rien
 
 ### Moteur (collecteur)
