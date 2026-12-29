@@ -28,7 +28,7 @@ import { routeKey } from '../router';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
 import { WITH_SUBSCRIPTION } from '../synthese';
-import { INCOMPLETE, bucketMarks, countIn, incompleteText, monthKeys, shortDate, uncertainText, yoyCaveat, yoyWindow } from '../periods';
+import { INCOMPLETE, bucketMarks, countIn, coveredYear, incompleteText, monthKeys, shortDate, uncertainText, yoyCaveat, yoyWindow } from '../periods';
 import { comparedYears, offlineInfo } from './offline-rooms';
 import { incompleteParts } from '../room-offline';
 import {
@@ -341,7 +341,7 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
       const usage = (c: Category, kwh: number) => (inc.unmeasured.includes(c) ? UNMEASURED_CELL : kwh);
       const since = y === firstYear && first > `${y}-01-01` ? ` <small class="muted">depuis le ${shortDate(first)}</small>` : '';
       // #464: the cold of the year from the first day of data, « au moins » when days are missing
-      const from = y === firstYear && first > `${y}-01-01` ? first : `${y}-01-01`;
+      const from = coveredYear(y, first, last).covFrom;
       // #1004: its subscription too (a year of it for twelve days of data: 347 € here, 76 € in the report)
       const cost = costOf(records, from, end, true);
       const heatRecs = records.filter((r) => r.cat === 'heating');
@@ -398,14 +398,13 @@ function woodYears(records: DayRecord[], first: string, last: string): string {
   if (!daily) return '';
   const heat = records.filter((r) => r.cat === 'heating');
   const priced = costAvailable();
-  const firstYear = Number(first.slice(0, 4));
   const rows = ds!.meta.years
     .slice()
     .reverse()
     .map((y) => {
       const end = y === Number(last.slice(0, 4)) ? last : `${y}-12-31`;
       // #464: the span and the cold of the table above (from the first day of data, « au moins »)
-      const from = y === firstYear && first > `${y}-01-01` ? first : `${y}-01-01`;
+      const from = coveredYear(y, first, last).covFrom;
       const w = woodYear(heat, daily, ds!.weather ?? null, y, from, end);
       const cost = priced ? costOf(heat, `${y}-01-01`, end) : null;
       return [

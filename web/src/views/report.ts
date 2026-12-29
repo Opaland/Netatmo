@@ -12,7 +12,7 @@ import { verdictWood, woodOver } from './wood-state';
 import { withWood as addWood } from '../isolation';
 import { offlineText, runStart, unmeasuredIn } from '../room-offline';
 import { WITH_SUBSCRIPTION } from '../synthese';
-import { bucketMarks, monthKeys, monthsCovered, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
+import { bucketMarks, coveredYear, monthKeys, monthsCovered, shortDate, windowSuffix, yoyCaveat, yoyWindow } from '../periods';
 import { CO2_DEFAULT, CO2_SOURCE, co2Factor, fmtCo2, fmtFactor } from '../money';
 import {
   activeRooms,
@@ -151,11 +151,9 @@ export function renderReport(view: HTMLElement) {
   const year = state.reportYear ?? years[years.length - 1];
   const all = ds!.records;
   const last = lastDay();
-  const end = `${year}-12-31` < last ? `${year}-12-31` : last;
-  const from = `${year}-01-01`;
   // #246, #297: what the data really covers (first year started late, year still running)
   const first = firstDay();
-  const covFrom = first > from ? first : from;
+  const { from, covFrom, to: end } = coveredYear(year, first, last);
   const months = monthsCovered(covFrom, end);
   const fullYear = covFrom === from && end === `${year}-12-31`;
   const { win, cmpFrom, cmpTo, both, doubts, caveat, comparable, cmp, prev, climate, w, wPrev } = yearComparison(year);

@@ -32,6 +32,16 @@ export const paceRatio = (ratio: number): number => Math.min(PACE_MAX, Math.max(
 
 const lastOfMonth = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).toISOString().slice(0, 10);
 
+/**
+ * A year of a report: its calendar days up to the last one known, and `covFrom`, the first the data
+ * covers. A subscription is counted from there, not before the collection started (#246, #1004, #1222).
+ */
+export function coveredYear(year: number, first: string, last: string): { from: string; covFrom: string; to: string } {
+  const from = `${year}-01-01`;
+  const end = `${year}-12-31`;
+  return { from, covFrom: first > from ? first : from, to: end < last ? end : last };
+}
+
 /** « 1er nov. », « 8 nov. » (with the year when asked): glossary.ts (#299). */
 export const shortDate = (day: string, withYear = false) => dayShort(day, withYear);
 
