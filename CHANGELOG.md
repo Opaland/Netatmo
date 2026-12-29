@@ -1,5 +1,23 @@
 # Historique des versions
 
+## v3.8.0 — 29 décembre 2026 : l'humidité des pièces et une fiche de reprise
+
+### Application
+
+#### Nouveautés : fonctionnalités
+
+- **La page Humidité** suit aussi les pièces où l'on vit, avec le même verdict sur 90 jours que la cave (seuils
+  indicatifs) ; les chambres restent regroupées et masquées tant qu'on ne demande pas le détail (#1196).
+- **Paramètres › Fiche de reprise** : deux pages à imprimer pour un proche qui reprendrait la maison (ce qui tourne, les
+  comptes, les coûts, les expirations, que faire en cas d'arrêt, comment tout arrêter), sans aucun secret ; la phrase de
+  passe s'écrit à la main (#1198).
+
+#### Bugs corrigés
+
+- **Vue « Chambres »** : un capteur au nom neutre lié à une chambre rejoint le groupe, son humidité et son CO₂ sont
+  masqués par défaut (#1196).
+- **Trop peu de jours relevés** : la page Humidité le dit, au lieu de conclure à l'absence d'humidité (#1196).
+
 ## v3.7.0 — 29 décembre 2026 : quand lancer une machine, et le froid derrière une baisse
 
 ### Application
