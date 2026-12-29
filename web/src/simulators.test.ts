@@ -6,7 +6,8 @@ import { coldJson, coldPseudonym, coldStatus, collectedDay, parseColdConfig } fr
 import { type Curve, SLOTS } from './curve';
 import { addCharge, chargePeaks, evPlan, kmPerYear, kwhPerWeek, noOffersText } from './ev';
 import { COP_CURVE, copAt, simulateHeatPump } from './heatpump';
-import { leaseWindow, parseTenant } from './tenant';
+import { leaseRefusal, leaseWindow, parseTenant } from './tenant';
+import { wholeDate } from './date-field';
 
 const TZ = 'Europe/Paris';
 
@@ -188,6 +189,26 @@ describe('tenant mode', () => {
     expect(leaseWindow({ ...t, leaseTo: null }, '2024-01-01', '2026-11-08')).toEqual({ from: '2024-01-01', to: '2026-11-08' });
     expect(leaseWindow({ ...t, leaseFrom: null }, '2022-01-01', '2026-11-08')).toBeNull();
     expect(leaseWindow({ ...t, leaseFrom: '2027-01-01', leaseTo: null }, '2022-01-01', '2026-11-08')).toBeNull();
+  });
+});
+
+describe('#1167: the dates of a lease typed the wrong way round', () => {
+  const t = { leaseFrom: '2024-07-01', leaseTo: '2023-03-10' };
+  const id = (d: string) => d;
+
+  it('says which date is not kept, and why', () => {
+    expect(leaseRefusal('leaseTo', t, id)).toBe('Fin du bail au 2023-03-10, avant son début (2024-07-01) : date non enregistrée.');
+    expect(leaseRefusal('leaseFrom', t, id)).toMatch(/^Début du bail au 2024-07-01, après sa fin \(2023-03-10\)/);
+  });
+
+  it('accepts a lease of one day, one still running, one without its start', () => {
+    for (const ok of [{ ...t, leaseTo: t.leaseFrom }, { ...t, leaseTo: null }, { ...t, leaseFrom: null }]) expect(leaseRefusal('leaseTo', ok, id)).toBeNull();
+  });
+
+  it('takes only a whole date, within the bounds of its field', () => {
+    const at = (value: string) => wholeDate({ value, min: '2000-01-01', max: '2099-12-31' });
+    expect(['', '0002-11-15', '0202-11-15', '1999-12-31', '20231-11-15', '2100-01-01'].filter(at)).toEqual([]);
+    expect(['2000-01-01', '2023-11-15', '2099-12-31'].filter(at)).toHaveLength(3);
   });
 });
 

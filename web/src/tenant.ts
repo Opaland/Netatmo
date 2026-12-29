@@ -50,6 +50,14 @@ export function setTenant(patch: Partial<Tenant>) {
   }
 }
 
+/** #1167: the end of a lease comes after its start: what is wrong with these dates, null when nothing is. */
+export function leaseRefusal(typed: 'leaseFrom' | 'leaseTo', t: Pick<Tenant, 'leaseFrom' | 'leaseTo'>, say: (day: string) => string): string | null {
+  if (!t.leaseFrom || !t.leaseTo || t.leaseTo >= t.leaseFrom) return null;
+  return typed === 'leaseTo'
+    ? `Fin du bail au ${say(t.leaseTo)}, avant son début (${say(t.leaseFrom)}) : date non enregistrée.`
+    : `Début du bail au ${say(t.leaseFrom)}, après sa fin (${say(t.leaseTo)}) : date non enregistrée. Changez d’abord la fin.`;
+}
+
 /** Lease window clipped to the archive, or null when no lease start is known. */
 export function leaseWindow(t: Tenant, first: string, last: string): { from: string; to: string } | null {
   if (!t.leaseFrom) return null;

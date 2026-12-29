@@ -8,10 +8,12 @@
 // - « Surfaces »: a value typed does not redraw the grid; the focus goes on to the next field.
 // - ⚙ Objectifs, « Alerte froid prolongé » (#599): choosing in a list keeps it where it was on
 //   screen (the card is drawn again around it; WebKit sent the page up), and keeps the focus.
+// - ⚙ Foyer, « Mode locataire » (#1167): a lease date typed digit by digit is the one saved; left
+//   incomplete or the wrong way round, it goes back and the card says why.
 // Run after `npm run build`: node e2e/logement.mjs (port: E2E_PORT; E2E_BROWSER=webkit|chromium).
 // Captures in e2e/screenshots/logement-*.png.
 import { chromium, webkit } from 'playwright';
-import { goto, openDemo, ready, seriousAxe, startPreview, frames } from './lib.mjs';
+import { goto, openDemo, ready, seriousAxe, settled, startPreview, frames, turn } from './lib.mjs';
 import { capturesOut } from './captures.mjs';
 
 const BROWSER = process.env.E2E_BROWSER === 'webkit' ? 'webkit' : 'chromium';
@@ -318,6 +320,58 @@ try {
       await enter('[data-pn-drop] >> nth=0', 'rangées retirées');
     }
     if ((await page.locator('#panel-start').count()) > 0) await enter('#panel-start', 'saisie commencée');
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ ⚙ Foyer : dates du bail (#1167)
+  await part('bail', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'parametres-foyer');
+    await page.locator('#tenant-on').check();
+    await settled(page);
+    const lease = () => page.evaluate(() => JSON.parse(localStorage.getItem('intuis-history:tenant')));
+    const why = () => page.locator('#tenant-refused').innerText(SHORT).catch(() => '');
+    const shown = async () => `${await value(page, '#tenant-from')} → ${await value(page, '#tenant-to')}`;
+    const set = async (sel, v) => {
+      await page.locator(sel).fill(v);
+      await page.locator(sel).blur();
+      await settled(page);
+    };
+    await set('#tenant-from', '2024-07-01');
+    await set('#tenant-to', '2025-06-30');
+    check((await shown()) === '2024-07-01 → 2025-06-30' && !(await why()), `bail : dates non gardées (${await shown()}, « ${await why()} »)`);
+    for (const [sel, v, said] of [['#tenant-to', '2023-03-10', /^Fin du bail au 10 mars 2023, avant son début/], ['#tenant-from', '2025-12-01', /^Début du bail au .* décembre 2025, après sa fin/]]) {
+      await set(sel, v);
+      const l = await lease();
+      check(l.leaseFrom === '2024-07-01' && l.leaseTo === '2025-06-30' && said.test(await why()), `#1167 : bail à l'envers (${sel} ${v}) : ${JSON.stringify(l)}, « ${await why()} »`);
+      check((await shown()) === '2024-07-01 → 2025-06-30', `#1167 : bail à l'envers, le champ montre ${await shown()}`);
+    }
+    // emptied, the end is removed (the lease still runs)
+    await set('#tenant-to', '');
+    check((await lease()).leaseTo === null && !(await why()), `bail : fin vidée encore gardée (${JSON.stringify(await lease())}, « ${await why()} »)`);
+    // WebKit on Linux takes no digit in a date field (see #981 in features.mjs)
+    if (BROWSER === 'chromium') {
+      const type = async (sel, digits) => {
+        await page.locator(sel).focus();
+        for (const d of digits) {
+          await page.keyboard.press(d);
+          await turn(page); // typed slowly: what a digit starts has run before the next one
+        }
+      };
+      await type('#tenant-from', '11152023'); // the browser of the test types month first
+      await page.locator('#tenant-from').blur();
+      await settled(page);
+      check((await lease()).leaseFrom === '2023-11-15', `#1167 : 15/11/2023 tapé chiffre à chiffre devient ${(await lease()).leaseFrom}`);
+      // closed in the middle of the typing, the device keeps the date of before
+      await type('#tenant-from', '120502');
+      await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      check((await lease()).leaseFrom === '2023-11-15', `#1167 : fermée en pleine frappe, l'appli garde ${(await lease()).leaseFrom}`);
+      // left by another field of the form: back to the date of before, and it is said
+      await page.locator('#tenant-price').click();
+      await settled(page);
+      check((await lease()).leaseFrom === '2023-11-15' && /reste au 15 novembre 2023/.test(await why()), `#1167 : date incomplète, ${JSON.stringify(await lease())}, « ${await why()} »`);
+      check((await page.evaluate(() => document.activeElement?.id)) === 'tenant-price', '#1167 : le champ touché après une date incomplète perd le focus');
+    }
     await ctx.close();
   });
 
