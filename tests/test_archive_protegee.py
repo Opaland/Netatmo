@@ -406,10 +406,11 @@ def test_a_period_always_refused_is_given_up_after_a_while(tmp_path, monkeypatch
     store.save({"id": "h"}, [], {"has_temps": True, "temps_pending": [old]})  # as version 3.3.1 wrote it
     asked = 0
     for n in range(sync.TEMPS_NIGHTS + 5):
+        nights = []
         for hour in (0, 3):  # a collection started again by hand the same day counts once
             at = start + timedelta(days=n, hours=hour)
-            night = _night(tmp_path, monkeypatch, at, lambda b, e: b == old[0])
-        asked += tuple(old) in night.asked
+            nights.append(_night(tmp_path, monkeypatch, at, lambda b, e: b == old[0]))
+        asked += any(tuple(old) in night.asked for night in nights)
     assert asked == sync.TEMPS_NIGHTS
     assert "temps_pending" not in Store(tmp_path, "pw").meta
 

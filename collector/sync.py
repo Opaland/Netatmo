@@ -69,7 +69,8 @@ class Syncer:
         self.strategy: tuple[str, str] | None = None
         self.tariff_days = 0
         self.temp_days = 0
-        # #1137: [begin, end, nights asked again, last of them] of the periods whose temperatures were refused, in the meta.
+        # #1137: the periods whose temperatures were refused, kept in the meta:
+        # [begin, end, nights asked again, last of these nights].
         self.temps_pending: list[list] = [list(p) for p in getattr(store, "meta", {}).get("temps_pending") or []]
         self.last_home: Home | None = None
         self.last_homesdata: dict = {}  # raw, for the module -> room map of the room states (E13)
