@@ -61,6 +61,6 @@ captures d'écran dans le manifeste.
 
 ## 5. Plus tard, si le mot de la semaine sert
 
-Les idées ouvertes qui gagneraient à la même boucle : expliquer un nouveau tarif (#794).
-Les réglages de programmation (#792) n'en ont pas eu besoin : le code trouve toutes les pistes, une requête suffit.
-Les autres fonctions non plus.
+Aucune idée ouverte n'attend cette boucle. « Un nouveau tarif expliqué » (#794) et « Réglages proposés » (#792),
+envisagés ici comme des agents, sont restés des textes à faits fixes (`collector/tariff.py`, D195 ;
+`collector/programmation.py`, D196) : le code sait d'avance quels chiffres envoyer, une requête suffit.

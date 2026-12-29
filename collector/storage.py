@@ -20,6 +20,9 @@ data/
   semaine.enc.json        #793: {period, from, to, markdown, facts, tool_results (#1123), pseudonyms,
                            model, verified, usage, generated}, the three lines of the week written by an
                            agent (collector/weekly.py)
+  tarif.enc.json          #794: {period, day, markdown, facts, pseudonyms, model, verified, usage,
+                           generated}, what the last change of tariff changes for this home, written by
+                           Claude (collector/tariff.py)
   2024.enc.json ...       {"daily":   {room: {"YYYY-MM-DD": Wh}},
                            "tariffs": {room: {"YYYY-MM-DD": [Wh $0, Wh $1, Wh $2]}},
                            "temps":   {room: {"YYYY-MM-DD": [measured °C, setpoint °C]}},

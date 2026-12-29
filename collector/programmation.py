@@ -9,7 +9,7 @@ night, and the daytime of the weekdays. « Not lowered »: the usual (median) re
 moment is the room's comfort, the highest one asked on a usual day (`_comfort`). Nothing measures whether a
 room is used: the facts say so, and the text of the daytime must keep it as a condition.
 
-What bounds a change (« proposée, à confirmer », D195):
+What bounds a change (« proposée, à confirmer », D196):
 - the rule of the review (#722): `SAVING_PCT_PER_C` % per degree, `LOWER_BY_C` °C, here on the kWh of the
   moment only, and there of the half hours asked above the proposal; euros at the price in force each
   day, off-peak and peak apart. Under 1 kWh in the month, no change; under 1 €, the kWh alone are said;

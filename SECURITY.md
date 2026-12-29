@@ -32,7 +32,8 @@ signalement privé, et cité dans la PR du correctif si vous le souhaitez.
   Trusted Types, appels à l'API GitHub depuis ⚙ Paramètres et l'assistant de premier lancement
   (aussi ouvert depuis l'écran d'un site sans données) ; les réglages du foyer qu'elle scelle en
   secrets du dépôt (localisation, radiateurs arrêtés, bois, contrat, alerte froid et, depuis la
-  v2.1, le **plan de la maison** `FLOOR_PLAN_JSON`, puis le **tableau électrique** `ELECTRIC_PANEL_JSON`,
+  v2.1, le **plan de la maison** `FLOOR_PLAN_JSON`, puis le **tableau électrique** `ELECTRIC_PANEL_JSON`
+  et les **heures creuses** `OFFPEAK_JSON`,
   recopiés par la collecte dans la méta chiffrée).
 - **Le collecteur** (`collector/`) : appels à Intuis, Netatmo, Conso API, Shelly, Open-Meteo,
   Anthropic ; chiffrement avant commit ; journaux publics de GitHub Actions.

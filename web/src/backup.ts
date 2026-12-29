@@ -44,6 +44,7 @@ export function backupNames(meta: BackupMeta): string[] {
     ...(meta.has_ia_questions ? ['questions-ia'] : []), // #727: the answers to the fixed questions of the month
     ...(meta.has_ia_reglages ? ['reglages-ia'] : []), // #792: the proposed changes of the schedule
     ...(meta.has_week_note ? ['semaine'] : []), // #793: « Le mot de la semaine »
+    ...(meta.has_tariff_note ? ['tarif'] : []), // #794: what the last change of tariff changes, by the AI
     ...((meta.room30_years ?? []).length ? ['room30'] : []), // S-1.26: progress of the 30-min history
     ...(meta.years ?? []).map(String),
     ...fine(meta.hourly_years, 'hourly'),

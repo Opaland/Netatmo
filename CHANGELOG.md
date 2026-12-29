@@ -6,7 +6,7 @@
 
 #### Nouveautés : fonctionnalités
 
-- **Réglages de chauffage proposés** (#792, D195) : la nuit qui suit l'analyse du mois, la collecte cherche les
+- **Réglages de chauffage proposés** (#792, D196) : la nuit qui suit l'analyse du mois, la collecte cherche les
   pièces dont la programmation ne baisse pas la nuit ou en journée de semaine et calcule ce qu'un degré de moins
   ferait gagner ; Claude en choisit trois au plus et les explique. Budget propre de 0,30 $ par mois ;
   `PROPOSITIONS_REGLAGE=0` l'arrête. Aucun vrai appel n'a encore été fait : essayé avec un client factice.

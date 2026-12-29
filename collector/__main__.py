@@ -53,6 +53,7 @@ from .reglages import (
     household_setting,
     household_setting_set,
     shared_contract,
+    shared_offpeak,
     stopped_config,
     wood_config,
     write_device_file,
@@ -69,6 +70,7 @@ from .schema import FormatError
 from .standby import write_standby_file
 from .storage import Store, meta_extras
 from .sync import Syncer
+from .tariff import meta_flag as tariff_note_flag
 from .texte import nombre
 from .unusual import write_unusual_file, yesterday
 from .weekly import meta_flag as week_note_flag
@@ -492,7 +494,7 @@ def _ia(store: Store, key: str, sources: Sources, client=None, day: str | None =
     """#716: the AI step of the night (analysis of the month when due, #720 the explanation of `day`,
     the home's day before, when it is unusual, #721 the appliances of the month when due, #722 the review
     of the latest season or year when due, #727 the answers to the questions of the month the night after
-    its analysis, and #793 the week note; else a free
+    its analysis, #794 a new tariff, and #793 the week note; else a free
     check of the key). Never fatal. A key
     refused by Anthropic (401, 403, no credit) opens the renewal alert; a transient failure (429, 5xx,
     network) does not. Returns the row of the job summary (no value)."""
@@ -595,6 +597,14 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         extra["has_station"] = True
     if store.doc("solar").get("roofs"):
         extra["has_solar"] = True  # #356: the profile itself stays in solar.enc.json
+    # #794: read before the AI step, so that a tariff changed today is explained this very night
+    for key, value in (
+        ("contract", shared_contract(store.meta.get("contract"))),
+        ("offpeak", shared_offpeak(store.meta.get("offpeak"))),
+    ):
+        store.meta.pop(key, None)
+        if value:
+            store.meta[key] = extra[key] = value  # encrypted meta only, never a line of the log
     if os.environ.get("ANTHROPIC_API_KEY"):
         day = yesterday(datetime.now(ZoneInfo(home.timezone)).date())  # #720: the day #725 judges
         rs_rows.append(_ia(store, os.environ["ANTHROPIC_API_KEY"], sources, day=day))
@@ -603,6 +613,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     extra.update(review_flag(store))  # #722: bilan.enc.json, read only when it has a text
     extra.update(questions_flag(store))  # #727: questions-ia.enc.json, read only when it has an answer
     extra.update(settings_flag(store))  # #792: reglages-ia.enc.json, read only when it has a proposal
+    extra.update(tariff_note_flag(store))  # #794: tarif.enc.json, read only when it has a text
     extra.update(week_note_flag(store))  # #793: semaine.enc.json, read only when it has a text
     if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
         extra["ia_budget"] = LEDGER.snapshot()  # #729: encrypted meta only; the log and the issue get counts
@@ -613,9 +624,6 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         extra["backfill_pending"] = True
     if catch_up_doc or store.meta.get("catch_up"):
         extra["catch_up"] = catch_up_doc or store.meta["catch_up"]  # #569: kept from night to night
-    contract = shared_contract(store.meta.get("contract"))
-    if contract:
-        extra["contract"] = contract
     plan = floor_plan(store.meta.get("floor_plan"))
     if plan:
         extra["floor_plan"] = plan  # #202: encrypted meta only, never a line of the log

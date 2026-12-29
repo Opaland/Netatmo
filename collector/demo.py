@@ -19,6 +19,7 @@ from .roomstate import merge_snapshots, snapshot
 from .station import NOISY_ABOVE, aggregate_days, pressure_trends
 from .storage import KeyMap, Store
 from .stove import evening_from
+from .tariff import meta_flag as tariff_note_flag
 from .weekly import meta_flag as week_note_flag
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -54,6 +55,14 @@ LOST = [
 ESTIMATED = (date(2023, 12, 4), date(2023, 12, 8))
 # Real days recorded far too low by Intuis (Linky saw the real consumption): "suspects".
 SUSPECT = {date(2025, 1, 14): 0.12, date(2025, 1, 15): 0.15}
+# #794: the off-peak hours announced to the demo home for 1 April 2027 (meta.offpeak, secret OFFPEAK_JSON),
+# as the second phase of the CRE reform allows: eight hours a day, other ones in summer and in winter.
+OFFPEAK = [
+    {"from": 60, "to": 420, "since": "2027-04-01", "season": "winter"},
+    {"from": 870, "to": 990, "since": "2027-04-01", "season": "winter"},
+    {"from": 120, "to": 420, "since": "2027-04-01", "season": "summer"},
+    {"from": 690, "to": 870, "since": "2027-04-01", "season": "summer"},
+]
 # Contract periods (meta.contract, S-12.1): Base, then HP/HC from October 2023 (12 kVA).
 CONTRACT = [
     {"from": "2022-01-01", "offer": "edf-trv-base", "kva": 12},
@@ -1303,6 +1312,7 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
         "has_solar": True,
         "weather_source": "open-meteo",
         "contract": CONTRACT,
+        "offpeak": OFFPEAK,  # #794
         "intuis_contract": INTUIS_CONTRACT,
         "sources": sources,
         "stopped_rooms": STOPPED,
@@ -1354,8 +1364,66 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
         flags |= day_note_flag(store)
     if week_note(store):  # #793: same
         flags |= week_note_flag(store)
+    if tariff_note(store):  # #794: same
+        flags |= tariff_note_flag(store)
     changed += [f for f in store.save(home, rooms, {**extra, **flags}) if f not in changed]
     return changed
+
+
+def tariff_note(store: Store) -> str | None:
+    """#794: the new off-peak hours of the demo (OFFPEAK) explained, as the night would store it: the facts
+    the collector computes, a text made of their numbers only (an example, not Claude's). Returns the day of
+    the change, None without enough readings."""
+    from .insights import alias_names, restore_names
+    from .tariff import TARIFF_NOTE, latest_change, tariff_facts
+
+    change = latest_change(store)
+    facts = tariff_facts(store, change) if change else None
+    if not change or not facts or "chauffe_eau" not in facts:
+        return None
+    gap, water = facts["ecart_eur"], facts["chauffe_eau"]
+    lost, won = (
+        facts[f"kwh_passes_d_heures_{a}_en_heures_{b}"] for a, b in (("creuses", "pleines"), ("pleines", "creuses"))
+    )
+    peak, spared = (
+        water[k]
+        for k in ("kwh_en_heures_pleines_apres_sans_recalage", "economie_possible_eur_si_tout_en_heures_creuses")
+    )
+    text = (
+        f"À usage égal, vos nouvelles heures creuses {'coûteraient' if gap >= 0 else 'feraient économiser'} environ "
+        f"{abs(gap)} € {'de plus ' if gap >= 0 else ''}par an : {lost} "
+        f"kWh passeraient en heures pleines, {won} kWh feraient "
+        "le chemin inverse.\n\n"
+        f"Le chauffe-eau est à vérifier : s'il garde ses horaires, {peak} "
+        "kWh seraient chauffés en heures pleines. Commandé par le compteur, il suivra seul ; avec sa propre "
+        f"programmation, la recaler évite environ {spared} € par an."
+    )
+    names = alias_names(store)
+    store.replace(
+        TARIFF_NOTE.document,
+        {
+            "period": change.period,
+            "day": change.day,
+            "markdown": restore_names(text, names),
+            "facts": facts,
+            "pseudonyms": names,
+            "generated": f"{store.meta['last_day']}T04:40:00+00:00",
+            "model": "exemple (démo)",
+            "verified": True,
+            "usage": {
+                "requests": 1,
+                "input_tokens": 1500,
+                "output_tokens": 220,
+                "cache_read_input_tokens": 0,
+                "cache_creation_input_tokens": 0,
+                "cost_usd": 0.0104,
+                "cost_eur": 0.009,
+                "eur_per_usd": 0.87,
+                "served_by": ["claude-opus-5-5"],
+            },
+        },
+    )
+    return change.day
 
 
 def week_note(store: Store) -> str | None:
