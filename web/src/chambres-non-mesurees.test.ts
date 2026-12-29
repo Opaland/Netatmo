@@ -45,7 +45,7 @@ const NAMES: Record<string, string> = { salon: 'Salon', parents: 'Chambre parent
 type Span = [string, string];
 
 /** Every room 10 kWh a day over its spans; 8 °C outdoors every day. */
-function load(spans: Record<string, Span[]>, stopped: { room: string; from: string }[], grouped: boolean) {
+function load(spans: Record<string, Span[]>, stopped: { room: string; from: string }[], grouped: boolean, tweak: (raw: Dataset) => void = () => {}) {
   const records: DayRecord[] = [];
   const weather = new Map<string, [number, number, number]>();
   for (let day = FIRST; day <= LAST; day = addDays(day, 1)) {
@@ -57,6 +57,7 @@ function load(spans: Record<string, Span[]>, stopped: { room: string; from: stri
     source: 'demo', records, weather, temps: new Map(), linky: new Map(), offers: new Map(), tariffs: new Map(), estimated: new Set(), devices: null, station: null, insights: null,
     meta: { home: { id: 'h', name: 'Maison' }, last_day: LAST, stopped_rooms: stopped.map((s) => ({ ...s, reason: 'poele', label: '' })), years: [], rooms },
   } as unknown as Dataset;
+  tweak(raw);
   h.state = { priceMode: 'manual', prices: NO_PRICES, contracts: [], contractLocalEdit: false, kva: 9, cat: 'all' };
   h.raw = raw;
   h.ds = grouped ? householdView(raw) : raw;
@@ -66,7 +67,7 @@ function load(spans: Record<string, Span[]>, stopped: { room: string; from: stri
 const text = (s: string) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
 
 /** The same home in both views; what `read` says of each. */
-const inBoth = <T>(spans: Record<string, Span[]>, stopped: { room: string; from: string }[], read: (d: Dataset) => T): [T, T] => [read(load(spans, stopped, false)), read(load(spans, stopped, true))];
+const inBoth = <T>(spans: Record<string, Span[]>, stopped: { room: string; from: string }[], read: (d: Dataset) => T, tweak?: (raw: Dataset) => void): [T, T] => [read(load(spans, stopped, false, tweak)), read(load(spans, stopped, true, tweak))];
 
 const all: Span = [FIRST, LAST];
 /** The child's radiator is read since June 2025 only: counted, it made « +50 % » of a home that changed nothing. */
@@ -198,6 +199,77 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     const [h1, h2] = inBoth({ ...ADDED, parents: [[FIRST, '2026-01-09'], ['2026-01-15', LAST]] }, [], () => /\((−\d+ %)/.exec(read())![1]);
     expect(h1).toBe('−8 %');
     expect(h2).toBe(h1);
+  });
+
+  describe('« Expliquer un mois » explique sur les pièces et regroupe à l’affichage (#1183)', () => {
+    const FULL = { salon: [all], parents: [all], enfant: [all] };
+    /** The parts of the change (kWh), the rows of the rooms and the whole page. */
+    const read = () => {
+      const view = { innerHTML: '' };
+      renderExplain(view as unknown as HTMLElement, '2026-01');
+      const page = String(view.innerHTML);
+      const values = [...page.matchAll(/class="cascade-label">(.*?)<.*?class="cascade-value">(.*?)</gs)].map((m) => `${m[1]} ${text(m[2])}`);
+      const rooms = text(/id="explain-rooms"(.*?)<\/section>/s.exec(page)![1]);
+      return { values, rooms, sentence: text(/id="explain-sentence">(.*?)<\/p>/s.exec(page)![1]), page: text(page), html: page };
+    };
+    /** `kwh` a day in January 2026 for each room (10 before), the setpoints, 60 kWh a day at the meter. */
+    const january = (kwh: Record<string, number>, o: { meter?: boolean; asked?: Record<string, number> } = {}) => (raw: Dataset) => {
+      for (const r of raw.records) if (r.day >= JAN[0]) r.kwh = kwh[r.room] ?? r.kwh;
+      if (o.meter) for (const day of raw.weather!.keys()) raw.linky.set(day, 60);
+      for (const [room, sp] of Object.entries(o.asked ?? {})) raw.temps.set(room, new Map([...raw.weather!.keys()].map((day) => [day, [19, day >= JAN[0] ? sp : 19]])));
+    };
+    const same = (spans: Record<string, Span[]>, stopped: { room: string; from: string }[], tweak?: (raw: Dataset) => void) => {
+      const [rooms, grouped] = inBoth(spans, stopped, read, tweak);
+      expect(rooms.values.length).toBeGreaterThan(2);
+      expect(grouped.values).toEqual(rooms.values);
+      // neither the name of a bedroom nor its id (the links)
+      expect(grouped.html).not.toMatch(/Chambre (parents|enfant)|piece-(parents|enfant)/);
+      return [rooms, grouped];
+    };
+
+    it('une chambre arrêtée ne prend pas la hausse de l’autre', () => {
+      const [rooms, grouped] = same({ ...FULL, parents: [[FIRST, '2025-12-31']] }, STOP, january({ enfant: 15 }));
+      expect(rooms.values).toEqual(expect.arrayContaining(['Poêle −310 kWh', 'Pièces +155 kWh']));
+      expect(rooms.sentence).toContain('le poêle (Chambre parents) (−310 kWh)');
+      expect(grouped.sentence).toBe(rooms.sentence.replace('Chambre parents', PART).replace('Chambre enfant', PART));
+      expect(grouped.rooms).toMatch(/Chambres \(en partie\).*−310 kWh.*Chambres \(en partie\).*465 kWh contre 310 kWh.*\+155 kWh/);
+      expect(grouped.page).toContain('Chambres (en partie) : radiateur arrêté depuis le 1er janv. 2026');
+    });
+
+    it('une chambre hors ligne ne prend pas la hausse de l’autre, avec ou sans compteur', () => {
+      for (const meter of [false, true]) {
+        const [rooms, grouped] = same({ ...FULL, parents: [[FIRST, '2026-01-09'], ['2026-01-20', LAST]] }, [], january({ enfant: 15 }, { meter }));
+        expect(rooms.values).toContain('Pièces +155 kWh');
+        expect(grouped.page).toContain('Chambres (en partie) : hors ligne du 10 janv. au 19 janv. 2026');
+        expect(grouped.sentence).toBe(rooms.sentence.replace('Chambre parents', PART).replace('Chambre enfant', PART));
+      }
+    });
+
+    it('la température demandée se compte chambre par chambre', () => {
+      // one bedroom heats three times the other: the mean of the group would weigh them alike
+      const [rooms] = same(FULL, [], (raw) => {
+        for (const r of raw.records) if (r.room === 'parents') r.kwh = 30;
+        january({}, { asked: { salon: 19, parents: 21, enfant: 19 } })(raw);
+      });
+      expect(rooms.values).toContain('Consignes +130 kWh');
+    });
+
+    it('toutes les chambres dans le même cas : une seule ligne, « Chambres »', () => {
+      const both = [[FIRST, '2025-12-31'] as Span];
+      const [, off] = same({ salon: [all], parents: both, enfant: both }, [STOP[0], { ...STOP[0], room: 'enfant' }]);
+      expect(off.sentence).toContain('le poêle (Chambres) (−620 kWh)');
+      expect(off.page.match(/Chambres : radiateur arrêté/g)).toHaveLength(1);
+      const [, plain] = same(FULL, [], january({ parents: 12, enfant: 13 }));
+      expect(plain.rooms).toMatch(/Chambres\s*775 kWh contre 620 kWh.*\+155 kWh/);
+      expect(plain.html).not.toContain('en partie');
+    });
+
+    it('deux chambres arrêtées à des jours différents : nommées une fois dans la phrase', () => {
+      const [, grouped] = same({ salon: [all], parents: [[FIRST, '2025-12-31']], enfant: [[FIRST, '2025-11-30']] }, [STOP[0], { room: 'enfant', from: '2025-12-01' }]);
+      expect(grouped.sentence).toContain('le poêle (Chambres (en partie)) (−620 kWh)');
+      expect(grouped.page).toContain('arrêté depuis le 1er déc. 2025');
+      expect(grouped.page).toContain('arrêté depuis le 1er janv. 2026');
+    });
   });
 
   it('une chambre coupée au tableau est reconnue', () => {

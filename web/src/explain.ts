@@ -14,10 +14,10 @@ import { type DayRecord, WOOD_ROOM, addDays, minusYears, pairOf, pctChange, rawR
 import { type LostDays, type Weather, dju, tooFewDays } from './analysis';
 import { daysBetween } from './periods';
 import { ADEME_PER_DEGREE } from './checks';
-import { MONTHS_LONG, monthLong, signedPct } from './glossary';
+import { MONTHS_LONG, andList, monthLong, signedPct } from './glossary';
 import type { CutKind } from './incidents';
 import { woodIn } from './wood';
-import { type OfflineEstimate, type OfflineRun, type StoppedRoom, offlineDaysIn, offlineText, unmeasuredPhrase, unmeasuredReasons, unreadDays, withoutRooms } from './room-offline';
+import { type OfflineEstimate, type OfflineRun, type StoppedRoom, offlineDaysIn, offlineText, unmeasuredPhrase, unmeasuredReasons, unreadDays } from './room-offline';
 
 export type StepKey = 'meteo' | 'consignes' | 'mode' | 'pieces' | 'horsligne' | 'eau' | 'autres';
 export const STEP_LABEL: Record<StepKey, string> = {
@@ -49,6 +49,8 @@ export interface RoomPart {
   rest: number;
   setpoint: number;
   offline: boolean;
+  /** The run that makes it `offline` (the latest that touches one of the two months). */
+  run?: OfflineRun;
   /** Switched off on purpose (a stove…): its change is a change of heating. */
   stopped?: StoppedRoom;
   /** kWh estimated from the meter this month (offline days). */
@@ -102,8 +104,8 @@ export interface ExplainInput {
   lost?: LostDays;
   /** #570: the rooms switched off on purpose (stoppedIds, raw ids): they stay in the comparison. */
   stopped?: Set<string>;
-  /** #1182: household view: raw room → room shown, the runs of the raw rooms and their names (none: `rooms` are raw). */
-  raw?: { roomMap?: Map<string, string>; runs: OfflineRun[]; nameOf: (id: string) => string };
+  /** #1183: household view: raw room → room shown, and the names (roomNameShown). All the rest is raw: explained on the rooms, grouped here. */
+  shown?: { roomMap?: Map<string, string>; nameOf: (id: string) => string };
 }
 
 const monthEnd = (ym: string) => addDays(`${nextMonth(ym)}-01`, -1);
@@ -157,6 +159,32 @@ export function explainWood(daily: Map<string, [number, number]>, e: Pick<Explan
   return { now: woodIn(daily, e.from, e.to, skip), ref: woodIn(daily, e.refFrom, e.refTo, skip) };
 }
 
+/** « hors ligne depuis le … », « arrêté depuis le … (poêle) » : what sets a room apart from the others of its group, or ''. */
+const stateOf = (r: Pick<RoomPart, 'run' | 'stopped'>) => (r.stopped ? JSON.stringify([r.stopped.from, r.stopped.reason, r.stopped.label]) : r.run ? offlineText(r.run) : '');
+
+/**
+ * #1183: the rooms explained one by one, one line per group shown and per state (measured, out of reach,
+ * switched off): one bedroom stopped does not take the rise of the others with it. Each line of a group
+ * told apart is « Chambres (en partie) », no bedroom is named. `members`: the raw rooms of the comparison.
+ */
+function groupShown<T extends { id: string; name: string }>(xs: T[], members: Iterable<string>, shown: ExplainInput['shown'], state: (x: T) => string, add: (a: T, b: T) => T): T[] {
+  const map = shown?.roomMap;
+  if (!shown || !map?.size) return xs;
+  const size = new Map<string, number>();
+  for (const id of new Set(members)) size.set(map.get(id) ?? id, (size.get(map.get(id) ?? id) ?? 0) + 1);
+  const out = new Map<string, { x: T; n: number }>();
+  for (const x of xs) {
+    const id = map.get(x.id);
+    const key = id ? `${id}|${state(x)}` : x.id;
+    const had = out.get(key);
+    out.set(key, had ? { x: add(had.x, x), n: had.n + 1 } : { x, n: 1 });
+  }
+  return [...out.values()].map(({ x, n }) => {
+    const id = map.get(x.id);
+    return id ? { ...x, id, name: shown.nameOf(n === size.get(id) ? id : x.id) } : x;
+  });
+}
+
 /** The explanation of a month vs the same days a year earlier; null without a reference. */
 export function explainMonth(i: ExplainInput): Explanation | null {
   const from = `${i.month}-01`;
@@ -191,7 +219,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   const total = daysBetween(from, to);
   if (cuts.some((c) => c.kind === 'lost') && tooFewDays(total - cuts.length, total)) return null;
   const skip = skippedDays({ cuts });
-  const sum = (room: string, f: string, t: string) => records.reduce((s, r) => s + (r.room === room && r.day >= f && r.day <= t && !skip.has(r.day) ? r.kwh : 0), 0);
+  const sum = (room: string, f: string, t: string) => i.records.reduce((s, r) => s + (r.room === room && r.day >= f && r.day <= t && !skip.has(r.day) ? r.kwh : 0), 0);
   const estimatedIn = (est: OfflineEstimate, room: string, f: string, t: string): number | null => {
     const days = est.days.get(room);
     if (!days) return null;
@@ -220,11 +248,9 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   // radiator added since (no run: it was not there yet) are taken out
   const waterIds = new Set(i.rooms.filter((r) => r.category === 'water_heater').map((r) => r.id));
   const unmeasured = new Map(
-    [...unmeasuredReasons(i.records, from, to, refFrom, refTo, i.stopped)].filter(([id]) => waterIds.has(id) || !(i.raw?.runs ?? i.runs).some((x) => !x.stopped && x.room === id && touches(x))),
+    [...unmeasuredReasons(i.records, from, to, refFrom, refTo, i.stopped)].filter(([id]) => waterIds.has(id) || !i.runs.some((x) => !x.stopped && x.room === id && touches(x))),
   );
-  // #1182: judged on the raw rooms: « Chambres » keeps the bedrooms measured on both sides
-  const { records, whole } = withoutRooms(i.records, new Set(unmeasured.keys()), i.raw?.roomMap);
-  const followed = i.rooms.filter((r) => r.category !== 'ignore' && !whole.has(r.id));
+  const followed = i.rooms.filter((r) => r.category !== 'ignore' && !unmeasured.has(r.id));
   const heat = followed.filter((r) => r.category === 'heating');
   const waterRooms = followed.filter((r) => r.category === 'water_heater');
   // weather: the degree days of both periods, when every day is known
@@ -240,6 +266,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   // rooms: measured + estimated (offline days)
   const rooms: RoomPart[] = [];
   let spNow = 0, spRef = 0, spW = 0;
+  const runOf = (room: string) => i.runs.filter((x) => !x.stopped && x.room === room && touches(x)).pop();
   for (const r of heat) {
     const estNow = estimatedIn(i.estimate, r.id, from, to) ?? 0;
     const estRef = estimatedIn(i.estimate, r.id, refFrom, refTo) ?? 0;
@@ -266,7 +293,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
       }
     }
     if (!now && !ref) continue;
-    rooms.push({ id: r.id, name: r.name, now, ref, rest: now - expected - setpoint, setpoint, offline, estimated: estNow });
+    rooms.push({ id: r.id, name: r.name, now, ref, rest: now - expected - setpoint, setpoint, offline, ...(offline ? { run: runOf(r.id) } : {}), estimated: estNow });
   }
   const H = (k: 'now' | 'ref') => rooms.reduce((s, r) => s + r[k], 0);
   const water = {
@@ -282,29 +309,45 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   if (pct === null) return null;
   const other = basis === 'linky' ? { now: now - H('now') - water.now, ref: ref - H('ref') - water.ref } : null;
   const meteo = rooms.filter((r) => !r.stopped).reduce((s, r) => s + r.ref * (wf - 1), 0);
-  const changed = rooms.filter((r) => r.stopped);
+  const offRooms = rooms.filter((r) => r.offline);
+  const offline = i.rooms
+    .filter((r) => r.category !== 'ignore')
+    .flatMap((r) => {
+      const run = runOf(r.id);
+      if (!run) return [];
+      const out = unmeasured.has(r.id);
+      return [{ id: r.id, name: r.name, since: run.from, until: run.to, ongoing: run.ongoing, ...(run.cut ? { cut: true } : {}), estimated: out ? null : estimatedIn(i.estimate, r.id, from, to), unmeasured: out }];
+    });
+  const members = [...rooms, ...offline].map((r) => r.id).concat([...unmeasured.keys()]);
+  const roomsShown = groupShown(rooms, members, i.shown, stateOf, (a, b) => ({
+    ...a,
+    now: a.now + b.now,
+    ref: a.ref + b.ref,
+    rest: a.rest + b.rest,
+    setpoint: a.setpoint + b.setpoint,
+    estimated: a.estimated + b.estimated,
+  }));
+  const offlineShown = groupShown(
+    offline,
+    members,
+    i.shown,
+    (o) => JSON.stringify([o.since, o.until, o.ongoing, o.cut, o.unmeasured, o.estimated === null]),
+    (a, b) => ({ ...a, estimated: a.estimated === null || b.estimated === null ? null : a.estimated + b.estimated }),
+  );
+  const changed = roomsShown.filter((r) => r.stopped);
   const steps: Step[] = [
     { key: 'meteo', label: STEP_LABEL.meteo, kwh: meteo },
     { key: 'consignes', label: STEP_LABEL.consignes, kwh: rooms.reduce((s, r) => s + r.setpoint, 0) },
     ...(changed.length ? [{ key: 'mode' as const, label: modeLabel(changed), kwh: changed.reduce((s, r) => s + r.rest, 0) }] : []),
     { key: 'pieces', label: STEP_LABEL.pieces, kwh: rooms.filter((r) => !r.offline && !r.stopped).reduce((s, r) => s + r.rest, 0) },
   ];
-  const offRooms = rooms.filter((r) => r.offline);
   const atPanel = new Set(i.runs.filter((x) => x.cut && touches(x)).map((x) => x.room));
   const allCut = offRooms.every((r) => atPanel.has(r.id)); // #1054
   if (offRooms.length) steps.push({ key: 'horsligne', label: allCut ? 'Pièces coupées au tableau' : STEP_LABEL.horsligne, kwh: offRooms.reduce((s, r) => s + r.rest, 0), estimated: offRooms.some((r) => r.estimated > 0) });
   if (waterRooms.length) steps.push({ key: 'eau', label: STEP_LABEL.eau, kwh: water.now - water.ref });
   if (other) steps.push({ key: 'autres', label: STEP_LABEL.autres, kwh: other.now - other.ref });
-  const offline = i.rooms
-    .filter((r) => r.category !== 'ignore')
-    .flatMap((r) => {
-      const run = i.runs.filter((x) => !x.stopped && x.room === r.id && touches(x)).pop();
-      if (!run) return [];
-      const out = whole.has(r.id);
-      return [{ id: r.id, name: r.name, since: run.from, until: run.to, ongoing: run.ongoing, ...(run.cut ? { cut: true } : {}), estimated: out ? null : estimatedIn(i.estimate, r.id, from, to), unmeasured: out }];
-    });
   const name = new Map(i.rooms.map((r) => [r.id, r.name]));
-  const unmeasuredText = unmeasuredPhrase(unmeasured, i.raw?.nameOf ?? ((id) => name.get(id) ?? id));
+  const unmeasuredText = unmeasuredPhrase(unmeasured, i.shown?.nameOf ?? ((id) => name.get(id) ?? id));
   return {
     month: i.month,
     from,
@@ -318,12 +361,12 @@ export function explainMonth(i: ExplainInput): Explanation | null {
     delta: now - ref,
     pct,
     steps,
-    rooms: rooms.sort((a, b) => Math.abs(b.rest) - Math.abs(a.rest)),
+    rooms: roomsShown.sort((a, b) => Math.abs(b.rest) - Math.abs(a.rest)),
     weather,
     setpoint: spW ? { now: spNow / spW, ref: spRef / spW } : null,
     other,
     water,
-    offline,
+    offline: offlineShown,
     unmeasured: unmeasuredText,
     stopped: changed.map((r) => ({ id: r.id, name: r.name, stop: r.stopped!, text: offlineText({ from: r.stopped!.from, to, ongoing: true, stopped: r.stopped }) })),
     cuts,
@@ -332,9 +375,10 @@ export function explainMonth(i: ExplainInput): Explanation | null {
 
 /** « Changement de mode de chauffage (poêle : Salon) », « … (Bureau arrêté) ». */
 function modeLabel(rooms: RoomPart[]): string {
-  const stove = rooms.filter((r) => r.stopped!.reason === 'poele').map((r) => r.name);
-  const gone = rooms.filter((r) => r.stopped!.reason === 'retires').map((r) => r.name); // #440
-  const other = rooms.filter((r) => r.stopped!.reason !== 'poele' && r.stopped!.reason !== 'retires').map((r) => r.name);
+  const named = (of: (reason: StoppedRoom['reason']) => boolean) => [...new Set(rooms.filter((r) => of(r.stopped!.reason)).map((r) => r.name))];
+  const stove = named((x) => x === 'poele');
+  const gone = named((x) => x === 'retires'); // #440
+  const other = named((x) => x !== 'poele' && x !== 'retires');
   const parts = [stove.length ? `poêle : ${and(stove)}` : '', gone.length ? `radiateurs retirés : ${and(gone)}` : '', other.length ? `${and(other)} arrêté${other.length > 1 ? 's' : ''}` : ''].filter(Boolean);
   return `${STEP_LABEL.mode} (${parts.join(', ')})`;
 }
@@ -400,8 +444,8 @@ function stepPhrase(e: Explanation, s: Step): string {
   }
 }
 
-/** « a », « a et b », « a, b et c ». */
-const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}` : (xs[0] ?? ''));
+/** « a », « a et b », « a, b et c »; « Chambres (en partie) » on two lines (#1183) is said once. */
+const and = (names: string[]) => andList([...new Set(names)]);
 
 /** The sentence of the verdict, in plain words, from the biggest parts. */
 export function explainSentence(e: Explanation, eurPerKwh: number | null = null): string {
