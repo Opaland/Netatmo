@@ -73,7 +73,7 @@ export function renderExplain(view: HTMLElement, asked?: string) {
   // #423: the wood on the same days as the electricity (the cuts left out of both)
   const w = woodSettings().purchases.length ? explainWood(woodDays(), e) : null;
   const wood = w && (w.now.kwh >= 1 || w.ref.kwh >= 1) ? w : null;
-  const counted = countedText(`${e.basis === 'linky' ? 'tout le logement (compteur Linky)' : 'radiateurs et chauffe-eau (sans compteur Linky)'}, ${rangeLabel(e.from, e.to)}, comparé aux mêmes jours ${ofMonth(e.refFrom.slice(0, 7))}${cutScope(e, !!wood)}`);
+  const counted = countedText(`${e.basis === 'linky' ? 'tout le logement (compteur Linky)' : `radiateurs et chauffe-eau (sans compteur Linky)${e.unmeasured ? `, ${e.unmeasured}` : ''}`}, ${rangeLabel(e.from, e.to)}, comparé aux mêmes jours ${ofMonth(e.refFrom.slice(0, 7))}${cutScope(e, !!wood)}`);
   const up = e.delta >= 0;
   const head = Math.abs(e.pct) < 3 ? 'Comme l’an dernier' : `${kwhSigned(e.delta)} vs ${monthShort(e.refFrom)}`;
   view.innerHTML = html(`<div class="periodbar">${select}<p class="scope" aria-live="polite">${esc(counted)}</p></div>

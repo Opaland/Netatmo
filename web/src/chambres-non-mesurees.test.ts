@@ -201,6 +201,10 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     const [rooms, grouped] = inBoth(ADDED, [], read);
     expect(rooms).toMatch(/à peu près autant qu’en janvier 2025 \(0 %\)/);
     expect(grouped).toBe(named(rooms));
+    // #1190: without the meter, the bedroom left out is named with what is counted
+    const [c1, c2] = inBoth(ADDED, [], () => text(/class="scope"[^>]*>(.*?)<\/p>/s.exec(page())![1]));
+    expect(c1).toContain(`radiateurs et chauffe-eau (sans compteur Linky), ${PHRASE}, du 1er janv.`);
+    expect(c2).toBe(named(c1));
     // with the meter, the bedroom is counted in the other usages, and named there
     const metered = (d: Dataset) => {
       for (const day of d.weather!.keys()) d.linky.set(day, 50);
@@ -210,6 +214,7 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     expect(m1).toContain('dont Chambre enfant (ajouté le 1er juin 2025)');
     expect(m2).toContain(`dont ${PART} (ajouté le 1er juin 2025)`);
     expect(m2).not.toContain('Chambre enfant');
+    expect(m1).not.toContain('hors Chambre enfant'); // counted there, not left out
     // the other bedroom out of reach a few days does not bring the one added back
     const [h1, h2] = inBoth({ ...ADDED, parents: [[FIRST, '2026-01-09'], ['2026-01-15', LAST]] }, [], () => /\((−\d+ %)/.exec(read())![1]);
     expect(h1).toBe('−8 %');
