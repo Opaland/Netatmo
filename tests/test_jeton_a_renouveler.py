@@ -90,6 +90,26 @@ def test_an_expiry_line_changes_only_when_its_date_is_past():
     assert lines[3] == lines[4] and "le 2026-12-20 (dépassée) —" in lines[3][0]
 
 
+def test_a_removed_source_keeps_its_last_success_only():
+    """#1186: the Linky secret deleted, with an expiry date and a failing curve."""
+    ok = "2026-11-01T04:12:00+00:00"
+    failed = {"error": "2026-12-01T04:12:00+00:00", "message": "HTTP 401"}
+    s = Sources(
+        {
+            "linky": {"credential": "abc", "since": "2026-01-01", "expires": "2026-12-20", "ok": ok, **failed},
+            "linky-30min": dict(failed),
+            "open-meteo": dict(failed),  # no secret: not concerned
+            "ia": {"auth_expired": True, **failed},
+        }
+    )
+    s.credential("ia", "clé")
+    s.failed("ia", "HTTP 401", auth=True)
+    s.forget_removed()
+    assert s.state["linky"] == {"ok": ok} and "linky-30min" not in s.state
+    assert s.state["open-meteo"] == failed
+    assert to_renew(s.state, date(2026, 12, 29)) == ["ia"]
+
+
 def test_an_unreadable_date_is_not_a_crash():
     assert to_renew({"linky": {"expires": "bientôt"}}, date(2026, 11, 9)) == []
 
