@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Notifications : choisissez des heures calmes, les alertes s’affichent alors sans son.',
-  '« Votre nouveau tarif » compare sur l’année d’avant le changement.',
-  'Un réglage déjà baissé n’est plus proposé à la baisse.',
+  'Électroménager : heures creuses en cours ou à venir, et ce que l’attente rapporte.',
+  'Une baisse obtenue en ayant plus froid que l’an dernier est dite.',
+  'Contrat : un changement à venir n’est plus pris pour le contrat actuel.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

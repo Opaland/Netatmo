@@ -1,5 +1,28 @@
 # Historique des versions
 
+## v3.7.0 — 29 décembre 2026 : quand lancer une machine, et le froid derrière une baisse
+
+### Application
+
+#### Nouveautés : fonctionnalités
+
+- **Usages › Électroménager** dit si les heures creuses sont en cours ou quand elles reprennent, et ce que rapporte, par
+  appareil, un jour d'utilisation décalé (#1200).
+- **Mois annoncé en baisse alors qu'une pièce a passé nettement plus de temps sous 19 °C que l'an dernier** : l'Accueil
+  et la vue simple le disent sous le verdict, avec un lien vers la pièce (#1195, D202).
+
+#### Bugs corrigés
+
+- **Facture** : après un logement vide l'an dernier, les jours sans relevé Linky ne sont plus comptés à un rythme
+  démesuré (#1219).
+- **Simulateur solaire** : avec des heures creuses l'après-midi, l'énergie déplacée n'est plus retirée deux fois (#1220).
+- **Offre sans tarif officiel à cette puissance** (Base 18 kVA) : « prix inconnu » et des kWh, jamais 0 € ; hors ligne,
+  l'application dit que les tarifs n'ont pas pu être lus (#1221).
+- **Rapport anonymisé** : l'abonnement est compté à partir du premier jour de données, comme dans le rapport complet
+  (#1222).
+- **Contrat** : un changement à venir n'est plus présenté comme en vigueur, et « + Ajouter un changement » part du
+  contrat du moment (#1223).
+
 ## v3.6.0 — 29 décembre 2026 : une plage calme pour les notifications
 
 ### Moteur (collecteur)
