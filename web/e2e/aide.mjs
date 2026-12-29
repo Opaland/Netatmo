@@ -104,7 +104,7 @@ try {
 
   // ------------------------------------------------------------ simple view
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 } });
-  await seedStorage(ctx, { state: JSON.stringify({ simple: true }) });
+  await seedStorage(ctx, { 'state:demo': JSON.stringify({ simple: true }) });
   const simple = await ctx.newPage();
   simple.on('console', (m) => m.type() === 'error' && errors.push(`console (vue simple) : ${m.text()}`));
   await openDemo(simple, base, null, 'accueil');
