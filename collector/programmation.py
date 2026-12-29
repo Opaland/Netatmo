@@ -14,6 +14,7 @@ What bounds a change (« proposée, à confirmer », D196):
   moment only, and there of the half hours asked above the proposal; euros at the price in force each
   day, off-peak and peak apart. Under 1 kWh in the month, no change; under 1 €, the kWh alone are said;
 - never under `FLOOR_C`: 17 °C, what the ADEME advises for a bedroom at night and an empty room;
+- none when the last days of the month already ask less than its usual (#1215): the change is made;
 - none for a room already colder than what would be asked (it would save nothing), nor for a radiator
   switched off on purpose (#346);
 - the days of absence are left out (the rule of the alerts, D119): the schedule did not run.
@@ -50,6 +51,7 @@ MAX_PROPOSALS = 3  # the issue's « au plus trois changements »
 MONTH_USD = 0.30  # its own monthly budget, as the week note's
 FLOOR_C = 17.0
 LIVING_C = 10  # web/src/plannings.ts LIVING: below, frost guard or « off », not a schedule
+LATEST_DAYS = 7  # the end of the month: its last week read (as many weekdays for the daytime)
 MIN_KNOWN = 40  # web/src/plannings.ts ecoRate: a day with fewer half hours of setpoint is not read
 
 
@@ -136,6 +138,9 @@ def _track(store: Store, days: dict[str, list[list[float | None]]], moment: Mome
         return None
     asked = _setpoint(days, moment.slots)
     if asked is None or comfort is None or asked < comfort:
+        return None
+    latest = _setpoint({d: days[d] for d in sorted(days)[-LATEST_DAYS:]}, moment.slots)
+    if latest is not None and latest < asked:
         return None
     target = round(asked - LOWER_BY_C, 1)
     # only the half hours asked above the proposal: the others are lowered already
