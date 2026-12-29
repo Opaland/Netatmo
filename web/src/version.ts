@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Mes plannings peut proposer des réglages de chauffage, avec le gain estimé.',
-  'Un nouveau tarif partagé est expliqué : ce qu’il change pour ce foyer.',
-  'L’alerte froid et les températures ne se trompent plus après une panne.',
+  'Les alertes de froid et d’appareil ne se ferment plus faute de mesure.',
+  'Une réponse vide de l’IA n’est plus présentée comme un texte.',
+  'Vue « Chambres » : les comparaisons donnent le même résultat que pièce par pièce.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

@@ -1,5 +1,33 @@
 # Historique des versions
 
+## v3.5.2 — 29 décembre 2026 : des alertes qui ne se taisent plus à tort
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Les alertes « froid prolongé » et « appareil injoignable »** ne se ferment plus quand rien n'a été mesuré ; une
+  pièce suivie sans relevé garde l'alerte ouverte, et un nouveau froid est annoncé (#1174, D199).
+- **« Jeton à renouveler »** ne prévient plus chaque nuit et donne la date du premier refus, dans l'issue comme dans
+  l'application (#1175).
+- **« Injoignable depuis le … »** ne repart plus de zéro après une nuit sans lecture (#1176).
+- **Une collecte, un envoi des volets ou un rechiffrement qui a attendu son tour** part des données à jour et ne
+  finit plus en conflit (#1177).
+- **Une réponse vide de Claude** n'est plus rangée comme un texte réussi : elle compte comme un refus, payée une
+  seule fois pour sa période (#1178).
+- **La veille** ne relance plus une collecte réussie dont seul le déploiement a été annulé (#1179).
+- **Volets** : une passerelle en panne plusieurs jours est notée chaque jour, au lieu d'être annoncée « aucun
+  relevé » (#1181).
+- **Revenir en arrière après un changement de clé** garde une copie de tout ce qui a été collecté depuis et retire
+  de `data/` les fichiers créés entre-temps ; le jeton de la station est à renouveler s'il est refusé (#1180).
+
+### Application
+
+#### Bugs corrigés
+
+- **Vue « Chambres »** : une chambre sans relevé sur l'une des périodes comparées est écartée seule, comme en vue par
+  pièce, sous le nom « Chambres (en partie) » ; même pourcentage dans les deux vues (#1182).
+
 ## v3.5.0 — 29 décembre 2026 : des réglages proposés, un tarif expliqué
 
 ### Moteur (collecteur)
