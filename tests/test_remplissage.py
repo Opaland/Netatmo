@@ -73,5 +73,5 @@ def test_store_reads_unpadded_files_and_compares_plaintext(tmp_path):
     before = path.read_text()
     s2 = Store(tmp_path, "pw")
     assert s2._read("2024") == doc
-    assert s2._write("2024", doc) is False  # same plaintext once the padding is ignored
+    assert s2._write("2024", doc) == []  # same plaintext once the padding is ignored
     assert path.read_text() == before

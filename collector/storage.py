@@ -60,6 +60,26 @@ data/
 
 Every document above is in the backup downloaded from the app but netatmo-token (#840:
 web/src/backup.ts backupNames, held in step with this list by web/src/backup-names.test.ts).
+
+#988: one file per month for the four fine documents (hourly, room30, linky30, station_h), whose yearly
+files were rewritten whole every night. "2026.hourly" stays the document every caller reads and writes
+(`doc`, `put`, `replace`): it is read as the yearly file with the files of its months over it (the month
+wins at each dated key). It is written month by month:
+
+  2026-12.hourly.enc.json  the dated entries of December 2026 of 2026.hourly, in the shape of the yearly
+                           file; written only when they differ from the yearly file, and not again while
+                           they do not change
+  2026-12.room30.enc.json     the same for 2026.room30
+  2026-12.linky30.enc.json    the same for 2026.linky30
+  2026-12.station_h.enc.json  the same for 2026.station_h
+
+The yearly files written before stay as they are. One is written again only for what a month cannot say:
+a key removed from it (`delete_room`), or a value under no date of its year. meta: "month_files"
+{kind: ["YYYY-MM"]}, and "month_only_years" {kind: [year]} for the years without a yearly file (the app
+never asks for a file that is not there: offline, such a request fails). Both absent without a monthly
+file. The app applies the same rule (web/src/month-files.ts), held by the vector
+web/src/__fixtures__/month-files.json. `Store(monthly=False)` writes the yearly files as before (the
+demo, which is committed, and the test fixtures made from it).
 """
 
 from __future__ import annotations
@@ -67,7 +87,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import secrets
+from collections.abc import Callable
+from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -92,16 +115,26 @@ COMPUTED_META = frozenset(
         "linky_curve_years",
         "station_hourly_years",
         "room30_years",
+        "month_files",
+        "month_only_years",
         "first_day",
         "last_day",
         "updated",
     ]
 )
 
+# #988: the documents written month by month (see the module docstring).
+MONTHLY_KINDS = ("hourly", "room30", "linky30", "station_h")
+_KINDS = "|".join(MONTHLY_KINDS)
+_YEAR_NAME = re.compile(rf"^(\d{{4}})\.({_KINDS})$")
+MONTH_NAME = re.compile(rf"^(\d{{4}})-(0[1-9]|1[0-2])\.({_KINDS})$")
+_DATED = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])-\d{2}")
+
 
 class Store:
-    def __init__(self, data_dir: Path, passphrase: str, compress: bool = COMPRESS) -> None:
+    def __init__(self, data_dir: Path, passphrase: str, compress: bool = COMPRESS, monthly: bool = True) -> None:
         self.compress = compress
+        self.monthly = monthly  # #988: False only for the demo and the fixtures
         self.dir = data_dir
         self.passphrase = passphrase
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -124,19 +157,78 @@ class Store:
     def _path(self, name: str) -> Path:
         return self.dir / f"{name}.enc.json"
 
-    def _read(self, name: str) -> dict | None:
+    def _file(self, name: str) -> dict | None:
+        """The content of one file, by its name."""
         path = self._path(name)
         if not path.exists():
             return None
         return decrypt_json(json.loads(path.read_text()), self.passphrase)  # type: ignore[return-value]
 
-    def _write(self, name: str, obj: dict) -> bool:
-        """Write only if content changed (encryption is randomised, so compare plaintext)."""
-        if self._read(name) == obj:
-            return False
-        env = encrypt_json(obj, self.passphrase, self.salt, self.kdf, self.compress)
-        self._path(name).write_text(json.dumps(env) + "\n")
-        return True
+    def _names(self) -> list[str]:
+        return [p.name.removesuffix(".enc.json") for p in self.dir.glob("*.enc.json")]
+
+    def _month_parts(self, name: str) -> dict[str, dict]:
+        """#988: {"YYYY-MM": content} of the monthly files of a yearly fine document."""
+        m = _YEAR_NAME.match(name)
+        if not m:
+            return {}
+        year, kind = m.groups()
+        months = sorted(n[:7] for n in self._names() if (x := MONTH_NAME.match(n)) and x.group(1, 3) == (year, kind))
+        return {month: self._file(f"{month}.{kind}") or {} for month in months}
+
+    def _read(self, name: str) -> dict | None:
+        """One document as its callers see it: its file, and over it those of its months (#988)."""
+        doc = self._file(name)
+        for part in self._month_parts(name).values():
+            doc = part if doc is None else merge_over(doc, part)
+        return doc
+
+    def _write(self, name: str, obj: dict) -> list[str]:
+        """Write what changed (encryption is randomised, so compare plaintext); the files written or
+        removed. A document that cannot be encrypted whole writes none of its files."""
+        m = _YEAR_NAME.match(name) if self.monthly else None
+        if not m:
+            return self._commit({} if self._read(name) == obj else {name: obj})
+        year, kind = m.groups()
+        annual, parts = self._file(name), self._month_parts(name)
+        whole = annual
+        for part in parts.values():  # on copies: merge_over writes into its first argument
+            whole = deepcopy(part) if whole is None else merge_over(whole, deepcopy(part))
+        if whole == obj:
+            return []
+        annual = self._file(name)  # read again: `whole` was built in it
+        files: dict[str, dict | None] = {}
+        # The yearly file is written only for what a month cannot say: a key gone, an undated value.
+        kept = _prune(annual or {}, obj, year)
+        rest = split_months(obj, year)[0]
+        yearly = merge_over(kept, rest) if rest else kept
+        if yearly != (annual or {}):
+            files[name] = yearly
+        months = split_months(obj, year)[1]
+        frozen = split_months(files.get(name, annual or {}), year)[1]
+        for month in sorted(set(months) | set(parts) | set(frozen)):
+            want = months.get(month, {})
+            if month in parts:
+                if parts[month] != want:
+                    files[f"{month}.{kind}"] = want or None  # emptied (delete_room): the file goes
+            elif want != frozen.get(month, {}):
+                files[f"{month}.{kind}"] = want
+        return self._commit(files)
+
+    def _commit(self, files: dict[str, dict | None]) -> list[str]:
+        """Encrypt everything first, then write: a refused value leaves every file as it was."""
+        sealed = {
+            name: None
+            if obj is None
+            else json.dumps(encrypt_json(_sorted(obj), self.passphrase, self.salt, self.kdf, self.compress)) + "\n"
+            for name, obj in files.items()
+        }
+        for name, text in sealed.items():
+            if text is None:
+                self._path(name).unlink()
+            else:
+                self._path(name).write_text(text)
+        return [f"{name}.enc.json" for name in sealed]
 
     # ----------------------------------------------------------- generic documents
     def doc(self, name: str) -> dict:
@@ -177,7 +269,7 @@ class Store:
         if name not in self._docs:
             return False
         self._dirty.discard(name)
-        return self._write(name, _sorted(self._docs[name]))
+        return bool(self._write(name, _sorted(self._docs[name])))
 
     def unflag(self, name: str, section: str, key: str, sub: str) -> None:
         """Remove doc[section][key][sub] if present (and the emptied doc[section][key])."""
@@ -203,8 +295,8 @@ class Store:
         return self._years_of(".linky30")
 
     def _years_of(self, suffix: str) -> list[int]:
-        """Years with a document named YYYY<suffix> (on disk or in memory)."""
-        names = {p.name.removesuffix(".enc.json") for p in self.dir.glob("*.enc.json")}
+        """Years with a document named YYYY<suffix> (on disk, its months included (#988), or in memory)."""
+        names = {MONTH_NAME.sub(r"\1.\3", n) for n in self._names()}
         names |= {n for n, doc in self._docs.items() if doc}  # a document only read (absent) does not count
         return sorted(int(n[:4]) for n in names if n[:4].isdigit() and n[4:] == suffix)
 
@@ -215,6 +307,22 @@ class Store:
     def station_hourly_years(self) -> list[int]:
         """Years with hourly weather-station readings "YYYY.station_h.enc.json"."""
         return self._years_of(".station_h")
+
+    def month_files(self) -> dict[str, list[str]]:
+        """#988: {kind: ["YYYY-MM"]} of the monthly files of data/."""
+        out: dict[str, list[str]] = {}
+        for n in sorted(self._names()):
+            if m := MONTH_NAME.match(n):
+                out.setdefault(m.group(3), []).append(n[:7])
+        return out
+
+    def month_only_years(self) -> dict[str, list[int]]:
+        """#988: {kind: [year]} of the years that only have monthly files."""
+        out: dict[str, list[int]] = {}
+        for kind, months in self.month_files().items():
+            if years := sorted({int(m[:4]) for m in months if not self._path(f"{m[:4]}.{kind}").exists()}):
+                out[kind] = years
+        return out
 
     def section(self, name: str) -> dict[str, dict[str, Any]]:
         """{room: {day: value}} of one section of the year files ("daily", "tariffs", "temps"…), read
@@ -324,8 +432,7 @@ class Store:
         refused = []
         for name in sorted(self._dirty):
             try:
-                if self._write(name, _sorted(self._docs[name])):
-                    changed.append(f"{name}.enc.json")
+                changed += self._write(name, _sorted(self._docs[name]))
             except NonFiniteError:
                 # #855: the others and meta are still written; this one goes back to its file (read again
                 # below), so meta never names a year without its file.
@@ -344,12 +451,14 @@ class Store:
             "linky_curve_years": self.linky_curve_years(),
             "station_hourly_years": self.station_hourly_years(),
             "room30_years": self.room30_years(),
+            **({"month_files": f} if (f := self.month_files()) else {}),
+            **({"month_only_years": y} if (y := self.month_only_years()) else {}),
             "first_day": self.first_day(),
             "last_day": self.last_day(),
             **(extra or {}),
         }
         for name in refused:
-            if self._path(name).exists():
+            if self._path(name).exists() or self._month_parts(name):
                 continue
             meta.pop(f"has_{name}", None)  # the app would look for a file that was never written
             if name.isdigit():
@@ -361,6 +470,53 @@ class Store:
             self.meta = meta
             changed.append("meta.enc.json")
         return changed
+
+
+def merge_over(base: dict, over: dict, joined: Callable[[dict, dict], None] | None = None) -> dict:
+    """#988: `over` (a month) merged into `base` (the yearly file), in place: a dated key is replaced
+    whole, the objects above it are merged. `joined` is told of each two objects merged (the audit)."""
+    if joined:
+        joined(base, over)
+    for k, v in over.items():
+        if not _DATED.match(k) and isinstance(v, dict) and isinstance(base.get(k), dict):
+            merge_over(base[k], v, joined)
+        else:
+            base[k] = v
+    return base
+
+
+def split_months(doc: dict, year: str) -> tuple[dict, dict[str, dict]]:
+    """#988: (what no month of `year` can hold, {"YYYY-MM": the entries of that month}), each with the
+    shape of `doc`; objects left empty are dropped. A date of another year stays in the first part."""
+    rest: dict = {}
+    months: dict[str, dict] = {}
+    for k, v in doc.items():
+        m = _DATED.match(k)
+        if m and m.group(1) == year:
+            months.setdefault(k[:7], {})[k] = v
+        elif not m and isinstance(v, dict):
+            inner_rest, inner = split_months(v, year)
+            if inner_rest:
+                rest[k] = inner_rest
+            for month, part in inner.items():
+                months.setdefault(month, {})[k] = part
+        else:
+            rest[k] = v
+    return rest, months
+
+
+def _prune(annual: dict, doc: dict, year: str) -> dict:
+    """The yearly file without what `doc` no longer has; the values of the others are not touched."""
+    out: dict = {}
+    for k, v in annual.items():
+        if k not in doc:
+            continue
+        dated = _DATED.match(k)
+        if not dated and isinstance(v, dict) and isinstance(doc[k], dict):
+            out[k] = _prune(v, doc[k], year)
+        else:
+            out[k] = v
+    return out
 
 
 def meta_extras(meta: dict) -> dict:

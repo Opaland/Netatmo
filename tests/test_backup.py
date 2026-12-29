@@ -47,7 +47,7 @@ def test_round_trip_gives_same_totals(tmp_path, monkeypatch, capsys):
     assert "Salon" not in path.read_text()  # still encrypted
     out = tmp_path / "restored"
     names = restore(path, out, PASS)
-    assert "keyinfo.json" in names and "2026.linky30.enc.json" in names
+    assert "keyinfo.json" in names and "2026-01.linky30.enc.json" in names  # #988: a file per month
     assert "netatmo-token.enc.json" not in names
     assert not (out / "netatmo-token.enc.json").exists()
     for n in ("2025.enc.json", "2026.enc.json", "meta.enc.json", "linky.enc.json"):
