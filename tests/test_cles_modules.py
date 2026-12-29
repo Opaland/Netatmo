@@ -222,3 +222,16 @@ def test_demo_documents_hold_no_mac_address(tmp_path):
         assert not MAC.search(text), name
     shelly = json.loads(texts["shelly.enc.json"])
     assert not any("id" in p for p in shelly["plugs"].values())
+
+
+def test_the_day_under_way_is_noted_until_it_is_read_again_once_over(tmp_path):
+    """#1157: the mean of a few hours of the night is no daily mean (the cold alert leaves it out)."""
+    today = datetime.now(PARIS).date()
+    d0, d1 = ((today - timedelta(days=n)).isoformat() for n in (0, 1))
+    row = [4.0, 6.0, 5.0, 50, None]
+    store = Store(tmp_path, "pw")
+    store.partial_means = {"m1": [d1]}  # the night before
+    radio = [_mod(OUT, "NAModule1", "Extérieur")]
+    midnight = int(datetime.combine(today, datetime.min.time(), PARIS).timestamp())
+    _collect(store, _station(radio, {OUT: [(_noon(d1), row), (midnight, row)]}), d1)
+    assert store.partial_means == {"m1": [d0]}

@@ -80,6 +80,33 @@ def test_the_day_of_the_collection_is_not_a_full_day(tmp_path):
     assert cold_alerts(store, cfg, date(2025, 1, 4))[1] == {"suivies": 1, "froides": 1, "sans_mesure": 0}
 
 
+def test_a_mean_never_read_again_once_the_day_is_over_stays_partial(tmp_path):
+    """#1157: the night of the 3rd read a few hours of the 3rd; the next one brought nothing for it."""
+    store = Store(tmp_path, "pw")
+    store.meta = {"home": {"timezone": "Europe/Paris"}}
+    for day, mean in (("2025-01-02", 18.0), ("2025-01-03", 9.0)):
+        store.merge("100", day, 1000.0)
+        store.put("2025", "temps", "100", day, [mean, 19.0])
+        store.note_mean("100", day, "2025-01-03")
+    store.save({"id": "h", "timezone": "Europe/Paris"}, [])
+    store = Store(tmp_path, "pw")
+    assert store.meta["partial_means"] == {"100": ["2025-01-03"]}
+    cfg = {"threshold": 14, "days": 1, "rooms": ["100"]}
+    assert cold_alerts(store, cfg, date(2025, 1, 4))[1] == {"suivies": 1, "froides": 0, "sans_mesure": 0}
+    store.note_mean("100", "2025-01-03", "2025-01-04")  # read again: 24 h
+    assert cold_alerts(store, cfg, date(2025, 1, 4))[1] == {"suivies": 1, "froides": 1, "sans_mesure": 0}
+    store.save({"id": "h", "timezone": "Europe/Paris"}, [])
+    assert Store(tmp_path, "pw").meta["partial_means"] == {}
+
+
+def test_a_command_that_collects_nothing_does_not_say_every_mean_is_whole(tmp_path):
+    """#1157: an import run first after the update; the app still leaves the day of the collection out."""
+    store = Store(tmp_path, "pw")
+    store.merge("100", "2025-01-02", 1000.0)
+    store.save({"id": "h"}, [])
+    assert "partial_means" not in store.meta
+
+
 def test_alert_file_has_pseudonyms_only(tmp_path, monkeypatch):
     store = Store(tmp_path, "pw")
     for day in ("2025-01-02", "2025-01-03"):

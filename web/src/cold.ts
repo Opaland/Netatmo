@@ -1,7 +1,7 @@
 // S-12.5: prolonged cold in a living room. Pure functions, same rule as the collector
 // (collector/cold.py): a room is « cold » when its daily mean temperature stayed below the
-// threshold on its last `days` measured days (a daily mean = 24 h; the day of the collection, still
-// under way, is not one of them), and « without recent
+// threshold on its last `days` measured days (a daily mean = 24 h; a day read while it was under way
+// is not one of them), and « without recent
 // reading » when its last reading is more than 2 days older than the archive.
 import type { Dataset } from './data';
 
@@ -20,16 +20,21 @@ export interface Sensor {
 export function coldSensors(d: Pick<Dataset, 'meta' | 'records' | 'temps' | 'station'>): Sensor[] {
   const withData = new Set(d.records.map((r) => r.room));
   const out: Sensor[] = [];
+  const whole = (id: string, means: Map<string, number>) => {
+    const partial = d.meta.partial_means;
+    for (const day of partial && Object.hasOwn(partial, id) ? partial[id] : []) means.delete(day);
+    return means;
+  };
   for (const r of d.meta.rooms) {
     const t = d.temps.get(r.id);
     if (r.category !== 'heating' || !withData.has(r.id) || !t?.size) continue;
-    out.push({ id: r.id, name: r.name, kind: 'radiateur', means: new Map([...t].map(([day, v]) => [day, v[0]])) });
+    out.push({ id: r.id, name: r.name, kind: 'radiateur', means: whole(r.id, new Map([...t].map(([day, v]) => [day, v[0]]))) });
   }
   for (const [id, m] of Object.entries(d.station?.modules ?? {})) {
     if (!m.indoor) continue;
     const means = new Map<string, number>();
     for (const [day, v] of Object.entries(d.station!.daily[id] ?? {})) if (typeof v[2] === 'number') means.set(day, v[2]);
-    if (means.size) out.push({ id, name: m.name, kind: 'station', means });
+    if (means.size) out.push({ id, name: m.name, kind: 'station', means: whole(id, means) });
   }
   return out;
 }
@@ -94,9 +99,13 @@ export interface ColdResult {
 
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
-/** The home's local day of the last collection (`meta.updated`): its means cover a few hours only. */
-export function collectedDay(meta: { updated?: string; home?: { timezone?: string } }): string | undefined {
-  if (!meta.updated) return undefined;
+/**
+ * The home's local day of the last collection (`meta.updated`): its means cover a few hours only.
+ * Only for an archive from before `partial_means` (#1157), which names the partial days itself:
+ * `updated` also moves on with a command that collects nothing (import, analysis).
+ */
+export function collectedDay(meta: { updated?: string; home?: { timezone?: string }; partial_means?: unknown }): string | undefined {
+  if (!meta.updated || meta.partial_means) return undefined;
   const timeZone = meta.home?.timezone || 'Europe/Paris';
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(meta.updated));
 }

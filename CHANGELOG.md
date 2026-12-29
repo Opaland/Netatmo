@@ -1,6 +1,6 @@
 # Historique des versions
 
-## Après la v3.4.0
+## v3.5.0 — 29 décembre 2026 : des réglages proposés, un tarif expliqué
 
 ### Moteur (collecteur)
 
@@ -10,6 +10,16 @@
   pièces dont la programmation ne baisse pas la nuit ou en journée de semaine et calcule ce qu'un degré de moins
   ferait gagner ; Claude en choisit trois au plus et les explique. Budget propre de 0,30 $ par mois ;
   `PROPOSITIONS_REGLAGE=0` l'arrête. Aucun vrai appel n'a encore été fait : essayé avec un client factice.
+- **Un nouveau tarif expliqué** (#794, D195) : quand un changement de plages ou d'offre est partagé, la collecte
+  compte les 12 derniers mois avec l'ancien et le nouveau tarif et Claude explique l'écart. Budget propre de
+  0,30 $ par mois ; `EXPLICATION_TARIF=0` l'arrête. Aucun vrai appel n'a encore été fait.
+
+#### Bugs corrigés
+
+- **L'alerte froid** ne prend plus pour une journée entière la moyenne partielle d'un jour que les collectes
+  suivantes n'ont pas relu (#1157).
+- **Une panne des températures de plus de 35 jours** ne laisse plus de trou : les jours refusés sont redemandés
+  au retour de la source, et une période que la source refuse toujours est abandonnée après 30 nuits (#1150).
 
 ### Application
 
@@ -17,6 +27,13 @@
 
 - **« Réglages proposés » dans Mes plannings** (#792) : la pièce, la consigne, le moment et le gain estimé.
   L'application ne modifie jamais la programmation Intuis.
+- **Faire expliquer un nouveau tarif** (#794) : les nouvelles plages partagées par un geste, puis ce qu'elles
+  changent pour ce foyer, en euros sur l'année.
+
+#### Bugs corrigés
+
+- **L'alerte froid** écarte les mêmes jours que le collecteur, et un import ou une analyse lancés à la main ne
+  changent plus le jour qu'elle croit en cours (#1157).
 
 ## v3.4.0 — 29 décembre 2026 : un fichier par mois
 

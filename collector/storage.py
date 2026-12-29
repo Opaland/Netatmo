@@ -123,6 +123,7 @@ COMPUTED_META = frozenset(
         "room30_years",
         "month_files",
         "month_only_years",
+        "partial_means",
         "first_day",
         "last_day",
         "updated",
@@ -148,6 +149,12 @@ class Store:
         self.meta: dict = self._read("meta") or {}
         self._docs: dict[str, dict] = {}
         self._dirty: set[str] = set()
+        # #1157: {room or station module: [days whose stored daily mean was read before the day was over]}
+        self.partial_means: dict[str, list[str]] = {
+            k: list(v) for k, v in (self.meta.get("partial_means") or {}).items()
+        }
+        # An archive no collection has noted yet does not claim « none »: the app goes by `updated` (cold.ts).
+        self._means_noted = "partial_means" in self.meta
         self.refused: list[str] = []  # #855: documents set aside by the last save
 
     # ----------------------------------------------------------- files
@@ -422,6 +429,20 @@ class Store:
             self.unflag(day[:4], "estimated", room_id, day)
         return True
 
+    def note_mean(self, sensor: str, day: str, today: str) -> None:
+        """#1157: a daily mean of `sensor` was just stored; it covers a few hours when the day is still
+        under way at home (`today`), and stays so until the day is read again once over."""
+        self._means_noted = True
+        days = set(self.partial_means.get(sensor, []))
+        if day >= today:
+            days.add(day)
+        else:
+            days.discard(day)
+        if days:
+            self.partial_means[sensor] = sorted(days)
+        else:
+            self.partial_means.pop(sensor, None)
+
     def _days(self) -> list[str]:
         return [d for y in self.years() for r in self.year(y).values() for d in r]
 
@@ -459,6 +480,7 @@ class Store:
             "room30_years": self.room30_years(),
             **({"month_files": f} if (f := self.month_files()) else {}),
             **({"month_only_years": y} if (y := self.month_only_years()) else {}),
+            **({"partial_means": self.partial_means} if self._means_noted else {}),
             "first_day": self.first_day(),
             "last_day": self.last_day(),
             **(extra or {}),

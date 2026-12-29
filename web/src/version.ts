@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Les mesures détaillées sont rangées mois par mois : rien ne change à l’écran.',
-  'Rechargez l’application : une ancienne version ne verrait pas les nouveaux mois.',
-  'Refaites une sauvegarde après cette mise à jour.',
+  'Mes plannings peut proposer des réglages de chauffage, avec le gain estimé.',
+  'Un nouveau tarif partagé est expliqué : ce qu’il change pour ce foyer.',
+  'L’alerte froid et les températures ne se trompent plus après une panne.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

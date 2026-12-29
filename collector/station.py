@@ -229,6 +229,7 @@ class Station:
         zone = ZoneInfo(tz)
         known = self.store.doc("station").get("daily", {})
         end = int(datetime.now(zone).timestamp())
+        today = datetime.now(zone).strftime("%Y-%m-%d")
         outdoor_days = 0
         names = {}
         modules = self.modules()
@@ -249,6 +250,7 @@ class Station:
                     continue
                 day = datetime.fromtimestamp(ts, zone).strftime("%Y-%m-%d")
                 self.store.put("station", "daily", key, day, row)
+                self.store.note_mean(key, day, today)
                 if m["type"] == "NAModule1":
                     self.store.put("weather", "outdoor", day, None, row[:3])
                     outdoor_days += 1
