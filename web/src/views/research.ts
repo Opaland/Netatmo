@@ -2,7 +2,7 @@
 // the date shift, a coarse location and the format, then the file is built on this device,
 // checked by the S-6.4 detector, and handed to the user. Nothing is sent anywhere.
 import { ds } from '../app';
-import { loadCurve, loadHourly, loadStationHourly } from '../data';
+import { isPartial, loadCurve, loadHourly, loadStationHourly } from '../data';
 import {
   CLIMATE_ZONES,
   type ClimateZone,
@@ -90,7 +90,7 @@ export function openResearch() {
   dlg.showModal();
 }
 
-async function build(
+export async function build(
   license: License,
   shift: boolean,
   zone: ClimateZone | null,
@@ -99,11 +99,18 @@ async function build(
 ): Promise<{ body: string; rows: number; note: string } | null> {
   const d = ds!;
   const missing: string[] = [];
-  const opt = <T>(p: Promise<T>, what: string) =>
-    p.catch(() => {
-      missing.push(what);
-      return null;
-    });
+  const partial: string[] = []; // #1165: read offline without a month never downloaded
+  const opt = <T extends object>(p: Promise<T>, what: string) =>
+    p.then(
+      (doc) => {
+        if (isPartial(doc)) partial.push(what);
+        return doc;
+      },
+      () => {
+        missing.push(what);
+        return null;
+      },
+    );
   const [hourly, stationHourly, curve, works] = await Promise.all([
     (d.meta.hourly_years ?? []).length ? opt(loadHourly(d), 'énergie horaire') : null,
     (d.meta.station_hourly_years ?? []).length && d.station ? opt(loadStationHourly(d), 'relevés horaires de la station') : null,
@@ -134,5 +141,9 @@ async function build(
     say(`Export refusé : le détecteur a trouvé ${found.length > 1 ? 'des noms ou identifiants' : 'un nom ou un identifiant'} (${found.slice(0, 3).map((f) => `« ${f} »`).join(', ')}). Renommez la pièce ou le module concerné, ou signalez-le.`);
     return null;
   }
-  return { body, rows: doc.rows.length, note: missing.length ? ` Hors ligne ou indisponible : ${missing.join(', ')}.` : '' };
+  const note = [
+    ...(missing.length ? [` Hors ligne ou indisponible : ${missing.join(', ')}.`] : []),
+    ...(partial.length ? [` Incomplet hors ligne (des mois jamais téléchargés manquent) : ${partial.join(', ')}.`] : []),
+  ].join('');
+  return { body, rows: doc.rows.length, note };
 }

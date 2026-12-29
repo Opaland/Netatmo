@@ -229,11 +229,12 @@ async function optional<T>(source: Source, name: string, key: CryptoKey): Promis
 /** #988: the document of each year of a fine series: its yearly file and its monthly files. */
 async function yearDocs<T extends object>(ds: Dataset, kind: FineKind, years: number[]): Promise<{ docs: (T | null)[]; lost: boolean }> {
   // Offline, a month never downloaded is left out: what the device has stays shown. Nothing at all
-  // read: the load fails, as before. A yearly file that cannot be fetched fails it too.
+  // read: the load fails, as before. A yearly file that cannot be fetched fails it too, and so does
+  // any file online (#1165): a passing failure is said and tried again, never shown as complete.
   let failure: TypeError | null = null;
   const read = (name: string) =>
     optional<T>(ds.source, name, ds.key).catch((err: unknown) => {
-      if (!(err instanceof TypeError) || !/^\d{4}-\d{2}\./.test(name)) throw err;
+      if (online() || !(err instanceof TypeError) || !/^\d{4}-\d{2}\./.test(name)) throw err;
       failure = err;
       return null;
     });
@@ -242,9 +243,13 @@ async function yearDocs<T extends object>(ds: Dataset, kind: FineKind, years: nu
   return { docs, lost: !!failure };
 }
 
+const online = () => navigator.onLine !== false;
+
 // #988: the loads made without a month, forgotten when the network comes back (app.ts).
 const incomplete = new WeakSet<object>();
 let partial: (() => void)[] = [];
+/** #1165: a document read on demand that lacks a month (offline): what is built from it says so. */
+export const isPartial = (doc: object | null | undefined): boolean => !!doc && incomplete.has(doc);
 /** Forget them; true when there were some (what was built from them is to be loaded again). */
 export function forgetPartialLoads(): boolean {
   const forget = partial.splice(0);
@@ -392,6 +397,13 @@ export function clearDataCaches() {
 let merged = new WeakMap<Hourly, WeakMap<Map<string, string>, Hourly>>();
 clearDataCaches();
 
+/** #1165: the network came back during the load: the `online` event found nothing to forget, so the
+ * load is made again here (online, a month that fails is a failure). */
+async function whole<V>(fetch: () => Promise<V>): Promise<V> {
+  const v = await fetch();
+  return incomplete.has(v as object) && online() ? fetch() : v;
+}
+
 /** One load per (data key, name); a failed load is forgotten so that it can be tried again. */
 function once<V>(cache: Cache<V>, ds: Dataset, name: string, fetch: () => Promise<V>): Promise<V> {
   let m = cache.get(ds.key);
@@ -399,7 +411,7 @@ function once<V>(cache: Cache<V>, ds: Dataset, name: string, fetch: () => Promis
   let p = m.get(name);
   if (!p) {
     const own = m;
-    p = track(fetch()); // #260: counted until settled (view ready signal)
+    p = track(whole(fetch)); // #260: counted until settled (view ready signal)
     own.set(name, p);
     const drop = () => own.get(name) === p && own.delete(name);
     p.then((v) => {
@@ -459,6 +471,7 @@ export function mergeRooms(h: Hourly, roomMap: Map<string, string>): Hourly {
     for (const [k, kwh] of hours) m.set(k, (m.get(k) ?? 0) + kwh);
     out.set(room, m);
   }
+  if (incomplete.has(h)) incomplete.add(out);
   per.set(roomMap, out);
   return out;
 }

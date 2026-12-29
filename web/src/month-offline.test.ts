@@ -9,7 +9,7 @@ vi.mock('./crypto', async (importOriginal) => ({
 let saved: Blob | null = null;
 vi.mock('./download', () => ({ downloadBlob: (b: Blob) => (saved = b) }));
 
-const { clearDataCaches, forgetPartialLoads, loadCurve, loadHourly, loadRoom30, loadStationHourly } = await import('./data');
+const { clearDataCaches, forgetPartialLoads, isPartial, loadCurve, loadHourly, loadRoom30, loadStationHourly } = await import('./data');
 const { downloadBackup } = await import('./backup');
 type Dataset = import('./data').Dataset;
 
@@ -17,6 +17,7 @@ let files: Record<string, unknown> = {};
 /** Offline: a file the service worker does not have makes fetch reject. */
 function serve(cached: Record<string, unknown>, offline = true): void {
   files = cached;
+  vi.stubGlobal('navigator', { onLine: !offline });
   vi.stubGlobal('fetch', async (url: string) => {
     const doc = files[url.replace(/^.*\//, '').replace(/\.enc\.json$/, '')] ?? files[url.replace(/^.*\//, '')];
     if (!doc && offline) throw new TypeError('Failed to fetch');
@@ -80,6 +81,56 @@ describe('#988 hors ligne', () => {
     await expect(loadCurve(ds())).rejects.toThrow('Failed to fetch');
     serve({ '2026-12.linky30': { curve: {} } });
     await expect(loadCurve(ds())).rejects.toThrow('Failed to fetch'); // the yearly file is missing
+  });
+});
+
+describe('#1165 en ligne', () => {
+  const december = { '2026-12.linky30': { curve: { '2026-12-01T00:00': 6 } } };
+
+  it('un échec passager sur un mois remonte, puis se réessaie', async () => {
+    serve(annual);
+    vi.stubGlobal('navigator', { onLine: true }); // the request fails, the device is online
+    const d = ds();
+    for (const load of [loadHourly, loadRoom30, loadCurve, loadStationHourly]) await expect(load(d), load.name).rejects.toThrow('Failed to fetch');
+    serve({ ...annual, ...december }, false);
+    expect((await loadCurve(d)).size).toBe(2);
+  });
+
+  it('le réseau revient pendant le chargement : le mois est redemandé, le résultat est entier', async () => {
+    serve(annual);
+    const d = ds();
+    const offline = fetch;
+    let failed = 0;
+    vi.stubGlobal('fetch', (url: string) =>
+      offline(url).catch((err: unknown) => {
+        failed++;
+        // the event comes once the month has been left out, before the load settles
+        setTimeout(() => {
+          serve({ ...annual, ...december }, false);
+          forgetPartialLoads();
+        });
+        throw err;
+      }),
+    );
+    // the yearly file answers last: the load is still running when the network is back
+    const failing = fetch;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('2026.linky30')) await new Promise((r) => setTimeout(r, 20));
+      return failing(url);
+    });
+    const curve = await loadCurve(d);
+    expect(failed).toBe(1);
+    expect(curve.size).toBe(2);
+    expect(isPartial(curve)).toBe(false);
+  });
+
+  it('un chargement sans un mois se dit partiel, vue par foyer comprise', async () => {
+    serve(annual);
+    const d = ds();
+    expect(isPartial(await loadCurve(d))).toBe(true);
+    expect(isPartial(await loadHourly({ ...d, roomMap: new Map([['a', 'b']]) }))).toBe(true);
+    serve({ ...annual, ...december });
+    expect(isPartial(await loadCurve(ds()))).toBe(false);
   });
 });
 
