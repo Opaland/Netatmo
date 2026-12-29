@@ -435,9 +435,9 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
     """Asks `fn` about `facts`, under the contract. Raises ContractError before any request when the
     facts carry a real name or id, CallCapReached at the per-run cap, IABlocked at a budget cap or
     with the breaker open (#729), and what the SDK raises
-    (`key_refused` tells a refused key apart). A refusal of the model, or an answer without text (#1178),
-    is kept in the ledger for `period` (#821, `due`). With `fn.tools`, the model may call them for
-    `fn.max_turns` requests (#793). The log carries counts only."""
+    (`key_refused` tells a refused key apart). A refusal of the model, or an answer without text
+    (#1178, but for a rewrite, #1190), is kept in the ledger for `period` (#821, `due`). With `fn.tools`,
+    the model may call them for `fn.max_turns` requests (#793). The log carries counts only."""
     _declared(fn)
     content = check_facts(fn, store, facts)
     cl = cl or client()
@@ -511,10 +511,15 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
             known = {"faits": facts, "outils": seen}
             turns += 1
             continue
-        truncated = response.stop_reason == "max_tokens"
-        if truncated:
+        cut = response.stop_reason == "max_tokens"
+        if cut:
             log.warning("IA « %s » : réponse coupée à %d jetons", fn.name, fn.max_tokens)
-        text = "".join(b.text for b in response.content if b.type == "text").strip()
+        received = "".join(b.text for b in response.content if b.type == "text").strip()
+        if rewrites and text and not received:
+            # #1190: as when a cap holds the rewrite (#841): the first text is paid for, kept unverified.
+            log.warning("IA « %s » : réécriture sans texte, 1er texte gardé", fn.name)
+            break
+        text, truncated = received, cut
         bad = check(text, known)
         if not bad:
             break
