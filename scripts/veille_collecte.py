@@ -10,7 +10,11 @@ last runs and gives the answer to this script, which prints one word:
   relancer   no run started for RELANCE_H hours: start the collection
   alerter    none for ALERTE_H hours: start it and open the issue
 
-Reads run states and dates only; no secret, no data.
+A cancelled run is judged by its job « collect » (#1179): cancelled during the deployment, it did
+collect. Its jobs are read from a second argument, a folder of « <run id>.json » (the API's answers);
+without a readable one, a cancelled run did not collect.
+
+Reads run and job states and dates only; no secret, no data.
 """
 
 from __future__ import annotations
@@ -26,7 +30,8 @@ RELANCE_H = 32
 ALERTE_H = 56
 
 _ON_ITS_WAY = {"queued", "in_progress", "waiting", "requested", "pending"}
-# A run that ended without trying to collect.
+COLLECT_JOB = "collect"  # the job of collect.yml that collects
+# A run (or its job « collect ») that ended without trying to collect.
 _DID_NOT_RUN = {"cancelled", "skipped", "stale", "startup_failure"}
 
 
@@ -40,11 +45,34 @@ def _started(run: object) -> datetime | None:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-def decide(runs: list, now: datetime) -> str:
-    """One word for the workflow (module docstring). `runs`: the `workflow_runs` of the API."""
+def _tried(run: dict, jobs: dict[str, list]) -> bool:
+    """Whether this ended run tried to collect."""
+    conclusion = run.get("conclusion")
+    if conclusion == "cancelled":  # maybe cut after its collection: the job says it
+        found = [j for j in jobs.get(str(run.get("id")), []) if isinstance(j, dict) and j.get("name") == COLLECT_JOB]
+        conclusion = (found[0].get("conclusion") if found else None) or conclusion
+    return conclusion not in _DID_NOT_RUN
+
+
+def read_jobs(folder: Path) -> dict[str, list]:
+    """{run id: its jobs} of the answers saved in `folder`; one that cannot be read is left out."""
+    out: dict[str, list] = {}
+    for path in folder.glob("*.json"):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(payload, dict) and isinstance(payload.get("jobs"), list):
+            out[path.stem] = payload["jobs"]
+    return out
+
+
+def decide(runs: list, now: datetime, jobs: dict[str, list] | None = None) -> str:
+    """One word for the workflow (module docstring). `runs`: the `workflow_runs` of the API; `jobs`: those
+    of the cancelled runs, by run id."""
     if any(isinstance(r, dict) and r.get("status") in _ON_ITS_WAY for r in runs):
         return "attendre"
-    starts = [s for r in runs if isinstance(r, dict) and r.get("conclusion") not in _DID_NOT_RUN and (s := _started(r))]
+    starts = [s for r in runs if isinstance(r, dict) and _tried(r, jobs or {}) and (s := _started(r))]
     if not starts:
         return "ok"  # never collected (a fork, the template): nothing to watch
     hours = (now - max(starts)).total_seconds() / 3600
@@ -59,7 +87,8 @@ def main(argv: list[str]) -> int:
     if not isinstance(runs, list):
         print("veille_collecte: réponse de l'API illisible (workflow_runs absent)", file=sys.stderr)
         return 1
-    print(decide(runs, datetime.now(UTC)))
+    jobs = read_jobs(Path(argv[2])) if len(argv) > 2 else {}
+    print(decide(runs, datetime.now(UTC), jobs))
     return 0
 
 

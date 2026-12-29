@@ -11,6 +11,7 @@ No network: the runs are made up.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
@@ -51,8 +52,40 @@ def test_no_run_since_yesterday_starts_the_collection():
 
 
 def test_a_cancelled_or_skipped_run_did_not_collect():
+    """Cancelled before or during its collection, or with jobs nobody could read (#1179, below)."""
     late = run(veille.RELANCE_H + 3)
     assert veille.decide([run(2, conclusion="cancelled"), run(3, conclusion="skipped"), late], NOW) == "relancer"
+
+
+def cancelled(hours_ago: float) -> dict:
+    return run(hours_ago, conclusion="cancelled") | {"id": 7}
+
+
+def jobs(collect: str | None) -> list[dict]:
+    """As the API gave them for the run of 21/11/2026: the deployment cancelled after the collection."""
+    return [{"name": "deploy / site-en-ligne", "conclusion": "cancelled"}, {"name": "collect", "conclusion": collect}]
+
+
+def test_a_run_cancelled_after_its_collection_did_collect():
+    """#1179: only its deployment was cancelled; it was collected again, and the issue opened."""
+    late = run(veille.ALERTE_H + 3)
+    assert veille.decide([cancelled(4), late], NOW, {"7": jobs("success")}) == "ok"
+    # a failed collection has its own alert, whatever became of the run
+    assert veille.decide([cancelled(4), late], NOW, {"7": jobs("failure")}) == "ok"
+    # its own start counts, not the moment it is looked at
+    assert veille.decide([cancelled(veille.RELANCE_H + 1)], NOW, {"7": jobs("success")}) == "relancer"
+
+
+@pytest.mark.parametrize("answer", [jobs("cancelled"), jobs("skipped"), jobs(None), [], ["x"]])
+def test_a_run_cancelled_without_a_finished_collection_did_not_collect(answer):
+    assert veille.decide([cancelled(4), run(veille.RELANCE_H + 3)], NOW, {"7": answer}) == "relancer"
+    # the jobs of another run say nothing of this one
+    assert veille.decide([cancelled(4), run(veille.RELANCE_H + 3)], NOW, {"8": jobs("success")}) == "relancer"
+
+
+def test_the_collection_is_one_job_of_collect_yml():
+    job = yaml.safe_load(COLLECT.read_text(encoding="utf-8"))["jobs"][veille.COLLECT_JOB]
+    assert "name" not in job  # else the API would call it by that name
 
 
 def test_a_run_on_its_way_is_waited_for():
@@ -130,6 +163,47 @@ def test_the_watchdog_decides_with_the_script_and_starts_collect_yml():
     assert "gh workflow run collect.yml" in runs
     relance = next(s for s in steps if "gh workflow run collect.yml" in s.get("run", ""))
     assert "relancer" in relance["if"] and "alerter" in relance["if"]
+
+
+@pytest.mark.parametrize(
+    ("answer", "code", "decision"),
+    [
+        (json.dumps({"jobs": jobs("success")}), 0, "ok"),
+        (json.dumps({"jobs": jobs("cancelled")}), 0, "relancer"),
+        ('{"message": "Server Error"}', 1, "relancer"),  # gh prints the error's body and fails
+        ("", 1, "relancer"),
+    ],
+)
+def test_the_step_reads_the_jobs_of_a_cancelled_run(tmp_path, answer, code, decision):
+    """#1179: the step as the runner plays it, with a fake `gh`; a read that fails does not stop it."""
+    now = datetime.now(UTC)
+    at = lambda h: (now - timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    runs = [cancelled(0) | {"run_started_at": at(4)}, run(0) | {"id": 6, "run_started_at": at(veille.RELANCE_H + 2)}]
+    (tmp_path / "runs").write_text(json.dumps({"workflow_runs": runs}))
+    (tmp_path / "answer").write_text(answer)
+    gh = tmp_path / "bin" / "gh"
+    gh.parent.mkdir()
+    gh.write_text(
+        f"""#!/bin/sh
+case "$2" in
+  */collect.yml/runs*) cat {tmp_path}/runs ;;
+  */actions/runs/7/jobs) cat {tmp_path}/answer; exit {code} ;;
+  *) exit 9 ;;
+esac
+"""
+    )
+    gh.chmod(0o755)
+    step = next(s for s in _wf()["jobs"]["veille"]["steps"] if s.get("id") == "etat")
+    env = {
+        "PATH": f"{gh.parent}:{Path(sys.executable).parent}:{os.environ['PATH']}",
+        "RUNNER_TEMP": str(tmp_path),
+        "GITHUB_REPOSITORY": "x/y",
+        "GITHUB_OUTPUT": str(tmp_path / "out"),
+    }
+    out = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=ROOT, env=env, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert (tmp_path / "out").read_text() == f"decision={decision}\n"
+    assert ("::warning::" in out.stdout) is bool(code)
 
 
 def test_the_issue_opens_once_and_closes_by_itself():
