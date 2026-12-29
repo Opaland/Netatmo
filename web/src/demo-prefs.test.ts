@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({ source: 'data' }));
 vi.mock('./app', () => ({
   get ds() {
-    return { source: h.source, linky: new Map([['2026-01-01', 1]]) };
+    const rooms = [{ id: 'r-salon', name: 'Salon', category: 'heating' }];
+    const records = [{ day: '2026-01-05', room: 'r-salon', cat: 'heating', kwh: 1 }];
+    const temps = new Map([['r-salon', new Map([['2026-01-05', [18, 19]]])]]);
+    return { source: h.source, linky: new Map([['2026-01-01', 1]]), meta: { rooms, last_day: '2026-01-05' }, records, temps, station: null };
   },
   get state() {
     return {};
@@ -25,6 +28,7 @@ const { LS_BUDGET, LS_BUDGET_SCOPE, LS_CO2, LS_PLAN, CO2_DEFAULT, budgetPref, bu
 const { DEMO_BUDGET, DEMO_PLAN, billBudget, billPlan } = await import('./views/bill-state');
 const { loadNotes, saveNotes } = await import('./shutters');
 const { cardHandlers, dispatch } = await import('./events');
+const { mountColdSettings } = await import('./views/coldalert');
 await import('./views/budget'); // registers the fields of ⚙ Objectifs
 /** What the visitor types in a field of the settings. */
 const typed = (id: string, value: string) => dispatch(cardHandlers(), 'change', { id, value });
@@ -75,5 +79,29 @@ describe('device settings of the demo (#1118)', () => {
     typed('plan-monthly', '');
     expect([planPref('data'), budgetPref('data'), budgetScopePref('data'), co2Factor('data')]).toEqual([real, 1234, 'home', 0.08]);
     expect([billPlan(), budgetPref('demo'), co2Factor('demo')]).toEqual([null, 50, 0.5]);
+  });
+
+  it('#1170: the draft of the cold alert tried in the demo is not the real one', () => {
+    /** ⚙ Alerte froid prolongé, drawn on a made-up card: what it shows, and its threshold changed. */
+    const cold = () => {
+      const on = new Map<string, (e: unknown) => void>();
+      const card = {
+        isConnected: true,
+        hidden: true,
+        innerHTML: '',
+        querySelector: (s: string) => ({ addEventListener: (_: string, f: (e: unknown) => void) => on.set(s, f), focus: () => {} }),
+        querySelectorAll: () => [],
+      };
+      mountColdSettings(card as unknown as HTMLElement, () => 'x/y');
+      const shown = () => /value="(\d+)" selected/.exec(String(card.innerHTML))?.[1];
+      return { shown, pick: (v: string) => on.get('#cold-threshold')!({ target: { value: v } }) };
+    };
+    cold().pick('16');
+    h.source = 'demo';
+    expect(cold().shown()).toBe('14'); // the default, not the real draft
+    cold().pick('12');
+    expect(cold().shown()).toBe('12');
+    h.source = 'data';
+    expect(cold().shown()).toBe('16');
   });
 });

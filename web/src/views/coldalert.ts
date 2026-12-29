@@ -20,6 +20,7 @@ import {
   parseColdConfig,
   parseColdDraft,
 } from '../cold';
+import { sourceKey } from '../money';
 import { hasToken } from '../settings';
 import { bindMigrate, checkPlain, plainOffer, saveSecretText, secretWhere, tokenHint } from './household-secret';
 import { esc, lastDay, longDate, table } from '../ui';
@@ -33,6 +34,8 @@ import { addTodo } from './todo';
 
 export const COLD_SECRET = 'COLD_ALERT_JSON';
 const LS = lsKey('cold-draft');
+/** #1170: the draft of the demo is its own, as the stopped rooms (#1118). */
+const draftKey = () => sourceKey(LS, ds!.source);
 
 const statusOf = (s: Sensor, c: ColdConfig) => coldStatus(s.means, c.threshold, c.days, lastDay(), collectedDay(ds!.meta));
 
@@ -43,7 +46,7 @@ const shared = () => parseColdConfig((ds!.meta as { cold_alert?: unknown }).cold
 
 function draft(): ColdConfig {
   try {
-    const d = parseColdDraft(JSON.parse(localStorage.getItem(LS) ?? 'null'));
+    const d = parseColdDraft(JSON.parse(localStorage.getItem(draftKey()) ?? 'null'));
     if (d) return d;
   } catch {
     /* default below */
@@ -52,7 +55,7 @@ function draft(): ColdConfig {
 }
 function saveDraft(c: ColdConfig) {
   try {
-    localStorage.setItem(LS, JSON.stringify(c));
+    localStorage.setItem(draftKey(), JSON.stringify(c));
   } catch {
     /* kept for this visit */
   }
