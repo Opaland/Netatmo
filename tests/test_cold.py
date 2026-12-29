@@ -64,7 +64,6 @@ def test_status_counts_consecutive_days_below_the_threshold():
     assert cold_status(means, 14, 1, "2025-01-04") == ("cold", 2)
     assert cold_status(means, 14, 3, "2025-01-04") == ("ok", 2)
     assert cold_status(means, 10, 1, "2025-01-04") == ("ok", 0)
-    assert cold_status({"2025-01-01": 10.0, "2025-01-03": 10.0}, 14, 2, "2025-01-03") == ("ok", 1)  # gap
     assert cold_status(means, 14, 1, "2025-01-09") == ("stale", 0)
     assert cold_status({}, 14, 1, "2025-01-09") == ("stale", 0)
 

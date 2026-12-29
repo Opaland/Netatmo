@@ -7,7 +7,8 @@ Intuis room ids (radiator probe, daily mean) or indoor station modules (daily me
 
 A room is « cold » when its daily mean stayed below the threshold on its last ``days``
 measured days (a daily mean covers 24 h; the day of the collection, still under way, is not one of
-them, nor is a day the next collections never read again once over, #1157). Same rule as the web app (web/src/cold.ts).
+them, nor is a day the next collections never read again once over, #1157). A day without a reading
+counts neither for nor against, up to MAX_SILENT_DAYS in a row (#1190). Same rule as the web app (web/src/cold.ts).
 
 Public output only: the alert file lists pseudonyms (« Pièce A » = first room of the list),
 never a room name, an id or a temperature; the log prints counts. The real names are shown
@@ -28,6 +29,7 @@ from .reglages import alert_text
 from .storage import Store
 
 MAX_ROOMS = 10
+MAX_SILENT_DAYS = 2  # days in a row without a reading before nothing is said of a room (web/src/cold.ts)
 
 
 class ColdError(ValueError):
@@ -104,7 +106,8 @@ def daily_means(store: Store, room: str) -> dict[str, float]:
 def cold_status(
     means: dict[str, float], threshold: float, days: int, archive_last: str, collected: str | None = None
 ) -> tuple[str, int]:
-    """("cold" | "ok" | "stale", consecutive days below the threshold ending on the last reading).
+    """("cold" | "ok" | "stale", measured days below the threshold in a row, ending on the last reading).
+    Up to MAX_SILENT_DAYS days without a reading do not cut the series and are not counted (#1190).
     A mean that is not a finite number is no reading (web/src/cold.ts coldStatus, #841), nor is the one
     of `collected`, the home's day of the collection: a few hours, not 24 (#1150)."""
     means = {d: v for d, v in means.items() if math.isfinite(v) and (collected is None or d < collected)}
@@ -112,15 +115,16 @@ def cold_status(
         return "stale", 0
     ordered = sorted(means)
     last = ordered[-1]
-    if date.fromisoformat(last) < date.fromisoformat(archive_last) - timedelta(days=2):
+    if date.fromisoformat(last) < date.fromisoformat(archive_last) - timedelta(days=MAX_SILENT_DAYS):
         return "stale", 0
     streak = 0
-    expected = date.fromisoformat(last)
+    after = date.fromisoformat(last)
     for day in reversed(ordered):
-        if date.fromisoformat(day) != expected or means[day] >= threshold:
+        silent = (after - date.fromisoformat(day)).days - 1
+        if silent > MAX_SILENT_DAYS or means[day] >= threshold:
             break
         streak += 1
-        expected -= timedelta(days=1)
+        after = date.fromisoformat(day)
     return ("cold" if streak >= days else "ok"), streak
 
 

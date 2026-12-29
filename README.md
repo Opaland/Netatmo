@@ -761,7 +761,8 @@ navigateur et enregistré dans le **secret** du dépôt `COLD_ALERT_JSON` (#497)
 (identifiants Intuis ou de modules de la station, dans l'ordre des pseudonymes). L'issue étant
 publique, elle ne donne **ni température ni nom de pièce** : seulement « Pièce A », « Pièce B »… dans
 l'ordre de la liste ; la correspondance n'est affichée que dans l'application. Le journal public
-n'indique que des nombres (pièces suivies, sous le seuil, sans mesure récente). La vue Confort
+n'indique que des nombres (pièces suivies, sous le seuil, sans mesure récente). Sur une durée de 2 ou
+3 jours, un jour sans mesure ne compte pas et ne coupe pas la série ; trois de suite la coupent. La vue Confort
 affiche aussi l'alerte, avec les vrais noms. Une pièce suivie sans mesure récente n'est pas jugée :
 l'issue ouverte le reste jusqu'à une nouvelle mesure. Si la sonde ou le radiateur est retiré pour de
 bon, déclarez la pièce arrêtée (⚙ Mon logement) ou retirez-la des pièces suivies.
