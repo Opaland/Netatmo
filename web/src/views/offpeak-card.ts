@@ -4,9 +4,12 @@
 // Kept on this device, encrypted with the data key; the half hours read win over them.
 import { ds } from '../app';
 import { alertHtml, waiting } from '../components';
-import { MAX_RANGES, SEASON_TEXT, type Season, type TypedRange, offPeakSentence, parseHcRanges, periodsText, typedText } from '../offpeak';
+import { MAX_RANGES, SEASON_TEXT, type Season, type TypedRange, offPeakJson, offPeakSentence, parseHcRanges, periodsText, typedText } from '../offpeak';
+import { hasToken, putSecret } from '../settings';
+import { OFFPEAK_SECRET, explainHtml } from '../tariff-note';
 import { html } from '../trusted';
-import { esc } from '../ui';
+import { contractInfo, esc } from '../ui';
+import { tokenHint } from './household-secret';
 import { offPeakNow, setTypedRanges, typedRanges } from './offpeak-state';
 import { scopeTag } from './settings';
 import '../simulators.css';
@@ -17,9 +20,9 @@ let formOpen = false;
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-export function mountOffPeak(el: HTMLElement | null) {
+export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
   if (!el || !ds) return;
-  const hc = offPeakNow(() => el.isConnected && mountOffPeak(el));
+  const hc = offPeakNow(() => el.isConnected && mountOffPeak(el, repo));
   if (!hc) {
     el.innerHTML = html(`<section class="card" id="hc-card">${waiting('des heures creuses')}</section>`);
     return;
@@ -53,12 +56,13 @@ export function mountOffPeak(el: HTMLElement | null) {
         ${typed.length ? '<button type="button" class="link" id="hc-clear">Effacer les plages saisies</button>' : ''}
       </div>
     </details>
+    ${ds.source === 'demo' ? '' : explainHtml(typed, contractInfo().shared, hasToken() && !!repo() ? null : tokenHint)}
     ${message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : ''}
   </section>`);
   const keep = (ranges: TypedRange[], done: string) =>
     void setTypedRanges(ranges).then((kept) => {
       message = { ok: true, text: kept ? `${done}.` : `${done} (gardées jusqu’au verrouillage seulement : cet appareil n’a pas pu les chiffrer).` };
-      if (el.isConnected) mountOffPeak(el);
+      if (el.isConnected) mountOffPeak(el, repo);
     });
   el.querySelector('#hc-save')?.addEventListener('click', () => {
     formOpen = true;
@@ -71,9 +75,18 @@ export function mountOffPeak(el: HTMLElement | null) {
     const ranges = parseHcRanges(raw);
     if (ranges.length !== raw.length) {
       message = { ok: false, text: 'Plage non enregistrée : un début et une fin différents sont attendus (heures et minutes), et une date valide si elle est saisie.' };
-      return mountOffPeak(el);
+      return mountOffPeak(el, repo);
     }
     keep(ranges, ranges.length ? 'Plages enregistrées, chiffrées sur cet appareil' : 'Aucune plage saisie');
+  });
+  el.querySelector('#hc-explain')?.addEventListener('click', () => {
+    const redraw = () => el.isConnected && mountOffPeak(el, repo);
+    message = { ok: true, text: 'Envoi chiffré en cours…' };
+    redraw();
+    putSecret(repo(), OFFPEAK_SECRET, offPeakJson(typed))
+      .then(() => (message = { ok: true, text: 'Enregistré, scellé en secret : le changement est calculé à la prochaine collecte.' }))
+      .catch((err: Error) => (message = { ok: false, text: err.message }))
+      .finally(redraw);
   });
   el.querySelector('#hc-clear')?.addEventListener('click', () => {
     formOpen = true;

@@ -25,6 +25,7 @@ import json
 import logging
 import re
 import unicodedata
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -480,6 +481,20 @@ def _plugs(store: Store, first: str, last: str, pfirst: str, plast: str, linky: 
 
 
 # ------------------------------------------------------------------ the radiators in the Linky (#839)
+def rooms_due(store: Store) -> Callable[[str], list[str]]:
+    """day → the rooms « in service » that day, whose reading is therefore expected (`linky_split` says the
+    rule). Shared with the year of a new tariff (tariff.year_of, #794)."""
+    from .devices import stopped_on
+
+    daily = store.daily()
+    start = {r["id"]: min(daily[r["id"]]) for r in store.meta.get("rooms", []) if daily.get(r["id"])}
+    ignored = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") == "ignore"}
+    stopped = [s for s in store.meta.get("stopped_rooms") or [] if isinstance(s, dict) and "from" in s]
+    return lambda day: [
+        rid for rid, first in start.items() if rid not in ignored and first <= day and not stopped_on(stopped, rid, day)
+    ]
+
+
 def linky_split(store: Store, first: str, last: str) -> tuple[float, float, int] | None:
     """(Linky kWh, radiators and water heater kWh, days) over the days of [first, last] where the meter
     AND every room in service have a reading: a day missing on either side is unknown, never 0 (D105–D109,
@@ -492,18 +507,13 @@ def linky_split(store: Store, first: str, last: str) -> tuple[float, float, int]
     radiators taken down) it does not either, whatever it still sends. Any other day without its
     reading (a day lost at Intuis, the water heater without reading, A22) leaves the day out. Piste
     écartée: up to its last reading too — a loss that lasts until today would then read as a 0."""
-    from .devices import stopped_on
-
     rooms = [r["id"] for r in store.meta.get("rooms", []) if r.get("category") != "ignore"]
-    stopped = [s for s in store.meta.get("stopped_rooms") or [] if isinstance(s, dict) and "from" in s]
-    daily = store.daily()
-    start = {rid: min(daily[rid]) for rid in rooms if daily.get(rid)}
+    daily, due = store.daily(), rooms_due(store)
     linky = {d: v for d, v in store.doc("linky").get("daily", {}).items() if first <= d <= last and v}
     home = devices = 0.0
     days = 0
     for d, v in linky.items():
-        due = [rid for rid in rooms if rid in start and start[rid] <= d and not stopped_on(stopped, rid, d)]
-        if any(d not in daily[rid] for rid in due):
+        if any(d not in daily[rid] for rid in due(d)):
             continue
         home += v
         devices += sum(daily[rid][d] for rid in rooms if d in daily.get(rid, {}))
@@ -774,7 +784,7 @@ def nightly(
     """#716: the AI step of a collection. The analysis of the last month when it is due, #720 the
     explanation of `day` (the home's day before) when it is unusual, #721 the appliances of the last
     month when due, #722 the review of the latest season or year when due, and #727 the answers to the
-    questions of the month the night after its analysis, and #793 the week note; else a
+    questions of the month the night after its analysis, #794 a new tariff, and #793 the week note; else a
     free check of the key, so that a refused key is known the next night, not at the next month. Returns the line of the
     summary (no value); raises what the SDK raises (see `claude.key_refused`). `done` receives each step
     as it ends (a text written, or refused by the model, #821): when a later step raises, the caller
@@ -783,6 +793,7 @@ def nightly(
     from .daynote import generate as explain_day
     from .questions import generate as answer_questions
     from .review import generate as review
+    from .tariff import generate as explain_tariff
     from .weekly import generate as week_note
 
     done = [] if done is None else done
@@ -794,6 +805,8 @@ def nightly(
         ("électroménager", "commenté", lambda: comment_appliances(store, today=today, client=client)),
         ("bilan", "rédigé", lambda: review(store, today=today, client=client)),
         ("questions du mois", "répondues", lambda: answer_questions(store, today=today, client=client)),
+        # #794: only when the tariff changed, and only with the room under the caps, like the week note
+        ("nouveau tarif", "expliqué", lambda: explain_tariff(store, client=client)),
         # #793, an agent: last, so that its several requests never take the place of the other texts
         ("mot de la semaine", "rédigé", lambda: week_note(store, client=client)),
     )

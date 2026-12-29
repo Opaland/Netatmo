@@ -502,7 +502,11 @@ function renderSettingsPage(view: HTMLElement, route: Route) {
         (el) => (el.innerHTML = html(`<section class="card" id="prices-card"><div class="card-head"><h2 id="prices-title">Mon contrat et mes prix</h2>${scopeTag(prices.sharedNow() ? 'foyer' : 'appareil')}</div>${prices.pricesForm('prices-title')}</section>`)),
         (el) => settings.renderSettings(el, 'contrat'),
         // #428: the off-peak hours applied (read, typed or assumed), lazy
-        (el) => void lazyCard(() => import('./views/offpeak-card'), (m) => m.mountOffPeak(el), { zone: el, what: 'Heures creuses' }),
+        (el) => void lazyCard(() => import('./views/offpeak-card'), (m) => m.mountOffPeak(el, settings.currentRepo), { zone: el, what: 'Heures creuses' }),
+        // #794: what the last change of tariff changes, written by the AI, lazy
+        ...(ds!.meta.has_tariff_note
+          ? [(el: HTMLElement) => void lazyCard(() => import('./views/tariff-note'), (m) => m.mountTariffNote(el), { zone: el, what: 'Votre nouveau tarif' })]
+          : []),
       ]);
     case 'logement':
       return stack(view, head, [

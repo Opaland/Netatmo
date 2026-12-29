@@ -32,6 +32,7 @@ export interface Meta {
   has_day_notes?: boolean; // #720: daynotes.enc.json (an unusual day explained by the AI), read on demand
   has_appliance_note?: boolean; // #721: electromenager.enc.json (the appliances of a month commented by the AI)
   has_bilan?: boolean; // #722: bilan.enc.json (the review of a heating season or a year written by the AI)
+  has_tariff_note?: boolean; // #794: tarif.enc.json (a new tariff explained by the AI), read on demand
   has_week_note?: boolean; // #793: semaine.enc.json (three lines of the week by an agent), read on demand
   has_ia_questions?: boolean; // #727: questions-ia.enc.json (the answers of a month to the fixed questions, by the AI)
   weather_source?: string | null;

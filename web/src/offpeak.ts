@@ -312,6 +312,9 @@ export function parseHcRanges(raw: unknown): TypedRange[] {
   return out;
 }
 
+/** #794: the value of the secret OFFPEAK_JSON (collector/offpeak.py `parse_ranges`): the typed ranges, nothing else. */
+export const offPeakJson = (typed: readonly TypedRange[]): string => JSON.stringify(parseHcRanges(typed));
+
 /**
  * #441: typed ranges grouped into periods: those without a day from the start, those « à compter
  * du » a day from that day on (every range of a new contract carries its day). #797: with
