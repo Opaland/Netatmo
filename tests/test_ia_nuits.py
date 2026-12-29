@@ -18,7 +18,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pytest
-from claude_factice import KEY, FauxClaude, erreur, refus, reponse
+from claude_factice import KEY, FauxClaude, erreur, refus, reponse, tronquee
 from test_cle_ia import january
 from test_electromenager import TODAY, text_of
 from test_electromenager import home as appliance_home
@@ -124,6 +124,46 @@ def test_the_refusal_is_kept_in_the_ledger_without_a_text_nor_a_value(tmp_path):
     assert LEDGER.snapshot()["refusals"] == {"analyse": "2024-01"}
     LEDGER.open({"refusals": {"analyse": 7, 3: "2024-01", "electromenager": "2024-01"}})  # read defensively
     assert LEDGER.state["refusals"] == {"electromenager": "2024-01"}
+
+
+# ------------------------------------------------------------------ 1 bis. an answer without text (#1178)
+@pytest.mark.parametrize("empty", [tronquee(""), reponse(" \n")], ids=["cut before any text", "blank"])
+def test_an_answer_without_text_counts_as_a_refusal(tmp_path, empty):
+    """It was stored as a written, verified analysis: an empty card for the whole month."""
+    store = january(tmp_path)
+    client = FauxClaude([empty])
+    night = date(2024, 2, 10)
+    assert nightly(store, client=client, today=night) == "clé valide, analyse du mois : refus du modèle"
+    assert store.doc("insights") == {}
+    spent = LEDGER.month_cost("analyse")
+    assert spent > 0  # paid, so counted
+    for n in range(1, 4):  # paid once for the month, not every night
+        next_night()
+        assert nightly(store, client=client, today=night + timedelta(days=n)) == "clé valide"
+    assert len(client.created) == 1 and LEDGER.month_cost("analyse") == spent
+    client.script = [reponse("Rien.")]
+    assert insights.generate(store, today=night, force=True, client=client)
+    assert store.doc("insights")["markdown"] == "Rien."
+    # an empty answer to a forced request leaves the text already written
+    assert not insights.generate(store, today=night, force=True, client=FauxClaude([empty]))
+    assert store.doc("insights")["markdown"] == "Rien."
+
+
+def test_an_empty_rewrite_counts_as_a_refusal(tmp_path):
+    store = january(tmp_path)
+    client = FauxClaude([reponse("98765 kWh."), tronquee("")])
+    assert not insights.generate(store, today=date(2024, 2, 10), client=client)
+    assert len(client.created) == 2 and store.doc("insights") == {}
+    assert LEDGER.refused("analyse") == "2024-01"
+
+
+def test_a_day_or_an_appliance_comment_without_text_is_not_stored(tmp_path):
+    day = day_home(tmp_path / "jour")
+    assert not daynote.generate(day, DAY, FauxClaude([tronquee("")]))
+    assert not day.doc("daynotes") and daynote.meta_flag(day) == {}
+    plugs = appliance_home(tmp_path / "prises")
+    assert not appliances.generate(plugs, today=TODAY, client=FauxClaude([tronquee("")]))
+    assert claude.stored(plugs, appliances.APPLIANCE_NOTE) == {}
 
 
 # ------------------------------------------------------------------ 2. the first night of the plugs

@@ -270,8 +270,8 @@ class Ledger:
             self.state["costs"][kind] = [*known, round(cost, 6)][-KEEP_COSTS:]
 
     def note_refusal(self, name: str, period: str) -> None:
-        """#821: the model refused `name` for `period` (a month, or a day): one entry per function, the
-        last one. A period, never a text nor a value."""
+        """#821: the model refused `name` for `period` (a month, or a day), or gave no text (#1178):
+        one entry per function, the last one. A period, never a text nor a value."""
         self.state["refusals"][name] = period
 
     def refused(self, name: str) -> str | None:

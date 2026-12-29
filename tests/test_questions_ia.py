@@ -266,8 +266,9 @@ def test_an_answer_the_model_left_out_is_not_shown(tmp_path):
 
 
 def test_no_answer_stored_no_flag(tmp_path):
+    """A document written without any answer (possible before #1178) is not announced to the app."""
     store = analysed(home(tmp_path))
-    assert generate(store, today=DEC_2, client=FauxClaude([reponse("Rien sous les bons titres.")]))
+    store.replace("questions-ia", {"period": MONTH, "answers": []})
     assert claude.stored(store, QUESTIONS_IA)["answers"] == [] and meta_flag(store) == {}
 
 
@@ -317,6 +318,17 @@ def test_a_refusal_stores_nothing_and_holds_for_the_month(tmp_path):
     client = FauxClaude([refus()])
     assert not generate(store, today=DEC_2, client=client)
     assert claude.stored(store, QUESTIONS_IA) == {}
+    assert not generate(store, today=DEC_2 + timedelta(days=1), client=client) and len(client.created) == 1
+    assert generate(store, today=DEC_2, client=FauxClaude([reponse("### cout\nRien.")]), force=True)
+
+
+@pytest.mark.parametrize("text", ["", "### cout :\nEnviron.\n", "Rien à dire."])
+def test_a_text_without_a_readable_answer_counts_as_a_refusal(tmp_path, text):
+    """#1178: it was stored with no answer at all, « verified », and never asked again for the month."""
+    store = analysed(home(tmp_path))
+    client = FauxClaude([reponse(text)])
+    assert not generate(store, today=DEC_2, client=client)
+    assert claude.stored(store, QUESTIONS_IA) == {} and meta_flag(store) == {}
     assert not generate(store, today=DEC_2 + timedelta(days=1), client=client) and len(client.created) == 1
     assert generate(store, today=DEC_2, client=FauxClaude([reponse("### cout\nRien.")]), force=True)
 

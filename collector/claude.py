@@ -400,7 +400,7 @@ class Answer:
     text: str  # as received: pseudonyms, never the real names
     verified: bool  # contract 2, on the text as received
     usage: dict
-    refused: bool = False
+    refused: bool = False  # by the model, or no text at all (#1178)
     truncated: bool = False  # stop_reason "max_tokens": kept as before #728, said in the log (count only)
     # #1123: every tool result that was sent, as {"outil", "demande", "reponse"}: the app shows them
     tool_results: list[dict] = field(default_factory=list)
@@ -435,9 +435,9 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
     """Asks `fn` about `facts`, under the contract. Raises ContractError before any request when the
     facts carry a real name or id, CallCapReached at the per-run cap, IABlocked at a budget cap or
     with the breaker open (#729), and what the SDK raises
-    (`key_refused` tells a refused key apart). A refusal of the model is kept in the ledger for
-    `period` (#821, `due`). With `fn.tools`, the model may call them for `fn.max_turns` requests
-    (#793). The log carries counts only."""
+    (`key_refused` tells a refused key apart). A refusal of the model, or an answer without text (#1178),
+    is kept in the ledger for `period` (#821, `due`). With `fn.tools`, the model may call them for
+    `fn.max_turns` requests (#793). The log carries counts only."""
     _declared(fn)
     content = check_facts(fn, store, facts)
     cl = cl or client()
@@ -528,8 +528,12 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
             {"role": "assistant", "content": response.content},
             {"role": "user", "content": fn.rewrite.format(bad=bad)},
         ]
-    if fn.tools and not text and period is not None:
-        LEDGER.note_refusal(fn.name, period)  # #793: an investigation that ends mute is paid once
+    if not text:
+        # #1178: cut before any text, or mute (#793): nothing to store, so a refusal, paid once a period.
+        log.warning("IA « %s » : réponse sans texte, comptée comme un refus", fn.name)
+        if period is not None:
+            LEDGER.note_refusal(fn.name, period)
+        return Answer("", False, finish_usage(usage), refused=True, truncated=truncated, tool_results=sent)
     verified = not check(text, known)  # on the text as received, before names are restored
     return Answer(text, verified, finish_usage(usage), truncated=truncated, tool_results=sent)
 
@@ -572,6 +576,12 @@ def due(store: Store, fn: IAFunction, period: str, entry: str | None = None, for
         log.info("IA « %s » refusée par le modèle pour cette période : pas de nouvel appel", fn.name)
         return False
     return True
+
+
+def note_unreadable(fn: IAFunction, period: str) -> None:
+    """#1178: `fn` got a text it can read nothing in: nothing is stored, and it counts as a refusal."""
+    log.warning("IA « %s » : réponse illisible, comptée comme un refus", fn.name)
+    LEDGER.note_refusal(_declared(fn).name, period)
 
 
 def refusals() -> dict[str, str]:
