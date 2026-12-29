@@ -774,13 +774,15 @@ def nightly(
     """#716: the AI step of a collection. The analysis of the last month when it is due, #720 the
     explanation of `day` (the home's day before) when it is unusual, #721 the appliances of the last
     month when due, #722 the review of the latest season or year when due, and #727 the answers to the
-    questions of the month the night after its analysis, and #793 the week note; else a
-    free check of the key, so that a refused key is known the next night, not at the next month. Returns the line of the
+    questions of the month the night after its analysis, #792 the changes of the schedule the same night, and
+    #793 the week note; else a free check of the key, so that a refused key is known the next night, not at
+    the next month. Returns the line of the
     summary (no value); raises what the SDK raises (see `claude.key_refused`). `done` receives each step
     as it ends (a text written, or refused by the model, #821): when a later step raises, the caller
     still says what the night did."""
     from .appliances import generate as comment_appliances
     from .daynote import generate as explain_day
+    from .programmation import generate as propose_settings
     from .questions import generate as answer_questions
     from .review import generate as review
     from .weekly import generate as week_note
@@ -794,6 +796,8 @@ def nightly(
         ("électroménager", "commenté", lambda: comment_appliances(store, today=today, client=client)),
         ("bilan", "rédigé", lambda: review(store, today=today, client=client)),
         ("questions du mois", "répondues", lambda: answer_questions(store, today=today, client=client)),
+        # #792: the same night as the questions, only with the room for its rewrite
+        ("réglages", "proposés", lambda: propose_settings(store, today=today, client=client)),
         # #793, an agent: last, so that its several requests never take the place of the other texts
         ("mot de la semaine", "rédigé", lambda: week_note(store, client=client)),
     )

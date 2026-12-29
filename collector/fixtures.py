@@ -605,6 +605,41 @@ def questions_repondues(f: Fixture) -> None:
     f.meta.update(meta_flag(f.store))
 
 
+# #792: room -> (setpoint asked around the clock, lowered by 2 °C at night or not, Wh per half hour)
+REGLAGES_PIECES = {"r-salon": (20.0, False, 260.0), "r-ch1": (18.5, True, 150.0)}
+
+
+def reglages_proposes(f: Fixture) -> None:
+    """#792: the proposed changes of the schedule of the last month, written by the collector's own path
+    (collector/programmation.py, demo.setting_proposals). The demo's half hours cover six weeks, too few
+    days of the last month at the end of a month: this fixture draws the whole month of two rooms, a living
+    room never lowered and a bedroom lowered at night only. Only this fixture has them."""
+    from .appliances import last_month
+    from .demo import setting_proposals
+    from .insights import _month_bounds
+    from .programmation import DOCUMENT, meta_flag
+    from .review import days_between
+    from .room30 import doc_name, pack
+
+    month = last_month(f.today)
+    if doc_name(month[:4]) not in f.names:  # in January, the demo's half hours may start after December
+        f.names.append(doc_name(month[:4]))
+    for d in days_between(*_month_bounds(month)):
+        rooms = f.doc(doc_name(d[:4])).setdefault("rooms", {})
+        for rid, (comfort, lowered, wh) in REGLAGES_PIECES.items():
+            night = [i < 14 or i >= 44 for i in range(48)]
+            asked = [comfort - 2 if lowered and n else comfort for n in night]
+            hc = [wh if i < 12 or i >= 44 else 0.0 for i in range(48)]
+            hp = [wh - v for v in hc]
+            rooms.setdefault(rid, {})[d] = [pack(hp), pack(hc), pack(list(asked)), pack(asked)]
+    for cells in f.doc("roomstate").get("rooms", {}).values():  # the demo's absence aside, whatever the month
+        for d in [d for d in cells if d[:7] == month]:
+            del cells[d]
+    assert setting_proposals(f.store, f.today), "le mois dessiné n'a pas de réglage à proposer"
+    f.names.append(DOCUMENT)
+    f.meta.update(meta_flag(f.store))
+
+
 VEILLE_HAUSSE_W = 80  # made-up extra standby of « veille-en-hausse », twice D111's threshold
 VEILLE_HAUSSE_NUITS = 7
 
@@ -666,6 +701,7 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
     "electromenager-commente": electromenager_commente,
     "bilan-redige": bilan_redige,
     "questions-repondues": questions_repondues,
+    "reglages-proposes": reglages_proposes,
 }
 
 

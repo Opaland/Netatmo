@@ -1627,6 +1627,59 @@ def review_notes(store: Store, today: date) -> list[str]:
     return written
 
 
+def setting_proposals(store: Store, today: date) -> str | None:
+    """#792: the proposed changes of the schedule for the month before `today`, as the night would store
+    them: the changes the collector finds (collector/programmation.py), each text made of its numbers only
+    (an example, not Claude's). Returns the month, None without a change. The fixture « reglages-proposes »."""
+    from .appliances import last_month
+    from .insights import alias_names
+    from .programmation import DOCUMENT, MAX_PROPOSALS, find_tracks, proposals_of
+
+    month = last_month(today)
+    facts, rooms = find_tracks(store, month)
+    if not facts:
+        return None
+
+    def fr(v: float) -> str:
+        return f"{v:g}".replace(".", ",")
+
+    def words(t: dict) -> str:
+        gain = f"environ {fr(t['eur_economises'])} €, " if "eur_economises" in t else ""
+        only = "Si la pièce est vide en semaine, demander" if "lundi" in t["moment"] else "Demander"
+        return (
+            f"{t['piece']} reste à {fr(t['consigne_du_moment_c'])} °C {t['moment']}, comme le soir. "
+            f"{only} {fr(t['consigne_proposee_c'])} °C à ce moment ferait gagner {gain}"
+            f"{fr(t['kwh_economises'])} kWh sur le mois."
+        )
+
+    text = "\n".join(f"### {t['id']}\n{words(t)}" for t in facts["pistes"][:MAX_PROPOSALS])
+    store.replace(
+        DOCUMENT,
+        {
+            "period": month,
+            "month": facts["mois"],
+            "proposals": proposals_of(store, text, facts, rooms),
+            "facts": facts,
+            "pseudonyms": alias_names(store),
+            "generated": f"{today.isoformat()}T04:50:00+00:00",
+            "model": "exemple (démo)",
+            "verified": True,
+            "usage": {
+                "requests": 1,
+                "input_tokens": 1900,
+                "output_tokens": 420,
+                "cache_read_input_tokens": 0,
+                "cache_creation_input_tokens": 0,
+                "cost_usd": 0.016,
+                "cost_eur": 0.0139,
+                "eur_per_usd": 0.87,
+                "served_by": ["claude-opus-5-5"],
+            },
+        },
+    )
+    return month
+
+
 def question_answers(store: Store, today: date) -> str | None:
     """#727: the answers to the fixed questions of the month before `today`, as the night would store them:
     the facts the collector computes (collector/questions.py), each answer made of its numbers only (an

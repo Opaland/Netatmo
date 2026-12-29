@@ -363,10 +363,10 @@ def test_the_worst_night_fits_the_cap(tmp_path, monkeypatch):
     `nightly` itself and from the REGISTRY of the harness: a new step, a new AI function, or one more
     rewrite, makes this red until the cap follows. The questions of the month (#727, D133) never run the
     night their analysis is written: their worst night is the next one, counted apart."""
-    from collector import appliances, daynote, insights, questions, weekly
+    from collector import appliances, daynote, insights, programmation, questions, weekly
 
     ran: list[str] = []
-    modules = (insights, daynote, appliances, review, questions, weekly)
+    modules = (insights, daynote, appliances, review, questions, programmation, weekly)
     for module in modules:
         monkeypatch.setattr(module, "generate", lambda *a, _n=module.__name__, **k: ran.append(_n) and False)
     monkeypatch.setattr(claude, "check_key", lambda client: None)
@@ -377,6 +377,7 @@ def test_the_worst_night_fits_the_cap(tmp_path, monkeypatch):
         "collector.appliances": [appliances.APPLIANCE_NOTE],
         "collector.review": [review.SEASON_REVIEW, review.YEAR_REVIEW],  # one review a night at most
         "collector.questions": [questions.QUESTIONS_IA],
+        "collector.programmation": [programmation.PROGRAMMATION],  # #792: never the night of the analysis either
         "collector.weekly": [weekly.WEEK_NOTE],  # an agent: takes what is left, or waits (below)
     }
     assert sorted(ran) == sorted(by_step), "a step of nightly is not counted here"
@@ -387,8 +388,9 @@ def test_the_worst_night_fits_the_cap(tmp_path, monkeypatch):
     # tests/test_agent.py), so it never takes a request the others need; a quiet night has that room
     del cost["collector.weekly"]
     assert claude.requests_needed(weekly.WEEK_NOTE) <= DEFAULT_CAPS[claude.SOURCE]
-    first_of_month = sum(c for m, c in cost.items() if m != "collector.questions")
-    night_after = cost["collector.questions"] + cost["collector.daynote"] + cost["collector.review"]
+    first_of_month = sum(c for m, c in cost.items() if m not in ("collector.questions", "collector.programmation"))
+    after = ("collector.questions", "collector.programmation", "collector.daynote", "collector.review")
+    night_after = sum(cost[m] for m in after)
     assert max(first_of_month, night_after) <= DEFAULT_CAPS[claude.SOURCE]
 
 
