@@ -20,7 +20,8 @@ export interface ResolvedContract {
   shared: boolean;
 }
 
-const sorted = (list: ContractPeriod[]) => [...list].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+/** The periods by date: the order of the form, of the shared contract and of every « period n ». */
+export const sorted = (list: ContractPeriod[]) => [...list].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
 
 /** Same periods (order ignored)? */
 export function sameContract(a: ContractPeriod[], b: ContractPeriod[]): boolean {
@@ -61,7 +62,7 @@ export function resolveContract(
   if (shared && !(localEdit && local.length)) {
     return { periods: shared, source: 'shared', differs: local.length > 0 && !sameContract(shared, local), shared: true };
   }
-  if (local.length) return { periods: local, source: 'local', differs: !!shared && !sameContract(shared, local), shared: !!shared };
+  if (local.length) return { periods: sorted(local), source: 'local', differs: !!shared && !sameContract(shared, local), shared: !!shared };
   return { periods: [{ from: firstDay, offer: 'edf-trv-hphc', kva: fallbackKva || 9 }], source: 'default', differs: false, shared: false };
 }
 

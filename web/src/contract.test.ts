@@ -25,7 +25,7 @@ describe('shared contract (S-12.1)', () => {
   it('a local edit made on purpose stays on this device, flagged as not shared', () => {
     const r = resolveContract(shared, local, true, '2022-01-01', 9);
     expect(r).toMatchObject({ source: 'local', differs: true, shared: true });
-    expect(r.periods).toBe(local);
+    expect(r.periods).toEqual(local);
   });
 
   it('falls back to the local contract, then to a default', () => {
@@ -33,6 +33,11 @@ describe('shared contract (S-12.1)', () => {
     const d = resolveContract(null, [], false, '2021-03-01', 6);
     expect(d.source).toBe('default');
     expect(d.periods).toEqual([{ from: '2021-03-01', offer: 'edf-trv-hphc', kva: 6 }]);
+  });
+
+  it('lists the local periods by date, even saved with a change to come before the current one (#1223)', () => {
+    const saved = [shared[0], { from: '2027-02-01', offer: 'edf-trv-base', kva: 6 }, shared[1]];
+    expect(resolveContract(null, saved, false, '2022-01-01', 9).periods.map((p) => p.from)).toEqual(['2022-01-01', '2025-10-14', '2027-02-01']);
   });
 
   it('ignores a malformed shared contract', () => {

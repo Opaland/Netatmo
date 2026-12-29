@@ -3,6 +3,7 @@ import { type Prices, inferKvaChange } from '../analysis';
 import { type State, ds, keepState, rerender, setState, state } from '../app';
 import { say, watchTyping, wholeDate } from '../date-field';
 import { onceSettled } from '../settle';
+import { sorted } from '../contract';
 import { OFFERS, periodAt } from '../offers';
 import { contractInfo, contracts, esc, lastDay, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
 import { tenant, tenantPricesForm } from '../tenant';
@@ -130,11 +131,10 @@ export function pricesForm(labelledBy: string) {
   return `<fieldset class="prices" aria-labelledby="${labelledBy}">${trve}${manual}</fieldset>`;
 }
 
-/** #309: one line for the settings list: « EDF Heures creuses · 9 kVA depuis le 1er oct. 2023 ». */
+/** #309: one line for the settings list, the period in force on the last day of data (#1223): « EDF Heures creuses · 9 kVA depuis le 1er oct. 2023 ». */
 export function contractSummary(): string {
   if (priceMode() === 'manual') return 'mes propres prix';
-  const list = contracts();
-  const c = list[list.length - 1];
+  const c = periodAt(contracts(), lastDay());
   if (!c) return '';
   const o = OFFERS.find((x) => x.id === c.offer);
   return `${o ? `${o.supplier} ${o.label}` : c.offer} · ${c.kva} kVA depuis le ${dayLong(c.from)}${contractInfo().source === 'shared' ? ' (partagé)' : ''}`;
@@ -209,22 +209,26 @@ export function handleClick(btn: HTMLElement): boolean {
     const list = contracts().map((c) => ({ ...c }));
     const prev = periodAt(list, btn.dataset.day!)!;
     list.push({ from: btn.dataset.day!, offer: prev.offer, kva: Number(btn.dataset.kva) });
-    setState({ contracts: list.sort((a, b) => (a.from < b.from ? -1 : 1)), contractLocalEdit: contractInfo().shared });
+    setState({ contracts: sorted(list), contractLocalEdit: contractInfo().shared });
     return true;
   }
   if (btn.id === 'contract-add' || btn.dataset.contractDel !== undefined) {
-    const at = placeOf(Number(btn.dataset.contractDel));
-    const list = contracts().map((c) => ({ ...c }));
-    if (btn.id === 'contract-add') list.push({ ...list[list.length - 1], from: lastDay() });
-    else list.splice(at, 1);
+    let at = placeOf(Number(btn.dataset.contractDel));
+    let list = contracts().map((c) => ({ ...c }));
+    if (btn.id === 'contract-add') {
+      // #1223: the contract of today changes, whatever is planned after it
+      const added = { ...periodAt(list, lastDay())!, from: lastDay() };
+      list = sorted([...list, added]);
+      at = list.indexOf(added);
+    } else list.splice(at, 1);
     places = null;
     setState({ contracts: list, contractLocalEdit: contractInfo().shared });
     // the period added takes the focus; the one removed leaves it to the ✕ that took its place,
     // else to the one before, else to « + Ajouter » (the focus fell back to the top of the page)
     const n = contracts().length;
     if (btn.id === 'contract-add') {
-      say(`Période ${n} ajoutée.`);
-      document.querySelector<HTMLElement>(`[data-contract="${n - 1}"][data-field="from"]`)?.focus();
+      say(`Période ${at + 1} ajoutée.`);
+      document.querySelector<HTMLElement>(`[data-contract="${at}"][data-field="from"]`)?.focus();
     } else {
       const i = at;
       say(`Période ${i + 1} supprimée.`);
@@ -267,10 +271,9 @@ export function handleChange(t: HTMLInputElement | HTMLSelectElement): boolean {
       if (t.value === c.from || !wholeDate(t as HTMLInputElement)) return true;
       c.from = t.value;
     }
-    const order = [...list];
-    list.sort((a, b) => (a.from < b.from ? -1 : 1));
-    places = list.map((_, k) => list.indexOf(order[placeOf(k)]));
-    setState({ contracts: list, contractLocalEdit: contractInfo().shared });
+    const next = sorted(list);
+    places = list.map((_, k) => next.indexOf(list[placeOf(k)]));
+    setState({ contracts: next, contractLocalEdit: contractInfo().shared });
     return true;
   }
   return false;

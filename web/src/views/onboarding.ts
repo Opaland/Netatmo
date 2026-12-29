@@ -8,13 +8,13 @@ import { alert, list } from '../components';
 import { validContract } from '../contract';
 import type { Handlers } from '../events';
 import { type Who, STEP_COUNT, finishOnboarding, nextStep, stepKey, stepLabel, whoOf } from '../onboarding';
-import { OFFERS } from '../offers';
+import { OFFERS, periodAt } from '../offers';
 import type { OnboardingStep, Route } from '../router';
 import { setTenant, tenant } from '../tenant';
 import { html } from '../trusted';
 import { term } from '../lexicon';
 import { type PlugBrand, plugLines } from '../plug-sources';
-import { contracts, esc } from '../ui';
+import { contracts, esc, lastDay } from '../ui';
 import { scopeTag } from './settings';
 import * as prices from './prices';
 import '../proche.css';
@@ -118,8 +118,8 @@ function contract() {
     ${finish}<a class="btn secondary block" href="#parametres-contrat">Modifier le contrat</a>`;
   }
   const list = contracts();
-  const i = list.length - 1;
-  const c = list[i];
+  const c = periodAt(list, lastDay()); // #1223: the one in force, not a change to come
+  const i = c ? list.indexOf(c) : -1;
   const kvas = [...new Set(ds!.trve.map((r) => r.kva))].sort((a, b) => a - b);
   const fields =
     ds!.offers.size && c && kvas.length
