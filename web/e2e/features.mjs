@@ -520,7 +520,7 @@ try {
   // above the anonymised report, shown to a third party: neither the name of the home nor the kept selection
   {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
-    await c.addInitScript(() => localStorage.setItem('intuis-history:state', JSON.stringify({ cat: 'water_heater' })));
+    await c.addInitScript(() => localStorage.setItem('intuis-history:state:demo', JSON.stringify({ cat: 'water_heater' })));
     const p = await c.newPage();
     p.on('pageerror', (e) => errors.push(`${BROWSER} en-tête anonymisé: ${e.message}`));
     try {
@@ -571,7 +571,7 @@ try {
     await c.addInitScript(() => {
       if (sessionStorage.getItem('e2e-seeded')) return;
       sessionStorage.setItem('e2e-seeded', '1');
-      localStorage.setItem('intuis-history:state', JSON.stringify({ cat: 'water_heater' }));
+      localStorage.setItem('intuis-history:state:demo', JSON.stringify({ cat: 'water_heater' }));
     });
     const p = await c.newPage();
     p.on('pageerror', (e) => errors.push(`${BROWSER} sélection gardée: ${e.message}`));
@@ -605,7 +605,8 @@ try {
     await c.addInitScript(() => {
       if (sessionStorage.getItem('e2e-seeded')) return;
       sessionStorage.setItem('e2e-seeded', '1');
-      localStorage.setItem('intuis-history:state', JSON.stringify({ compareYears: 'x', rooms: 5, compareSeasons: null, lockAfter: 'abc', prices: { base: 'x' }, theme: 42, contracts: 'x' }));
+      // the demo's own state, and that of the device (theme, lock delay): #1163
+      for (const k of ['state', 'state:demo']) localStorage.setItem(`intuis-history:${k}`, JSON.stringify({ compareYears: 'x', rooms: 5, compareSeasons: null, lockAfter: 'abc', prices: { base: 'x' }, theme: 42, contracts: 'x' }));
     });
     const p = await c.newPage();
     p.on('pageerror', (e) => errors.push(`${BROWSER} préférences abîmées : ${e.message}`));

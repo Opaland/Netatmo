@@ -573,10 +573,10 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
   it('prises Shelly et Meross (#702) : noms ≤ 60 caractères, rôles main | water', () => {
     // #702: the names of the Meross plugs (m0…) are kept by the same reader as Shelly's (p0…)
     vi.stubGlobal('localStorage', storageWith(JSON.stringify({ names: { p0: 'Prise A', m0: ' Appareil 1 ', m1: '' }, roles: { m0: 'water', m1: 'x' } })));
-    expect(readShellyPrefs()).toEqual({ names: { p0: 'Prise A', m0: 'Appareil 1' }, roles: { m0: 'water' } });
+    expect(readShellyPrefs('data')).toEqual({ names: { p0: 'Prise A', m0: 'Appareil 1' }, roles: { m0: 'water' } });
     fuzz('readShellyPrefs', (r) => {
       vi.stubGlobal('localStorage', storageWith(storedText(r)));
-      const p = readShellyPrefs();
+      const p = readShellyPrefs('data');
       assert(Object.values(p.names).every((n) => isStr(n) && n.length > 0 && n.length <= 60), 'noms');
       assert(Object.values(p.roles).every((x) => x === 'main' || x === 'water'), 'rôles');
       notPolluted();

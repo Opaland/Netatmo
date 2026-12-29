@@ -4,14 +4,20 @@
 //   « Appliquer » / « Enregistrer pour le foyer » drop it; the coordinates are shown only while
 //   editing.
 // - « Poêle à bois »: the folds « Noter un achat de bois » and « Hypothèses » stay open after an
-//   action, and the efficiency applies when its field is left, before the first purchase too.
+//   action, and the efficiency applies when its field is left, before the first purchase too; a
+//   purchase without its price is refused, and what is refused stays in the fields (#1169).
 // - « Surfaces »: a value typed does not redraw the grid; the focus goes on to the next field.
 // - ⚙ Objectifs, « Alerte froid prolongé » (#599): choosing in a list keeps it where it was on
 //   screen (the card is drawn again around it; WebKit sent the page up), and keeps the focus.
+// - the network coming back in the middle of a typing (#1168) does not redraw the form.
+// - ⚙ Foyer, « Mode locataire » (#1167): a lease date typed digit by digit is the one saved; left
+//   incomplete or the wrong way round, it goes back and the card says why.
+// - Outils › Absences (#1171): two days the wrong way round, or one missing, are said and not noted.
+// - « Télécharger une sauvegarde chiffrée » pressed twice (#1172): one file, and the button says its label again.
 // Run after `npm run build`: node e2e/logement.mjs (port: E2E_PORT; E2E_BROWSER=webkit|chromium).
 // Captures in e2e/screenshots/logement-*.png.
 import { chromium, webkit } from 'playwright';
-import { goto, openDemo, ready, seriousAxe, startPreview, frames } from './lib.mjs';
+import { goto, openDemo, ready, seriousAxe, settled, startPreview, frames, turn } from './lib.mjs';
 import { capturesOut } from './captures.mjs';
 
 const BROWSER = process.env.E2E_BROWSER === 'webkit' ? 'webkit' : 'chromium';
@@ -24,8 +30,8 @@ const SHORT = { timeout: 5000 };
 // fictive values, recognisable in the storage if they were ever kept in clear
 const TYPED = { commune: 'Villefictive-sur-Test', lat: '44,123', lon: '3,456', roof: 'Toit du test' };
 
-const newPage = async () => {
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: BROWSER === 'chromium' });
+const newPage = async (options = {}) => {
+  const ctx = await browser.newContext({ ...options, viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: BROWSER === 'chromium' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${BROWSER}: erreur JS ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${BROWSER}: console ${m.text()}`));
@@ -158,6 +164,54 @@ try {
     check(w.efficiency === 85, `bois : rendement perdu au premier achat (${JSON.stringify(w)})`);
     check(await page.locator('#wood-card details:has(#wood-eff)').evaluate((d) => d.open).catch(() => false), 'bois : « Hypothèses » replié après un achat');
     await wood.screenshot({ path: `${OUT}/logement-${BROWSER}-bois.png` });
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ Saisies refusées (#1169)
+  await part('refus', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'parametres-logement');
+    const wood = async () => JSON.parse(await page.locator('#wood-card .sim-json').innerText());
+    const said = () => page.locator('#wood-card [role=status]').innerText(SHORT).catch(() => '');
+    const fields = async () => `${await value(page, '#wood-steres')}|${await value(page, '#wood-species')}|${await value(page, '#wood-moisture')}|${await value(page, '#wood-price')}`;
+    const n = (await wood()).purchases.length;
+    await page.locator('#wood-new').evaluate((d) => (d.open = true));
+    await page.locator('#wood-steres').fill('7');
+    await page.locator('#wood-species').selectOption('resineux');
+    await page.locator('#wood-moisture').fill('25');
+    await page.locator('#wood-add').click();
+    await settled(page);
+    check((await wood()).purchases.length === n && /prix payé/.test(await said()), `#1169 : achat sans prix, ${(await wood()).purchases.length - n} noté(s), « ${await said()} »`);
+    check((await fields()) === '7|resineux|25|', `#1169 : achat refusé, le formulaire montre ${await fields()}`);
+    await page.locator('#wood-moisture').fill('70');
+    await page.locator('#wood-price').fill('480');
+    await page.locator('#wood-add').click();
+    await settled(page);
+    check((await wood()).purchases.length === n && /humidité/.test(await said()) && (await fields()) === '7|resineux|70|480', `#1169 : humidité refusée, le formulaire montre ${await fields()} (« ${await said()} »)`);
+    // 0 typed is a price: wood of one's own
+    await page.locator('#wood-moisture').fill('25');
+    await page.locator('#wood-price').fill('0');
+    await page.locator('#wood-add').click();
+    await page.waitForFunction((n) => JSON.parse(document.querySelector('#wood-card .sim-json')?.textContent ?? '{}').purchases?.length === n, n + 1, SHORT).catch(() => {});
+    await settled(page);
+    check((await wood()).purchases.some((p) => p.steres === 7 && p.price === 0), `#1169 : 0 € tapé refusé (« ${await said()} »)`);
+    // the reading of the wood burnt
+    await page.locator('#wood-burnt').evaluate((d) => (d.open = true));
+    await page.locator('#wood-burnt-kind').selectOption('left');
+    await page.locator('#wood-burnt-value').fill('500');
+    await page.locator('#wood-burn').click();
+    await settled(page);
+    const burnt = `${await value(page, '#wood-burnt-kind')}|${await value(page, '#wood-burnt-value')}`;
+    check(!(await wood()).burnt && /Relevé non noté/.test(await said()) && burnt === 'left|500', `#1169 : relevé refusé, le formulaire montre ${burnt} (« ${await said()} »)`);
+    // a radiator switched off, without its day
+    await page.locator('#stop-reason').selectOption({ index: 1 });
+    const reason = await value(page, '#stop-reason');
+    await page.locator('#stop-label').fill('poêle du test');
+    await page.locator('#stop-from').fill('');
+    await page.locator('#stop-add').click();
+    await settled(page);
+    const stop_ = `${await value(page, '#stop-reason')}|${await value(page, '#stop-label')}`;
+    check(/jour de l’arrêt/.test(await page.locator('#stopped-card [role=status]').innerText(SHORT).catch(() => '')) && stop_ === `${reason}|poêle du test`, `#1169 : radiateur arrêté refusé, le formulaire montre ${stop_}`);
     await ctx.close();
   });
 
@@ -318,6 +372,139 @@ try {
       await enter('[data-pn-drop] >> nth=0', 'rangées retirées');
     }
     if ((await page.locator('#panel-start').count()) > 0) await enter('#panel-start', 'saisie commencée');
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ ⚙ Foyer : dates du bail (#1167)
+  await part('bail', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'parametres-foyer');
+    await page.locator('#tenant-on').check();
+    await settled(page);
+    const lease = () => page.evaluate(() => JSON.parse(localStorage.getItem('intuis-history:tenant')));
+    const why = () => page.locator('#tenant-refused').innerText(SHORT).catch(() => '');
+    const shown = async () => `${await value(page, '#tenant-from')} → ${await value(page, '#tenant-to')}`;
+    const set = async (sel, v) => {
+      await page.locator(sel).fill(v);
+      await page.locator(sel).blur();
+      await settled(page);
+    };
+    await set('#tenant-from', '2024-07-01');
+    await set('#tenant-to', '2025-06-30');
+    check((await shown()) === '2024-07-01 → 2025-06-30' && !(await why()), `bail : dates non gardées (${await shown()}, « ${await why()} »)`);
+    for (const [sel, v, said] of [['#tenant-to', '2023-03-10', /^Fin du bail au 10 mars 2023, avant son début/], ['#tenant-from', '2025-12-01', /^Début du bail au .* décembre 2025, après sa fin/]]) {
+      await set(sel, v);
+      const l = await lease();
+      check(l.leaseFrom === '2024-07-01' && l.leaseTo === '2025-06-30' && said.test(await why()), `#1167 : bail à l'envers (${sel} ${v}) : ${JSON.stringify(l)}, « ${await why()} »`);
+      check((await shown()) === '2024-07-01 → 2025-06-30', `#1167 : bail à l'envers, le champ montre ${await shown()}`);
+    }
+    // emptied, the end is removed (the lease still runs)
+    await set('#tenant-to', '');
+    check((await lease()).leaseTo === null && !(await why()), `bail : fin vidée encore gardée (${JSON.stringify(await lease())}, « ${await why()} »)`);
+    // WebKit on Linux takes no digit in a date field (see #981 in features.mjs)
+    if (BROWSER === 'chromium') {
+      const type = async (sel, digits) => {
+        await page.locator(sel).focus();
+        for (const d of digits) {
+          await page.keyboard.press(d);
+          await turn(page); // typed slowly: what a digit starts has run before the next one
+        }
+      };
+      await type('#tenant-from', '11152023'); // the browser of the test types month first
+      await page.locator('#tenant-from').blur();
+      await settled(page);
+      check((await lease()).leaseFrom === '2023-11-15', `#1167 : 15/11/2023 tapé chiffre à chiffre devient ${(await lease()).leaseFrom}`);
+      // closed in the middle of the typing, the device keeps the date of before
+      await type('#tenant-from', '120502');
+      await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      check((await lease()).leaseFrom === '2023-11-15', `#1167 : fermée en pleine frappe, l'appli garde ${(await lease()).leaseFrom}`);
+      // left by another field of the form: back to the date of before, and it is said
+      await page.locator('#tenant-price').click();
+      await settled(page);
+      check((await lease()).leaseFrom === '2023-11-15' && /reste au 15 novembre 2023/.test(await why()), `#1167 : date incomplète, ${JSON.stringify(await lease())}, « ${await why()} »`);
+      check((await page.evaluate(() => document.activeElement?.id)) === 'tenant-price', '#1167 : le champ touché après une date incomplète perd le focus');
+    }
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ le réseau revient pendant une saisie (#1168)
+  await part('réseau', async () => {
+    const { ctx, page } = await newPage({ serviceWorkers: 'block' }); // it would answer before the route
+    // a document that failed: it is asked again, and the page drawn, once the network is back
+    let cut = true;
+    let asked = 0;
+    await page.route('**/solar.enc.json', (r) => {
+      asked++;
+      return cut ? r.fulfill({ status: 503 }) : r.continue();
+    });
+    await openDemo(page, base, null, 'parametres-logement');
+    await page.locator('#wood-new').evaluate((d) => (d.open = true));
+    await page.locator('#wood-steres').fill('7');
+    await page.locator('#wood-price').click();
+    await page.keyboard.type('48');
+    cut = false;
+    asked = 0;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await settled(page);
+    await page.keyboard.type('0');
+    check((await value(page, '#wood-steres')) === '7' && (await value(page, '#wood-price')) === '480', `#1168 : le réseau revient, la saisie devient ${await value(page, '#wood-steres')} stère(s) à « ${await value(page, '#wood-price')} » €`);
+    await page.locator('#wood-price').blur();
+    await settled(page);
+    check(asked > 0, '#1168 : champ quitté, le document manquant n’est pas redemandé');
+    // #1165: a failure the network never announced is tried again on coming back to the app
+    cut = true;
+    await page.reload();
+    await openDemo(page, base, null, 'parametres-logement');
+    cut = false;
+    asked = 0;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await settled(page);
+    check(asked > 0, '#1165 : retour dans l’application, le document en échec n’est pas redemandé');
+    for (let i = errors.length - 1; i >= 0; i--) if (/console .*503/.test(errors[i])) errors.splice(i, 1); // the failure asked for
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ Outils › Absences : dates à l'envers (#1171)
+  await part('absences', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'outils-absences');
+    const list = page.locator('.absence-list li');
+    await page.locator('#abs-add').waitFor(SHORT);
+    const added = () => list.filter({ hasText: 'ajoutée' }).allInnerTexts();
+    const add = async (from, to) => {
+      await page.locator('#abs-from').fill(from);
+      await page.locator('#abs-to').fill(to);
+      await page.locator('#abs-add').click();
+      await settled(page);
+    };
+    for (const [from, to, said] of [['2026-03-20', '2026-03-10', /dernier jour \(.*10 mars 2026\) est avant le premier/], ['', '2026-03-10', /premier et le dernier jour/]]) {
+      await add(from, to);
+      const why = await page.locator('#abs-refused').innerText(SHORT).catch(() => '');
+      check(said.test(why) && (await added()).length === 0, `#1171 : absence du « ${from} » au « ${to} » : « ${why} », notée : ${await added()}`);
+      check((await value(page, '#abs-from')) === from && (await value(page, '#abs-to')) === to, `#1171 : la saisie refusée est perdue (${await value(page, '#abs-from')} → ${await value(page, '#abs-to')})`);
+    }
+    for (const v of await seriousAxe(page)) errors.push(`${BROWSER} absences : axe « ${v.id} » → ${v.targets.join(' | ')}`);
+    await add('2026-03-20', '2026-03-20');
+    await list.filter({ hasText: 'ajoutée' }).first().waitFor(SHORT).catch(() => {});
+    check(/\b1 jour, ajoutée/.test((await added()).join()) && !/\b1 jours/.test((await added()).join()) && !(await page.locator('#abs-refused').innerText()), `#1171 : absence d'un jour : ${await added()}`);
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ Sauvegarde chiffrée : deux touches (#1172)
+  await part('sauvegarde', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'outils-exports');
+    const button = page.locator('#backup');
+    const label = await button.innerText();
+    let files = 0;
+    page.on('download', () => files++);
+    await button.evaluate((b) => (b.click(), b.click()));
+    await page.waitForFunction(() => /téléchargée|impossible/.test(document.getElementById('backup').textContent), null, { timeout: 30000 });
+    await button.evaluate((b) => b.click()); // while it still says the result
+    // the label comes back by itself (after 4 s), and the button acts again
+    await page.waitForFunction((l) => document.getElementById('backup').innerText === l, label, { timeout: 10000 }).catch(() => {});
+    check((await button.innerText()) === label && files === 1, `#1172 : deux touches, ${files} sauvegarde(s), le bouton dit « ${await button.innerText()} »`);
+    check((await button.getAttribute('aria-disabled')) === null, '#1172 : le bouton reste inactif');
     await ctx.close();
   });
 

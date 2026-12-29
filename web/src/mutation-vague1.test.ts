@@ -66,16 +66,18 @@ describe('money.ts (#358)', () => {
 
   it('budget : profil seulement avec une projection ≥ le consommé et des kWh déjà comptés', () => {
     // projection below what is already consumed: prorata
-    expect(budgetStatus(1000, 500, 2000, 1500, 100, 365).method).toBe('prorata');
+    expect(budgetStatus(1000, 500, 2000, 1500, 100, 365)!.method).toBe('prorata');
     // projection equal to the consumption: profile, nothing more to come
     const eq = budgetStatus(1000, 500, 2000, 2000, 100, 365);
     expect(eq).toMatchObject({ method: 'profile', projected: 500 });
-    // nothing consumed yet: prorata (no price per kWh to extrapolate with)
-    expect(budgetStatus(1000, 0, 0, 100, 100, 365).method).toBe('prorata');
-    // first day not yet elapsed: the spending stays as it is (no division by zero)
-    expect(budgetStatus(1000, 50, 10, null, 0, 365).projected).toBe(50);
+    // nothing spent yet: no price per kWh, no projection (never « 0 € » for the year, #1166)
+    expect(budgetStatus(1000, 0, 0, 100, 100, 365)).toBeNull();
+    // under seven days without a previous year: no projection (#1166)
+    expect(budgetStatus(1000, 50, 10, null, 0, 365)).toBeNull();
+    expect(budgetStatus(1000, 60, 10, null, 6, 365)).toBeNull();
+    expect(budgetStatus(1000, 70, 10, null, 7, 365)).toMatchObject({ method: 'prorata', projected: 3650 });
     // exactly on budget: not « over »
-    const on = budgetStatus(1000, 1000, 2000, 2000, 100, 365);
+    const on = budgetStatus(1000, 1000, 2000, 2000, 100, 365)!;
     expect(on.gap).toBe(0);
     expect(on.over).toBe(false);
   });

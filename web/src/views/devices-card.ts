@@ -159,7 +159,7 @@ function shellySection(): string {
   const plugs = ds!.shelly?.plugs ?? {};
   const series = Object.entries(plugs).filter(([, p]) => p.usable !== false && !p.channels);
   if (!series.some(([, p]) => p.parent)) return '';
-  const prefs = readShellyPrefs();
+  const prefs = readShellyPrefs(ds!.source);
   const opts = (key: string) =>
     (Object.keys(ROLE_LABEL) as ShellyRole[]).map((r) => `<option value="${r}" ${(prefs.roles[key] ?? '') === r ? 'selected' : ''}>${esc(ROLE_LABEL[r])}</option>`).join('');
   return `<h3>Compteurs Shelly à pinces</h3>
@@ -184,7 +184,7 @@ function shellySection(): string {
 function merossSection(doc: Awaited<ReturnType<typeof loadMeross>>): string {
   const plugs = Object.entries(doc?.plugs ?? {});
   if (!plugs.length) return '';
-  const prefs = readShellyPrefs();
+  const prefs = readShellyPrefs(ds!.source);
   return `<h3>Prises Meross</h3>
     <p class="hint muted">Nommez chaque appareil branché : le nom est enregistré sur cet appareil seulement, jamais envoyé. Sans nom, celui de l’application Meross.</p>
     ${table(
@@ -203,13 +203,13 @@ function bindShelly(el: HTMLElement) {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
     const key = t.dataset.shellyName ?? t.dataset.shellyRole;
     if (!key) return;
-    const prefs = readShellyPrefs();
+    const prefs = readShellyPrefs(ds!.source);
     if (t.dataset.shellyName !== undefined) {
       if (t.value.trim()) prefs.names[key] = t.value;
       else delete prefs.names[key];
     } else if (t.value === 'main' || t.value === 'water') prefs.roles[key] = t.value;
     else delete prefs.roles[key];
-    writeShellyPrefs(prefs);
+    writeShellyPrefs(prefs, ds!.source);
   });
 }
 

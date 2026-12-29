@@ -33,21 +33,21 @@ export function readNumberForm(form: ParentNode, attr: string): Record<string, n
 }
 
 /**
- * The inputs kept on this device under `key` (an lsKey): read back through `parse`, never thrown
+ * The inputs kept on this device under `key` (an lsKey, by source: #1163): read back through `parse`, never thrown
  * (private browsing, storage full: kept for this visit only).
  */
-export function inputStore<T>(key: string, parse: (v: unknown) => T): { load: () => T; save: (v: T) => void } {
+export function inputStore<T>(key: () => string, parse: (v: unknown) => T): { load: () => T; save: (v: T) => void } {
   return {
     load() {
       try {
-        return parse(JSON.parse(localStorage.getItem(key) ?? '{}'));
+        return parse(JSON.parse(localStorage.getItem(key()) ?? '{}'));
       } catch {
         return parse({});
       }
     },
     save(v) {
       try {
-        localStorage.setItem(key, JSON.stringify(v));
+        localStorage.setItem(key(), JSON.stringify(v));
       } catch {
         /* kept for this visit */
       }

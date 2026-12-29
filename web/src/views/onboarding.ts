@@ -138,7 +138,7 @@ export function renderOnboarding(view: HTMLElement, route: Route) {
   const step = route.page === 'bienvenue' ? route.step : 1;
   const body = step === 1 ? welcome() : step === 2 ? who() : step === 3 ? sources() : contract();
   view.innerHTML = html`<section class="onb-step" aria-labelledby="page-title">${body}</section>
-  ${demo() ? '<p class="hint muted onb-demo">Démo : ce parcours n\'enregistre rien.</p>' : ''}`;
+  ${demo() ? '<p class="hint muted onb-demo">Démo : ce parcours ne change aucun réglage de votre logement.</p>' : ''}`;
 }
 
 // ------------------------------------------------------------------ events

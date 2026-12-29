@@ -54,11 +54,11 @@ describe('#240 projection and verdict with a partial first year', () => {
   const recs = days('2024-06-01', '2025-11-09', perDay);
   it('ignores a previous year that does not start on 1 January', () => {
     expect(projectYear(recs, '2025-11-09')).toBeNull();
-    // the old behaviour used 2024 anyway: more than twice the real year
+    // the old behaviour used 2024 anyway: well above the real year
     const old = projectYear(recs, '2025-11-09', '0000-01-01')!;
     const real = days('2025-01-01', '2025-12-31', perDay).reduce((s, r) => s + r.kwh, 0);
     expect(Math.round(real)).toBe(5806);
-    expect(Math.round(old.projected)).toBe(13618); // before the fix: 2.3 times the real year
+    expect(Math.round(old.projected)).toBe(7416); // still a quarter too much; 13 618 before the pace was bounded (#1166)
   });
   it('keeps the full previous years', () => {
     const full = days('2023-01-01', '2025-11-09', perDay);
@@ -76,12 +76,12 @@ describe('#240 projection and verdict with a partial first year', () => {
 });
 
 describe('#244 budget prorata counts the last day', () => {
-  it('2 January: two days paid out of 365', () => {
-    const b = budgetStatus(1000, 10, 0, null, dayOfYear('2026-01-02') + 1, 365);
-    expect(b.projected).toBeCloseTo((10 * 365) / 2);
+  it('10 January: ten days paid out of 365', () => {
+    const b = budgetStatus(1000, 10, 0, null, dayOfYear('2026-01-10') + 1, 365)!;
+    expect(b.projected).toBeCloseTo((10 * 365) / 10);
   });
   it('31 December: the projection is the spending', () => {
-    const b = budgetStatus(1000, 900, 0, null, dayOfYear('2026-12-31') + 1, 365);
+    const b = budgetStatus(1000, 900, 0, null, dayOfYear('2026-12-31') + 1, 365)!;
     expect(b.projected).toBeCloseTo(900);
   });
 });

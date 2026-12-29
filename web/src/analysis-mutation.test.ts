@@ -163,10 +163,12 @@ describe('#678 : la droite de la signature', () => {
 });
 
 describe('#678 : la projection de fin d’année', () => {
+  // the pace counts from thirty days read (#1166): thirty days read at 0 kWh, no kWh changed
+  const read30 = span('2024-04-01', '2024-04-30').map((d) => rec(d, 0));
   it('le premier jour des données, même rangées dans le désordre (module rechargé)', async () => {
     vi.resetModules();
     const m = await import('./analysis');
-    const recs = [rec('2024-03-01', 10), rec('2023-01-01', 10), rec('2023-12-01', 30), rec('2024-01-15', 5)];
+    const recs = [...read30, rec('2024-03-01', 10), rec('2023-01-01', 10), rec('2023-12-01', 30), rec('2024-01-15', 5)];
     // 2023 measured from 1 January: ratio 30 / 10 = 3
     expect(m.projectYear(recs, '2024-06-30')).toEqual({ projected: 15 * 4, ytd: 15, basis: 1 });
     // first day 2024-03-01 (the first record): 2023 not measured from 1 January
@@ -174,11 +176,11 @@ describe('#678 : la projection de fin d’année', () => {
     expect(m.verdict([rec('2024-01-10', 4), rec('2023-01-10', 2)], '2024-01-10', '2024-01-10', null)!.expected).toBe(2);
   });
   it('les jours après le dernier jour et les années suivantes ne comptent pas', () => {
-    const recs = [rec('2023-03-01', 10), rec('2023-09-01', 20), rec('2024-03-01', 5), rec('2024-09-01', 100), rec('2025-03-01', 7), rec('2025-09-01', 1)];
+    const recs = [...read30, rec('2023-03-01', 10), rec('2023-09-01', 20), rec('2024-03-01', 5), rec('2024-09-01', 100), rec('2025-03-01', 7), rec('2025-09-01', 1)];
     expect(projectYear(recs, '2024-06-30', '2023-01-01')).toEqual({ projected: 5 * 3, ytd: 5, basis: 1 });
   });
   it('une année d’avant sans « jusqu’ici » ou sans « reste » n’est pas une base', () => {
-    const recs = [rec('2021-03-01', 10), rec('2022-09-01', 40), rec('2023-03-01', 10), rec('2023-09-01', 20), rec('2024-03-01', 5), rec('2022-03-01', 0), rec('2021-09-01', 0)];
+    const recs = [...read30, rec('2021-03-01', 10), rec('2022-09-01', 40), rec('2023-03-01', 10), rec('2023-09-01', 20), rec('2024-03-01', 5), rec('2022-03-01', 0), rec('2021-09-01', 0)];
     expect(projectYear(recs, '2024-06-30', '2021-01-01')).toEqual({ projected: 5 * 3, ytd: 5, basis: 1 });
   });
 });

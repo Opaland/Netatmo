@@ -4,8 +4,8 @@
 import { addDays } from './aggregate';
 import type { TrveRow } from './analysis';
 import { withUnit } from './glossary';
-import { type BillPlan, type BudgetScope, validBudgetScope, validPlan } from './bill';
-import { lsKey } from './scope';
+import { BILL_MIN_DAYS, type BillPlan, type BudgetScope, validBudgetScope, validPlan } from './bill';
+import { lsKey, sourceKey } from './scope';
 
 // ------------------------------------------------------------------ preferences (per device)
 export const LS_BUDGET = lsKey('budget');
@@ -18,11 +18,8 @@ export const LS_BUDGET_SCOPE = lsKey('budget-scope');
 /** #801: « 1 » while the alert « budget dépassé en projection » is on (its hysteresis: bill.ts, budgetAlert). */
 export const LS_BUDGET_ALERT = lsKey('budget-alert');
 
-/**
- * #1118: the name a setting is kept under on this device. The demo (made-up home) has its own:
- * it neither shows nor replaces what was typed for the real one, whose names stay as they were.
- */
-export const sourceKey = (key: string, source: string) => (source === 'demo' ? `${key}:demo` : key);
+/** Used with every key of this file; lives with the names of the app (scope.ts). */
+export { sourceKey };
 
 function readNumber(key: string, ok: (v: number) => boolean): number | null {
   try {
@@ -80,7 +77,8 @@ export interface BudgetStatus {
 /**
  * Projected spending: what is already spent, plus the kWh still expected this year
  * (year-end projection of the consumption) at the average price paid so far. Without
- * previous years, prorata of the days elapsed.
+ * previous years, prorata of the days elapsed. Null (nothing is projected, #1166) when that prorata
+ * would rest on under BILL_MIN_DAYS days, or on nothing spent.
  */
 export function budgetStatus(
   budget: number,
@@ -90,7 +88,7 @@ export function budgetStatus(
   /** Days elapsed, the last day included (1 Jan = 1, #244). */
   daysElapsed: number,
   daysInYear: number,
-): BudgetStatus {
+): BudgetStatus | null {
   let projected: number;
   let share: number;
   let method: BudgetStatus['method'];
@@ -100,8 +98,9 @@ export function budgetStatus(
     share = ytdKwh / projectedKwh;
     method = 'profile';
   } else {
+    if (daysElapsed < BILL_MIN_DAYS || spent <= 0) return null;
     share = Math.min(1, daysElapsed / daysInYear);
-    projected = share > 0 ? spent / share : spent;
+    projected = spent / share;
     method = 'prorata';
   }
   const gap = projected - budget;

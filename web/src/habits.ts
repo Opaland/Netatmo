@@ -226,6 +226,14 @@ export function mergeAbsences(detected: AbsencePeriod[], edits: AbsenceEdits): (
   return out.sort((a, b) => (a.from < b.from ? 1 : -1));
 }
 
+/** #1171: why an absence typed by hand is not noted (days of the history, in order), null when it can be. */
+export function absenceRefusal(from: string, to: string, first: string, last: string, say: (day: string) => string): string | null {
+  if (!from || !to) return 'Absence non notée : indiquez le premier et le dernier jour (le même pour un seul jour).';
+  if (to < from) return `Absence non notée : le dernier jour (${say(to)}) est avant le premier (${say(from)}).`;
+  if (from < first || to > last) return `Absence non notée : l’historique va du ${say(first)} au ${say(last)}.`;
+  return null;
+}
+
 export interface AbsenceEdits {
   dismissed: string[]; // first day of a detected period that was not an absence
   added: Period[];

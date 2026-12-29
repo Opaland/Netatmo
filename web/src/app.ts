@@ -10,7 +10,7 @@ import { KVAS, sameContract, validContract, validPeriod } from './contract';
 import type { ContractPeriod } from './offers';
 import { DEFAULT_LOCK_MINUTES, lockMinutes } from './session';
 import { validGoals } from './goal';
-import { lsKey } from './scope';
+import { currentSource, lsKey, openSource, sourceKey } from './scope';
 import { ROOM_ID as ID } from './room-id';
 import { DatasetDoc, DatasetHooks } from './loader';
 import { track } from './ready';
@@ -238,12 +238,28 @@ export function parseState(raw: unknown): State {
 }
 
 const LS_KEY = lsKey('state');
-export function loadState(): State {
+/**
+ * #1163: the settings of the device itself, common to the real home and to the demo. Every other
+ * field of State belongs to the home it was set for: the demo has its own (`sourceKey`). Kept
+ * apart as well: a theme chosen in the demo must not create the state of a real home never opened
+ * here (its first launch would be skipped, onboarding.ts).
+ */
+const DEVICE_FIELDS = ['theme', 'lockAfter', 'showTables', 'chart'] as const satisfies readonly (keyof State)[];
+const DEVICE_KEY = lsKey('device');
+const deviceOf = (o: object) => Object.fromEntries(DEVICE_FIELDS.filter((k) => Object.hasOwn(o, k)).map((k) => [k, (o as State)[k]]));
+function stored(key: string): Record<string, unknown> {
   try {
-    return parseState(JSON.parse(localStorage.getItem(LS_KEY) ?? '{}'));
+    const v: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   } catch {
-    return { ...DEFAULT };
+    return {}; // damaged, or storage unavailable
   }
+}
+/** The state of a source; the device settings, saved with the real home before #1163, are still read there. */
+export function loadState(source = 'data'): State {
+  const own = { ...stored(sourceKey(LS_KEY, source)) };
+  for (const k of DEVICE_FIELDS) delete own[k];
+  return parseState({ ...own, ...deviceOf(stored(LS_KEY)), ...deviceOf(stored(DEVICE_KEY)) });
 }
 
 /** Current state (live binding: always read it as `state`, never copy it). */
@@ -254,7 +270,9 @@ export let state = loadState();
 export function keepState(patch: Partial<State>) {
   state = { ...state, ...patch };
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(state));
+    localStorage.setItem(sourceKey(LS_KEY, currentSource()), JSON.stringify(state));
+    const device = deviceOf(patch);
+    if (Object.keys(device).length) localStorage.setItem(DEVICE_KEY, JSON.stringify({ ...stored(DEVICE_KEY), ...device }));
   } catch {
     /* storage unavailable */
   }
@@ -266,9 +284,11 @@ export function setState(patch: Partial<State>) {
 
 // ------------------------------------------------------------------ render hook
 let renderer: () => void = () => {};
-/** main.ts registers the shell renderer here. */
-export function setRenderer(fn: () => void) {
+let unasked: () => void = () => {};
+/** main.ts registers the shell renderer here, and `aside`, for a redraw that nobody asked for (it waits for the field being typed). */
+export function setRenderer(fn: () => void, aside = fn) {
   renderer = fn;
+  unasked = aside;
 }
 export function rerender() {
   renderer();
@@ -314,7 +334,14 @@ if (typeof window !== 'undefined') {
     const partial = forgetPartialLoads(); // #988: loads made offline without a month
     if (!ds || (!partial && !docs.some((d) => d.status(ds) === 'failed'))) return;
     for (const d of docs) partial ? d.reset() : d.retry();
-    rerender();
+    unasked(); // #1168: not under the fingers of who is typing
+  });
+  // #1165: online, a failure the network never announced is tried again on coming back to the app
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || navigator.onLine === false || !ds) return;
+    const failed = docs.filter((d) => d.status(ds) === 'failed');
+    failed.forEach((d) => d.retry());
+    if (failed.length) unasked();
   });
 }
 
@@ -327,6 +354,12 @@ export function activeRooms() {
 export function setDataset(next: Dataset | null) {
   const fresh = next !== raw;
   raw = next;
+  if (next && next.source !== currentSource()) {
+    // #1163: the demo opened after the real home, or the reverse: each has its own settings. Locking
+    // changes nothing: what a view still saves goes to the source it was shown for.
+    openSource(next.source);
+    state = { ...loadState(next.source), ...deviceOf(state) };
+  }
   if (!next) revealed = false; // S-12.2: the detail stays visible only until the next lock
   applyDisplay(fresh);
 }

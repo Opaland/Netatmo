@@ -16,6 +16,7 @@ import { type RememberedKey, freshKey } from './session';
 import { askPersistence, writeMark } from './storage';
 import { KEY_DB } from './scope';
 import { track } from './ready';
+import { isFromCache } from './sw-cache-mark';
 
 export type Source = 'data' | 'demo';
 
@@ -30,10 +31,24 @@ export function dataDir(source: Source, search: string = typeof location === 'un
   return name && /^[a-z0-9-]{1,40}$/.test(name) ? `demo-fixtures/${name}` : 'demo';
 }
 
+/**
+ * #1164: where a dataset was read. `metaKept`: its meta is the copy of this device (offline, or a
+ * network too slow), so the other copies are expected. `mixed`: its meta came from the network and
+ * at least one document did not: that one may be older. One object for the raw dataset and its
+ * household view: a document read on demand later on can still mark it.
+ */
+export interface Reading {
+  metaKept: boolean;
+  mixed: boolean;
+  /** « Actualiser » already done for this collection: not offered a second time for it. */
+  refreshed?: boolean;
+}
+
 export interface Dataset {
   source: Source;
   key: CryptoKey;
   meta: Meta;
+  reading?: Reading;
   records: DayRecord[];
   tariffs: TariffMap;
   temps: Map<string, Map<string, [number, number | null]>>; // room -> day -> [measured, setpoint]
@@ -209,42 +224,93 @@ interface YearDoc {
 
 export class NoData extends Error {}
 
+/** #1164: the documents (and their envelopes) the service worker answered from its cache. */
+const kept = new WeakSet<object>();
+const isKept = (doc: unknown): boolean => !!doc && typeof doc === 'object' && kept.has(doc);
+function markKept<T>(doc: T, from: boolean): T {
+  if (from && doc && typeof doc === 'object') kept.add(doc);
+  return doc;
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const resp = await fetch(url, { cache: 'no-cache' });
   // 404 on GitHub Pages; dev/preview servers answer missing files with index.html.
   if (resp.status === 404 || (resp.headers.get('content-type') ?? '').includes('text/html')) throw new NoData(url);
   if (!resp.ok) throw new Error(`${url} : HTTP ${resp.status}`);
-  return (await resp.json()) as T;
+  return markKept((await resp.json()) as T, isFromCache(resp));
+}
+
+/** An encrypted document of `source`, opened. */
+async function sealed<T>(source: Source, name: string, key: CryptoKey): Promise<T> {
+  const env = await getJson<Envelope>(`${dataDir(source)}/${name}.enc.json`);
+  return markKept(await decryptEnvelope<T>(env, key), isKept(env));
 }
 
 async function optional<T>(source: Source, name: string, key: CryptoKey): Promise<T | null> {
   try {
-    return await decryptEnvelope<T>(await getJson<Envelope>(`${dataDir(source)}/${name}.enc.json`), key);
+    return await sealed<T>(source, name, key);
   } catch (err) {
     if (err instanceof NoData) return null;
     throw err;
   }
 }
 
+/**
+ * #1164: a document read on demand. A copy of this device beside a meta that came from the network may
+ * be older than it: online, the dataset is mixed (« Actualiser » is offered again); offline, it is
+ * read again when the network comes back, as a load without a month (#988).
+ */
+async function onDemand<T>(ds: Dataset, name: string): Promise<T | null> {
+  const read = () => optional<T>(ds.source, name, ds.key);
+  const doc = await read().catch(async (err: unknown) => {
+    // #1165: online, a request the network dropped is made once more before the failure is said
+    if (!(err instanceof TypeError) || !online()) throw err;
+    await new Promise((done) => setTimeout(done, RETRY_MS));
+    return read();
+  });
+  if (isKept(doc) && ds.reading && !ds.reading.metaKept) {
+    if (online()) ds.reading.mixed = true;
+    else {
+      incomplete.add(doc as object);
+      partial.push(() => {}); // a document kept by its view only (loadSolarDoc) is read again too
+    }
+  }
+  return doc;
+}
+const RETRY_MS = 1000;
+
+/** What is read in a document keeps its mark (`isPartial`). */
+function shaped<T extends object>(doc: unknown, out: T | null): T | null {
+  if (out && isPartial(doc as object | null)) incomplete.add(out);
+  return out;
+}
+
 /** #988: the document of each year of a fine series: its yearly file and its monthly files. */
 async function yearDocs<T extends object>(ds: Dataset, kind: FineKind, years: number[]): Promise<{ docs: (T | null)[]; lost: boolean }> {
   // Offline, a month never downloaded is left out: what the device has stays shown. Nothing at all
-  // read: the load fails, as before. A yearly file that cannot be fetched fails it too.
+  // read: the load fails, as before. A yearly file that cannot be fetched fails it too, and so does
+  // any file online (#1165): a passing failure is said and tried again, never shown as complete.
   let failure: TypeError | null = null;
+  let old = false; // #1164
   const read = (name: string) =>
-    optional<T>(ds.source, name, ds.key).catch((err: unknown) => {
-      if (!(err instanceof TypeError) || !/^\d{4}-\d{2}\./.test(name)) throw err;
+    onDemand<T>(ds, name).then((doc) => ((old ||= !!doc && incomplete.has(doc)), doc)).catch((err: unknown) => {
+      if (online() || !(err instanceof TypeError) || !/^\d{4}-\d{2}\./.test(name)) throw err;
       failure = err;
       return null;
     });
   const docs = await Promise.all(years.map(async (y) => mergeParts(await Promise.all(partNames(ds.meta, kind, y).map(read)))));
   if (failure && docs.every((d) => !d)) throw failure;
-  return { docs, lost: !!failure };
+  return { docs, lost: !!failure || old };
 }
+
+const online = () => navigator.onLine !== false;
 
 // #988: the loads made without a month, forgotten when the network comes back (app.ts).
 const incomplete = new WeakSet<object>();
 let partial: (() => void)[] = [];
+/** #1165: a document read on demand offline without a month, or from an older copy (#1164): what is
+ * built from it says so. */
+export const isPartial = (doc: object | null | undefined): boolean => !!doc && incomplete.has(doc);
 /** Forget them; true when there were some (what was built from them is to be loaded again). */
 export function forgetPartialLoads(): boolean {
   const forget = partial.splice(0);
@@ -282,18 +348,20 @@ export async function openRemembered(source: Source, key: CryptoKey, open = load
 }
 
 
-/** `meta.updated` as published now (new-data.ts): has the collection moved on since `ds` was read? */
+/** `meta.updated` as published now (new-data.ts): has the collection moved on since `ds` was read?
+ * #1164: the copy of this device, when it says nothing newer, is no answer: a failed read. */
 export async function readUpdated(ds: Dataset): Promise<string | undefined> {
-  return (await decryptEnvelope<Meta>(await getJson<Envelope>(`${dataDir(ds.source)}/meta.enc.json`), ds.key)).updated;
+  const meta = await sealed<Meta>(ds.source, 'meta', ds.key);
+  if (isKept(meta) && !(meta.updated > ds.meta.updated)) throw new Error('meta : copie de cet appareil');
+  return meta.updated;
 }
 
 export async function load(source: Source, key: CryptoKey): Promise<Dataset> {
-  const meta = await decryptEnvelope<Meta>(await getJson<Envelope>(`${dataDir(source)}/meta.enc.json`), key);
+  const meta = await sealed<Meta>(source, 'meta', key);
   const [years, weatherDoc, linkyDoc, insights, trve, station, offers, tempo, shelly, devices] = await Promise.all([
     Promise.all(
       meta.years.map(async (y) => {
-        const doc = await decryptEnvelope<YearDoc>(await getJson<Envelope>(`${dataDir(source)}/${y}.enc.json`), key);
-        return [String(y), doc] as const;
+        return [String(y), await sealed<YearDoc>(source, String(y), key)] as const;
       }),
     ),
     optional<{
@@ -346,10 +414,12 @@ export async function load(source: Source, key: CryptoKey): Promise<Dataset> {
   const outdoor = weatherDoc?.outdoor ? new Map(Object.entries(weatherDoc.outdoor)) : null;
   // #278: the gateway colour fills the days the public calendar lacks (only when both agree).
   const tempoCheck = fillTempo(tempo.days, devices?.tempo, meta.last_day ?? '9999-12-31');
+  const metaKept = isKept(meta);
   return {
     source,
     key,
     meta,
+    reading: { metaKept, mixed: !metaKept && [...years.map(([, d]) => d), weatherDoc, linkyDoc, insights, station, shelly, devices].some(isKept) },
     records: toRecords(meta, Object.fromEntries(years.map(([y, d]) => [y, d.daily ?? {}]))),
     tariffs,
     temps,
@@ -392,6 +462,13 @@ export function clearDataCaches() {
 let merged = new WeakMap<Hourly, WeakMap<Map<string, string>, Hourly>>();
 clearDataCaches();
 
+/** #1165: the network came back during the load: the `online` event found nothing to forget, so the
+ * load is made again here (online, a month that fails is a failure). */
+async function whole<V>(fetch: () => Promise<V>): Promise<V> {
+  const v = await fetch();
+  return incomplete.has(v as object) && online() ? fetch() : v;
+}
+
 /** One load per (data key, name); a failed load is forgotten so that it can be tried again. */
 function once<V>(cache: Cache<V>, ds: Dataset, name: string, fetch: () => Promise<V>): Promise<V> {
   let m = cache.get(ds.key);
@@ -399,7 +476,7 @@ function once<V>(cache: Cache<V>, ds: Dataset, name: string, fetch: () => Promis
   let p = m.get(name);
   if (!p) {
     const own = m;
-    p = track(fetch()); // #260: counted until settled (view ready signal)
+    p = track(whole(fetch)); // #260: counted until settled (view ready signal)
     own.set(name, p);
     const drop = () => own.get(name) === p && own.delete(name);
     p.then((v) => {
@@ -459,6 +536,7 @@ export function mergeRooms(h: Hourly, roomMap: Map<string, string>): Hourly {
     for (const [k, kwh] of hours) m.set(k, (m.get(k) ?? 0) + kwh);
     out.set(room, m);
   }
+  if (incomplete.has(h)) incomplete.add(out);
   per.set(roomMap, out);
   return out;
 }
@@ -480,17 +558,17 @@ async function fetchStationHourly(ds: Dataset): Promise<StationHourly> {
 /** Daily room states from the hourly snapshots (E13, roomstate.enc.json), loaded on demand, once
  * per dataset (Confort, Analyse, Synthèse and the absences share it). */
 export function loadRoomState(ds: Dataset): Promise<import('./windows').RoomState | null> {
-  return once(caches.roomState, ds, 'roomstate', () => optional<import('./windows').RoomState>(ds.source, 'roomstate', ds.key));
+  return once(caches.roomState, ds, 'roomstate', () => onDemand<import('./windows').RoomState>(ds, 'roomstate'));
 }
 
 /** Home Assistant daily aggregates (S-1.18, ha.enc.json), loaded on demand. */
 export function loadHa(ds: Dataset): Promise<import('./ha').HaDoc | null> {
-  return once(caches.ha, ds, 'ha', () => optional<import('./ha').HaDoc>(ds.source, 'ha', ds.key));
+  return once(caches.ha, ds, 'ha', () => onDemand<import('./ha').HaDoc>(ds, 'ha'));
 }
 
 /** Shutter readings sent by the NAS (#200, volets.enc.json), loaded on demand; null without NAS. */
 export function loadVolets(ds: Dataset): Promise<import('./shutters').VoletsDoc | null> {
-  return once(caches.volets, ds, 'volets', () => optional<import('./shutters').VoletsDoc>(ds.source, 'volets', ds.key));
+  return once(caches.volets, ds, 'volets', () => onDemand<import('./shutters').VoletsDoc>(ds, 'volets'));
 }
 
 /**
@@ -501,56 +579,56 @@ export function loadVolets(ds: Dataset): Promise<import('./shutters').VoletsDoc 
 /** #720: the unusual days explained by the AI (daynotes.enc.json), once the collector wrote one. */
 export function loadDayNotes(ds: Dataset): Promise<DayNotes | null> {
   if (!ds.meta.has_day_notes) return Promise.resolve(null);
-  return once(caches.dayNotes, ds, 'daynotes', () => optional<DayNotes>(ds.source, 'daynotes', ds.key));
+  return once(caches.dayNotes, ds, 'daynotes', () => onDemand<DayNotes>(ds, 'daynotes'));
 }
 
 /** #721: the appliances of the last month commented by the AI (electromenager.enc.json), once written. */
 export function loadApplianceNote(ds: Dataset): Promise<ApplianceNote | null> {
   if (!ds.meta.has_appliance_note) return Promise.resolve(null);
-  return once(caches.applianceNote, ds, 'electromenager', async () => applianceNoteOf(await optional<unknown>(ds.source, 'electromenager', ds.key)));
+  return once(caches.applianceNote, ds, 'electromenager', () => onDemand<unknown>(ds, 'electromenager').then((d) => shaped(d, applianceNoteOf(d))));
 }
 
 /** #722: the reviews of the seasons and years written by the AI (bilan.enc.json), once written. */
 export function loadReviews(ds: Dataset): Promise<ReviewNotes | null> {
   if (!ds.meta.has_bilan) return Promise.resolve(null);
-  return once(caches.reviews, ds, 'bilan', () => optional<ReviewNotes>(ds.source, 'bilan', ds.key));
+  return once(caches.reviews, ds, 'bilan', () => onDemand<ReviewNotes>(ds, 'bilan'));
 }
 
 /** #727: the answers of the month to the fixed questions, written by the AI (questions-ia.enc.json), once written. */
 export function loadIaQuestions(ds: Dataset): Promise<IaQuestions | null> {
   if (!ds.meta.has_ia_questions) return Promise.resolve(null);
-  return once(caches.iaQuestions, ds, 'questions-ia', async () => iaQuestionsOf(await optional<unknown>(ds.source, 'questions-ia', ds.key)));
+  return once(caches.iaQuestions, ds, 'questions-ia', () => onDemand<unknown>(ds, 'questions-ia').then((d) => shaped(d, iaQuestionsOf(d))));
 }
 
 /** #793: « Le mot de la semaine » (semaine.enc.json), once written; its shape is checked by
  * week-note.ts, loaded with the card. */
 export function loadWeekNote(ds: Dataset): Promise<unknown> {
   if (!ds.meta.has_week_note) return Promise.resolve(null);
-  return once(caches.weekNote, ds, 'semaine', () => optional<unknown>(ds.source, 'semaine', ds.key));
+  return once(caches.weekNote, ds, 'semaine', () => onDemand<unknown>(ds, 'semaine'));
 }
 
 /** #792: the proposed changes of the schedule (reglages-ia.enc.json), once written; the shape is checked by
  * ia-reglages.ts, loaded with « Mes plannings ». */
 export function loadIaReglages(ds: Dataset): Promise<unknown> {
   if (!ds.meta.has_ia_reglages) return Promise.resolve(null);
-  return once(caches.iaReglages, ds, 'reglages-ia', () => optional<unknown>(ds.source, 'reglages-ia', ds.key));
+  return once(caches.iaReglages, ds, 'reglages-ia', () => onDemand<unknown>(ds, 'reglages-ia'));
 }
 
 /** #794: what the last change of tariff changes (tarif.enc.json), once written; its shape is checked by
  * tariff-note.ts, loaded with the card. */
 export function loadTariffNote(ds: Dataset): Promise<unknown> {
   if (!ds.meta.has_tariff_note) return Promise.resolve(null);
-  return once(caches.tariffNote, ds, 'tarif', () => optional<unknown>(ds.source, 'tarif', ds.key));
+  return once(caches.tariffNote, ds, 'tarif', () => onDemand<unknown>(ds, 'tarif'));
 }
 
 export function loadMeross(ds: Dataset): Promise<ShellyDoc | null> {
   if (!ds.meta.has_meross) return Promise.resolve(null);
-  return once(caches.meross, ds, 'meross', () => optional<ShellyDoc>(ds.source, 'meross', ds.key));
+  return once(caches.meross, ds, 'meross', () => onDemand<ShellyDoc>(ds, 'meross'));
 }
 
 /** #204 + #356: solar.enc.json (location and production profile), null without one. Not
  * cached here: the views keep it with datasetDoc, forgotten on lock. */
-export const loadSolarDoc = (ds: Dataset): Promise<unknown> => ((ds.meta as { has_solar?: boolean }).has_solar ? optional<unknown>(ds.source, 'solar', ds.key) : Promise.resolve(null));
+export const loadSolarDoc = (ds: Dataset): Promise<unknown> => ((ds.meta as { has_solar?: boolean }).has_solar ? onDemand<unknown>(ds, 'solar') : Promise.resolve(null));
 
 /** Linky 30-min load curve (S-1.11), one document per year, loaded on demand, once per dataset
  * (the curve card and the breakdown card both need it). */

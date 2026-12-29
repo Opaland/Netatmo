@@ -3,7 +3,7 @@
 // of the page shown (pages.ts) then those of the cards loaded on demand (events.ts); boot.
 // Each view lives in src/views/, shared helpers in src/ui.ts, state in src/app.ts.
 import { toCsv } from './aggregate';
-import { type State, activeRooms, app, ds, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
+import { type State, activeRooms, app, ds, keepState, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
 import { darkTheme, disposeAll, fitToSheet, useChartPrefs } from './charts';
 import { BadEnvelope, InsecureContext, WrongPassphrase, decryptEnvelope } from './crypto';
 import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, load, openRemembered, readUpdated, recallKey } from './data';
@@ -267,7 +267,17 @@ setRenderer(() => {
     else if (field) afterPress((byPress) => (!byPress || field.isConnected) && render());
     else render();
   });
-});
+}, renderAside);
+
+/**
+ * #990, #1168: a redraw that nobody asked for (the theme of the system, the network back) does not
+ * take away a field being typed (a date, a price, a name): the page waits until it is left.
+ */
+function renderAside() {
+  const now = document.activeElement as HTMLElement | null;
+  if (now && app.contains(now) && typed(now as Ctl)) redrawOnBlur(now);
+  else render();
+}
 
 /**
  * #981: a date typed at the keyboard changes at every digit; a redraw at each of them sent the
@@ -387,6 +397,9 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     return true;
   }
   if (el.id === 'backup') {
+    // #1172: a second click is ignored until the button says its own label again
+    if (el.getAttribute('aria-disabled') === 'true') return true;
+    el.setAttribute('aria-disabled', 'true');
     // S-1.15: lazy module, the envelopes are copied as served (never decrypted).
     const label = el.textContent;
     el.textContent = 'Sauvegarde en cours…';
@@ -398,7 +411,10 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     } catch (err) {
       el.textContent = `Sauvegarde impossible : ${err instanceof Error ? err.message : err}`;
     }
-    setTimeout(() => (el.textContent = label), 4000);
+    setTimeout(() => {
+      el.textContent = label;
+      el.removeAttribute('aria-disabled');
+    }, 4000);
     return true;
   }
   if (el.id === 'lock') {
@@ -484,7 +500,7 @@ app.addEventListener('submit', (e) => ds && dispatch([...pageHandlers(), ...card
 
 app.addEventListener('toggle', (e) => {
   const t = e.target as HTMLElement;
-  if (valuesFold(t)) state.showTables = t.open;
+  if (valuesFold(t)) t.open !== state.showTables && keepState({ showTables: t.open });
   else filtersToggled(t); // #736: the fold of a filter bar stays as left across redraws
 }, true);
 
@@ -499,14 +515,7 @@ app.addEventListener('focusout', (e) => {
 
 // Redraw charts with the right colours (and patterns) when the OS theme or contrast flips.
 for (const q of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(forced-colors: active)']) {
-  window.matchMedia(q).addEventListener('change', () => {
-    if (!ds) return;
-    // #990: a field being typed (a date, a price, a name) is not taken away under the fingers: the
-    // page waits until it is left
-    const now = document.activeElement as HTMLElement | null;
-    if (now && app.contains(now) && typed(now as Ctl)) redrawOnBlur(now);
-    else render();
-  });
+  window.matchMedia(q).addEventListener('change', () => ds && renderAside());
 }
 // #984: on paper a chart is drawn at the width of the sheet; it takes its own back after. #966: paper
 // is light: the colours of the page are the light ones for that time, and a chart drawn for the dark
@@ -701,17 +710,19 @@ if (seenVersionNotice(localStorage, APP_VERSION)) showVersionNotice(APP_VERSION)
 const dataWatch = createDataWatch({
   current: rawDataset,
   read: readUpdated,
-  onNewer: (shown) =>
-    showNewDataBanner(() =>
-      refreshData(shown, {
-        current: rawDataset,
-        load: (old) => load(old.source, old.key),
-        forget: () => {
-          clearDataCaches();
-          clearMemo();
-        },
-        show: showApp,
-      }),
+  onNewer: (shown, mixed) =>
+    showNewDataBanner(
+      () =>
+        refreshData(shown, {
+          current: rawDataset,
+          load: (old) => load(old.source, old.key),
+          forget: () => {
+            clearDataCaches();
+            clearMemo();
+          },
+          show: showApp,
+        }),
+      mixed,
     ),
 });
 const lookForData = () => {
@@ -721,5 +732,9 @@ document.addEventListener('visibilitychange', lookForData);
 window.addEventListener('online', lookForData);
 setInterval(lookForData, 30 * 60_000);
 onLock(hideNewDataBanner);
+// #1164: opened on a slow network, a part of the screen may be older: offered at once
+onDatasetOpened(() => {
+  if (rawDataset()?.reading?.mixed) lookForData();
+});
 
 start();

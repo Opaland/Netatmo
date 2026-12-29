@@ -28,6 +28,34 @@
 - **Vue « Chambres »** : une chambre sans relevé sur l'une des périodes comparées est écartée seule, comme en vue par
   pièce, sous le nom « Chambres (en partie) » ; même pourcentage dans les deux vues (#1182).
 
+## v3.5.1 — 29 décembre 2026 : ce qui est saisi reste, ce qui manque se dit
+
+### Application
+
+#### Bugs corrigés
+
+- **Démonstration** : ce qu'on y change (contrat, profil locataire, vue simple, pièce épinglée, filtres,
+  simulateurs…) ne touche plus aux réglages du vrai logement, et ne les montre plus ; thème, délai de verrouillage
+  et affichage des graphiques et tableaux restent communs à l'appareil (#1163, D198).
+- **Sur un réseau lent**, des données neuves mêlées à d'anciennes copies de l'appareil ne passent plus pour
+  complètes : « Actualiser » est proposé (#1164).
+- **En ligne, un échec passager** sur un fichier du mois est retenté, puis dit, au lieu de donner des données
+  tronquées en silence ; l'export recherche signale une série lue hors ligne incomplète (#1165).
+- **Fin d'année estimée et budget** : quelques jours froids de janvier ne font plus exploser la projection ni
+  l'alerte ; le rythme compte dès 30 jours relevés, entre la moitié et le double, et sans année précédente rien
+  n'est projeté avant 7 jours (#1166, D197).
+- **Mode locataire** : une date de bail tapée au clavier n'est enregistrée que complète, une année impossible déjà
+  enregistrée est écartée, et une fin avant le début est dite au lieu d'être perdue (#1167).
+- **Le retour du réseau** ne redessine plus l'écran pendant une saisie (#1168).
+- **Poêle à bois** : un achat sans prix est refusé (0 € reste permis), et une saisie refusée reste dans les
+  champs (#1169).
+- **Alerte froid** : le seuil et les pièces essayés dans la démonstration ne s'affichent plus dans le formulaire du
+  vrai logement (#1170).
+- **Absences** : des dates inversées, manquantes ou hors de l'historique donnent un message et rien n'est noté
+  (#1171).
+- **Sauvegarde chiffrée** : un second appui pendant la sauvegarde est ignoré (#1172).
+- **À climat égal** : le mois en cours n'entre dans le mois moyen qu'une fois fini (#1173).
+
 ## v3.5.0 — 29 décembre 2026 : des réglages proposés, un tarif expliqué
 
 ### Moteur (collecteur)
