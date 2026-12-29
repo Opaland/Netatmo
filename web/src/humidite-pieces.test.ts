@@ -39,14 +39,14 @@ const MODULES = {
 };
 type Hum = Partial<Record<keyof typeof MODULES, number | null>>;
 
-/** 90 days at a constant humidity per module, 20 °C. */
-function load(hum: Hum, rooms: { id: string; name: string }[] = []) {
+/** 90 days (or the last `read`) at a constant humidity per module, 20 °C. */
+function load(hum: Hum, rooms: { id: string; name: string }[] = [], read = 90) {
   const daily: Record<string, Record<string, (number | null)[]>> = {};
   const hours: Record<string, Record<string, { n: number; humid: number }>> = {};
   for (const [k, v] of Object.entries(hum)) {
     daily[k] = {};
     hours[k] = {};
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < read; i++) {
       const d = addDays(LAST, -i);
       daily[k][d] = [19, 21, 20, v, null];
       hours[k][d] = { n: 24, humid: v !== null && v > 65 ? 24 : 0 };
@@ -83,6 +83,21 @@ describe('humidité des pièces où l’on vit (#1196)', () => {
     expect(verdictOf(show('humidite'), 'Salon')).toMatch(/verdict-low.*Pas d.*humidité prolongée/s);
     load({ salon: null });
     expect(verdictOf(show('humidite'), 'Salon')).toMatch(/verdict-mid.*Pas de relevé d’humidité/s);
+  });
+
+  it('trop peu de jours relevés : le dit, cave comprise, sans conclure ni taire ce qui est relevé', () => {
+    load({ salon: 50, cave: 50 }, [], 3);
+    for (const name of ['Salon', 'Cave']) {
+      expect(verdictOf(show('humidite'), name)).toMatch(/verdict-mid.*Trop peu de relevés pour juger de l’humidité \(3 jours sur 90\)\./s);
+      expect(verdictOf(show('humidite'), name)).toContain('en 3 jours relevés');
+    }
+    expect(show(null)).toContain('Trop peu de relevés');
+    expect(show('humidite') + show(null)).not.toContain('humidité prolongée');
+    load({ cave: 75 }, [], 3);
+    expect(verdictOf(show('humidite'), 'Cave')).toMatch(/\(3 jours sur 90\)\s; 3 avec au moins 12\sh au-dessus de 65/);
+    // a damp spell already long is said, whatever is missing before it
+    load({ cave: 75 }, [], 8);
+    expect(verdictOf(show('humidite'), 'Cave')).toMatch(/verdict-high.*depuis 8 jours\s: risque de moisissure/s);
   });
 
   it('les chambres : une seule carte, sans nom ni chiffre, jusqu’au geste', () => {

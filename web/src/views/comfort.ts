@@ -3,6 +3,7 @@
 // #498 (D29): the page « #confort » is a summary (the verdicts, the worst first) and a list of
 // sub-pages (router.ts, COMFORT_PAGES), one per card of the former single page.
 import { addDays, bucketLabel, minusYears } from '../aggregate';
+import { tooFewDays } from '../analysis';
 import { COMFORT_THRESHOLDS, datasetDoc, ds, householdStatus, onDatasetLoaded, rerender, revealBedrooms, setState, state } from '../app';
 import {
   type NightRow,
@@ -363,7 +364,8 @@ function humidityVerdict(st: Station, k: string): { level: Level; title: string;
   const daily = st.daily[k] ?? {};
   const hrs = st.hours?.[k] ?? {};
   // a module without a reading is not a dry room
-  if (!days(from, last).some((d) => typeof daily[d]?.[3] === 'number' || hrs[d]?.humid)) return { level: 'mid', title: 'Pas de relevé d’humidité sur les 90 derniers jours.', sub: '' };
+  const read = days(from, last).filter((d) => typeof daily[d]?.[3] === 'number' || hrs[d]?.humid).length;
+  if (!read) return { level: 'mid', title: 'Pas de relevé d’humidité sur les 90 derniers jours.', sub: '' };
   let humidHours = 0;
   let wetDays = 0;
   for (const d of days(from, last)) {
@@ -379,9 +381,12 @@ function humidityVerdict(st: Station, k: string): { level: Level; title: string;
     .map((v) => v[2] - (dewPoint(v[2], v[3] as number) ?? v[2]));
   const spread = spreads.length ? spreads.reduce((a, b) => a + b, 0) / spreads.length : null;
   const streak = wetStreak(hrs, last);
-  const level = run.current > 7 || streak > 7 || (spread !== null && spread < 3) ? 'high' : run.longest > 7 || wetDays > 0 ? 'mid' : 'low';
-  const title =
-    run.current > 7
+  // a few days read say nothing of three months; what they already show is still said
+  const few = tooFewDays(read, 90) && run.longest <= 7 && streak <= 7;
+  const level = few ? 'mid' : run.current > 7 || streak > 7 || (spread !== null && spread < 3) ? 'high' : run.longest > 7 || wetDays > 0 ? 'mid' : 'low';
+  const title = few
+    ? `Trop peu de relevés pour juger de l’humidité (${read} jour${read > 1 ? 's' : ''} sur 90)${wetDays ? ` ; ${wetDays} avec au moins 12 h au-dessus de ${HUMID_HOURS}\u00a0%` : ''}.`
+    : run.current > 7
       ? `Humidité au-dessus de ${HUMID_DAYS}\u00a0% depuis ${run.current} jours : risque de moisissure, aérer par temps sec ou déshumidifier.`
       : streak > 7
         ? `Plus de 12 h par jour au-dessus de ${HUMID_HOURS}\u00a0% depuis ${streak >= 90 ? 'plus de 90' : streak} jours : risque de moisissure, aérer par temps sec ou déshumidifier.`
@@ -390,7 +395,7 @@ function humidityVerdict(st: Station, k: string): { level: Level; title: string;
           : wetDays
             ? `${wetDays} jour${wetDays > 1 ? 's' : ''} sur 90 avec au moins 12 h au-dessus de ${HUMID_HOURS}\u00a0% : à surveiller.`
             : `Pas d'humidité prolongée sur les 90 derniers jours.`;
-  const sub = `${nf0.format(humidHours)} h au-dessus de ${HUMID_HOURS}\u00a0% en 90 jours (seuil indicatif).${
+  const sub = `${nf0.format(humidHours)} h au-dessus de ${HUMID_HOURS}\u00a0% en ${few ? `${read} jour${read > 1 ? 's' : ''} relevé${read > 1 ? 's' : ''}` : '90 jours'} (seuil indicatif).${
     spread !== null ? ` Cette semaine, l’air est en moyenne ${f1(spread)}\u00a0°C au-dessus de son point de rosée${spread < 3 ? ' : un mur plus froid de quelques degrés se couvre de condensation' : ''}.` : ''
   }`;
   return { level, title, sub };
