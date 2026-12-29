@@ -158,7 +158,7 @@ export function splitHtml(s: DaySplit, price: number | null, merossFailed: boole
     ${merossFailed ? statusLine(navigator.onLine ? 'Prises Meross indisponibles : le fichier n’a pas pu être lu.' : 'Prises Meross : disponibles au prochain accès réseau.') : ''}
     ${countedNote(
       `le compteur Linky, les radiateurs et le chauffe-eau (relevé Intuis du jour) et les prises Meross et Shelly (un total par jour terminé). Un poste sans relevé ce jour-là est « ${UNMEASURED} », jamais compté 0 : il reste dans le reste du compteur. ${
-        price !== null ? 'Coût : chaque kWh au prix du jour (16 h en heures pleines, 8 h en heures creuses), abonnement non compris.' : 'Coût : aucun prix renseigné (Paramètres → Contrat et prix).'
+        price !== null ? 'Coût : chaque kWh au prix du jour (16 h en heures pleines, 8 h en heures creuses), abonnement non compris.' : 'Coût : aucun prix connu (Paramètres → Contrat et prix).'
       }`,
     )}`;
 }

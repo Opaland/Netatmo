@@ -1,6 +1,7 @@
 // Comfort (S-11.1, S-11.2, S-11.3) and radiator ↔ station comparison (S-3.8).
 // Pure functions: no DOM, no state. The view lives in views/comfort.ts.
-import { addDays } from './aggregate';
+import { addDays, minusYears } from './aggregate';
+import { tooFewDays } from './analysis';
 import { foldName, isBedroom } from './household';
 
 export interface StationModule {
@@ -210,6 +211,33 @@ export function sumSeason(perDay: Map<string, { n: number; cold: number }>, seas
     if (v.cold > 0) days++;
   }
   return n ? { hours, days, n } : null;
+}
+
+// ------------------------------------------------------------------ #1195 a saving made in the cold
+/** « Clearly more » cold than a year earlier: three days' worth more, and half as much again. */
+const COLD_MORE_DAYS = 3;
+const COLD_MORE_RATIO = 1.5;
+
+/**
+ * #1195: the cold of [from, to] (day → hours, or 1 for a cold day) and of the same dates a year
+ * earlier, on the days read in both years, and whether it is clearly `more`; null when too few are.
+ * `perDay`: what a wholly cold day counts (24 hours, or 1 day).
+ */
+export function coldMore(cold: Map<string, number>, from: string, to: string, perDay: number): { now: number; before: number; more: boolean } | null {
+  let now = 0;
+  let before = 0;
+  let read = 0;
+  let total = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    total++;
+    const [a, b] = [cold.get(d), cold.get(minusYears(d))];
+    if (a === undefined || b === undefined) continue;
+    read++;
+    now += a;
+    before += b;
+  }
+  if (!read || tooFewDays(read, total)) return null;
+  return { now, before, more: now - before >= COLD_MORE_DAYS * perDay && now >= COLD_MORE_RATIO * before };
 }
 
 // ------------------------------------------------------------------ S-3.8 room ↔ module mapping

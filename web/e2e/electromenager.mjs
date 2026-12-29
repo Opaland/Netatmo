@@ -19,6 +19,7 @@
 //   card, its tag « rédigée par l'IA », « Les chiffres font foi », what a day of operation is, and the
 //   computed figures under the appliances' names are PAINTED at 360 px with text at 200 %; axe clean;
 //   without the meta's flag (« prises-meross ») nothing of it and electromenager.enc.json never asked.
+// - #1200, « Quand lancer une machine »: see step 6.
 // Run after `npm run build`: node e2e/electromenager.mjs   (port E2E_PORT; the fixture is made if absent)
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -257,6 +258,44 @@ try {
   for (const v of await seriousAxe(page)) errors.push(`${NOTE_FIXTURE} : axe ${v.id} → ${v.targets.join(' | ')}`);
   const out = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(out <= 0, `${NOTE_FIXTURE} à 360 px, texte 200 % : la page défile en largeur de ${out} px`);
+
+  // 6. #1200: « Quand lancer une machine » on the demo (off-peak hours read: 22 h → 6 h), on a phone set
+  // to another time zone, the clock held by the test: painted, exact to the minute, redrawn alone when
+  // the range starts, the gain of a day in euros with its assumption; nothing once the contract is Base
+  {
+    const phone = await browser.newContext({ viewport: { width: 360, height: 800 }, timezoneId: 'America/New_York' });
+    const p = await phone.newPage();
+    p.on('console', (m) => m.type() === 'error' && errors.push(`machine, console : ${m.text()}`));
+    p.on('pageerror', (e) => errors.push(`machine : ${e.message}`));
+    await p.clock.install({ time: new Date('2026-12-29T20:50:00Z') }); // 21 h 50 in Paris
+    await openDemo(p, base);
+    await p.addStyleTag({ content: 'html { font-size: 200% !important; } html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }' });
+    await goto(p, 'usages-electromenager');
+    await p.locator('#machine-now').waitFor();
+    const flat = async (css) => (await p.locator(css).innerText()).replace(/\s+/g, ' ');
+    const before = await flat('#machine-now');
+    check(before === 'Heures pleines maintenant Prochaines heures creuses à 22 h.', `machine : à 21 h 50, « ${before} »`);
+    const body = await flat('#machine-card');
+    check(/Sèche-linge 2,\d kWh par jour d’utilisation \(\d+ jours\) ≈ 0,\d\d €/.test(body), `machine : gain du sèche-linge absent (« ${body} »)`);
+    check(/Hypothèse : toute l’énergie du jour/.test(body) && /à l’heure de Paris/.test(body), `machine : hypothèse ou heure de Paris non dites (« ${body} »)`);
+    const seen = await p.locator('#machine-now .verdict-title').evaluate((el) => {
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    check(seen, 'machine : l’état du moment n’est pas peint à 360 px, texte 200 %');
+    const wide = await p.evaluate(() => [...document.querySelectorAll('#machine-card *')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().right > window.innerWidth + 0.5).length);
+    check(wide === 0, `machine : ${wide} élément(s) dépassent à 360 px, texte 200 %`);
+    for (const v of await seriousAxe(p)) errors.push(`machine : axe ${v.id} → ${v.targets.join(' | ')}`);
+    await p.clock.fastForward('10:05');
+    const after = await flat('#machine-now');
+    check(/^Heures creuses maintenant, jusqu’à 6 h /.test(after), `machine : à 22 h, la carte restée ouverte dit « ${after} »`);
+    await goto(p, 'parametres-contrat');
+    await p.locator('select[data-field="offer"]').last().selectOption('edf-trv-base');
+    await goto(p, 'usages-electromenager');
+    check((await p.locator('#appl-card .meter-total').count()) === 1 && (await p.locator('#machine-card').count()) === 0, 'machine : carte montrée avec un contrat Base');
+    await phone.close();
+  }
 } catch (err) {
   errors.push(`exception : ${err?.stack ?? err}`);
 } finally {

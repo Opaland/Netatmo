@@ -116,12 +116,20 @@ export function plugsFrom(docs: PlugDocs, prefs: ShellyPrefs): { plugs: Plug[]; 
   return { plugs, unusable, silent };
 }
 
+/** Fewer measured days say nothing about how an appliance is used. */
+export const STEADY_MIN_DAYS = 5;
 function steady(values: number[]): boolean {
-  if (values.length < 5 || values.some((v) => v <= 0)) return false;
+  if (values.length < STEADY_MIN_DAYS || values.some((v) => v <= 0)) return false;
   const mean = values.reduce((s, v) => s + v, 0) / values.length;
   const sd = Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length);
   return sd / mean < PERMANENT_CV;
 }
+
+/**
+ * Always-on appliance (a fridge, a box): steady on its measured days `vals`, whose ranks in the
+ * period are `at` (ascending). One rule for the breakdown and for « Quand lancer une machine » (#1200).
+ */
+export const alwaysOn = (p: Pick<Plug, 'brand'>, vals: number[], at: number[]): boolean => steady(vals) && (p.brand !== 'meross' || mostlyMeasured(at));
 
 export function breakdown(opts: {
   days: string[];
@@ -150,7 +158,7 @@ export function breakdown(opts: {
     // collector/meross.py drops 0 Wh). The line carries the measured days only, and says so.
     const meross = p.brand === 'meross';
     const kwh = mean * vals.length;
-    const permanent = steady(vals) && (!meross || mostlyMeasured(at));
+    const permanent = alwaysOn(p, vals, at);
     // average power: a permanent Meross shows its running one, and so does a Shelly (its pace on
     // the days it measured; a Meross that works by cycles averages over the period, from the first
     // day it ever measured when it was added within it, #871 L6, and never over less than PACE_DAYS)

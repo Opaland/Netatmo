@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, devices } from 'playwright';
 import { measureHeight } from './hauteurs-limites.mjs';
-import { dataFixtures, frames, goto, openData, openDemo, ready, seriousAxe, serveFixtureAsData, startPreview } from './lib.mjs';
+import { dataFixtures, frames, goto, openData, openDemo, ready, seedStorage, seriousAxe, serveFixtureAsData, startPreview } from './lib.mjs';
 
 const errors = [];
 const check = (ok, msg) => ok || errors.push(msg);
@@ -392,6 +392,33 @@ try {
     check((await small.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, `${hash}, 360 px, texte 200 % : la page défile de côté`);
   }
   await small.context().close();
+
+  // ---------------------------------------------------------------- 7. #1221: an offer without a price list at that power
+  const contractOf = async (contracts) => {
+    const context = await browser.newContext({ ...IPHONE, serviceWorkers: 'block' });
+    await seedStorage(context, { 'state:demo': JSON.stringify({ contracts, contractLocalEdit: true }) });
+    const p = await context.newPage();
+    p.on('pageerror', (e) => errors.push(`erreur de page (sans tarif) : ${e.message}`));
+    await openDemo(p, base);
+    return p;
+  };
+  const none = { from: '2022-01-01', offer: 'edf-trv-base', kva: 18 };
+  const unpriced = await contractOf([none]);
+  for (const hash of ['accueil', 'pieces', 'rapport', 'historique-annees', 'outils-plannings', 'outils-facture']) {
+    await goto(unpriced, hash);
+    if (hash === 'outils-plannings') await unpriced.waitForSelector('#plannings-summary');
+    const said = await text(unpriced, '#view');
+    check(!/(^|[^\d,.\s])\s?0\s€/.test(said), `sans tarif, ${hash} : un montant de 0 € (« ${/.{0,40}[^\d]0\s€.{0,20}/.exec(said)?.[0]} »)`);
+  }
+  await unpriced.context().close();
+  // the year before without a price: its cell says so, and the changes of the rooms are taken in kWh
+  const partly = await contractOf([none, { from: '2026-01-01', offer: 'edf-trv-hphc', kva: 9 }]);
+  const changes = (await text(partly, '#counted-card')).match(/[+−]\d+\s%/g) ?? [];
+  check(changes.length > 0, `prix inconnu l’an dernier : « Ce qui a compté » sans évolution (« ${await text(partly, '#counted-card')} »)`);
+  await goto(partly, 'historique-annees');
+  const cells = await partly.$$eval('#years-card table', (ts) => [...ts[0].tBodies[0].rows].map((r) => [r.cells.length, ts[0].tHead.rows[0].cells.length, r.textContent]));
+  check(cells.length > 1 && cells.every(([n, head]) => n === head), `prix inconnu l’an dernier : colonnes décalées dans « Totaux par année » (${JSON.stringify(cells)})`);
+  await partly.context().close();
 } finally {
   await browser.close();
   stop();
@@ -402,4 +429,4 @@ if (errors.length) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log('✓ e2e:facture : tuile de l’Accueil, page de la facture, mensualité saisie, alerte de budget et son hystérésis, rien d’inventé sur douze jours, 360 px à 200 %');
+console.log('✓ e2e:facture : tuile de l’Accueil, page de la facture, mensualité saisie, alerte de budget et son hystérésis, rien d’inventé sur douze jours, 360 px à 200 %, prix inconnu sans 0 €');

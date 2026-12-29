@@ -90,7 +90,7 @@ export const MAX_RANGES = 8;
 export const FALLBACK_RANGES: readonly HcRange[] = [{ from: 22 * 60, to: 6 * 60 }];
 
 /** Minutes of the day covered by the ranges (a minute covered twice counts once). */
-function minutes(ranges: readonly HcRange[]): boolean[] {
+export function minutes(ranges: readonly HcRange[]): boolean[] {
   const on = new Array<boolean>(DAY).fill(false);
   for (const { from, to } of ranges) {
     const len = (to - from + DAY) % DAY;

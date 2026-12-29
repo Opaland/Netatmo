@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 // a room named like a word the report writes: the leak check refuses to show the report
+const h = vi.hoisted(() => ({ first: '2025-01-01', costOf: vi.fn(() => null) }));
 const room = { id: 'r1', name: 'Période', category: 'heating' };
 vi.mock('../app', () => ({
   ds: {
@@ -20,9 +21,9 @@ vi.mock('../app', () => ({
 }));
 vi.mock('../ui', () => ({
   contracts: () => [],
-  costOf: () => null,
+  costOf: h.costOf,
   esc: (s: string) => s,
-  firstDay: () => '2025-01-01',
+  firstDay: () => h.first,
   lastDay: () => '2025-12-31',
   offCol: () => '',
   yearColor: () => '',
@@ -40,5 +41,18 @@ describe('rapport anonymisé refusé (il contiendrait un nom)', () => {
     renderAnonymised(view as unknown as HTMLElement, 2025, () => undefined);
     expect(String(view.innerHTML)).toMatch(/il contiendrait «\sPériode\s»/);
     expect(String(view.innerHTML)).toMatch(/^<section class="card report no-print">/);
+  });
+});
+
+describe('coût du rapport anonymisé (#1222)', () => {
+  it.each([
+    ['2025-06-01', '2025-06-01'], // data started in June: no subscription before it, as in the full report
+    ['2023-03-01', '2025-01-01'],
+  ])('données depuis le %s : compté depuis le %s', async (first, from) => {
+    h.first = first;
+    h.costOf.mockClear();
+    const { renderAnonymised } = await import('./annual-share');
+    renderAnonymised({ innerHTML: '' } as unknown as HTMLElement, 2025, () => undefined);
+    expect(h.costOf).toHaveBeenCalledWith(expect.anything(), from, '2025-12-31', true);
   });
 });

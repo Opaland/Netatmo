@@ -155,8 +155,8 @@ function render(r30: Room30, away: Map<string, number>, typed: TypedRange[], pro
       mask
         ? `<div class="kpis">${tile({ label: 'En heures creuses', value: hp + hc > 0 ? pct(hc / (hp + hc)) : '—', sub: `<small class="muted">${esc(fmtKwh(hc))} sur ${esc(fmtKwh(hp + hc))}</small>` })}${tile({
             label: 'Gain possible',
-            value: shifts.length ? range(low, high) : '0 €',
-            sub: `<small class="muted">${shifts.length ? 'par mois de chauffe, en décalant des relances' : 'les relances sont déjà bien placées'}</small>`,
+            value: shifts.length ? range(low, high) : p ? '0 €' : '—',
+            sub: `<small class="muted">${shifts.length ? 'par mois de chauffe, en décalant des relances' : p ? 'les relances sont déjà bien placées' : 'prix inconnu'}</small>`,
           })}</div>`
         : alert('info', 'Pas d’heures creuses sur cette période', 'Tout le chauffage est payé au même prix : seul le gain réel de température est analysé ci-dessous.')
     }${periods.length > 1 ? `<p class="hint muted" id="plannings-hc-periods">Vos heures creuses ont changé : ${esc(periodsText(periods))}.</p>` : ''}

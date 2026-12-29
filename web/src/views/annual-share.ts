@@ -15,14 +15,8 @@ import { leaseWindow, tenant } from '../tenant';
 import { alertHtml } from '../components';
 import { localDay } from '../glossary';
 import { comparedYears } from './offline-rooms';
-import { monthKeys } from '../periods';
+import { coveredYear, monthKeys } from '../periods';
 import { monthsChart, yearComparison } from './report';
-
-function reportWindow(year: number) {
-  const last = lastDay();
-  const to = `${year}-12-31` < last ? `${year}-12-31` : last;
-  return { from: `${year}-01-01`, to };
-}
 
 /** S-6.3: HTML of the two sections (offers, maximum power) for the report year. */
 export function extrasHtml(year: number): string {
@@ -61,7 +55,8 @@ export const anonDefault = (year: number): number | 'lease' => (lease() ? 'lease
 function anonData(choice: number | 'lease'): AnonReport {
   const d = ds!;
   const isLease = choice === 'lease' && lease() !== null;
-  const { from, to } = isLease ? lease()! : reportWindow(choice === 'lease' ? Number(lastDay().slice(0, 4)) : choice);
+  const covered = coveredYear(choice === 'lease' ? Number(lastDay().slice(0, 4)) : choice, firstDay(), lastDay());
+  const { from, to } = isLease ? lease()! : covered;
   const year = Number(to.slice(0, 4));
   const all = d.records;
   const yr = all.filter((r) => r.day >= from && r.day <= to);
@@ -91,7 +86,7 @@ function anonData(choice: number | 'lease'): AnonReport {
     comparedNote: both ? [both.names.length ? 'hors pièces sans assez de relevés les deux années' : '', both.days].filter(Boolean).join(' · ') : '',
     heating: heatNow,
     water: sum(yr, 'water_heater'),
-    cost: costOf(all, from, to, true),
+    cost: costOf(all, isLease ? from : covered.covFrom, to, true), // #1222: as the full report
     dju: cold && cold.days ? cold.dju : null, // the cold of the whole period, whatever the days compared
     djuPrev: coldPrev && coldPrev.days ? coldPrev.dju : null,
     climate: isLease ? null : yearComparison(year).climate,

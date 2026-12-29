@@ -8,7 +8,7 @@
 // tested (breakdown.ts `plugsFrom`, `appliances`, shared with the Shelly plugs, AGENTS.md § 5).
 import { bucketLabel } from '../aggregate';
 import { datasetDoc, ds } from '../app';
-import { type Appliances, appliances, plugsFrom } from '../breakdown';
+import { type Appliances, type Plug, appliances, plugsFrom } from '../breakdown';
 import { readShellyPrefs } from '../shelly-prefs';
 import { barChart, cssVar, replaceHtml } from '../charts';
 import { countedNote, list } from '../components';
@@ -20,6 +20,7 @@ import type { HomeRange } from '../home';
 import { html } from '../trusted';
 import { avgPrice, esc, fmtEur, fmtKwh, table, tableToggle } from '../ui';
 import { GEAR } from '../icons';
+import { MACHINE_ZONE, mountMachine } from './machine';
 
 const doc = datasetDoc((d: Dataset) => loadMeross(d));
 // #721: the comment of the last month by the AI (electromenager.enc.json), only with the meta's flag
@@ -33,6 +34,8 @@ interface Figures {
   a: Appliances;
   /** Days measured by any plug (for the coverage of the period). */
   measured: string[];
+  /** The plugs with their days, for « Quand lancer une machine » (#1200). */
+  plugs: Plug[];
   /** Plugs named by the collector without any day (offline since added, no history). */
   silent: string[];
   /** The total misses a day of a plug, or a whole plug: « incomplet ». */
@@ -47,7 +50,7 @@ function figures(r: HomeRange): Figures | 'loading' | 'failed' | 'none' {
   const { plugs, silent } = plugsFrom({ meross: v }, readShellyPrefs(ds!.source));
   if (!plugs.length && !silent.length) return 'none';
   const a = appliances(plugs, r.from, r.to, gran(r));
-  return { a, measured: plugs.flatMap((p) => [...p.daily.keys()]), silent, incomplete: a.incomplete || silent.length > 0 };
+  return { a, plugs, measured: plugs.flatMap((p) => [...p.daily.keys()]), silent, incomplete: a.incomplete || silent.length > 0 };
 }
 
 /** « 2 jours manquants pour Appareil 2, aucun relevé pour Appareil 3 »: what the total misses, said once. */
@@ -83,7 +86,8 @@ export function renderAppliances(zone: HTMLElement, r: HomeRange) {
           ? 'Prises Meross indisponibles : le fichier n’a pas pu être lu.'
           : 'Prises Meross : disponibles au prochain accès réseau.'
         : 'Aucune prise Meross dans les données : cette page additionne les appareils branchés sur des prises Meross, une fois relevés par la collecte.';
-    replaceHtml(zone, `<section class="card" id="appl-card" aria-labelledby="appl-title">${head}<p class="hint muted">${esc(why)}</p></section>${noteZone()}`);
+    replaceHtml(zone, `${MACHINE_ZONE}<section class="card" id="appl-card" aria-labelledby="appl-title">${head}<p class="hint muted">${esc(why)}</p></section>${noteZone()}`);
+    mountMachine([]);
     mountNote();
     return;
   }
@@ -99,7 +103,7 @@ export function renderAppliances(zone: HTMLElement, r: HomeRange) {
       f.incomplete ? ` : total <strong>${INCOMPLETE}</strong>, ${esc(missingLine(f))} (non comptés, ni à zéro ni estimés).` : ', tous les jours de la période relevés.'
     }</p>`
     : '<p class="hint muted" id="appl-total">Aucun jour relevé par les prises Meross sur la période : choisissez une période plus longue.</p>';
-  replaceHtml(zone, `<section class="card" id="appl-card" aria-labelledby="appl-title">${head}${total}
+  replaceHtml(zone, `${MACHINE_ZONE}<section class="card" id="appl-card" aria-labelledby="appl-title">${head}${total}
     ${cov ? partsList(a) : ''}
     ${cov ? `<div class="chart" id="appl-chart" role="img" aria-label="Électroménager par ${gran(r) === 'day' ? 'jour' : 'mois'}, jours sans relevé laissés vides"></div>` : ''}
     ${cov ? tableToggle(partsTable(a, price)) : ''}
@@ -108,6 +112,7 @@ export function renderAppliances(zone: HTMLElement, r: HomeRange) {
       `les prises Meross, un relevé par jour terminé et par prise${cov ? `, ${esc(coveredText(cov))}` : ''} ; un jour sans relevé n’est compté ni à zéro ni estimé. Un jour à 0 Wh n’est pas gardé non plus : Meross rend aussi 0 pour une prise débranchée ou hors ligne. Ces kWh font déjà partie des autres usages du compteur : ils ne s’y ajoutent pas.`,
     )}
   </section>${noteZone()}`);
+  mountMachine(f.plugs);
   if (cov) drawChart(a, r, price);
   mountNote();
 }

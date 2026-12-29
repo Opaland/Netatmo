@@ -3,7 +3,7 @@ import { type DayRecord, addDays, bucketKeys, cumulativeByYear, dayOfYear, leapD
 import { projectYear, verdict } from './analysis';
 import { coldWinterDays } from './comfort';
 import { budgetStatus } from './money';
-import { bucketMarks, daysBetween, incompleteText, missingText, monthKeys, monthsCovered, windowSuffix, yoyCaveat, yoyWindow } from './periods';
+import { bucketMarks, coveredYear, daysBetween, incompleteText, missingText, monthKeys, monthsCovered, windowSuffix, yoyCaveat, yoyWindow } from './periods';
 import { summarize } from './summary';
 
 // Intl fr-FR groups thousands with a narrow no-break space: compare on plain spaces.
@@ -46,6 +46,16 @@ describe('#245 cumulative on a leap-year axis', () => {
     expect(c.get(2024)![leapDayIndex('2024-05-31')]).toBeNull();
     expect(c.get(2024)![leapDayIndex('2024-06-10')]).toBeNull();
     expect(c.get(2024)![leapDayIndex('2024-06-11')]).toBe(20);
+  });
+});
+
+describe('#1222 jours d’une année que les données couvrent', () => {
+  it.each([
+    [2024, '2024-06-01', '2025-11-09', { from: '2024-01-01', covFrom: '2024-06-01', to: '2024-12-31' }],
+    [2025, '2024-06-01', '2025-11-09', { from: '2025-01-01', covFrom: '2025-01-01', to: '2025-11-09' }],
+    [2025, '2025-01-01', '2025-12-31', { from: '2025-01-01', covFrom: '2025-01-01', to: '2025-12-31' }],
+  ])('%i, données du %s au %s', (year, first, last, want) => {
+    expect(coveredYear(year, first, last)).toEqual(want);
   });
 });
 

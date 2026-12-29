@@ -32,6 +32,7 @@ import type { Route } from '../router';
 import { html } from '../trusted';
 import { costOf, esc, lastDay } from '../ui';
 import { comparedYears, offlineNow } from './offline-rooms';
+import { colderSentence } from './cold-verdict';
 import { meanTemp } from './pinned';
 import { homeScope, yoy } from './verdict-scope';
 import { verdictWood } from './wood-state';
@@ -64,11 +65,12 @@ function verdictCard(from: string, to: string): string {
   const sentences = verdictSentences(plain, from, '{kwh}');
   // the euros say it all; without them (no prices, or « comme d'habitude », #879), the two figures in kWh
   const shown = saysEuros(plain) ? [sentences[sentences.length - 1]] : sentences.slice(0, 2);
+  const colder = colderSentence(sc, from, to, true); // #1195
   const mark = icon(({ low: 'down', normal: 'equal', high: 'up' } as const)[v.level], 'inline');
   return `<section class="card proche-verdict verdict-${v.level}">
     <span class="mark" aria-hidden="true">${mark}</span>
     <div><p class="proche-strong">${esc(verdictTitle(v.level))}</p>
-    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${leftNote(sc.left, true)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
+    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${colder ? `<p id="verdict-cold">${colder}</p>` : ''}${leftNote(sc.left, true)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
   </section>`;
 }
 

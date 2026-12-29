@@ -514,7 +514,8 @@ export function simulate(w: Pick<SimWindow, 'days'>, o: SimOptions): SimResult {
       }
       const moved = want - left;
       if (moved > 0) {
-        if (night > 0) for (let i = 0; i < 48; i++) cons[i] -= (cons[i] * (off[i] ?? 0) * moved) / night;
+        // #1220: shared out on what the day drew (`night` is its sum), not on what was just added at off-peak noon
+        if (night > 0) for (let i = 0; i < 48; i++) cons[i] -= (d.wh[i] * (off[i] ?? 0) * moved) / night;
         r.moved += moved;
       }
     }

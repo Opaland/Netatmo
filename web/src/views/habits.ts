@@ -148,7 +148,7 @@ function teleworkCard(): string {
     )}
     <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint">Jours chauffés des 12 derniers mois (au moins ${MIN_DJU_DAY} degrés-jours) de la pièce choisie, classés par sorte de jour. Pour chaque sorte, une droite kWh = a + b × DJU est ajustée${[...res.groups.values()].some((x) => x.method === 'ratio') ? ' (ou, avec moins de 10 jours, le rapport kWh / DJU)' : ''}, puis lue au même climat pour toutes : ${num1(res.dju)} degrés-jours, la moyenne des ${res.days} jours. Prix : ${
-        price !== null ? `${price.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} €/kWh, coût moyen de cette pièce sur la période` : 'aucun prix renseigné'
+        price !== null ? `${price.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} €/kWh, coût moyen de cette pièce sur la période` : 'aucun prix connu'
       }. Les jours fériés et les congés comptent comme des jours ouvrés : ils diluent un peu l'écart.</p>
     </details>
   </section>`;

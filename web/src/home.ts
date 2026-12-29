@@ -115,7 +115,7 @@ export function countedWhat(cat: string): string {
 export function countedLine(o: { cat: string; rooms: number; allRooms: number; euros: boolean }): string {
   const what = countedWhat(o.cat);
   const rooms = o.rooms < o.allRooms ? `, ${o.rooms} pièce${o.rooms > 1 ? 's' : ''} sur ${o.allRooms}` : '';
-  return `${what}${rooms}, ${o.euros ? 'hors abonnement' : 'en kWh (prix à renseigner)'}`;
+  return `${what}${rooms}, ${o.euros ? 'hors abonnement' : 'en kWh (prix inconnu)'}`;
 }
 
 // ------------------------------------------------------------------ verdict in euros (#302)

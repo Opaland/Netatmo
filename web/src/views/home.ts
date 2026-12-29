@@ -37,13 +37,14 @@ import { routeKey } from '../router';
 import { PACE_MIN_DAYS } from '../periods';
 import { projectedCost } from '../synthese';
 import { html } from '../trusted';
-import { avgPrice, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, roomColor } from '../ui';
+import { avgPrice, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, roomColor } from '../ui';
 import { yoyGapNote } from './quality';
 import { cutNow, leftName, offlineEstimate, offlineInfo, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
 import { offlineText, pairedRecords, runStart, unreadDays, withLostDays } from '../room-offline';
 import { type Scope, fmtMoney, homeScope, money, spentIn, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
 import { WOOD_ROOM, woodSpread } from '../wood';
+import { colderSentence } from './cold-verdict';
 import { renewLines } from './renew';
 import { todoSection } from './todo';
 import { namesList, offlineItem, renewItem } from '../todo';
@@ -61,11 +62,11 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   const all = activeRooms().length;
   const n = state.rooms ? state.rooms.length : all;
   const narrowed = state.cat !== 'all' || n !== all;
-  const scope = scopeSentences(scopeTitle(r), countedLine({ cat: state.cat, rooms: n, allRooms: all, euros: costAvailable() }));
   // #346, #383: the verdict leaves out the rooms offline over the period or a year earlier;
   // #433: with a stove declared and wood bought, it counts the heating electricity + wood
   const wood = verdictWood(state.cat, state.rooms);
   const sc = homeScope(records, r.from, r.to, wood);
+  const scope = scopeSentences(scopeTitle(r), countedLine({ cat: state.cat, rooms: n, allRooms: all, euros: sc.spent.unit === '€' }));
   view.innerHTML = html`
   <h1 class="sr-only" id="page-title" tabindex="-1">Accueil</h1>
   ${periodBar({ screen: 'accueil', value: r.period, options: HOME_PERIODS, scope, after: narrowed ? ` <button type="button" class="link" data-filter-reset>Tout compter</button>` : '' })}
@@ -170,19 +171,21 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
     // #749: the gauge starts at a bare « 0 »: « 0 € » read as one more amount of the month
     scale: ['0', `attendu au ${dayShort(r.to)} : ${w.expectedAmount}`, ...(endTxt ? [endTxt] : [])],
   });
+  // #1195: said of a month announced as a saving (#311: inline, the screen holds in three)
+  const colder = r.period === 'month' && gap < 0 ? colderSentence(sc, r.from, r.to) : '';
   // direction D (D139): on « Mois », the month as one column a day in place of the gauge
   const body = r.period === 'month' ? monthStrip(r, sc, sc.wood ? wood : null, m.expected, end, label, endTxt) : g;
   return `<section class="verdict verdict-${m.level}" aria-labelledby="verdict-title">
     <span class="verdict-icon" aria-hidden="true">${mark}</span>
     <div>
       <h2 class="verdict-title" id="verdict-title">${esc(w.headline)}</h2>
-      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${sc.lost ? ` ${esc(sc.lost)}.` : ''}${offlineNote(left)}${explainLink(r)}</p>
+      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${sc.lost ? ` ${esc(sc.lost)}.` : ''}${offlineNote(left)}${colder ? ` <span id="verdict-cold">${colder}</span>` : ''}${explainLink(r)}</p>
       ${body}
       ${howDetails(
         'Comment c’est calculé',
         `<p class="hint">Attendu = consommation des mêmes dates des années passées (jusqu'à quatre)${
           v.climate ? ', le chauffage corrigé des degrés-jours (le froid réellement constaté)' : ''
-        }, ${m.unit === '€' ? 'au prix payé sur la période' : 'en kWh (prix non renseignés)'}. ${
+        }, ${m.unit === '€' ? 'au prix payé sur la période' : 'en kWh (prix inconnu)'}. ${
           sc.wood ? `Avec le poêle, le bois de vos achats (${GEAR}Mon logement), ${woodSpread()}, s’ajoute à l’électricité, cette année comme les années passées. ` : ''
         }${
           endTxt ? `La projection ajoute le reste de la période comme les années passées, au rythme constaté${r.period === 'year' ? ` (dès ${PACE_MIN_DAYS} jours relevés)` : ''} ; elle suppose un hiver normal. ` : ''
@@ -208,10 +211,15 @@ function monthStrip(r: HomeRange, sc: Scope, wood: Map<string, [number, number]>
   const elec = sc.records.filter((x) => x.room !== WOOD_ROOM && x.day >= r.from && x.day <= r.to);
   const water = elec.filter((x) => x.cat === 'water_heater');
   const read = new Set(elec.map((x) => x.day));
+  // a day without a price in a month told in euros adds none: never its kWh among the euros
+  const inUnit = (x: DayRecord[], d: string) => {
+    const m = money(x, d, d);
+    return unit === 'kWh' ? m.kwh : m.unit === '€' ? m.value : 0;
+  };
   const spent: StripDay[] = [];
   for (let d = r.from; d <= r.to; d = addDays(d, 1)) {
-    const all = money(elec, d, d).value;
-    const w = money(water, d, d).value;
+    const all = inUnit(elec, d);
+    const w = inUnit(water, d);
     const burnt = wood?.get(d);
     spent.push({ day: Number(d.slice(8, 10)), heating: Math.max(0, all - w) + (burnt ? burnt[unit === '€' ? 1 : 0] : 0), water: w, missing: !read.has(d) });
   }
@@ -337,13 +345,15 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
   }
   const rooms = activeRooms().filter((x) => byRoom.has(x.id));
   if (!rooms.length) return '';
-  const euros = costAvailable();
+  const [pf, pt] = [minusYears(r.from), minusYears(r.to)];
+  // #1221: euros when the period has prices, and for the change when the year before has them too
+  const euros = money(records, r.from, r.to).unit === '€';
+  const eurosBoth = euros && money(records, pf, pt).unit === '€';
   const price = avgPrice(records) ?? 0;
   // #346: a room offline counts with its share estimated from the meter, never as 0 or a fall
   const measuredOf = (id: string, f: string, t: string) => (euros ? (costOf(byRoom.get(id)!, f, t) ?? 0) : total(byRoom.get(id)!, f, t));
   const valueOf = (id: string, f: string, t: string) => measuredOf(id, f, t) + (offlineEstimate(id, f, t) ?? 0) * (euros ? price : 1);
   // #1001: the days nobody was read leave both sides of a change (the amount stays what was measured)
-  const [pf, pt] = [minusYears(r.from), minusYears(r.to)];
   const gone = [...unreadDays(ds!.records, pf, pt)];
   const goneNow = [...unreadDays(ds!.records, r.from, r.to)];
   const cut = new Set([...gone, ...goneNow, ...goneNow.flatMap((d) => pairOf(d) ?? [])]);
@@ -352,7 +362,7 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
   const paired = pairedRecords(records, r.from, r.to, offlineInfo().lost);
   const comparedOf = (id: string, f: string, t: string) => {
     const mine = offlineRun(id, r.from, r.to) || offlineRun(id, pf, pt) ? byRoom.get(id)!.filter((x) => !cut.has(x.day)) : paired.filter((x) => x.room === id);
-    return (euros ? (costOf(mine, f, t) ?? 0) : total(mine, f, t)) + (offlineEstimate(id, f, t) ?? 0) * (euros ? price : 1);
+    return (eurosBoth ? (costOf(mine, f, t) ?? 0) : total(mine, f, t)) + (offlineEstimate(id, f, t) ?? 0) * (eurosBoth ? price : 1);
   };
   const rows = countedRows(
     rooms.map((x) => x.id),
@@ -360,7 +370,7 @@ function countedCard(records: DayRecord[], r: HomeRange): string {
     r.from,
     r.to,
     (id) => byRoom.get(id)!.reduce((a, x) => (x.day < a ? x.day : a), r.to),
-    cut.size || paired !== records ? comparedOf : undefined,
+    cut.size || paired !== records || euros !== eurosBoth ? comparedOf : undefined,
   );
   // a room out of reach is said, never dropped; one switched off on purpose is said under the verdict
   const silent = rooms.filter((x) => offlineRun(x.id, r.from, r.to) && !offlineRun(x.id, r.from, r.to)!.stopped && !rows.some((y) => y.id === x.id));

@@ -34,6 +34,12 @@ function parts(tz: string, ms: number): number[] {
   return [Number(p.year), Number(p.month), Number(p.day), Number(p.hour), Number(p.minute)];
 }
 
+/** #1200: local day (YYYY-MM-DD) and minute after midnight at that instant, in `tz` (not the device's zone). */
+export function localNow(tz: string, ms: number): { day: string; minute: number } {
+  const [y, mo, d, h, mi] = parts(tz, ms);
+  return { day: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`, minute: h * 60 + mi };
+}
+
 /** Local time minus UTC, in minutes, at that instant. */
 function offsetMin(tz: string, ms: number): number {
   const [y, mo, d, h, mi] = parts(tz, ms);

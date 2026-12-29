@@ -141,7 +141,8 @@ export function budgetCard(): string {
 
 /** Why a saved budget cannot be followed yet, in the words of what it counts. */
 function untoldBudget(scope: BudgetScope): string {
-  if (!costAvailable()) return gapText('no-price');
+  const last = lastDay();
+  if (!costAvailable() || (scope === 'heat' && costOf(ds!.records, `${last.slice(0, 4)}-01-01`, last) === null)) return gapText('no-price');
   if (scope === 'heat') return `Pas encore de fin d’année estimée : il faut une première dépense depuis le 1er janvier et, sans année précédente, au moins ${BILL_MIN_DAYS} jours.`;
   const bill = yearBill();
   return gapText(typeof bill === 'string' ? bill : 'no-price');

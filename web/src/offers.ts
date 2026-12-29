@@ -9,11 +9,12 @@ export interface Offer {
   supplier: string;
   label: string;
   file: string; // under public/tarifs/
+  offPeak: boolean; // an off-peak and a peak price
 }
 
 export const OFFERS: Offer[] = [
-  { id: 'edf-trv-hphc', supplier: 'EDF', label: 'Tarif Bleu — Heures pleines / creuses', file: 'Option_HPHC.csv' },
-  { id: 'edf-trv-base', supplier: 'EDF', label: 'Tarif Bleu — Base', file: 'Option_Base.csv' },
+  { id: 'edf-trv-hphc', supplier: 'EDF', label: 'Tarif Bleu — Heures pleines / creuses', file: 'Option_HPHC.csv', offPeak: true },
+  { id: 'edf-trv-base', supplier: 'EDF', label: 'Tarif Bleu — Base', file: 'Option_Base.csv', offPeak: false },
 ];
 
 /** One contract period: from that day on (until the next period), this offer and power. */
@@ -54,6 +55,16 @@ export function periodAt(contracts: ContractPeriod[], day: string): ContractPeri
   let found: ContractPeriod | null = null;
   for (const c of [...contracts].sort((a, b) => (a.from < b.from ? -1 : 1))) if (c.from <= day) found = c;
   return found ?? contracts[0] ?? null;
+}
+
+/**
+ * #1221: does the official price list of its offer say a price for period `i` of the contract (sorted), on
+ * one day of it at least? « Base » stops at 15 kVA. The first period holds before its date too (periodAt).
+ */
+export function periodPriced(list: ContractPeriod[], i: number, offers: Map<string, TrveRow[]>): boolean {
+  const c = list[i];
+  const [from, next] = [i ? c.from : '', list[i + 1]?.from ?? '9999'];
+  return (offers.get(c.offer) ?? []).some((r) => r.kva === c.kva && r.from < next && (!r.to || r.to >= from));
 }
 
 /** EDF Tempo prices (CRE) and the public history of day colours (1 blue, 2 white, 3 red). */
