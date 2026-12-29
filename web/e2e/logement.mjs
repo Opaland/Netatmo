@@ -4,7 +4,8 @@
 //   « Appliquer » / « Enregistrer pour le foyer » drop it; the coordinates are shown only while
 //   editing.
 // - « Poêle à bois »: the folds « Noter un achat de bois » and « Hypothèses » stay open after an
-//   action, and the efficiency applies when its field is left, before the first purchase too.
+//   action, and the efficiency applies when its field is left, before the first purchase too; a
+//   purchase without its price is refused, and what is refused stays in the fields (#1169).
 // - « Surfaces »: a value typed does not redraw the grid; the focus goes on to the next field.
 // - ⚙ Objectifs, « Alerte froid prolongé » (#599): choosing in a list keeps it where it was on
 //   screen (the card is drawn again around it; WebKit sent the page up), and keeps the focus.
@@ -161,6 +162,54 @@ try {
     check(w.efficiency === 85, `bois : rendement perdu au premier achat (${JSON.stringify(w)})`);
     check(await page.locator('#wood-card details:has(#wood-eff)').evaluate((d) => d.open).catch(() => false), 'bois : « Hypothèses » replié après un achat');
     await wood.screenshot({ path: `${OUT}/logement-${BROWSER}-bois.png` });
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ Saisies refusées (#1169)
+  await part('refus', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'parametres-logement');
+    const wood = async () => JSON.parse(await page.locator('#wood-card .sim-json').innerText());
+    const said = () => page.locator('#wood-card [role=status]').innerText(SHORT).catch(() => '');
+    const fields = async () => `${await value(page, '#wood-steres')}|${await value(page, '#wood-species')}|${await value(page, '#wood-moisture')}|${await value(page, '#wood-price')}`;
+    const n = (await wood()).purchases.length;
+    await page.locator('#wood-new').evaluate((d) => (d.open = true));
+    await page.locator('#wood-steres').fill('7');
+    await page.locator('#wood-species').selectOption('resineux');
+    await page.locator('#wood-moisture').fill('25');
+    await page.locator('#wood-add').click();
+    await settled(page);
+    check((await wood()).purchases.length === n && /prix payé/.test(await said()), `#1169 : achat sans prix, ${(await wood()).purchases.length - n} noté(s), « ${await said()} »`);
+    check((await fields()) === '7|resineux|25|', `#1169 : achat refusé, le formulaire montre ${await fields()}`);
+    await page.locator('#wood-moisture').fill('70');
+    await page.locator('#wood-price').fill('480');
+    await page.locator('#wood-add').click();
+    await settled(page);
+    check((await wood()).purchases.length === n && /humidité/.test(await said()) && (await fields()) === '7|resineux|70|480', `#1169 : humidité refusée, le formulaire montre ${await fields()} (« ${await said()} »)`);
+    // 0 typed is a price: wood of one's own
+    await page.locator('#wood-moisture').fill('25');
+    await page.locator('#wood-price').fill('0');
+    await page.locator('#wood-add').click();
+    await page.waitForFunction((n) => JSON.parse(document.querySelector('#wood-card .sim-json')?.textContent ?? '{}').purchases?.length === n, n + 1, SHORT).catch(() => {});
+    await settled(page);
+    check((await wood()).purchases.some((p) => p.steres === 7 && p.price === 0), `#1169 : 0 € tapé refusé (« ${await said()} »)`);
+    // the reading of the wood burnt
+    await page.locator('#wood-burnt').evaluate((d) => (d.open = true));
+    await page.locator('#wood-burnt-kind').selectOption('left');
+    await page.locator('#wood-burnt-value').fill('500');
+    await page.locator('#wood-burn').click();
+    await settled(page);
+    const burnt = `${await value(page, '#wood-burnt-kind')}|${await value(page, '#wood-burnt-value')}`;
+    check(!(await wood()).burnt && /Relevé non noté/.test(await said()) && burnt === 'left|500', `#1169 : relevé refusé, le formulaire montre ${burnt} (« ${await said()} »)`);
+    // a radiator switched off, without its day
+    await page.locator('#stop-reason').selectOption({ index: 1 });
+    const reason = await value(page, '#stop-reason');
+    await page.locator('#stop-label').fill('poêle du test');
+    await page.locator('#stop-from').fill('');
+    await page.locator('#stop-add').click();
+    await settled(page);
+    const stop_ = `${await value(page, '#stop-reason')}|${await value(page, '#stop-label')}`;
+    check(/jour de l’arrêt/.test(await page.locator('#stopped-card [role=status]').innerText(SHORT).catch(() => '')) && stop_ === `${reason}|poêle du test`, `#1169 : radiateur arrêté refusé, le formulaire montre ${stop_}`);
     await ctx.close();
   });
 

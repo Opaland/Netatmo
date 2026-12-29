@@ -11,7 +11,7 @@ import { STOP_REASONS, type StopReason, type StoppedRoom, offlineText, parseStop
 import { hasToken } from '../settings';
 import { html } from '../trusted';
 import { esc, lastDay, roomColor } from '../ui';
-import { bindMigrate, checkPlain, plainOffer, saveSecret, secretWhere, tokenHint } from './household-secret';
+import { bindMigrate, checkPlain, plainOffer, redrawKeepingTyped, saveSecret, secretWhere, tokenHint } from './household-secret';
 import { offlineInfo, setStoppedDraft, sharedStopped, stoppedDraft, stoppedRooms } from './offline-rooms';
 import '../simulators.css';
 
@@ -94,7 +94,7 @@ export function mountStopped(card: HTMLElement | null, repo: () => string) {
     const from = card.querySelector<HTMLInputElement>('#stop-from')!.value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) {
       message = { ok: false, text: 'Indiquez le jour de l’arrêt.' };
-      return mountStopped(card, repo);
+      return redrawKeepingTyped(card, () => mountStopped(card, repo));
     }
     const reason = card.querySelector<HTMLSelectElement>('#stop-reason')!.value as StopReason;
     const label = card.querySelector<HTMLInputElement>('#stop-label')!.value.trim();

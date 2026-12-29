@@ -81,3 +81,13 @@ export function bindMigrate(card: HTMLElement, repo: string, name: string, repor
       .finally(rerender);
   });
 }
+
+/** #1169: a form refused is drawn again with its message, what was typed still in its fields. */
+export function redrawKeepingTyped(card: HTMLElement, redraw: () => void) {
+  const typed = [...card.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input[id], select[id]')].map((f) => [f.id, f.value]);
+  redraw();
+  for (const [id, value] of typed) {
+    const f = card.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`);
+    if (f) f.value = value;
+  }
+}
