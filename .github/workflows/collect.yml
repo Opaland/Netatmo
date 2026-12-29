@@ -302,8 +302,7 @@ jobs:
               echo jeton >> "$PUSH_FILE"
             else
               # Comment only when the list changed, not every night.
-              last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
-              [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+              last=$(scripts/dernier-dit.sh "$num")
               case "$last" in
                 *"$body"*) echo "Alerte déjà ouverte (#$num), inchangée." ;;
                 *)
@@ -340,8 +339,7 @@ jobs:
           Le reste de la collecte continue. L'application (État des données → État des sources) montre la dépense du mois face au plafond. Cette issue se fermera toute seule quand l'IA repartira."
               echo ia >> "$PUSH_FILE"
             else
-              last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
-              [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+              last=$(scripts/dernier-dit.sh "$num")
               case "$last" in
                 *"$body"*) echo "Alerte IA déjà ouverte (#$num), inchangée." ;;
                 *)
@@ -389,8 +387,7 @@ jobs:
           L'application (Paramètres → Alerte froid prolongé) indique quelle pièce correspond à chaque pseudonyme. Avec une collecte par nuit, l'alerte peut arriver jusqu'à 24 h après la journée froide : ce n'est pas un dispositif de sécurité. Cette issue se fermera toute seule au retour au-dessus du seuil."
               echo froid >> "$PUSH_FILE"
             else
-              last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
-              [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+              last=$(scripts/dernier-dit.sh "$num")
               case "$last" in
                 *"$body"*) echo "Alerte froid déjà ouverte (#$num), inchangée." ;;
                 *)
@@ -526,8 +523,7 @@ jobs:
           L'application (Paramètres → État des appareils) indique la pièce et le module concernés. Cette issue se fermera toute seule quand tout répondra de nouveau."
               echo appareil >> "$PUSH_FILE"
             else
-              last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
-              [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+              last=$(scripts/dernier-dit.sh "$num")
               if [ "$state" = partiel ] && [ -z "$(printf '%s\n' "$body" | grep -vxF -e "$last")" ]; then
                 echo "Alerte appareil déjà ouverte (#$num), inchangée : relevé partiel."; exit 0
               fi

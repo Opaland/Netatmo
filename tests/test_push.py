@@ -525,8 +525,9 @@ def test_the_trial_workflow_sends_to_one_slot_given_as_a_number():
 # the issue is opened or commented.
 FAKE_GH = """#!/bin/sh
 echo "$1 $2" >> "$GH_LOG"
-case "$1 $2" in
-  "issue list") echo "$FAKE_NUM" ;;
+case "$*" in
+  "issue list"*) echo "$FAKE_NUM" ;;
+  "api "*"/comments?"*"| .id"*) [ -z "$FAKE_SAID" ] || echo 41 ;;
   "api "*) echo "$FAKE_SAID" ;;
 esac
 """
@@ -629,3 +630,92 @@ def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
     assert (push_file.read_text(encoding="utf-8") if push_file.exists() else "") == told
     # and what was written is what the notifications read
     assert push.parse_events(told) == ([push.Event(*told.split())] if told else [], 0)
+
+
+# A `gh api` that answers as the real one: pages of 30 or `per_page` comments, the first alone without
+# --paginate, the --jq filter applied to each page apart.
+PAGED_GH = r"""#!/bin/bash
+[ "$1" = api ] || exit 1
+shift
+all='' filter=. url=''
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --paginate) all=1 ;;
+    --jq) shift; filter=$1 ;;
+    *) url=$1 ;;
+  esac
+  shift
+done
+case "$url" in
+  */issues/comments/*) exec jq -r --argjson id "${url##*/}" ".[] | select(.id == \$id) | $filter" "$COMMENTS" ;;
+  */issues/7/comments*) ;;
+  */issues/7) echo '{"body": "texte de l’issue"}' | jq -r "$filter"; exit ;;
+  *) exit 1 ;;
+esac
+size=30
+case "$url" in *per_page=*) size=${url##*per_page=} ;; esac
+total=$(jq length "$COMMENTS")
+at=0
+while :; do
+  [ "$at" != "$FAIL_AT" ] || exit 1
+  jq ".[$at:$((at + size))]" "$COMMENTS" | jq -r "$filter"
+  at=$((at + size))
+  [ -n "$all" ] && [ "$at" -lt "$total" ] || break
+done
+"""
+
+
+def last_said(tmp_path, authors: list[str], fail_at: str = "") -> subprocess.CompletedProcess:
+    """scripts/dernier-dit.sh on the issue 7, whose n-th comment is by the n-th author."""
+    gh = tmp_path / "bin" / "gh"
+    gh.parent.mkdir(exist_ok=True)
+    gh.write_text(PAGED_GH, encoding="utf-8")
+    gh.chmod(0o755)
+    comments = [{"id": 1000 + n, "user": {"login": a}, "body": f"dit {n}\n\n- suite"} for n, a in enumerate(authors, 1)]
+    (tmp_path / "comments.json").write_text(json.dumps(comments), encoding="utf-8")
+    env = {
+        "PATH": f"{gh.parent}{os.pathsep}{os.environ['PATH']}",
+        "COMMENTS": str(tmp_path / "comments.json"),
+        "FAIL_AT": fail_at,
+        "GITHUB_REPOSITORY": "exemple/energie",
+    }
+    script = str(ROOT / "scripts" / "dernier-dit.sh")
+    return subprocess.run([script, "7"], env=env, capture_output=True, text=True, check=False)  # noqa: S603
+
+
+BOT = "github-actions[bot]"
+
+
+@pytest.mark.parametrize(
+    ("authors", "said"),
+    [
+        ([], "texte de l’issue\n"),
+        (["passant"], "texte de l’issue\n"),
+        ([BOT, BOT, "passant"], "dit 2\n\n- suite\n"),
+        ([BOT] * 31, "dit 31\n\n- suite\n"),
+        ([BOT] * 130, "dit 130\n\n- suite\n"),
+        ([BOT] * 40 + ["passant"] * 200, "dit 40\n\n- suite\n"),  # nothing of the bot on the last pages
+    ],
+)
+def test_the_last_words_of_an_alert_are_found_on_any_page(tmp_path, authors, said):
+    """#1190: beyond 30 comments the 30th was taken for the last one, and the alert told every night."""
+    done = last_said(tmp_path, authors)
+    assert (done.returncode, done.stdout) == (0, said), done.stderr
+
+
+def test_a_page_that_cannot_be_read_stops_the_step(tmp_path):
+    assert last_said(tmp_path, [BOT] * 130, fail_at="100").returncode != 0
+
+
+def test_every_alert_step_reads_the_last_words_in_one_place():
+    runs = {s["name"]: s["run"] for s in steps("collect.yml", "collect") if s.get("name", "").startswith("Alerte")}
+    readers = {name for name, run in runs.items() if 'last=$(scripts/dernier-dit.sh "$num")' in run}
+    assert readers == {
+        "Alerte jetons à renouveler",
+        "Alerte IA bloquée",
+        "Alerte froid prolongé",
+        "Alerte appareil injoignable",
+    }
+    # any other reading of the comments goes through every page
+    lines = [line for run in runs.values() for line in run.splitlines() if "/comments" in line]
+    assert lines and all("gh api --paginate " in line and "| last" not in line for line in lines)
