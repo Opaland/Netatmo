@@ -262,6 +262,21 @@ def shared_contract(previous: list[dict] | None) -> list[dict] | None:
         return previous
 
 
+def shared_offpeak(previous: list[dict] | None) -> list[dict] | None:
+    """#794: OFFPEAK_JSON (the off-peak ranges typed in the app) if valid; the previous ones if invalid;
+    None when the secret is unset."""
+    from .offpeak import OffPeakError, parse_ranges
+
+    raw = os.environ.get("OFFPEAK_JSON", "").strip()
+    if not raw:
+        return None
+    try:
+        return parse_ranges(raw)
+    except OffPeakError as err:
+        _warn(f"Secret OFFPEAK_JSON ignoré ({err}) : les plages précédentes sont conservées")
+        return previous
+
+
 def floor_plan(previous: dict | None) -> dict | None:
     """#202: FLOOR_PLAN_JSON (the plan of the house) if valid; the previous plan if invalid (a bad
     write never erases the drawing); None when the secret is unset."""

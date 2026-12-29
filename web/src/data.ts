@@ -355,10 +355,10 @@ export async function load(source: Source, key: CryptoKey): Promise<Dataset> {
 // view), so toggling the household view neither downloads nor decrypts anything again: the
 // room merge of the hourly documents is applied afterwards. #232: emptied on lock.
 type Cache<V> = WeakMap<CryptoKey, Map<string, Promise<V>>>;
-let caches: { hourly: Cache<Hourly>; station: Cache<StationHourly>; roomState: Cache<import('./windows').RoomState | null>; curve: Cache<Map<string, number>>; ha: Cache<import('./ha').HaDoc | null>; room30: Cache<Room30>; volets: Cache<import('./shutters').VoletsDoc | null>; meross: Cache<ShellyDoc | null>; dayNotes: Cache<DayNotes | null>; applianceNote: Cache<ApplianceNote | null>; reviews: Cache<ReviewNotes | null>; iaQuestions: Cache<IaQuestions | null>; weekNote: Cache<unknown> };
+let caches: { hourly: Cache<Hourly>; station: Cache<StationHourly>; roomState: Cache<import('./windows').RoomState | null>; curve: Cache<Map<string, number>>; ha: Cache<import('./ha').HaDoc | null>; room30: Cache<Room30>; volets: Cache<import('./shutters').VoletsDoc | null>; meross: Cache<ShellyDoc | null>; dayNotes: Cache<DayNotes | null>; applianceNote: Cache<ApplianceNote | null>; reviews: Cache<ReviewNotes | null>; iaQuestions: Cache<IaQuestions | null>; weekNote: Cache<unknown>; tariffNote: Cache<unknown> };
 /** Forget every decrypted document (on lock). */
 export function clearDataCaches() {
-  caches = { hourly: new WeakMap(), station: new WeakMap(), roomState: new WeakMap(), curve: new WeakMap(), ha: new WeakMap(), room30: new WeakMap(), volets: new WeakMap(), meross: new WeakMap(), dayNotes: new WeakMap(), applianceNote: new WeakMap(), reviews: new WeakMap(), iaQuestions: new WeakMap(), weekNote: new WeakMap() };
+  caches = { hourly: new WeakMap(), station: new WeakMap(), roomState: new WeakMap(), curve: new WeakMap(), ha: new WeakMap(), room30: new WeakMap(), volets: new WeakMap(), meross: new WeakMap(), dayNotes: new WeakMap(), applianceNote: new WeakMap(), reviews: new WeakMap(), iaQuestions: new WeakMap(), weekNote: new WeakMap(), tariffNote: new WeakMap() };
   merged = new WeakMap();
 }
 let merged = new WeakMap<Hourly, WeakMap<Map<string, string>, Hourly>>();
@@ -498,6 +498,13 @@ export function loadIaQuestions(ds: Dataset): Promise<IaQuestions | null> {
 export function loadWeekNote(ds: Dataset): Promise<unknown> {
   if (!ds.meta.has_week_note) return Promise.resolve(null);
   return once(caches.weekNote, ds, 'semaine', () => optional<unknown>(ds.source, 'semaine', ds.key));
+}
+
+/** #794: what the last change of tariff changes (tarif.enc.json), once written; its shape is checked by
+ * tariff-note.ts, loaded with the card. */
+export function loadTariffNote(ds: Dataset): Promise<unknown> {
+  if (!ds.meta.has_tariff_note) return Promise.resolve(null);
+  return once(caches.tariffNote, ds, 'tarif', () => optional<unknown>(ds.source, 'tarif', ds.key));
 }
 
 export function loadMeross(ds: Dataset): Promise<ShellyDoc | null> {

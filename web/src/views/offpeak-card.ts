@@ -4,9 +4,11 @@
 // Kept on this device, encrypted with the data key; the half hours read win over them.
 import { ds } from '../app';
 import { alertHtml, waiting } from '../components';
-import { MAX_RANGES, SEASON_TEXT, type Season, type TypedRange, offPeakSentence, parseHcRanges, periodsText, typedText } from '../offpeak';
+import { MAX_RANGES, SEASON_TEXT, type Season, type TypedRange, offPeakJson, offPeakSentence, parseHcRanges, periodsText, typedText } from '../offpeak';
+import { hasToken, putSecret } from '../settings';
 import { html } from '../trusted';
 import { esc } from '../ui';
+import { tokenHint } from './household-secret';
 import { offPeakNow, setTypedRanges, typedRanges } from './offpeak-state';
 import { scopeTag } from './settings';
 import '../simulators.css';
@@ -15,11 +17,26 @@ let message: { ok: boolean; text: string } | null = null;
 /** The form stays open once used (it is redrawn after each save). */
 let formOpen = false;
 
+/** #794: read by the collection (collector/reglages.py shared_offpeak). */
+export const OFFPEAK_SECRET = 'OFFPEAK_JSON';
+
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-export function mountOffPeak(el: HTMLElement | null) {
+/** #794: hand the typed ranges to the collection, for the text of a change of tariff; '' without a dated range. */
+function explainHtml(typed: TypedRange[], canWrite: boolean): string {
+  if (!typed.length || ds!.source === 'demo') return '';
+  if (!typed.some((r) => r.since)) return '<p class="hint muted">Pour faire expliquer un changement de plages par l’IA, saisissez les nouvelles « à compter du » jour annoncé.</p>';
+  return `<div class="controls"><button type="button" class="btn secondary" id="hc-explain"${canWrite ? '' : ' disabled'}>Faire expliquer ce changement</button></div>
+    <p class="hint muted">${
+      canWrite
+        ? `Ces plages sont scellées dans le secret du dépôt <code>${OFFPEAK_SECRET}</code>, et la collecte de la nuit calcule ce qu’elles changent pour vous. Avec une clé Anthropic, l’IA l’explique ici ; les heures elles-mêmes ne lui sont pas envoyées.`
+        : tokenHint
+    }</p>`;
+}
+
+export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
   if (!el || !ds) return;
-  const hc = offPeakNow(() => el.isConnected && mountOffPeak(el));
+  const hc = offPeakNow(() => el.isConnected && mountOffPeak(el, repo));
   if (!hc) {
     el.innerHTML = html(`<section class="card" id="hc-card">${waiting('des heures creuses')}</section>`);
     return;
@@ -53,12 +70,13 @@ export function mountOffPeak(el: HTMLElement | null) {
         ${typed.length ? '<button type="button" class="link" id="hc-clear">Effacer les plages saisies</button>' : ''}
       </div>
     </details>
+    ${explainHtml(typed, hasToken() && !!repo())}
     ${message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : ''}
   </section>`);
   const keep = (ranges: TypedRange[], done: string) =>
     void setTypedRanges(ranges).then((kept) => {
       message = { ok: true, text: kept ? `${done}.` : `${done} (gardées jusqu’au verrouillage seulement : cet appareil n’a pas pu les chiffrer).` };
-      if (el.isConnected) mountOffPeak(el);
+      if (el.isConnected) mountOffPeak(el, repo);
     });
   el.querySelector('#hc-save')?.addEventListener('click', () => {
     formOpen = true;
@@ -71,9 +89,18 @@ export function mountOffPeak(el: HTMLElement | null) {
     const ranges = parseHcRanges(raw);
     if (ranges.length !== raw.length) {
       message = { ok: false, text: 'Plage non enregistrée : un début et une fin différents sont attendus (heures et minutes), et une date valide si elle est saisie.' };
-      return mountOffPeak(el);
+      return mountOffPeak(el, repo);
     }
     keep(ranges, ranges.length ? 'Plages enregistrées, chiffrées sur cet appareil' : 'Aucune plage saisie');
+  });
+  el.querySelector('#hc-explain')?.addEventListener('click', () => {
+    const redraw = () => el.isConnected && mountOffPeak(el, repo);
+    message = { ok: true, text: 'Envoi chiffré en cours…' };
+    redraw();
+    putSecret(repo(), OFFPEAK_SECRET, offPeakJson(typed))
+      .then(() => (message = { ok: true, text: 'Enregistré, scellé en secret : le changement est calculé à la prochaine collecte.' }))
+      .catch((err: Error) => (message = { ok: false, text: err.message }))
+      .finally(redraw);
   });
   el.querySelector('#hc-clear')?.addEventListener('click', () => {
     formOpen = true;
