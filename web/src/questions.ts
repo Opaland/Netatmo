@@ -170,7 +170,7 @@ function why(month: string, first: string, end: string, input: QuestionInput): A
   if (c !== null && cb) {
     lines.push(`${capital(monthLabel(month))} a coûté environ ${eur(c)}, contre ${eur(cb)} en ${prevLabel} (${pct(pctChange(c, cb)!)}), pour ${kwh(now)} contre ${kwh(before)}.`);
   } else {
-    lines.push(`${capital(monthLabel(month))} : ${kwh(now)}, contre ${kwh(before)} en ${prevLabel} (${pct(p)}). ${cut.size ? daysText(compared) : (out.size || silent.size) && input.cost ? 'Comparaison en kWh.' : 'Sans prix renseigné, je compare en kWh.'}`);
+    lines.push(`${capital(monthLabel(month))} : ${kwh(now)}, contre ${kwh(before)} en ${prevLabel} (${pct(p)}). ${cut.size ? daysText(compared) : (out.size || silent.size) && input.cost ? 'Comparaison en kWh.' : 'Sans prix connu, je compare en kWh.'}`);
   }
   const price = c !== null && cb ? (input.price?.(first, end) ?? null) : null;
   const priceSaid = priceSentence(price, ' de chauffage et d’eau chaude');
@@ -298,7 +298,7 @@ function priciest(month: string, { records, cost, lastDay, lost = new Map() }: Q
   const rank = sorted.findIndex((r) => r.m === month);
   if (rank > 0) lines.push(`${capital(monthLabel(month))} arrive en position ${rank + 1} sur ${rows.length}.`);
   if (missing) lines.push(missing);
-  if (!withEur) lines.push('Sans prix renseigné, je classe les mois en kWh.');
+  if (!withEur) lines.push('Sans prix connu, je classe les mois en kWh.');
   if (rows.some((r) => r.m === lastDay.slice(0, 7) && monthEnd(r.m) > lastDay)) lines.push('Le mois en cours n’est compté que jusqu’au dernier jour relevé.');
   return { ok: true, lines };
 }

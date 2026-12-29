@@ -64,7 +64,7 @@ export function yoy(all: DayRecord[], from: string, to: string, wood: Map<string
 export function roomChange(mine: DayRecord[], from: string, to: string): number | null {
   const pair = pairedRecords(mine, from, to, offlineInfo().lost);
   const [now, before] = [money(pair, from, to), money(pair, minusYears(from), minusYears(to))];
-  return before.kwh > 0 ? (before.value > 0 ? pctChange(now.value, before.value) : pctChange(now.kwh, before.kwh)) : null;
+  return before.kwh > 0 ? (now.unit === before.unit && before.value > 0 ? pctChange(now.value, before.value) : pctChange(now.kwh, before.kwh)) : null;
 }
 
 export interface Scope {

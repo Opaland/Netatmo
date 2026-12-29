@@ -34,7 +34,7 @@ vi.mock('./analysis', async (importOriginal) => {
   };
 });
 
-const { avgPrice, costOf, dayPrices, eurOf, flatPriceAt, hcHpAt, priceMode } = await import('./ui');
+const { avgPrice, costAvailable, costOf, dayPrices, eurOf, flatPriceAt, hcHpAt, priceMode } = await import('./ui');
 
 const row = { from: '2020-01-01', to: null, kva: 9, fixedYear: 240, hc: 0.2, hp: 0.3 };
 const shared = [{ from: '2024-01-01', offer: 'edf-trv-hphc', kva: 9 }];
@@ -102,5 +102,30 @@ describe('costs computed once per render (#256)', () => {
     setup({ mode: 'manual', prices: { ...NO_PRICES, base: 0.2 } });
     for (let i = 0; i < 5; i++) expect(avgPrice()).toBeCloseTo(0.2, 10);
     expect(h.energyCost).toBe(1);
+  });
+});
+
+describe('offre sans grille à cette puissance : prix inconnu, jamais 0 € (#1221)', () => {
+  const period = ['2025-01-01', '2025-01-10'] as const;
+  it('aucun jour n’a de prix : ni coût, ni prix moyen, ni abonnement', () => {
+    setup({ contract: [{ from: '2024-01-01', offer: 'edf-trv-hphc', kva: 18 }], mode: 'trve', prices: NO_PRICES });
+    expect(costOf(records, ...period)).toBeNull();
+    expect(costOf(records, ...period, true)).toBeNull();
+    expect(costOf([], ...period)).toBeNull();
+    expect(eurOf(records, ...period)).toBe('');
+    expect(avgPrice()).toBeNull();
+    expect(costAvailable()).toBe(false);
+  });
+
+  it('une période chiffrée en partie garde sa part, une autre sans prix reste inconnue', () => {
+    setup({ contract: [{ from: '2024-01-01', offer: 'edf-trv-hphc', kva: 18 }, { from: '2025-01-06', offer: 'edf-trv-hphc', kva: 9 }], mode: 'trve', prices: NO_PRICES });
+    expect(costAvailable()).toBe(true);
+    expect(costOf(records, '2025-01-01', '2025-01-05')).toBeNull();
+    expect(costOf(records, ...period)).toBeCloseTo(5 * 10 * (0.3 * 0.2 + 0.7 * 0.3), 10);
+  });
+
+  it('avec un prix, rien de consommé coûte 0 €', () => {
+    setup({ contract: shared, mode: 'trve', prices: NO_PRICES });
+    expect(costOf([], ...period)).toBe(0);
   });
 });

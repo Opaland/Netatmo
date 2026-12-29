@@ -4,7 +4,7 @@ import { type State, ds, keepState, rerender, setState, state } from '../app';
 import { say, watchTyping, wholeDate } from '../date-field';
 import { onceSettled } from '../settle';
 import { sorted } from '../contract';
-import { OFFERS, periodAt } from '../offers';
+import { type ContractPeriod, OFFERS, periodAt, periodPriced } from '../offers';
 import { contractInfo, contracts, esc, lastDay, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
 import { tenant, tenantPricesForm } from '../tenant';
 import { dayLong } from '../glossary';
@@ -94,12 +94,12 @@ export function pricesForm(labelledBy: string) {
     .map(
       // #964: a named group per period, a visible label per field; the ✕ stands by the name of
       // the period it removes
-      (c, i) => `<div class="contract-row" role="group" aria-labelledby="contract-${i}-title">
+      (c, i, list) => `<div class="contract-row" role="group" aria-labelledby="contract-${i}-title">
         <div class="contract-head"><p class="contract-title" id="contract-${i}-title">Période ${i + 1}</p>
         ${i > 0 ? `<button type="button" class="icon-btn contract-del" data-contract-del="${i}" aria-label="Supprimer la période ${i + 1}">${icon('close', 'inline')}</button>` : ''}</div>
         <label><span>Depuis le</span><input type="date" data-settle data-contract="${i}" data-field="from" min="2000-01-01" max="2099-12-31" value="${c.from}"></label>
         <label><span>Puissance</span><select data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}" ${k === c.kva ? 'selected' : ''}>${k} kVA</option>`).join('')}</select></label>
-        <label class="contract-offer"><span>Offre</span><select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select></label>${back?.row === i ? `<p class="hint contract-back">${incomplete(back.from)}</p>` : ''}
+        <label class="contract-offer"><span>Offre</span><select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select></label>${back?.row === i ? `<p class="hint contract-back">${incomplete(back.from)}</p>` : ''}${noPrice(list, i) ? `<p class="hint contract-back contract-no-price">${esc(noPrice(list, i))}</p>` : ''}
       </div>`,
     )
     .join('');
@@ -129,6 +129,12 @@ export function pricesForm(labelledBy: string) {
   // #746: named by the title of its card; a visually hidden legend was a box of 1 px whose text,
   // under the text spacing of WCAG 1.4.12, was cut
   return `<fieldset class="prices" aria-labelledby="${labelledBy}">${trve}${manual}</fieldset>`;
+}
+
+/** #1221: said on the period, and to screen readers when a choice makes it so; '' when it has a price. */
+export function noPrice(list: ContractPeriod[], i: number): string {
+  if (periodPriced(list, i, ds!.offers)) return '';
+  return `Prix inconnu : aucun tarif officiel connu pour cette offre à ${list[i].kva} kVA. Les coûts de cette période ne sont pas calculés. Vérifiez l’offre et la puissance, ou choisissez « Mes propres prix ».`;
 }
 
 /** #309: one line for the settings list, the period in force on the last day of data (#1223): « EDF Heures creuses · 9 kVA depuis le 1er oct. 2023 ». */
@@ -274,6 +280,8 @@ export function handleChange(t: HTMLInputElement | HTMLSelectElement): boolean {
     const next = sorted(list);
     places = list.map((_, k) => next.indexOf(list[placeOf(k)]));
     setState({ contracts: next, contractLocalEdit: contractInfo().shared });
+    const unknown = t.dataset.field === 'from' ? '' : noPrice(next, next.indexOf(c));
+    if (unknown) say(unknown);
     return true;
   }
   return false;

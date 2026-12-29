@@ -21,7 +21,7 @@ vi.mock('../tenant', () => ({ tenant: () => ({ on: false }), tenantPricesForm: (
 vi.mock('./settings', () => ({ scopeTag: () => '' }));
 vi.mock('../date-field', () => ({ say: (t: string) => h.said.push(t), watchTyping: () => undefined, wholeDate: () => true }));
 
-const { contractSummary, handleClick, pricesForm } = await import('./prices');
+const { contractSummary, handleChange, handleClick, pricesForm } = await import('./prices');
 const { renderOnboarding } = await import('./onboarding');
 
 const past: ContractPeriod = { from: '2022-01-01', offer: 'edf-trv-hphc', kva: 12 };
@@ -86,5 +86,29 @@ describe('un changement de contrat à venir (#1223)', () => {
     renderOnboarding(view as unknown as HTMLElement, { page: 'bienvenue', step: 4 } as never);
     expect(String(view.innerHTML)).toContain('data-contract="1" data-field="kva"');
     expect(String(view.innerHTML)).toContain('<option value="9" selected>');
+  });
+});
+
+describe('offre sans tarif officiel à cette puissance (#1221)', () => {
+  const base18: ContractPeriod = { from: '2025-10-14', offer: 'edf-trv-base', kva: 18 };
+  it('le formulaire prévient sur la période concernée, elle seule', () => {
+    setup([past, base18]);
+    const rows = pricesForm('t').split('class="contract-row"').slice(1);
+    expect(rows.map((r) => r.includes('Prix inconnu'))).toEqual([false, true]);
+    expect(rows[1]).toContain('à 18 kVA');
+  });
+
+  it('le choix qui rend le prix inconnu est annoncé', () => {
+    setup([past, { ...base18, kva: 15 }]);
+    handleChange({ dataset: { contract: '1', field: 'kva' }, value: '18' } as unknown as HTMLSelectElement);
+    expect(h.said).toEqual([expect.stringMatching(/^Prix inconnu : .* à 18 kVA/)]);
+  });
+
+  it('le premier lancement ne promet pas de coûts', () => {
+    setup([base18]);
+    const view = { innerHTML: '' };
+    renderOnboarding(view as unknown as HTMLElement, { page: 'bienvenue', step: 4 } as never);
+    expect(String(view.innerHTML)).toContain('Prix inconnu');
+    expect(String(view.innerHTML)).not.toContain('Les coûts seront calculés');
   });
 });

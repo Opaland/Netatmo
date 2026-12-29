@@ -113,7 +113,7 @@ function contract() {
   const shared = validContract(ds!.meta.contract);
   if (shared) {
     return `${head(4, 'Votre contrat')}
-    ${alert('good', 'Contrat du foyer trouvé', `${prices.contractSummary()}. Les coûts seront calculés au tarif de chaque jour.`)}
+    ${alert('good', 'Contrat du foyer trouvé', `${prices.contractSummary()}. ${esc(prices.noPrice(shared, shared.indexOf(periodAt(shared, lastDay())!))) || 'Les coûts seront calculés au tarif de chaque jour.'}`)}
     <p class="hint muted">${scopeTag('foyer')} Le même contrat sert sur tous les appareils.</p>
     ${finish}<a class="btn secondary block" href="#parametres-contrat">Modifier le contrat</a>`;
   }
@@ -125,7 +125,7 @@ function contract() {
     ds!.offers.size && c && kvas.length
       ? `<label class="field">Offre<select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${esc(o.id)}"${o.id === c.offer ? ' selected' : ''}>${esc(`${o.supplier} ${o.label}`)}</option>`).join('')}</select></label>
     <label class="field">Puissance souscrite<select data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}"${k === c.kva ? ' selected' : ''}>${k} kVA</option>`).join('')}</select></label>
-    <p class="hint muted">Elles figurent sur votre facture : la puissance en ${term('kva')}, l'offre avec ou sans ${term('hc')}. Les coûts seront calculés au tarif officiel de chaque jour.</p>`
+    <p class="hint muted">Elles figurent sur votre facture : la puissance en ${term('kva')}, l'offre avec ou sans ${term('hc')}. ${esc(prices.noPrice(list, i)) || 'Les coûts seront calculés au tarif officiel de chaque jour.'}</p>`
       : `<label class="field">Prix du kWh (€/kWh)<input data-price="base" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="ex. 0,2516" value="${state.prices.base ?? ''}"></label>`;
   return `${head(4, 'Votre contrat')}
   <p>Aucun contrat partagé n'a été trouvé. Deux renseignements suffisent :</p>

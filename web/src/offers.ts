@@ -56,6 +56,16 @@ export function periodAt(contracts: ContractPeriod[], day: string): ContractPeri
   return found ?? contracts[0] ?? null;
 }
 
+/**
+ * #1221: does the official price list of its offer say a price for period `i` of the contract (sorted), on
+ * one day of it at least? « Base » stops at 15 kVA. The first period holds before its date too (periodAt).
+ */
+export function periodPriced(list: ContractPeriod[], i: number, offers: Map<string, TrveRow[]>): boolean {
+  const c = list[i];
+  const [from, next] = [i ? c.from : '', list[i + 1]?.from ?? '9999'];
+  return (offers.get(c.offer) ?? []).some((r) => r.kva === c.kva && r.from < next && (!r.to || r.to >= from));
+}
+
 /** EDF Tempo prices (CRE) and the public history of day colours (1 blue, 2 white, 3 red). */
 export async function loadTempo(): Promise<{ rows: TempoRow[]; days: Map<string, number> }> {
   const get = async (f: string) => {

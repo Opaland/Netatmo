@@ -353,7 +353,7 @@ function yearsCard(records: DayRecord[], first: string, last: string, uncertain:
         lost ? `${nf0.format(Math.round(full))} <small class="muted">${INCOMPLETE} *</small>` : full,
         usage('heating', heat),
         usage('water_heater', full - heat),
-        ...(cost !== null ? [fmtEur(cost)] : []),
+        ...(costAvailable() ? [cost === null ? '—' : fmtEur(cost)] : []), // #1221: a year without a price keeps its cell
         ...(w ? [w.cell, w.perDju] : []),
         d === null ? '—' : `${pct(d)}${caveat ? ' *' : ''}`,
       ];

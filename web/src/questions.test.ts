@@ -80,7 +80,7 @@ describe('S-5.9 questions answered by code', () => {
 
   it('why: without weather nor prices, says what it cannot separate', () => {
     const a = answer('why', '2025-01', base(records));
-    expect(a.lines[0]).toContain('Sans prix renseigné, je compare en kWh');
+    expect(a.lines[0]).toContain('Sans prix connu, je compare en kWh');
     expect(a.lines[1]).toContain('je ne peux pas séparer');
   });
 
@@ -109,7 +109,7 @@ describe('S-5.9 questions answered by code', () => {
     expect(a.lines[0]).toBe('Sur les 12 mois jusqu’à janvier 2025, le plus cher est décembre 2024 : environ 300 € (558 kWh).');
     const k = answer('priciest', '2025-01', base(records));
     expect(k.lines[0]).toContain('le plus consommateur est janvier 2025 : 651 kWh');
-    expect(k.lines).toContain('Sans prix renseigné, je classe les mois en kWh.');
+    expect(k.lines).toContain('Sans prix connu, je classe les mois en kWh.');
     expect(answer('priciest', '2024-01', base(records)).ok).toBe(false);
   });
 

@@ -4,7 +4,7 @@ import { type PriceAt, energyCost, energyCostTrve, hasPrices, offPeakColumn, off
 import { type State, activeRooms, ds, onLock, rawRooms, state } from './app';
 import { cssVar, escapeHtml as esc, waterfallChart } from './charts';
 import { type ResolvedContract, resolveContract } from './contract';
-import { type ContractPeriod, periodAt } from './offers';
+import { type ContractPeriod, periodAt, periodPriced } from './offers';
 import { type HcHp, flatPrice, hcHp, manualHcHp, manualPriceAt } from './pricing';
 import { comparison, seg } from './components';
 import { NO_REFERENCE, dayLong, localDay, signedPct, withUnit } from './glossary';
@@ -199,7 +199,8 @@ export function priceAt(day: string) {
 export const useTrve = () => priceMode() === 'trve' && ds!.offers.size > 0;
 /** Manual prices; a tenant's average price applies to every kWh (S-12.6). */
 const manualPrices = () => (tenant().on ? { ...state.prices, t1: null, t2: null } : state.prices);
-export const costAvailable = () => useTrve() || hasPrices(manualPrices());
+/** #1221: an offer without a price list at that power has no price, as prices not typed. */
+export const costAvailable = () => (useTrve() ? contracts().some((_, i, list) => periodPriced(list, i, ds!.offers)) : hasPrices(manualPrices()));
 export function offCol(): 1 | 2 {
   const water = ds!.meta.rooms.filter((r) => r.category === 'water_heater').map((r) => r.id);
   return offPeakColumn(ds!.tariffs, water) ?? 2;
@@ -226,7 +227,10 @@ function freshPrices() {
   }
 }
 
-/** Energy cost of these records in [from, to], subscription prorated when asked (memoised per array). */
+/**
+ * Energy cost of these records in [from, to], subscription prorated when asked (memoised per array).
+ * #1221: null, never 0 €, when no day has a price (a period priced in part keeps its part).
+ */
 export function costOf(records: DayRecord[], from: string, to: string, withSub = false): number | null {
   freshPrices();
   let m = costCache.get(records);
@@ -235,10 +239,17 @@ export function costOf(records: DayRecord[], from: string, to: string, withSub =
   if (!m.has(k)) m.set(k, computeCost(records, from, to, withSub));
   return m.get(k)!;
 }
+/** One day at least with a price among those read, or in [from, to] when none was. */
+function pricedIn(recs: DayRecord[], from: string, to: string): boolean {
+  if (recs.length) return recs.some((r) => priceAt(r.day));
+  for (let d = from; d <= to; d = addDays(d, 1)) if (priceAt(d)) return true;
+  return false;
+}
 function computeCost(records: DayRecord[], from: string, to: string, withSub: boolean): number | null {
   if (!costAvailable()) return null;
   const recs = records.filter((r) => r.day >= from && r.day <= to);
   if (useTrve()) {
+    if (!pricedIn(recs, from, to)) return null;
     const off = offCol();
     const c = energyCostTrve(recs, ds!.tariffs, priceAt, 0, off, offPeakShares(ds!.tariffs, off));
     return c.energy + (withSub ? subscriptionTrve(priceAt, 0, from, to) : 0);
