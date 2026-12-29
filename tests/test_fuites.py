@@ -66,6 +66,8 @@ SECRETS = {
     "ELECTRIC_PANEL_JSON": json.dumps(
         {"boards": [{"name": "Tableau Zorglub", "rows": [{"rcd": "A", "breakers": [{"label": "Circuit Zorglub"}]}]}]}
     ),
+    # #794: the off-peak ranges typed: never an hour nor a date of them in a log.
+    "OFFPEAK_JSON": json.dumps([{"from": 607, "to": 1087, "since": "2027-01-15"}]),
 }
 # #459: a plaintext repository variable left from before the migration (read after the secret):
 # the log names it, never its value.

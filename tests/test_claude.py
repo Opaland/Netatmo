@@ -204,6 +204,21 @@ def _scenario_semaine(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClau
     return store, claude.stored(store, weekly.WEEK_NOTE), client
 
 
+def _scenario_tarif(path: Path, demo_dir: Path) -> tuple[Store, dict, FauxClaude]:
+    """#794: the new off-peak hours of the demo; the computation is in tests/test_tarif.py."""
+    import os
+
+    from collector import tariff
+
+    os.environ.pop(tariff.ENV_OFF, None)  # restored by the monkeypatch of tests/conftest.py
+    store = _copy(demo_dir, path)
+    store.doc(tariff.TARIFF_NOTE.document).clear()
+    facts = tariff.tariff_facts(store, tariff.latest_change(store))
+    client = _client(f"{MARK} : environ {facts['ecart_eur']} € par an, {facts['consommation_kwh']} kWh.")
+    assert tariff.generate(store, client=client)
+    return store, claude.stored(store, tariff.TARIFF_NOTE), client
+
+
 # One scenario per declared function: how to run it on the demo with the fake client, the text of the
 # answer made of numbers of its own facts (and MARK). Returns the store, what was stored, the client. A
 # new function without its scenario fails `test_every_declared_function_has_its_contract_scenario`.
@@ -215,6 +230,7 @@ SCENARIOS = {
     "bilan-annee": _scenario_bilan("annee-2025"),
     "questions": _scenario_questions,
     "semaine": _scenario_semaine,
+    "tarif": _scenario_tarif,
 }
 
 

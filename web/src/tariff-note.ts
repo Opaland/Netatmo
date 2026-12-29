@@ -1,0 +1,97 @@
+// #794: what the last change of tariff changes for this home (collector/tariff.py): the figures computed by
+// the collection, before and after, then the text the AI wrote around them. Pure, tested in
+// tariff-note.test.ts; mounted by views/tariff-note.ts (⚙ Contrat et prix).
+import { escapeHtml as esc } from './charts';
+import { AI_TAG } from './daynote';
+import { dayLong } from './glossary';
+import type { InsightUsage } from './data';
+import { pseudonymLegend, sentFacts, usageLine } from './insight';
+import { renderMarkdown } from './markdown';
+import type { TypedRange } from './offpeak';
+
+export interface TariffSide {
+  cout_total_eur: number;
+  dont_abonnement_eur: number;
+  part_heures_creuses_pct?: number;
+}
+export interface TariffNote {
+  day: string; // YYYY-MM-DD, the first day of the new tariff
+  markdown: string;
+  model: string;
+  verified?: boolean;
+  usage?: InsightUsage;
+  pseudonyms?: Record<string, string>;
+  facts: { avant: TariffSide; apres: TariffSide; jours_comptes: number; perimetre: string; ecart_eur: number };
+}
+
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const side = (v: unknown): v is TariffSide => {
+  const s = v as TariffSide | null;
+  return !!s && typeof s === 'object' && num(s.cout_total_eur) && num(s.dont_abonnement_eur) && (s.part_heures_creuses_pct === undefined || num(s.part_heures_creuses_pct));
+};
+
+/** The note, or null: none written, or not the shape the collector writes. */
+export function tariffNoteOf(doc: unknown): TariffNote | null {
+  if (!doc || typeof doc !== 'object') return null;
+  const n = doc as Partial<TariffNote>;
+  const f = n.facts;
+  const ok =
+    typeof n.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(n.day) && Number.isFinite(Date.parse(n.day)) &&
+    typeof n.markdown === 'string' && !!n.markdown.trim() && typeof n.model === 'string' &&
+    !!f && typeof f === 'object' && side(f.avant) && side(f.apres) && num(f.jours_comptes) && num(f.ecart_eur) && typeof f.perimetre === 'string';
+  return ok ? (n as TariffNote) : null;
+}
+
+/** Days the card stays after the change: past six months, « the last twelve months » it priced are old. */
+const SHOWN_DAYS = 180;
+
+/** The card, '' for a change too old against the last day of data. */
+export function tariffNoteHtml(n: TariffNote, last: string): string {
+  if ((Date.parse(last) - Date.parse(n.day)) / 86_400_000 > SHOWN_DAYS) return '';
+  const { avant, apres, ecart_eur: gap, jours_comptes: days, perimetre } = n.facts;
+  const eur = (v: number) => `${Math.round(v).toLocaleString('fr-FR')}\u00a0€`;
+  const share = (s: TariffSide) => (s.part_heures_creuses_pct === undefined ? '–' : `${Math.round(s.part_heures_creuses_pct)}\u00a0%`);
+  const row = (label: string, a: string, b: string) => `<tr><th scope="row">${label}</th><td>${a}</td><td>${b}</td></tr>`;
+  const verdict = gap === 0 ? 'Même coût' : `≈\u00a0${eur(Math.abs(gap))} de ${gap > 0 ? 'plus' : 'moins'}`;
+  const legend = pseudonymLegend(n.pseudonyms).filter(([a]) => JSON.stringify(n.facts).includes(`"${a}"`));
+  const unverified = n.verified === false ? ' <strong>Attention : certains nombres du texte n’ont pas pu être vérifiés.</strong>' : '';
+  return `<section class="card" id="tariff-note" aria-labelledby="tariff-note-title">
+    <div class="card-head"><h2 id="tariff-note-title">Votre nouveau tarif</h2></div>
+    <p><strong>${verdict}</strong> à usage égal, à compter du ${esc(dayLong(n.day))}.</p>
+    <div class="table-wrap" tabindex="0"><table>
+      <caption class="sr-only">Vos 12 derniers mois comptés avec l’ancien tarif et avec le nouveau</caption>
+      <thead><tr><td></td><th scope="col">Avant</th><th scope="col">Après</th></tr></thead>
+      <tbody>${row('Coût', eur(avant.cout_total_eur), eur(apres.cout_total_eur))}${row('dont abonnement', eur(avant.dont_abonnement_eur), eur(apres.dont_abonnement_eur))}${row('En heures creuses', share(avant), share(apres))}</tbody>
+    </table></div>
+    <p class="hint muted">Vos 12 derniers mois (${days} jours comptés, ${esc(perimetre)}), aux mêmes prix officiels, avec les mêmes habitudes. Ce que vos radiateurs et votre chauffe-eau n’expliquent pas est réparti également sur la journée.</p>
+    <h3>L’explication <span class="tag">${esc(AI_TAG)}</span></h3>
+    <div class="md">${renderMarkdown(n.markdown, 4)}</div>
+    <p class="hint muted">Les chiffres font foi : l’IA ne fait que commenter ceux calculés par l’application.${unverified}</p>
+    <p class="hint muted insight-usage">${esc(usageLine(n.model, n.usage))}</p>
+    <details class="table-details"><summary>Voir exactement ce qui a été envoyé à l'IA</summary>
+      ${sentFacts(n.facts)}
+      ${
+        legend.length
+          ? `<p class="hint muted">Correspondance des pseudonymes, gardée dans vos données chiffrées et jamais envoyée :</p>
+      <ul class="facts">${legend.map(([a, name]) => `<li>${esc(a)} = ${esc(name)}</li>`).join('')}</ul>`
+          : ''
+      }</details>
+  </section>`;
+}
+
+/** #794: read by the collection (collector/reglages.py shared_offpeak). */
+export const OFFPEAK_SECRET = 'OFFPEAK_JSON';
+
+/** #794: hand the typed ranges to the collection, for the text of a change of tariff; '' when none is typed.
+ * `shared`: the contract is shared; `tokenHint`: why nothing can be saved from here, null when it can. */
+export function explainHtml(typed: readonly TypedRange[], shared: boolean, tokenHint: string | null): string {
+  if (!typed.length) return '';
+  if (!typed.some((r) => r.since)) return '<p class="hint muted">Pour faire expliquer un changement de plages par l’IA, saisissez les nouvelles « à compter du » jour annoncé.</p>';
+  // the collection prices the shared contract only (collector/tariff.py latest_change)
+  if (!shared) return '<p class="hint muted" id="hc-share-first">Pour faire expliquer ce changement par l’IA, partagez d’abord votre contrat (« Contrat partagé », dans Paramètres) : la collecte calcule avec lui.</p>';
+  return `<div class="controls"><button type="button" class="btn secondary" id="hc-explain"${tokenHint === null ? '' : ' disabled'}>Faire expliquer ce changement</button></div>
+    <p class="hint muted">${
+      tokenHint ??
+      `Ces plages sont scellées dans le secret du dépôt <code>${OFFPEAK_SECRET}</code>, et la collecte de la nuit calcule ce qu’elles changent pour vous. Avec une clé Anthropic, l’IA l’explique ici ; les heures elles-mêmes ne lui sont pas envoyées. « Effacer les plages saisies » ne retire pas cette copie : supprimez pour cela le secret dans GitHub.`
+    }</p>`;
+}
