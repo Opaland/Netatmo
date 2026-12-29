@@ -12,6 +12,7 @@ import { addDays, dayShareOfYear, minusYears } from './aggregate';
 import { MONTHS_LONG, monthShort, withUnit } from './glossary';
 import { referenceRests } from './home';
 import { type InvoiceData, periodDays, reconcile, tolerance } from './invoice';
+import { PACE_MIN_DAYS } from './periods';
 
 // ------------------------------------------------------------------ preferences read back
 /** The monthly payments of the supplier's plan. */
@@ -86,8 +87,6 @@ export const BILL_MIN_DAYS = 7;
 export const BILL_MIN_COVERAGE = 0.5;
 /** Share of the days read under which a previous year is no reference for the days to come. */
 export const REF_MIN_COVERAGE = 0.9;
-/** Days of the period before its pace against the year before is taken. */
-export const PACE_MIN_DAYS = 30;
 
 export interface BillSoFar {
   from: string;

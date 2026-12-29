@@ -2,7 +2,7 @@
 // most (welcome, who uses this phone, data sources, contract), each one skippable. Seen once per
 // device: a flag in its own storage key, like tenant.ts (tiny, no import of the app). A device
 // that already used an earlier version (its state is saved) is not shown the screens again.
-// The passphrase is never asked, read nor kept here. In the demo nothing is written.
+// The passphrase is never asked, read nor kept here. In the demo these flags are not written.
 import type { OnboardingStep } from './router';
 import { lsKey } from './scope';
 
@@ -34,7 +34,7 @@ export function parseFlags(raw: string | null, hasState: boolean): Flags {
   }
 }
 
-/** Flags of the demo: kept for the visit only (the demo writes nothing, #312). */
+/** Flags of the demo: kept for the visit only (#312; its settings have their own keys, #1163). */
 let demoFlags: Flags = { done: true, tip: false };
 
 function store(): Storage | null {

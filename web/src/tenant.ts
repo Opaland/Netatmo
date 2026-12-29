@@ -3,7 +3,7 @@
 // comparator and the shared contract are hidden with a sentence, and the anonymised report
 // can cover the lease only. Kept in its own storage key (not in State): tiny, entry chunk.
 // No import of the app: the caller re-renders after setTenant().
-import { lsKey } from './scope';
+import { currentSource, lsKey, sourceKey } from './scope';
 import { term } from './lexicon';
 import { GEAR } from './icons';
 
@@ -15,7 +15,7 @@ export interface Tenant {
 
 const KEY = lsKey('tenant');
 const OFF: Tenant = { on: false, leaseFrom: null, leaseTo: null };
-const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^(19|20)\d{2}-\d{2}-\d{2}$/.test(v);
 
 /** Validated tenant settings (anything unexpected falls back to « off »). */
 export function parseTenant(raw: unknown): Tenant {
@@ -26,11 +26,14 @@ export function parseTenant(raw: unknown): Tenant {
   return { on: o.on === true, leaseFrom: from, leaseTo: to };
 }
 
+/** #1163: the demo has its own profile: read again when the source opened changes. */
 let cached: Tenant | null = null;
+let cachedOf = '';
 export function tenant(): Tenant {
-  if (!cached) {
+  if (!cached || cachedOf !== currentSource()) {
+    cachedOf = currentSource();
     try {
-      cached = parseTenant(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+      cached = parseTenant(JSON.parse(localStorage.getItem(sourceKey(KEY, cachedOf)) ?? 'null'));
     } catch {
       cached = { ...OFF };
     }
@@ -41,10 +44,18 @@ export function tenant(): Tenant {
 export function setTenant(patch: Partial<Tenant>) {
   cached = parseTenant({ ...tenant(), ...patch });
   try {
-    localStorage.setItem(KEY, JSON.stringify(cached));
+    localStorage.setItem(sourceKey(KEY, cachedOf), JSON.stringify(cached));
   } catch {
     /* storage unavailable: kept for this visit */
   }
+}
+
+/** #1167: the end of a lease comes after its start: what is wrong with these dates, null when nothing is. */
+export function leaseRefusal(typed: 'leaseFrom' | 'leaseTo', t: Pick<Tenant, 'leaseFrom' | 'leaseTo'>, say: (day: string) => string): string | null {
+  if (!t.leaseFrom || !t.leaseTo || t.leaseTo >= t.leaseFrom) return null;
+  return typed === 'leaseTo'
+    ? `Fin du bail au ${say(t.leaseTo)}, avant son début (${say(t.leaseFrom)}) : date non enregistrée.`
+    : `Début du bail au ${say(t.leaseFrom)}, après sa fin (${say(t.leaseTo)}) : date non enregistrée. Changez d’abord la fin.`;
 }
 
 /** Lease window clipped to the archive, or null when no lease start is known. */

@@ -44,7 +44,7 @@ function dataset(o: { years?: number[]; contract?: ContractPeriod[]; weather?: b
     ['s', 'c1', 'c2', 'w', 'g'].map((r) => ({ day: `${y}-01-15`, room: r, cat: r === 'w' ? 'water_heater' : 'heating', kwh: 2 })),
   ) as Dataset['records'];
   return {
-    source: 'demo',
+    source: 'data',
     key: {} as CryptoKey,
     meta: {
       home: { id: 'h', name: 'Maison', timezone: 'Europe/Paris' },
@@ -313,5 +313,76 @@ describe('dataset hooks (#232, #255)', () => {
     expect(doc.status(app.ds)).toBe('idle');
     doc.get(app.ds);
     expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('la démo a ses propres réglages (#1163)', () => {
+  const KEY = 'intuis-history:state';
+  const mine: ContractPeriod[] = [{ from: '2024-01-01', offer: 'edf-trv-base', kva: 9 }];
+  /** What a real home typed before this version, in the one key of then. */
+  const home = { contracts: mine, simple: true, pinnedRoom: 's', cat: 'heating', groupBedrooms: true, prices: { base: 0.21, t1: null, t2: null, sub: null }, theme: 'dark', lockAfter: 60, showTables: true };
+  const demo = () => ({ ...dataset(), source: 'demo' }) as Dataset;
+
+  it('un réglage du vrai logement ne se lit pas dans la démo, et s’y retrouve intact après elle', async () => {
+    const { app, storage } = await boot({ [KEY]: JSON.stringify(home) });
+    app.setDataset(dataset());
+    expect(app.state).toMatchObject(home);
+    app.setDataset(null);
+    app.setDataset(demo());
+    expect(app.state).toMatchObject({ contracts: [], simple: false, pinnedRoom: null, cat: 'all', groupBedrooms: false, prices: { base: null } });
+    app.setState({ contracts: [{ ...mine[0], kva: 12 }], contractLocalEdit: false, simple: false, pinnedRoom: 'c2', view: 'pieces' });
+    expect(JSON.parse(storage.getItem(KEY)!)).toEqual(home); // not a byte of it
+    app.setDataset(null);
+    app.setState({ rooms: ['s'] }); // a late answer of the demo, once locked
+    expect(JSON.parse(storage.getItem(KEY)!)).toEqual(home);
+    app.setDataset(dataset());
+    expect(app.state).toMatchObject(home);
+    app.setDataset(demo());
+    expect(app.state).toMatchObject({ contracts: [{ ...mine[0], kva: 12 }], pinnedRoom: 'c2' });
+  });
+
+  it('les réglages de l’appareil sont communs : thème, verrouillage, tableaux, graphiques', async () => {
+    const { app, storage } = await boot({ [KEY]: JSON.stringify(home) });
+    expect(app.state).toMatchObject({ theme: 'dark', lockAfter: 60 }); // locked: the theme is already there
+    app.setDataset(demo());
+    expect(app.state).toMatchObject({ theme: 'dark', lockAfter: 60, showTables: true });
+    app.setState({ theme: 'light', lockAfter: 5 });
+    expect(app.loadState()).toMatchObject({ theme: 'light', lockAfter: 5, showTables: true, contracts: mine });
+    app.setDataset(dataset());
+    expect(app.state).toMatchObject({ theme: 'light', lockAfter: 5, contracts: mine });
+    expect(JSON.parse(storage.getItem('intuis-history:device')!)).toEqual({ theme: 'light', lockAfter: 5 });
+  });
+
+  it('essayer la démo n’est pas avoir utilisé l’appli : le premier lancement reste à voir', async () => {
+    const { app, storage } = await boot();
+    const { needsOnboarding } = await import('./onboarding');
+    app.setDataset(demo());
+    app.setState({ theme: 'dark', view: 'pieces' });
+    expect(storage.getItem(KEY)).toBeNull();
+    expect(needsOnboarding(false)).toBe(true);
+  });
+
+  it('deux onglets : la démo dans l’un n’efface pas ce que l’autre vient d’écrire', async () => {
+    const { app, storage } = await boot();
+    app.setDataset(demo());
+    storage.setItem(KEY, JSON.stringify(home)); // the other tab, on the real home
+    app.setState({ view: 'pieces' });
+    app.setDataset(dataset());
+    expect(app.state).toMatchObject({ contracts: mine, simple: true, pinnedRoom: 's' });
+  });
+
+  it('le profil locataire aussi', async () => {
+    const lease = { on: true, leaseFrom: '2025-01-01', leaseTo: null };
+    const { app, storage } = await boot({ 'intuis-history:tenant': JSON.stringify(lease) });
+    const { setTenant, tenant } = await import('./tenant');
+    expect(tenant()).toEqual(lease);
+    app.setDataset(demo());
+    expect(tenant().on).toBe(false);
+    setTenant({ on: true, leaseFrom: '2026-02-02' });
+    setTenant({ on: false });
+    app.setDataset(null);
+    app.setDataset(dataset());
+    expect(tenant()).toEqual(lease);
+    expect(JSON.parse(storage.getItem('intuis-history:tenant')!)).toEqual(lease);
   });
 });

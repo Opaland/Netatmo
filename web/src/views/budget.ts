@@ -31,8 +31,9 @@ import {
 import { contracts, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
 import { html } from '../trusted';
 import { TODO_RANK, type TodoItem, budgetItem } from '../todo';
-import { BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BillPlan, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, asksWhich, budgetAlert, changedMonthly, correctedMonthly, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText, settleMonthly } from '../bill';
+import { BILL_MIN_DAYS, BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BillPlan, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, asksWhich, budgetAlert, changedMonthly, correctedMonthly, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText, settleMonthly } from '../bill';
 import { MONTHS_LONG, dayShort } from '../glossary';
+import { PACE_MIN_DAYS } from '../periods';
 import { BILL_HREF, billBudget, billNow, billPeriod, billPlan, yearBill } from './bill-state';
 import { addTodo } from './todo';
 import { onCard } from '../events';
@@ -56,7 +57,8 @@ function put(id: string, markup: string) {
 /**
  * The budget of the year against its projection, over what the budget counts (#801): the heating
  * and the hot water without the subscription (the first budget, S-2.12), or the whole bill of the
- * home, subscription included (bill.ts). Null without a budget, or when its scope cannot be told.
+ * home, subscription included (bill.ts). Null without a budget, when its scope cannot be told, or
+ * when it is too early in the year to project anything (#1166): untoldBudget says why.
  */
 function yearBudget() {
   const all = ds!.records;
@@ -74,11 +76,9 @@ function yearBudget() {
   }
   const spent = costOf(all, from, last);
   if (spent === null) return null;
-  const p = projectYear(withLostDays(all, offlineInfo().lost, firstDay(), minusYears(`${year}-12-31`)), last);
-  // #1001: the days without a reading were used too, as in the year-end tile
-  const missed = p ? 1 + homeScope(all, from, last).missed / p.ytd : 1;
-  const days = daysInYear(last);
-  return { year, scope, ...budgetStatus(budget, spent, total(all, from, last), p ? p.projected * missed : null, dayOfYear(last) + 1, days) }; // #244: the last day is paid, so it counts
+  const p = projectYear(withLostDays(all, offlineInfo().lost, firstDay(), minusYears(`${year}-12-31`)), last, undefined, homeScope(all, from, last).missed); // #1001: the days without a reading were used too, as in the year-end tile
+  const status = budgetStatus(budget, spent, total(all, from, last), p?.projected ?? null, dayOfYear(last) + 1, daysInYear(last)); // #244: the last day is paid, so it counts
+  return status && { year, scope, ...status };
 }
 type YearBudget = NonNullable<ReturnType<typeof yearBudget>>;
 
@@ -110,7 +110,7 @@ export function fillHome() {
     line.innerHTML = html(
       b
         ? `<br><span class="delta ${b.over ? 'up' : 'down'}"><b>${fmtEur(Math.abs(b.gap))} ${b.over ? 'au-dessus du' : 'de marge sur le'}</b> <span class="vs">budget de ${fmtEur(b.budget)}</span></span>`
-        : costAvailable()
+        : costAvailable() && !billBudget()
           ? '<br><a class="link" href="#parametres-objectifs">Fixer un budget annuel</a>'
           : '',
     );
@@ -139,14 +139,21 @@ export function budgetCard(): string {
   </section>`;
 }
 
+/** Why a saved budget cannot be followed yet, in the words of what it counts. */
+function untoldBudget(scope: BudgetScope): string {
+  if (!costAvailable()) return gapText('no-price');
+  if (scope === 'heat') return `Pas encore de fin d’année estimée : il faut une première dépense depuis le 1er janvier et, sans année précédente, au moins ${BILL_MIN_DAYS} jours.`;
+  const bill = yearBill();
+  return gapText(typeof bill === 'string' ? bill : 'no-price');
+}
+
 /** #1117: a saved budget that cannot be followed yet keeps its card, with why; empty without a budget. */
 function untoldBudgetCard(): string {
   const set = billBudget();
   if (!set) return '';
-  const bill = costAvailable() && set.scope === 'home' ? yearBill() : null;
   return `<section class="card" id="budget-card" aria-labelledby="budget-title">
     <div class="card-head"><h2 id="budget-title">Budget ${lastDay().slice(0, 4)}</h2><span class="sub muted">${fmtEur(set.budget)}, ${esc(scopeWords(set.scope))}</span></div>
-    <p class="hint">${esc(gapText(typeof bill === 'string' ? bill : 'no-price'))}</p>
+    <p class="hint">${esc(untoldBudget(set.scope))}</p>
     <p class="card-foot"><a class="link" href="#parametres-objectifs">Changer le budget</a></p>
   </section>`;
 }
@@ -246,8 +253,8 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
     }</strong>.</p>
     <div class="share" role="img" aria-label="Part du budget déjà dépensée"><span style="flex:${share};background:var(--${b.over ? 'state-bad' : 'series-measure'})"></span><span style="flex:${100 - share};background:var(--usage-other)"></span></div>
     <p class="share-legend"><span>${nf0.format(share)} % du budget dépensé</span></p>`;
-  } else if (budget && scope === 'home' && typeof home === 'string') {
-    budgetHtml = `<p class="hint">Budget sur la facture du logement : ${esc(gapText(home))}</p>`;
+  } else if (set) {
+    budgetHtml = `<p class="hint">${scope === 'home' ? 'Budget sur la facture du logement : ' : ''}${esc(untoldBudget(scope))}</p>`;
   } else {
     budgetHtml = '<p class="hint">Fixez un budget annuel : l\'écart projeté s\'affichera ici, et une ligne « À faire » de l\'Accueil préviendra si l\'année part au-dessus.</p>';
   }
@@ -277,7 +284,7 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
       <input type="number" id="co2-input" inputmode="decimal" min="0" max="2" step="0.001" value="${f}"></label>
     ${f !== CO2_DEFAULT ? '<button type="button" class="link" id="co2-reset">Revenir au facteur par défaut</button>' : ''}
     <details class="table-details"><summary>Comment c’est calculé</summary>
-      <p class="hint"><strong>Budget sur le chauffage et l'eau chaude</strong> : coût de l'énergie (hors abonnement) du chauffage et du chauffe-eau, au prix de chaque jour selon votre contrat. La projection ajoute aux euros déjà dépensés les kWh encore attendus d'ici au 31 décembre (projection de fin d'année : rythme de l'année × profil des années passées), au prix moyen payé depuis janvier${
+      <p class="hint"><strong>Budget sur le chauffage et l'eau chaude</strong> : coût de l'énergie (hors abonnement) du chauffage et du chauffe-eau, au prix de chaque jour selon votre contrat. La projection ajoute aux euros déjà dépensés les kWh encore attendus d'ici au 31 décembre (projection de fin d'année : le reste de l'année comme les années passées, au rythme de celle-ci dès ${PACE_MIN_DAYS} jours relevés, compté entre la moitié et le double), au prix moyen payé depuis janvier${
         b?.method === 'prorata' ? ' ; faute d\'année précédente, elle est faite ici au prorata des jours écoulés, ce qui sous-estime l\'hiver' : ''
       }.</p>
       <p class="hint"><strong>Budget sur toute la facture</strong> : le compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les mêmes jours des années passées, au rythme de cette année (page « Ma facture » des Outils).</p>

@@ -10,13 +10,13 @@ import { esc, fmtEur, fmtKwh, lastDay, nf0, offCol, table } from '../ui';
 import { currentHcHp } from './waterheater';
 import { html } from '../trusted';
 import '../simulators.css';
-import { lsKey } from '../scope';
+import { lsKey, sourceKey } from '../scope';
 import { dayShort, fmt1 as num1 } from '../glossary';
 import { GEAR, icon } from '../icons';
 import { wattsPerDegree } from '../isolation';
 import { stoveName, woodOver } from './wood-state';
 
-const LS = lsKey('heatpump');
+const key = () => sourceKey(lsKey('heatpump'), ds!.source); // #1163
 const FRANCE_RENOV = 'https://france-renov.gouv.fr/';
 type Inputs = HeatPumpInputs;
 const SHARES: [number, string][] = [
@@ -27,14 +27,14 @@ const SHARES: [number, string][] = [
 
 function load(): Inputs {
   try {
-    return parseHeatPumpInputs(JSON.parse(localStorage.getItem(LS) ?? '{}'), SHARES.map(([s]) => s));
+    return parseHeatPumpInputs(JSON.parse(localStorage.getItem(key()) ?? '{}'), SHARES.map(([s]) => s));
   } catch {
     return { ...HP_DEFAULT };
   }
 }
 function save(v: Inputs) {
   try {
-    localStorage.setItem(LS, JSON.stringify(v));
+    localStorage.setItem(key(), JSON.stringify(v));
   } catch {
     /* kept for this visit */
   }

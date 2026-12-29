@@ -8,15 +8,15 @@ import { chartCaption, cssVar, gridHeatmap, lineChart, replaceHtml } from '../ch
 import { belowThreshold, hcVerdict, hourByMonth, peakExtraCost, waterHeaterHc } from '../checks';
 import { activeRooms, chartValues, esc, fmtEur, fmtKwh, hcHpAt, lastDay, nf0, nf2, offCol, table, tableToggle } from '../ui';
 import { hour } from '../glossary';
-import { lsKey } from '../scope';
+import { lsKey, sourceKey } from '../scope';
 import { lazyCard } from '../lazy';
 import { statusLine, waiting } from '../components';
 import { icon } from '../icons';
 
-const LS_THRESHOLD = lsKey('hc-threshold');
+const thresholdKey = () => sourceKey(lsKey('hc-threshold'), ds!.source); // #1163
 function threshold(): number {
   try {
-    const v = Number(localStorage.getItem(LS_THRESHOLD));
+    const v = Number(localStorage.getItem(thresholdKey()));
     return v >= 50 && v <= 100 ? v / 100 : 0.9;
   } catch {
     return 0.9;
@@ -128,7 +128,7 @@ export function drawWaterHeater(hourly: Hourly | null) {
     const v = Number((e.target as HTMLInputElement).value);
     if (!(v >= 50 && v <= 100)) return;
     try {
-      localStorage.setItem(LS_THRESHOLD, String(Math.round(v)));
+      localStorage.setItem(thresholdKey(), String(Math.round(v)));
     } catch {
       /* storage unavailable: keep the default */
     }

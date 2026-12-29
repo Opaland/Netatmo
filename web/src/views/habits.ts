@@ -10,7 +10,7 @@ import { writeSealed } from '../local-store';
 import { loadRoomState } from '../data';
 import { bedroomGrouping } from '../windows';
 import { AUTO_AWAY_DELAY_H, type AwayRun, absenceSaving, homeAbsences, roomOnlyAway, shiftBack } from '../away';
-import { dayShort, seasonLabel } from '../glossary';
+import { dayLong, dayShort, seasonLabel } from '../glossary';
 import {
   ABSENCE_MIN_DAYS,
   ABSENCE_RATIO,
@@ -21,6 +21,7 @@ import {
   type Period,
   WATER_CUT,
   absencePeriods,
+  absenceRefusal,
   dayTypeCost,
   lowDays,
   mergeAbsences,
@@ -35,8 +36,8 @@ import { currentHcHp } from './waterheater';
 import { cutDays } from './quality';
 import { html } from '../trusted';
 import { onCard } from '../events';
-import { NS, lsKey } from '../scope';
-import { switchField, countedText } from '../components';
+import { NS, lsKey, sourceKey } from '../scope';
+import { alertHtml, switchField, countedText } from '../components';
 
 const num1 = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 const shortDate = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS_SHORT[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
@@ -77,18 +78,19 @@ function daysOf(p: Period): string[] {
 }
 
 // ------------------------------------------------------------------ S-4.9 telework
-const LS_ROOM = lsKey('telework-room');
-const LS_DAYS = lsKey('telework-days');
+// #1163: by source, the demo has its own rooms
+const roomKey = () => sourceKey(lsKey('telework-room'), ds!.source);
+const daysKey = () => sourceKey(lsKey('telework-days'), ds!.source);
 const DOW = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven'];
 
 function teleworkRoom(): string | null {
   const rooms = activeRooms().filter((r) => r.category === 'heating');
-  const saved = readPref(LS_ROOM);
+  const saved = readPref(roomKey());
   return (rooms.find((r) => r.id === saved) ?? rooms.find((r) => /bureau/i.test(r.name)) ?? rooms[0])?.id ?? null;
 }
 function teleworkDays(): Set<number> {
   return new Set(
-    (readPref(LS_DAYS) ?? '')
+    (readPref(daysKey()) ?? '')
       .split(',')
       .filter(Boolean)
       .map(Number)
@@ -269,7 +271,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
     const start = run && run.startHour !== null ? (moved ? shiftBack(run.from, run.startHour, AUTO_AWAY_DELAY_H) : { day: run.from, hour: run.startHour }) : null;
     const span = run
       ? `<strong>du ${esc(start ? at(start.day, start.hour) : at(run.from, null))} au ${esc(at(run.to, run.endHour))}</strong> <small class="muted">${duration(hours.reduce((a, [, h]) => a + h, 0))}, <span class="tag tag-info">confirmée par le mode de consigne</span></small>`
-      : `<strong>${shortDate(p.from)} → ${shortDate(p.to)}</strong> <small class="muted">${s.days} jours, ${p.manual ? 'ajoutée' : p.confirmed ? '<span class="tag tag-info">confirmée par le mode de consigne</span>' : 'détectée'}</small>`;
+      : `<strong>${shortDate(p.from)} → ${shortDate(p.to)}</strong> <small class="muted">${s.days} jour${s.days > 1 ? 's' : ''}, ${p.manual ? 'ajoutée' : p.confirmed ? '<span class="tag tag-info">confirmée par le mode de consigne</span>' : 'détectée'}</small>`;
     const saving = expect ? absenceSaving(hours, heat, expect) : null;
     const savedEur = saving && heatPrice !== null ? saving.kwh * heatPrice : null;
     if (savedEur !== null) totalSaved += savedEur;
@@ -314,6 +316,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
       <label class="money-field">Au <input type="date" id="abs-to" min="${firstDay()}" max="${lastDay()}"></label>
       <button type="button" class="primary small" id="abs-add">Ajouter une absence</button>
     </div>
+    <div id="abs-refused" role="status"></div>
     ${edits.dismissed.length ? `<button type="button" class="link" id="abs-restore">Rétablir les ${edits.dismissed.length} période${edits.dismissed.length > 1 ? 's' : ''} écartée${edits.dismissed.length > 1 ? 's' : ''}</button>` : ''}
     ${persisted ? '' : '<p class="hint muted">Vos corrections dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
     <details class="table-details"><summary>Comment c’est calculé</summary>
@@ -355,7 +358,7 @@ function bindAbsences(edits: AbsenceEdits) {
 onCard({
   change(t) {
     if (t.id === 'tw-room') {
-      writePref(LS_ROOM, t.value);
+      writePref(roomKey(), t.value);
       rerender();
       return true;
     }
@@ -364,7 +367,7 @@ onCard({
       const d = Number(t.dataset.twDay);
       if (t.checked) cur.add(d);
       else cur.delete(d);
-      writePref(LS_DAYS, [...cur].sort().join(','));
+      writePref(daysKey(), [...cur].sort().join(','));
       rerender();
       return true;
     }
@@ -394,11 +397,11 @@ onCard({
     }
     if (el.id === 'abs-add') {
       const f = (document.getElementById('abs-from') as HTMLInputElement).value;
-      let t = (document.getElementById('abs-to') as HTMLInputElement).value || f;
-      if (/^\d{4}-\d{2}-\d{2}$/.test(f)) {
-        if (t < f) t = f;
-        void saveEdits({ ...edits, added: [...edits.added, { from: f, to: t }] });
-      }
+      const t = (document.getElementById('abs-to') as HTMLInputElement).value;
+      const why = absenceRefusal(f, t, firstDay(), lastDay(), dayLong);
+      // #1171: said beside the fields, which keep what was typed
+      if (why) document.getElementById('abs-refused')!.innerHTML = html(alertHtml('bad', esc(why), { role: undefined }));
+      else void saveEdits({ ...edits, added: [...edits.added, { from: f, to: t }] });
       return true;
     }
     if (el.id === 'abs-restore') {

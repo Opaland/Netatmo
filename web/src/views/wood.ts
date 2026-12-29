@@ -30,7 +30,7 @@ import {
   woodJson,
   woodSeasons,
 } from '../wood';
-import { bindMigrate, checkPlain, plainOffer, saveSecret, secretWhere, tokenHint } from './household-secret';
+import { bindMigrate, checkPlain, plainOffer, redrawKeepingTyped, saveSecret, secretWhere, tokenHint } from './household-secret';
 import { setWoodDraft, sharedWood, stoveName, woodDraft, woodPersisted, woodSettings } from './wood-state';
 import '../simulators.css';
 
@@ -153,7 +153,15 @@ export function mountWood(card: HTMLElement | null, repo: () => string) {
     message = null;
     void setWoodDraft(parseWood(next)).then(() => rerender());
   };
-  const val = (id: string) => Number(card.querySelector<HTMLInputElement>(`#${id}`)!.value.replace(',', '.'));
+  // #1169: a field left empty is no number (it was 0: a purchase without its price cost nothing)
+  const val = (id: string) => {
+    const raw = card.querySelector<HTMLInputElement>(`#${id}`)!.value.trim();
+    return raw === '' ? NaN : Number(raw.replace(',', '.'));
+  };
+  const refuse = (text: string) => {
+    message = { ok: false, text };
+    redrawKeepingTyped(card, () => mountWood(card, repo));
+  };
   card.querySelector('#wood-add')?.addEventListener('click', () => {
     const p: WoodPurchase = {
       day: card.querySelector<HTMLInputElement>('#wood-day')!.value,
@@ -164,8 +172,11 @@ export function mountWood(card: HTMLElement | null, repo: () => string) {
     };
     const next = parseWood({ ...w, purchases: [...w.purchases, p] });
     if (next.purchases.length === w.purchases.length) {
-      message = { ok: false, text: 'Achat non noté : jour, stères (0,1 à 100), humidité (5 à 60 %) et prix attendus.' };
-      return mountWood(card, repo);
+      return refuse(
+        Number.isNaN(p.price)
+          ? 'Achat non noté : indiquez le prix payé (0 si le bois était gratuit).'
+          : 'Achat non noté : jour, stères (0,1 à 100), humidité (5 à 60 %) et prix attendus.',
+      );
     }
     apply(next);
   });
@@ -175,11 +186,9 @@ export function mountWood(card: HTMLElement | null, repo: () => string) {
   card.querySelector('#wood-burn')?.addEventListener('click', () => {
     const season = Number(card.querySelector<HTMLSelectElement>('#wood-burnt-season')!.value);
     const kind = card.querySelector<HTMLSelectElement>('#wood-burnt-kind')!.value === 'left' ? 'left' : 'steres';
-    const raw = card.querySelector<HTMLInputElement>('#wood-burnt-value')!.value.trim();
-    const reading = { season, [kind]: raw === '' ? NaN : Number(raw.replace(',', '.')) };
+    const reading = { season, [kind]: val('wood-burnt-value') };
     if (!parseWood({ burnt: [reading] }).burnt.length) {
-      message = { ok: false, text: `Relevé non noté : un nombre de stères de 0 à ${MAX_BURNT_STERES} attendu.` };
-      return mountWood(card, repo);
+      return refuse(`Relevé non noté : un nombre de stères de 0 à ${MAX_BURNT_STERES} attendu.`);
     }
     apply({ ...w, burnt: [reading as WoodBurnt, ...w.burnt] });
   });

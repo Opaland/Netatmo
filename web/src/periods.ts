@@ -22,6 +22,12 @@ export const daysBetween = (from: string, to: string) => Math.round((Date.parse(
 /** Average length of a month, to turn a number of days into months (365.25 / 12). */
 export const MONTH_DAYS = 30.4375;
 
+/** Days of a period before its pace against the years before is taken (the bill, the year-end projection). */
+export const PACE_MIN_DAYS = 30;
+
+/** The pace of this period against the expected one, kept between ½ and 2 (1 when unknown). */
+export const paceRatio = (ratio: number): number => Math.min(2, Math.max(0.5, Number.isFinite(ratio) && ratio > 0 ? ratio : 1));
+
 const lastOfMonth = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).toISOString().slice(0, 10);
 
 /** « 1er nov. », « 8 nov. » (with the year when asked): glossary.ts (#299). */

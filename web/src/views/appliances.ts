@@ -9,6 +9,7 @@
 import { bucketLabel } from '../aggregate';
 import { datasetDoc, ds } from '../app';
 import { type Appliances, appliances, plugsFrom } from '../breakdown';
+import { readShellyPrefs } from '../shelly-prefs';
 import { barChart, cssVar, replaceHtml } from '../charts';
 import { countedNote, list } from '../components';
 import { applianceNoteHtml } from '../appliance-note';
@@ -43,7 +44,7 @@ function figures(r: HomeRange): Figures | 'loading' | 'failed' | 'none' {
   if (!ds!.meta.has_meross) return 'none';
   const v = doc.get(ds);
   if (v === undefined) return doc.status(ds) === 'failed' ? 'failed' : 'loading';
-  const { plugs, silent } = plugsFrom({ meross: v });
+  const { plugs, silent } = plugsFrom({ meross: v }, readShellyPrefs(ds!.source));
   if (!plugs.length && !silent.length) return 'none';
   const a = appliances(plugs, r.from, r.to, gran(r));
   return { a, measured: plugs.flatMap((p) => [...p.daily.keys()]), silent, incomplete: a.incomplete || silent.length > 0 };

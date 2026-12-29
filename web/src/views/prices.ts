@@ -1,8 +1,9 @@
 // Prices and contract form (#309: ⚙ Paramètres → Contrat et prix, « ce téléphone » unless shared).
 import { type Prices, inferKvaChange } from '../analysis';
 import { type State, ds, keepState, rerender, setState, state } from '../app';
+import { say, watchTyping, wholeDate } from '../date-field';
 import { onceSettled } from '../settle';
-import { type ContractPeriod, OFFERS, periodAt } from '../offers';
+import { OFFERS, periodAt } from '../offers';
 import { contractInfo, contracts, esc, lastDay, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
 import { tenant, tenantPricesForm } from '../tenant';
 import { dayLong } from '../glossary';
@@ -16,10 +17,6 @@ import { icon } from '../icons';
  * before. `saved` lives for one drawing: the next one (another setting, another screen) drops it.
  */
 let saved: { key: keyof Prices; before: number | null } | null = null;
-const say = (msg: string) => {
-  const el = document.getElementById('sr-status');
-  if (el) el.textContent = msg;
-};
 export const PRICE_SAVED = 'Enregistré : les coûts sont recalculés.';
 export const PRICE_UNDONE = 'Annulé : le prix d’avant est remis.';
 
@@ -28,38 +25,29 @@ export const PRICE_UNDONE = 'Annulé : le prix d’avant est remis.';
  * an incomplete year (« 02 »), the day and month typed stayed with the year of before: the contract
  * goes back to what it was when the typing began, and the form says so for one drawing.
  */
-let typing: { field: EventTarget; contracts: ContractPeriod[]; contractLocalEdit: boolean; places: number[] | null } | null = null;
 let backTo: { row: number; from: string } | null = null;
-const WHOLE = /^20\d\d-/; // not empty, nor a year being typed (0002, 0020, 0202), nor one digit too many
 function watchDate(t: HTMLInputElement) {
-  if (typing?.field === t) return;
-  const row = placeOf(Number(t.dataset.contract));
-  const { from } = contracts()[row];
-  const start = (typing = { field: t, contracts: state.contracts, contractLocalEdit: state.contractLocalEdit, places });
-  // #1011: the app closed in the middle of the typing (no blur comes then): what is kept on the device
-  // is the contract of before, not the day typed with the year of before
-  const closing = () => {
-    if (typing !== start || !t.isConnected || WHOLE.test(t.value)) return;
-    places = start.places; // back from the page cache, the typing goes on on the same period
-    keepState({ contracts: start.contracts, contractLocalEdit: start.contractLocalEdit });
-  };
-  window.addEventListener('pagehide', closing);
-  t.addEventListener(
-    'blur',
-    () => {
-      typing = null;
-      window.removeEventListener('pagehide', closing);
-      if (WHOLE.test(t.value) || !t.isConnected) return;
-      places = start.places;
-      backTo = { row, from };
-      t.value = from;
+  watchTyping(t, () => {
+    const row = placeOf(Number(t.dataset.contract));
+    const { from } = contracts()[row];
+    const before = { contracts: state.contracts, contractLocalEdit: state.contractLocalEdit };
+    const order = places;
+    return {
+      ok: () => wholeDate(t),
       // kept at once, so that what is pressed next acts on the contract of before; drawn after it
-      keepState({ contracts: start.contracts, contractLocalEdit: start.contractLocalEdit });
-      say(incomplete(from));
-      onceSettled(() => backTo && rerender()); // null: drawn since, by that press
-    },
-    { once: true },
-  );
+      restore: () => {
+        places = order;
+        keepState(before);
+      },
+      left: (ok) => {
+        if (ok) return;
+        backTo = { row, from };
+        t.value = from;
+        say(incomplete(from));
+        onceSettled(() => backTo && rerender()); // null: drawn since, by that press
+      },
+    };
+  });
 }
 const incomplete = (from: string) => `Date incomplète : la période reste au ${longDate(from)}.`;
 
@@ -276,7 +264,7 @@ export function handleChange(t: HTMLInputElement | HTMLSelectElement): boolean {
     else if (t.dataset.field === 'offer') c.offer = t.value;
     else {
       watchDate(t as HTMLInputElement);
-      if (t.value === c.from || !WHOLE.test(t.value)) return true;
+      if (t.value === c.from || !wholeDate(t as HTMLInputElement)) return true;
       c.from = t.value;
     }
     const order = [...list];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type DayRecord, addDays } from './aggregate';
 import type { Weather } from './analysis';
-import { absencePeriods, dayKind, dayTypeCost, lowDays, mergeAbsences, summarizeAbsence, teleworkPlan, withModeAbsences } from './habits';
+import { absencePeriods, absenceRefusal, dayKind, dayTypeCost, lowDays, mergeAbsences, summarizeAbsence, teleworkPlan, withModeAbsences } from './habits';
 
 const days = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
 const rec = (day: string, room: string, cat: 'heating' | 'water_heater', kwh: number) => ({ day, room, cat, kwh }) as DayRecord;
@@ -115,6 +115,18 @@ describe('S-4.10 absences', () => {
       { from: '2025-03-01', to: '2025-03-05', manual: true },
       { from: '2025-01-15', to: '2025-01-18', manual: false },
     ]);
+  });
+
+  it('#1171: refuses an absence without its two days, the wrong way round or out of the history', () => {
+    const why = (from: string, to: string) => absenceRefusal(from, to, '2025-01-01', '2026-11-08', (d) => d);
+    expect(why('', '')).toMatch(/premier et le dernier jour/);
+    expect(why('', '2026-03-10')).toMatch(/premier et le dernier jour/);
+    expect(why('2026-03-20', '')).toMatch(/premier et le dernier jour/);
+    expect(why('2026-03-20', '2026-03-10')).toBe('Absence non notée : le dernier jour (2026-03-10) est avant le premier (2026-03-20).');
+    expect(why('0202-03-10', '2026-03-10')).toMatch(/l’historique va du 2025-01-01 au 2026-11-08/);
+    expect(why('2026-11-01', '2026-11-09')).toMatch(/l’historique va/);
+    expect(why('2025-01-01', '2026-11-08')).toBeNull();
+    expect(why('2026-03-20', '2026-03-20')).toBeNull();
   });
 
   it('counts the whole of what the water heater used during an absence', () => {

@@ -1,7 +1,7 @@
 // Pure analysis helpers: cost, degree days, energy signature, projection, verdict, profiles.
 
 import { type DayRecord, MIN_DJU_SPAN, WOOD_ROOM, addDays, dayOfYear, dayShareOfYear, heatAtPerDju, isDay, kwhPerDju, minusYears, monthlyByYear, onWeather, pairOf, pctChange, rawRecords, seasonOf } from './aggregate';
-import { daysBetween } from './periods';
+import { PACE_MIN_DAYS, daysBetween, paceRatio } from './periods';
 
 // ------------------------------------------------------------------ cost
 export interface Prices {
@@ -96,8 +96,12 @@ export function djuBetween(weather: Weather, from: string, to: string): { dju: n
   return { dju: s, days: n };
 }
 
-/** DJU per (year, month) and the average month over all complete years. */
-export function monthlyDju(weather: Weather): { byYear: Map<number, number[]>; normal: number[] } {
+/**
+ * DJU per (year, month) and the average month over the months with 28 days of weather at least. The
+ * month still running on `last` (the last day of the data; never before the last day of the weather)
+ * is no average month yet: it enters once over (#1173).
+ */
+export function monthlyDju(weather: Weather, last = ''): { byYear: Map<number, number[]>; normal: number[] } {
   const byYear = new Map<number, number[]>();
   const count = new Map<number, number[]>();
   for (const [day, w] of weather) {
@@ -106,9 +110,11 @@ export function monthlyDju(weather: Weather): { byYear: Map<number, number[]>; n
     if (!byYear.has(y)) byYear.set(y, new Array(12).fill(0)), count.set(y, new Array(12).fill(0));
     byYear.get(y)![m] += dju(w);
     count.get(y)![m]++;
+    if (day > last) last = day;
   }
+  const running = last && addDays(last, 1).slice(0, 7) === last.slice(0, 7) ? last.slice(0, 7) : '';
   const normal = new Array(12).fill(0).map((_, m) => {
-    const full = [...byYear.keys()].filter((y) => count.get(y)![m] >= 28);
+    const full = [...byYear.keys()].filter((y) => count.get(y)![m] >= 28 && `${y}-${String(m + 1).padStart(2, '0')}` !== running);
     return full.length ? full.reduce((s, y) => s + byYear.get(y)![m], 0) / full.length : 0;
   });
   return { byYear, normal };
@@ -179,7 +185,7 @@ export function climateMonthly(measuredRecords: DayRecord[], weather: Weather, l
   const heat = monthlyByYear(heating);
   const measured = monthlyByYear(onWeather(heating, weather));
   const other = monthlyByYear(records.filter((r) => r.cat !== 'heating'));
-  const { normal } = monthlyDju(weather);
+  const { normal } = monthlyDju(weather, last);
   const read = new Set(heating.map((r) => r.day));
   const radiators = new Set(rawRecords(heating).map((r) => r.room));
   const unread = new Set([...lost].filter(([room]) => radiators.has(room)).flatMap(([, days]) => [...days].filter((d) => !read.has(d))));
@@ -299,23 +305,27 @@ const firstDayOf = (records: DayRecord[]) => records.reduce((a, r) => (!a || r.d
 
 /**
  * Year-end projection: actual so far + the rest of the year as it went in previous
- * years, scaled by how this year compares to them so far. Only previous years measured
- * from 1 January count (#240): a first year started in June has no winter in its « so far »
- * and would blow the ratio up. `firstDay` defaults to the first day of the records.
+ * years, at the pace of this year against each of them so far (paceRatio, between ½ and 2). A few
+ * cold days do not decide the year (#1166): under PACE_MIN_DAYS days read, the rest counts as it
+ * was. Only previous years measured from 1 January count (#240): a first year started in June has
+ * no winter in its « so far » and would blow the ratio up. `firstDay` defaults to the first day of
+ * the records. `missed` (#1001): kWh of this year's days without a reading, in `projected` only.
  */
 export function projectYear(
   records: DayRecord[],
   lastDay: string,
   firstDay = firstDayOf(records),
+  missed = 0,
 ): { projected: number; ytd: number; basis: number } | null {
   const year = Number(lastDay.slice(0, 4));
   const md = lastDay.slice(5);
   let ytd = 0;
+  const read = new Set<string>();
   const prev = new Map<number, { ytd: number; rest: number }>();
   for (const r of records) {
     const y = Number(r.day.slice(0, 4));
     if (y === year) {
-      if (r.day <= lastDay) ytd += r.kwh;
+      if (r.day <= lastDay) (ytd += r.kwh), read.add(r.day);
     } else if (y < year && firstDay <= `${y}-01-01`) {
       const p = prev.get(y) ?? { ytd: 0, rest: 0 };
       if (r.day.slice(5) <= md) p.ytd += r.kwh;
@@ -325,8 +335,10 @@ export function projectYear(
   }
   const usable = [...prev.values()].filter((p) => p.ytd > 0 && p.rest > 0);
   if (!usable.length) return null;
-  const ratio = usable.reduce((s, p) => s + p.rest / p.ytd, 0) / usable.length;
-  return { projected: ytd * (1 + ratio), ytd, basis: usable.length };
+  const used = ytd + missed;
+  const pace = (before: number) => (read.size < PACE_MIN_DAYS ? 1 : paceRatio(used / before));
+  const rest = usable.reduce((s, p) => s + p.rest * pace(p.ytd), 0) / usable.length;
+  return { projected: used + rest, ytd, basis: usable.length };
 }
 
 export type Level = 'low' | 'normal' | 'high';

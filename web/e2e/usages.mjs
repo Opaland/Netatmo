@@ -133,7 +133,7 @@ try {
     check(/pas tout le logement/.test(await page.locator('#offpeak-card .counted').innerText()), 'heures creuses : ne dit pas qu’elles ne comptent que les radiateurs et le chauffe-eau');
     // #301: a filter left on elsewhere is named on the tab
     await page.evaluate(() => {
-      const k = Object.keys(localStorage).find((x) => x.endsWith(':state'));
+      const k = Object.keys(localStorage).find((x) => x.endsWith(':state:demo'));
       if (k) localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), cat: 'water_heater' }));
     });
     await openDemo(page);

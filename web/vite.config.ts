@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { builtSourceRepo } from './src/build-env';
 import { MANIFEST } from './src/manifest';
+import { cacheMark } from './src/sw-cache-mark';
 
 // #229: <compte>.github.io is one origin for every Pages site of the account, and the Cache API
 // is per origin. The runtime caches carry the repository name (GitHub Actions sets
@@ -47,11 +48,12 @@ export default defineConfig({
         // S-7.12: requests are conditional (cache: 'no-cache' → ETag, 304 when unchanged), the
         // hourly files are fetched in the background on Wi-Fi (src/offline.ts), and the public
         // tariff files are kept too so that costs stay right offline.
+        // #1164: a data file answered from the cache says so (src/sw-cache-mark.ts).
         runtimeCaching: [
           {
             urlPattern: ({ url }) => /\/(data|demo)\/.+\.json$/.test(url.pathname),
             handler: 'NetworkFirst',
-            options: { cacheName: cacheName('energy-data'), networkTimeoutSeconds: 4, cacheableResponse: { statuses: [200] } },
+            options: { cacheName: cacheName('energy-data'), networkTimeoutSeconds: 4, cacheableResponse: { statuses: [200] }, plugins: [cacheMark] },
           },
           {
             urlPattern: ({ url }) => /\/tarifs\/[^/]+\.(csv|json)$/.test(url.pathname),

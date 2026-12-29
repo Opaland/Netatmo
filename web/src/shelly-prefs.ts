@@ -3,6 +3,8 @@
 // home: never sent anywhere). A channel marked « arrivée générale » is a control of the whole
 // supply, « chauffe-eau » is already counted by Intuis: both stay out of the breakdown of the
 // other usages (counting them would add energy twice).
+import { sourceKey } from './scope';
+
 export type ShellyRole = '' | 'main' | 'water';
 
 export interface ShellyPrefs {
@@ -10,7 +12,7 @@ export interface ShellyPrefs {
   roles: Record<string, ShellyRole>;
 }
 
-const KEY = 'intuis-history:shelly';
+const keyOf = (source: string) => sourceKey('intuis-history:shelly', source); // #1163: the demo has its own
 export const ROLE_LABEL: Record<ShellyRole, string> = { '': 'usage mesuré', main: 'arrivée générale (contrôle)', water: 'chauffe-eau' };
 
 function valid(v: unknown): ShellyPrefs {
@@ -22,17 +24,17 @@ function valid(v: unknown): ShellyPrefs {
   return out;
 }
 
-export function readShellyPrefs(): ShellyPrefs {
+export function readShellyPrefs(source: string): ShellyPrefs {
   try {
-    return valid(JSON.parse(globalThis.localStorage?.getItem(KEY) ?? 'null'));
+    return valid(JSON.parse(globalThis.localStorage?.getItem(keyOf(source)) ?? 'null'));
   } catch {
     return { names: {}, roles: {} };
   }
 }
 
-export function writeShellyPrefs(p: ShellyPrefs): void {
+export function writeShellyPrefs(p: ShellyPrefs, source: string): void {
   try {
-    globalThis.localStorage?.setItem(KEY, JSON.stringify(valid(p)));
+    globalThis.localStorage?.setItem(keyOf(source), JSON.stringify(valid(p)));
   } catch {
     /* storage unavailable: the choice lasts for this visit only */
   }

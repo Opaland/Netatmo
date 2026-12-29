@@ -18,7 +18,7 @@ describe('nouvelles données', () => {
     const shown = ds('2026-11-08T04:00:00+00:00');
     const { watch, onNewer } = setup(shown, async () => '2026-11-09T04:00:00+00:00');
     await watch.check();
-    expect(onNewer).toHaveBeenCalledWith(shown);
+    expect(onNewer).toHaveBeenCalledWith(shown, false);
   });
   it.each(['2026-11-08T04:00:00+00:00', '2026-11-07T04:00:00+00:00', undefined])('rien pour %s', async (remote) => {
     const { watch, onNewer } = setup(ds('2026-11-08T04:00:00+00:00'), async () => remote);
@@ -73,6 +73,50 @@ describe('nouvelles données', () => {
     });
     await watch.check();
     expect(onNewer).not.toHaveBeenCalled();
+  });
+});
+
+describe('#1164 un écran servi en partie par la copie de cet appareil', () => {
+  const mixed = { source: 'data', key: {}, meta: { updated: 'b' }, reading: { metaKept: false, mixed: true } } as never;
+  it('même collecte : « Actualiser » est proposé quand même', async () => {
+    const { watch, onNewer } = setup(mixed, async () => 'b');
+    await watch.check();
+    expect(onNewer).toHaveBeenCalledWith(mixed, true);
+  });
+  it('une actualisation réussie de la même collecte ne la repropose pas sans fin', async () => {
+    const next = { source: 'data', key: {}, meta: { updated: 'a' }, reading: { metaKept: false, mixed: false } };
+    const shown = ds('a');
+    await refreshData(shown, { current: () => shown, load: async () => next as never, forget: () => {}, show: () => {} });
+    next.reading.mixed = true; // a document slow every time, read again by the view
+    const { watch, onNewer, later } = setup(next, async () => 'a');
+    await watch.check();
+    expect(onNewer).not.toHaveBeenCalled();
+    next.meta.updated = '0'; // a newer collection is still offered
+    later(6 * 60_000);
+    await watch.check();
+    expect(onNewer).toHaveBeenCalledWith(next, false);
+  });
+  it('la copie de l’appareil, plus récente que l’écran, est montrée et le reste proposé', async () => {
+    const shown = ds('a');
+    const next = { source: 'data', key: {}, meta: { updated: 'b' }, reading: { metaKept: true, mixed: false } };
+    const show = vi.fn();
+    await refreshData(shown, { current: () => shown, load: async () => next as never, forget: () => {}, show });
+    expect(show).toHaveBeenCalledWith(next);
+    const { watch, onNewer } = setup(next, async () => 'b');
+    await watch.check();
+    expect(onNewer).toHaveBeenCalledWith(next, true);
+  });
+  it.each([
+    ['mêlées', { metaKept: false, mixed: true }],
+    ['toutes en cache', { metaKept: true, mixed: false }],
+  ])('« Actualiser » avec des données %s échoue sans rien changer', async (_, reading) => {
+    const calls: string[] = [];
+    const shown = ds('b');
+    const next = { source: 'data', key: {}, meta: { updated: 'b' }, reading } as never;
+    await expect(
+      refreshData(shown, { current: () => shown, load: async () => next, forget: () => calls.push('forget'), show: () => calls.push('show') }),
+    ).rejects.toThrow('copie de cet appareil');
+    expect(calls).toEqual([]);
   });
 });
 
