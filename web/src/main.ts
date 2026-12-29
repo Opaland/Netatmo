@@ -44,6 +44,7 @@ import { type IconName, icon, mountIcons } from './icons';
 import './style.css';
 import { alertHtml, filtersToggled, onRadioKey } from './components';
 import { afterPress, watchPress } from './settle';
+import { asideRedraw, typed } from './unsaved';
 
 // #357: Chrome may offer the installation while the page is still loading: listen first.
 listenInstall();
@@ -129,6 +130,7 @@ function keptFilterBanner(): string {
 
 // ------------------------------------------------------------------ shell
 function render() {
+  aside.drawn();
   if (!ds) return;
   applyTheme();
   const route = currentRoute();
@@ -255,6 +257,7 @@ function renderView(view: HTMLElement, route: Route) {
 let deferred = false;
 let pending = false;
 let settling: HTMLElement | null = null;
+const aside = asideRedraw(app, render); // #990, #1168, #1190
 setRenderer(() => {
   if (!deferred) return render();
   if (pending) return;
@@ -267,17 +270,7 @@ setRenderer(() => {
     else if (field) afterPress((byPress) => (!byPress || field.isConnected) && render());
     else render();
   });
-}, renderAside);
-
-/**
- * #990, #1168: a redraw that nobody asked for (the theme of the system, the network back) does not
- * take away a field being typed (a date, a price, a name): the page waits until it is left.
- */
-function renderAside() {
-  const now = document.activeElement as HTMLElement | null;
-  if (now && app.contains(now) && typed(now as Ctl)) redrawOnBlur(now);
-  else render();
-}
+}, () => aside.ask());
 
 /**
  * #981: a date typed at the keyboard changes at every digit; a redraw at each of them sent the
@@ -466,9 +459,6 @@ app.addEventListener('click', async (e) => {
   if (sel && !el.isConnected) restoreFocus(sel); // #353: a card redrawn around its own button
 });
 
-/** A text-like field (not a box, a radio or a list): its change comes with a move of the focus. */
-const typed = (t: Ctl) => t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'file'].includes(t.type));
-
 // #599: a card redrawn around its own control, in that control's own listener, keeps it on
 // screen (the anchor is measured here, before the event reaches the control)
 app.addEventListener('change', (e) => {
@@ -515,7 +505,7 @@ app.addEventListener('focusout', (e) => {
 
 // Redraw charts with the right colours (and patterns) when the OS theme or contrast flips.
 for (const q of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(forced-colors: active)']) {
-  window.matchMedia(q).addEventListener('change', () => ds && renderAside());
+  window.matchMedia(q).addEventListener('change', () => ds && aside.ask());
 }
 // #984: on paper a chart is drawn at the width of the sheet; it takes its own back after. #966: paper
 // is light: the colours of the page are the light ones for that time, and a chart drawn for the dark
