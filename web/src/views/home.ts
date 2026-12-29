@@ -34,6 +34,7 @@ import {
 import { lazyCard } from '../lazy';
 import { type StripDay, stripModel, stripSvg, stripTicks } from '../month-strip';
 import { routeKey } from '../router';
+import { PACE_MIN_DAYS } from '../periods';
 import { projectedCost } from '../synthese';
 import { html } from '../trusted';
 import { avgPrice, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, roomColor } from '../ui';
@@ -107,10 +108,9 @@ function projection(records: DayRecord[], r: HomeRange, v: Verdict | null, spent
   // a hole of an earlier year is no saving to come
   const whole = withLostDays(records, offlineInfo().lost, firstDay(), minusYears(r.end));
   if (r.period === 'year') {
-    const p = projectYear(whole, r.to);
+    const p = projectYear(whole, r.to, undefined, missed);
     if (!p) return null;
-    const projected = p.projected * (1 + missed / p.ytd);
-    return spent.unit === '€' ? projectedCost(spent.value, p.ytd, projected, price) : projected;
+    return spent.unit === '€' ? projectedCost(spent.value, p.ytd, p.projected, price) : p.projected;
   }
   const toCome = restOfPeriod(whole, r.to, r.end, firstDay(), v ? v.actual / v.expected : 1);
   if (toCome === null) return null;
@@ -185,7 +185,7 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
         }, ${m.unit === '€' ? 'au prix payé sur la période' : 'en kWh (prix non renseignés)'}. ${
           sc.wood ? `Avec le poêle, le bois de vos achats (${GEAR}Mon logement), ${woodSpread()}, s’ajoute à l’électricité, cette année comme les années passées. ` : ''
         }${
-          endTxt ? `La projection ajoute le reste de la période comme les années passées, au rythme constaté ; elle suppose un hiver normal. ` : ''
+          endTxt ? `La projection ajoute le reste de la période comme les années passées, au rythme constaté${r.period === 'year' ? ` (dès ${PACE_MIN_DAYS} jours relevés)` : ''} ; elle suppose un hiver normal. ` : ''
         }${
           // #900: the dashed line is an average, a colder day above it is not an excess
           r.period === 'month' ? 'La ligne en tirets est l’attendu à cette date réparti également sur les jours écoulés : un jour plus froid que les autres la dépasse sans être un excès. ' : ''

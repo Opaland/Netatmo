@@ -5,7 +5,7 @@ import { budgetStatus, co2Of, fmtCo2, gridImpact, newGrid } from './money';
 describe('S-2.12 budget', () => {
   it('projects the spending from the year-end consumption projection', () => {
     // 1 000 kWh for 250 € so far (0.25 €/kWh), 3 000 kWh expected over the year
-    const b = budgetStatus(600, 250, 1000, 3000, 120, 365);
+    const b = budgetStatus(600, 250, 1000, 3000, 120, 365)!;
     expect(b.projected).toBeCloseTo(750);
     expect(b.gap).toBeCloseTo(150);
     expect(b.over).toBe(true);
@@ -14,13 +14,13 @@ describe('S-2.12 budget', () => {
   });
 
   it('says "within budget" when the projection stays below', () => {
-    const b = budgetStatus(1000, 250, 1000, 3000, 120, 365);
+    const b = budgetStatus(1000, 250, 1000, 3000, 120, 365)!;
     expect(b.over).toBe(false);
     expect(b.gap).toBeCloseTo(-250);
   });
 
   it('falls back on the prorata of days without previous years', () => {
-    const b = budgetStatus(1000, 300, 1000, null, 73, 365);
+    const b = budgetStatus(1000, 300, 1000, null, 73, 365)!;
     expect(b.method).toBe('prorata');
     expect(b.projected).toBeCloseTo(1500);
     expect(b.toDate).toBeCloseTo(200);

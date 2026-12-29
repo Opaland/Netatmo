@@ -2,7 +2,7 @@
 // days is wrong by hundreds of euros when the hole is in winter and the period a year: such a day counts
 // as the same days a year earlier (or two, up to four), at the pace of the days read both years (the rule of the heating, #1001).
 import { addDays, minusYears } from './aggregate';
-import { paceRatio } from './home';
+import { paceRatio } from './periods';
 
 /** Days read both years under which no pace is told. */
 export const MIN_PACE_DAYS = 7;

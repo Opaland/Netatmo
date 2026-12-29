@@ -6,7 +6,7 @@
 import { type DayRecord, addDays, bucketKeys, minusYears, pctChange } from './aggregate';
 import { type LostDays, type Verdict, type Weather, verdict } from './analysis';
 import { MONTHS_LONG, MONTHS_SHORT, PERIOD, andList, dayShort, seasonLabel, signedPct, withUnit } from './glossary';
-import { daysBetween } from './periods';
+import { daysBetween, paceRatio } from './periods';
 import { woodIn } from './wood';
 import { withWood } from './isolation';
 import type { HomePeriod } from './period-default';
@@ -270,9 +270,6 @@ export function referenceRests(sumOf: (from: string, to: string) => number | nul
   }
   return refs;
 }
-
-/** The pace of this period against the expected one, kept between ½ and 2 (1 when unknown). */
-export const paceRatio = (ratio: number): number => Math.min(2, Math.max(0.5, Number.isFinite(ratio) && ratio > 0 ? ratio : 1));
 
 /** #1001: kWh used on the days without a reading, at the pace of the days read: no total holds them, a projection must. */
 export const missedKwh = (v: Pick<Verdict, 'actual' | 'expected' | 'missing'> | null): number => (v?.missing ?? 0) * (v ? paceRatio(v.actual / v.expected) : 1);

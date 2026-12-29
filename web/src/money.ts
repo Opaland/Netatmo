@@ -4,7 +4,7 @@
 import { addDays } from './aggregate';
 import type { TrveRow } from './analysis';
 import { withUnit } from './glossary';
-import { type BillPlan, type BudgetScope, validBudgetScope, validPlan } from './bill';
+import { BILL_MIN_DAYS, type BillPlan, type BudgetScope, validBudgetScope, validPlan } from './bill';
 import { lsKey, sourceKey } from './scope';
 
 // ------------------------------------------------------------------ preferences (per device)
@@ -77,7 +77,8 @@ export interface BudgetStatus {
 /**
  * Projected spending: what is already spent, plus the kWh still expected this year
  * (year-end projection of the consumption) at the average price paid so far. Without
- * previous years, prorata of the days elapsed.
+ * previous years, prorata of the days elapsed. Null (nothing is projected, #1166) when that prorata
+ * would rest on under BILL_MIN_DAYS days, or on nothing spent.
  */
 export function budgetStatus(
   budget: number,
@@ -87,7 +88,7 @@ export function budgetStatus(
   /** Days elapsed, the last day included (1 Jan = 1, #244). */
   daysElapsed: number,
   daysInYear: number,
-): BudgetStatus {
+): BudgetStatus | null {
   let projected: number;
   let share: number;
   let method: BudgetStatus['method'];
@@ -97,8 +98,9 @@ export function budgetStatus(
     share = ytdKwh / projectedKwh;
     method = 'profile';
   } else {
+    if (daysElapsed < BILL_MIN_DAYS || spent <= 0) return null;
     share = Math.min(1, daysElapsed / daysInYear);
-    projected = share > 0 ? spent / share : spent;
+    projected = spent / share;
     method = 'prorata';
   }
   const gap = projected - budget;
