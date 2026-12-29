@@ -45,7 +45,7 @@ import { cpus } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
-import { RICH_STORAGE, dataFixtures, frames, goto, openData, openDemo, ready, registryRoutes, roomRoutes, seedStorage, seriousAxe, serveFixtureAsData, startPreview } from './lib.mjs';
+import { NAME_RULE, RICH_STORAGE, dataFixtures, frames, goto, openData, openDemo, ready, registryRoutes, roomRoutes, seedStorage, seriousAxe, serveFixtureAsData, startPreview } from './lib.mjs';
 import { openingReport, watchOpening } from './ouverture.mjs';
 import { untermed } from './lexique.mjs';
 import { smallTargets } from './cibles.mjs';
@@ -1040,6 +1040,10 @@ async function selfTest(browser, run, display) {
         same.setAttribute('aria-label', 'Réglages du graphique');
         view.append(same);
       }
+      // #1201: a button whose name does not hold the word it shows
+      const misnamed = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Envoyer' });
+      misnamed.setAttribute('aria-label', 'Fermer');
+      view.append(misnamed);
       // #743: a card whose chart has no « Voir les valeurs » table
       const bare = Object.assign(document.createElement('section'), { className: 'card' });
       bare.append(Object.assign(document.createElement('h2'), { textContent: 'Auto-contrôle' }));
@@ -1069,6 +1073,7 @@ async function selfTest(browser, run, display) {
     if (found.some((f) => /recouver|coupe|attente|resume-graphique/.test(f.kind) && /secret|Salon/i.test(f.quiet ?? ''))) throw new Error('auto-contrôle : le diagnostic discret d’un texte recouvert ou coupé cite un contenu');
     // #748: the kVA of the label above has no touchable definition in its card: it must be missed
     if (!(await untermed(s.page, QUIET)).some((m) => m.term === 'kva' && /Auto-contrôle lexique|carte/.test(m.card))) missing.push('lexique');
+    if (!(await seriousAxe(s.page)).some((v) => v.id === NAME_RULE)) missing.push(`axe:${NAME_RULE}`);
     if (missing.length) throw new Error(`auto-contrôle : invariants muets (${missing.join(', ')})`);
     const quiet = found.find((f) => f.kind === 'defilement-horizontal').quiet ?? '';
     if (!/^\d+ px : div\.card > span/.test(quiet) || !quiet.includes('texte trop long dans : p.hint') || /secret/i.test(quiet))
@@ -1181,7 +1186,7 @@ try {
     try {
       await selfTest(browser, runs[0], displays[0]);
       await selfTestOpening(browser, runs[0], displays[0]);
-      console.log('Auto-contrôle : les invariants voient un « NaN », une carte vide, un débordement, deux textes l’un sur l’autre, un texte coupé par sa carte ou par un graphique en lignes HTML, un mot coupé en son milieu ou par un trait de césure, un axe aux étiquettes en double, des noms d’axe l’un sur l’autre, une légende coupée, un mot trop petit dans un dessin, un graphique sans tableau de valeurs, un résumé de graphique à deux points, deux « Réglages » du même nom et une zone restée « occupée » (aria-busy) ; le diagnostic discret ne cite aucun contenu ; un échec d’ouverture nomme le fichier non servi et son statut.');
+      console.log('Auto-contrôle : les invariants voient un « NaN », une carte vide, un débordement, deux textes l’un sur l’autre, un texte coupé par sa carte ou par un graphique en lignes HTML, un mot coupé en son milieu ou par un trait de césure, un axe aux étiquettes en double, des noms d’axe l’un sur l’autre, une légende coupée, un mot trop petit dans un dessin, un graphique sans tableau de valeurs, un résumé de graphique à deux points, deux « Réglages » du même nom, un bouton dont le nom ne dit pas le mot lu et une zone restée « occupée » (aria-busy) ; le diagnostic discret ne cite aucun contenu ; un échec d’ouverture nomme le fichier non servi et son statut.');
     } finally {
       await browser.close();
     }
