@@ -250,8 +250,10 @@ def test_a_year_of_seven_rooms_stays_under_the_size_budget(tmp_path):
             room30.merge_day(store, str(r), d.isoformat(), [hp, hc, t, sp])
         d += timedelta(days=1)
     store.save({"id": "h"}, [])
-    size = (tmp_path / "2025.room30.enc.json").stat().st_size
+    months = sorted(tmp_path.glob("2025-*.room30.enc.json"))  # #988: the document, one file per month
+    assert len(months) == 12
+    size = sum(p.stat().st_size for p in months)
     assert size < room30.DOC_BUDGET_BYTES
     assert room30.size_check(store, {"2025"}) == []
     print(f"2025.room30.enc.json, 7 pièces : {size / 1e6:.2f} Mo")
-    assert json.loads((tmp_path / "2025.room30.enc.json").read_text())["v"] == 1
+    assert {json.loads(p.read_text())["v"] for p in months} == {1}

@@ -23,30 +23,17 @@ from zoneinfo import ZoneInfo
 
 from .demo import generate
 from .reglages import Sources
-from .storage import Store
+from .storage import Store, meta_extras
 
 PASSPHRASE = "demo"
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}")
-# meta fields recomputed by Store.save (everything else is passed back as `extra`)
-_COMPUTED = {
-    "home",
-    "rooms",
-    "years",
-    "hourly_years",
-    "linky_curve_years",
-    "station_hourly_years",
-    "room30_years",
-    "first_day",
-    "last_day",
-    "updated",
-}
 
 
 class Fixture:
     """An open copy of the demo: every document decrypted, changed in place, then saved."""
 
     def __init__(self, out: Path, today: date) -> None:
-        self.store = Store(out, PASSPHRASE)
+        self.store = Store(out, PASSPHRASE, monthly=False)  # #988: a copy of the demo, yearly files
         self.today = today
         self.dir = out
         self.names = sorted(
@@ -98,8 +85,7 @@ class Fixture:
             else:
                 store._dirty.add(name)
         store.update_coverage()
-        extra = {k: v for k, v in self.meta.items() if k not in _COMPUTED}
-        store.save(self.meta["home"], self.rooms, extra)
+        store.save(self.meta["home"], self.rooms, meta_extras(self.meta))
 
 
 def _prune(obj: Any, keep: Callable[[str], bool]) -> None:

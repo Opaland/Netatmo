@@ -12,7 +12,7 @@ const { readFileSync } = (await import(/* @vite-ignore */ fsName)) as { readFile
 const storage = readFileSync(new URL('../../collector/storage.py', import.meta.url), 'utf8');
 
 /** A yearly document is named after its year: « 2025.hourly » becomes « <année>.hourly ». */
-const shape = (name: string) => name.replace(/^\d{4}(?=\.|$)/, '<année>');
+const shape = (name: string) => name.replace(/^\d{4}-\d{2}(?=\.)/, '<mois>').replace(/^\d{4}(?=\.|$)/, '<année>');
 
 /** The documents listed in the docstring of storage.py (two spaces, then « name.enc.json »). */
 function described(): string[] {
@@ -25,7 +25,18 @@ function described(): string[] {
  * `…years` read is [2025]): no third list of the flags to keep in step.
  */
 const everything = new Proxy({} as Meta, {
-  get: (_, k) => (typeof k !== 'string' ? undefined : k.startsWith('has_') ? true : k === 'years' || k.endsWith('_years') ? [2025] : undefined),
+  get: (_, k) =>
+    typeof k !== 'string'
+      ? undefined
+      : k.startsWith('has_')
+        ? true
+        : k === 'month_files' // #988: one month of every monthly kind asked
+          ? new Proxy({}, { get: () => ['2025-01'] })
+          : k === 'month_only_years'
+            ? undefined
+            : k === 'years' || k.endsWith('_years')
+              ? [2025]
+              : undefined,
 });
 
 describe('#840 sauvegarde chiffrée : les documents du collecteur, ni plus ni moins', () => {
@@ -33,7 +44,7 @@ describe('#840 sauvegarde chiffrée : les documents du collecteur, ni plus ni mo
   const saved = backupNames(everything).map((n) => shape(n.replace(/\.enc\.json$/, '')));
 
   it('lit la liste de storage.py (sinon le test ne compare rien)', () => {
-    expect(docs).toEqual(expect.arrayContaining(['meta', 'weather', '<année>', '<année>.hourly', 'volets', 'netatmo-token']));
+    expect(docs).toEqual(expect.arrayContaining(['meta', 'weather', '<année>', '<année>.hourly', '<mois>.hourly', '<mois>.room30', '<mois>.linky30', '<mois>.station_h', 'volets', 'netatmo-token']));
     expect(docs.length).toBeGreaterThan(15);
   });
 

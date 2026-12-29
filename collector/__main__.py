@@ -910,13 +910,14 @@ def cmd_export(s: Settings, args: argparse.Namespace) -> None:
 
 
 def cmd_restore_backup(s: Settings, args: argparse.Namespace) -> None:
-    from .backup import BackupError, leftovers, read_bundle, restore, set_aside_dir
+    from .backup import BackupError, leftovers, missing_months, read_bundle, restore, set_aside_dir
 
     s.require("passphrase")
     try:
         created = read_bundle(Path(args.file)).get("created", "?")
-        kept, stale = leftovers(Path(args.file), s.data_dir)  # before the restore moves them
+        kept, stale, newer = leftovers(Path(args.file), s.data_dir)  # before the restore moves them
         names = restore(Path(args.file), s.data_dir, s.passphrase, dry_run=args.dry_run)
+        missing = missing_months(Path(args.file), s.passphrase)
     except BackupError as err:
         raise SystemExit(f"Restauration refusée : {err}") from err
     verb = "seraient écrits" if args.dry_run else "écrits"
@@ -925,10 +926,14 @@ def cmd_restore_backup(s: Settings, args: argparse.Namespace) -> None:
         print(f"  {name}")
     if kept:
         print(f"Absents de la sauvegarde, laissés dans {s.data_dir}/ : {', '.join(kept)}")
+    aside = set_aside_dir(s.data_dir)
+    moved = "seraient déplacés" if args.dry_run else "déplacés"
     if stale:
-        aside = set_aside_dir(s.data_dir)
-        moved = "seraient déplacés" if args.dry_run else "déplacés"
         print(f"Absents de la sauvegarde et illisibles avec sa clé, {moved} dans {aside}/ : {', '.join(stale)}")
+    if newer:
+        print(f"Mois plus récents que la sauvegarde ou oubliés par elle, {moved} dans {aside}/ : {', '.join(newer)}")
+    if missing:
+        print(f"Sauvegarde incomplète, mois annoncés mais absents, non restaurés : {', '.join(missing)}")
     if not args.dry_run:
         print("Contrôle : python -m collector verify (mêmes totaux que dans l'appli).")
 

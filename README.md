@@ -202,7 +202,10 @@ posée, voir ci-dessous).
 Chaque enveloppe doit avoir le sel et la dérivation du `keyinfo` de la sauvegarde (l'appli n'en
 connaît pas d'autre), sinon la restauration est refusée. Un document de `data/` absent de la
 sauvegarde est nommé ; s'il n'est plus lisible avec cette clé (un `rekey` depuis), il est déplacé
-dans `data-avant-restauration/` (jamais commité), à vider avant une autre restauration (#841).
+dans `data-avant-restauration/` (jamais commité), à vider avant une autre restauration (#841). Il en va de même d'un
+fichier mensuel (`AAAA-MM.<sorte>`) absent de la sauvegarde alors qu'elle contient son année ou un autre
+de ses mois : resté en place, il serait relu par-dessus ce qui est restauré (#988). Si la sauvegarde
+annonce un mois qu'elle ne contient pas, la commande le dit.
 
 **Ce que compte `verify` (#550).** L'énergie par année et par catégorie, comptée comme l'appli :
 chaque jour une fois, dans l'année du jour. Un jour présent dans deux fichiers d'année (l'audit le
@@ -287,13 +290,13 @@ température min / max / moyenne, humidité et CO₂ par jour. Le module extéri
 pour les degrés-jours.
 
 Les relevés **horaires** (température, humidité, CO₂ des modules intérieurs) sont aussi gardés,
-un fichier par année (`data/AAAA.station_h.enc.json`) : un an au premier passage, puis les derniers
+un fichier par mois (`data/AAAA-MM.station_h.enc.json`) : un an au premier passage, puis les derniers
 jours à chaque collecte. Le collecteur en tire, par module et par jour, le CO₂ de la nuit (22 h → 7 h :
 maximum, heures au-dessus de 1 000 / 1 400 / 1 500 ppm), les heures d'humidité au-dessus de 65 % et
 les heures sous 19 °C. Formats détaillés dans [docs/api-notes.md](docs/api-notes.md#station-météo-netatmo-api-publique).
 
 **Pièces au pas de 30 minutes** : énergie heures pleines / creuses, température et consigne de chaque
-pièce, toutes les 30 minutes, dans `data/AAAA.room30.enc.json` (un fichier par année, chargé à la
+pièce, toutes les 30 minutes, dans `data/AAAA-MM.room30.enc.json` (un fichier par mois, chargé à la
 demande). Intuis garde environ quatre ans : le collecteur les rattrape en quelques nuits (3 pour une
 maison de 7 pièces), pièce par pièce, sans dépasser son plafond d'appels. L'Analyse s'en sert pour le
 profil horaire (journée type au pas de 30 minutes) et les explications des pièces froides (chute
@@ -313,7 +316,7 @@ Netatmo renouvelle le jeton à chaque utilisation : le collecteur garde le nouve
    courbe de charge » dans votre espace client Enedis (intitulé à vérifier). Enedis ne la garde
    qu'à partir de cette activation. Le collecteur récupère au plus les 12 derniers mois, par
    tranches de 7 jours, puis seulement les jours manquants (les 3 derniers jours chaque nuit) ;
-   elle est rangée chiffrée dans `data/AAAA.linky30.enc.json`. Sans cette activation, rien
+   elle est rangée chiffrée dans `data/AAAA-MM.linky30.enc.json`. Sans cette activation, rien
    n'échoue : l'état de la source `linky-30min` l'indique.
 
    Dès qu'elle existe, Usages → **Journée type** montre la courbe de charge
@@ -656,7 +659,9 @@ jour d'absence du logement (mode absence ou hors-gel au moins 6 h sur tous les r
 un jour perdu, estimé ou de coupure ; l'issue se ferme seule après 7 jours sans nouveau jour
 inhabituel (D120). La **variable** facultative `APP_URL` donne l'adresse de l'application quand elle
 n'est pas celle de GitHub Pages (pour les liens de toutes les alertes, « jeton à renouveler »
-comprise).
+comprise). La **variable** facultative `ALERT_LOGIN` nomme la personne que les issues d'alerte
+mentionnent (un identifiant GitHub, sans `@`) ; sans elle, c'est le compte du dépôt. À poser quand le
+dépôt appartient à une organisation (#229) : mentionner une organisation ne prévient personne.
 
 **Pourquoi ce jour-là ? (#720)** Avec la clé `ANTHROPIC_API_KEY`, la même nuit, Claude explique ce
 jour en deux ou trois phrases. Le **code** calcule les faits du jour (écart du chauffage à l'attendu,

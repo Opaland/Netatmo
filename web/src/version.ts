@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'L’alerte froid attend la fin de la journée avant de compter sa température.',
-  'Le rapport anonymisé ne montre plus ni le nom du logement ni vos pièces gardées.',
-  'Décocher « Rester connecté » oublie la clé mémorisée sur l’appareil.',
+  'Les mesures détaillées sont rangées mois par mois : rien ne change à l’écran.',
+  'Rechargez l’application : une ancienne version ne verrait pas les nouveaux mois.',
+  'Refaites une sauvegarde après cette mise à jour.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

@@ -1,6 +1,7 @@
 # Étude : donner à l'appli une origine web qui ne soit qu'à elle
 
-*Statut : terminée, novembre 2026, mise à jour le 12/11/2026 (v2.0). Issue #229 (reste ouverte
+*Statut : terminée, novembre 2026, mise à jour le 12/11/2026 (v2.0), marche à suivre revue le
+29/12/2026 (v3.3.2). Issue #229 (reste ouverte
 jusqu'au transfert). **Décision du propriétaire (9 et 10/11/2026)** : option B, l'organisation
 GitHub **Netatmodepoche**, au moment de la v2.0 ; gestes exacts en fin de document. Coût : de 0 €
 à une dizaine d'euros par an.*
@@ -131,7 +132,7 @@ au besoin), réactiver Pages. Comme pour A, nouvelle origine : réinstaller, ret
 organisation ; c'est une règle à se rappeler, pas une garantie technique. Le pire cas est un dépôt
 `<organisation>.github.io` : servi à la racine, il peut prendre la main durablement par un service
 worker (point 4). L'adresse change si le dépôt bouge à nouveau, et GitHub ne redirige pas les
-adresses Pages après un transfert (à vérifier le jour du transfert). La détection de l'appareil
+adresses Pages après un transfert ([documentation](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository), relue le 29/12/2026). La détection de l'appareil
 (`origin-traces.ts`) continue de signaler une trace d'un autre site dans l'organisation.
 
 ## Option C : rester sur l'origine partagée, sans « Rester connecté »
@@ -178,29 +179,55 @@ L'option A (sous-domaine) reste possible plus tard, par-dessus B, sans autre tra
 ## Le transfert vers Netatmodepoche : gestes exacts du propriétaire
 
 Rien de ceci n'est fait par un agent : chaque geste touche le compte, l'organisation ou les
-appareils. Ordre conseillé, un jour sans collecte en cours (après 05:00 UTC).
+appareils. Compter une heure, un jour où la collecte de la nuit est verte et terminée (elle est
+prévue à 04:17 UTC, GitHub la lance parfois des heures plus tard).
 
 **Avant**
 
-1. Sur chaque appareil : Outils → Exporter mes données → **Télécharger une sauvegarde chiffrée**, et
-   noter ce qui n'est gardé que sur l'appareil (factures, surfaces, travaux, absences, réglages) :
-   la nouvelle origine **ne le reprend pas**. Noter les totaux de l'année.
-2. Relever la liste des secrets et variables du dépôt (Settings → Secrets and variables → Actions) :
-   noms seulement, pour vérifier après le transfert.
-3. Vérifier que l'organisation **Netatmodepoche** n'a aucun autre dépôt avec Pages, ni de dépôt
-   `netatmodepoche.github.io`.
+1. Sur chaque appareil, relever ce qui n'est gardé **que là** : la nouvelle origine ne le reprend
+   pas. La « sauvegarde chiffrée » (Outils → Exporter mes données) contient l'historique, **pas** ces
+   saisies ; la télécharger quand même une fois.
+   - chiffré sur l'appareil : factures, surfaces et travaux, absences, « Mes gestes », flambées
+     confirmées, abaissement testé, offre de marché, plages d'heures creuses, import PVGIS, et tout
+     brouillon pas encore envoyé (plan, tableau électrique, bois, adresse, pièces arrêtées, alerte froid) ;
+   - réglages : contrat s'il n'est pas partagé, budget, mensualités, mode locataire, chauffe-eau, pompe
+     à chaleur, solaire, voiture, télétravail ;
+   - volets notés à la main : **Exporter (CSV)**, puis réimporter à l'étape 11.
+   Noter aussi les totaux de l'année, pour comparer après.
+2. Sur chaque appareil abonné aux notifications : ⚙ Objectifs et alertes → « Notifications sur cet
+   appareil » → **désactiver** et libérer son emplacement. L'abonnement est lié à l'ancienne adresse :
+   sinon la collecte continue d'écrire à l'ancienne application.
+3. Relever les **noms** des secrets et variables du dépôt (Settings → Secrets and variables →
+   Actions). Noter la valeur des variables `APP_URL` et `DATA_BRANCH` si elles existent.
+4. Dans **Netatmodepoche** : aucun autre dépôt avec Pages, pas de dépôt `netatmodepoche.github.io`.
+   Settings → Actions → General : actions autorisées, et *Workflow permissions* qui laissent un
+   workflow demander l'écriture (la collecte commite et ouvre des issues). Settings → Personal access
+   tokens : jetons à accès fin autorisés.
+5. Installer l'application GitHub **Claude** sur l'organisation, avec accès au dépôt une fois
+   transféré : sans elle, les sessions et les routines ne peuvent plus ni lire ni pousser.
 
 **Le transfert**
 
-4. Dépôt → Settings → General → *Danger Zone* → **Transfer ownership** → Netatmodepoche, nom
-   inchangé (`Netatmo`).
-5. Dans le dépôt transféré : Settings → Pages → *Source* : **GitHub Actions** ; Settings → Actions →
-   General : workflows autorisés, et *Workflow permissions* qui laissent les workflows demander
-   l'écriture (la collecte commite ; un réglage d'organisation peut l'interdire) ; environnement
-   `github-pages` présent. Comparer secrets et variables à la liste de l'étape 2,
-   ressaisir ce qui manque.
-6. Lancer **Actions → Déploiement GitHub Pages**, puis **Actions → Collecte quotidienne** à la main :
-   le résumé du déploiement donne l'adresse `https://netatmodepoche.github.io/Netatmo/`.
+6. Dépôt → Settings → General → *Danger Zone* → **Transfer ownership** → Netatmodepoche, nom
+   inchangé (`Netatmo`). GitHub garde les issues, les PR, les secrets et les abonnés, et redirige les
+   adresses du **dépôt**, pas celle du site. Ne jamais recréer un dépôt `Opaland/Netatmo` : cela
+   supprime ces redirections.
+7. Dans le dépôt transféré : Settings → Pages → *Source* : **GitHub Actions** ; environnement
+   `github-pages` présent ; secrets et variables comparés à la liste de l'étape 3 (la documentation de
+   GitHub cite les secrets, pas les variables), ce qui manque est ressaisi.
+8. Poser la variable **`ALERT_LOGIN`** = `Opaland`. Les issues d'alerte mentionnent sinon le compte du
+   dépôt, donc l'organisation, et GitHub prévient une personne ou une équipe, pas une organisation.
+   Si `APP_URL` portait l'ancienne adresse, la supprimer.
+9. Refaire les jetons à accès fin, avec **Netatmodepoche comme propriétaire de la ressource** (un
+   jeton ne vaut que pour le compte choisi à sa création) : `DEPENDABOT_FUSION_TOKEN` s'il existe,
+   celui du NAS pour les volets, celui que l'on tape dans ⚙ Sources de données.
+10. Lancer **Actions → Déploiement GitHub Pages**, puis **Actions → Collecte quotidienne** à la main.
+    L'adresse est `https://netatmodepoche.github.io/Netatmo/`. Vérifier que « Relevé horaire des
+    pièces » et « Veille de la collecte » sont activés et repartent à leur heure.
+
+**Revenir en arrière** : transférer le dépôt dans l'autre sens devrait rendre l'ancienne adresse au
+premier déploiement (non essayé) ; les jetons sont à refaire. Tant que les données de l'ancien site ne
+sont pas effacées (étape 12), chaque appareil y garde ses saisies.
 
 **Ce qui nomme l'ancien compte** (une PR après le transfert ; GitHub redirige les adresses de
 dépôt, pas celles de Pages) :
@@ -220,15 +247,20 @@ dépôt, pas celles de Pages) :
 - ajoutés par la v2.0 : le dépôt d'origine de `scripts/depot_pret.py` (`MODEL`) et le dépôt copié par
   défaut sur le NAS (`scripts/nas/copie-locale/copie-locale.sh`, `DEPOT_URL`) ; un test tient cette
   liste d'accord avec le code (`tests/test_origine_dediee.py`) ;
-- les tests qui citent l'adresse comme exemple peuvent rester (données fictives).
+- `ACCOUNT` dans `tests/test_origine_dediee.py`, et les `$id` de `docs/export-long.schema.json` et
+  `docs/import-ha.schema.json` ;
+- les adresses exigées par des tests, à changer avec leur document : `web/src/security-md.test.ts`
+  (signaler une faille) et `web/src/decisions.test.ts` (liens des décisions) ;
+- les autres tests qui citent l'adresse comme exemple peuvent rester (données fictives).
 
 **Après, sur chaque appareil**
 
-7. Ouvrir la nouvelle adresse, **réinstaller l'icône** (une PWA est liée à son origine), retaper la
-   phrase de passe, ressaisir les notes de l'étape 1. Vérifier les totaux.
-8. Sur l'ancienne adresse : rien à garder. Paramètres → *Recharger l'application* puis effacer les
-   données du site `opaland.github.io` dans le navigateur, si aucun autre site de ce compte n'y sert.
-9. Fermer #229.
+11. Ouvrir la nouvelle adresse, **réinstaller l'icône** (une PWA est liée à son origine), retaper la
+    phrase de passe, ressaisir les notes de l'étape 1, réactiver les notifications. Vérifier les totaux.
+12. Seulement quand tout est repris : **retirer l'ancienne icône** et effacer les données du site
+    `opaland.github.io` dans le navigateur. L'ancienne adresse ne redirige pas, et l'ancienne icône peut
+    continuer à s'ouvrir hors ligne sur des **données figées** au jour du transfert.
+13. Une fois la PR des adresses fusionnée et une nuit de collecte passée, fermer #229.
 
 ## Sources (lues le 9 novembre 2026)
 

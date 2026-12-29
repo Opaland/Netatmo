@@ -21,6 +21,8 @@ export interface Meta {
   hourly_years?: number[];
   station_hourly_years?: number[];
   room30_years?: number[]; // S-1.26: YYYY.room30.enc.json, per-room half hours (loaded on demand)
+  month_files?: Partial<Record<'hourly' | 'room30' | 'linky30' | 'station_h', string[]>>; // #988: months with their own file, "YYYY-MM" (month-files.ts)
+  month_only_years?: Partial<Record<'hourly' | 'room30' | 'linky30' | 'station_h', number[]>>; // #988: years without a yearly file
   has_tariffs?: boolean;
   has_temps?: boolean;
   has_linky?: boolean;

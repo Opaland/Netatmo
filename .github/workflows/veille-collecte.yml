@@ -12,6 +12,11 @@ on:
     - cron: "41 8,14,20 * * *"
   workflow_dispatch:
 
+# #229: who the alert issues mention. An organisation is not notified by its name: once the repository
+# belongs to one, the repository variable ALERT_LOGIN names the person (a public login, no secret).
+env:
+  MENTION: ${{ vars.ALERT_LOGIN || github.repository_owner }}
+
 concurrency:
   group: veille-collecte
   cancel-in-progress: true
@@ -56,7 +61,7 @@ jobs:
           if [ -n "$num" ]; then
             gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Toujours aucune collecte démarrée le $(date -u +%F) ; relancée de nouveau."
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} aucune collecte n'a démarré depuis plus de deux jours. La veille vient de la relancer.
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION aucune collecte n'a démarré depuis plus de deux jours. La veille vient de la relancer.
 
           Si rien ne part : Actions → « Collecte quotidienne » → « Run workflow ». GitHub désactive les tâches planifiées d'un dépôt resté 60 jours sans activité : Actions → « Collecte quotidienne » → « Enable workflow ».
           Cette issue se fermera toute seule dès qu'une collecte aura démarré."

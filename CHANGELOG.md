@@ -1,6 +1,6 @@
 # Historique des versions
 
-## Après la v3.3.3
+## Après la v3.4.0
 
 ### Moteur (collecteur)
 
@@ -17,6 +17,24 @@
 
 - **« Réglages proposés » dans Mes plannings** (#792) : la pièce, la consigne, le moment et le gain estimé.
   L'application ne modifie jamais la programmation Intuis.
+
+## v3.4.0 — 29 décembre 2026 : un fichier par mois
+
+### Moteur (collecteur)
+
+#### Enablers techniques
+
+- **Les relevés fins sont rangés par mois** (#988) : énergie à l'heure, pièces à la demi-heure, courbe Linky et
+  relevés horaires de la station ne sont plus réécrits en entier chaque nuit. Les fichiers annuels déjà écrits
+  restent tels quels. Mettez l'application à jour (« Recharger ») : une version plus ancienne ne lit pas les
+  fichiers mensuels, ni à l'écran ni dans sa sauvegarde.
+
+### Application
+
+#### Enablers techniques
+
+- **L'application lit les fichiers mensuels** (écran, hors ligne, sauvegarde) et la restauration d'une
+  sauvegarde met de côté les mois qu'elle ne contient pas, sans rien supprimer (#988).
 
 ## v3.3.3 — 29 décembre 2026 : restes de revue
 

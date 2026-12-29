@@ -1112,7 +1112,8 @@ EXAMPLE_INSIGHT = (
 def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, today: date | None = None) -> list[str]:
     rnd = random.Random(42)
     rnd_hours = random.Random(11)  # separate stream: the rest of the demo stays identical
-    store = Store(out_dir, passphrase, compress=True)  # #988: read by every browser of the e2e
+    # #988: compressed, read by every browser of the e2e; yearly files, the committed demo does not change
+    store = Store(out_dir, passphrase, compress=True, monthly=False)
     today = today or datetime.now(ZoneInfo("Europe/Paris")).date()  # --today: the same demo another day
     d = date(start_year, 1, 1)
     hourly_from = today - timedelta(days=365)

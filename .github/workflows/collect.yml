@@ -19,6 +19,11 @@ on:
         type: boolean
         default: false
 
+# #229: who the alert issues mention. An organisation is not notified by its name: once the repository
+# belongs to one, the repository variable ALERT_LOGIN names the person (a public login, no secret).
+env:
+  MENTION: ${{ vars.ALERT_LOGIN || github.repository_owner }}
+
 concurrency:
   group: collect
   cancel-in-progress: false
@@ -249,7 +254,7 @@ jobs:
             gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$again"
             echo collecte >> "$PUSH_FILE"
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} $what
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION $what
 
           $help
           Cette issue se fermera toute seule à la prochaine collecte réussie."
@@ -284,7 +289,7 @@ jobs:
           if [ -s "$RENEW_FILE" ]; then
             body="$(cat "$RENEW_FILE")"
             if [ -z "$num" ]; then
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} un jeton ou un consentement doit être renouvelé :
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION un jeton ou un consentement doit être renouvelé :
 
           $body
 
@@ -323,7 +328,7 @@ jobs:
           if [ -s "$IA_ALERT_FILE" ]; then
             body="$(cat "$IA_ALERT_FILE")"
             if [ -z "$num" ]; then
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} les appels à Claude sont bloqués par une protection budgétaire :
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION les appels à Claude sont bloqués par une protection budgétaire :
 
           $body
 
@@ -360,7 +365,7 @@ jobs:
           if [ -s "$COLD_FILE" ]; then
             body="$(cat "$COLD_FILE")"
             if [ -z "$num" ]; then
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} une pièce suivie est restée sous le seuil choisi :
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION une pièce suivie est restée sous le seuil choisi :
 
           $body
 
@@ -408,7 +413,7 @@ jobs:
             site="${APP_URL:-https://$OWNER.github.io/${GITHUB_REPOSITORY#*/}}"
             line="Le $day, le chauffage s'est nettement écarté de ce qu'annonçait la météo. La pièce et l'écart : ${site%/}/#historique-jours-$day"
             if [ -z "$num" ]; then
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$OWNER un jour de consommation inhabituel :
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION un jour de consommation inhabituel :
 
           $line
 
@@ -463,7 +468,7 @@ jobs:
             if [ -n "$num" ]; then
               echo "Veille toujours en hausse (#$num)."
             else
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$OWNER la consommation de veille du logement (le niveau bas des nuits, au compteur) monte depuis plusieurs nuits de suite.
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION la consommation de veille du logement (le niveau bas des nuits, au compteur) monte depuis plusieurs nuits de suite.
 
           Combien, depuis quand et ce que cela coûte par an : ${site%/}/#usages-veille
 
@@ -489,7 +494,7 @@ jobs:
           if [ -s "$DEVICE_FILE" ]; then
             body="$(cat "$DEVICE_FILE")"
             if [ -z "$num" ]; then
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@${{ github.repository_owner }} un appareil ne répond plus ou une pile faiblit :
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION un appareil ne répond plus ou une pile faiblit :
 
           $body
 

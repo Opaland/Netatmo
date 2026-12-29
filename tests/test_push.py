@@ -589,6 +589,7 @@ def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
         "GITHUB_SERVER_URL": "https://github.com",
         "GITHUB_RUN_ID": "1",
         "OWNER": "exemple",
+        "MENTION": "exemple",
         "APP_URL": "",
     }
     for var, text in files.items():
