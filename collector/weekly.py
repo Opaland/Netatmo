@@ -18,7 +18,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from . import claude, unusual
-from .daynote import WEEKDAYS, day_facts
+from .daynote import WEEKDAYS, day_facts, surroundings, weather_facts
 from .devices import stopped_on
 from .insights import (
     BEDROOMS_ALIAS,
@@ -167,17 +167,34 @@ def _tool_day(store: Store, args: dict) -> dict:
     day = {_label(d): d for d in _days(store)}.get(str(args.get("jour")))
     if day is None:
         raise claude.ToolArgumentError("« jour » doit être l'un des 7 derniers jours, écrit comme dans les données")
-    facts = day_facts(store, day)
-    if facts:
-        return facts
-    heating = {r["id"] for r in _rooms(store) if r.get("category") != WATER_HEATER}
-    found = [v[day] for rid, v in store.daily().items() if rid in heating and day in v]
-    out: dict = {"jour": _label(day), "inhabituel": False}
-    if found:
-        out["chauffage_kwh"] = round(sum(found) / 1000, 1)
-    hours = _away_hours(store).get(day, 0)
-    if hours:
-        out["absence_logement_h"] = round(hours, 1)
+    # #1129: the rule of `jours_inhabituels` (a day away stays listed), not the night alert's
+    anomaly = next((a for a in unusual.store_anomalies(store) if a["day"] == day), None)
+    out: dict = {"jour": _label(day), "inhabituel": anomaly is not None}
+    if anomaly:
+        out |= day_facts(store, day, anomaly) | {"jour": _label(day)}
+    else:
+        weather = weather_facts(store, day)
+        if weather:
+            out["meteo"] = weather
+        out |= surroundings(store, day)
+    alias, _ = pseudonyms(store)
+    daily, stopped = store.daily(), store.meta.get("stopped_rooms")
+    rows, heating = [], []
+    for r in _rooms(store):
+        wh = daily.get(r["id"], {}).get(day)
+        if wh is None:
+            continue  # a day without reading is unknown, never 0
+        water = r.get("category") == WATER_HEATER
+        row = {"piece": alias[r["id"]], "usage": "eau chaude" if water else "chauffage", "kwh": round(wh / 1000, 1)}
+        if stopped_on(stopped, r["id"], day):
+            row["arretee_volontairement"] = True
+        rows.append(row)
+        if not water:
+            heating.append(wh)
+    if heating and not anomaly:
+        out["chauffage_kwh"] = round(sum(heating) / 1000, 1)
+    if rows:
+        out["pieces"] = sorted(rows, key=lambda x: -x["kwh"])
     return out
 
 

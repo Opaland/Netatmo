@@ -1,6 +1,6 @@
 # Historique des versions
 
-## Après la v3.3.2
+## Après la v3.3.3
 
 ### Moteur (collecteur)
 
@@ -17,6 +17,25 @@
 
 - **« Réglages proposés » dans Mes plannings** (#792) : la pièce, la consigne, le moment et le gain estimé.
   L'application ne modifie jamais la programmation Intuis.
+
+## v3.3.3 — 29 décembre 2026 : restes de revue
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **L'alerte froid ne prend plus la moyenne partielle du jour de la collecte pour une journée entière** (#1150).
+- **Le mot de la semaine** reçoit sur un jour précis les mêmes faits que sa liste des jours inhabituels (#1129).
+- **La fusion Dependabot** ne s'arrête plus sur une PR en conflit et ne relance plus une PR rouge (#1129).
+
+### Application
+
+#### Bugs corrigés
+
+- **L'alerte froid** suit la même règle que le collecteur (#1150).
+- **Décocher « Rester connecté »** efface la clé mémorisée auparavant (#1150).
+- **Rapport anonymisé** : ni le nom du logement ni la sélection gardée au-dessus, le message qui cite un nom
+  ne s'imprime pas, et il ne se dessine plus sur une autre page (#1150).
 
 ## v3.3.2 — 28 décembre 2026 : l'écran verrouillé et le rapport anonymisé
 

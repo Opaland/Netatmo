@@ -44,7 +44,8 @@ Onglets (bas sur mobile, haut ≥ 760 px)
 │           · Fenêtres ouvertes et radiateurs · Niveau inférieur · Radiateur et station
 │           · Capteurs Home Assistant · Pression et bruit
 ├── 3. Historique                     (#386, v1.7 : deux questions sur l'onglet, le reste en sous-pages)
-│     Hiver contre hiver : [Hiver / hiver précédent] [Cette année / l'an dernier] [Toutes les années]
+│     Hiver contre hiver : liste « Comparer » (D65) : Hiver / hiver précédent ▾, Cette année / l'an dernier,
+│     Toutes les années
 │     interrupteur « À climat égal » · Consommation en détail (période, usage, pas, par pièce)
 │     · « Pour aller plus loin » : chaque carte dit sa période et « Compté : … »
 │     └── Année par année (#historique-annees) : totaux, coût, froid en degrés-jours

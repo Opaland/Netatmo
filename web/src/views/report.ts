@@ -290,12 +290,13 @@ export function handleClick(btn: HTMLElement): boolean {
   }
   if (btn.id === 'report-anon') {
     // S-6.4: anonymised report for a third party, lazy module
+    const asked = document.getElementById('view')?.dataset.page;
     void lazyAction(
       btn,
       () => import('./annual-share'),
       (m) => {
         const view = document.getElementById('view');
-        if (!ds || !view) return; // #1144: not once locked
+        if (!ds || !view || view.dataset.page !== asked) return; // #1144: not once locked, nor once the page is left
         anonymised = m.anonDefault(Number(btn.dataset.yearAnon));
         m.renderAnonymised(view, anonymised, (v) => (anonymised = v));
         view.querySelector<HTMLElement>('.anon-report h2')?.focus(); // #1146: the button is gone

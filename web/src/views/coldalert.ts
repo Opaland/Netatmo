@@ -14,6 +14,7 @@ import {
   type Sensor,
   coldJson,
   coldPseudonym,
+  collectedDay,
   coldSensors,
   coldStatus,
   parseColdConfig,
@@ -32,6 +33,8 @@ import { addTodo } from './todo';
 
 export const COLD_SECRET = 'COLD_ALERT_JSON';
 const LS = lsKey('cold-draft');
+
+const statusOf = (s: Sensor, c: ColdConfig) => coldStatus(s.means, c.threshold, c.days, lastDay(), collectedDay(ds!.meta));
 
 /** #242: always the raw rooms and modules, whatever the household view shows. */
 const sensors = (): Sensor[] => coldSensors(rawDataset() ?? ds!);
@@ -56,7 +59,7 @@ function saveDraft(c: ColdConfig) {
 }
 
 function describe(s: Sensor, c: ColdConfig): string {
-  const r = coldStatus(s.means, c.threshold, c.days, lastDay());
+  const r = statusOf(s, c);
   if (r.status === 'stale') return `<span class="muted">aucun relevé récent${r.lastDay ? ` (dernier le ${longDate(r.lastDay)})` : ''}</span>`;
   const last = `${num1(r.lastMean!)}\u00a0°C en moyenne le ${longDate(r.lastDay!)}`;
   return r.status === 'cold'
@@ -72,12 +75,12 @@ export function mountColdTodo() {
   const byId = new Map(sensors().map((s) => [s.id, s]));
   const cold = c.rooms
     .map((id) => byId.get(id))
-    .filter((s): s is Sensor => !!s && coldStatus(s.means, c.threshold, c.days, lastDay()).status === 'cold');
+    .filter((s): s is Sensor => !!s && statusOf(s, c).status === 'cold');
   if (!cold.length) return;
   // direction D (D140): one row of « À faire » on the Accueil
   // one name once (the household view names every bedroom « Les chambres »)
   const names = [...new Set(cold.map((s) => (householdStatus().active && isBedroom(s.name) ? BEDROOMS_NAME : s.name)))];
-  const streaks = cold.map((s) => coldStatus(s.means, c.threshold, c.days, lastDay()).streak ?? 0);
+  const streaks = cold.map((s) => statusOf(s, c).streak ?? 0);
   addTodo({
     key: 'cold',
     rank: TODO_RANK.cold,
