@@ -7,7 +7,7 @@
 // A source without a reading that day says « non mesuré », never 0 (A22).
 import { addDays } from '../aggregate';
 import { activeRooms, datasetDoc, ds } from '../app';
-import { plugsFrom } from '../breakdown';
+import { type Plug, plugsFrom } from '../breakdown';
 import { readShellyPrefs } from '../shelly-prefs';
 import { countedNote, legend, statusLine, waiting } from '../components';
 import { type Dataset, loadMeross } from '../data';
@@ -83,6 +83,10 @@ export function renderDay(view: HTMLElement, day: string = lastDay()) {
   if (zone) void lazyCard(() => import('./linky'), (m) => zone.isConnected && m.renderDayCurve(zone, day), { zone, what: 'Courbe de la journée' });
 }
 
+/** The split of `day` for the rooms shown; a room switched off on purpose says what Pièces says (offlineText). */
+export const splitOf = (day: string, plugs: Plug[] = [], silent: string[] = []): DaySplit =>
+  daySplit({ day, linky: ds!.linky, records: ds!.records, rooms: activeRooms(), estimated: ds!.estimated, plugs, silent, stopped: new Map(stoppedIn(day, day).map((o) => [o.id, offlineText(o.run)])) });
+
 function fillSplit(view: HTMLElement, day: string) {
   const box = view.querySelector<HTMLElement>('#day-split');
   if (!box) return;
@@ -93,7 +97,7 @@ function fillSplit(view: HTMLElement, day: string) {
     meross = v ?? null;
   }
   const { plugs, silent } = plugsFrom({ shelly: ds!.shelly, meross }, readShellyPrefs(ds!.source));
-  const s = daySplit({ day, linky: ds!.linky, records: ds!.records, rooms: activeRooms(), estimated: ds!.estimated, plugs, silent, stopped: new Map(stoppedIn(day, day).map((o) => [o.id, offlineText(o.run)])) });
+  const s = splitOf(day, plugs, silent);
   const failed = !!ds!.meta.has_meross && meross === null;
   box.innerHTML = html(splitHtml(s, flatPriceAt(day), failed));
 }
@@ -107,7 +111,7 @@ function row(name: string, what: string, kwh: number | null, price: number | nul
   return `<tr${cls ? ` class="${cls}"` : ''}><td>${esc(name)} <small class="muted">${esc(sub)}</small></td><td class="num">${value}</td></tr>`;
 }
 
-function splitHtml(s: DaySplit, price: number | null, merossFailed: boolean): string {
+export function splitHtml(s: DaySplit, price: number | null, merossFailed: boolean): string {
   const rows: string[] = [];
   rows.push(row('Compteur Linky', 'tout le logement', s.linky, price, s.linky === null ? 'absent' : undefined));
   for (const r of s.radiators) rows.push(row(r.name, 'radiateur', r.kwh, price, r.why, '', r.note));

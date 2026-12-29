@@ -31,8 +31,9 @@ import type { Dataset } from './data';
 import { householdView } from './household';
 import { heatingSeries, measureAct, signatureChange } from './mes-gestes';
 import { type QuestionId, answer } from './questions';
-import { cutNow, comparedYears, offlineInfo, roomNameShown, stoppedIds } from './views/offline-rooms';
+import { cutNow, comparedYears, offlineInfo, offlineLine, roomNameShown, stoppedIds } from './views/offline-rooms';
 import { askedRoomName } from './views/questions';
+import { splitHtml, splitOf } from './views/journee';
 import { renderExplain } from './views/explain';
 import { homeScope } from './views/verdict-scope';
 import { summaryOf } from './views/week';
@@ -204,5 +205,30 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     Object.assign((h.raw as Dataset).meta, { electric_panel: { boards: [{ name: 'T', rows: [{ rcd: '', breakers: [{ label: 'x', amps: 16, use: 'radiateur', room: 'enfant', off: true }] }] }] } });
     expect(homeScope(d.records, ...JAN).unmeasured.names).toEqual([PART]);
     expect([...cutNow()]).toEqual(['Chambres', PART]);
+  });
+});
+
+describe('« Ma journée » : une pièce arrêtée exprès (#1203)', () => {
+  const NOTE = 'arrêté depuis le 10 janv. 2026 (poêle)';
+  // silent from the 5th on, declared stopped on the 10th
+  const home = () => load({ salon: [all], enfant: [[FIRST, '2026-01-04']] }, [{ room: 'enfant', from: '2026-01-10' }], false);
+  const line = (day: string) => /Chambre enfant <small[^>]*>(.*?)<\/small>/.exec(splitHtml(splitOf(day), null, false))?.[1];
+
+  it('dit l’arrêt et son motif, comme Pièces, et garde « aucun relevé » avant', () => {
+    home();
+    expect(offlineLine('enfant', '2026-01-20', '2026-01-20')).toContain(NOTE);
+    expect(line('2026-01-20')).toBe(`radiateur, ${NOTE}`);
+    expect(line('2026-01-10')).toBe(`radiateur, ${NOTE}`);
+    expect(line('2026-01-09')).toBe('radiateur, aucun relevé ce jour-là');
+  });
+
+  it('le total et le reste ne changent pas', () => {
+    const d = home();
+    d.linky.set('2026-01-20', 30);
+    const stopped = splitOf('2026-01-20');
+    Object.assign(d.meta, { stopped_rooms: [] });
+    const silent = splitOf('2026-01-20');
+    expect(silent.radiators[1].why).toBe('absent');
+    for (const s of [stopped, silent]) expect(s).toMatchObject({ linky: 30, heating: 10, rest: 20 });
   });
 });
