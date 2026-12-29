@@ -9,7 +9,8 @@
 // - « Surfaces »: a value typed does not redraw the grid; the focus goes on to the next field.
 // - ⚙ Objectifs, « Alerte froid prolongé » (#599): choosing in a list keeps it where it was on
 //   screen (the card is drawn again around it; WebKit sent the page up), and keeps the focus.
-// - the network coming back in the middle of a typing (#1168) does not redraw the form.
+// - the network coming back in the middle of a typing (#1168) does not redraw the form, nor once the
+//   field is left while the form is not saved (#1190).
 // - ⚙ Foyer, « Mode locataire » (#1167): a lease date typed digit by digit is the one saved; left
 //   incomplete or the wrong way round, it goes back and the card says why.
 // - Outils › Absences (#1171): two days the wrong way round, or one missing, are said and not noted.
@@ -448,9 +449,17 @@ try {
     await settled(page);
     await page.keyboard.type('0');
     check((await value(page, '#wood-steres')) === '7' && (await value(page, '#wood-price')) === '480', `#1168 : le réseau revient, la saisie devient ${await value(page, '#wood-steres')} stère(s) à « ${await value(page, '#wood-price')} » €`);
-    await page.locator('#wood-price').blur();
+    // #1190: the field left, the form is still not saved: nothing of it is lost
+    await page.locator('#wood-species').selectOption({ index: 1 });
+    const species = await value(page, '#wood-species');
+    await page.locator('#wood-species').blur();
     await settled(page);
-    check(asked > 0, '#1168 : champ quitté, le document manquant n’est pas redemandé');
+    const kept = [await value(page, '#wood-steres'), await value(page, '#wood-price'), await value(page, '#wood-species')].join();
+    check(kept === `7,480,${species}` && asked === 0, `#1190 : champ quitté, achat non noté, il reste « ${kept} »`);
+    await page.locator('#wood-add').click();
+    await page.waitForFunction(() => document.querySelector('#wood-steres')?.value !== '7', null, SHORT).catch(() => {});
+    await settled(page);
+    check(asked > 0, '#1168 : achat noté, le document manquant n’est pas redemandé');
     // #1165: a failure the network never announced is tried again on coming back to the app
     cut = true;
     await page.reload();
@@ -460,6 +469,17 @@ try {
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await settled(page);
     check(asked > 0, '#1165 : retour dans l’application, le document en échec n’est pas redemandé');
+    // a simulator keeps each value typed: once the field is left, the missing document is asked again
+    cut = true;
+    await page.reload();
+    await openDemo(page, base, null, 'outils-solaire');
+    await page.locator('#solar-form input').first().press('ArrowUp');
+    await page.locator('#solar-form input').first().blur();
+    cut = false;
+    asked = 0;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await settled(page);
+    check(asked > 0, '#1190 : simulateur touché, le document en échec n’est plus redemandé');
     for (let i = errors.length - 1; i >= 0; i--) if (/console .*503/.test(errors[i])) errors.splice(i, 1); // the failure asked for
     await ctx.close();
   });

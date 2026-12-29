@@ -105,11 +105,17 @@ export async function openData(page, base, passphrase, hash = '') {
 export const STRUCTURE_RULES = ['region', 'heading-order'];
 
 /**
+ * #1201: the text read on a control is in its name (WCAG 2.5.3, voice control). axe 4.14 runs it with
+ * the WCAG 2.1 A tag; asked for by name, it does not hang on how axe files it. Checked by the sweep's selfTest.
+ */
+export const NAME_RULE = 'label-content-name-mismatch';
+
+/**
  * The axe run of every audit (one place, AGENTS.md §5): WCAG 2.1 A / AA (and AAA contrast when
- * `enhanced`: then only it), plus STRUCTURE_RULES, minus `without`. `kept(v)` says which violations count.
+ * `enhanced`: then only it), plus STRUCTURE_RULES and NAME_RULE, minus `without`. `kept(v)` says which violations count.
  */
 export function axeAudit(page, { enhanced = false, without = [] } = {}) {
-  const rules = Object.fromEntries(STRUCTURE_RULES.map((r) => [r, { enabled: true }]));
+  const rules = Object.fromEntries([...STRUCTURE_RULES, NAME_RULE].map((r) => [r, { enabled: true }]));
   for (const r of without) rules[r] = { enabled: false };
   // the enhanced pass (a dark theme, text 200 %…) is the AAA contrast only, as it always was
   const runOnly = enhanced

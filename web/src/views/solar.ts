@@ -112,6 +112,7 @@ export function mountSolar(view: HTMLElement) {
   </section>`);
   view.removeAttribute('aria-busy'); // #579: the zone (pages.ts #solar-zone) is drawn, no longer waiting
   const form = view.querySelector<HTMLElement>('#solar-form')!;
+  form.dataset.live = ''; // unsaved.ts
   form.addEventListener('input', () => {
     saveInputs(parseSolarInputs(readNumberForm(form, 'solar')));
     draw(view, d);

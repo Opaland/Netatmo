@@ -198,6 +198,7 @@ function bind(card: HTMLElement, repo: () => string) {
     p.boards[b].rows[r].breakers.splice(i, 1);
   });
   card.querySelectorAll<HTMLDetailsElement>('[data-pn-row]').forEach((d) => d.addEventListener('toggle', () => (d.open ? open.add(d.dataset.pnRow!) : open.delete(d.dataset.pnRow!))));
+  card.dataset.live = ''; // unsaved.ts
   card.querySelectorAll<HTMLInputElement>('[data-pn-board]').forEach((f) =>
     f.addEventListener('change', () => {
       const p = working();

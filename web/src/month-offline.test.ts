@@ -11,6 +11,7 @@ vi.mock('./download', () => ({ downloadBlob: (b: Blob) => (saved = b) }));
 
 const { clearDataCaches, forgetPartialLoads, isPartial, loadCurve, loadHourly, loadRoom30, loadStationHourly } = await import('./data');
 const { downloadBackup } = await import('./backup');
+const { FROM_CACHE } = await import('./sw-cache-mark');
 type Dataset = import('./data').Dataset;
 
 let files: Record<string, unknown> = {};
@@ -154,5 +155,33 @@ describe('#988 sauvegarde', () => {
     await downloadBackup('demo', async (e) => e as never);
     const bundle = JSON.parse(await saved!.text()) as { files: Record<string, unknown> };
     expect(Object.keys(bundle.files).sort()).toEqual(['2027-02.linky30.enc.json', 'meta.enc.json']);
+  });
+
+  // #1190: what the service worker gives past 4 s is marked (#1164)
+  const some = { 'keyinfo.json': { salt: 'c2VsZmljdGlm', iter: 600_000 }, meta: { years: [2025, 2026], ct: 'c', iv: 'i' }, 2025: { ct: 'c', iv: 'i' }, 2026: { ct: 'c', iv: 'i' } };
+  const copied = (from: (url: string) => boolean) => {
+    serve(some, false);
+    const served = fetch;
+    vi.stubGlobal('fetch', async (url: string) => {
+      const resp = await served(url);
+      if (resp.ok && from(url)) resp.headers.set(FROM_CACHE, '1');
+      return resp;
+    });
+    saved = null;
+    return downloadBackup('demo', async (e) => e as never);
+  };
+
+  it('réseau lent : jamais un état récent avec un fichier plus ancien, ni l’inverse', async () => {
+    for (const slow of ['/2025.', '/meta.', '/keyinfo.']) {
+      await expect(copied((url) => url.includes(slow)), slow).rejects.toThrow(/copie plus ancienne/);
+      expect(saved).toBeNull();
+    }
+  });
+
+  it('tout du réseau, ou tout de la copie de l’appareil (hors ligne) : la sauvegarde se fait', async () => {
+    for (const from of [() => false, () => true]) {
+      expect(await copied(from)).toBe(3);
+      expect(saved).not.toBeNull();
+    }
   });
 });

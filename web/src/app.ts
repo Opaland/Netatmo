@@ -285,7 +285,7 @@ export function setState(patch: Partial<State>) {
 // ------------------------------------------------------------------ render hook
 let renderer: () => void = () => {};
 let unasked: () => void = () => {};
-/** main.ts registers the shell renderer here, and `aside`, for a redraw that nobody asked for (it waits for the field being typed). */
+/** main.ts registers the shell renderer here, and `aside`, for a redraw that nobody asked for (it waits for what is typed and not saved, unsaved.ts). */
 export function setRenderer(fn: () => void, aside = fn) {
   renderer = fn;
   unasked = aside;
@@ -334,7 +334,7 @@ if (typeof window !== 'undefined') {
     const partial = forgetPartialLoads(); // #988: loads made offline without a month
     if (!ds || (!partial && !docs.some((d) => d.status(ds) === 'failed'))) return;
     for (const d of docs) partial ? d.reset() : d.retry();
-    unasked(); // #1168: not under the fingers of who is typing
+    unasked(); // #1168, #1190: not under what is typed and not saved
   });
   // #1165: online, a failure the network never announced is tried again on coming back to the app
   document.addEventListener('visibilitychange', () => {

@@ -10,7 +10,7 @@ import { dayShort } from './glossary';
 import { unmeasuredReasons, withoutRooms } from './room-offline';
 
 /**
- * #726 (D126, proposée, à confirmer): which seven days. « glissante »: the seven days that end on the
+ * #726 (D126): which seven days. « glissante »: the seven days that end on the
  * last day of the data (« les 7 derniers jours complets » of the issue, always up to date);
  * « calendaire »: the last whole week from Monday to Sunday, which can be up to six days old.
  */
@@ -18,7 +18,7 @@ export type WeekKind = 'glissante' | 'calendaire';
 export const WEEK_KIND: WeekKind = 'glissante';
 
 /**
- * #726 (D126, proposée, à confirmer): under this many degree days on either side, a week is too mild
+ * #726 (D126): under this many degree days on either side, a week is too mild
  * to compare its heating « à climat égal ». 5 DJU was the month's threshold when the card was written
  * (D90), kept for a week rather than a new number: a week of 5 DJU is a mild week of heating already.
  * Since D102 the month's threshold is 20 DJU (`collector/climat.json`); the week was not changed.

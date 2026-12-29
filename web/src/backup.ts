@@ -5,6 +5,7 @@ import { downloadBlob } from './download';
 import type { Meta } from './aggregate';
 import { type FineKind, partNames } from './month-files';
 import { type Envelope, type KeyInfo, envelopeFields, keyInfoFields } from './crypto';
+import { isFromCache } from './sw-cache-mark';
 
 export const BACKUP_FORMAT = 'intuis-history-backup/1';
 
@@ -86,10 +87,14 @@ export const backupFileName = (d = new Date()) =>
 
 /** Browser side: fetch the encrypted files of `source` and save the bundle. */
 export async function downloadBackup(source: string, openMeta: (env: Envelope) => Promise<BackupMeta>): Promise<number> {
+  // #1190: on a slow network the service worker answers with its copy (#1164): beside files read from
+  // the network, it may be older than them (even sealed with another key). All from the copy (offline): kept.
+  const read = { copy: 0, network: 0 };
   const fetchJson = async (name: string) => {
     const resp = await fetch(`${source}/${name}`, { cache: 'no-cache' });
     if (resp.status === 404 || (resp.headers.get('content-type') ?? '').includes('text/html')) return null;
     if (!resp.ok) throw new Error(`${name} : HTTP ${resp.status}`);
+    read[isFromCache(resp) ? 'copy' : 'network']++;
     return resp.json();
   };
   // #988: the meta as published now, not as read at the unlock (a month may be new since): the list
@@ -98,6 +103,7 @@ export async function downloadBackup(source: string, openMeta: (env: Envelope) =
   if (!envelope) throw new Error('meta.enc.json introuvable');
   const meta = await openMeta(envelope as Envelope);
   const bundle = await buildBundle(async (name) => (name === 'meta.enc.json' ? envelope : fetchJson(name)), meta);
+  if (read.copy && read.network) throw new Error('réseau trop lent, une partie des fichiers vient d’une copie plus ancienne. Réessayez dans un instant.');
   const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
   downloadBlob(blob, backupFileName());
   return Object.keys(bundle.files).length;

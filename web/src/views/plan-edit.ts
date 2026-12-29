@@ -253,6 +253,7 @@ export function mountPlanEditor(card: HTMLElement | null, repo: () => string) {
     }),
   );
   // a field: the model changes, the drawing follows; a select (kind) changes the form itself
+  card.dataset.live = ''; // unsaved.ts
   card.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-plan-f]').forEach((f) =>
     f.addEventListener('change', () => {
       const next = working(); // at the time of the gesture: a field typed just before is in it

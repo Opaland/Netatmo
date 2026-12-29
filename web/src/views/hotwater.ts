@@ -81,6 +81,7 @@ export function mountHotWater(view: HTMLElement) {
   </section>`);
   view.removeAttribute('aria-busy'); // #579: the zone (pages.ts #hw-zone) is drawn, no longer waiting
   const form = view.querySelector<HTMLElement>('#hw-form')!;
+  form.dataset.live = ''; // unsaved.ts
   form.addEventListener('input', () => {
     store.save(parseHotWaterInputs(readNumberForm(form, 'hw')));
     draw(view, d);

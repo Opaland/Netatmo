@@ -80,7 +80,7 @@ export function renderHome(view: HTMLElement, records: DayRecord[]) {
   ${countedCard(records, r)}
   <section class="card" id="thread-card" aria-labelledby="thread-title" aria-busy="true"><div class="card-head"><h2 id="thread-title">Le chauffage, jour après jour</h2></div></section>
   ${ds!.insights ? '<section class="card insight" id="insight-card" aria-busy="true"><h2>Analyse du mois</h2></section>' : ''}`;
-  // #726: « Cette semaine », the last seven complete days, folded under the tiles (D126, proposée), on demand
+  // #726: « Cette semaine », the last seven complete days, folded under the tiles (D126), on demand
   void lazyCard(() => import('./week'), (m) => m.fillWeek(document.getElementById('week-zone'), records), { zone: 'week-zone', what: 'Cette semaine' });
   // #884 (direction D): the thread of days, measured then expected, where the twelve months of
   // « Consommation et froid » were (two value axes; the months live in Historique)
