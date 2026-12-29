@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Les mesures détaillées sont rangées mois par mois : rien ne change à l’écran.',
-  'Rechargez l’application : une ancienne version ne verrait pas les nouveaux mois.',
-  'Refaites une sauvegarde après cette mise à jour.',
+  'L’alerte froid ne compte plus un jour mesuré quelques heures seulement.',
+  'Après une longue panne des températures, les jours manquants sont redemandés.',
+  'L’historique détaillé des pièces ne reste plus bloqué sur d’anciennes mesures.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

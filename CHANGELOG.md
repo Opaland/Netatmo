@@ -1,5 +1,25 @@
 # Historique des versions
 
+## v3.4.1 — 29 décembre 2026 : des températures sans trou
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **L'alerte froid** ne prend plus pour une journée entière la moyenne partielle d'un jour que les collectes
+  suivantes n'ont pas relu (#1157).
+- **Une panne des températures de plus de 35 jours** ne laisse plus de trou : les jours refusés sont redemandés
+  au retour de la source, et une période que la source refuse toujours est abandonnée après 30 nuits (#1150).
+- **L'historique à la demi-heure** n'est plus bloqué quand la source refuse toujours les anciennes mesures
+  d'énergie : il continue sans elles après 5 nuits (#1150).
+
+### Application
+
+#### Bugs corrigés
+
+- **L'alerte froid** écarte les mêmes jours que le collecteur, et un import ou une analyse lancés à la main ne
+  changent plus le jour qu'elle croit en cours (#1157).
+
 ## v3.4.0 — 29 décembre 2026 : un fichier par mois
 
 ### Moteur (collecteur)
