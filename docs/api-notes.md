@@ -300,8 +300,8 @@ jusqu'à une réponse (#1137).
 
 Intuis sert `sum_energy_elec$1/$2`, `temperature` et `sp_temperature` par pièce au pas `30min`, avec au
 moins 1 460 jours d'historique (inventaire du 9 novembre 2026, `docs/audit-donnees.md` § 6). Le
-collecteur (`collector/room30.py`) les range dans `YYYY.room30.enc.json` (un par année, chargé à la
-demande ; années listées dans `meta.room30_years`) :
+collecteur (`collector/room30.py`) les range dans le document `YYYY.room30` (chargé à la demande ; années
+listées dans `meta.room30_years` ; [un fichier par mois](#un-fichier-par-mois-pour-les-relevés-fins-988)) :
 
 ```json
 {"rooms": {"<pièce>": {"YYYY-MM-DD": [hp, hc, temp, consigne]}}}
@@ -334,6 +334,27 @@ demande ; années listées dans `meta.room30_years`) :
   existent, journée type au pas de 30 min dès 28 jours mesurés), explications des pièces froides
   (chute rapide de température ≥ 1,5 °C en une heure sans baisse de consigne). Inclus dans la
   sauvegarde, avec `room30.enc.json`.
+
+## Un fichier par mois pour les relevés fins (#988)
+
+Les quatre documents fins (`YYYY.hourly`, `YYYY.room30`, `YYYY.linky30`, `YYYY.station_h`) étaient réécrits
+en entier chaque nuit : un fichier chiffré à vecteur neuf ne se compresse pas dans Git. Ils s'écrivent
+désormais mois par mois, et rien de ce qui existait n'est réécrit.
+
+- **Lecture** : le fichier annuel `YYYY.<sorte>.enc.json` (gelé, s'il existe), puis les fichiers
+  `YYYY-MM.<sorte>.enc.json` dans l'ordre ; à chaque clé datée, le mois l'emporte. Une règle par langage
+  (`collector/storage.py`, `web/src/month-files.ts`), tenue par le vecteur
+  `web/src/__fixtures__/month-files.json`.
+- **Écriture** : un fichier mensuel a la forme du fichier annuel et ne contient que les entrées de son mois ;
+  il n'est écrit que si elles diffèrent du fichier annuel, et plus tant qu'elles ne changent pas. Le fichier
+  annuel n'est réécrit que pour ce qu'un mois ne peut pas dire : une clé retirée (`delete_room`) ou une
+  valeur sans date de son année.
+- **`meta`** : `month_files` (`{"hourly": ["2026-12", …], …}`) et `month_only_years` (`{"hourly": [2027]}` :
+  années sans fichier annuel, que l'appli ne demande pas : hors ligne, un fichier absent ferait échouer le
+  chargement). Les deux clés sont absentes tant qu'aucun fichier mensuel n'existe.
+- La démonstration et les jeux d'essai restent en fichiers annuels (`Store(monthly=False)`).
+- Une application d'avant cette version ne lit que les fichiers annuels : mesures fines arrêtées à l'écran,
+  et fichiers mensuels absents de sa sauvegarde, tant qu'elle n'est pas rechargée.
 
 ## Station météo Netatmo (API publique)
 
@@ -431,8 +452,8 @@ collecte sont rangées dans `weather.enc.json` (`"forecast": {"YYYY-MM-DD": [min
 Netatmo donne les températures passées, la prévision voyage avec l'appel du vent, et une température
 passée qu'il renvoie n'est jamais écrite.
 
-`YYYY.station_h.enc.json` (un par année, chargé à la demande ; années listées dans
-`meta.station_hourly_years`) :
+Document `YYYY.station_h` (chargé à la demande ; années listées dans `meta.station_hourly_years` ;
+[un fichier par mois](#un-fichier-par-mois-pour-les-relevés-fins-988)) :
 
 ```jsonc
 {"hourly": {"m0": {"YYYY-MM-DDTHH": [température °C (0,1), humidité % (entier), CO₂ ppm (entier) | null]}}}

@@ -1,5 +1,16 @@
 # Historique des versions
 
+## v3.4.0
+
+### Moteur (collecteur)
+
+#### Enablers techniques
+
+- **Les relevés fins sont rangés par mois** (#988) : énergie à l'heure, pièces à la demi-heure, courbe Linky et
+  relevés horaires de la station ne sont plus réécrits en entier chaque nuit. Les fichiers annuels déjà écrits
+  restent tels quels. Mettez l'application à jour (« Recharger ») : une version plus ancienne ne lit pas les
+  fichiers mensuels, ni à l'écran ni dans sa sauvegarde.
+
 ## v3.3.2 — 28 décembre 2026 : l'écran verrouillé et le rapport anonymisé
 
 ### Application

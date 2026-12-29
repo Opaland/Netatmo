@@ -287,13 +287,13 @@ température min / max / moyenne, humidité et CO₂ par jour. Le module extéri
 pour les degrés-jours.
 
 Les relevés **horaires** (température, humidité, CO₂ des modules intérieurs) sont aussi gardés,
-un fichier par année (`data/AAAA.station_h.enc.json`) : un an au premier passage, puis les derniers
+un fichier par mois (`data/AAAA-MM.station_h.enc.json`) : un an au premier passage, puis les derniers
 jours à chaque collecte. Le collecteur en tire, par module et par jour, le CO₂ de la nuit (22 h → 7 h :
 maximum, heures au-dessus de 1 000 / 1 400 / 1 500 ppm), les heures d'humidité au-dessus de 65 % et
 les heures sous 19 °C. Formats détaillés dans [docs/api-notes.md](docs/api-notes.md#station-météo-netatmo-api-publique).
 
 **Pièces au pas de 30 minutes** : énergie heures pleines / creuses, température et consigne de chaque
-pièce, toutes les 30 minutes, dans `data/AAAA.room30.enc.json` (un fichier par année, chargé à la
+pièce, toutes les 30 minutes, dans `data/AAAA-MM.room30.enc.json` (un fichier par mois, chargé à la
 demande). Intuis garde environ quatre ans : le collecteur les rattrape en quelques nuits (3 pour une
 maison de 7 pièces), pièce par pièce, sans dépasser son plafond d'appels. L'Analyse s'en sert pour le
 profil horaire (journée type au pas de 30 minutes) et les explications des pièces froides (chute
@@ -313,7 +313,7 @@ Netatmo renouvelle le jeton à chaque utilisation : le collecteur garde le nouve
    courbe de charge » dans votre espace client Enedis (intitulé à vérifier). Enedis ne la garde
    qu'à partir de cette activation. Le collecteur récupère au plus les 12 derniers mois, par
    tranches de 7 jours, puis seulement les jours manquants (les 3 derniers jours chaque nuit) ;
-   elle est rangée chiffrée dans `data/AAAA.linky30.enc.json`. Sans cette activation, rien
+   elle est rangée chiffrée dans `data/AAAA-MM.linky30.enc.json`. Sans cette activation, rien
    n'échoue : l'état de la source `linky-30min` l'indique.
 
    Dès qu'elle existe, Usages → **Journée type** montre la courbe de charge
