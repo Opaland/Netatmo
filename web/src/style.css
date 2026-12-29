@@ -1959,6 +1959,13 @@ fieldset.prices {
 }
 .handover-address {
   overflow-wrap: anywhere;
+  font: inherit; /* a <samp>: an identifier, not words */
+}
+/* large text only (the rule of .sim-assumptions): in the simple view « programme » is wider than a line */
+@container (max-width: 17.5rem) {
+  #handover li {
+    hyphens: auto;
+  }
 }
 /* its table is made of words: they wrap, a column past the edge would be missing on paper */
 #handover td {

@@ -81,8 +81,8 @@ export function handoverHtml(o: Handover): string {
   <section class="card"><h2>Ce qui tourne, et où</h2>
     <p>Une application garde l’historique du chauffage et de l’électricité de cette maison. Chaque nuit, un programme lit les relevés et les range, chiffrés, sur GitHub, un service en ligne. Aucun ordinateur de la maison n’a besoin de rester allumé. L’application lit les radiateurs, elle ne les commande pas : sans elle, ils chauffent comme avant.</p>
     <ul>
-      <li><strong>Le site, pour voir les relevés</strong> : ${site ? `<span class="handover-address">${esc(site)}</span>` : blank('Adresse du site')}</li>
-      <li><strong>Le dépôt, le dossier en ligne du programme et des relevés</strong> : ${o.repo ? `<span class="handover-address">https://github.com/${esc(o.repo)}</span>` : blank('Adresse du dépôt')}</li>
+      <li><strong>Le site, pour voir les relevés</strong> : ${site ? `<samp class="handover-address">${esc(site)}</samp>` : blank('Adresse du site')}</li>
+      <li><strong>Le dépôt, le dossier en ligne du programme et des relevés</strong> : ${o.repo ? `<samp class="handover-address">https://github.com/${esc(o.repo)}</samp>` : blank('Adresse du dépôt')}</li>
     </ul></section>
   <section class="card" id="handover-phrase"><h2>La phrase de passe</h2>
     <p>Le site la demande à l’ouverture. Sans elle, les relevés sont perdus : personne ne peut la retrouver, pas même GitHub.</p>
