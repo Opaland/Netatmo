@@ -298,6 +298,14 @@ main:focus {
   line-height: 1.3;
   overflow-wrap: break-word;
 }
+/* the anonymised report is shown to a third party, on screen as on paper: neither the name of the
+   home above it, nor the kept selection, which names rooms */
+#app:has(.anon-report) .home-name {
+  visibility: hidden;
+}
+#app:has(.anon-report) .kept-filter {
+  display: none;
+}
 /* #732: the state pill of the header is the « pastille d'état » form of .tag (below), a link: it
    keeps the 44 px target (WCAG 2.5.5) and the size of the header's text. */
 .top .tag-state {
