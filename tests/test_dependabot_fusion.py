@@ -163,3 +163,9 @@ def test_another_refusal_of_the_update_still_fails_the_run():
     fake = Refusing("gh: Resource not accessible by integration (HTTP 403)", pull(1, behind=1), pull(2))
     with pytest.raises(subprocess.CalledProcessError):
         run(fake, JOBS, own_token=True)
+
+
+def test_a_red_pull_request_is_not_updated_nor_tested_again():
+    """CONTRIBUTING.md §3: a red pull request is left alone, behind main or not."""
+    red = pull(1, behind=2, checks={"collector": "failure", "web": "success"})
+    assert actions(red, pull(2)) == actions(pull(2))

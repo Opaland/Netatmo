@@ -53,6 +53,11 @@ def run(gh, jobs: list[str], *, own_token: bool) -> None:
         if workflows and not own_token:
             print(f"#{number} : modifie un workflow, il faut le secret DEPENDABOT_FUSION_TOKEN.")
             continue
+        results = pr["checks"]
+        # Before the update: a red one is neither brought up to date nor tested again
+        if any(r in ("failure", "cancelled", "timed_out", "action_required") for r in results.values()):
+            print(f"#{number} : CI rouge, laissée.")
+            continue
         if pr["behind"]:
             try:
                 gh.update(pr)
@@ -65,13 +70,9 @@ def run(gh, jobs: list[str], *, own_token: bool) -> None:
             if not own_token:
                 gh.dispatch("ci.yml", pr["ref"])
             return  # one at a time: its CI first
-        results = pr["checks"]
         if not results:
             gh.dispatch("ci.yml", pr["ref"])
             return
-        if any(r in ("failure", "cancelled", "timed_out", "action_required") for r in results.values()):
-            print(f"#{number} : CI rouge, laissée.")
-            continue
         if any(job not in results for job in jobs) or any(r is None for r in results.values()):
             print(f"#{number} : CI incomplète ou en cours, attendue.")
             if any(job not in results for job in jobs):
