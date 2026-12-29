@@ -635,7 +635,7 @@ try {
     await ready(page);
     {
       const summary = await page.locator('#comfort-summary').innerText();
-      for (const want of ['Humidité · Cave', 'CO₂ de la nuit · Salon', 'Froid · hiver']) if (!summary.includes(want)) errors.push(`${name}/confort: synthèse sans « ${want} »`);
+      for (const want of ['Humidité · Cave', 'Humidité · Salon', 'CO₂ de la nuit · Salon', 'Froid · hiver']) if (!summary.includes(want)) errors.push(`${name}/confort: synthèse sans « ${want} »`);
       if (/Chambre enfants/.test(summary)) errors.push(`${name}/confort: la synthèse montre le CO₂ d'une chambre sans le geste`);
       if (!/masqué par défaut/.test(summary)) errors.push(`${name}/confort: la synthèse ne dit pas qu'une chambre est masquée`);
       const links = await page.$$eval('#comfort-more a.row', (as) => as.map((a) => a.getAttribute('href')));
@@ -656,7 +656,7 @@ try {
     await page.waitForSelector('#co2-0 canvas');
     await ready(page);
     if ((await page.locator('#view [id^="co2-"] canvas').count()) < 2) errors.push(`${name}/confort: le geste n'affiche pas le CO₂ des chambres`);
-    for (const [route, id] of [['confort-humidite', 'cellar-0'], ['confort-sondes', 'probe-0']]) {
+    for (const [route, id] of [['confort-humidite', 'humid-0'], ['confort-sondes', 'probe-0']]) {
       await go(page, route);
       await page.waitForSelector(`#${id} canvas`, { timeout: 15000 }).catch(() => errors.push(`${name}/confort: graphique ${id} absent`));
     }

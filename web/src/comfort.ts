@@ -50,10 +50,24 @@ export function indoorModules(modules: Record<string, StationModule>): string[] 
   return Object.keys(modules).filter((k) => !isOutdoor(modules[k]));
 }
 
-/** Modules whose night CO₂ matters: indoor, not unheated spaces (unless linked to a room); bedrooms first. */
-export function co2Modules(modules: Record<string, StationModule>, nightly: Record<string, unknown> = {}, linked: Iterable<string> = []): string[] {
+/** Indoor modules in a room one lives in: not an unheated space, unless linked to a room. */
+function livedInModules(modules: Record<string, StationModule>, linked: Iterable<string>): string[] {
   const link = new Set(linked);
-  const keys = indoorModules(modules).filter((k) => (link.has(k) || !isUnheated(modules[k].name)) && nightly[k] !== undefined);
+  return indoorModules(modules).filter((k) => link.has(k) || !isUnheated(modules[k].name));
+}
+
+/**
+ * Modules whose humidity is judged: the cellars first (S-11.2; one linked to a heated room is in that room, not in a
+ * cellar), then the rooms one lives in (#1196). Never an outdoor module, nor a garage or an attic.
+ */
+export function humidityModules(modules: Record<string, StationModule>, linked: Iterable<string> = []): string[] {
+  const link = new Set(linked);
+  return [...indoorModules(modules).filter((k) => isCellar(modules[k].name) && !link.has(k)), ...livedInModules(modules, link)];
+}
+
+/** Modules whose night CO₂ matters: in a room one lives in; bedrooms first. */
+export function co2Modules(modules: Record<string, StationModule>, nightly: Record<string, unknown> = {}, linked: Iterable<string> = []): string[] {
+  const keys = livedInModules(modules, linked).filter((k) => nightly[k] !== undefined);
   return [...keys.filter((k) => isBedroom(modules[k].name)), ...keys.filter((k) => !isBedroom(modules[k].name))];
 }
 
@@ -120,7 +134,7 @@ export function nightVerdict(s: NightSummary): { level: 'low' | 'mid' | 'high'; 
   return { level: 'low', text: `Air correct : aucune nuit ${of} au-dessus de 1 000 ppm.` };
 }
 
-// ------------------------------------------------------------------ S-11.2 cellar humidity
+// ------------------------------------------------------------------ S-11.2 humidity
 /** Dew point (°C) by the Magnus formula (Sonntag 1990 coefficients, valid −45…60 °C). */
 export function dewPoint(t: number, rh: number): number | null {
   if (!(rh > 0) || rh > 100) return null;

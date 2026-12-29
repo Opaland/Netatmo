@@ -81,7 +81,7 @@ const DESTINATIONS = {
   // #498 (D29): the summary and its list, then one sub-page per card of the former single page
   confort: ['#comfort-summary .verdict', '#comfort-summary .verdict a[href="#confort-humidite"]', 'text:Humidité · Cave', 'text:Froid · hiver', '#comfort-more a[href="#confort-co2"]', '#comfort-more a[href="#confort-pression"]'],
   'confort-co2': ['[data-comfort=show-bedrooms]', '#co2-1 canvas'],
-  'confort-humidite': ['#cellar-0 canvas', 'text:point de rosée'],
+  'confort-humidite': ['#humid-0 canvas', '#humid-1 canvas', '#humid-bedrooms [data-comfort=show-bedrooms]', 'text:point de rosée'],
   'confort-froid': ['#cold-chart canvas', 'select[data-comfort=threshold]'],
   'confort-fenetres': ['#windows-chart canvas', '#windows-card table'],
   'confort-niveau-inferieur': ['#lower-card #lower-setup', '#lower-card [data-lower-room]'],

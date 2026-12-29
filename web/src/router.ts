@@ -89,7 +89,7 @@ export type HistoryPage = keyof typeof HISTORY_PAGES;
  */
 export const COMFORT_PAGES = {
   co2: 'CO₂ de la nuit',
-  humidite: 'Humidité de la cave',
+  humidite: 'Humidité des pièces',
   froid: 'Heures sous le seuil',
   fenetres: 'Fenêtres ouvertes et radiateurs',
   'niveau-inferieur': 'Niveau inférieur',

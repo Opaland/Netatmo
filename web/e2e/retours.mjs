@@ -212,12 +212,15 @@ try {
       await page.waitForSelector('#cold-chart canvas', { timeout: 15000 });
       check(/Station \(Cave\)/.test(await page.locator('#view').innerText()), `${name} : le confort de la chambre parentale n'utilise pas le module Cave`);
       await go(page, 'confort-humidite');
-      check((await page.locator('#cellar-0').count()) === 0, `${name} : le module Cave lié à une chambre reste traité comme une cave`);
-      check(/aucun dans ces données/.test(await page.locator('#view').innerText()), `${name} : « Humidité de la cave » sans cave ne dit pas pourquoi elle est vide`);
+      // #1196: the living room is judged; the module now in a bedroom joins the bedrooms, grouped and hidden
+      check((await page.locator('#humid-0 canvas').count()) === 1 && (await page.locator('#humid-1').count()) === 0, `${name} : seul le salon devrait montrer son humidité`);
+      const humid = await page.locator('#view').innerText();
+      check(/Humidité — Salon/.test(humid) && /Humidité — Chambres/.test(humid) && !/Cave|Chambre (parentale|enfants)/.test(humid), `${name} : le module Cave lié à une chambre n'a pas rejoint les chambres masquées`);
+      check((await wide(page)) <= 1, `${name} : défilement horizontal sur « Humidité des pièces » (${await wide(page)} px)`);
       await go(page, 'confort');
       await page.waitForSelector('#comfort-more', { timeout: 15000 });
       check(!/Humidité · Cave/.test(await page.locator('#comfort-summary').innerText()), `${name} : la synthèse juge encore l'humidité d'un module lié à une chambre`);
-      check((await page.locator('#comfort-more a[href="#confort-humidite"]').count()) === 0, `${name} : « Humidité de la cave » reste listée sans cave`);
+      check((await page.locator('#comfort-more a[href="#confort-humidite"]').count()) === 1, `${name} : « Humidité des pièces » n'est plus listée sans cave`);
       await go(page, 'confort-sondes');
       await page.waitForSelector('#probe-card select[data-map-room="r-ch1"]', { timeout: 15000 });
       check(await page.locator('#probe-links').evaluate((d) => d.open), `${name} : les choix de module se sont repliés en revenant sur la page`);
