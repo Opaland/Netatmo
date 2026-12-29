@@ -8,6 +8,7 @@
 // - signature: heating signature of the season × outdoor temperature, times the share of
 //   the lost heating rooms; for a water heater, its median over nearby complete days.
 // Linky is a measurement, so it wins when it is there; the signature is the fallback.
+import { median } from './median';
 import { type Category, type DayRecord, addDays, rawRecords, seasonOf } from './aggregate';
 import { type Fit, type Weather, fitSeason } from './analysis';
 
@@ -36,13 +37,6 @@ export function uncertainSet(lost: Map<string, Set<string>>, estimated: Set<stri
   for (const k of estimated) out.add(k.slice(k.indexOf('|') + 1));
   return out;
 }
-
-const median = (v: number[]) => {
-  if (!v.length) return null;
-  const s = [...v].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
 
 interface DayIndex {
   perDay: Map<string, Map<string, number>>; // day -> room -> kWh

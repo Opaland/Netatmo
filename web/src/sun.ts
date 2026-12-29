@@ -4,15 +4,11 @@
 // when its radiation is ABOVE the median of the heating days (lower.ts keeps the other half, the
 // days « peu ensoleillés », with the same median: sunCut). Pure functions, no DOM.
 import type { Weather } from './analysis';
+import { median as middle } from './median';
 import { HEATING_DAY_BELOW } from './works';
 
-/** The median of a list of numbers, or null when it is empty. */
-export function median(xs: number[]): number | null {
-  const s = xs.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
-  if (!s.length) return null;
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
+/** The median of the finite values of a list, or null when there is none. */
+export const median = (xs: number[]): number | null => middle(xs.filter((v) => Number.isFinite(v)));
 
 /**
  * The radiation that splits the heating days (outdoor mean under HEATING_DAY_BELOW, as the

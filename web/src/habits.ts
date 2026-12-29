@@ -1,6 +1,7 @@
 // Pure helpers for the household habits cards (v1.3):
 // S-4.9 cost of a working day vs a weekend day (telework), S-4.10 absences.
 // Everything is computed in the browser: absences are never written in clear nor sent to the AI.
+import { median } from './median';
 import { type DayRecord, addDays, seasonOf } from './aggregate';
 import { type Weather, dju, fitSeason, linearFit, signaturePoints } from './analysis';
 
@@ -112,11 +113,6 @@ export function signatureExpect(records: DayRecord[], weather: Weather): (day: s
   };
 }
 
-const median = (v: number[]) => {
-  const s = v.slice().sort((a, b) => a - b);
-  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
-};
-
 /**
  * Days that look empty. On clear heating days (outdoor < 12 °C, signature ≥ 3 kWh):
  * heating below 20 % of the signature. Otherwise, with the Linky meter: the other uses
@@ -157,7 +153,7 @@ export function lowDays(
       if (v !== null) ref.push(v);
     }
     if (ref.length < 20) continue;
-    const m = median(ref);
+    const m = median(ref)!; // at least 20 values
     if (m > 0) out.set(d, o < LINKY_RATIO * m);
   }
   return out;
