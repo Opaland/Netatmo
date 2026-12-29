@@ -714,12 +714,15 @@ navigateur et enregistré dans le **secret** du dépôt `COLD_ALERT_JSON` (#497)
 publique, elle ne donne **ni température ni nom de pièce** : seulement « Pièce A », « Pièce B »… dans
 l'ordre de la liste ; la correspondance n'est affichée que dans l'application. Le journal public
 n'indique que des nombres (pièces suivies, sous le seuil, sans mesure récente). La vue Confort
-affiche aussi l'alerte, avec les vrais noms.
+affiche aussi l'alerte, avec les vrais noms. Une pièce suivie sans mesure récente n'est pas jugée :
+l'issue ouverte le reste jusqu'à une nouvelle mesure. Si la sonde ou le radiateur est retiré pour de
+bon, déclarez la pièce arrêtée (⚙ Mon logement) ou retirez-la des pièces suivies.
 
 Alerte « appareil injoignable » (facultative, v1.5) : avec la **variable** du dépôt
 `DEVICE_ALERT=true`, la collecte ouvre une issue tant qu'un radiateur, un relais, le chauffe-eau ou la
 passerelle ne répond plus, ou qu'une pile de la station passe sous 15 % (types de module et dates
-seulement, jamais un nom). Le détail est dans Paramètres → État des appareils.
+seulement, jamais un nom). Une nuit où l'état des appareils n'a pas pu être lu ne ferme pas l'issue.
+Le détail est dans Paramètres → État des appareils.
 
 > **Ce n'est pas un dispositif de sécurité.** Avec une collecte par nuit, le délai peut atteindre
 > **24 h** après la journée froide (davantage si la collecte échoue ou si une sonde ne remonte plus).

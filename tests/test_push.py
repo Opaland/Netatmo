@@ -546,7 +546,11 @@ STEP_CASES = [
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "", "", "create", "froid\n"),
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "3", "- un", "", ""),
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "3", "- autre", "comment", "froid\n"),
-    ("Alerte froid prolongé", {"COLD_FILE": ""}, "3", "", "close", ""),
+    ("Alerte froid prolongé", {"COLD_FILE": "normale\n"}, "3", "", "close", ""),
+    ("Alerte froid prolongé", {"COLD_FILE": "normale\n"}, "", "", "", ""),
+    # #1174: not measured (empty) changes nothing
+    ("Alerte froid prolongé", {"COLD_FILE": ""}, "3", "- un", "", ""),
+    ("Alerte froid prolongé", {"COLD_FILE": "autre chose\n"}, "3", "- un", "", ""),
     ("Alerte jour inhabituel", {"UNUSUAL_FILE": "2026-12-25\n"}, "", "", "create", "jour 2026-12-25\n"),
     ("Alerte jour inhabituel", {"UNUSUAL_FILE": "2026-12-25\n"}, "7", "Le 2026-12-25, déjà dit", "", ""),
     (
@@ -566,7 +570,13 @@ STEP_CASES = [
     ("Alerte appareil injoignable", {"DEVICE_FILE": "- un\n"}, "", "", "create", "appareil\n"),
     ("Alerte appareil injoignable", {"DEVICE_FILE": "- un\n"}, "3", "- un", "", ""),
     ("Alerte appareil injoignable", {"DEVICE_FILE": "- un\n"}, "3", "- autre", "comment", "appareil\n"),
-    ("Alerte appareil injoignable", {"DEVICE_FILE": ""}, "3", "", "close", ""),
+    ("Alerte appareil injoignable", {"DEVICE_FILE": "normale\n"}, "3", "", "close", ""),
+    ("Alerte appareil injoignable", {"DEVICE_FILE": ""}, "3", "- un", "", ""),
+    ("Alerte appareil injoignable", {"DEVICE_FILE": "autre chose\n"}, "3", "- un", "", ""),
+    # a part only was read: what the open issue already says stays, a new line is told
+    ("Alerte appareil injoignable", {"DEVICE_FILE": "partiel\n- un\n"}, "", "", "create", "appareil\n"),
+    ("Alerte appareil injoignable", {"DEVICE_FILE": "partiel\n- un\n"}, "3", "Bla :\n\n- deux\n- un", "", ""),
+    ("Alerte appareil injoignable", {"DEVICE_FILE": "partiel\n- un\n"}, "3", "- deux", "comment", "appareil\n"),
 ]
 
 

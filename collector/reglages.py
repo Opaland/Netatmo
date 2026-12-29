@@ -77,11 +77,27 @@ def wood_config() -> dict | None:
         return None
 
 
-def write_device_file(lines: list[str]) -> None:
-    """Optional alert issue (#214, #215): module types, counts and dates, never a name or an id."""
+# #1174: first line of DEVICE_FILE when only a part was measured (collect.yml).
+PARTIEL = "partiel"
+
+
+def alert_text(lines: list[str], judged: bool) -> str:
+    """#1174: what an alert file says, as STANDBY_FILE does: the lines of the open alert, « normale »
+    (measured, nothing to tell: the issue is closed), or empty (not measured: nothing changes)."""
+    from .standby import NORMALE
+
+    if lines:
+        return "".join(f"- {line}\n" for line in lines)
+    return f"{NORMALE}\n" if judged else ""
+
+
+def write_device_file(lines: list[str], judged: bool = True) -> None:
+    """Optional alert issue (#214, #215): module types, counts and dates, never a name or an id.
+    `judged`: the state of the modules was read; otherwise the lines are only what is known."""
     path = os.environ.get("DEVICE_FILE")
     if path:
-        Path(path).write_text("".join(f"- {line}\n" for line in lines), encoding="utf-8")
+        head = f"{PARTIEL}\n" if lines and not judged else ""
+        Path(path).write_text(head + alert_text(lines, judged), encoding="utf-8")
 
 
 def write_refused_file(names: list[str]) -> None:

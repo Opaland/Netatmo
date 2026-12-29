@@ -119,8 +119,41 @@ def test_alert_file_has_pseudonyms_only(tmp_path, monkeypatch):
     for secret in ("100", "12,4", "12.4", "14", "70:ee"):
         assert secret not in text
     write_cold_file([])
-    assert path.read_text() == ""
+    assert path.read_text() == "normale\n"
     assert cold_alerts(store, None) == ([], {"suivies": 0, "froides": 0, "sans_mesure": 0})
+
+
+def test_a_followed_room_without_recent_reading_is_not_judged(tmp_path, monkeypatch):
+    """#1174: the probe went silent after three cold days: neither cold nor back above the threshold."""
+    path = tmp_path / "cold.txt"
+    monkeypatch.setenv("COLD_FILE", str(path))
+    store = Store(tmp_path / "d", "pw")
+    for n in range(1, 9):
+        store.merge("200", f"2025-01-{n:02d}", 1000.0)
+        store.put("2025", "temps", "200", f"2025-01-{n:02d}", [19.0, 19.0])
+        if n <= 3:
+            store.put("2025", "temps", "100", f"2025-01-{n:02d}", [9.0, 19.0])
+
+    def night(rooms, stopped=None):
+        cfg = {"threshold": 14, "days": 1, "rooms": rooms}
+        lines, counts = cold_alerts(store, cfg, date(2025, 1, 9), stopped)
+        write_cold_file(lines, judged=not counts["sans_mesure"])
+        return path.read_text()
+
+    assert night(["100"]) == "" and night(["100", "200"]) == ""
+    assert night(["200"]) == "normale\n"  # the silent room taken out of the list
+    # another room is cold: it is told, the silent one is not
+    store.put("2025", "temps", "300", "2025-01-08", [9.0, 19.0])
+    assert night(["100", "300"]) == "- Pièce B : sous le seuil choisi depuis 1 jour (moyenne journalière)\n"
+    # a radiator removed for good, declared stopped: it holds the alert no more
+    stop = {"room": "100", "from": "2025-01-04", "reason": "retires", "label": ""}
+    assert night(["100", "200"], [stop]) == "normale\n"
+    assert night(["100", "200"], [{**stop, "from": "2025-02-01"}]) == ""
+
+
+def test_an_empty_archive_is_not_judged(tmp_path):
+    cfg = {"threshold": 14, "days": 1, "rooms": ["100"]}
+    assert cold_alerts(Store(tmp_path, "pw"), cfg) == ([], {"suivies": 1, "froides": 0, "sans_mesure": 1})
 
 
 def test_log_line_gives_counts_only():

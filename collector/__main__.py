@@ -221,18 +221,18 @@ def _alert_stops(store: Store, rooms: list[dict]) -> list[dict]:
     return [*(stopped_config(warn=False) or []), *cut_stops(panel, rooms)]
 
 
-def _devices(store: Store, syncer: Syncer, sources: Sources) -> tuple[list[str], list[str]]:
+def _devices(store: Store, syncer: Syncer, sources: Sources) -> tuple[list[str], list[str] | None]:
     """v1.5 (#214, #216, #276, #278): one homestatus read → daily status of the Intuis modules,
     firmware changes, gateway restarts and Wi-Fi, Tempo colour of the gateway. Never fatal.
     Returns rows for the job summary and lines for the optional alert issue (counts, module
-    types and dates only)."""
+    types and dates only), None when the modules were not read (#1174: not judged)."""
     from .api import ApiError
     from .devices import boots_since, collect_status
     from .roomstate import module_rooms
 
     home = syncer.last_home
     if home is None or "intuis" in METER.capped:
-        return [], []
+        return [], None
     try:
         payload = syncer.client.homestatus(home.id)
         counts = collect_status(
@@ -247,11 +247,11 @@ def _devices(store: Store, syncer: Syncer, sources: Sources) -> tuple[list[str],
     except (ApiError, FormatError, CallCapReached, httpx.HTTPError) as err:
         sources.error("appareils", err)
         _warn(f"État des appareils Intuis non relevé : {redact.safe_message(err)}")
-        return [], []
+        return [], None
     except Exception as err:  # never lose the night's energy data because of this optional step
         sources.failed("appareils", f"erreur {type(err).__name__}")
         _warn(f"État des appareils Intuis non relevé ({type(err).__name__})")
-        return [], []
+        return [], None
     boots = boots_since(store, 7, datetime.now(UTC).timestamp(), home.timezone)
     unreachable = nombre(counts["unreachable"], "module injoignable", "modules injoignables")
     note = (
@@ -263,11 +263,13 @@ def _devices(store: Store, syncer: Syncer, sources: Sources) -> tuple[list[str],
     print(f"Appareils Intuis : {note}")
     if counts["unreachable"]:
         _warn(f"{nombre(counts['unreachable'], 'module Intuis injoignable', 'modules Intuis injoignables')}")
-    return [f"| Appareils Intuis | {note} |"], counts["alerts"]
+    # an answer without a single module says nothing of them either
+    return [f"| Appareils Intuis | {note} |"], counts["alerts"] if counts["modules"] else None
 
 
-def _silent_rooms(store: Store, syncer: Syncer) -> list[str]:
-    """#346: rooms without a daily reading for 48 h while the others have theirs (alert issue)."""
+def _silent_rooms(store: Store, syncer: Syncer) -> list[str] | None:
+    """#346: rooms without a daily reading for 48 h while the others have theirs (alert issue); None
+    when it could not be checked."""
     from .devices import silent_rooms
 
     try:
@@ -276,7 +278,7 @@ def _silent_rooms(store: Store, syncer: Syncer) -> list[str]:
         lines = silent_rooms(store, rooms, stopped=_alert_stops(store, rooms))
     except Exception as err:  # optional: never lose the night's data because of it
         _warn(f"Pièces sans relevé non vérifiées ({type(err).__name__})")
-        return []
+        return None
     for line in lines:
         _warn(line)
     return lines
@@ -570,13 +572,15 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     catch_up, catch_up_doc = _catch_up(s, store, syncer, kept) if _flag("RATTRAPAGE") else ([], None)
     _solar(store, sources)
     rs_rows = _room_states(s, store, syncer, sources)
-    dev_rows, dev_alerts = _devices(store, syncer, sources)
+    dev_rows, unreachable = _devices(store, syncer, sources)
+    dev_alerts = list(unreachable or [])
     rs_rows += dev_rows + meross_rows
     station_note = sources.state.get("netatmo", {}).get("note") if s.netatmo_refresh_token else None
     if station_note and "pile" in station_note:
         dev_alerts.append(f"Station Netatmo : {station_note}")
-    dev_alerts += _silent_rooms(store, syncer)
-    write_device_file(dev_alerts)
+    silent = _silent_rooms(store, syncer)
+    dev_alerts += silent or []
+    write_device_file(dev_alerts, judged=unreachable is not None and silent is not None)
     intuis_contract = _intuis_contract(syncer)
     if intuis_contract:
         extra["intuis_contract"] = intuis_contract
@@ -637,8 +641,9 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     cold = cold_config(household_setting("COLD_ALERT_JSON"), _warn)
     if cold:
         extra["cold_alert"] = cold
-    cold_lines, cold_counts = cold_alerts(store, cold)
-    write_cold_file(cold_lines)
+    stops = _alert_stops(store, [{"id": r.id, "category": r.category} for r in home.rooms])
+    cold_lines, cold_counts = cold_alerts(store, cold, stopped=stops)
+    write_cold_file(cold_lines, judged=not cold_counts["sans_mesure"])
     changed = syncer.save(home, extra)
     write_refused_file(store.refused)
     write_unusual_file(_unusual_yesterday(store, home.timezone))

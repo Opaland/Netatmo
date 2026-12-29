@@ -23,6 +23,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from .devices import stopped_on
+from .reglages import alert_text
 from .storage import Store
 
 MAX_ROOMS = 10
@@ -112,12 +114,18 @@ def cold_status(
     return ("cold" if streak >= days else "ok"), streak
 
 
-def cold_alerts(store: Store, cfg: dict | None, today: date | None = None) -> tuple[list[str], dict[str, int]]:
-    """Lines for the public issue (pseudonyms only) and counts for the log."""
+def cold_alerts(
+    store: Store, cfg: dict | None, today: date | None = None, stopped: list[dict] | None = None
+) -> tuple[list[str], dict[str, int]]:
+    """Lines for the public issue (pseudonyms only) and counts for the log. #1174: a followed room
+    without recent reading (« sans_mesure ») is not judged, and an open alert waits for it; a room
+    switched off on purpose (`stopped`) is expected to be silent and holds nothing."""
     counts = {"suivies": 0, "froides": 0, "sans_mesure": 0}
     last = store.last_day()
-    if not cfg or not last:
+    if not cfg:
         return [], counts
+    if not last:
+        return [], {**counts, "suivies": len(cfg["rooms"]), "sans_mesure": len(cfg["rooms"])}
     zone = store.meta.get("home", {}).get("timezone") or "Europe/Paris"
     collected = (today or datetime.now(ZoneInfo(zone)).date()).isoformat()
     lines = []
@@ -125,7 +133,7 @@ def cold_alerts(store: Store, cfg: dict | None, today: date | None = None) -> tu
         counts["suivies"] += 1
         status, streak = cold_status(daily_means(store, room), cfg["threshold"], cfg["days"], last, collected)
         if status == "stale":
-            counts["sans_mesure"] += 1
+            counts["sans_mesure"] += not stopped_on(stopped, room, last)
         elif status == "cold":
             counts["froides"] += 1
             plural = "s" if streak > 1 else ""
@@ -133,8 +141,9 @@ def cold_alerts(store: Store, cfg: dict | None, today: date | None = None) -> tu
     return lines, counts
 
 
-def write_cold_file(lines: list[str]) -> None:
-    """One line per cold room for the workflow's alert issue (never a name or a value)."""
+def write_cold_file(lines: list[str], judged: bool = True) -> None:
+    """One line per cold room for the workflow's alert issue (never a name or a value).
+    `judged`: every followed room has a recent reading (`alert_text`)."""
     path = os.environ.get("COLD_FILE")
     if path:
-        Path(path).write_text("".join(f"- {line}\n" for line in lines), encoding="utf-8")
+        Path(path).write_text(alert_text(lines, judged), encoding="utf-8")

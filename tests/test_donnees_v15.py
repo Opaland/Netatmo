@@ -230,6 +230,46 @@ def test_nightly_sync_reads_status_once_and_reports_counts_only(tmp_path, monkey
         assert leak not in text
 
 
+@pytest.mark.parametrize(
+    ("answer", "kept", "said"),
+    [
+        (httpx.Response(200, json=homestatus()), [], "normale\n"),
+        (httpx.Response(503), [], ""),
+        (httpx.Response(200, json={"body": {"home": {"id": "home1"}}}), [], ""),  # no module at all
+        (httpx.Response(503), ["1 radiateur sans relevé"], "partiel\n- 1 radiateur sans relevé\n"),
+        (httpx.Response(503), None, ""),
+        (httpx.Response(200, json=homestatus()), None, ""),
+    ],
+    ids=["lu", "panne", "sans module", "panne et piece muette", "rien de lu", "pieces non verifiees"],
+)
+def test_modules_not_read_are_not_said_answering(tmp_path, monkeypatch, answer, kept, said):
+    """#1174: an empty DEVICE_FILE changes nothing to an open alert, « normale » closes it."""
+    from collector import __main__ as cli
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/oauth2/token":
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
+        if path == "/api/homesdata":
+            return httpx.Response(200, json=homesdata())
+        if path == "/api/gethomemeasure":
+            return httpx.Response(200, json=json.loads((FIX / "gethomemeasure.json").read_text()))
+        return answer
+
+    client = IntuisClient(SETTINGS, http=httpx.Client(transport=httpx.MockTransport(handler)), min_interval=0)
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    monkeypatch.setattr(cli, "_client", lambda s: client)
+    monkeypatch.setattr(cli, "_silent_rooms", lambda *_: kept)
+    cold = tmp_path / "cold.txt"
+    monkeypatch.setenv("COLD_FILE", str(cold))
+    monkeypatch.setenv("COLD_ALERT_JSON", '{"threshold": 14, "rooms": ["999"]}')
+    alert = tmp_path / "devices.txt"
+    monkeypatch.setenv("DEVICE_FILE", str(alert))
+    cli.cmd_sync(Settings(passphrase="pw", data_dir=tmp_path / "data"), argparse.Namespace(days=10))
+    assert alert.read_text() == said
+    assert cold.read_text() == ""  # the followed room was never measured
+
+
 def test_nightly_status_failure_is_never_fatal(tmp_path, monkeypatch):
     from collector import __main__ as cli
 
