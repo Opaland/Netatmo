@@ -221,7 +221,7 @@ def test_ranges_typed_for_a_season_win_over_those_read_as_in_the_app(tmp_path):
 def test_after_the_change_the_ranges_before_are_read_before_it(tmp_path):
     """The change is 19 days old: the half hours since then already show the new ranges."""
     day = (LAST - timedelta(days=19)).isoformat()
-    store = home(tmp_path, offpeak=[typed(600, 1080, day)])
+    store = home(tmp_path, days=385, offpeak=[typed(600, 1080, day)])
     for i in range(20):
         d = (LAST - timedelta(days=i)).isoformat()
         off = [500 if 20 <= j < 36 else 0 for j in range(48)]
@@ -229,6 +229,30 @@ def test_after_the_change_the_ranges_before_are_read_before_it(tmp_path):
     f = facts_of(store)
     assert f["deja_en_vigueur"] is True and f["ecart_eur"] == 146
     assert f["avant"]["heures_creuses_par_jour"] == {"toute_l_annee": {"heures_la_nuit": 8.0, "heures_en_journee": 0.0}}
+
+
+def test_the_year_priced_stops_on_the_eve_of_a_past_change(tmp_path):
+    """#1214: moved 59 days ago, the water heater reset to the new hours since: those days are not « before »."""
+    day = (LAST - timedelta(days=59)).isoformat()
+    store = home(tmp_path, days=430, half_hours=False, offpeak=[typed(600, 1080, day)])
+    half_hours(store, range(60, 430), NIGHT_OFF)
+    for i in range(60):
+        d = (LAST - timedelta(days=i)).isoformat()
+        for h in range(4):
+            store.doc(f"{d[:4]}.hourly")["hourly"]["r2"].pop(f"{d}T{h:02d}")
+            store.put(f"{d[:4]}.hourly", "hourly", "r2", f"{d}T{h + 10:02d}", 1000)
+    f = facts_of(store)
+    assert f["ecart_eur"] == 146 and f["jours_comptes"] == 365
+    assert f["chauffe_eau"]["kwh_en_heures_pleines_avant"] == 0
+
+
+def test_the_highest_power_is_the_one_of_the_year_priced(tmp_path):
+    day = (LAST - timedelta(days=9)).isoformat()
+    store = home(tmp_path, days=380, contract=[*HPHC, {**HPHC[0], "from": day, "kva": 6}])
+    store.put("linky", "pmax", LAST.isoformat(), None, 7.9)
+    store.put("linky", "pmax", (LAST - timedelta(days=10)).isoformat(), None, 7.4)
+    store.put("linky", "pmax", (LAST - timedelta(days=375)).isoformat(), None, 8.8)
+    assert facts_of(store)["puissance_maximale_relevee_kva"] == 7.4
 
 
 # ------------------------------------------------------------------ the text

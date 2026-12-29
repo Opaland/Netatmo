@@ -5,8 +5,9 @@ off-peak ranges « à compter du » a day (`meta.offpeak`, collector/offpeak.py)
 when its day is still to come or at most `RECENT_DAYS` old: before it costs anything, when it was typed in
 time. One text per change, none on an ordinary night.
 
-The CODE computes every number: the last twelve months are priced twice, with the tariff before the change
-and with the one after it, on the same kWh and AT THE SAME PRICE LIST (the one in force on the last day of
+The CODE computes every number: the last twelve months before the change (up to its eve once it is in force:
+the days after it already hold the new habits, #1214) are priced twice, with the tariff before the change and
+with the one after it, on the same kWh and AT THE SAME PRICE LIST (the one in force on the last day of
 data), so that the difference is the change alone and never a rise of the prices.
 
 - The radiators and the water heater: their hourly readings, each hour under the ranges of its season.
@@ -67,8 +68,8 @@ MAX_UNDECIDED = 6
 NIGHT = [i >= 44 or i < 16 for i in range(SLOTS)]  # 22:00 → 08:00, the rest is « en journée »
 
 SYSTEM = """Tu expliques à un foyer français, en français simple, ce que change pour lui un nouveau tarif \
-d'électricité. Les données (en JSON) sont calculées par l'application sur ses 12 derniers mois : le même \
-usage, compté avec l'ancien tarif puis avec le nouveau, aux mêmes prix officiels.
+d'électricité. Les données (en JSON) sont calculées par l'application sur les 12 derniers mois d'avant le \
+changement : le même usage, compté avec l'ancien tarif puis avec le nouveau, aux mêmes prix officiels.
 
 Règles impératives :
 - 90 mots au plus, en deux courts paragraphes, sans titre, sans liste, sans formule de politesse.
@@ -84,7 +85,8 @@ négatif une économie. Un écart de quelques euros par an est négligeable : di
 (contacteur heures creuses), il suit seul ; s'il a sa propre programmation, il faut la changer. Tu ne sais \
 pas lequel des deux s'applique : dis les deux.
 - « jours_comptes » : quand il en manque, dis que le total ne porte pas sur une année entière.
-- « deja_en_vigueur » : faux, le changement est à venir, parle au futur.
+- « deja_en_vigueur » : faux, le changement est à venir, parle au futur ; vrai, l'année comptée s'arrête à la \
+veille du changement, ne l'appelle pas « vos 12 derniers mois ».
 - « perimetre » dit ce qui est compté ; si ce n'est pas tout le logement, dis-le.
 - Ne conseille pas de changer d'offre. Les heures exactes sont affichées par l'application, pas dans les données.
 - Les prises ont des pseudonymes (« prise 1 ») : reprends-les tels quels."""
@@ -127,6 +129,11 @@ class Change:
 
 def _day_before(day: str) -> str:
     return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+
+
+def _last_before(store: Store, day: str) -> str:
+    """The last day of data under the tariff before `day`: its eve, or the last reading for a change to come."""
+    return min(_day_before(day), store.last_day())
 
 
 def _contract_on(contract: list[dict], day: str) -> dict:
@@ -192,7 +199,7 @@ def read_before(store: Store, day: str) -> list[float] | None:
     """The ranges read just before `day` (or on the last days of data, for a change to come). The year only
     fills the half hours the last weeks leave unknown: contradicted by one of them, or when they hold a
     move themselves, it tells an older placement, and nothing is known."""
-    end = min(_day_before(day), store.last_day())
+    end = _last_before(store, day)
     recent, year = (
         _read_share(store, (date.fromisoformat(end) - timedelta(days=back - 1)).isoformat(), end)
         for back in (READ_DAYS, YEAR)
@@ -259,11 +266,10 @@ def _hours(store: Store, first: str, last: str) -> dict[str, dict[str, list[floa
     return out
 
 
-def year_of(store: Store) -> Year | None:
-    """The last twelve months of data; with the Linky when it covers enough of them. A day a room in
+def year_of(store: Store, last: str) -> Year | None:
+    """The twelve months up to `last`; with the Linky when it covers enough of them. A day a room in
     service (`rooms_due`) is missing or not wholly read by the hour, or without the meter when it is counted,
     is left out: never a 0."""
-    last = store.last_day()
     first = (date.fromisoformat(last) - timedelta(days=YEAR - 1)).isoformat()
     rooms = {r["id"]: r.get("category") for r in store.meta.get("rooms", []) if r.get("category") != "ignore"}
     daily, hourly, due = store.daily(), _hours(store, first, last), rooms_due(store)
@@ -331,7 +337,8 @@ def _ranges_said(by_season: dict[str, list[float]]) -> dict:
 
 def tariff_facts(store: Store, change: Change) -> dict | None:
     """Every number of the text, None when the ranges, the prices or a year of readings are missing."""
-    by_side, year = shares(store, change), year_of(store)
+    last = _last_before(store, change.day)
+    by_side, year = shares(store, change), year_of(store, last)
     if by_side is None or year is None:
         return None
     r1 = lambda v: round(v, 1)  # noqa: E731
@@ -377,7 +384,7 @@ def tariff_facts(store: Store, change: Change) -> dict | None:
         "ecart_eur": sides["apres"]["cout_total_eur"] - sides["avant"]["cout_total_eur"],
     }
     if change.before["kva"] != change.after["kva"]:
-        pmax = [v for d, v in store.doc("linky").get("pmax", {}).items() if d > _year_before(store.last_day())]
+        pmax = [v for d, v in store.doc("linky").get("pmax", {}).items() if _year_before(last) < d <= last]
         if pmax:
             facts["puissance_maximale_relevee_kva"] = r1(max(pmax))
     if change.before["offer"] == change.after["offer"] == HPHC and change.ranges_moved:

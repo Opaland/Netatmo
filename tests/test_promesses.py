@@ -192,9 +192,9 @@ REVIEW = "une fois par hiver (d’octobre à avril) et par année, les totaux du
 QUESTIONS = "une fois par mois, les faits des questions toutes faites"
 WEEK = "une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande"
 TARIFF = (
-    "à chaque changement de tarif, les totaux des douze derniers mois avec l’ancien et le nouveau tarif (jour du "
-    "changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, chauffe-eau, appareils "
-    "à recaler ; jamais l’heure des plages)"
+    "à chaque changement de tarif, les totaux des douze derniers mois d’avant le changement, avec l’ancien et le "
+    "nouveau tarif (jour du changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, "
+    "chauffe-eau, appareils à recaler ; jamais l’heure des plages)"
 )
 ABSENCE = "les jours d’absence du logement sur ces deux semaines"
 SETTINGS = (

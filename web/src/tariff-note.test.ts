@@ -37,6 +37,7 @@ describe('tariffNoteHtml', () => {
     expect(out).toContain('34\u00a0%');
     expect(out).toContain('rédigée par l&#39;IA');
     expect(out).toContain('Les chiffres font foi');
+    expect(out.match(/Vos 12 derniers mois d’avant le changement/g)).toHaveLength(2); // #1214: caption and note
   });
   it('une économie, un coût égal', () => {
     expect(tariffNoteHtml(facts({ ecart_eur: -20 }), '2026-11-08')).toContain('20\u00a0€ de moins');

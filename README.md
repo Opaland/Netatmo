@@ -461,7 +461,7 @@ si un contrat est partagé, °C, degrés-jours, pourcentages), au plus cinq jour
 et la puissance maximale Linky, des compteurs de confort de la station (CO₂, humidité, heures sous
 19 °C), le total du mois et les jours mesurés de chaque prise connectée, et la couverture des
 données ; et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois) : écart du chauffage, degrés-jours, pièces les plus écartées, heures de fenêtre
-ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Et, une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur, #793), et une fois par mois de chauffe, les pistes de réglage (consigne, température et kWh de chaque pièce la nuit et en journée, nombre de jours d’absence, #792), et à chaque changement de tarif, les totaux des douze derniers mois avec l’ancien et le nouveau tarif (jour du changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, chauffe-eau, appareils à recaler ; jamais l’heure des plages) (#794). Avec ces comparaisons part la date d'arrêt d'un radiateur arrêté volontairement, jamais le motif (#1030). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
+ouverte et de boost, absence, prises et Linky face à leur médiane (#720). Et, une fois par mois, les chiffres de l'électroménager (#721), et une fois par hiver (d’octobre à avril) et par année, les totaux du bilan (#722), et une fois par mois, les faits des questions toutes faites (#727). Et, une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur, #793), et une fois par mois de chauffe, les pistes de réglage (consigne, température et kWh de chaque pièce la nuit et en journée, nombre de jours d’absence, #792), et à chaque changement de tarif, les totaux des douze derniers mois d’avant le changement, avec l’ancien et le nouveau tarif (jour du changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, chauffe-eau, appareils à recaler ; jamais l’heure des plages) (#794). Avec ces comparaisons part la date d'arrêt d'un radiateur arrêté volontairement, jamais le motif (#1030). Les pièces, capteurs et prises partent sous un **pseudonyme** (« Pièce A », « Capteur B »,
 « prise 1 ») : leurs vrais noms sont remis dans le texte localement, avant
 l'enregistrement chiffré. Pour l'électroménager, les jours de fonctionnement, les kWh et le coût du
 lave-linge et du sèche-linge et la tendance du réfrigérateur, chaque appareil sous son pseudonyme et son
@@ -723,15 +723,16 @@ plafonds ci-dessus ; variable `PROPOSITIONS_REGLAGE=0` pour l'arrêter. Texte ch
 
 ### Un nouveau tarif expliqué (#794)
 
-Quand le contrat partagé change (offre ou puissance) ou que de nouvelles heures creuses sont saisies « à compter
-du » un jour, la collecte compte vos **12 derniers mois** deux fois, avec l'ancien tarif puis avec le nouveau, aux
-mêmes prix officiels. Le **code** calcule l'écart de coût, les kWh qui changent de plage et ce que coûte un
-chauffe-eau resté à ses anciennes heures ; avec la clé `ANTHROPIC_API_KEY`, Claude l'explique en deux courts
-paragraphes. La carte « Votre nouveau tarif » s'affiche dans Paramètres → Contrat et prix.
+Quand le contrat partagé change (offre ou puissance) ou que de nouvelles heures creuses sont saisies « à compter du »
+un jour, la collecte compte vos **12 derniers mois d'avant le changement** deux fois, avec l'ancien tarif puis avec le
+nouveau, aux mêmes prix officiels (une fois le changement passé, l'année comptée s'arrête à la veille). Le **code**
+calcule l'écart de coût, les kWh qui changent de plage et ce que coûte un chauffe-eau resté à ses anciennes heures ;
+avec la clé `ANTHROPIC_API_KEY`, Claude l'explique en deux courts paragraphes. La carte « Votre nouveau tarif »
+s'affiche dans Paramètres → Contrat et prix.
 
 Pour les heures creuses, le bouton « Faire expliquer ce changement » (même écran) scelle les plages saisies dans le
 secret `OFFPEAK_JSON` : elles peuvent être annoncées pour plus tard. Un texte par changement, au plus deux mois
-après son entrée en vigueur ; rien n'est écrit avec moins de 300 jours de relevés ou si les heures creuses d'avant
+après son entrée en vigueur ; rien n'est écrit avec moins de 300 jours de relevés avant le changement ou si les heures creuses d'avant
 sont inconnues. « Effacer les plages saisies » n'efface que cet appareil : pour retirer aussi la copie remise à la
 collecte, supprimez le secret `OFFPEAK_JSON` du dépôt (GitHub → Settings → Secrets and variables → Actions). Le
 journal public dit seulement si un changement a été expliqué ou non, sans date ni valeur. Budget propre de 0,30 $ par mois ; variable `EXPLICATION_TARIF=0` pour l'arrêter. Le texte est

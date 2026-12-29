@@ -42,7 +42,7 @@ export function tariffNoteOf(doc: unknown): TariffNote | null {
   return ok ? (n as TariffNote) : null;
 }
 
-/** Days the card stays after the change: past six months, « the last twelve months » it priced are old. */
+/** Days the card stays after the change: past six months, the year it priced is old. */
 const SHOWN_DAYS = 180;
 
 /** The card, '' for a change too old against the last day of data. */
@@ -59,11 +59,11 @@ export function tariffNoteHtml(n: TariffNote, last: string): string {
     <div class="card-head"><h2 id="tariff-note-title">Votre nouveau tarif</h2></div>
     <p><strong>${verdict}</strong> à usage égal, à compter du ${esc(dayLong(n.day))}.</p>
     <div class="table-wrap" tabindex="0"><table>
-      <caption class="sr-only">Vos 12 derniers mois comptés avec l’ancien tarif et avec le nouveau</caption>
+      <caption class="sr-only">Vos 12 derniers mois d’avant le changement, comptés avec l’ancien tarif et avec le nouveau</caption>
       <thead><tr><td></td><th scope="col">Avant</th><th scope="col">Après</th></tr></thead>
       <tbody>${row('Coût', eur(avant.cout_total_eur), eur(apres.cout_total_eur))}${row('dont abonnement', eur(avant.dont_abonnement_eur), eur(apres.dont_abonnement_eur))}${row('En heures creuses', share(avant), share(apres))}</tbody>
     </table></div>
-    <p class="hint muted">Vos 12 derniers mois (${days} jours comptés, ${esc(perimetre)}), aux mêmes prix officiels, avec les mêmes habitudes. Ce que vos radiateurs et votre chauffe-eau n’expliquent pas est réparti également sur la journée.</p>
+    <p class="hint muted">Vos 12 derniers mois d’avant le changement (${days} jours comptés, ${esc(perimetre)}), aux mêmes prix officiels, avec les mêmes habitudes. Ce que vos radiateurs et votre chauffe-eau n’expliquent pas est réparti également sur la journée.</p>
     <h3>L’explication <span class="tag">${esc(AI_TAG)}</span></h3>
     <div class="md">${renderMarkdown(n.markdown, 4)}</div>
     <p class="hint muted">Les chiffres font foi : l’IA ne fait que commenter ceux calculés par l’application.${unverified}</p>
