@@ -131,9 +131,15 @@ export function pricesForm(labelledBy: string) {
   return `<fieldset class="prices" aria-labelledby="${labelledBy}">${trve}${manual}</fieldset>`;
 }
 
-/** #1221: said on the period, and to screen readers when a choice makes it so; '' when it has a price. */
+/**
+ * #1221: said on the period, and to screen readers when a choice makes it so; '' when it has a price. A price list that
+ * could not be read is said as such, not as a power without a price.
+ */
 export function noPrice(list: ContractPeriod[], i: number): string {
   if (periodPriced(list, i, ds!.offers)) return '';
+  // the price list itself is missing (offline): nothing is wrong with the contract
+  if (!ds!.offers.get(list[i].offer)?.length)
+    return 'Tarifs officiels non chargés : ils n’ont pas pu être lus. Les coûts de cette période ne sont pas calculés pour le moment. Une fois en ligne, rechargez la page pour réessayer.';
   return `Prix inconnu : aucun tarif officiel connu pour cette offre à ${list[i].kva} kVA. Les coûts de cette période ne sont pas calculés. Vérifiez l’offre et la puissance, ou choisissez « Mes propres prix ».`;
 }
 

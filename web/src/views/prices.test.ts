@@ -111,4 +111,27 @@ describe('offre sans tarif officiel à cette puissance (#1221)', () => {
     expect(String(view.innerHTML)).toContain('Prix inconnu');
     expect(String(view.innerHTML)).not.toContain('Les coûts seront calculés');
   });
+
+  it('des tarifs non chargés ne mettent en cause ni l’offre ni la puissance', () => {
+    const NOT_READ = /Tarifs officiels non chargés : ils n’ont pas pu être lus.*réessayer/;
+    const welcome = () => {
+      const view = { innerHTML: '' };
+      renderOnboarding(view as unknown as HTMLElement, { page: 'bienvenue', step: 4 } as never);
+      return plain(String(view.innerHTML));
+    };
+    const offers = () => (h.ds as { offers: Map<string, unknown[]> }).offers;
+    // one file out of two: only the period on that offer says so, a power without a price keeps its text
+    setup([past, { ...current, offer: 'edf-trv-base' }]);
+    offers().delete('edf-trv-base');
+    const rows = pricesForm('t').split('class="contract-row"').slice(1);
+    expect(rows.map((r) => NOT_READ.test(r))).toEqual([false, true]);
+    expect(rows[1]).not.toContain('Vérifiez');
+    expect(welcome()).toMatch(NOT_READ);
+    // none, with the contract of the household
+    setup([]);
+    offers().clear();
+    (h.ds as { meta: Record<string, unknown> }).meta.contract = [current];
+    expect(welcome()).toMatch(NOT_READ);
+    expect(welcome()).not.toContain('aucun tarif officiel connu');
+  });
 });
