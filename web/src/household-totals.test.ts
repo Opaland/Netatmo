@@ -199,6 +199,10 @@ describe('household view: display only', () => {
     const ids = coldSensors(raw).map((s) => s.id);
     expect(ids).toEqual(['s', 'c1', 'm1', 'm2']);
     expect(coldSensors(raw).find((s) => s.id === 'c1')!.means.get('2025-01-01')).toBe(12);
+    // #1157: a day the collector says partial is no reading, whatever command moved `updated` on
+    raw.meta.partial_means = { c1: ['2025-01-01'], m2: ['2025-01-01'] };
+    const left = new Map(coldSensors(raw).map((s) => [s.id, s.means.size]));
+    expect([...left]).toEqual([['s', 1], ['c1', 0], ['m1', 1], ['m2', 0]]);
     // the household view would only offer the group: the alert must be built on the raw dataset
     expect(coldSensors(householdView(raw)).map((s) => s.id)).toContain(BEDROOMS_ID);
   });

@@ -296,6 +296,10 @@ Lors d'une récupération de l'historique, une période dont les températures s
 (`meta.temps_pending`) et redemandée seule à chaque collecte suivante, une requête par période,
 jusqu'à une réponse (#1137).
 
+`meta.partial_means` (#1157) : `{"<pièce ou module de la station>": ["YYYY-MM-DD", …]}`, les jours dont la
+moyenne de température a été lue avant la fin du jour et jamais relue depuis. Ce ne sont pas des moyennes
+de 24 h : l'alerte froid les écarte, dans le collecteur comme dans l'application.
+
 ## Pièces au pas de 30 minutes (S-1.26)
 
 Intuis sert `sum_energy_elec$1/$2`, `temperature` et `sp_temperature` par pièce au pas `30min`, avec au

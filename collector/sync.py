@@ -270,6 +270,7 @@ class Syncer:
             log.info("Températures des pièces indisponibles : %s", str(err)[:120])
             return None
         n = 0
+        today = datetime.now(ZoneInfo(home.timezone)).strftime("%Y-%m-%d")
         for rid, pts in cols.items():
             for ts, c in pts:
                 measured, setpoint = (list(c) + [None, None])[:2]
@@ -278,6 +279,7 @@ class Syncer:
                 day = to_local_day(ts, home.timezone)
                 sp = None if setpoint is None else round(setpoint, 1)
                 self.store.put(day[:4], "temps", rid, day, [round(measured, 1), sp])
+                self.store.note_mean(rid, day, today)
                 n += 1
         log.info("Températures : %d jours-pièces", n)
         self.temp_days += n

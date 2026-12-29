@@ -160,6 +160,8 @@ describe('prolonged cold', () => {
     expect(collectedDay({ updated: '2025-01-03T23:30:00+00:00', home })).toBe('2025-01-04');
     expect(collectedDay({ updated: '2025-01-03T04:17:00+00:00', home })).toBe('2025-01-03');
     expect(collectedDay({})).toBeUndefined();
+    // #1157: the archive names its partial days: an import run later does not make the eve partial
+    expect(collectedDay({ updated: '2025-01-03T04:17:00+00:00', home, partial_means: {} })).toBeUndefined();
   });
 
   it('breaks the streak on a missing day, and reports old readings as stale', () => {

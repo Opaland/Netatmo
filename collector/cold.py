@@ -7,7 +7,7 @@ Intuis room ids (radiator probe, daily mean) or indoor station modules (daily me
 
 A room is « cold » when its daily mean stayed below the threshold on its last ``days``
 measured days (a daily mean covers 24 h; the day of the collection, still under way, is not one of
-them). Same rule as the web app (web/src/cold.ts).
+them, nor is a day the next collections never read again once over, #1157). Same rule as the web app (web/src/cold.ts).
 
 Public output only: the alert file lists pseudonyms (« Pièce A » = first room of the list),
 never a room name, an id or a temperature; the log prints counts. The real names are shown
@@ -74,7 +74,8 @@ def pseudonym(i: int) -> str:
 
 
 def daily_means(store: Store, room: str) -> dict[str, float]:
-    """Daily mean temperature of an Intuis room (radiator probe) or of a station module."""
+    """Daily mean temperature of an Intuis room (radiator probe) or of a station module, without the
+    means of a few hours (`Store.partial_means`, #1157)."""
     out: dict[str, float] = {}
     for year in store.years():
         for day, v in store.doc(str(year)).get("temps", {}).get(room, {}).items():
@@ -83,6 +84,8 @@ def daily_means(store: Store, room: str) -> dict[str, float]:
     for day, v in store.doc("station").get("daily", {}).get(room, {}).items():
         if isinstance(v, list) and len(v) > 2 and isinstance(v[2], int | float):
             out[day] = float(v[2])
+    for day in store.partial_means.get(room, []):
+        out.pop(day, None)
     return out
 
 
