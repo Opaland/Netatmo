@@ -144,6 +144,19 @@ def _contract_on(contract: list[dict], day: str) -> dict:
     return {"offer": found["offer"], "kva": found["kva"]}
 
 
+def change_on(store: Store, day: str) -> Change | None:
+    """The change of tariff that starts on `day`, as the contract and the typed ranges tell it now; None when
+    nothing changes that day. Ranges that start later are not part of it."""
+    contract, typed = store.meta.get("contract"), store.meta.get("offpeak") or []
+    if not contract:
+        return None
+    before, after = _contract_on(contract, _day_before(day)), _contract_on(contract, day)
+    moved = any(r.get("since") == day for r in typed) and after["offer"] == HPHC
+    if before == after and not moved:
+        return None
+    return Change(day, before, after, tuple(r for r in typed if (r.get("since") or "") <= day), moved)
+
+
 def latest_change(store: Store) -> Change | None:
     """The last change of tariff, None without one that is recent or to come. A later date that changes
     nothing (ranges typed under a single-price offer) does not hide the change before it."""
@@ -156,10 +169,8 @@ def latest_change(store: Store) -> Change | None:
     for day in sorted({p["from"] for p in contract[1:]} | starts, reverse=True):
         if day < oldest:
             return None
-        before, after = _contract_on(contract, _day_before(day)), _contract_on(contract, day)
-        moved = day in starts and after["offer"] == HPHC
-        if before != after or moved:
-            return Change(day, before, after, tuple(typed), moved)
+        if change := change_on(store, day):
+            return change
     return None
 
 
@@ -424,8 +435,14 @@ def _machines(store: Store) -> list[dict]:
 
 # ------------------------------------------------------------------ the night
 def meta_flag(store: Store) -> dict:
-    """{"has_tariff_note": True} once tarif.enc.json holds a text (the night and the demo, one rule)."""
-    return {"has_tariff_note": True} if claude.stored(store, TARIFF_NOTE).get("markdown") else {}
+    """{"has_tariff_note": True} once tarif.enc.json holds a text (the night and the demo, one rule) and as long
+    as its change is still the one of the contract (#1216). Not `latest_change`: the app shows the card for
+    longer than `RECENT_DAYS`."""
+    note = claude.stored(store, TARIFF_NOTE)
+    if not note.get("markdown"):
+        return {}
+    change = change_on(store, note["day"])
+    return {"has_tariff_note": True} if change and change.period == note["period"] else {}
 
 
 def generate(store: Store, client=None) -> bool:

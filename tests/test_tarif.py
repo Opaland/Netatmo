@@ -267,6 +267,29 @@ def test_one_text_per_change_and_one_more_when_corrected(tmp_path):
     assert tariff.generate(store, client=client) and len(client.created) == 2
 
 
+def test_the_card_goes_with_its_change(tmp_path):
+    """#1216: the change explained is cancelled, or corrected without a new text yet."""
+    base = {"from": DAY, "offer": "edf-trv-base", "kva": 9}
+    store = home(tmp_path, contract=[*HPHC, base])
+    assert tariff.generate(store, client=FauxClaude([reponse("Rien.")])) and tariff.meta_flag(store)
+    store.meta["contract"] = [*HPHC, {**base, "kva": 6}]
+    assert tariff.meta_flag(store) == {}
+    store.meta["contract"] = HPHC
+    assert tariff.meta_flag(store) == {}
+    del store.meta["contract"]
+    assert tariff.meta_flag(store) == {}
+
+
+def test_the_card_stays_past_two_months_and_after_a_later_change(tmp_path):
+    """The app shows it six months: `latest_change` no longer sees it, or sees another one."""
+    store = home(tmp_path, offpeak=[typed(600, 1080)])
+    assert tariff.generate(store, client=FauxClaude([reponse("Rien.")]))
+    store.put("2027", "daily", "r1", "2027-06-01", 24000)
+    assert tariff.latest_change(store) is None and tariff.meta_flag(store)
+    store.meta["offpeak"].append(typed(660, 1140, "2027-07-01"))
+    assert tariff.latest_change(store).day == "2027-07-01" and tariff.meta_flag(store)
+
+
 def test_an_invented_number_is_rewritten_once(tmp_path):
     client = FauxClaude([reponse("Environ 777 € de plus."), reponse("Environ 146 € de plus.")])
     store = home(tmp_path, offpeak=[typed(600, 1080)])
