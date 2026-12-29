@@ -611,7 +611,7 @@ export function loadWeekNote(ds: Dataset): Promise<unknown> {
  * ia-reglages.ts, loaded with « Mes plannings ». */
 export function loadIaReglages(ds: Dataset): Promise<unknown> {
   if (!ds.meta.has_ia_reglages) return Promise.resolve(null);
-  return once(caches.iaReglages, ds, 'reglages-ia', () => optional<unknown>(ds.source, 'reglages-ia', ds.key));
+  return once(caches.iaReglages, ds, 'reglages-ia', () => onDemand<unknown>(ds, 'reglages-ia'));
 }
 
 /** #794: what the last change of tariff changes (tarif.enc.json), once written; its shape is checked by
