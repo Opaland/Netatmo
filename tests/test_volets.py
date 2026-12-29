@@ -437,6 +437,28 @@ def test_script_nas_envoie_une_erreur_plutot_que_rien(tmp_path, server, shell):
 
 
 @pytest.mark.parametrize("shell", SHELLS, ids=lambda s: s[0])
+def test_script_nas_note_une_panne_de_plusieurs_jours_chaque_jour(tmp_path, server, pair, shell):
+    """#1181: the same error as the day before is still written, once, in the journal of each day."""
+    key_pem, cert_pem, _ = pair
+    home = nas(tmp_path, server, cert_pem)
+    Fake.hub_status = 503
+    days = ["2026-01-15", "2026-01-16", "2026-01-17"]
+    for d in days:
+        for h in ("08:00", "14:00", "22:00"):
+            assert run(shell, home, "releve", at(h, d)).returncode == 2
+        lines = (home / "donnees" / f"journal-{d}.txt").read_text().splitlines()
+        assert lines == [f"J;1;{d}", f"E;{at('08:00', d)};http_erreur"]
+    Fake.requests = []
+    r = run(shell, home, "envoi", at("00:30", "2026-01-18"))
+    assert r.returncode == 0, r.stderr
+    sent = [json.loads(q[3])["inputs"] for q in Fake.requests if q[0] == "POST"]
+    assert [x["jour"] for x in sent] == days and all("erreur" not in x for x in sent)
+    for x in sent:  # and the workflow reads the cause in each of them
+        _, rec = receive(store(tmp_path), x["jour"], x["journal"], "", key_pem + cert_pem, None, TZ)
+        assert rec["err"] == ["http_erreur"] and rec["ko"] == 3
+
+
+@pytest.mark.parametrize("shell", SHELLS, ids=lambda s: s[0])
 def test_script_nas_refuse_une_configuration_lisible_par_tous(tmp_path, server, shell):
     home = nas(tmp_path, server)
     (home / "volets.conf").chmod(0o644)
