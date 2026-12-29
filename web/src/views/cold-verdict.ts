@@ -30,7 +30,8 @@ function partialDays(): Set<string> {
 /**
  * The room that was clearly colder over [from, to] than a year earlier, the most so. A room switched
  * off on purpose, or left out of the verdict (`sc`), explains nothing of it. Hours when the station
- * counted them (at 19 °C only), else days with a mean under the threshold.
+ * counted them on enough days (at 19 °C only), and their answer stands; else days with a mean under
+ * the threshold.
  */
 export function colderRoom(sc: Pick<Scope, 'v' | 'left' | 'unmeasured' | 'records'>, from: string, to: string): ColderRoom | null {
   if (sc.v?.level !== 'low') return null;
@@ -48,9 +49,9 @@ export function colderRoom(sc: Pick<Scope, 'v' | 'left' | 'unmeasured' | 'record
     const days = new Map([...measured(id).days].flatMap(([d, t]): [string, number][] => (typeof t === 'number' && !partial.has(d) ? [[d, t < thr ? 1 : 0]] : [])));
     const h = coldMore(hours, from, to, 24);
     const c = h ?? coldMore(days, from, to, 1);
-    if (!c) continue;
+    if (!c?.more) continue;
     const more = (c.now - c.before) * (h ? 1 : 24);
-    if (!best || more > best.more) best = { id, name, ...c, unit: h ? 'h' : 'day', more };
+    if (!best || more > best.more) best = { id, name, now: c.now, before: c.before, unit: h ? 'h' : 'day', more };
   }
   return best;
 }

@@ -220,10 +220,10 @@ const COLD_MORE_RATIO = 1.5;
 
 /**
  * #1195: the cold of [from, to] (day → hours, or 1 for a cold day) and of the same dates a year
- * earlier, on the days read in both years; null when too few are, or when it is not clearly more.
+ * earlier, on the days read in both years, and whether it is clearly `more`; null when too few are.
  * `perDay`: what a wholly cold day counts (24 hours, or 1 day).
  */
-export function coldMore(cold: Map<string, number>, from: string, to: string, perDay: number): { now: number; before: number } | null {
+export function coldMore(cold: Map<string, number>, from: string, to: string, perDay: number): { now: number; before: number; more: boolean } | null {
   let now = 0;
   let before = 0;
   let read = 0;
@@ -237,7 +237,7 @@ export function coldMore(cold: Map<string, number>, from: string, to: string, pe
     before += b;
   }
   if (!read || tooFewDays(read, total)) return null;
-  return now - before >= COLD_MORE_DAYS * perDay && now >= COLD_MORE_RATIO * before ? { now, before } : null;
+  return { now, before, more: now - before >= COLD_MORE_DAYS * perDay && now >= COLD_MORE_RATIO * before };
 }
 
 // ------------------------------------------------------------------ S-3.8 room ↔ module mapping

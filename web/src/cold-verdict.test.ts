@@ -78,14 +78,15 @@ function load({ now = {}, before = {}, kwh = 6, stopped = [], grouped = false, s
 const text = (s: string) => visibleText(s).replace(/\s+/g, ' ').replace(/ ([,.])/g, '$1').trim();
 const said = (o: Home, plain = false) => text(colderSentence(load(o), FROM, LAST, plain));
 
-/** A station module « Salon »: `now` cold hours a day this month, `before` a year earlier. */
-function salon(now: number, before: number, n = 24): Station {
+/** A station module « Salon »: `now` cold hours a day this month, `before` a year earlier; `mean`: °C of its days this month. */
+function salon(now: number, before: number, n = 24, mean = 20): Station {
   const hours: Record<string, { n: number; humid: number; cold: number }> = {};
   const daily: Record<string, (number | null)[]> = {};
   for (let i = 0; i < 31; i++) {
     hours[addDays('2025-01-01', i)] = { n: 24, humid: 0, cold: before };
     hours[addDays(FROM, i)] = { n, humid: 0, cold: now };
-    for (const d of [addDays('2025-01-01', i), addDays(FROM, i)]) daily[d] = [19, 22, 20, 50, null];
+    daily[addDays('2025-01-01', i)] = [19, 22, 20, 50, null];
+    daily[addDays(FROM, i)] = [18, 22, mean, 50, null];
   }
   return { modules: { m: { name: 'Salon', type: 'NAModule4', indoor: true } }, daily: { m: daily }, hours: { m: hours } } as unknown as Station;
 }
@@ -101,6 +102,14 @@ describe('#1195 : la phrase du froid', () => {
   });
   it('heures sous 19 °C quand la station les compte', () => {
     expect(said({ station: salon(8, 1) })).toBe('Plus froid : Salon, 248 h sous 19 °C (31 h l’an dernier).');
+  });
+  it('les heures qui ne disent pas plus de froid ne sont pas contredites par les jours', () => {
+    // 31 days with a mean just under 19 °C (none a year earlier), but fewer hours under it
+    expect(said({ station: salon(8, 9, 24, 18.9) })).toBe('');
+    // the hours of the year before are missing: the days answer
+    const s = salon(8, 9, 24, 18.9);
+    for (const d of Object.keys(s.hours!.m)) if (d < FROM) delete s.hours!.m[d];
+    expect(said({ station: s })).toContain('31 jours');
   });
   it('un jour relevé quelques heures n’est pas comparé (station et sonde)', () => {
     expect(said({ station: salon(8, 1, 12) })).toBe('');
@@ -150,15 +159,15 @@ describe('#1195 : la phrase du froid', () => {
   it('nettement plus : trois jours de plus, et moitié plus ; assez de jours relevés', () => {
     const cold = (now: number, before: number, read = 31) =>
       new Map(Array.from({ length: read }, (_, i): [string, number][] => [[addDays(FROM, i), i < now ? 1 : 0], [addDays('2025-01-01', i), i < before ? 1 : 0]]).flat());
-    expect(coldMore(cold(2, 0), FROM, LAST, 1)).toBeNull();
-    expect(coldMore(cold(3, 0), FROM, LAST, 1)).toEqual({ now: 3, before: 0 });
-    expect(coldMore(cold(13, 10), FROM, LAST, 1)).toBeNull();
-    expect(coldMore(cold(15, 10), FROM, LAST, 1)).toEqual({ now: 15, before: 10 });
+    expect(coldMore(cold(2, 0), FROM, LAST, 1)?.more).toBe(false);
+    expect(coldMore(cold(3, 0), FROM, LAST, 1)).toEqual({ now: 3, before: 0, more: true });
+    expect(coldMore(cold(13, 10), FROM, LAST, 1)?.more).toBe(false);
+    expect(coldMore(cold(15, 10), FROM, LAST, 1)).toEqual({ now: 15, before: 10, more: true });
     expect(coldMore(cold(6, 0, 6), FROM, LAST, 1)).toBeNull();
     // a day read in one year only counts on neither side
     const holed = cold(15, 0);
     for (let i = 0; i < 5; i++) holed.delete(addDays('2025-01-01', i));
-    expect(coldMore(holed, FROM, LAST, 1)).toEqual({ now: 10, before: 0 });
+    expect(coldMore(holed, FROM, LAST, 1)).toEqual({ now: 10, before: 0, more: true });
   });
 });
 
