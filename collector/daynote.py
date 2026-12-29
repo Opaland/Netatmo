@@ -171,13 +171,49 @@ def _plugs(store: Store, day: str) -> list[dict]:
     return out
 
 
-def day_facts(store: Store, day: str) -> dict | None:
-    """Every number the text may use, pseudonyms only; None when `day` is not unusual (no request)."""
-    found = unusual.unusual_day(store, day)
+def surroundings(store: Store, day: str) -> dict:
+    """What else is known of `day`, unusual or not: windows and boost, absence, plugs, Linky."""
+    out: dict = {}
+    windows = _windows_boost(store, day)
+    if windows:
+        out["fenetres_et_boost"] = windows
+    away = unusual.home_away_hours(store.doc("roomstate").get("rooms", {})).get(day, 0)
+    if away:
+        out["absence_logement_h"] = _r1(away)
+    plugs = _plugs(store, day)
+    if plugs:
+        out["prises"] = plugs
+    linky = _against_usual(store.doc("linky").get("daily", {}), day)
+    if linky:
+        out["compteur_linky"] = linky
+    return out
+
+
+def weather_facts(store: Store, day: str) -> dict | None:
+    """The outdoor weather of `day`, with the degree days of the DJU_DAYS before; None without it."""
+    weather = store.doc("weather").get("outdoor", {})
+    if day not in weather:
+        return None
+    tmin, tmax, tmean = weather[day]
+    out = {
+        "temperature_moyenne": _r1(tmean),
+        "temperature_min": _r1(tmin),
+        "temperature_max": _r1(tmax),
+        "degres_jours": _r1(degree_days(tmin, tmax)),
+    }
+    a, b = _before(day, DJU_DAYS)
+    before = [degree_days(w[0], w[1]) for d, w in weather.items() if a <= d <= b]
+    if before:
+        out["degres_jours_moyenne_7_jours_precedents"] = _r1(sum(before) / len(before))
+    return out
+
+
+def day_facts(store: Store, day: str, found: dict | None = None) -> dict | None:
+    """Every number the text may use, pseudonyms only; None when `day` is not unusual (no request).
+    `found`: an anomaly of the day already chosen by the caller, whose rule may differ (#1129)."""
+    found = found or unusual.unusual_day(store, day)
     if not found:
         return None
-    weather = store.doc("weather").get("outdoor", {})
-    tmin, tmax, tmean = weather[day]
     kwh = found["kwh"]
     gap = unusual.shown_gap(found)  # #782: against the bounded expected, the one the text says
     facts: dict = {
@@ -188,36 +224,15 @@ def day_facts(store: Store, day: str) -> dict | None:
             "ecart_kwh": _r1(gap),
             "sens": "au-dessus de l'attendu" if gap > 0 else "en dessous de l'attendu",
         },
-        "meteo": {
-            "temperature_moyenne": _r1(tmean),
-            "temperature_min": _r1(tmin),
-            "temperature_max": _r1(tmax),
-            "degres_jours": _r1(degree_days(tmin, tmax)),
-        },
+        "meteo": weather_facts(store, day),
     }
     if found["expected"] >= 0:
         # bounded at 0, the gap shown can be under what made the day unusual (« 0,2 fois »): not said
         facts["chauffage"]["ecart_en_fois_l_ecart_habituel"] = _r1(abs(found["z"]))
-    a, b = _before(day, DJU_DAYS)
-    before = [degree_days(w[0], w[1]) for d, w in weather.items() if a <= d <= b]
-    if before:
-        facts["meteo"]["degres_jours_moyenne_7_jours_precedents"] = _r1(sum(before) / len(before))
     rooms = _rooms(store, day)
     if rooms:
         facts["pieces_les_plus_ecartees"] = rooms
-    windows = _windows_boost(store, day)
-    if windows:
-        facts["fenetres_et_boost"] = windows
-    away = unusual.home_away_hours(store.doc("roomstate").get("rooms", {})).get(day, 0)
-    if away:
-        facts["absence_logement_h"] = _r1(away)
-    plugs = _plugs(store, day)
-    if plugs:
-        facts["prises"] = plugs
-    linky = _against_usual(store.doc("linky").get("daily", {}), day)
-    if linky:
-        facts["compteur_linky"] = linky
-    return facts
+    return facts | surroundings(store, day)
 
 
 def meta_flag(store: Store) -> dict:

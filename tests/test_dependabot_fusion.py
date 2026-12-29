@@ -1,6 +1,7 @@
 """Dependabot pull requests are merged alone, only when green on a branch up to date with main (D191)."""
 
 import importlib.util
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -136,3 +137,35 @@ def test_the_state_of_main_is_not_read_from_a_fork_or_a_pull_request():
             return {"workflow_runs": [*others, ci_run("success", repo="x/r"), ci_run("failure")]}
 
     assert Api("o/r").main_ci() == "failure"
+
+
+class Refusing(Fake):
+    """`gh api` refuses the update of pull request 1 with this message."""
+
+    def __init__(self, message, *pulls):
+        super().__init__(*pulls)
+        self.message = message
+
+    def update(self, pr):
+        if pr["number"] == 1:
+            raise subprocess.CalledProcessError(1, ["gh"], stderr=self.message)
+        super().update(pr)
+
+
+def test_a_conflicting_pull_request_does_not_block_the_next():
+    """#1129: GitHub answers 422 to the update of a branch in conflict with main."""
+    fake = Refusing("gh: merge conflict between base and head (HTTP 422)", pull(1, behind=1), pull(2))
+    run(fake, JOBS, own_token=True)
+    assert fake.actions == [("merge", 2)]
+
+
+def test_another_refusal_of_the_update_still_fails_the_run():
+    fake = Refusing("gh: Resource not accessible by integration (HTTP 403)", pull(1, behind=1), pull(2))
+    with pytest.raises(subprocess.CalledProcessError):
+        run(fake, JOBS, own_token=True)
+
+
+def test_a_red_pull_request_is_not_updated_nor_tested_again():
+    """CONTRIBUTING.md §3: a red pull request is left alone, behind main or not."""
+    red = pull(1, behind=2, checks={"collector": "failure", "web": "success"})
+    assert actions(red, pull(2)) == actions(pull(2))

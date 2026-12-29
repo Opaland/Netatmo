@@ -1,0 +1,95 @@
+// #988: offline, a month never downloaded must not hide the yearly files the device has; and the
+// backup lists the files of the meta published now, not of the one read at the unlock.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('./crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./crypto')>()),
+  decryptEnvelope: async (env: unknown) => env,
+}));
+let saved: Blob | null = null;
+vi.mock('./download', () => ({ downloadBlob: (b: Blob) => (saved = b) }));
+
+const { clearDataCaches, forgetPartialLoads, loadCurve, loadHourly, loadRoom30, loadStationHourly } = await import('./data');
+const { downloadBackup } = await import('./backup');
+type Dataset = import('./data').Dataset;
+
+let files: Record<string, unknown> = {};
+/** Offline: a file the service worker does not have makes fetch reject. */
+function serve(cached: Record<string, unknown>, offline = true): void {
+  files = cached;
+  vi.stubGlobal('fetch', async (url: string) => {
+    const doc = files[url.replace(/^.*\//, '').replace(/\.enc\.json$/, '')] ?? files[url.replace(/^.*\//, '')];
+    if (!doc && offline) throw new TypeError('Failed to fetch');
+    return doc ? new Response(JSON.stringify(doc), { headers: { 'content-type': 'application/json' } }) : new Response('', { status: 404 });
+  });
+}
+
+const meta = {
+  rooms: [],
+  years: [],
+  hourly_years: [2026, 2027],
+  room30_years: [2026],
+  linky_curve_years: [2026],
+  station_hourly_years: [2026],
+  month_files: { hourly: ['2026-12', '2027-01'], room30: ['2026-12'], linky30: ['2026-12'], station_h: ['2026-12'] },
+  month_only_years: { hourly: [2027] },
+};
+const ds = () => ({ source: 'demo', key: {} as CryptoKey, meta }) as unknown as Dataset;
+const annual = {
+  '2026.hourly': { hourly: { a: { '2026-11-01T00': 1000 } } },
+  '2026.room30': { rooms: { a: { '2026-11-01': [1, 1, 1, 1] } } },
+  '2026.linky30': { curve: { '2026-11-01T00:00': 5 } },
+  '2026.station_h': { hourly: { m: { '2026-11-01T00': [1, 2, null] } } },
+};
+
+afterEach(() => {
+  clearDataCaches();
+  vi.unstubAllGlobals();
+});
+
+describe('#988 hors ligne', () => {
+  it('les fichiers annuels en cache restent affichés quand un mois manque', async () => {
+    serve(annual);
+    const d = ds();
+    expect((await loadHourly(d)).get('a')!.get('2026-11-01T00')).toBe(1);
+    expect((await loadRoom30(d)).get('a')!.size).toBe(1);
+    expect((await loadCurve(d)).size).toBe(1);
+    expect((await loadStationHourly(d)).get('m')!.size).toBe(1);
+  });
+
+  it('au retour du réseau, ce qui manquait est redemandé', async () => {
+    serve(annual);
+    const d = ds();
+    expect((await loadCurve(d)).size).toBe(1);
+    serve({ ...annual, '2026-12.linky30': { curve: { '2026-12-01T00:00': 6 } } }, false);
+    forgetPartialLoads();
+    expect((await loadCurve(d)).size).toBe(2);
+  });
+
+  it('un chargement complet est gardé', async () => {
+    serve({ ...annual, '2026-12.linky30': { curve: { '2026-12-01T00:00': 6 } } });
+    const d = ds();
+    await loadCurve(d);
+    serve({});
+    forgetPartialLoads();
+    expect((await loadCurve(d)).size).toBe(2);
+  });
+
+  it('rien en cache : le chargement échoue, comme avant', async () => {
+    serve({});
+    await expect(loadCurve(ds())).rejects.toThrow('Failed to fetch');
+    serve({ '2026-12.linky30': { curve: {} } });
+    await expect(loadCurve(ds())).rejects.toThrow('Failed to fetch'); // the yearly file is missing
+  });
+});
+
+describe('#988 sauvegarde', () => {
+  it('la liste vient de la méta publiée au moment de la sauvegarde', async () => {
+    const now = { rooms: [], years: [], linky_curve_years: [2027], month_files: { linky30: ['2027-02'] }, month_only_years: { linky30: [2027] } };
+    const env = (x: unknown) => ({ ...(x as object), ct: 'c', iv: 'i' });
+    serve({ 'keyinfo.json': { salt: 'c2VsZmljdGlm', iter: 600_000 }, meta: env(now), '2027-02.linky30': env({}) }, false);
+    await downloadBackup('demo', async (e) => e as never);
+    const bundle = JSON.parse(await saved!.text()) as { files: Record<string, unknown> };
+    expect(Object.keys(bundle.files).sort()).toEqual(['2027-02.linky30.enc.json', 'meta.enc.json']);
+  });
+});

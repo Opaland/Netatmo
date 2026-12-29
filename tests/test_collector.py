@@ -1109,7 +1109,7 @@ def test_station_hourly_backfills_a_year_in_chunks_then_three_days(tmp_path):
 
     # Saved: meta lists the years, yearly energy years are not polluted by "YYYY.station_h".
     store.save({"id": "h", "name": "n", "timezone": PARIS}, [])
-    assert (tmp_path / "2025.station_h.enc.json").exists()
+    assert (tmp_path / "2025-12.station_h.enc.json").exists()  # #988: a file per month
     assert store.meta["station_hourly_years"] == [2025, 2026]
     assert store.meta["years"] == []
 

@@ -7,6 +7,7 @@ import type { ShellyDoc } from './breakdown';
 import type { Coverage } from './checks';
 import { type DevicesDoc, type StationHealth, type TempoCheck, fillTempo } from './devices';
 import type { DayHours, Night, StationHourly } from './comfort';
+import { type FineKind, mergeParts, partNames } from './month-files';
 import { type Envelope, type KeyInfo, decryptEnvelope, deriveKey } from './crypto';
 import { migrateSealed, recordSealParams } from './sealed-notes';
 import { plugConfigured } from './plug-sources';
@@ -225,6 +226,32 @@ async function optional<T>(source: Source, name: string, key: CryptoKey): Promis
   }
 }
 
+/** #988: the document of each year of a fine series: its yearly file and its monthly files. */
+async function yearDocs<T extends object>(ds: Dataset, kind: FineKind, years: number[]): Promise<{ docs: (T | null)[]; lost: boolean }> {
+  // Offline, a month never downloaded is left out: what the device has stays shown. Nothing at all
+  // read: the load fails, as before. A yearly file that cannot be fetched fails it too.
+  let failure: TypeError | null = null;
+  const read = (name: string) =>
+    optional<T>(ds.source, name, ds.key).catch((err: unknown) => {
+      if (!(err instanceof TypeError) || !/^\d{4}-\d{2}\./.test(name)) throw err;
+      failure = err;
+      return null;
+    });
+  const docs = await Promise.all(years.map(async (y) => mergeParts(await Promise.all(partNames(ds.meta, kind, y).map(read)))));
+  if (failure && docs.every((d) => !d)) throw failure;
+  return { docs, lost: !!failure };
+}
+
+// #988: the loads made without a month, forgotten when the network comes back (app.ts).
+const incomplete = new WeakSet<object>();
+let partial: (() => void)[] = [];
+/** Forget them; true when there were some (what was built from them is to be loaded again). */
+export function forgetPartialLoads(): boolean {
+  const forget = partial.splice(0);
+  forget.forEach((f) => f());
+  return forget.length > 0;
+}
+
 export async function keyInfo(source: Source): Promise<KeyInfo> {
   return getJson<KeyInfo>(`${dataDir(source)}/keyinfo.json`);
 }
@@ -360,6 +387,7 @@ let caches: { hourly: Cache<Hourly>; station: Cache<StationHourly>; roomState: C
 export function clearDataCaches() {
   caches = { hourly: new WeakMap(), station: new WeakMap(), roomState: new WeakMap(), curve: new WeakMap(), ha: new WeakMap(), room30: new WeakMap(), volets: new WeakMap(), meross: new WeakMap(), dayNotes: new WeakMap(), applianceNote: new WeakMap(), reviews: new WeakMap(), iaQuestions: new WeakMap(), weekNote: new WeakMap(), tariffNote: new WeakMap() };
   merged = new WeakMap();
+  partial = [];
 }
 let merged = new WeakMap<Hourly, WeakMap<Map<string, string>, Hourly>>();
 clearDataCaches();
@@ -373,7 +401,10 @@ function once<V>(cache: Cache<V>, ds: Dataset, name: string, fetch: () => Promis
     const own = m;
     p = track(fetch()); // #260: counted until settled (view ready signal)
     own.set(name, p);
-    p.catch(() => own.get(name) === p && own.delete(name));
+    const drop = () => own.get(name) === p && own.delete(name);
+    p.then((v) => {
+      if (incomplete.has(v as object)) partial.push(drop);
+    }, drop);
   }
   return p;
 }
@@ -404,9 +435,8 @@ export function loadHourly(ds: Dataset, since?: string): Promise<Hourly> {
 
 async function fetchHourly(ds: Dataset, years: number[]): Promise<Hourly> {
   const out: Hourly = new Map();
-  const docs = await Promise.all(
-    years.map((y) => optional<{ hourly?: Record<string, Record<string, number>> }>(ds.source, `${y}.hourly`, ds.key)),
-  );
+  const { docs, lost } = await yearDocs<{ hourly?: Record<string, Record<string, number>> }>(ds, 'hourly', years);
+  if (lost) incomplete.add(out);
   // #550: an hour in two year files: the value of the file of its own year (mergeYear)
   docs.forEach((doc, i) => mergeYear(doc?.hourly, years[i], out, (wh: number) => wh / 1000));
   return out;
@@ -441,9 +471,8 @@ export function loadStationHourly(ds: Dataset): Promise<StationHourly> {
 async function fetchStationHourly(ds: Dataset): Promise<StationHourly> {
   const out: StationHourly = new Map();
   const years = ds.meta.station_hourly_years ?? [];
-  const docs = await Promise.all(
-    years.map((y) => optional<{ hourly?: Record<string, Record<string, [number | null, number | null, number | null]>> }>(ds.source, `${y}.station_h`, ds.key)),
-  );
+  const { docs, lost } = await yearDocs<{ hourly?: Record<string, Record<string, [number | null, number | null, number | null]>> }>(ds, 'station_h', years);
+  if (lost) incomplete.add(out);
   docs.forEach((doc, i) => mergeYear(doc?.hourly, years[i], out)); // #550: as the energy
   return out;
 }
@@ -524,8 +553,10 @@ export function loadCurve(ds: Dataset): Promise<Map<string, number>> {
 
 async function fetchCurve(ds: Dataset): Promise<Map<string, number>> {
   const years = (ds.meta as Meta & { linky_curve_years?: number[] }).linky_curve_years ?? [];
-  const docs = await Promise.all(years.map((y) => optional<import('./curve').CurveDoc>(ds.source, `${y}.linky30`, ds.key)));
-  return (await import('./curve')).curveOfDocs(docs, years); // #550: as the energy; #582: with the marks
+  const { docs, lost } = await yearDocs<import('./curve').CurveDoc>(ds, 'linky30', years);
+  const curve = (await import('./curve')).curveOfDocs(docs, years); // #550: as the energy; #582: with the marks
+  if (lost) incomplete.add(curve);
+  return curve;
 }
 
 /**
@@ -544,8 +575,10 @@ export function loadRoom30(ds: Dataset, since?: string): Promise<Room30> {
     if (years.every((y) => have.has(String(y)))) return q;
   }
   return once(caches.room30, ds, years.join(','), async () => {
-    const docs = await Promise.all(years.map((y) => optional<Room30Doc>(ds.source, `${y}.room30`, ds.key)));
-    return (await import('./room30')).mergeDocs(docs, years);
+    const { docs, lost } = await yearDocs<Room30Doc>(ds, 'room30', years);
+    const out = (await import('./room30')).mergeDocs(docs, years);
+    if (lost) incomplete.add(out);
+    return out;
   });
 }
 
