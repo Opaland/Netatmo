@@ -267,7 +267,17 @@ setRenderer(() => {
     else if (field) afterPress((byPress) => (!byPress || field.isConnected) && render());
     else render();
   });
-});
+}, renderAside);
+
+/**
+ * #990, #1168: a redraw that nobody asked for (the theme of the system, the network back) does not
+ * take away a field being typed (a date, a price, a name): the page waits until it is left.
+ */
+function renderAside() {
+  const now = document.activeElement as HTMLElement | null;
+  if (now && app.contains(now) && typed(now as Ctl)) redrawOnBlur(now);
+  else render();
+}
 
 /**
  * #981: a date typed at the keyboard changes at every digit; a redraw at each of them sent the
@@ -499,14 +509,7 @@ app.addEventListener('focusout', (e) => {
 
 // Redraw charts with the right colours (and patterns) when the OS theme or contrast flips.
 for (const q of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)', '(forced-colors: active)']) {
-  window.matchMedia(q).addEventListener('change', () => {
-    if (!ds) return;
-    // #990: a field being typed (a date, a price, a name) is not taken away under the fingers: the
-    // page waits until it is left
-    const now = document.activeElement as HTMLElement | null;
-    if (now && app.contains(now) && typed(now as Ctl)) redrawOnBlur(now);
-    else render();
-  });
+  window.matchMedia(q).addEventListener('change', () => ds && renderAside());
 }
 // #984: on paper a chart is drawn at the width of the sheet; it takes its own back after. #966: paper
 // is light: the colours of the page are the light ones for that time, and a chart drawn for the dark

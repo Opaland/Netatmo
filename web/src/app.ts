@@ -284,9 +284,11 @@ export function setState(patch: Partial<State>) {
 
 // ------------------------------------------------------------------ render hook
 let renderer: () => void = () => {};
-/** main.ts registers the shell renderer here. */
-export function setRenderer(fn: () => void) {
+let unasked: () => void = () => {};
+/** main.ts registers the shell renderer here, and `aside`, for a redraw that nobody asked for (it waits for the field being typed). */
+export function setRenderer(fn: () => void, aside = fn) {
   renderer = fn;
+  unasked = aside;
 }
 export function rerender() {
   renderer();
@@ -332,7 +334,7 @@ if (typeof window !== 'undefined') {
     const partial = forgetPartialLoads(); // #988: loads made offline without a month
     if (!ds || (!partial && !docs.some((d) => d.status(ds) === 'failed'))) return;
     for (const d of docs) partial ? d.reset() : d.retry();
-    rerender();
+    unasked(); // #1168: not under the fingers of who is typing
   });
 }
 

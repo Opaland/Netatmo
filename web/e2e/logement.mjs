@@ -8,6 +8,7 @@
 // - « Surfaces »: a value typed does not redraw the grid; the focus goes on to the next field.
 // - ⚙ Objectifs, « Alerte froid prolongé » (#599): choosing in a list keeps it where it was on
 //   screen (the card is drawn again around it; WebKit sent the page up), and keeps the focus.
+// - the network coming back in the middle of a typing (#1168) does not redraw the form.
 // - ⚙ Foyer, « Mode locataire » (#1167): a lease date typed digit by digit is the one saved; left
 //   incomplete or the wrong way round, it goes back and the card says why.
 // Run after `npm run build`: node e2e/logement.mjs (port: E2E_PORT; E2E_BROWSER=webkit|chromium).
@@ -26,8 +27,8 @@ const SHORT = { timeout: 5000 };
 // fictive values, recognisable in the storage if they were ever kept in clear
 const TYPED = { commune: 'Villefictive-sur-Test', lat: '44,123', lon: '3,456', roof: 'Toit du test' };
 
-const newPage = async () => {
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: BROWSER === 'chromium' });
+const newPage = async (options = {}) => {
+  const ctx = await browser.newContext({ ...options, viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: BROWSER === 'chromium' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${BROWSER}: erreur JS ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${BROWSER}: console ${m.text()}`));
@@ -372,6 +373,34 @@ try {
       check((await lease()).leaseFrom === '2023-11-15' && /reste au 15 novembre 2023/.test(await why()), `#1167 : date incomplète, ${JSON.stringify(await lease())}, « ${await why()} »`);
       check((await page.evaluate(() => document.activeElement?.id)) === 'tenant-price', '#1167 : le champ touché après une date incomplète perd le focus');
     }
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ le réseau revient pendant une saisie (#1168)
+  await part('réseau', async () => {
+    const { ctx, page } = await newPage({ serviceWorkers: 'block' }); // it would answer before the route
+    // a document that failed: it is asked again, and the page drawn, once the network is back
+    let cut = true;
+    let asked = 0;
+    await page.route('**/solar.enc.json', (r) => {
+      asked++;
+      return cut ? r.fulfill({ status: 503 }) : r.continue();
+    });
+    await openDemo(page, base, null, 'parametres-logement');
+    await page.locator('#wood-new').evaluate((d) => (d.open = true));
+    await page.locator('#wood-steres').fill('7');
+    await page.locator('#wood-price').click();
+    await page.keyboard.type('48');
+    cut = false;
+    asked = 0;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await settled(page);
+    await page.keyboard.type('0');
+    check((await value(page, '#wood-steres')) === '7' && (await value(page, '#wood-price')) === '480', `#1168 : le réseau revient, la saisie devient ${await value(page, '#wood-steres')} stère(s) à « ${await value(page, '#wood-price')} » €`);
+    await page.locator('#wood-price').blur();
+    await settled(page);
+    check(asked > 0, '#1168 : champ quitté, le document manquant n’est pas redemandé');
+    for (let i = errors.length - 1; i >= 0; i--) if (/console .*503/.test(errors[i])) errors.splice(i, 1); // the failure asked for
     await ctx.close();
   });
 
