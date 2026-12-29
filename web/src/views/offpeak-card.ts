@@ -8,7 +8,7 @@ import { MAX_RANGES, SEASON_TEXT, type Season, type TypedRange, offPeakJson, off
 import { hasToken, putSecret } from '../settings';
 import { OFFPEAK_SECRET, explainHtml } from '../tariff-note';
 import { html } from '../trusted';
-import { contractInfo, esc } from '../ui';
+import { contractInfo, esc, lastDay } from '../ui';
 import { tokenHint } from './household-secret';
 import { offPeakNow, setTypedRanges, typedRanges } from './offpeak-state';
 import { scopeTag } from './settings';
@@ -56,7 +56,7 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
         ${typed.length ? '<button type="button" class="link" id="hc-clear">Effacer les plages saisies</button>' : ''}
       </div>
     </details>
-    ${ds.source === 'demo' ? '' : explainHtml(typed, contractInfo().shared, hasToken() && !!repo() ? null : tokenHint)}
+    ${ds.source === 'demo' ? '' : explainHtml(typed, lastDay(), contractInfo().shared, hasToken() && !!repo() ? null : tokenHint)}
     ${message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : ''}
   </section>`);
   const keep = (ranges: TypedRange[], done: string) =>

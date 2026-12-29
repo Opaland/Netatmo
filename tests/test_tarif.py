@@ -291,6 +291,18 @@ def test_one_text_per_change_and_one_more_when_corrected(tmp_path):
     assert tariff.generate(store, client=client) and len(client.created) == 2
 
 
+def test_the_same_ranges_in_another_order_are_one_change(tmp_path):
+    ranges = [typed(600, 780), typed(60, 360, season="summer"), typed(60, 360, season="winter"), typed(1320, 360, None)]
+    store, client = home(tmp_path, offpeak=ranges), FauxClaude([reponse("Rien.")])
+    assert tariff.generate(store, client=client)
+    store.meta["offpeak"] = ranges[::-1]
+    assert not tariff.generate(store, client=client) and len(client.created) == 1 and tariff.meta_flag(store)
+
+
+def test_the_note_of_the_published_demo_is_the_one_of_its_change():
+    assert tariff.meta_flag(Store(ROOT / "web/public/demo", "demo"))
+
+
 def test_the_card_goes_with_its_change(tmp_path):
     """#1216: the change explained is cancelled, or corrected without a new text yet."""
     base = {"from": DAY, "offer": "edf-trv-base", "kva": 9}

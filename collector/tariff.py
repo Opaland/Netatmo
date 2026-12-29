@@ -51,7 +51,7 @@ OFFER_NAMES = {HPHC: "heures pleines / heures creuses", "edf-trv-base": "prix un
 SEASON_NAMES = {"summer": "été", "winter": "hiver"}
 
 # Proposed: a change older than two months has shown on a bill already.
-RECENT_DAYS = 60
+RECENT_DAYS = 60  # web/src/tariff-note.ts EXPLAINED_DAYS, held by tariff-note.test.ts
 YEAR = 365
 # Proposed: under 300 priced days a season weighs too little to call the total « a year ».
 MIN_DAYS = 300
@@ -145,6 +145,10 @@ def _contract_on(contract: list[dict], day: str) -> dict:
     return {"offer": found["offer"], "kva": found["kva"]}
 
 
+def _range_order(r: dict) -> tuple:
+    return r.get("since") or "", r["from"], r["to"], r.get("season") or ""
+
+
 def change_on(store: Store, day: str) -> Change | None:
     """The change of tariff that starts on `day`, as the contract and the typed ranges tell it now; None when
     nothing changes that day. Ranges that start later are not part of it."""
@@ -155,7 +159,9 @@ def change_on(store: Store, day: str) -> Change | None:
     moved = any(r.get("since") == day for r in typed) and after["offer"] == HPHC
     if before == after and not moved:
         return None
-    return Change(day, before, after, tuple(r for r in typed if (r.get("since") or "") <= day), moved)
+    # in one order: the same ranges typed in another one are the same change, not paid twice (#1218)
+    known = sorted((r for r in typed if (r.get("since") or "") <= day), key=_range_order)
+    return Change(day, before, after, tuple(known), moved)
 
 
 def latest_change(store: Store) -> Change | None:

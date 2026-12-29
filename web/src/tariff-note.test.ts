@@ -1,6 +1,9 @@
 // #794: « Votre nouveau tarif », the card of what the collector computed and the AI explained.
 import { describe, expect, it } from 'vitest';
-import { explainHtml, tariffNoteHtml, tariffNoteOf } from './tariff-note';
+import { EXPLAINED_DAYS, explainHtml, tariffNoteHtml, tariffNoteOf } from './tariff-note';
+
+const fsName = 'node:fs';
+const { readFileSync } = (await import(/* @vite-ignore */ fsName)) as { readFileSync: (u: URL, enc: 'utf8') => string };
 
 const doc = {
   period: '2027-04-01-abc',
@@ -59,22 +62,39 @@ describe('tariffNoteHtml', () => {
 });
 
 describe('faire expliquer un changement de plages', () => {
+  const LAST = '2026-12-20';
   const dated = [{ from: 600, to: 1080, since: '2027-01-15' }];
 
   it('sans plage datée, ou sans contrat partagé : dit quoi faire d’abord, sans bouton', () => {
-    expect(explainHtml([], true, null)).toBe('');
-    expect(explainHtml([{ from: 600, to: 1080 }], true, null)).toMatch(/à compter du/);
-    const first = explainHtml(dated, false, null);
+    expect(explainHtml([], LAST, true, null)).toBe('');
+    expect(explainHtml([{ from: 600, to: 1080 }], LAST, true, null)).toMatch(/à compter du/);
+    const first = explainHtml(dated, LAST, false, null);
     expect(first).toContain('partagez d’abord votre contrat');
     expect(first).not.toContain('hc-explain');
   });
 
   it('prêt : le bouton, et ce que l’effacement ne retire pas ; sans jeton il est inactif', () => {
-    const ready = explainHtml(dated, true, null);
+    const ready = explainHtml(dated, LAST, true, null);
     expect(ready).toContain('id="hc-explain">');
     expect(ready).toMatch(/ne retire pas cette copie/);
-    const off = explainHtml(dated, true, 'Connectez un jeton');
+    const off = explainHtml(dated, LAST, true, 'Connectez un jeton');
     expect(off).toContain('id="hc-explain" disabled');
     expect(off).toContain('Connectez un jeton');
+  });
+
+  it('#1218 : un changement trop ancien pour la collecte : une phrase, pas de bouton', () => {
+    expect(explainHtml(dated, '2027-03-16', true, null)).toContain('id="hc-explain"'); // 60 days
+    for (const shared of [true, false]) {
+      const old = explainHtml(dated, '2027-03-17', shared, null);
+      expect(old).toContain('Ce changement a plus de 60 jours');
+      expect(old).not.toMatch(/hc-explain|partagez/);
+    }
+    // an old change and one to come: the second is explained
+    expect(explainHtml([...dated, { from: 60, to: 360, since: '2027-06-01' }], '2027-03-17', true, null)).toContain('id="hc-explain"');
+  });
+
+  it('#1218 : la limite est celle de la collecte', () => {
+    const py = readFileSync(new URL('../../collector/tariff.py', import.meta.url), 'utf8');
+    expect(Number(/^RECENT_DAYS = (\d+)/m.exec(py)?.[1])).toBe(EXPLAINED_DAYS);
   });
 });
