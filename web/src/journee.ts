@@ -9,7 +9,7 @@
 // A source without a reading that day is NOT MEASURED (null), never 0 (A22): a radiator without a
 // record or with an estimated day (rebuilt from a monthly total, D105–D109), a plug offline, a meter
 // day missing. What is not measured stays inside the rest, which says so.
-import type { DayRecord } from './aggregate';
+import { type DayRecord, rawRecords } from './aggregate';
 import { type Plug, type PlugBrand, appliances, breakdown } from './breakdown';
 
 /**
@@ -29,6 +29,8 @@ export interface DaySource {
   why?: 'absent' | 'estimated' | 'stopped';
   /** « stopped »: since when, in the words of Pièces (room-offline.ts offlineText). */
   note?: string;
+  /** #1183: « Chambres » measured in part: `kwh` holds its other bedrooms only. */
+  partial?: { missing: number; of: number };
   /** Plugs: who measured it. */
   brand?: PlugBrand;
 }
@@ -50,7 +52,7 @@ export interface DaySplit {
   rest: number | null;
   /** kWh the devices measure beyond the meter (0 when consistent, see DAY_TOLERANCE_KWH). */
   over: number;
-  /** Names of the sources not measured that day (counted inside the rest when the meter is there). */
+  /** Names of the sources not measured that day, or in part (counted inside the rest when the meter is there). */
   unmeasured: string[];
 }
 
@@ -60,20 +62,36 @@ interface Room {
   category: string;
 }
 
-/** A record of the day is estimated when it, or one of the rooms it merges (vue foyer), is. */
-const isEstimated = (r: DayRecord, estimated: Set<string>) => estimated.has(`${r.room}|${r.day}`) || !!r.parts?.some((p) => estimated.has(`${p.room}|${p.day}`));
+/** #1183: the bedrooms behind « Chambres » (household view). */
+export interface Grouped {
+  /** Raw id of each bedroom with data → id of the group. */
+  roomMap: ReadonlyMap<string, string>;
+  /** The name shown for a raw id: never the bedroom's own (views/offline-rooms.ts roomNameShown, #1182). */
+  nameOf: (id: string) => string;
+}
 
-function devices(rooms: Room[], cat: 'heating' | 'water_heater', recs: DayRecord[], estimated: Set<string>, stopped?: Map<string, string>): DaySource[] {
+function devices(rooms: Room[], cat: 'heating' | 'water_heater', recs: DayRecord[], estimated: Set<string>, stopped?: ReadonlyMap<string, string>, grouped?: Grouped): DaySource[] {
+  /** One room, or one bedroom of the group, on its own record. */
+  const source = (key: string, name: string, rec: DayRecord | undefined): DaySource => {
+    // a radiator switched off on purpose may still send days at 0: they are no reading (withoutIdleStops)
+    const note = stopped?.get(key);
+    if (note && !rec?.kwh) return { key, name, kwh: null, why: 'stopped', note };
+    if (!rec) return { key, name, kwh: null, why: 'absent' };
+    if (estimated.has(`${rec.room}|${rec.day}`)) return { key, name, kwh: null, why: 'estimated' };
+    return { key, name, kwh: rec.kwh };
+  };
   return rooms
     .filter((r) => r.category === cat)
-    .map((room) => {
-      const rec = recs.find((r) => r.room === room.id && r.cat === cat);
-      // a radiator switched off on purpose may still send days at 0: they are no reading (withoutIdleStops)
-      const note = stopped?.get(room.id);
-      if (note && !rec?.kwh) return { key: room.id, name: room.name, kwh: null, why: 'stopped' as const, note };
-      if (!rec) return { key: room.id, name: room.name, kwh: null, why: 'absent' as const };
-      if (isEstimated(rec, estimated)) return { key: room.id, name: room.name, kwh: null, why: 'estimated' as const };
-      return { key: room.id, name: room.name, kwh: rec.kwh };
+    .map(({ id, name }) => {
+      const rec = recs.find((r) => r.room === id && r.cat === cat);
+      const ids = [...(grouped?.roomMap ?? [])].filter(([, group]) => group === id).map(([raw]) => raw);
+      if (!ids.length) return source(id, name, rec);
+      const parts = rec ? rawRecords([rec]) : [];
+      const beds = ids.map((raw) => source(raw, name, parts.find((p) => p.room === raw)));
+      const missing = beds.filter((b) => b.kwh === null && b.why !== 'stopped');
+      if (beds.every((b) => b.kwh === null)) return { ...(missing[0] ?? beds[0]), key: id };
+      const kwh = measuredSum(beds);
+      return missing.length ? { key: id, name: grouped!.nameOf(missing[0].key), kwh, partial: { missing: missing.length, of: ids.length } } : { key: id, name, kwh };
     });
 }
 
@@ -89,12 +107,13 @@ export function daySplit(opts: {
   plugs: Plug[];
   /** Plugs named by the collector without any day (plugsFrom). */
   silent?: string[];
-  /** Rooms switched off on purpose that day (stoppedIn), with what Pièces says of them. */
-  stopped?: Map<string, string>;
+  /** Rooms (raw ids) switched off on purpose that day (stoppedNotes), with what Pièces says of them. */
+  stopped?: ReadonlyMap<string, string>;
+  grouped?: Grouped;
 }): DaySplit {
   const { day } = opts;
   const recs = opts.records.filter((r) => r.day === day);
-  const radiators = devices(opts.rooms, 'heating', recs, opts.estimated, opts.stopped);
+  const radiators = devices(opts.rooms, 'heating', recs, opts.estimated, opts.stopped, opts.grouped);
   const water = devices(opts.rooms, 'water_heater', recs, opts.estimated, opts.stopped);
   const heating = measuredSum(radiators);
   const waterKwh = measuredSum(water);
@@ -127,6 +146,6 @@ export function daySplit(opts: {
     over = Math.max(0, b.heating + b.water + plugsKwh - b.linky);
   }
   // switched off on purpose, it draws nothing: no part of the rest
-  const unmeasured = [...radiators, ...water, ...plugs].filter((d) => d.kwh === null && d.why !== 'stopped').map((d) => d.name);
+  const unmeasured = [...radiators, ...water, ...plugs].filter((d) => d.partial || (d.kwh === null && d.why !== 'stopped')).map((d) => d.name);
   return { day, linky, radiators, heating, water, waterKwh, plugs, plugsKwh, rest, over, unmeasured };
 }

@@ -154,6 +154,10 @@ export function stoppedIn(from: string, to: string): { id: string; name: string;
     .map((run) => ({ id: run.room, name: names.get(run.room)!, run }));
 }
 
+/** What Pièces says of each room (raw id) switched off on purpose on `day`. */
+export const stoppedNotes = (day: string): Map<string, string> =>
+  new Map(offlineInfo().raw.runs.filter((r) => r.stopped && r.to >= day && r.from <= day).map((r) => [r.room, offlineText(r)]));
+
 /** Raw ids of the rooms switched off on purpose: they stay in every comparison (#346, #1182). */
 export const stoppedIds = (): Set<string> => new Set(stoppedRooms().map((s) => s.room));
 

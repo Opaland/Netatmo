@@ -304,3 +304,44 @@ describe('« Ma journée » : une pièce arrêtée exprès (#1203)', () => {
     for (const s of [stopped, silent]) expect(s).toMatchObject({ linky: 30, heating: 10, rest: 20 });
   });
 });
+
+describe('« Ma journée » : une chambre non mesurée ne se cache pas dans « Chambres » (#1183)', () => {
+  const DAY = '2026-01-20';
+  const HOLE = { salon: [all], parents: [all], enfant: [[FIRST, '2026-01-19']] as Span[] };
+  const split = (d: Dataset) => {
+    d.linky.set(DAY, 50);
+    const s = splitOf(DAY);
+    return { s, html: text(splitHtml(s, null, false)) };
+  };
+
+  it.each(['sans relevé', 'jour estimé'])('%s : le même total que par pièce, dit incomplet, sans son nom', (why) => {
+    const read = (d: Dataset) => {
+      if (why === 'jour estimé') d.estimated.add(`enfant|${DAY}`);
+      return split(d);
+    };
+    const [rooms, grouped] = inBoth(why === 'jour estimé' ? { ...HOLE, enfant: [all] } : HOLE, [], read);
+    expect(rooms.s).toMatchObject({ heating: 20, rest: 30, unmeasured: ['Chambre enfant'] });
+    expect(grouped.s).toMatchObject({ heating: 20, rest: 30, unmeasured: [PART] });
+    expect(grouped.s.radiators[1]).toMatchObject({ name: PART, kwh: 10, partial: { missing: 1, of: 2 } });
+    expect(grouped.html).toContain(`${PART} radiateurs, 1 chambre sur 2 non mesurée ce jour-là`);
+    for (const { html } of [rooms, grouped]) expect(html).toContain('sous-total des 2 mesurés sur 3');
+    expect(grouped.html).toContain(`dont ${PART}`);
+    expect(grouped.html).not.toMatch(/Chambre (enfant|parents)/);
+  });
+
+  it('toutes les chambres sans relevé : « Chambres », non mesuré', () => {
+    const [, grouped] = inBoth({ salon: [all], parents: HOLE.enfant, enfant: HOLE.enfant }, [], split);
+    expect(grouped.s.radiators[1]).toEqual({ key: '__bedrooms__', name: 'Chambres', kwh: null, why: 'absent' });
+    expect(grouped.s.unmeasured).toEqual(['Chambres']);
+  });
+
+  it('une chambre arrêtée exprès ne manque pas au total ; l’autre, sans relevé, n’est pas dite arrêtée', () => {
+    const stop = [{ room: 'enfant', from: DAY }];
+    const [, one] = inBoth(HOLE, stop, split);
+    expect(one.s.radiators[1]).toEqual({ key: '__bedrooms__', name: 'Chambres', kwh: 10 });
+    expect(one.s.unmeasured).toEqual([]);
+    const [, both] = inBoth({ ...HOLE, parents: HOLE.enfant }, stop, split);
+    expect(both.s.radiators[1]).toMatchObject({ kwh: null, why: 'absent' });
+    expect(both.s.unmeasured).toEqual(['Chambres']);
+  });
+});
