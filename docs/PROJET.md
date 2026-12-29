@@ -101,7 +101,7 @@ sans jalon.
   `HOUSEHOLD_SECRETS` dans `web/src/settings.ts`, `tests/test_reglages_foyer.py`). L'application
   n'écrit plus aucune variable du dépôt ; elle ne fait que lire puis supprimer, en les migrant, les
   anciennes variables en clair.
-- Notifications sur le téléphone (#800) : l'abonnement de chaque appareil et la clé qui signe ses
+- Notifications sur le téléphone (#800) : l'abonnement de chaque appareil (sa plage calme comprise, #1199) et la clé qui signe ses
   messages, faite sur l'appareil, sont scellés dans son navigateur et gardés en secrets
   (`PUSH_SUBSCRIPTION_1` à `_6`), lus par la seule étape d'envoi ; le texte d'une notification ne
   porte ni valeur ni nom, le journal ne dit qu'un compte et un numéro d'emplacement

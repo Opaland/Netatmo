@@ -22,9 +22,9 @@ bibliothèques déjà verrouillées (`cryptography`, `httpx` ; aucune dépendanc
 
 | Élément | Où | Détail |
 |---|---|---|
-| Abonnement d'un appareil | secret du dépôt `PUSH_SUBSCRIPTION_1` à `_6`, un par appareil | adresse chez le service de push du navigateur, ses deux clés, les alertes choisies, et la clé privée VAPID de cet abonnement ; scellé dans le navigateur (libsodium, le chemin des autres secrets), illisible ensuite, même pour le propriétaire |
+| Abonnement d'un appareil | secret du dépôt `PUSH_SUBSCRIPTION_1` à `_6`, un par appareil | adresse chez le service de push du navigateur, ses deux clés, les alertes choisies, la plage calme (#1199), et la clé privée VAPID de cet abonnement ; scellé dans le navigateur (libsodium, le chemin des autres secrets), illisible ensuite, même pour le propriétaire |
 | Clé VAPID (RFC 8292) | dans ce même secret | **une paire par abonnement**, faite par WebCrypto sur l'appareil au moment d'activer ; la clé privée n'est gardée nulle part ailleurs, aucune session ni aucun fichier du dépôt ne la connaît |
-| Sur l'appareil | stockage du navigateur | son numéro d'emplacement, son choix d'alertes, une empreinte de l'adresse (16 caractères) ; ni l'adresse ni une clé |
+| Sur l'appareil | stockage du navigateur | son numéro d'emplacement, son choix d'alertes et sa plage calme, une empreinte de l'adresse (16 caractères) ; ni l'adresse ni une clé |
 | Décision d'envoyer | `collect.yml` | chaque étape « Alerte … » écrit un mot dans un fichier **à la ligne où elle crée ou commente son issue** : une alerte et sa notification ne peuvent pas diverger (AGENTS.md §5) |
 | Envoi | `collector/push.py`, dernière étape de la collecte | chiffrement RFC 8291 (aes128gcm), signature VAPID, un POST par appareil et par alerte |
 | Réception | `web/public/sw-push.js`, chargé par le service worker | notification, pastille, ouverture de l'écran au toucher |
@@ -65,6 +65,37 @@ publique. Chaque notification mène à l'écran qui montre le détail, déchiffr
 À chaque push, le service worker pose sur l'icône le **nombre de notifications affichées**
 (`navigator.setAppBadge`) ; l'appli l'efface à l'ouverture et au retour au premier plan. Sans effet
 là où le navigateur ne connaît pas l'API (Firefox).
+
+## 4 bis. La plage calme (#1199)
+
+Deux heures choisies sur l'appareil, aucune par défaut. Dans la plage, la notification est **toujours
+affichée**, avec l'option `silent: true` : ni son ni vibration. Il n'y a pas de second envoi le matin.
+
+**Qui décide.** La plage est scellée avec l'abonnement ; la collecte la remet à l'appareil dans le
+message chiffré (taille inchangée, journal muet), et le service worker la compare à **l'heure de
+l'appareil** au moment d'afficher. Décider dans la collecte aurait demandé un fuseau, un changement
+d'heure et l'heure d'arrivée, qu'elle ne connaît pas (un téléphone éteint reçoit plus tard). Un
+abonnement sans plage donne le message d'avant ; une plage illisible vaut « aucune » : l'alerte sonne,
+elle n'est jamais perdue.
+
+**Ce que fait `silent`, lu le 29/12/2026 dans les sources, non vérifié sur un téléphone.**
+
+- Norme : « silent » = ni son ni vibration, et une erreur si `vibrate` est aussi donné (l'appli ne le
+  donne pas) ([MDN, showNotification](https://developer.mozilla.org/docs/Web/API/ServiceWorkerRegistration/showNotification),
+  [WHATWG](https://notifications.spec.whatwg.org/)).
+- **Android, Chrome** : l'option est transmise à `NotificationCompat.Builder.setSilent`
+  ([StandardNotificationBuilder.java](https://github.com/chromium/chromium/blob/main/chrome/browser/notifications/android/java/src/org/chromium/chrome/browser/notifications/StandardNotificationBuilder.java)),
+  qui fait taire **cette** notification quels que soient le son et la vibration du canal, et l'empêche
+  de surgir à l'écran ([NotificationCompat.java](https://github.com/androidx/androidx/blob/androidx-main/core/core/src/main/java/androidx/core/app/NotificationCompat.java)).
+- **iPhone, iPad** : WebKit ne pose le son de la notification que si `silent` n'est pas vrai
+  ([WebPushDaemon.mm](https://github.com/WebKit/WebKit/blob/main/Source/WebKit/webpushd/WebPushDaemon.mm),
+  `platformShouldPlaySound`) ; option connue depuis Safari 16.6
+  ([données de compatibilité MDN](https://github.com/mdn/browser-compat-data/blob/main/api/Notification.json)).
+  Rien n'y est dit de la vibration : à constater sur l'appareil.
+- Navigateurs plus anciens (Safari avant 16.6, Firefox avant 132) : option ignorée, la notification
+  sonne. L'écran le dit.
+- « Silencieux » ne veut pas dire caché : WebKit (même fichier) compte contre le site un push **sans**
+  notification affichée, pas une notification sans son.
 
 ## 5. Ce qui part chez des tiers
 
@@ -115,4 +146,7 @@ notification (Chromium, protocole DevTools).
 3. toucher la notification ouvre le bon écran, appli fermée et appli ouverte ;
 4. une vraie alerte de la nuit arrive (la plus simple : attendre, ou la collecte en échec d'un essai) ;
 5. que le service de push accepte une clé VAPID par abonnement dans la durée (conforme au standard ;
-   non observé sur plusieurs semaines) et que le message à taille fixe passe chez Apple.
+   non observé sur plusieurs semaines) et que le message à taille fixe passe chez Apple ;
+6. la plage calme (#1199) : une plage qui contient l'heure actuelle, « Enregistrer ce choix », puis une
+   notification d'essai, écran verrouillé : elle s'affiche sans son ni vibration, sur Android et sur
+   iPhone ; plage vidée, le même essai sonne.

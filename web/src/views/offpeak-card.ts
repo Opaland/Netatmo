@@ -4,7 +4,7 @@
 // Kept on this device, encrypted with the data key; the half hours read win over them.
 import { ds } from '../app';
 import { alertHtml, waiting } from '../components';
-import { MAX_RANGES, SEASON_TEXT, type Season, type TypedRange, offPeakJson, offPeakSentence, parseHcRanges, periodsText, typedText } from '../offpeak';
+import { MAX_RANGES, SEASON_TEXT, type Season, type TypedRange, minuteField, offPeakJson, offPeakSentence, parseHcRanges, periodsText, typedText } from '../offpeak';
 import { hasToken, putSecret } from '../settings';
 import { OFFPEAK_SECRET, explainHtml } from '../tariff-note';
 import { html } from '../trusted';
@@ -17,8 +17,6 @@ import '../simulators.css';
 let message: { ok: boolean; text: string } | null = null;
 /** The form stays open once used (it is redrawn after each save). */
 let formOpen = false;
-
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
   if (!el || !ds) return;
@@ -34,8 +32,8 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
   const season = (v: Season | '', label: string, r: TypedRange | null) => `<option value="${v}"${(r?.season ?? '') === v ? ' selected' : ''}>${label}</option>`;
   // #441: « à compter du » (optional): Enedis moves the ranges from a day it notifies
   const field = (r: TypedRange | null, i: number) => `<div class="sim-form" role="group" aria-label="Plage ${i + 1}" data-hc-row="${i}">
-      <label>Plage ${i + 1}, début<input type="time" step="60" data-hc="from" value="${r ? hhmm(r.from) : ''}"></label>
-      <label>Plage ${i + 1}, fin<input type="time" step="60" data-hc="to" value="${r ? hhmm(r.to) : ''}"></label>
+      <label>Plage ${i + 1}, début<input type="time" step="60" data-hc="from" value="${r ? minuteField(r.from) : ''}"></label>
+      <label>Plage ${i + 1}, fin<input type="time" step="60" data-hc="to" value="${r ? minuteField(r.to) : ''}"></label>
       <label>Plage ${i + 1}, saison<select data-hc="season">${season('', 'Toute l’année', r)}${season('summer', 'Été seulement', r)}${season('winter', 'Hiver seulement', r)}</select></label>
       <label>Plage ${i + 1}, à compter du (facultatif)<input type="date" data-hc="since" value="${r?.since ?? ''}"></label>
     </div>`;

@@ -8,10 +8,11 @@
 //   address; « Envoyer une notification d'essai » launches the workflow for that slot; another
 //   device is removed; « Désactiver » ends the subscription and frees the slot; every call goes to
 //   api.github.com for this repository only; axe; 200 % at 360 px;
+//   #1199: a quiet range is typed, sealed with the subscription, then emptied;
 // - the demo: the card is shown, nothing can be written, GitHub is never called;
 // - an iPhone outside its installed app: the card says to install it first, and how;
 // - the built service worker (dist/sw.js and sw-push.js) receives a push: the notification is
-//   shown with its title, its sentence and its page; a touched notification opens that page.
+//   shown with its title, its sentence and its page (silent within the quiet range of the device); a touched notification opens that page.
 //
 // Chromium only, and what is simulated, with the reason measured (27/12/2026, Playwright 1.63):
 // - `pushManager.subscribe()` is replaced by a fake in every browser: in Playwright's Chromium it
@@ -198,6 +199,16 @@ try {
     await card(page).locator('[data-push-alert="ia"]').uncheck();
     await card(page).locator('[data-push-alert="veille"]').uncheck();
     check((await page.evaluate(() => document.activeElement?.getAttribute('data-push-alert'))) === 'veille', 'après un choix, le focus quitte l’interrupteur touché');
+    // #1199: a quiet range with one hour only is told and writes nothing; then 22 h → 8 h
+    const quiet = (end) => card(page).locator(`[data-push-quiet="${end}"]`);
+    check((await quiet('from').inputValue()) === '' && (await quiet('to').inputValue()) === '', 'une plage calme est proposée par défaut');
+    await quiet('from').fill('22:00');
+    await page.locator('#push-on').click();
+    check(/Plage calme/.test(await settled(page)) && gh.puts.length === 0, 'une plage calme sans heure de fin est acceptée');
+    await quiet('to').fill('08:00');
+    await card(page).locator('[data-push-alert="jour"]').uncheck();
+    await card(page).locator('[data-push-alert="jour"]').check();
+    check((await quiet('from').inputValue()) === '22:00' && (await quiet('to').inputValue()) === '08:00', 'un interrupteur touché efface la plage calme saisie');
     await page.locator('#push-on').click();
     const done = await settled(page);
     check(/activées sur cet appareil \(n°\s2\)/.test(done), `message après l’activation : « ${done} »`);
@@ -210,18 +221,20 @@ try {
     const sealed = put ? JSON.parse(opened(put)) : {};
     check(sealed.endpoint === ENDPOINT && sealed.keys?.p256dh === UA_KEYS.p256dh && sealed.keys?.auth === UA_KEYS.auth, 'le secret scellé ne contient pas l’abonnement du navigateur');
     check(JSON.stringify(sealed.alertes) === JSON.stringify(['collecte', 'jeton', 'froid', 'jour', 'appareil']), `alertes scellées : ${JSON.stringify(sealed.alertes)}`);
+    check(JSON.stringify(sealed.calme) === '{"from":1320,"to":480}', `plage calme scellée : ${JSON.stringify(sealed.calme)}`);
+    check(/Sans son ni vibration de 22\sh à 8\sh/.test(await statusText(page)), `plage calme non dite : « ${await statusText(page)} »`);
     // the private key sealed is the one of the public key handed to the browser's push service
     const ecdh = createECDH('prime256v1');
     ecdh.setPrivateKey(Buffer.from(String(sealed.vapid), 'base64url'));
     const given = Buffer.from(push.key ?? []).toString('base64url');
     check(given.length === 87 && ecdh.getPublicKey().toString('base64url') === given, 'la clé VAPID scellée n’est pas celle de la clé publique donnée au navigateur');
     // the collector reads that very secret, and signs with that key
-    const collector = execFileSync('python3', ['-c', 'import sys; from collector import push; s = push.parse_subscription(sys.stdin.read()); print(push.public_key(s.vapid), ",".join(s.alertes))'], {
+    const collector = execFileSync('python3', ['-c', 'import sys; from collector import push; s = push.parse_subscription(sys.stdin.read()); print(push.public_key(s.vapid), ",".join(s.alertes), s.quiet)'], {
       cwd: new URL('../../', import.meta.url),
       input: put ? opened(put) : '',
       encoding: 'utf8',
     }).trim();
-    check(collector === `${given} collecte,jeton,froid,jour,appareil`, `le collecteur ne lit pas ce que l’appli a scellé : « ${collector} »`);
+    check(collector === `${given} collecte,jeton,froid,jour,appareil (1320, 480)`, `le collecteur ne lit pas ce que l’appli a scellé : « ${collector} »`);
     // the device: its slot, its choice and a mark, never the address nor a key
     const stored = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.endsWith(':push')));
     check(stored.length === 1 && JSON.parse(stored[0][1]).slot === 2, `préférence gardée sur l’appareil : ${JSON.stringify(stored)}`);
@@ -245,10 +258,13 @@ try {
 
     // the choice is changed: a new subscription and a new key in the same slot
     await card(page).locator('[data-push-alert="jour"]').uncheck();
+    await quiet('from').fill('');
+    await quiet('to').fill('');
     await page.locator('#push-on').click();
     await settled(page);
     const again = gh.puts.length === 2 ? JSON.parse(opened(gh.puts[1])) : {};
     check(gh.puts[1]?.name === 'PUSH_SUBSCRIPTION_2' && JSON.stringify(again.alertes) === JSON.stringify(['collecte', 'jeton', 'froid', 'appareil']), `choix changé : ${gh.puts[1]?.name}, ${JSON.stringify(again.alertes)}`);
+    check(!('calme' in again) && !/Sans son/.test(await statusText(page)), `plage calme effacée, encore scellée : ${JSON.stringify(again.calme)}`);
     check(again.vapid !== sealed.vapid, 'choix changé : la même clé VAPID est scellée une seconde fois');
 
     // « Désactiver »: the subscription is ended, the slot freed, nothing left on the device
@@ -364,7 +380,7 @@ try {
     await page.waitForFunction(() => true); // one round trip: the registrations known at « enable » have arrived
     for (let i = 0; i < 50 && !registrations.has(scope); i++) await frames(page);
     check(registrations.has(scope), `le service worker de l’appli n’est pas enregistré (${scope})`);
-    const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, hash: n.data?.hash })));
+    const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, hash: n.data?.hash, silent: n.silent })));
     // Chromium's own record of what it displayed. Not a poll of getNotifications(): that call drops from
     // the list a notification still being displayed, so asking at every frame lost one now and then on a
     // busy machine, although the worker had shown it.
@@ -380,11 +396,16 @@ try {
     };
     await deliver(JSON.stringify({ title: 'Veille en hausse', body: 'La consommation de veille du logement monte depuis plusieurs nuits.', url: '#usages-veille', tag: 'veille' }), 1);
     const first = (await shown())[0];
-    check(first?.title === 'Veille en hausse' && /veille du logement/.test(first?.body ?? '') && first?.tag === 'veille' && first?.hash === '#usages-veille', `notification affichée : ${JSON.stringify(first)}`);
+    check(first?.title === 'Veille en hausse' && /veille du logement/.test(first?.body ?? '') && first?.tag === 'veille' && first?.hash === '#usages-veille' && first?.silent !== true, `notification affichée : ${JSON.stringify(first)}`);
     // a message that is not one is still shown (a silent push costs the permission), without any address
     await deliver('pas du JSON', 2);
     const fallback = (await shown()).find((n) => n.tag === 'alerte');
     check(fallback?.title === 'Historique énergie' && fallback?.hash === '', `message illisible : ${JSON.stringify(fallback)}`);
+    // #1199: within the quiet range (an hour on each side of the device's clock), shown and silent
+    const minute = await page.evaluate(() => new Date().getHours() * 60 + new Date().getMinutes());
+    await deliver(JSON.stringify({ title: 'Jour inhabituel', body: 'Hier…', url: '#etat', tag: 'jour', calme: { from: (minute + 1380) % 1440, to: (minute + 60) % 1440 } }), 3);
+    const calm = (await shown()).find((n) => n.tag === 'jour');
+    check(calm?.title === 'Jour inhabituel' && calm?.silent === true, `notification dans la plage calme : ${JSON.stringify(calm)}`);
     // a touched notification: the worker tells the open page, which goes to the screen
     await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'OPEN_PAGE', hash: '#usages-veille' } })));
     await page.waitForFunction(() => location.hash === '#usages-veille', null, { timeout: 10000 }).catch(() => errors.push('notification touchée : la page ouverte ne va pas à l’écran nommé'));

@@ -189,7 +189,7 @@ toutes ouvertes.
     leurs noms ; la correspondance reste dans les données chiffrées et l'application montre
     exactement ce qui a été envoyé (#365).
   - **notifications sur le téléphone** (#800, facultatif) : l'abonnement de chaque appareil (son
-    adresse chez le service de push de son navigateur, ses clés, les alertes choisies, la clé qui
+    adresse chez le service de push de son navigateur, ses clés, les alertes choisies, sa plage calme, la clé qui
     signe ses messages) est scellé dans le navigateur et gardé en secret du dépôt
     (`PUSH_SUBSCRIPTION_1` à `_6`), illisible ensuite ; le texte d'une notification ne porte **ni
     valeur ni nom** (un titre, une phrase fixe, l'écran à ouvrir ; la date pour un jour inhabituel) ;

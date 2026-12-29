@@ -652,6 +652,8 @@ renouveler, IA bloquée, froid prolongé, jour inhabituel, veille en hausse, app
 faible. Le texte ne donne **ni valeur ni nom** : il mène à l'écran qui les montre.
 
 - **iPhone et iPad** : seulement dans l'appli installée sur l'écran d'accueil (iOS 16.4 ou plus).
+- **Plage calme (#1199, facultatif)** : par appareil, deux heures (22 h à 8 h, par exemple) entre
+  lesquelles une alerte s'affiche sans son ni vibration, à l'heure de l'appareil. Aucune par défaut.
 - L'abonnement de chaque appareil est scellé dans son navigateur et gardé dans un **secret** du dépôt
   (`PUSH_SUBSCRIPTION_1` à `PUSH_SUBSCRIPTION_6`, six appareils au plus), avec la clé qui signe ses
   messages, faite sur l'appareil et gardée nulle part ailleurs. Rien à créer à la main.
