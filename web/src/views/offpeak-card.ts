@@ -6,8 +6,9 @@ import { ds } from '../app';
 import { alertHtml, waiting } from '../components';
 import { MAX_RANGES, SEASON_TEXT, type Season, type TypedRange, offPeakJson, offPeakSentence, parseHcRanges, periodsText, typedText } from '../offpeak';
 import { hasToken, putSecret } from '../settings';
+import { OFFPEAK_SECRET, explainHtml } from '../tariff-note';
 import { html } from '../trusted';
-import { esc } from '../ui';
+import { contractInfo, esc } from '../ui';
 import { tokenHint } from './household-secret';
 import { offPeakNow, setTypedRanges, typedRanges } from './offpeak-state';
 import { scopeTag } from './settings';
@@ -17,22 +18,7 @@ let message: { ok: boolean; text: string } | null = null;
 /** The form stays open once used (it is redrawn after each save). */
 let formOpen = false;
 
-/** #794: read by the collection (collector/reglages.py shared_offpeak). */
-export const OFFPEAK_SECRET = 'OFFPEAK_JSON';
-
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-
-/** #794: hand the typed ranges to the collection, for the text of a change of tariff; '' without a dated range. */
-function explainHtml(typed: TypedRange[], canWrite: boolean): string {
-  if (!typed.length || ds!.source === 'demo') return '';
-  if (!typed.some((r) => r.since)) return '<p class="hint muted">Pour faire expliquer un changement de plages par l’IA, saisissez les nouvelles « à compter du » jour annoncé.</p>';
-  return `<div class="controls"><button type="button" class="btn secondary" id="hc-explain"${canWrite ? '' : ' disabled'}>Faire expliquer ce changement</button></div>
-    <p class="hint muted">${
-      canWrite
-        ? `Ces plages sont scellées dans le secret du dépôt <code>${OFFPEAK_SECRET}</code>, et la collecte de la nuit calcule ce qu’elles changent pour vous. Avec une clé Anthropic, l’IA l’explique ici ; les heures elles-mêmes ne lui sont pas envoyées.`
-        : tokenHint
-    }</p>`;
-}
 
 export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
   if (!el || !ds) return;
@@ -70,7 +56,7 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
         ${typed.length ? '<button type="button" class="link" id="hc-clear">Effacer les plages saisies</button>' : ''}
       </div>
     </details>
-    ${explainHtml(typed, hasToken() && !!repo())}
+    ${ds.source === 'demo' ? '' : explainHtml(typed, contractInfo().shared, hasToken() && !!repo() ? null : tokenHint)}
     ${message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : ''}
   </section>`);
   const keep = (ranges: TypedRange[], done: string) =>

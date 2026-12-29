@@ -1,6 +1,6 @@
 // #794: « Votre nouveau tarif », the card of what the collector computed and the AI explained.
 import { describe, expect, it } from 'vitest';
-import { tariffNoteHtml, tariffNoteOf } from './tariff-note';
+import { explainHtml, tariffNoteHtml, tariffNoteOf } from './tariff-note';
 
 const doc = {
   period: '2027-04-01-abc',
@@ -54,5 +54,26 @@ describe('tariffNoteHtml', () => {
   it('disparaît six mois après le changement', () => {
     expect(tariffNoteHtml(tariffNoteOf(doc)!, '2027-09-28')).not.toBe('');
     expect(tariffNoteHtml(tariffNoteOf(doc)!, '2027-09-29')).toBe('');
+  });
+});
+
+describe('faire expliquer un changement de plages', () => {
+  const dated = [{ from: 600, to: 1080, since: '2027-01-15' }];
+
+  it('sans plage datée, ou sans contrat partagé : dit quoi faire d’abord, sans bouton', () => {
+    expect(explainHtml([], true, null)).toBe('');
+    expect(explainHtml([{ from: 600, to: 1080 }], true, null)).toMatch(/à compter du/);
+    const first = explainHtml(dated, false, null);
+    expect(first).toContain('partagez d’abord votre contrat');
+    expect(first).not.toContain('hc-explain');
+  });
+
+  it('prêt : le bouton, et ce que l’effacement ne retire pas ; sans jeton il est inactif', () => {
+    const ready = explainHtml(dated, true, null);
+    expect(ready).toContain('id="hc-explain">');
+    expect(ready).toMatch(/ne retire pas cette copie/);
+    const off = explainHtml(dated, true, 'Connectez un jeton');
+    expect(off).toContain('id="hc-explain" disabled');
+    expect(off).toContain('Connectez un jeton');
   });
 });

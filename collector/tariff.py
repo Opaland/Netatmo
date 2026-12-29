@@ -34,7 +34,7 @@ from datetime import date, timedelta
 
 from . import claude
 from .appliances import CYCLE_KINDS, appliance_kind
-from .insights import _long_day, _offer_rows, alias_names, plug_pseudonyms, plug_series, restore_names
+from .insights import _long_day, _offer_rows, alias_names, plug_pseudonyms, plug_series, restore_names, rooms_due
 from .model import WATER_HEATER
 from .offpeak import SEASONS, group_on, season_of, slot_shares
 from .room30 import SLOTS, doc_name, unpack
@@ -61,6 +61,9 @@ READ_DAYS = 45
 # A half hour is off-peak (or peak) when at least this share of its energy says so (web/src/offpeak.ts
 # CLEAR); in between, a bound falls inside it and the share itself is kept.
 CLEAR = 0.8
+# Bounds that fall inside a half hour: at most two per range, three ranges. More undecided half hours than
+# that are two placements mixed, not a range.
+MAX_UNDECIDED = 6
 NIGHT = [i >= 44 or i < 16 for i in range(SLOTS)]  # 22:00 → 08:00, the rest is « en journée »
 
 SYSTEM = """Tu expliques à un foyer français, en français simple, ce que change pour lui un nouveau tarif \
@@ -98,6 +101,8 @@ TARIFF_NOTE = claude.declare(
         max_tokens=4000,
         effort="low",
         month_usd=MONTH_USD,
+        # words of the facts a plug may be named after (« lave-linge »): never a name here
+        labels=(*CYCLE_KINDS, *SEASON_NAMES.values()),
     )
 )
 
@@ -133,26 +138,28 @@ def _contract_on(contract: list[dict], day: str) -> dict:
 
 
 def latest_change(store: Store) -> Change | None:
-    """The last change of tariff, None without one that is recent or to come."""
+    """The last change of tariff, None without one that is recent or to come. A later date that changes
+    nothing (ranges typed under a single-price offer) does not hide the change before it."""
     contract, typed = store.meta.get("contract"), store.meta.get("offpeak") or []
     last = store.last_day()
     if not contract or not last:
         return None
     starts = {r["since"] for r in typed if r.get("since")}
-    day = max({p["from"] for p in contract[1:]} | starts, default=None)
-    if day is None or date.fromisoformat(day) < date.fromisoformat(last) - timedelta(days=RECENT_DAYS):
-        return None
-    before, after = _contract_on(contract, _day_before(day)), _contract_on(contract, day)
-    moved = day in starts and after["offer"] == HPHC
-    if before == after and not moved:
-        return None
-    return Change(day, before, after, tuple(typed), moved)
+    oldest = (date.fromisoformat(last) - timedelta(days=RECENT_DAYS)).isoformat()
+    for day in sorted({p["from"] for p in contract[1:]} | starts, reverse=True):
+        if day < oldest:
+            return None
+        before, after = _contract_on(contract, _day_before(day)), _contract_on(contract, day)
+        moved = day in starts and after["offer"] == HPHC
+        if before != after or moved:
+            return Change(day, before, after, tuple(typed), moved)
+    return None
 
 
 # ------------------------------------------------------------------ the ranges
-def _read_share(store: Store, first: str, last: str) -> list[float] | None:
+def _read_share(store: Store, first: str, last: str) -> list[float | None]:
     """The off-peak share of each half hour, read where the meter put the energy of the rooms over
-    [first, last]; None when a half hour has no energy at all (nothing says what it is)."""
+    [first, last]; None for a half hour without any energy (nothing says what it is)."""
     peak, off = [0.0] * SLOTS, [0.0] * SLOTS
     for year in range(int(first[:4]), int(last[:4]) + 1):
         for days in store.doc(doc_name(year)).get("rooms", {}).values():
@@ -161,27 +168,48 @@ def _read_share(store: Store, first: str, last: str) -> list[float] | None:
                     for total, col in ((peak, cols[0]), (off, cols[1])):
                         for i, v in enumerate(unpack(col)):
                             total[i] += v or 0
-    if not sum(off) or not all(p + o > 0 for p, o in zip(peak, off, strict=True)):
-        return None
-    shares = [o / (p + o) for p, o in zip(peak, off, strict=True)]
-    return [1.0 if s >= CLEAR else 0.0 if s <= 1 - CLEAR else s for s in shares]
+
+    def said(p: float, o: float) -> float | None:
+        if not p + o:
+            return None
+        return 1.0 if o / (p + o) >= CLEAR else 0.0 if p / (p + o) >= CLEAR else o / (p + o)
+
+    return [said(p, o) for p, o in zip(peak, off, strict=True)]
+
+
+def _mixed(read: list[float | None]) -> bool:
+    """Two placements of the ranges in the same days."""
+    return sum(s is not None and 0 < s < 1 for s in read) > MAX_UNDECIDED
+
+
+def _whole(read: list[float | None]) -> list[float] | None:
+    """`read` when it is one placement of the ranges, every half hour known; None otherwise."""
+    known = [s for s in read if s is not None]
+    return known if len(known) == SLOTS and any(known) and not _mixed(read) else None
 
 
 def read_before(store: Store, day: str) -> list[float] | None:
-    """The ranges read just before `day` (or on the last days of data, for a change to come)."""
+    """The ranges read just before `day` (or on the last days of data, for a change to come). The year only
+    fills the half hours the last weeks leave unknown: contradicted by one of them, or when they hold a
+    move themselves, it tells an older placement, and nothing is known."""
     end = min(_day_before(day), store.last_day())
-    for back in (READ_DAYS, YEAR):
-        found = _read_share(store, (date.fromisoformat(end) - timedelta(days=back - 1)).isoformat(), end)
-        if found:
-            return found
-    return None
+    recent, year = (
+        _read_share(store, (date.fromisoformat(end) - timedelta(days=back - 1)).isoformat(), end)
+        for back in (READ_DAYS, YEAR)
+    )
+    if found := _whole(recent):
+        return found
+    if _mixed(recent) or any(r in (0.0, 1.0) and r != y for r, y in zip(recent, year, strict=True)):
+        return None
+    return _whole(year)
 
 
 def _share(typed: tuple[dict, ...], day: str, season: str, read: list[float] | None) -> list[float] | None:
     """The shares in force on `day` for `season`, in the app's order (web/src/offpeak.ts periodOfDay):
-    the ranges typed with a season, else those read, else those typed for the whole year."""
+    the ranges typed with a season, else those read, else those typed for the whole year. A group « à
+    compter du » a day counts as typed with a season as soon as one of its ranges has one (seasonalOf)."""
     group = group_on(list(typed), day, season)
-    declared = any(r.get("season") for r in group)
+    declared = any(r.get("season") for r in typed if group and r.get("since") == group[0].get("since"))
     if group and (declared or read is None):
         return slot_shares(group)
     return read
@@ -232,18 +260,19 @@ def _hours(store: Store, first: str, last: str) -> dict[str, dict[str, list[floa
 
 
 def year_of(store: Store) -> Year | None:
-    """The last twelve months of data; with the Linky when it covers enough of them. A day a room is not
-    wholly read by the hour, or without the meter when it is counted, is left out: never a 0."""
+    """The last twelve months of data; with the Linky when it covers enough of them. A day a room in
+    service (`rooms_due`) is missing or not wholly read by the hour, or without the meter when it is counted,
+    is left out: never a 0."""
     last = store.last_day()
     first = (date.fromisoformat(last) - timedelta(days=YEAR - 1)).isoformat()
     rooms = {r["id"]: r.get("category") for r in store.meta.get("rooms", []) if r.get("category") != "ignore"}
-    daily, hourly = store.daily(), _hours(store, first, last)
+    daily, hourly, due = store.daily(), _hours(store, first, last), rooms_due(store)
     meter = store.doc("linky").get("daily", {})
     good: dict[str, dict[str, list[float]]] = {}
     for i in range(YEAR):
         day = (date.fromisoformat(first) + timedelta(days=i)).isoformat()
         read = {room: daily[room][day] for room in rooms if day in daily.get(room, {})}
-        if not read:
+        if not read or any(room not in read for room in due(day)):
             continue
         by_hour = {room: hourly.get(room, {}).get(day, [0.0] * 24) for room in read}
         if all(sum(by_hour[room]) >= HOURLY_MIN_SHARE * wh for room, wh in read.items()):
@@ -408,7 +437,9 @@ def generate(store: Store, client=None) -> bool:
         return False
     names = alias_names(store)
     answer = claude.ask(TARIFF_NOTE, store, facts, client, period=change.period)
-    if answer.refused or not answer.text:
+    if not answer.text:
+        if not answer.refused:  # an answer cut before any word: paid once, as a refusal, not every night
+            claude.LEDGER.note_refusal(TARIFF_NOTE.name, change.period)
         return False
     claude.store_answer(
         store,

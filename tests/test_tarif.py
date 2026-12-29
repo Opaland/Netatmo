@@ -282,3 +282,113 @@ def test_the_workflow_hands_the_secret_and_the_stop():
     text = (ROOT / ".github/workflows/collect.yml").read_text()
     assert "OFFPEAK_JSON: ${{ secrets.OFFPEAK_JSON }}" in text and "vars.OFFPEAK_JSON" not in text
     assert "EXPLICATION_TARIF: ${{ vars.EXPLICATION_TARIF }}" in text
+
+
+# ------------------------------------------------------------------ found by the adverse review
+def lose(store: Store, room: str, days: range) -> None:
+    """The readings of a room over some days (counted back from LAST) never arrived."""
+    for i in days:
+        d = (LAST - timedelta(days=i)).isoformat()
+        store.doc(d[:4])["daily"][room].pop(d, None)
+        for h in range(24):
+            store.doc(f"{d[:4]}.hourly")["hourly"][room].pop(f"{d}T{h:02d}", None)
+
+
+def half_hours(store: Store, days: range, off_slots, silent=()) -> None:
+    """Half hours of the radiator: off-peak energy in `off_slots`, peak elsewhere, none in `silent`."""
+    for i in days:
+        d = (LAST - timedelta(days=i)).isoformat()
+        off = [500 if j in off_slots else 0 for j in range(48)]
+        peak = [0 if j in off_slots or j in silent else 500 for j in range(48)]
+        store.put(
+            f"{d[:4]}.room30",
+            "rooms",
+            "r1",
+            d,
+            [peak, [0 if j in silent else v for j, v in enumerate(off)]] + [None] * 2,
+        )
+
+
+NIGHT_OFF = {*range(44, 48), *range(12)}
+
+
+def test_a_day_a_room_in_service_is_missing_is_left_out(tmp_path):
+    """A water heater silent for weeks is unknown, not absent: the year would be told too cheap."""
+    store = home(tmp_path, offpeak=[typed(600, 1080)])
+    lose(store, "r2", range(100, 165))
+    assert facts_of(store)["jours_comptes"] == 300
+    lose(store, "r2", range(165, 166))
+    assert facts_of(store) is None
+
+
+def test_a_room_not_there_yet_or_switched_off_on_purpose_is_not_waited_for(tmp_path):
+    store = home(tmp_path, offpeak=[typed(600, 1080)])
+    lose(store, "r2", range(200, 365))  # fitted 200 days ago
+    assert facts_of(store)["jours_comptes"] == 365
+    store = home(tmp_path / "2", offpeak=[typed(600, 1080)])
+    lose(store, "r2", range(100))
+    store.meta["stopped_rooms"] = [{"room": "r2", "from": (LAST - timedelta(days=99)).isoformat()}]
+    assert facts_of(store)["jours_comptes"] == 365
+
+
+def test_a_plug_named_as_its_kind_does_not_block_the_night(tmp_path):
+    store, client = home(tmp_path, offpeak=[typed(600, 1080)]), FauxClaude([reponse("Rien.")])
+    for name in ("lave-linge", "sèche-linge", "hiver"):
+        store.doc("shelly").setdefault("daily", {})[name] = {LAST.isoformat(): 500}
+        store.doc("shelly").setdefault("plugs", {})[name] = {"name": name}
+    assert tariff.generate(store, client=client)
+    sent = json.dumps(client.created[0]["messages"], ensure_ascii=False)
+    assert "prise 2" in sent and "prise 3" in sent
+
+
+def test_two_placements_read_over_the_year_are_never_mixed(tmp_path):
+    """Moved 150 days ago (10:00 → 18:00), and nothing heats at 2:30 since: the year holds both."""
+    store = home(tmp_path, half_hours=False)
+    half_hours(store, range(150, 365), NIGHT_OFF)
+    half_hours(store, range(150), set(range(20, 36)), silent={5})
+    assert tariff.read_before(store, DAY) is None
+
+
+def test_the_year_fills_a_half_hour_the_last_weeks_leave_unknown(tmp_path):
+    store = home(tmp_path, half_hours=False)
+    half_hours(store, range(365), NIGHT_OFF)
+    half_hours(store, range(60), NIGHT_OFF, silent={5})
+    assert tariff.read_before(store, DAY) == [1.0 if i in NIGHT_OFF else 0.0 for i in range(48)]
+
+
+def test_a_move_inside_the_last_weeks_is_unknown(tmp_path):
+    store = home(tmp_path, half_hours=False)
+    half_hours(store, range(365), NIGHT_OFF)
+    half_hours(store, range(22), set(range(20, 36)))
+    assert tariff.read_before(store, DAY) is None
+
+
+def test_four_fifths_exactly_is_clear_on_both_sides(tmp_path):
+    store = home(tmp_path, half_hours=False)
+    for i in range(3):
+        d = (LAST - timedelta(days=i)).isoformat()
+        store.put(f"{d[:4]}.room30", "rooms", "r1", d, [[400] * 24 + [100] * 24, [100] * 24 + [400] * 24, None, None])
+    assert set(tariff.read_before(store, DAY)) == {0.0, 1.0}
+
+
+def test_a_group_with_one_season_wins_in_the_other_season_too(tmp_path):
+    """As in the app (seasonalOf): typed all year 10:00 → 18:00 plus a summer range, winter takes the first."""
+    old = [typed(600, 1080, None), typed(60, 180, None, "summer")]
+    store = home(tmp_path, offpeak=[*old, typed(720, 1200)])
+    before = tariff.shares(store, tariff.latest_change(store))["avant"]
+    assert [i for i, v in enumerate(before["winter"]) if v] == list(range(20, 36))
+
+
+def test_an_answer_without_text_is_paid_once(tmp_path):
+    store = home(tmp_path, offpeak=[typed(600, 1080)])
+    client = FauxClaude([reponse("", stop_reason="max_tokens") for _ in range(2)])
+    assert not tariff.generate(store, client=client) and not tariff.generate(store, client=client)
+    assert len(client.created) == 1
+
+
+def test_a_later_date_that_changes_nothing_does_not_hide_a_change(tmp_path):
+    day = (LAST - timedelta(days=5)).isoformat()
+    base = {"from": day, "offer": "edf-trv-base", "kva": 9}
+    # ranges typed for later, but the offer is no longer peak / off-peak: nothing moves that day
+    change = tariff.latest_change(home(tmp_path, days=3, offpeak=[typed(600, 1080)], contract=[*HPHC, base]))
+    assert change and change.day == day and change.after["offer"] == "edf-trv-base"

@@ -7,6 +7,7 @@ import { dayLong } from './glossary';
 import type { InsightUsage } from './data';
 import { pseudonymLegend, sentFacts, usageLine } from './insight';
 import { renderMarkdown } from './markdown';
+import type { TypedRange } from './offpeak';
 
 export interface TariffSide {
   cout_total_eur: number;
@@ -76,4 +77,21 @@ export function tariffNoteHtml(n: TariffNote, last: string): string {
           : ''
       }</details>
   </section>`;
+}
+
+/** #794: read by the collection (collector/reglages.py shared_offpeak). */
+export const OFFPEAK_SECRET = 'OFFPEAK_JSON';
+
+/** #794: hand the typed ranges to the collection, for the text of a change of tariff; '' when none is typed.
+ * `shared`: the contract is shared; `tokenHint`: why nothing can be saved from here, null when it can. */
+export function explainHtml(typed: readonly TypedRange[], shared: boolean, tokenHint: string | null): string {
+  if (!typed.length) return '';
+  if (!typed.some((r) => r.since)) return '<p class="hint muted">Pour faire expliquer un changement de plages par l’IA, saisissez les nouvelles « à compter du » jour annoncé.</p>';
+  // the collection prices the shared contract only (collector/tariff.py latest_change)
+  if (!shared) return '<p class="hint muted" id="hc-share-first">Pour faire expliquer ce changement par l’IA, partagez d’abord votre contrat (« Contrat partagé », dans Paramètres) : la collecte calcule avec lui.</p>';
+  return `<div class="controls"><button type="button" class="btn secondary" id="hc-explain"${tokenHint === null ? '' : ' disabled'}>Faire expliquer ce changement</button></div>
+    <p class="hint muted">${
+      tokenHint ??
+      `Ces plages sont scellées dans le secret du dépôt <code>${OFFPEAK_SECRET}</code>, et la collecte de la nuit calcule ce qu’elles changent pour vous. Avec une clé Anthropic, l’IA l’explique ici ; les heures elles-mêmes ne lui sont pas envoyées. « Effacer les plages saisies » ne retire pas cette copie : supprimez pour cela le secret dans GitHub.`
+    }</p>`;
 }
