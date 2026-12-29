@@ -438,9 +438,7 @@ def generate(store: Store, client=None) -> bool:
     names = alias_names(store)
     answer = claude.ask(TARIFF_NOTE, store, facts, client, period=change.period)
     if not answer.text:
-        if not answer.refused:  # an answer cut before any word: paid once, as a refusal, not every night
-            claude.LEDGER.note_refusal(TARIFF_NOTE.name, change.period)
-        return False
+        return False  # refused, or cut before any word: noted by `claude.ask`, paid once (#1178)
     claude.store_answer(
         store,
         TARIFF_NOTE,

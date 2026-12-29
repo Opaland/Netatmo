@@ -291,7 +291,8 @@ def test_the_way_back_of_the_readme_leaves_no_month_of_the_other_key(tmp_path, n
     later = Store(data, new)
     later.put("2028.hourly", "hourly", "r1", "2028-01-01T00", 1.0)
     later.save(HOME, ROOMS)
-    assert "2028-01.hourly" in files(data)
+    later_files = files(data)
+    assert "2028-01.hourly" in later_files
 
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     block = next(b for b in re.findall(r"```bash\n(.*?)```", text, re.S) if "data-avant-rekey" in b)
@@ -304,7 +305,7 @@ def test_the_way_back_of_the_readme_leaves_no_month_of_the_other_key(tmp_path, n
         assert (env["salt"], envelope_kdf(env)) == (keyinfo["salt"], parse_keyinfo(keyinfo)[1])
     assert Store(data, PASS).doc("2026.hourly") == VECTOR["merged"]["2026.hourly"]
     aside = tmp_path / "data-depuis-rekey"
-    assert set(files(aside)) == {"2028-01.hourly"}  # kept, not deleted
+    assert files(aside) == later_files  # everything collected since is kept, not only the new files
     assert f"/{aside.name}/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 

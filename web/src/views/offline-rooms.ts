@@ -160,10 +160,14 @@ export const stoppedIds = (): Set<string> => new Set(stoppedRooms().map((s) => s
 /** The same with the ids shown. */
 export const stoppedShown = (): Set<string> => new Set(stoppedRooms().map((s) => ds!.roomMap?.get(s.room) ?? s.room));
 
-/** The name of a room, from the id shown or the raw one (a bedroom of « Chambres » left out alone, #1182). */
+/** The name of a room, from the id shown or the raw one: a bedroom of « Chambres » left out alone (#1182) is said
+ * « Chambres (en partie) », as when it is silent for long: this view does not follow the bedrooms one by one. */
 export function roomNameShown(): (id: string) => string {
   const name = new Map([...(rawDataset() ?? ds!).meta.rooms, ...activeRooms()].map((r) => [r.id, r.name]));
-  return (id) => name.get(id) ?? id;
+  return (id) => {
+    const group = ds!.roomMap?.get(id);
+    return group && group !== id && name.has(group) ? name.get(group)! + PARTLY : (name.get(id) ?? id);
+  };
 }
 
 /** The raw rooms of `reasons` out of `records`, the ids shown left out entirely, the names and the sentence that says so (#570). */

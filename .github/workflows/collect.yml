@@ -357,7 +357,8 @@ jobs:
       # S-12.5: one open issue while a followed room stays below its threshold, closed when none
       # is. cold.txt holds pseudonyms and day counts only, never a room name or a temperature; or
       # « normale » (every followed room measured, none cold), or nothing: a room without recent
-      # reading is not judged, and nothing changes (#1174, like standby.txt below).
+      # reading is not judged, and nothing changes (#1174, like standby.txt below). « attente »: none cold
+      # but a room not measured: said once in the open issue, so that the next cold spell is told again.
       - name: Alerte froid prolongé
         if: success() && steps.check.outputs.configured == 'true'
         env:
@@ -368,13 +369,16 @@ jobs:
           title="🥶 Alerte froid prolongé"
           state=$(head -n 1 "$COLD_FILE" 2>/dev/null || true)
           case "$state" in
-            "- "*|normale) ;;
+            "- "*|normale|attente) ;;
             "") echo "Froid prolongé : non jugé cette nuit, rien ne change."; exit 0 ;;
             *) echo "::warning::État du froid prolongé illisible, alerte ignorée"; exit 0 ;;
           esac
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ "$state" != normale ]; then
+          if [ "$state" = attente ] && [ -z "$num" ]; then
+            echo "Froid prolongé : aucune pièce froide, une pièce suivie sans relevé récent."
+          elif [ "$state" != normale ]; then
             body="$(cat "$COLD_FILE")"
+            [ "$state" != attente ] || body="Plus aucune pièce relevée n'est sous le seuil. Une pièce suivie n'a pas de relevé récent : l'alerte reste ouverte en attendant."
             if [ -z "$num" ]; then
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION une pièce suivie est restée sous le seuil choisi :
 
@@ -391,7 +395,7 @@ jobs:
                   gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
           $body"
-                  echo froid >> "$PUSH_FILE"
+                  [ "$state" = attente ] || echo froid >> "$PUSH_FILE"
                   ;;
               esac
             fi

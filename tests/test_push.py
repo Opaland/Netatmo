@@ -548,6 +548,19 @@ STEP_CASES = [
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "3", "- autre", "comment", "froid\n"),
     ("Alerte froid prolongé", {"COLD_FILE": "normale\n"}, "3", "", "close", ""),
     ("Alerte froid prolongé", {"COLD_FILE": "normale\n"}, "", "", "", ""),
+    # a silent room keeps the issue open; the end of the cold spell is written, so the next one is told
+    ("Alerte froid prolongé", {"COLD_FILE": "attente\n"}, "", "", "", ""),
+    ("Alerte froid prolongé", {"COLD_FILE": "attente\n"}, "3", "- un", "comment", ""),
+    (
+        "Alerte froid prolongé",
+        {"COLD_FILE": "attente\n"},
+        "3",
+        "Mise à jour :\n\nPlus aucune pièce relevée n'est sous le seuil. Une pièce suivie n'a pas de relevé récent : "
+        "l'alerte reste ouverte en attendant.",
+        "",
+        "",
+    ),
+    ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "3", "Plus aucune pièce relevée", "comment", "froid\n"),
     # #1174: not measured (empty) changes nothing
     ("Alerte froid prolongé", {"COLD_FILE": ""}, "3", "- un", "", ""),
     ("Alerte froid prolongé", {"COLD_FILE": "autre chose\n"}, "3", "- un", "", ""),

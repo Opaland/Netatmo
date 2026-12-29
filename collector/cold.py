@@ -59,6 +59,16 @@ def parse_cold_alert(raw: str) -> dict | None:
     return {"threshold": threshold, "days": days, "rooms": rooms}
 
 
+def cold_unreadable(raw: str) -> bool:
+    """A setting is there and cannot be read: the rooms to follow are unknown, nothing is judged (#1174)."""
+    try:
+        if raw.strip():
+            parse_cold_alert(raw)
+    except ColdError:
+        return True
+    return False
+
+
 def cold_config(raw: str, warn) -> dict | None:
     """COLD_ALERT_JSON if set and valid; None otherwise (an invalid value is reported, not quoted)."""
     raw = raw.strip()
@@ -141,9 +151,16 @@ def cold_alerts(
     return lines, counts
 
 
-def write_cold_file(lines: list[str], judged: bool = True) -> None:
-    """One line per cold room for the workflow's alert issue (never a name or a value).
-    `judged`: every followed room has a recent reading (`alert_text`)."""
+ATTENTE = "attente"  # none cold among the rooms measured, but one was not: the open alert says so and waits
+
+
+def write_cold_file(lines: list[str], counts: dict[str, int], unreadable: bool = False) -> None:
+    """One line per cold room for the workflow's alert issue (never a name or a value), else a word
+    (`alert_text`): nothing when no followed room has a recent reading or the setting is `unreadable`."""
     path = os.environ.get("COLD_FILE")
-    if path:
-        Path(path).write_text(alert_text(lines, judged), encoding="utf-8")
+    if not path:
+        return
+    text = alert_text(lines, not counts["sans_mesure"] and not unreadable)
+    if not text and counts["suivies"] > counts["sans_mesure"]:
+        text = f"{ATTENTE}\n"
+    Path(path).write_text(text, encoding="utf-8")

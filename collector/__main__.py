@@ -34,7 +34,7 @@ from .api import IntuisClient
 from .appliances import meta_flag as appliance_note_flag
 from .budget import METER, CallCapReached, caps_from_env
 from .claude_budget import LEDGER, IABlocked, write_alert_file
-from .cold import cold_alerts, cold_config, write_cold_file
+from .cold import cold_alerts, cold_config, cold_unreadable, write_cold_file
 from .config import Settings
 from .daynote import meta_flag as day_note_flag
 from .errors import SourceError
@@ -646,12 +646,13 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     fires = _stove_fires(store, home, stopped)
     if fires:
         extra["stove_fires"] = fires  # #469: encrypted meta only, never a line of the log
-    cold = cold_config(household_setting("COLD_ALERT_JSON"), _warn)
+    cold_raw = household_setting("COLD_ALERT_JSON")
+    cold = cold_config(cold_raw, _warn)
     if cold:
         extra["cold_alert"] = cold
     stops = _alert_stops(store, [{"id": r.id, "category": r.category} for r in home.rooms])
     cold_lines, cold_counts = cold_alerts(store, cold, stopped=stops)
-    write_cold_file(cold_lines, judged=not cold_counts["sans_mesure"])
+    write_cold_file(cold_lines, cold_counts, unreadable=cold_unreadable(cold_raw))
     changed = syncer.save(home, extra)
     write_refused_file(store.refused)
     write_unusual_file(_unusual_yesterday(store, home.timezone))

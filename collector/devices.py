@@ -255,6 +255,7 @@ def collect_status(
         if setup:
             info["setup"] = setup
         store.put(DOC, "modules", key, None, info)
+    told: set[str] = set()  # the modules whose state was read tonight
     for m in status:
         mid = str(m["id"])
         key = keys[mid]
@@ -267,6 +268,7 @@ def collect_status(
         ok = answering(m, now)
         if ok is None:
             continue
+        told.add(mid)
         store.put(DOC, "reach", key, day, int(ok))
         if not is_gateway(m):
             links.append(m.get("reachable") is False)
@@ -275,6 +277,15 @@ def collect_status(
             counts["unreachable"] += 1
             reach = store.doc(DOC)["reach"][key]
             by_type.setdefault(type_label(kind), []).append(since_day(reach, day))
+    # #1174: a module still declared, out of reach at its last reading and missing from this answer, has
+    # not come back: it stays in the alert until it answers
+    for mid in declared if status else ():
+        info = store.doc(DOC)["modules"].get(keys[mid]) or {}
+        reach = store.doc(DOC).get("reach", {}).get(keys[mid]) or {}
+        silent = mid not in told and reach and reach[max(reach)] == 0
+        if silent and not stopped_on(stopped, mod_room.get(mid) or info.get("room"), day):
+            counts["unreachable"] += 1
+            by_type.setdefault(type_label(info.get("type")), []).append(since_day(reach, max(reach)))
     for label, starts in sorted(by_type.items()):
         n = len(starts)
         plural = "s" if n > 1 else ""

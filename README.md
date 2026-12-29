@@ -169,20 +169,21 @@ relancez.
 **Retour arrière** : `git revert` du commit « data: rechiffrement (dérivation : argon2id) » remet les
 fichiers PBKDF2, que la même phrase ouvre (si la phrase a changé, remettez aussi l'ancienne dans
 `DATA_PASSPHRASE`) : seulement si rien n'a été collecté depuis. Sinon, remettez la copie d'avant
-(`data-avant-rekey/`, ou l'artefact **avant-rekey** décompressé sous ce nom) en mettant d'abord de côté
-les fichiers créés depuis, comme un nouveau mois (#1180) : chiffrés avec la clé d'après, ils
+(`data-avant-rekey/`, ou l'artefact **avant-rekey** décompressé sous ce nom) en gardant d'abord une copie de tout
+et en retirant les fichiers créés depuis, comme un nouveau mois (#1180) : chiffrés avec la clé d'après, ils
 resteraient illisibles dans l'application.
 
 ```bash
-mkdir -p data-depuis-rekey
-test -f data-avant-rekey/keyinfo.json && for f in data/*.enc.json; do   # rien ne bouge sans la copie
-  [ -e "data-avant-rekey/${f##*/}" ] || mv "$f" data-depuis-rekey/
-done
+test -f data-avant-rekey/keyinfo.json && mkdir data-depuis-rekey && cp data/* data-depuis-rekey/ &&   # rien ne bouge sans la copie
+for f in data/*.enc.json; do
+  [ -e "data-avant-rekey/${f##*/}" ] || rm "$f"
+done &&
 cp data-avant-rekey/* data/
 ```
 
-`data-depuis-rekey/` (jamais commité) garde ce qui a été collecté depuis dans ces fichiers, lisible avec
-la phrase d'après ; ce qui a été ajouté depuis aux autres fichiers est remplacé par la copie.
+`data-depuis-rekey/` (jamais commité) garde tout ce qui a été collecté depuis, lisible avec la phrase d'après ;
+dans `data/`, ce qui a été ajouté depuis est remplacé par la copie. Station Netatmo : son jeton change à chaque
+connexion, celui de la copie a probablement expiré ; si la collecte le refuse, autorisez de nouveau la station.
 
 Les deux dérivations restent lisibles par l'application et la collecte. Les notes déjà rechiffrées sur
 un appareil sont reprises de la même façon dans l'autre sens.

@@ -69,6 +69,9 @@ const inBoth = <T>(spans: Record<string, Span[]>, stopped: { room: string; from:
 const all: Span = [FIRST, LAST];
 /** The child's radiator is read since June 2025 only: counted, it made « +50 % » of a home that changed nothing. */
 const ADDED = { salon: [all], parents: [all], enfant: [['2025-06-01', LAST] as Span] };
+/** « Chambres » does not follow the bedrooms one by one: the one left out keeps the name of the group. */
+const PART = 'Chambres (en partie)';
+const named = <T>(x: T): T => JSON.parse(JSON.stringify(x).replaceAll('Chambre enfant', PART)) as T;
 const PHRASE = 'hors Chambre enfant (ajouté le 1er juin 2025)';
 /** The parents' radiator switched off on purpose since: a real fall, which does not keep the child's. */
 const ONE_OFF = { ...ADDED, parents: [[FIRST, '2025-12-31'] as Span] };
@@ -82,10 +85,10 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     };
     const [rooms, grouped] = inBoth(ADDED, [], read);
     expect(rooms).toEqual({ pct: 0, spent: 620, unmeasured: { names: ['Chambre enfant'], phrase: PHRASE } });
-    expect(grouped).toEqual(rooms);
+    expect(grouped).toEqual(named(rooms));
     const [off, offGrouped] = inBoth(ONE_OFF, STOP, read);
     expect(off).toMatchObject({ pct: -50, unmeasured: { phrase: PHRASE } });
-    expect(offGrouped).toEqual(off);
+    expect(offGrouped).toEqual(named(off));
   });
 
   it('deux périodes comparées (rapport, Année par année, hivers, Pièces)', () => {
@@ -96,17 +99,17 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     const [rooms, grouped] = inBoth(ADDED, [], read);
     expect(rooms).toEqual({ pct: 0, phrase: PHRASE, names: ['Chambre enfant'], ids: ['enfant'] });
     // the row « Chambres » is still compared, on the other bedroom
-    expect(grouped).toEqual({ ...rooms, ids: [] });
+    expect(grouped).toEqual({ ...named(rooms), ids: [] });
     const [off, offGrouped] = inBoth(ONE_OFF, STOP, read);
     expect(off).toMatchObject({ pct: -50, phrase: PHRASE });
     expect(offGrouped.pct).toBe(-50);
-    expect(offGrouped.phrase).toBe(PHRASE);
+    expect(offGrouped.phrase).toBe(named(PHRASE));
   });
 
   it('toutes les chambres sans relevé l’an dernier : « Chambres » sort en entier', () => {
     const c = inBoth({ salon: [all], enfant: ADDED.enfant }, [], (d) => comparedYears(d.records, ...JAN));
     expect(c.map((x) => [...x.ids])).toEqual([['enfant'], ['__bedrooms__']]);
-    expect(c[1].phrase).toBe(PHRASE);
+    expect(c[1].phrase).toBe(named(PHRASE));
   });
 
   it('« Cette semaine »', () => {
@@ -116,8 +119,8 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     };
     const [rooms, grouped] = inBoth(ADDED, [], read);
     expect(rooms).toEqual({ climate: 0, noClimate: null, leftOut: [['enfant', '2025-06-01']] });
-    expect(grouped).toEqual(rooms);
-    expect(roomNameShown()('enfant')).toBe('Chambre enfant');
+    expect(grouped).toEqual(named(rooms));
+    expect(roomNameShown()('enfant')).toBe(PART);
     // the days the room left out lost do not take the week away, grouped or not
     const holed = { ...ADDED, enfant: [['2025-06-01', '2026-01-27'], ['2026-01-29', LAST]] as Span[] };
     const [h1, h2] = inBoth(holed, [], read);
@@ -132,10 +135,10 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     expect(rooms[0]).toBe('Hors Chambre enfant (ajouté le 1er juin 2025).');
     expect(rooms[1]).toMatch(/0\s%/);
     expect(rooms[1]).not.toMatch(/50\s%/);
-    expect(grouped).toEqual(rooms);
+    expect(grouped).toEqual(named(rooms));
     const [off, offGrouped] = inBoth(ONE_OFF, STOP, read);
     expect(off[1]).toMatch(/−50\s%/);
-    expect(offGrouped).toEqual(off);
+    expect(offGrouped).toEqual(named(off));
   });
 
   it('question « quelle pièce » : les chambres comparées sans celle qui n’était pas relevée', () => {
@@ -143,7 +146,7 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     const [rooms, grouped] = inBoth(ADDED, [], read);
     expect(rooms[0]).toMatch(/^Aucune pièce n’a augmenté/);
     expect(rooms[2]).toBe('Hors Chambre enfant (ajouté le 1er juin 2025).');
-    expect(grouped).toEqual(rooms.map((l) => l.replace('Chambre parents', 'Chambres')));
+    expect(grouped).toEqual(named(rooms).map((l) => l.replace('Chambre parents', 'Chambres')));
   });
 
   it('« Mes gestes »', () => {
@@ -155,10 +158,10 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     // the radiator added on the day of the act
     const [rooms, grouped] = inBoth({ ...ADDED, enfant: [[DAY, LAST]] }, [], read);
     expect(rooms).toEqual({ pct: 0, leftOut: [['enfant', DAY]] });
-    expect(grouped).toEqual(rooms);
+    expect(grouped).toEqual(named(rooms));
     const [off, offGrouped] = inBoth({ ...ADDED, parents: [[FIRST, '2026-01-03']], enfant: [[DAY, LAST]] }, [{ room: 'parents', from: DAY }], read);
     expect(off).toMatchObject({ pct: -50 });
-    expect(offGrouped).toEqual(off);
+    expect(offGrouped).toEqual(named(off));
   });
 
   it('« Expliquer un mois »', () => {
@@ -170,23 +173,26 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     const read = () => text(/id="explain-sentence">(.*?)<\/p>/s.exec(page())![1]);
     const [rooms, grouped] = inBoth(ADDED, [], read);
     expect(rooms).toMatch(/à peu près autant qu’en janvier 2025 \(0 %\)/);
-    expect(grouped).toBe(rooms);
+    expect(grouped).toBe(named(rooms));
     // with the meter, the bedroom is counted in the other usages, and named there
     const metered = (d: Dataset) => {
       for (const day of d.weather!.keys()) d.linky.set(day, 50);
       return text(page());
     };
-    for (const shown of inBoth(ADDED, [], metered)) expect(shown).toContain('dont Chambre enfant (ajouté le 1er juin 2025)');
+    const [m1, m2] = inBoth(ADDED, [], metered);
+    expect(m1).toContain('dont Chambre enfant (ajouté le 1er juin 2025)');
+    expect(m2).toContain(`dont ${PART} (ajouté le 1er juin 2025)`);
+    expect(m2).not.toContain('Chambre enfant');
     // the other bedroom out of reach a few days does not bring the one added back
     const [h1, h2] = inBoth({ ...ADDED, parents: [[FIRST, '2026-01-09'], ['2026-01-15', LAST]] }, [], () => /\((−\d+ %)/.exec(read())![1]);
     expect(h1).toBe('−8 %');
     expect(h2).toBe(h1);
   });
 
-  it('une chambre coupée au tableau est reconnue par son nom', () => {
+  it('une chambre coupée au tableau est reconnue', () => {
     const d = load({ ...ADDED, enfant: [['2025-06-01', '2026-01-28']] }, [], true);
     Object.assign((h.raw as Dataset).meta, { electric_panel: { boards: [{ name: 'T', rows: [{ rcd: '', breakers: [{ label: 'x', amps: 16, use: 'radiateur', room: 'enfant', off: true }] }] }] } });
-    expect(homeScope(d.records, ...JAN).unmeasured.names).toEqual(['Chambre enfant']);
-    expect([...cutNow()]).toEqual(['Chambres', 'Chambre enfant']);
+    expect(homeScope(d.records, ...JAN).unmeasured.names).toEqual([PART]);
+    expect([...cutNow()]).toEqual(['Chambres', PART]);
   });
 });
