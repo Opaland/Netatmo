@@ -118,8 +118,11 @@ export function answer(q: QuestionId, month: string, input: QuestionInput): Answ
   return out;
 }
 
+/** Every room left out of an answer, whatever the reason: a group all of whose bedrooms are out is named whole (#1190). */
+const leftOut = (out: Map<string, string | null>, silent: Set<string>) => new Set([...out.keys(), ...silent]);
+
 /** « Hors Bureau et Salon : trop de jours sans relevé. » */
-const silentText = (rooms: Set<string>, name: QuestionInput['roomName']) => `Hors ${andList([...new Set([...rooms].map((id) => name(id, rooms)))].sort((a, b) => a.localeCompare(b, 'fr')))} : trop de jours sans relevé.`;
+const silentText = (rooms: Set<string>, name: QuestionInput['roomName'], left: ReadonlySet<string>) => `Hors ${andList([...new Set([...rooms].map((id) => name(id, left)))].sort((a, b) => a.localeCompare(b, 'fr')))} : trop de jours sans relevé.`;
 
 /** « Comparaison sur les 24 jours relevés les deux années. » */
 const daysText = (n: number) => `Comparaison sur les ${n} jours relevés les deux années.`;
@@ -158,8 +161,8 @@ function why(month: string, first: string, end: string, input: QuestionInput): A
   if (now <= 0) return cannot(`aucune consommation relevée en ${monthLabel(month)}`);
   if (before <= 0) return cannot(`pas de données pour ${prevLabel}, il faut un an d’historique pour comparer`);
   const lines: string[] = [];
-  if (out.size) lines.push(`${capital(unmeasuredPhrase(out, roomName))}.`);
-  if (silent.size) lines.push(silentText(silent, roomName));
+  if (out.size) lines.push(`${capital(unmeasuredPhrase(out, roomName, leftOut(out, silent)))}.`);
+  if (silent.size) lines.push(silentText(silent, roomName, leftOut(out, silent)));
   const c = cost?.(first, end) ?? null;
   const cb = cost?.(pf, pe) ?? null;
   const p = pctChange(now, before)!;
@@ -225,8 +228,8 @@ function normal(month: string, first: string, end: string, input: QuestionInput)
   if (!v && seen.few) return cannot(`trop peu de jours relevés en ${monthLabel(month)} (${seen.read} sur ${seen.total})`);
   if (!v) return cannot(`il n’y a ni consommation en ${monthLabel(month)}, ni le même mois une année précédente pour comparer`);
   const lines = [
-    ...(out.size ? [`${capital(unmeasuredPhrase(out, input.roomName))}.`] : []),
-    ...(silent.size ? [silentText(silent, input.roomName)] : []),
+    ...(out.size ? [`${capital(unmeasuredPhrase(out, input.roomName, leftOut(out, silent)))}.`] : []),
+    ...(silent.size ? [silentText(silent, input.roomName, leftOut(out, silent))] : []),
     `${capital(monthLabel(month))} : ${kwh(v.actual)}, pour ${kwh(v.expected)} attendus ${v.climate ? 'à climat égal (degrés-jours des années précédentes)' : 'd’après les années précédentes (sans correction météo)'}, soit ${pct(v.pct)}.`,
     ...(lostText(lostDaysIn(records, lost, first, end).size) ? [`${lostText(lostDaysIn(records, lost, first, end).size)}.`] : []),
     v.level === 'normal'
@@ -242,7 +245,7 @@ function room(month: string, first: string, end: string, input: QuestionInput): 
   const { roomName } = input;
   const { out, records, silent, cut, days, tooFew } = twoMonths(input, month, first, end);
   if (tooFew) return tooFew;
-  const left = [...(out.size ? [`${capital(unmeasuredPhrase(out, roomName))}.`] : []), ...(silent.size ? [silentText(silent, roomName)] : []), ...(cut.size ? [daysText(days)] : [])];
+  const left = [...(out.size ? [`${capital(unmeasuredPhrase(out, roomName, leftOut(out, silent)))}.`] : []), ...(silent.size ? [silentText(silent, roomName, leftOut(out, silent))] : []), ...(cut.size ? [daysText(days)] : [])];
   const prevLabel = monthLabel(shiftMonth(month, -12));
   const list = [...roomDeltas(records, first, end)].filter(([, d]) => d.before > 0).map(([id, d]) => ({ id, ...d, diff: d.now - d.before }));
   if (!list.length) return cannot(`aucune pièce n’a de consommation en ${prevLabel} pour comparer`);

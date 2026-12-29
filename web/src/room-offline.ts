@@ -623,9 +623,8 @@ export function referenceUnmeasured(records: DayRecord[], from: string, to: stri
  * comparées) », or '' — the one sentence for the rooms of unmeasuredReasons (`name` of each id, told
  * all the rooms left out: a group whose every bedroom is out is named whole, once, #1190).
  */
-export function unmeasuredPhrase(reasons: Map<string, string | null>, name: (id: string, out: ReadonlySet<string>) => string): string {
+export function unmeasuredPhrase(reasons: Map<string, string | null>, name: (id: string, out: ReadonlySet<string>) => string, out: ReadonlySet<string> = new Set(reasons.keys())): string {
   if (!reasons.size) return '';
-  const out = new Set(reasons.keys());
   const items = [...reasons]
     .map(([id, added]) => ({ n: name(id, out), added }))
     .sort((a, b) => a.n.localeCompare(b.n, 'fr'))

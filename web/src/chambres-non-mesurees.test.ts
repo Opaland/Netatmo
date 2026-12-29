@@ -128,6 +128,10 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
     const gone: Span[] = [[FIRST, '2026-01-10']];
     const s = load({ salon: [all], parents: gone, enfant: gone }, [], true);
     expect(answer('why', '2026-01', { ...input, records: s.records, roomName: askedRoomName(), lost: offlineInfo().lost }).lines[0]).toMatch(/^Hors Chambres\s: trop de jours sans relevé\.$/);
+    // one added since, the other silent: two reasons, still no bedroom kept
+    const m = load({ salon: [all], parents: ADDED.enfant, enfant: gone }, [], true);
+    const mixed = { ...input, records: m.records, roomName: askedRoomName(), stopped: stoppedIds(), lost: offlineInfo().lost };
+    for (const q of ['normal', 'why', 'room'] as QuestionId[]) expect(answer(q, '2026-01', mixed).lines.join(' '), q).toMatch(/Hors Chambres \(ajouté le 1er juin 2025\)\. Hors Chambres\s: trop de jours sans relevé\./);
   });
 
   it('« Cette semaine »', () => {
