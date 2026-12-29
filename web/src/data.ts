@@ -7,6 +7,7 @@ import type { ShellyDoc } from './breakdown';
 import type { Coverage } from './checks';
 import { type DevicesDoc, type StationHealth, type TempoCheck, fillTempo } from './devices';
 import type { DayHours, Night, StationHourly } from './comfort';
+import { type FineKind, mergeParts, partNames } from './month-files';
 import { type Envelope, type KeyInfo, decryptEnvelope, deriveKey } from './crypto';
 import { migrateSealed, recordSealParams } from './sealed-notes';
 import { plugConfigured } from './plug-sources';
@@ -225,6 +226,11 @@ async function optional<T>(source: Source, name: string, key: CryptoKey): Promis
   }
 }
 
+/** #988: the document of each year of a fine series: its yearly file and its monthly files. */
+function yearDocs<T extends object>(ds: Dataset, kind: FineKind, years: number[]): Promise<(T | null)[]> {
+  return Promise.all(years.map(async (y) => mergeParts(await Promise.all(partNames(ds.meta, kind, y).map((n) => optional<T>(ds.source, n, ds.key))))));
+}
+
 export async function keyInfo(source: Source): Promise<KeyInfo> {
   return getJson<KeyInfo>(`${dataDir(source)}/keyinfo.json`);
 }
@@ -404,9 +410,7 @@ export function loadHourly(ds: Dataset, since?: string): Promise<Hourly> {
 
 async function fetchHourly(ds: Dataset, years: number[]): Promise<Hourly> {
   const out: Hourly = new Map();
-  const docs = await Promise.all(
-    years.map((y) => optional<{ hourly?: Record<string, Record<string, number>> }>(ds.source, `${y}.hourly`, ds.key)),
-  );
+  const docs = await yearDocs<{ hourly?: Record<string, Record<string, number>> }>(ds, 'hourly', years);
   // #550: an hour in two year files: the value of the file of its own year (mergeYear)
   docs.forEach((doc, i) => mergeYear(doc?.hourly, years[i], out, (wh: number) => wh / 1000));
   return out;
@@ -441,9 +445,7 @@ export function loadStationHourly(ds: Dataset): Promise<StationHourly> {
 async function fetchStationHourly(ds: Dataset): Promise<StationHourly> {
   const out: StationHourly = new Map();
   const years = ds.meta.station_hourly_years ?? [];
-  const docs = await Promise.all(
-    years.map((y) => optional<{ hourly?: Record<string, Record<string, [number | null, number | null, number | null]>> }>(ds.source, `${y}.station_h`, ds.key)),
-  );
+  const docs = await yearDocs<{ hourly?: Record<string, Record<string, [number | null, number | null, number | null]>> }>(ds, 'station_h', years);
   docs.forEach((doc, i) => mergeYear(doc?.hourly, years[i], out)); // #550: as the energy
   return out;
 }
@@ -517,7 +519,7 @@ export function loadCurve(ds: Dataset): Promise<Map<string, number>> {
 
 async function fetchCurve(ds: Dataset): Promise<Map<string, number>> {
   const years = (ds.meta as Meta & { linky_curve_years?: number[] }).linky_curve_years ?? [];
-  const docs = await Promise.all(years.map((y) => optional<import('./curve').CurveDoc>(ds.source, `${y}.linky30`, ds.key)));
+  const docs = await yearDocs<import('./curve').CurveDoc>(ds, 'linky30', years);
   return (await import('./curve')).curveOfDocs(docs, years); // #550: as the energy; #582: with the marks
 }
 
@@ -537,7 +539,7 @@ export function loadRoom30(ds: Dataset, since?: string): Promise<Room30> {
     if (years.every((y) => have.has(String(y)))) return q;
   }
   return once(caches.room30, ds, years.join(','), async () => {
-    const docs = await Promise.all(years.map((y) => optional<Room30Doc>(ds.source, `${y}.room30`, ds.key)));
+    const docs = await yearDocs<Room30Doc>(ds, 'room30', years);
     return (await import('./room30')).mergeDocs(docs, years);
   });
 }
