@@ -1,8 +1,18 @@
 # Historique des versions
 
-## v3.4.1 — 29 décembre 2026 : des températures sans trou
+## v3.5.0 — 29 décembre 2026 : des réglages proposés, un tarif expliqué
 
 ### Moteur (collecteur)
+
+#### Nouveautés : fonctionnalités
+
+- **Réglages de chauffage proposés** (#792, D196) : la nuit qui suit l'analyse du mois, la collecte cherche les
+  pièces dont la programmation ne baisse pas la nuit ou en journée de semaine et calcule ce qu'un degré de moins
+  ferait gagner ; Claude en choisit trois au plus et les explique. Budget propre de 0,30 $ par mois ;
+  `PROPOSITIONS_REGLAGE=0` l'arrête. Aucun vrai appel n'a encore été fait : essayé avec un client factice.
+- **Un nouveau tarif expliqué** (#794, D195) : quand un changement de plages ou d'offre est partagé, la collecte
+  compte les 12 derniers mois avec l'ancien et le nouveau tarif et Claude explique l'écart. Budget propre de
+  0,30 $ par mois ; `EXPLICATION_TARIF=0` l'arrête. Aucun vrai appel n'a encore été fait.
 
 #### Bugs corrigés
 
@@ -12,6 +22,13 @@
   au retour de la source, et une période que la source refuse toujours est abandonnée après 30 nuits (#1150).
 
 ### Application
+
+#### Nouveautés : fonctionnalités
+
+- **« Réglages proposés » dans Mes plannings** (#792) : la pièce, la consigne, le moment et le gain estimé.
+  L'application ne modifie jamais la programmation Intuis.
+- **Faire expliquer un nouveau tarif** (#794) : les nouvelles plages partagées par un geste, puis ce qu'elles
+  changent pour ce foyer, en euros sur l'année.
 
 #### Bugs corrigés
 
