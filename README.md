@@ -687,7 +687,7 @@ quelques centimes par semaine, dans les plafonds ci-dessus. Le texte est chiffr�
 
 Avec la clé `ANTHROPIC_API_KEY`, la nuit qui suit l'analyse du mois, la collecte cherche dans les relevés à la
 demi-heure les pièces dont la programmation **ne baisse pas** la nuit (de 22 h à 7 h) ou en journée du lundi au
-vendredi (de 9 h à 17 h) : la consigne y est au moins celle du soir. Pour chacune elle calcule ce qu'un degré de
+vendredi (de 9 h à 17 h) : elle y reste à la consigne la plus haute de la pièce. Pour chacune elle calcule ce qu'un degré de
 moins ferait gagner à ce moment-là (environ 7 % de sa consommation, au prix du contrat). Claude en choisit **trois au
 plus** et les explique ; les chiffres affichés sont ceux du code. Rien n'est proposé sous 17 °C, ni pour une pièce
 déjà plus froide que la consigne proposée, ni pour un radiateur arrêté exprès ; les jours d'absence sont écartés.

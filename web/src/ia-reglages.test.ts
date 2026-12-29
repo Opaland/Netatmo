@@ -22,10 +22,10 @@ describe('reglagesOf : la forme écrite par le collecteur, ou rien', () => {
   it.each([null, 3, [], {}, { ...DOC, proposals: [] }, { ...DOC, proposals: 'x' }, { ...DOC, period: 4 }, { ...DOC, model: undefined }])('refuse %j', (bad) => expect(reglagesOf(bad)).toBeNull());
 });
 
-describe('monthBefore : le dernier mois complet des données', () => {
+describe('monthBefore : le mois avant le dernier jour, même en cours', () => {
   it.each([
     ['2026-12-28', '2026-11'],
-    ['2026-12-31', '2026-12'],
+    ['2026-12-31', '2026-11'],
     ['2027-01-01', '2026-12'],
   ])('%s → %s', (day, month) => expect(monthBefore(day)).toBe(month));
 });
@@ -49,8 +49,10 @@ describe('reglagesHtml', () => {
     expect(out).not.toContain('Lave-linge');
   });
 
-  it('disparaît quand son mois n’est plus le dernier mois complet', () => {
-    expect(reglagesHtml(doc, '2026-12-31')).toBe('');
+  it('reste jusqu’à la fin du mois suivant, puis disparaît', () => {
+    expect(reglagesHtml(doc, '2026-11-30')).not.toBe('');
+    expect(reglagesHtml(doc, '2026-12-31')).not.toBe('');
+    expect(reglagesHtml(doc, '2027-01-01')).toBe('');
     expect(reglagesHtml(doc, '2027-02-03')).toBe('');
   });
 
@@ -59,6 +61,8 @@ describe('reglagesHtml', () => {
     expect(grouped).toContain('Une proposition concerne les chambres');
     expect(grouped).toContain('Salon');
     expect(grouped).not.toMatch(/Chambre\b|envoyé à l'IA/);
+    // no bedroom kept by the AI: what was sent still names them all
+    expect(reglagesHtml(doc, LAST, () => false)).not.toContain("envoyé à l'IA");
   });
 
   it('échappe le texte et dit les nombres non vérifiés', () => {

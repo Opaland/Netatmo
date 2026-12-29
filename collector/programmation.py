@@ -6,13 +6,13 @@ writes two or three sentences on each. The app never changes a schedule: the own
 
 A change is « 1 °C less at a moment when the room is not lowered », for two moments (`MOMENTS`): the
 night, and the daytime of the weekdays. « Not lowered »: the usual (median) requested temperature of the
-moment is at least that of the evening, when the home is lived in. Nothing measures whether a room is used:
-the facts say so, and the text of the daytime must keep it as a condition.
+moment is the room's comfort, the highest one asked on a usual day (`_comfort`). Nothing measures whether a
+room is used: the facts say so, and the text of the daytime must keep it as a condition.
 
 What bounds a change (« proposée, à confirmer », D195):
 - the rule of the review (#722): `SAVING_PCT_PER_C` % per degree, `LOWER_BY_C` °C, here on the kWh of the
-  moment only; euros at the price in force each day, off-peak and peak apart. Under 1 kWh in the month, no
-  change; under 1 €, the kWh alone are said;
+  moment only, and there of the half hours asked above the proposal; euros at the price in force each
+  day, off-peak and peak apart. Under 1 kWh in the month, no change; under 1 €, the kWh alone are said;
 - never under `FLOOR_C`: 17 °C, what the ADEME advises for a bedroom at night and an empty room;
 - none for a room already colder than what would be asked (it would save nothing), nor for a radiator
   switched off on purpose (#346);
@@ -68,7 +68,6 @@ def _slots(start: int, end: int) -> frozenset[int]:
     return frozenset(2 * h + k for h in hours for k in (0, 1))
 
 
-EVENING = _slots(17, 22)  # the reference: the home is lived in
 MOMENTS = (
     # the night of the station's figures (station.NIGHT_START, NIGHT_END)
     Moment("nuit", "la nuit", "de 22 h à 7 h", _slots(22, 7)),
@@ -118,24 +117,36 @@ def _setpoint(days: dict[str, list[list[float | None]]], slots: frozenset[int]) 
     return median_low(values) if values else None
 
 
+def _comfort(days: dict[str, list[list[float | None]]]) -> float | None:
+    """The highest requested temperature of a usual day (the median of the days' highest: a boost now and
+    then does not count), weekdays or weekend, whichever is warmer. Not a fixed evening: a comfort that
+    starts at 20 h would read as « never lowered »."""
+    kinds: dict[bool, list[float]] = {}
+    for d, cols in days.items():
+        kinds.setdefault(date.fromisoformat(d).weekday() < 5, []).append(max(v for v in cols[3] if v is not None))
+    return max((median_low(v) for v in kinds.values()), default=None)
+
+
 def _track(store: Store, days: dict[str, list[list[float | None]]], moment: Moment) -> dict | None:
     """The change of one room at one moment, None when there is nothing to lower or to save."""
-    evening = _setpoint(days, EVENING)
+    comfort = _comfort(days)
     if moment.weekdays_only:
         days = {d: c for d, c in days.items() if date.fromisoformat(d).weekday() < 5}
     if len(days) < MIN_COMPARED_DAYS:
         return None
     asked = _setpoint(days, moment.slots)
-    if asked is None or evening is None or asked < evening:
+    if asked is None or comfort is None or asked < comfort:
         return None
     target = round(asked - LOWER_BY_C, 1)
-    temps = [v for cols in days.values() for i in moment.slots if (v := cols[2][i]) is not None]
+    # only the half hours asked above the proposal: the others are lowered already
+    counted = {d: [i for i in moment.slots if (cols[3][i] or 0) > target] for d, cols in days.items()}
+    temps = [v for d, cols in days.items() for i in counted[d] if (v := cols[2][i]) is not None]
     if target < FLOOR_C or not temps or sum(temps) / len(temps) <= target:
         return None
     contract = store.meta.get("contract")
     kwh, euros, priced = 0.0, 0.0, bool(contract)
     for d, cols in days.items():
-        hp, hc = (sum(cols[k][i] or 0 for i in moment.slots) / 1000 for k in (0, 1))
+        hp, hc = (sum(cols[k][i] or 0 for i in counted[d]) / 1000 for k in (0, 1))
         kwh += hp + hc
         price = _price_at(contract, d) if contract else None
         if price is None:
@@ -148,7 +159,7 @@ def _track(store: Store, days: dict[str, list[list[float | None]]], moment: Mome
     out = {
         "moment": moment.label,
         "consigne_du_moment_c": asked,
-        "consigne_du_soir_c": evening,
+        "consigne_la_plus_haute_c": comfort,
         "temperature_obtenue_c": round(sum(temps) / len(temps), 1),
         "consigne_proposee_c": target,
         "baisse_c": LOWER_BY_C,
@@ -161,9 +172,13 @@ def _track(store: Store, days: dict[str, list[list[float | None]]], moment: Mome
     return out
 
 
-def find_tracks(store: Store, month: str) -> tuple[dict | None, dict[str, tuple[str, Moment]]]:
-    """(the facts to send, id of a track -> (room id, moment)); (None, {}) without anything to propose."""
+def find_tracks(
+    store: Store, month: str, today: date | None = None
+) -> tuple[dict | None, dict[str, tuple[str, Moment]]]:
+    """(the facts to send, id of a track -> (room id, moment)); (None, {}) without anything to propose. A
+    radiator switched off on purpose by `today` (the end of the month by default) is none."""
     first, last = _month_bounds(month)
+    now = today.isoformat() if today else last
     away = home_away_hours(store.doc("roomstate").get("rooms", {}))
     every = days_between(first, last)
     days = [d for d in every if away.get(d, 0) < ALERT_AWAY_MIN_H]
@@ -171,7 +186,7 @@ def find_tracks(store: Store, month: str) -> tuple[dict | None, dict[str, tuple[
     found: list[tuple[str, Moment, dict]] = []
     for room in store.meta.get("rooms", []):
         rid = room["id"]
-        if room.get("category") != HEATING or stopped_on(store.meta.get("stopped_rooms"), rid, last):
+        if room.get("category") != HEATING or stopped_on(store.meta.get("stopped_rooms"), rid, now):
             continue
         read = _room_days(store, rid, days)
         for moment in MOMENTS:
@@ -259,7 +274,7 @@ def generate(store: Store, today: date | None = None, client=None, force: bool =
     month = due_month(store, today)
     if month is None or not claude.due(store, PROGRAMMATION, month, force=force):
         return False
-    facts, rooms = find_tracks(store, month)
+    facts, rooms = find_tracks(store, month, today)
     if facts is None:
         log.info("Réglages proposés : aucune piste ce mois-ci")
         return False

@@ -1647,7 +1647,8 @@ def setting_proposals(store: Store, today: date) -> str | None:
         gain = f"environ {fr(t['eur_economises'])} €, " if "eur_economises" in t else ""
         only = "Si la pièce est vide en semaine, demander" if "lundi" in t["moment"] else "Demander"
         return (
-            f"{t['piece']} reste à {fr(t['consigne_du_moment_c'])} °C {t['moment']}, comme le soir. "
+            f"{t['piece']} reste à {fr(t['consigne_du_moment_c'])} °C {t['moment']}, "
+            "comme au plus chaud de la journée. "
             f"{only} {fr(t['consigne_proposee_c'])} °C à ce moment ferait gagner {gain}"
             f"{fr(t['kwh_economises'])} kWh sur le mois."
         )

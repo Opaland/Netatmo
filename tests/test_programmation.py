@@ -115,9 +115,32 @@ def test_a_moment_already_lowered_is_left_alone(tmp_path):
     assert [t["moment"] for t in tracks(home(tmp_path / "2", r1=plan(20, night=18)))] == [MOMENTS[1].label]
 
 
+def test_a_short_or_late_comfort_is_not_read_as_never_lowered(tmp_path):
+    """Comfort from 19 h 30 to 23 h only, then only at the weekend: lowered the rest of the time."""
+    late = [20 if 39 <= i < 46 else 18 for i in range(48)]
+    assert tracks(home(tmp_path, r1=late)) == []
+    store = home(tmp_path / "2", r1=plan(18))
+    draw(store, "r1", plan(20, night=18), days=[d for d in DAYS if d not in WEEKDAYS])
+    assert tracks(store) == []
+
+
+def test_only_the_half_hours_above_the_proposal_count(tmp_path):
+    """Lowered from midnight to 4 h already: 10 half hours of the night left out of the 18."""
+    asked = [16 if i < 8 else 20 for i in range(48)]
+    night = tracks(home(tmp_path, r1=asked))[-1]
+    assert night["moment"] == MOMENTS[0].label and night["chauffage_du_moment_kwh"] == 60.0
+
+
+def test_a_radiator_stopped_since_the_month_is_left_out(tmp_path):
+    store = home(tmp_path, r1=plan(20))
+    store.meta["stopped_rooms"] = [{"room": "r1", "from": "2025-12-01", "reason": "poele", "label": ""}]
+    client = FauxClaude()
+    assert not generate(store, today=DEC_2, client=client) and client.created == []
+
+
 def test_a_night_warmer_than_the_evening_is_found(tmp_path):
     (night,) = tracks(home(tmp_path, r1=plan(19, night=21, work=17)))
-    assert (night["consigne_du_moment_c"], night["consigne_du_soir_c"]) == (21, 19)
+    assert (night["consigne_du_moment_c"], night["consigne_la_plus_haute_c"]) == (21, 21)
 
 
 def test_never_under_17_degrees(tmp_path):

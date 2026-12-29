@@ -98,7 +98,7 @@ export async function mountPlannings(zone: HTMLElement | null) {
     ia === 'failed'
       ? card({ id: 'ia-reglages', title: REGLAGES_TITLE, body: `<p class="hint muted">${navigator.onLine ? 'Les propositions n’ont pas pu être lues.' : 'Disponible au prochain accès réseau.'}</p>` })
       : ia
-        ? reglagesHtml(ia, d.meta.last_day, (room) => !!d.roomMap?.has(room))
+        ? reglagesHtml(ia, d.meta.last_day, d.roomMap?.size ? (room) => d.roomMap!.has(room) : undefined)
         : '';
   zone.innerHTML = html(render(r30, rs ? homeAwayHours(rs) : new Map(), typed, proposed));
 }

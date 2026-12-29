@@ -49,9 +49,10 @@ export function reglagesOf(doc: unknown): Reglages | null {
   return proposals.length ? ({ ...d, proposals } as Reglages) : null;
 }
 
-/** The last complete month of the data: a proposal is about it, and no longer shown once it is not (the
- * schedule may have been changed since, and a month without a proposal writes nothing). */
-export const monthBefore = (lastDay: string) => addDays(`${addDays(lastDay, 1).slice(0, 7)}-01`, -1).slice(0, 7);
+/** The month before the last day of data (which may be still running): a proposal is shown until the end of
+ * the month after its own, then no longer (the schedule may have been changed since, and a month without a
+ * proposal writes nothing). */
+export const monthBefore = (lastDay: string) => addDays(`${lastDay.slice(0, 7)}-01`, -1).slice(0, 7);
 
 function sentHtml(doc: Reglages): string {
   const legend = pseudonymLegend(doc.pseudonyms).filter(([a]) => a.startsWith('Pièce '));
@@ -66,13 +67,13 @@ function sentHtml(doc: Reglages): string {
 }
 
 /**
- * The card, '' when there is nothing to show for the data's last complete month. `grouped`: the rooms
- * merged in the household view (their schedules are not detailed there): their proposals are counted,
- * never shown, and what was sent (it lists every room) is left out with them.
+ * The card, '' when its month is over (`monthBefore`). `grouped`, given in the household view only: the
+ * rooms merged there (their schedules are not detailed): their proposals are counted, never shown, and what
+ * was sent, which names every room, is left out whichever proposals were kept.
  */
-export function reglagesHtml(doc: Reglages, lastDay: string, grouped: (room: string) => boolean = () => false): string {
-  if (doc.period !== monthBefore(lastDay)) return '';
-  const shown = doc.proposals.filter((p) => !grouped(p.room));
+export function reglagesHtml(doc: Reglages, lastDay: string, grouped?: (room: string) => boolean): string {
+  if (doc.period < monthBefore(lastDay)) return '';
+  const shown = doc.proposals.filter((p) => !grouped?.(p.room));
   const hidden = doc.proposals.length - shown.length;
   const gain = (p: Reglage) => `≈ ${p.eur === undefined ? '' : `${p.eur} €, `}${p.kwh} kWh sur le mois`;
   const unverified = doc.verified === false ? ' <strong>Attention : certains nombres du texte n’ont pas pu être vérifiés.</strong>' : '';
@@ -93,6 +94,6 @@ export function reglagesHtml(doc: Reglages, lastDay: string, grouped: (room: str
     ${hidden ? `<p class="hint" id="ia-reglages-hidden">${hidden > 1 ? `${hidden} propositions concernent` : 'Une proposition concerne'} les chambres, regroupées dans la vue foyer.</p>` : ''}
     <p class="hint muted">Rien n’est changé à votre place : à régler vous-même dans l’application Intuis. L’application ne sait pas si une pièce est occupée. Gains estimés, environ ${Math.round(ADEME_PER_DEGREE * 100)} % de chauffage par degré sur ces heures, sans compter la remontée en température. Les chiffres font foi : l’IA choisit et explique.${unverified}</p>
     <p class="hint muted insight-usage">${esc(usageLine(doc.model, doc.usage))}</p>
-    ${doc.facts && !hidden ? sentHtml(doc) : ''}
+    ${doc.facts && !grouped ? sentHtml(doc) : ''}
   </section>`;
 }
