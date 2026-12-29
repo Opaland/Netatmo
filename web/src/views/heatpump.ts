@@ -161,6 +161,7 @@ export function mountHeatPump(card: HTMLElement | null, records: DayRecord[]) {
     }
     <p class="hint muted">Montants aux prix actuels. ${price ? `Prix du kWh de chauffage : ${num1(price.price * 100)} c€ (${esc(price.source)}).` : `Ajoutez vos prix (${GEAR}Paramètres → Contrat et prix) pour voir les montants en euros.`} ${sim.days} jours avec météo.</p>`;
   };
+  card.dataset.live = ''; // unsaved.ts
   modeEl.addEventListener('change', show);
   lowEl.addEventListener('input', show);
   highEl.addEventListener('input', show);

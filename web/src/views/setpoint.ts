@@ -103,6 +103,7 @@ export function drawSetpoint(records: DayRecord[]) {
         }),
     )}`;
   };
+  range.dataset.live = ''; // unsaved.ts
   range.addEventListener('input', () => {
     dT = Number(range.value);
     show();

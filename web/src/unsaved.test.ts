@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asideRedraw, unsaved } from './unsaved';
 
-const input = (value: string, defaultValue = '', type = 'text') => ({ tagName: 'INPUT', type, value, defaultValue });
+const input = (value: string, defaultValue = '', type = 'text') => ({ tagName: 'INPUT', type, value, defaultValue, closest: () => null as object | null });
 const box = (checked: boolean, defaultChecked: boolean) => ({ tagName: 'INPUT', type: 'checkbox', checked, defaultChecked, value: 'on', defaultValue: '' });
 const list = (...options: { selected: boolean; defaultSelected?: boolean; disabled?: boolean }[]) => ({ tagName: 'SELECT', options });
 const is = (f: object) => unsaved(f as HTMLInputElement);
@@ -86,6 +86,16 @@ describe('#1190 un redessin non demandé', () => {
     aside.ask();
     page.fields = [input('')];
     await leave('click');
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('un simulateur garde chaque frappe : une fois le champ quitté, rien ne retient le redessin', async () => {
+    const field = { ...input('0.21', '0.20'), closest: (s: string) => (s === '[data-live]' ? {} : null) };
+    type(field);
+    focus(field);
+    aside.ask();
+    expect(draw).not.toHaveBeenCalled();
+    await leave();
     expect(draw).toHaveBeenCalledTimes(1);
   });
 

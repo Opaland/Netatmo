@@ -168,6 +168,7 @@ export function mountEv(view: HTMLElement) {
     }.</p>`;
     drawPeaks(peakZone, plan, hasCurve);
   };
+  card.dataset.live = ''; // unsaved.ts
   kwhEl.addEventListener('input', show);
   startEl.addEventListener('change', show);
   powerEl.addEventListener('change', show);

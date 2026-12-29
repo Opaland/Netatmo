@@ -137,6 +137,7 @@ export function mountMarketOffer(el: HTMLElement | null) {
       monthly: v('monthly').value,
     };
   };
+  el.dataset.live = ''; // unsaved.ts: the draft outlives a redraw
   for (const i of el.querySelectorAll('[data-market]')) i.addEventListener('input', () => (draft = readForm()));
   el.querySelector('#market-save')?.addEventListener('click', () => {
     const form = readForm();

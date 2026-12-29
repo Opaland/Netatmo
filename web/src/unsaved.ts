@@ -23,7 +23,8 @@ export function unsaved(f: Field): boolean {
  * `ask` draws now, or once nothing would be lost: looked at again each time a field is left and after
  * each click. Any other redraw (the form saved, another page) does it too: `drawn` says so, and
  * nothing waits any more. Nothing touched since the last drawing: only the field being typed waits
- * (a value set by the page itself is no typing).
+ * (a value set by the page itself is no typing). `data-live`, set where the fields are listened to: each
+ * change is kept at once (a simulator, the panel), nothing there is ever « not saved ».
  */
 export function asideRedraw(root: HTMLElement, draw: () => void) {
   let touched = false;
@@ -33,7 +34,7 @@ export function asideRedraw(root: HTMLElement, draw: () => void) {
     const now = document.activeElement;
     // a list opened by a press would close under the finger
     if (now && root.contains(now) && (typed(now) || (byPress && now.tagName === 'SELECT'))) return true;
-    return touched && [...root.querySelectorAll<Field>('input, textarea, select')].some(unsaved);
+    return touched && [...root.querySelectorAll<Field>('input, textarea, select')].some((f) => unsaved(f) && !f.closest('[data-live]'));
   };
   return {
     ask() {

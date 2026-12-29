@@ -469,6 +469,17 @@ try {
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await settled(page);
     check(asked > 0, '#1165 : retour dans l’application, le document en échec n’est pas redemandé');
+    // a simulator keeps each value typed: once the field is left, the missing document is asked again
+    cut = true;
+    await page.reload();
+    await openDemo(page, base, null, 'outils-solaire');
+    await page.locator('#solar-form input').first().press('ArrowUp');
+    await page.locator('#solar-form input').first().blur();
+    cut = false;
+    asked = 0;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await settled(page);
+    check(asked > 0, '#1190 : simulateur touché, le document en échec n’est plus redemandé');
     for (let i = errors.length - 1; i >= 0; i--) if (/console .*503/.test(errors[i])) errors.splice(i, 1); // the failure asked for
     await ctx.close();
   });
