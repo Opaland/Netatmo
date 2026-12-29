@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import math
+import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -13,7 +15,7 @@ from collector import __main__ as cli
 from collector.audit import audit, public_lines
 from collector.backup import FORMAT, restore
 from collector.compare import compare_dirs
-from collector.crypto import Kdf, encrypt_json, parse_keyinfo
+from collector.crypto import Kdf, encrypt_json, envelope_kdf, parse_keyinfo
 from collector.quality import report
 from collector.rekey import rekey
 from collector.storage import COMPUTED_META, Store, meta_extras
@@ -276,6 +278,34 @@ def test_rekey_compare_and_restore_take_the_months(tmp_path):
     (tmp_path / "s.json").write_text(json.dumps(bundle))
     restore(tmp_path / "s.json", tmp_path / "neuf", other)
     assert Store(tmp_path / "neuf", other).doc("2026.linky30") == VECTOR["merged"]["2026.linky30"]
+
+
+@pytest.mark.parametrize("new", [PASS, "autre-phrase-bien-longue-456"], ids=["same passphrase", "another"])
+def test_the_way_back_of_the_readme_leaves_no_month_of_the_other_key(tmp_path, new):
+    """#1180: the commands of the README, played: a month created after the rekey is not in the copy of
+    before, and stayed in data/ with a key the app no longer derives."""
+    data = tmp_path / "data"
+    vector_folder(data).save(HOME, ROOMS)
+    before = files(data)
+    rekey(data, PASS, new, Kdf.argon2id())
+    later = Store(data, new)
+    later.put("2028.hourly", "hourly", "r1", "2028-01-01T00", 1.0)
+    later.save(HOME, ROOMS)
+    assert "2028-01.hourly" in files(data)
+
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    block = next(b for b in re.findall(r"```bash\n(.*?)```", text, re.S) if "data-avant-rekey" in b)
+    subprocess.run(["bash", "-e", "-c", block], cwd=tmp_path, check=True)
+
+    assert files(data) == before
+    keyinfo = json.loads((data / "keyinfo.json").read_text())
+    for content in files(data).values():
+        env = json.loads(content)
+        assert (env["salt"], envelope_kdf(env)) == (keyinfo["salt"], parse_keyinfo(keyinfo)[1])
+    assert Store(data, PASS).doc("2026.hourly") == VECTOR["merged"]["2026.hourly"]
+    aside = tmp_path / "data-depuis-rekey"
+    assert set(files(aside)) == {"2028-01.hourly"}  # kept, not deleted
+    assert f"/{aside.name}/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 
 def test_a_year_without_a_yearly_file_rewrites_only_the_month_that_changed(tmp_path):

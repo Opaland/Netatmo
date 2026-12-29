@@ -23,6 +23,8 @@ web/.stryker-tmp/
 .claude/settings.local.json
 # #139 : copie d'avant et dossier de travail de « rekey », à côté de data/ (jamais commités)
 /data-avant-rekey/
+# #1180 : fichiers créés depuis un « rekey », mis de côté par le retour arrière du README
+/data-depuis-rekey/
 # #841 : documents mis de côté par « restore-backup »
 /data-avant-restauration/
 /.data.rekey/

@@ -167,9 +167,25 @@ dérive la clé depuis `keyinfo.json`) : remettez la copie avec `cp data-avant-r
 relancez.
 
 **Retour arrière** : `git revert` du commit « data: rechiffrement (dérivation : argon2id) » remet les
-fichiers PBKDF2, que la même phrase ouvre ; ou copiez l'artefact **avant-rekey** (ou
-`data-avant-rekey/`) sur `data/`. Les deux dérivations restent lisibles par l'application et la
-collecte. Les notes déjà rechiffrées sur un appareil sont reprises de la même façon dans l'autre sens.
+fichiers PBKDF2, que la même phrase ouvre (si la phrase a changé, remettez aussi l'ancienne dans
+`DATA_PASSPHRASE`) : seulement si rien n'a été collecté depuis. Sinon, remettez la copie d'avant
+(`data-avant-rekey/`, ou l'artefact **avant-rekey** décompressé sous ce nom) en mettant d'abord de côté
+les fichiers créés depuis, comme un nouveau mois (#1180) : chiffrés avec la clé d'après, ils
+resteraient illisibles dans l'application.
+
+```bash
+mkdir -p data-depuis-rekey
+test -f data-avant-rekey/keyinfo.json && for f in data/*.enc.json; do   # rien ne bouge sans la copie
+  [ -e "data-avant-rekey/${f##*/}" ] || mv "$f" data-depuis-rekey/
+done
+cp data-avant-rekey/* data/
+```
+
+`data-depuis-rekey/` (jamais commité) garde ce qui a été collecté depuis dans ces fichiers, lisible avec
+la phrase d'après ; ce qui a été ajouté depuis aux autres fichiers est remplacé par la copie.
+
+Les deux dérivations restent lisibles par l'application et la collecte. Les notes déjà rechiffrées sur
+un appareil sont reprises de la même façon dans l'autre sens.
 
 ### Sauvegarde chiffrée (hors GitHub)
 

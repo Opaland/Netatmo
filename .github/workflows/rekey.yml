@@ -15,7 +15,8 @@ name: Changer la phrase de passe
 # et compare les totaux de `verify` (rien n'est affiché : le journal est public). Les fichiers
 # d'avant sont gardés dans l'artefact « avant-rekey » (chiffrés, 30 jours). Retour arrière :
 # `git revert` du commit « data: rechiffrement… » (et, si la phrase a changé, remettre l'ancienne
-# dans DATA_PASSPHRASE). Détail : README, « Sécurité ».
+# dans DATA_PASSPHRASE), si rien n'a été collecté depuis ; sinon la copie, après avoir mis de côté les
+# fichiers créés depuis (#1180). Détail : README, « Passer la clé à Argon2id ».
 on:
   workflow_dispatch:
     inputs:
