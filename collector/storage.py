@@ -17,6 +17,9 @@ data/
   semaine.enc.json        #793: {period, from, to, markdown, facts, tool_results (#1123), pseudonyms,
                            model, verified, usage, generated}, the three lines of the week written by an
                            agent (collector/weekly.py)
+  tarif.enc.json          #794: {period, day, markdown, facts, pseudonyms, model, verified, usage,
+                           generated}, what the last change of tariff changes for this home, written by
+                           Claude (collector/tariff.py)
   2024.enc.json ...       {"daily":   {room: {"YYYY-MM-DD": Wh}},
                            "tariffs": {room: {"YYYY-MM-DD": [Wh $0, Wh $1, Wh $2]}},
                            "temps":   {room: {"YYYY-MM-DD": [measured °C, setpoint °C]}},
@@ -147,6 +150,8 @@ class Store:
         self.partial_means: dict[str, list[str]] = {
             k: list(v) for k, v in (self.meta.get("partial_means") or {}).items()
         }
+        # An archive no collection has noted yet does not claim « none »: the app goes by `updated` (cold.ts).
+        self._means_noted = "partial_means" in self.meta
         self.refused: list[str] = []  # #855: documents set aside by the last save
 
     # ----------------------------------------------------------- files
@@ -424,6 +429,7 @@ class Store:
     def note_mean(self, sensor: str, day: str, today: str) -> None:
         """#1157: a daily mean of `sensor` was just stored; it covers a few hours when the day is still
         under way at home (`today`), and stays so until the day is read again once over."""
+        self._means_noted = True
         days = set(self.partial_means.get(sensor, []))
         if day >= today:
             days.add(day)
@@ -471,7 +477,7 @@ class Store:
             "room30_years": self.room30_years(),
             **({"month_files": f} if (f := self.month_files()) else {}),
             **({"month_only_years": y} if (y := self.month_only_years()) else {}),
-            "partial_means": self.partial_means,
+            **({"partial_means": self.partial_means} if self._means_noted else {}),
             "first_day": self.first_day(),
             "last_day": self.last_day(),
             **(extra or {}),

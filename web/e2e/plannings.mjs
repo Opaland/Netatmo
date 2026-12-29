@@ -80,6 +80,9 @@ try {
     progress('heures creuses');
     await go(page, 'parametres-contrat');
     check(/Heures creuses lues dans vos relevés\s: 22\sh → 6\sh/.test(await text(page, '#hc-now')), `⚙ Mon contrat : source des heures creuses → ${await text(page, '#hc-now')}`);
+    // #794: what the new off-peak hours of the demo change: the figures, the text, who wrote it
+    const tariff = await text(page, '#tariff-note');
+    for (const said of [/Votre nouveau tarif/, /à compter du 1er avril 2027/, /En heures creuses 36\s% 34\s%/, /rédigée par l'IA/, /Les chiffres font foi/]) check(said.test(tariff), `⚙ Mon contrat : « Votre nouveau tarif » ne dit pas ${said}`);
     await page.locator('#hc-form summary').click();
     const rows = page.locator('#hc-card [data-hc-row]');
     check((await rows.count()) === 2, `⚙ Mon contrat : ${await rows.count()} plage(s) proposée(s), 2 attendues`);

@@ -79,7 +79,7 @@ export const GROUPS: SecretGroup[] = [
   {
     id: 'ia',
     title: 'Analyse IA mensuelle (facultatif)',
-    help: 'platform.claude.com → Settings → API keys. Seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom), et une fois par hiver (d’octobre à avril) et par année, les totaux du bilan, et une fois par mois, les faits des questions toutes faites, et une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur), avec la date d\'arrêt d\'un radiateur arrêté volontairement ; pièces et prises sous pseudonyme.',
+    help: 'platform.claude.com → Settings → API keys. Seuls les totaux du mois et au plus cinq jours inhabituels sont envoyés, et, la nuit qui suit un jour inhabituel, les faits de ce jour-là (au plus huit par mois), et une fois par mois, les chiffres de l\'électroménager (chaque appareil par son type, jamais son nom), et une fois par hiver (d’octobre à avril) et par année, les totaux du bilan, et une fois par mois, les faits des questions toutes faites, et une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande pour les comprendre (kWh par pièce, température de chaque jour, les jours d’absence du logement sur ces deux semaines, jours inhabituels, un jour en détail, prises et compteur), et à chaque changement de tarif, les totaux des douze derniers mois avec l’ancien et le nouveau tarif (jour du changement, offre, puissance souscrite et maximale relevée, coût, kWh en heures creuses, chauffe-eau, appareils à recaler ; jamais l’heure des plages), avec la date d\'arrêt d\'un radiateur arrêté volontairement ; pièces et prises sous pseudonyme.',
     fields: [{ name: 'ANTHROPIC_API_KEY', label: 'Clé API Anthropic', secret: true, placeholder: 'sk-ant-…' }],
   },
 ];
@@ -161,7 +161,7 @@ export const FORBIDDEN = new Set(['DATA_PASSPHRASE']);
  * #204: secrets the app writes from a card of its own (not from « Sources de données »): the
  * home's location and roofs (#202: and the plan of the house), sealed like the others, never readable back.
  */
-export const APP_SECRETS = new Set(['HOME_LOCATION_JSON', 'STOPPED_ROOMS_JSON', 'WOOD_JSON', 'CONTRACT_JSON', 'COLD_ALERT_JSON', 'FLOOR_PLAN_JSON', 'ELECTRIC_PANEL_JSON']);
+export const APP_SECRETS = new Set(['HOME_LOCATION_JSON', 'STOPPED_ROOMS_JSON', 'WOOD_JSON', 'CONTRACT_JSON', 'COLD_ALERT_JSON', 'FLOOR_PLAN_JSON', 'ELECTRIC_PANEL_JSON', 'OFFPEAK_JSON']);
 
 /**
  * #459: the household settings of ⚙ Mon logement (#497: and the shared contract, the cold alert),

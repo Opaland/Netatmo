@@ -61,5 +61,6 @@ captures d'écran dans le manifeste.
 
 ## 5. Plus tard, si le mot de la semaine sert
 
-Les idées ouvertes qui gagneraient à la même boucle : proposer une programmation Intuis (#792),
-expliquer un nouveau tarif (#794). Les autres fonctions n'en ont pas besoin.
+Les idées ouvertes qui gagneraient à la même boucle : proposer une programmation Intuis (#792).
+Les autres fonctions n'en ont pas besoin. « Un nouveau tarif expliqué » (#794), envisagé ici comme un agent,
+est resté un texte à faits fixes (`collector/tariff.py`, D195) : le code sait d'avance quels chiffres envoyer.

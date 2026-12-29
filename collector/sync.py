@@ -69,8 +69,9 @@ class Syncer:
         self.strategy: tuple[str, str] | None = None
         self.tariff_days = 0
         self.temp_days = 0
-        # #1137: [begin, end, nights asked again] of the periods whose temperatures were refused, in the meta.
-        self.temps_pending: list[list[int]] = [list(p) for p in getattr(store, "meta", {}).get("temps_pending") or []]
+        # #1137: the periods whose temperatures were refused, kept in the meta:
+        # [begin, end, nights asked again, last of these nights].
+        self.temps_pending: list[list] = [list(p) for p in getattr(store, "meta", {}).get("temps_pending") or []]
         self.last_home: Home | None = None
         self.last_homesdata: dict = {}  # raw, for the module -> room map of the room states (E13)
         self.room30: room30.Stats | None = None  # S-1.26: last 30-min collection (counters)
@@ -263,9 +264,9 @@ class Syncer:
                 log.info("  %s : %d jours estimés à partir du total mensuel", month, len(missing))
         return filled
 
-    def _temperatures(self, home: Home, begin: int, end: int) -> int | None:
+    def _temperatures(self, home: Home, begin: int, end: int, missing: bool = False) -> int | None:
         """Daily room temperature and setpoint. Best effort: not every account answers. None when the
-        request failed."""
+        request failed. `missing`: only the days the archive does not have."""
         try:
             cols = self._fetch_cols("home", TEMPERATURES, home, begin, end, "1day")
         except ApiError as err:
@@ -279,6 +280,8 @@ class Syncer:
                 if measured is None:
                     continue
                 day = to_local_day(ts, home.timezone)
+                if missing and day in self.store.doc(day[:4]).get("temps", {}).get(rid, {}):
+                    continue
                 sp = None if setpoint is None else round(setpoint, 1)
                 self.store.put(day[:4], "temps", rid, day, [round(measured, 1), sp])
                 self.store.note_mean(rid, day, today)
@@ -321,7 +324,7 @@ class Syncer:
         """#1150: the nightly request only covers the last weeks: an outage longer than that would leave
         a hole. The refused days are noted, one period per outage (or year of it), asked again once the
         source answers."""
-        if not (self.temp_days or self.store.meta.get("has_temps")):
+        if not (self.temp_days or self.store.meta.get("has_temps") or self.temps_pending):
             return  # an account that never served them has nothing to wait for
         for period in self.temps_pending:
             if period[0] <= begin <= period[1] and end - period[0] <= TEMPS_PENDING_DAYS * DAY:
@@ -331,14 +334,17 @@ class Syncer:
 
     def _retry_temperatures(self, home: Home) -> None:
         """#1137: one request per period still missing its temperatures, after the rest of the night.
-        A period refused TEMPS_NIGHTS times while the recent days answer is given up (#1150)."""
+        Only the days missing are added: the last one of a refused night stops at its hour. A period
+        refused TEMPS_NIGHTS nights while the recent days answer is given up (#1150)."""
+        today = to_local_day(int(time.time()), home.timezone)
         try:
             for period in list(self.temps_pending):
-                begin, end, nights = (*period, 0)[:3]
-                if self._temperatures(home, begin, end) is not None or nights + 1 >= TEMPS_NIGHTS:
+                begin, end, nights, last = [*period, 0, None][:4]
+                nights += last != today
+                if self._temperatures(home, begin, end, missing=True) is not None or nights >= TEMPS_NIGHTS:
                     self.temps_pending.remove(period)
                 else:
-                    period[:] = [begin, end, nights + 1]
+                    period[:] = [begin, end, nights, today]
         except CallCapReached:
             log.warning("Températures : plafond d'appels Intuis atteint, reprise à la prochaine collecte")
 

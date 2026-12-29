@@ -145,6 +145,8 @@ jobs:
           FLOOR_PLAN_JSON: ${{ secrets.FLOOR_PLAN_JSON }}
           # #1054: the electrical panel entered in the app (same: sealed, copied encrypted, never printed)
           ELECTRIC_PANEL_JSON: ${{ secrets.ELECTRIC_PANEL_JSON }}
+          # #794: the off-peak ranges typed in the app (same: sealed, copied encrypted, never printed)
+          OFFPEAK_JSON: ${{ secrets.OFFPEAK_JSON }}
           # S-1.14: optional caps on API calls per collection (empty = default, see docs/api-notes.md).
           MAX_CALLS_INTUIS: ${{ vars.MAX_CALLS_INTUIS }}
           MAX_CALLS_INTUIS_30MIN: ${{ vars.MAX_CALLS_INTUIS_30MIN }}
@@ -163,6 +165,8 @@ jobs:
           MAX_DAY_NOTES: ${{ vars.MAX_DAY_NOTES }}
           # #793: 0 stops « Le mot de la semaine » (empty = one note a week)
           MOT_DE_LA_SEMAINE: ${{ vars.MOT_DE_LA_SEMAINE }}
+          # #794: 0 stops the explanation of a new tariff (empty = one text per change)
+          EXPLICATION_TARIF: ${{ vars.EXPLICATION_TARIF }}
           IA_ALERT_FILE: ${{ runner.temp }}/ia.txt
           # Optional: Netatmo weather station (see README)
           NETATMO_CLIENT_ID: ${{ secrets.NETATMO_CLIENT_ID }}
