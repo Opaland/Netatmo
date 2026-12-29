@@ -192,6 +192,10 @@ REVIEW = "une fois par hiver (d’octobre à avril) et par année, les totaux du
 QUESTIONS = "une fois par mois, les faits des questions toutes faites"
 WEEK = "une fois par semaine, les totaux des sept derniers jours et ce que « Le mot de la semaine » demande"
 ABSENCE = "les jours d’absence du logement sur ces deux semaines"
+SETTINGS = (
+    "une fois par mois de chauffe, les pistes de réglage (consigne, température et kWh de chaque pièce la nuit et "
+    "en journée, nombre de jours d’absence"
+)
 
 # Every surface that says what leaves for the AI says the same thing, with the collector's number.
 SURFACES = {
@@ -220,6 +224,7 @@ def test_every_surface_promises_what_the_collector_sends(path):
     assert QUESTIONS in near, f"{path} : les questions du mois (#727) ne sont pas dites"
     assert WEEK in near, f"{path} : le mot de la semaine (#793) n'est pas dit"
     assert ABSENCE in near, f"{path} : les jours d'absence du mot de la semaine (#1122) ne sont pas dits"
+    assert SETTINGS in near, f"{path} : les réglages proposés (#792) ne sont pas dits"
     assert "pseudonyme" in near, f"{path} : les pseudonymes ne sont pas dits"
     for wrong in ("seuls des totaux mensuels", "seuls des agrégats mensuels", "et les noms des pièces"):
         assert wrong not in near, f"{path} : « {wrong} » promet autre chose que ce qui est envoyé"

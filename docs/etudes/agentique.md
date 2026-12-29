@@ -61,5 +61,6 @@ captures d'écran dans le manifeste.
 
 ## 5. Plus tard, si le mot de la semaine sert
 
-Les idées ouvertes qui gagneraient à la même boucle : proposer une programmation Intuis (#792),
-expliquer un nouveau tarif (#794). Les autres fonctions n'en ont pas besoin.
+Les idées ouvertes qui gagneraient à la même boucle : expliquer un nouveau tarif (#794).
+Les réglages de programmation (#792) n'en ont pas eu besoin : le code trouve toutes les pistes, une requête suffit.
+Les autres fonctions non plus.

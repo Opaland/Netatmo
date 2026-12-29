@@ -32,6 +32,7 @@ export interface Meta {
   has_bilan?: boolean; // #722: bilan.enc.json (the review of a heating season or a year written by the AI)
   has_week_note?: boolean; // #793: semaine.enc.json (three lines of the week by an agent), read on demand
   has_ia_questions?: boolean; // #727: questions-ia.enc.json (the answers of a month to the fixed questions, by the AI)
+  has_ia_reglages?: boolean; // #792: reglages-ia.enc.json (changes of the schedule chosen by the AI), read on demand
   weather_source?: string | null;
   contract?: unknown; // S-12.1: shared contract periods, validated in contract.ts
   catch_up?: unknown; // #569: what the catch-up asked and got back, read by data-quality.ts catchUpOf
