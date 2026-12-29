@@ -34,13 +34,13 @@ HEATING_MAX_T = 15
 HEATING_MIN_KWH = 0.2
 MIN_POINTS = 10  # linearFit: fewer heating days, no signature
 
-# #725, D119, in place and to be confirmed (docs/bmad/decisions.md): no alert on a day the whole home
+# #725, D119 (docs/bmad/decisions.md): no alert on a day the whole home
 # spent at least this many hours in an absence mode (the radiators' own « absence » or frost guard,
 # web/src/away.ts MIN_RUN_H): a week away is unusual by design, not a forgotten window.
 ALERT_AWAY_MIN_H = 6
 ABSENCE_MODES = ("away", "hg", "frost_guard")  # web/src/windows.ts ABSENCE_MODES
 
-# M2 (code review of 03/12), D128, in place and to be confirmed (docs/bmad/decisions.md): the backend
+# M2 (code review of 03/12), D128 (docs/bmad/decisions.md): the backend
 # fills a room's values in late (up to a day, sync.py) and the night runs at 04:17 UTC, so yesterday
 # can miss a heating room that is still reporting. A heating room with values in the last
 # ACTIVE_ROOM_DAYS days before a day, and none on it, leaves that day out — even after the room's own

@@ -227,7 +227,7 @@ export function notJudged(records: DayRecord[], estimated: Set<string>, cuts: It
 }
 
 /**
- * M2 (code review of 03/12), D128, in place and to be confirmed: the backend fills a room's values in
+ * M2 (code review of 03/12), D128: the backend fills a room's values in
  * late (up to a day, collector/sync.py) and the night runs at 04:17 UTC, so the last day can miss a
  * heating room still reporting — its heating not counted yet, the day « inhabituel en dessous ». A
  * heating room with values in the ACTIVE_ROOM_DAYS days before a day, and none on it, leaves that day

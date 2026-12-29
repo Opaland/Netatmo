@@ -37,7 +37,7 @@ describe('weekSpan : quelle semaine (#726, D126)', () => {
   ])('autour d’un 29 février (%s) : 7 jours contre 7, finissant à la même date un an avant', (last, beforeFrom, beforeTo) => {
     expect(weekSpan(last, 'glissante')).toMatchObject({ beforeFrom, beforeTo });
   });
-  it('par défaut : glissante (proposée, à confirmer)', () => {
+  it('par défaut : glissante (D126)', () => {
     expect(weekSpan('2026-11-07')).toEqual(weekSpan('2026-11-07', 'glissante'));
   });
 });
