@@ -489,6 +489,8 @@ def ask(fn: IAFunction, store: Store, facts: dict, cl=None, period: str | None =
         if response.stop_reason == "refusal":
             category = getattr(getattr(response, "stop_details", None), "category", None)
             log.warning("IA « %s » refusée par le modèle (catégorie %s)", fn.name, category)
+            if rewrites and text:  # #1190: the rewrite is refused, not the first text: same rule as without text
+                break
             if period is not None:
                 LEDGER.note_refusal(fn.name, period)
             return Answer("", False, finish_usage(usage), refused=True)

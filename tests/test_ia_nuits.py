@@ -149,7 +149,9 @@ def test_an_answer_without_text_counts_as_a_refusal(tmp_path, empty):
     assert store.doc("insights")["markdown"] == "Rien."
 
 
-@pytest.mark.parametrize("empty", [tronquee(""), reponse(" \n")], ids=["cut before any text", "blank"])
+@pytest.mark.parametrize(
+    "empty", [tronquee(""), reponse(" \n"), refus()], ids=["cut before any text", "blank", "refused by the model"]
+)
 def test_an_empty_rewrite_keeps_the_first_text_unverified(tmp_path, empty):
     """#1190: it counted as a refusal, and the first text, paid for, was lost for the month. Same rule as
     a rewrite held by a cap (#841)."""

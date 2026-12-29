@@ -151,7 +151,9 @@ def cold_alerts(
         elif status == "cold":
             counts["froides"] += 1
             plural = "s" if streak > 1 else ""
-            lines.append(f"{pseudonym(i)} : sous le seuil choisi depuis {streak} jour{plural} (moyenne journalière)")
+            # measured days: one or two without a reading may stand between them (#1190)
+            days = f"{streak} jour{plural} relevé{plural}"
+            lines.append(f"{pseudonym(i)} : sous le seuil choisi depuis {days} (moyenne journalière)")
     return lines, counts
 
 

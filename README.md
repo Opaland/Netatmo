@@ -430,7 +430,7 @@ Si Claude refuse de rédiger un texte, ou répond sans aucun texte lisible (comp
 #1178), le résumé du run le dit (« analyse du mois : refus du modèle ») et la demande payante n'est
 pas refaite les nuits suivantes pour le même mois (le même jour, pour un jour inhabituel) : elle
 repart avec le mois suivant, ou à la main pour l'analyse (`python -m collector insights --force`).
-Si seule la réécriture demandée revient sans texte, le premier texte est gardé, marqué non vérifié (#1190).
+Si seule la réécriture demandée revient sans texte ou est refusée, le premier texte est gardé, marqué non vérifié (#1190).
 Règle proposée, à confirmer (#821, `REFUSAL_HOLDS_PERIOD` dans `collector/claude.py`).
 
 **Protections budgétaires (#729)**, en plus de la limite de dépense que vous posez dans la Console
