@@ -12,6 +12,7 @@
 // - the network coming back in the middle of a typing (#1168) does not redraw the form.
 // - ⚙ Foyer, « Mode locataire » (#1167): a lease date typed digit by digit is the one saved; left
 //   incomplete or the wrong way round, it goes back and the card says why.
+// - Outils › Absences (#1171): two days the wrong way round, or one missing, are said and not noted.
 // Run after `npm run build`: node e2e/logement.mjs (port: E2E_PORT; E2E_BROWSER=webkit|chromium).
 // Captures in e2e/screenshots/logement-*.png.
 import { chromium, webkit } from 'playwright';
@@ -450,6 +451,32 @@ try {
     await settled(page);
     check(asked > 0, '#1168 : champ quitté, le document manquant n’est pas redemandé');
     for (let i = errors.length - 1; i >= 0; i--) if (/console .*503/.test(errors[i])) errors.splice(i, 1); // the failure asked for
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ Outils › Absences : dates à l'envers (#1171)
+  await part('absences', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'outils-absences');
+    const list = page.locator('.absence-list li');
+    await page.locator('#abs-add').waitFor(SHORT);
+    const added = () => list.filter({ hasText: 'ajoutée' }).allInnerTexts();
+    const add = async (from, to) => {
+      await page.locator('#abs-from').fill(from);
+      await page.locator('#abs-to').fill(to);
+      await page.locator('#abs-add').click();
+      await settled(page);
+    };
+    for (const [from, to, said] of [['2026-03-20', '2026-03-10', /dernier jour \(.*10 mars 2026\) est avant le premier/], ['', '2026-03-10', /premier et le dernier jour/]]) {
+      await add(from, to);
+      const why = await page.locator('#abs-refused').innerText(SHORT).catch(() => '');
+      check(said.test(why) && (await added()).length === 0, `#1171 : absence du « ${from} » au « ${to} » : « ${why} », notée : ${await added()}`);
+      check((await value(page, '#abs-from')) === from && (await value(page, '#abs-to')) === to, `#1171 : la saisie refusée est perdue (${await value(page, '#abs-from')} → ${await value(page, '#abs-to')})`);
+    }
+    for (const v of await seriousAxe(page)) errors.push(`${BROWSER} absences : axe « ${v.id} » → ${v.targets.join(' | ')}`);
+    await add('2026-03-20', '2026-03-20');
+    await list.filter({ hasText: 'ajoutée' }).first().waitFor(SHORT).catch(() => {});
+    check(/\b1 jour, ajoutée/.test((await added()).join()) && !/\b1 jours/.test((await added()).join()) && !(await page.locator('#abs-refused').innerText()), `#1171 : absence d'un jour : ${await added()}`);
     await ctx.close();
   });
 

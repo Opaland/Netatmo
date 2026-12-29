@@ -143,7 +143,7 @@ tableau est tenu d'accord avec les workflows et `package.json` par `web/src/cont
 | `e2e:plannings` | plannings et heures creuses, absences reconstituées (axe, 200 %) | `e2e`, `e2e-webkit-parcours` | — | build |
 | `e2e:pwa` | nouvelle version en attente et son bandeau, deux onglets, « Recharger l'application », Installer, hors ligne | `e2e`, `e2e-webkit-parcours` | — | build |
 | `e2e:reglages` | feuille « Réglages du graphique » (axe, 360 px à 200 %, focus, réglages gardés) | `e2e`, `e2e-webkit` | — | build |
-| `e2e:logement` | saisies gardées dans ⚙ Mon logement (localisation, bois, surfaces) | `e2e`, `e2e-webkit` | — | build |
+| `e2e:logement` | saisies gardées dans ⚙ Mon logement (localisation, bois, surfaces) ; saisie refusée ou interrompue ailleurs : dates du bail, absences, retour du réseau, double touche sur la sauvegarde | `e2e`, `e2e-webkit` | — | build |
 | `e2e:jeton` | erreur du jeton nommée, effacée à chaque essai, « Réessayer » | `e2e`, `e2e-webkit` | — | build |
 | `e2e:assistant` | assistant de premier lancement (GitHub simulé, démo, écran sans données) | `e2e`, `e2e-webkit` | — | build |
 | `e2e:http` | ouverte en HTTP hors `localhost`, l'écran de déverrouillage le dit | `e2e`, `e2e-webkit` | — | build |
