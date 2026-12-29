@@ -334,8 +334,6 @@ listées dans `meta.room30_years` ; [un fichier par mois](#un-fichier-par-mois-p
   Une requête en échec n'est pas une fenêtre vide (#1131) : ce qui est reçu est enregistré, la
   progression ne bouge pas et la collecte des 30 min s'arrête jusqu'à la nuit suivante (pour les
   températures, seulement si l'archive en contient déjà : tous les comptes ne les servent pas).
-  Quand seules les familles anciennes sont refusées 5 nuits de suite (`legacy_refused`), l'historique
-  continue sans elles (#1150).
 - Taille : ≈ 1,5 à 1,8 Mo chiffrés par année pour 7 pièces ; au-delà de 4 Mo, avertissement dans le
   journal (compteurs seulement). Le journal et le résumé ne contiennent que des compteurs
   (« Pièces au pas 30 min : historique complet 5/7 pièces, depuis 2023-01 »).
