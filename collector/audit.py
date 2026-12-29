@@ -91,7 +91,7 @@ from .audit_catalogue import Threshold as Threshold
 from .crypto import decrypt_bytes, encrypt_json
 from .quality import SUSPECT_WH, Report, above_meter
 from .standby import half_hour_counts
-from .storage import Store, own_year_first
+from .storage import MONTH_NAME, Store, merge_over, own_year_first
 from .sync import HOURLY_DAYS_SYNC, MONTH_GAP_WH
 
 REPORT_NAME = "audit-donnees.enc.json"
@@ -138,8 +138,10 @@ def _hook(pairs: list[tuple[str, object]]) -> _Obj:
 
 def read_docs(data_dir: Path, passphrase: str, errors: list[str] | None = None) -> dict[str, dict]:
     """Every encrypted document of data/, decrypted and parsed with duplicate keys remembered. A file
-    that cannot be read is named in `errors` (file name and error type) and left out."""
+    that cannot be read is named in `errors` (file name and error type) and left out. The monthly files
+    of a fine document are merged into it (#988), under the name of the year."""
     out: dict[str, dict] = {}
+    months: list[tuple[str, dict]] = []
     for p in sorted(data_dir.glob("*.enc.json")):
         name = p.name.removesuffix(".enc.json")
         if name in SKIPPED:
@@ -150,14 +152,25 @@ def read_docs(data_dir: Path, passphrase: str, errors: list[str] | None = None) 
             if errors is not None:
                 errors.append(f"{_public_name(name)} illisible : {type(err).__name__}")
             continue
-        if isinstance(obj, dict):
+        if not isinstance(obj, dict):
+            continue
+        if m := MONTH_NAME.match(name):
+            months.append((f"{m.group(1)}.{m.group(3)}", obj))
+        else:
             out[name] = obj
+    for name, part in months:  # in month order, over the yearly file: as Store reads them
+        out[name] = merge_over(out[name], part, _join_dupes) if name in out else part
     return out
+
+
+def _join_dupes(base: dict, over: dict) -> None:
+    if isinstance(base, _Obj) and isinstance(over, _Obj):
+        base.dupes += over.dupes
 
 
 def _public_name(name: str) -> str:
     """A file name safe for the public log: its kind, the year shown as « AAAA »."""
-    return re.sub(r"^\d{4}", "AAAA", name) + ".enc.json"
+    return re.sub(r"^\d{4}(-\d{2})?", lambda m: "AAAA-MM" if m.group(1) else "AAAA", name) + ".enc.json"
 
 
 # ---------------------------------------------------------------- dated keys

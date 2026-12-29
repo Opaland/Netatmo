@@ -3,6 +3,7 @@
 // content: it can be stored anywhere, and restored with `python -m collector restore-backup`.
 import { downloadBlob } from './download';
 import type { Meta } from './aggregate';
+import { type FineKind, partNames } from './month-files';
 import { type Envelope, type KeyInfo, envelopeFields, keyInfoFields } from './crypto';
 
 export const BACKUP_FORMAT = 'intuis-history-backup/1';
@@ -23,7 +24,7 @@ type BackupMeta = Meta & { station_hourly_years?: number[]; linky_curve_years?: 
  * volets.enc.json was missing, and the NAS readings it holds are given back by no API.
  */
 export function backupNames(meta: BackupMeta): string[] {
-  const years = (list: number[] | undefined, suffix: string) => (list ?? []).map((y) => `${y}${suffix}`);
+  const fine = (list: number[] | undefined, kind: FineKind) => (list ?? []).flatMap((y) => partNames(meta, kind, y));
   return [
     'meta',
     'weather',
@@ -43,11 +44,11 @@ export function backupNames(meta: BackupMeta): string[] {
     ...(meta.has_ia_questions ? ['questions-ia'] : []), // #727: the answers to the fixed questions of the month
     ...(meta.has_week_note ? ['semaine'] : []), // #793: « Le mot de la semaine »
     ...((meta.room30_years ?? []).length ? ['room30'] : []), // S-1.26: progress of the 30-min history
-    ...years(meta.years, ''),
-    ...years(meta.hourly_years, '.hourly'),
-    ...years(meta.station_hourly_years, '.station_h'),
-    ...years(meta.linky_curve_years, '.linky30'),
-    ...years(meta.room30_years, '.room30'),
+    ...(meta.years ?? []).map(String),
+    ...fine(meta.hourly_years, 'hourly'),
+    ...fine(meta.station_hourly_years, 'station_h'),
+    ...fine(meta.linky_curve_years, 'linky30'),
+    ...fine(meta.room30_years, 'room30'),
   ]
     .filter((n) => n !== 'netatmo-token')
     .map((n) => `${n}.enc.json`);
@@ -82,13 +83,19 @@ export const backupFileName = (d = new Date()) =>
   `sauvegarde-energie-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
 
 /** Browser side: fetch the encrypted files of `source` and save the bundle. */
-export async function downloadBackup(source: string, meta: BackupMeta): Promise<number> {
-  const bundle = await buildBundle(async (name) => {
+export async function downloadBackup(source: string, openMeta: (env: Envelope) => Promise<BackupMeta>): Promise<number> {
+  const fetchJson = async (name: string) => {
     const resp = await fetch(`${source}/${name}`, { cache: 'no-cache' });
     if (resp.status === 404 || (resp.headers.get('content-type') ?? '').includes('text/html')) return null;
     if (!resp.ok) throw new Error(`${name} : HTTP ${resp.status}`);
     return resp.json();
-  }, meta);
+  };
+  // #988: the meta as published now, not as read at the unlock (a month may be new since): the list
+  // of files comes from the very envelope that is saved.
+  const envelope = await fetchJson('meta.enc.json');
+  if (!envelope) throw new Error('meta.enc.json introuvable');
+  const meta = await openMeta(envelope as Envelope);
+  const bundle = await buildBundle(async (name) => (name === 'meta.enc.json' ? envelope : fetchJson(name)), meta);
   const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
   downloadBlob(blob, backupFileName());
   return Object.keys(bundle.files).length;

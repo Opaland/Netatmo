@@ -1,6 +1,7 @@
 // Application state, loaded dataset and the render hook shared by every view.
 // This module imports no view: views import it, and main.ts registers the renderer
 // with setRenderer(), which keeps the module graph free of cycles.
+import { forgetPartialLoads } from './data';
 import type { Category, Granularity } from './aggregate';
 import { NO_PRICES, type Prices } from './analysis';
 import type { Dataset } from './data';
@@ -310,8 +311,9 @@ export function datasetDoc<T>(load: (d: Dataset) => Promise<T>): DatasetDoc<Data
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
-    if (!ds || !docs.some((d) => d.status(ds) === 'failed')) return;
-    for (const d of docs) d.retry();
+    const partial = forgetPartialLoads(); // #988: loads made offline without a month
+    if (!ds || (!partial && !docs.some((d) => d.status(ds) === 'failed'))) return;
+    for (const d of docs) partial ? d.reset() : d.retry();
     rerender();
   });
 }
