@@ -3,7 +3,7 @@
 // of the page shown (pages.ts) then those of the cards loaded on demand (events.ts); boot.
 // Each view lives in src/views/, shared helpers in src/ui.ts, state in src/app.ts.
 import { toCsv } from './aggregate';
-import { type State, activeRooms, app, ds, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
+import { type State, activeRooms, app, ds, keepState, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
 import { darkTheme, disposeAll, fitToSheet, useChartPrefs } from './charts';
 import { BadEnvelope, InsecureContext, WrongPassphrase, decryptEnvelope } from './crypto';
 import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, load, openRemembered, readUpdated, recallKey } from './data';
@@ -484,7 +484,7 @@ app.addEventListener('submit', (e) => ds && dispatch([...pageHandlers(), ...card
 
 app.addEventListener('toggle', (e) => {
   const t = e.target as HTMLElement;
-  if (valuesFold(t)) state.showTables = t.open;
+  if (valuesFold(t)) t.open !== state.showTables && keepState({ showTables: t.open });
   else filtersToggled(t); // #736: the fold of a filter bar stays as left across redraws
 }, true);
 

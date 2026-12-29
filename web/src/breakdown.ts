@@ -10,7 +10,7 @@
 // Approximations, said in the card: a fridge cycles, so its average power is only roughly
 // what it adds to the night base load.
 import { bucketKey, bucketKeys } from './aggregate';
-import { type ShellyPrefs, readShellyPrefs } from './shelly-prefs';
+import type { ShellyPrefs } from './shelly-prefs';
 
 export interface ShellyDoc {
   // S-1.30: `channels` on a clamp meter (its series are the channel keys pNcM, with `parent`)
@@ -88,7 +88,7 @@ function mostlyMeasured(at: number[]): boolean {
  * Meross « m0 », collector/meross.py PREFIX); a key found in both documents is taken once, Shelly's,
  * so that no energy is counted twice in the breakdown.
  */
-export function plugsFrom(docs: PlugDocs, prefs: ShellyPrefs = readShellyPrefs()): { plugs: Plug[]; unusable: string[]; silent: string[] } {
+export function plugsFrom(docs: PlugDocs, prefs: ShellyPrefs): { plugs: Plug[]; unusable: string[]; silent: string[] } {
   const plugs: Plug[] = [];
   const unusable: string[] = [];
   const silent: string[] = []; // #702: usable plugs without any day (offline since added, no history)

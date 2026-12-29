@@ -35,7 +35,7 @@ import { currentHcHp } from './waterheater';
 import { cutDays } from './quality';
 import { html } from '../trusted';
 import { onCard } from '../events';
-import { NS, lsKey } from '../scope';
+import { NS, lsKey, sourceKey } from '../scope';
 import { switchField, countedText } from '../components';
 
 const num1 = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
@@ -77,18 +77,19 @@ function daysOf(p: Period): string[] {
 }
 
 // ------------------------------------------------------------------ S-4.9 telework
-const LS_ROOM = lsKey('telework-room');
-const LS_DAYS = lsKey('telework-days');
+// #1163: by source, the demo has its own rooms
+const roomKey = () => sourceKey(lsKey('telework-room'), ds!.source);
+const daysKey = () => sourceKey(lsKey('telework-days'), ds!.source);
 const DOW = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven'];
 
 function teleworkRoom(): string | null {
   const rooms = activeRooms().filter((r) => r.category === 'heating');
-  const saved = readPref(LS_ROOM);
+  const saved = readPref(roomKey());
   return (rooms.find((r) => r.id === saved) ?? rooms.find((r) => /bureau/i.test(r.name)) ?? rooms[0])?.id ?? null;
 }
 function teleworkDays(): Set<number> {
   return new Set(
-    (readPref(LS_DAYS) ?? '')
+    (readPref(daysKey()) ?? '')
       .split(',')
       .filter(Boolean)
       .map(Number)
@@ -355,7 +356,7 @@ function bindAbsences(edits: AbsenceEdits) {
 onCard({
   change(t) {
     if (t.id === 'tw-room') {
-      writePref(LS_ROOM, t.value);
+      writePref(roomKey(), t.value);
       rerender();
       return true;
     }
@@ -364,7 +365,7 @@ onCard({
       const d = Number(t.dataset.twDay);
       if (t.checked) cur.add(d);
       else cur.delete(d);
-      writePref(LS_DAYS, [...cur].sort().join(','));
+      writePref(daysKey(), [...cur].sort().join(','));
       rerender();
       return true;
     }

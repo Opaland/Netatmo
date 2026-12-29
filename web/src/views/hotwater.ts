@@ -8,7 +8,7 @@ import { activeRooms, ds } from '../app';
 import { alertHtml, list, waiting } from '../components';
 import { HW_FIELDS, type HotWaterDay, type HotWaterInputs, type HwRow, type HwSim, OFFERED_COP, parseHotWaterInputs, simulateHotWater, zeroAssumption, zeroText } from '../hotwater';
 import { type OffPeak, offPeakSentence, shareOn } from '../offpeak';
-import { lsKey } from '../scope';
+import { lsKey, sourceKey } from '../scope';
 import { inputStore, readNumberForm } from '../sim-inputs';
 import { tenant } from '../tenant';
 import { html } from '../trusted';
@@ -17,7 +17,7 @@ import { offPeakNow } from './offpeak-state';
 import '../simulators.css';
 import { GEAR, icon } from '../icons';
 
-const store = inputStore(lsKey('hotwater'), parseHotWaterInputs);
+const store = inputStore(() => sourceKey(lsKey('hotwater'), ds!.source), parseHotWaterInputs);
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
 const kwh = (v: number) => `${nf0.format(v)} kWh`;

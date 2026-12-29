@@ -13,13 +13,13 @@ import { tenant } from '../tenant';
 import { contracts, esc, firstDay, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
 import { html } from '../trusted';
 import '../simulators.css';
-import { lsKey } from '../scope';
+import { lsKey, sourceKey } from '../scope';
 import { alertHtml, statusLine, waiting } from '../components';
 import { offPeakSentence, shareOn } from '../offpeak';
 import { offPeakNow } from './offpeak-state';
 import { GEAR, icon } from '../icons';
 
-const LS = lsKey('ev');
+const key = () => sourceKey(lsKey('ev'), ds!.source); // #1163
 const POWERS: [number, string][] = [
   [2.3, '2,3 kW (prise domestique)'],
   [3.7, '3,7 kW (prise renforcée)'],
@@ -30,14 +30,14 @@ const REF_KWH_100 = 17; // kWh/100 km of a typical compact car, for the distance
 
 function load(): EvInput {
   try {
-    return parseEvInput(JSON.parse(localStorage.getItem(LS) ?? '{}'), POWERS.map(([p]) => p));
+    return parseEvInput(JSON.parse(localStorage.getItem(key()) ?? '{}'), POWERS.map(([p]) => p));
   } catch {
     return { ...EV_DEFAULT };
   }
 }
 function save(v: EvInput) {
   try {
-    localStorage.setItem(LS, JSON.stringify(v));
+    localStorage.setItem(key(), JSON.stringify(v));
   } catch {
     /* kept for this visit */
   }

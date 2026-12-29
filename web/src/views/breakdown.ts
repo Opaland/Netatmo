@@ -103,7 +103,7 @@ export function periodSplit(r: { from: string; to: string }, redraw: () => void)
   if (days.length < 7) return 'short';
   // #751: names and roles of the plugs and clamps (⚙ Sources de données) apply without reloading:
   // they are part of the key, not frozen with the first visit
-  const prefs = readShellyPrefs();
+  const prefs = readShellyPrefs(ds!.source);
   const { plugs, unusable } = memo(ds!, `plugs|${JSON.stringify(prefs)}|${meross ? 'm' : ''}`, () => plugsFrom({ shelly: ds!.shelly, meross }, prefs));
   const b = breakdown({
     days,

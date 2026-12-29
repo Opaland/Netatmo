@@ -20,7 +20,7 @@ describe('plugsFrom', () => {
       plugs: { p0: { name: 'Frigo', usable: true }, p1: { name: 'Box', usable: false }, p2: { name: 'Vide' } },
       daily: { p0: { '2025-01-01': 1000, '2025-01-02': 900, '2025-01-03': 300 } },
       until: { p0: '2025-01-03' },
-    } });
+    } }, { names: {}, roles: {} });
     expect(plugs).toHaveLength(1);
     expect([...plugs[0].daily]).toEqual([
       ['2025-01-01', 1],
@@ -29,8 +29,8 @@ describe('plugsFrom', () => {
     expect(unusable).toEqual(['Box']);
   });
   it('accepts no document', () => {
-    expect(plugsFrom({})).toEqual({ plugs: [], unusable: [], silent: [] });
-    expect(plugsFrom({ shelly: null, meross: null })).toEqual({ plugs: [], unusable: [], silent: [] });
+    expect(plugsFrom({}, { names: {}, roles: {} })).toEqual({ plugs: [], unusable: [], silent: [] });
+    expect(plugsFrom({ shelly: null, meross: null }, { names: {}, roles: {} })).toEqual({ plugs: [], unusable: [], silent: [] });
   });
 });
 

@@ -11,7 +11,7 @@ import { loadCurve, loadSolarDoc } from '../data';
 import { loadNote, saveNote } from '../local-store';
 import { type OffPeak, offPeakSentence, shareOn } from '../offpeak';
 import { offPeakNow } from './offpeak-state';
-import { lsKey } from '../scope';
+import { lsKey, sourceKey } from '../scope';
 import { inputStore, readNumberForm } from '../sim-inputs';
 import {
   INPUT_FIELDS,
@@ -57,7 +57,7 @@ const nf2 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 });
 const pct = (part: number, whole: number) => (whole > 0 ? `${nf0.format((part / whole) * 100)} %` : '—');
 const kwh = (v: number) => `${nf0.format(v)} kWh`;
 
-const { load: loadInputs, save: saveInputs } = inputStore(LS, parseSolarInputs);
+const { load: loadInputs, save: saveInputs } = inputStore(() => sourceKey(LS, ds!.source), parseSolarInputs);
 
 const UNITS: Record<keyof SolarInputs, [string, string]> = {
   priceHp: ['Prix du kWh, heures pleines (€)', '0.001'],

@@ -27,6 +27,8 @@ vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setI
 const { LS_BUDGET, LS_BUDGET_SCOPE, LS_CO2, LS_PLAN, CO2_DEFAULT, budgetPref, budgetScopePref, co2Factor, planPref, sourceKey, writePref } = await import('./money');
 const { DEMO_BUDGET, DEMO_PLAN, billBudget, billPlan } = await import('./views/bill-state');
 const { loadNotes, saveNotes } = await import('./shutters');
+const { inputStore } = await import('./sim-inputs');
+const { readShellyPrefs, writeShellyPrefs } = await import('./shelly-prefs');
 const { cardHandlers, dispatch } = await import('./events');
 const { mountColdSettings } = await import('./views/coldalert');
 await import('./views/budget'); // registers the fields of ⚙ Objectifs
@@ -103,5 +105,31 @@ describe('device settings of the demo (#1118)', () => {
     expect(cold().shown()).toBe('12');
     h.source = 'data';
     expect(cold().shown()).toBe('16');
+  });
+
+  it('#1163: the inputs of a simulator and the names of the plugs neither', () => {
+    const store = inputStore(() => sourceKey('sim', h.source), (v) => v as { a?: number });
+    store.save({ a: 1 });
+    writeShellyPrefs({ names: { p0: 'Atelier' }, roles: {} }, 'data');
+    h.source = 'demo';
+    expect(store.load()).toEqual({});
+    expect(readShellyPrefs('demo').names).toEqual({});
+    store.save({ a: 2 });
+    writeShellyPrefs({ names: { p0: 'Essai' }, roles: {} }, 'demo');
+    h.source = 'data';
+    expect(store.load()).toEqual({ a: 1 });
+    expect(readShellyPrefs('data').names).toEqual({ p0: 'Atelier' });
+  });
+
+  it('#1163: every key of this device says whose it is: by source, or common to the device', () => {
+    const files = import.meta.glob<string>(['./**/*.ts', '!./**/*.test.ts'], { query: '?raw', import: 'default', eager: true });
+    const COMMON = new Set(['device', 'activity', 'locked', 'remembered', 'seen-version', 'onboarding', 'push', 'insight-votes', 'recon']);
+    const REAL_ONLY = ['./onboarding.ts : state']; // was the real home ever opened here?
+    const alone: string[] = [];
+    for (const [file, text] of Object.entries(files)) {
+      for (const [, name] of text.matchAll(/\blsKey\('([\w-]+)'\)/g)) if (!COMMON.has(name) && !text.includes('sourceKey(')) alone.push(`${file} : ${name}`);
+    }
+    expect(Object.keys(files).length).toBeGreaterThan(100);
+    expect(alone).toEqual(REAL_ONLY);
   });
 });

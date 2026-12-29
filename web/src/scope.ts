@@ -33,6 +33,17 @@ export const NS = namespaceFor(appPath());
 /** A localStorage key of this app. */
 export const lsKey = (name: string) => `${NS}:${name}`;
 
+/**
+ * #1118: the name a setting is kept under on this device. The demo (made-up home) has its own:
+ * it neither shows nor replaces what was typed for the real one, whose names stay as they were.
+ */
+export const sourceKey = (key: string, source: string) => (source === 'demo' ? `${key}:demo` : key);
+
+/** #1163: whose settings apply: the source of the dataset last opened (set by app.ts setDataset). */
+let current = 'data';
+export const currentSource = () => current;
+export const openSource = (source: string) => void (current = source);
+
 /** IndexedDB database holding the « Rester connecté » key. */
 export const KEY_DB = NS;
 

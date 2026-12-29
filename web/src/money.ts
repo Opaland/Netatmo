@@ -5,7 +5,7 @@ import { addDays } from './aggregate';
 import type { TrveRow } from './analysis';
 import { withUnit } from './glossary';
 import { type BillPlan, type BudgetScope, validBudgetScope, validPlan } from './bill';
-import { lsKey } from './scope';
+import { lsKey, sourceKey } from './scope';
 
 // ------------------------------------------------------------------ preferences (per device)
 export const LS_BUDGET = lsKey('budget');
@@ -18,11 +18,8 @@ export const LS_BUDGET_SCOPE = lsKey('budget-scope');
 /** #801: « 1 » while the alert « budget dépassé en projection » is on (its hysteresis: bill.ts, budgetAlert). */
 export const LS_BUDGET_ALERT = lsKey('budget-alert');
 
-/**
- * #1118: the name a setting is kept under on this device. The demo (made-up home) has its own:
- * it neither shows nor replaces what was typed for the real one, whose names stay as they were.
- */
-export const sourceKey = (key: string, source: string) => (source === 'demo' ? `${key}:demo` : key);
+/** Used with every key of this file; lives with the names of the app (scope.ts). */
+export { sourceKey };
 
 function readNumber(key: string, ok: (v: number) => boolean): number | null {
   try {

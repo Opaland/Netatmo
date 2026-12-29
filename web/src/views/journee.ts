@@ -8,6 +8,7 @@
 import { addDays } from '../aggregate';
 import { activeRooms, datasetDoc, ds } from '../app';
 import { plugsFrom } from '../breakdown';
+import { readShellyPrefs } from '../shelly-prefs';
 import { countedNote, legend, statusLine, waiting } from '../components';
 import { type Dataset, loadMeross } from '../data';
 import { withUnit } from '../glossary';
@@ -91,7 +92,7 @@ function fillSplit(view: HTMLElement, day: string) {
     if (v === undefined && doc.status(ds) !== 'failed') return; // still loading: redrawn once read
     meross = v ?? null;
   }
-  const { plugs, silent } = plugsFrom({ shelly: ds!.shelly, meross });
+  const { plugs, silent } = plugsFrom({ shelly: ds!.shelly, meross }, readShellyPrefs(ds!.source));
   const s = daySplit({ day, linky: ds!.linky, records: ds!.records, rooms: activeRooms(), estimated: ds!.estimated, plugs, silent, stopped: new Map(stoppedIn(day, day).map((o) => [o.id, offlineText(o.run)])) });
   const failed = !!ds!.meta.has_meross && meross === null;
   box.innerHTML = html(splitHtml(s, flatPriceAt(day), failed));

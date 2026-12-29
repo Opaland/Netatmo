@@ -79,16 +79,16 @@ const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 1
 const MODES = {
   locataire: {
     data: null,
-    storage: { tenant: JSON.stringify({ on: true, leaseFrom: daysAgo(200), leaseTo: null }) },
+    storage: { 'tenant:demo': JSON.stringify({ on: true, leaseFrom: daysAgo(200), leaseTo: null }) },
     applied: () => !!document.querySelector('.tabs') && !document.querySelector('.tabs [data-view="usages"]'), // no Usages tab
   },
-  proche: { data: null, storage: { state: JSON.stringify({ simple: true }) }, applied: () => document.body.classList.contains('simple-nav') },
+  proche: { data: null, storage: { 'state:demo': JSON.stringify({ simple: true }) }, applied: () => document.body.classList.contains('simple-nav') },
   // #743: every « Voir les valeurs » fold open (the preference of ⚙ Réglages du graphique): the
   // tables measured at 360 px and at text 200 % (a closed fold has no box to overflow); no
   // explorer, nothing in it depends on the folds
   valeurs: {
     data: null,
-    storage: { state: JSON.stringify({ showTables: true }) },
+    storage: { device: JSON.stringify({ showTables: true }) },
     applied: () => !!document.querySelector('details[data-values][open]') && !document.querySelector('details[data-values]:not([open])'),
     explore: false,
   },
