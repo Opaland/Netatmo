@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Le rapport anonymisé reste anonyme, compare à climat égal et donne ses valeurs.',
-  'Verrouiller ferme aussi les fenêtres ouvertes sur vos chiffres.',
-  '« Rester connecté » reste décoché après une phrase de passe fausse.',
+  'Les mesures détaillées sont rangées mois par mois : rien ne change à l’écran.',
+  'Rechargez l’application : une ancienne version ne verrait pas les nouveaux mois.',
+  'Refaites une sauvegarde après cette mise à jour.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

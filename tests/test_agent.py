@@ -423,3 +423,32 @@ def test_the_note_keeps_what_the_tools_sent(store):
         {"outil": "pieces_de_la_semaine", "demande": {}, "reponse": json.loads(first["content"])},
         {"outil": "outil_invente", "demande": {}, "reponse": second["content"]},
     ]
+
+
+def test_the_detail_of_a_day_agrees_with_the_unusual_days_when_away(store, monkeypatch):
+    """#1129: a day away is listed by jours_inhabituels, its detail cannot call it ordinary."""
+    day = weekly.week_end(store)
+    anomaly = {"day": day, "kwh": 2.0, "expected": 20.0, "z": -3.0}
+    monkeypatch.setattr(weekly.unusual, "store_anomalies", lambda s: [anomaly])
+    for cells in store.doc("roomstate")["rooms"].values():
+        cells[day] = {"mode_h": {"away": 24}}
+    [listed] = weekly._tool_unusual(store, {})["jours_inhabituels"]
+    detail = weekly._tool_day(store, {"jour": listed["jour"]})
+    assert detail["inhabituel"] is True and detail["absence_logement_h"] == 24
+    for key in ("kwh", "attendu_kwh", "ecart_kwh"):
+        assert detail["chauffage"][key] == listed["chauffage_kwh" if key == "kwh" else key]
+
+
+def test_the_detail_of_an_ordinary_day_says_all_that_is_known(store, monkeypatch):
+    """#1129: not the heating alone, what the tool's description promises."""
+    monkeypatch.setattr(weekly.unusual, "store_anomalies", lambda s: [])
+    day = weekly.week_end(store)
+    detail = weekly._tool_day(store, {"jour": weekly._label(day)})
+    assert detail["inhabituel"] is False and detail["chauffage_kwh"] > 0
+    assert {r["usage"] for r in detail["pieces"]} == {"chauffage", "eau chaude"}
+    assert sum(r["kwh"] for r in detail["pieces"] if r["usage"] == "chauffage") == pytest.approx(
+        detail["chauffage_kwh"], abs=0.5
+    )
+    assert detail["meteo"]["temperature_moyenne"] is not None
+    assert detail["prises"] and detail["compteur_linky"]["kwh"] > 0
+    assert claude.leaks(json.dumps(detail, ensure_ascii=False), store, weekly.WEEK_NOTE.labels) == 0
