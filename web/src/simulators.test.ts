@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import coldVector from './__fixtures__/cold-status.json';
 import type { DaySplit, Fit, Weather } from './analysis';
-import { coldJson, coldPseudonym, coldStatus, parseColdConfig } from './cold';
+import { coldJson, coldPseudonym, coldStatus, collectedDay, parseColdConfig } from './cold';
 import { type Curve, SLOTS } from './curve';
 import { addCharge, chargePeaks, evPlan, kmPerYear, kwhPerWeek, noOffersText } from './ev';
 import { COP_CURVE, copAt, simulateHeatPump } from './heatpump';
@@ -151,8 +151,15 @@ describe('prolonged cold', () => {
 
   it.each(coldVector.cases)('la règle du collecteur (#841) : $name', (c) => {
     const means = new Map(Object.entries(c.means as Record<string, number | null>).map(([d, v]) => [d, v ?? NaN]));
-    const got = coldStatus(means, c.threshold, c.days, c.archive_last);
+    const got = coldStatus(means, c.threshold, c.days, c.archive_last, 'collected' in c ? (c.collected as string) : undefined);
     expect([got.status, got.streak]).toEqual([c.status, c.streak]);
+  });
+
+  it('dates the collection in the home time zone (#1150)', () => {
+    const home = { timezone: 'Europe/Paris' };
+    expect(collectedDay({ updated: '2025-01-03T23:30:00+00:00', home })).toBe('2025-01-04');
+    expect(collectedDay({ updated: '2025-01-03T04:17:00+00:00', home })).toBe('2025-01-03');
+    expect(collectedDay({})).toBeUndefined();
   });
 
   it('breaks the streak on a missing day, and reports old readings as stale', () => {

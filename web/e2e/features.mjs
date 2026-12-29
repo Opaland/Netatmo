@@ -517,6 +517,33 @@ try {
     await c.close();
   }
 
+  // above the anonymised report, shown to a third party: neither the name of the home nor the kept selection
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+    await c.addInitScript(() => localStorage.setItem('intuis-history:state', JSON.stringify({ cat: 'water_heater' })));
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`${BROWSER} en-tête anonymisé: ${e.message}`));
+    try {
+      await p.goto(base);
+      await p.click('#demo');
+      await ready(p);
+      await go(p, 'rapport');
+      const name = p.locator('.top .home-name');
+      const kept = p.locator('.kept-filter');
+      check((await name.isVisible()) && (await kept.isVisible()), 'rapport complet : nom du logement ou sélection gardée absents');
+      await p.click('#report-anon');
+      await p.waitForSelector('.anon-report #anon-chart canvas', { timeout: 30000 });
+      check(!(await name.isVisible()), 'rapport anonymisé : le nom du logement reste au-dessus');
+      check(!(await kept.isVisible()), 'rapport anonymisé : la sélection gardée reste au-dessus');
+      await p.locator('#view [data-anon-close]').click();
+      await settled(p);
+      check(await name.isVisible(), 'rapport complet : le nom du logement ne revient pas');
+    } catch (err) {
+      errors.push(`${BROWSER} en-tête anonymisé : ${err}`);
+    }
+    await c.close();
+  }
+
   // ---------------------------------------------------------------- #1148: tenant mode, the Linky meter is hidden
   {
     const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
