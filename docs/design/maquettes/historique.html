@@ -14,13 +14,13 @@
 <main>
 
 <h2 style="margin-top:var(--space-2)">Historique</h2>
-<div class="chips" role="group" aria-label="Préréglages">
-  <button class="chip" aria-pressed="false">Cette année / l'an dernier</button>
-  <button class="chip" aria-pressed="true">Hiver / hiver précédent</button>
-  <button class="chip" aria-pressed="false">Toutes les années</button>
-</div>
 <section class="card">
   <div class="card-head"><h2>Hiver contre hiver</h2><span class="sub">hivers complets, septembre → août</span></div>
+  <div class="field"><label for="compare">Comparer</label><select id="compare">
+    <option selected>Hiver / hiver précédent</option>
+    <option>Cette année / l'an dernier</option>
+    <option>Toutes les années</option>
+  </select></div>
   <label class="switch"><span><b>À climat égal</b><br><span class="sub">corrige l'écart de froid entre les deux hivers</span></span><input class="toggle" type="checkbox" role="switch" checked aria-label="À climat égal"></label>
   <div class="tiles">
     <div class="tile"><div class="label">2025-2026</div><div class="value">5 640 kWh</div><div class="delta">1 046 €</div></div>
