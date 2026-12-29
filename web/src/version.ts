@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Vue « Chambres » : une chambre sans relevé est signalée, avec le nombre de chambres qui manquent.',
-  '« Expliquer un mois » nomme la pièce laissée de côté, même sans compteur Linky.',
-  'Les pourcentages sont les mêmes pièce par pièce et en vue « Chambres ».',
+  'Un formulaire commencé n’est plus vidé quand le réseau revient.',
+  'Une sauvegarde interrompue par un réseau trop lent le dit, au lieu de mélanger des fichiers d’âges différents.',
+  'Aucun calcul ne change.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

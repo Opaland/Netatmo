@@ -1,5 +1,21 @@
 # Historique des versions
 
+## v3.5.6 — 29 décembre 2026 : sauvegarde et saisies sur un réseau faible
+
+### Application
+
+#### Bugs corrigés
+
+- **Sauvegarde chiffrée** : sur un réseau trop lent, elle ne mêle plus des fichiers relus sur le réseau et des copies
+  plus anciennes de l'appareil ; elle le dit et propose de réessayer (#1190).
+- **Au retour du réseau**, un formulaire rempli mais pas encore enregistré garde tous ses champs (#1190).
+
+#### Enablers techniques
+
+- **Contrôle d'accessibilité** : il vérifie explicitement que chaque bouton répond au mot qu'on y lit, pour la commande
+  vocale (#1201).
+- **« Cette semaine » et jours inhabituels** : les commentaires du code disent la décision prise (#871).
+
 ## v3.5.5 — 29 décembre 2026 : la vue « Chambres » dit qui manque
 
 ### Application
