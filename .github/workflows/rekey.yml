@@ -15,7 +15,8 @@ name: Changer la phrase de passe
 # et compare les totaux de `verify` (rien n'est affiché : le journal est public). Les fichiers
 # d'avant sont gardés dans l'artefact « avant-rekey » (chiffrés, 30 jours). Retour arrière :
 # `git revert` du commit « data: rechiffrement… » (et, si la phrase a changé, remettre l'ancienne
-# dans DATA_PASSPHRASE). Détail : README, « Sécurité ».
+# dans DATA_PASSPHRASE), si rien n'a été collecté depuis ; sinon la copie, après avoir mis de côté les
+# fichiers créés depuis (#1180). Détail : README, « Passer la clé à Argon2id ».
 on:
   workflow_dispatch:
     inputs:
@@ -52,6 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.ref }} # #1177: the branch as it is now, not the commit of the trigger (a run may wait)
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
       - name: Données (branche choisie)
         env:

@@ -167,9 +167,26 @@ dérive la clé depuis `keyinfo.json`) : remettez la copie avec `cp data-avant-r
 relancez.
 
 **Retour arrière** : `git revert` du commit « data: rechiffrement (dérivation : argon2id) » remet les
-fichiers PBKDF2, que la même phrase ouvre ; ou copiez l'artefact **avant-rekey** (ou
-`data-avant-rekey/`) sur `data/`. Les deux dérivations restent lisibles par l'application et la
-collecte. Les notes déjà rechiffrées sur un appareil sont reprises de la même façon dans l'autre sens.
+fichiers PBKDF2, que la même phrase ouvre (si la phrase a changé, remettez aussi l'ancienne dans
+`DATA_PASSPHRASE`) : seulement si rien n'a été collecté depuis. Sinon, remettez la copie d'avant
+(`data-avant-rekey/`, ou l'artefact **avant-rekey** décompressé sous ce nom) en gardant d'abord une copie de tout
+et en retirant les fichiers créés depuis, comme un nouveau mois (#1180) : chiffrés avec la clé d'après, ils
+resteraient illisibles dans l'application.
+
+```bash
+test -f data-avant-rekey/keyinfo.json && mkdir data-depuis-rekey && cp data/* data-depuis-rekey/ &&   # rien ne bouge sans la copie
+for f in data/*.enc.json; do
+  [ -e "data-avant-rekey/${f##*/}" ] || rm "$f"
+done &&
+cp data-avant-rekey/* data/
+```
+
+`data-depuis-rekey/` (jamais commité) garde tout ce qui a été collecté depuis, lisible avec la phrase d'après ;
+dans `data/`, ce qui a été ajouté depuis est remplacé par la copie. Station Netatmo : son jeton change à chaque
+connexion, celui de la copie a probablement expiré ; si la collecte le refuse, autorisez de nouveau la station.
+
+Les deux dérivations restent lisibles par l'application et la collecte. Les notes déjà rechiffrées sur
+un appareil sont reprises de la même façon dans l'autre sens.
 
 ### Sauvegarde chiffrée (hors GitHub)
 
@@ -409,11 +426,11 @@ sans droit ou sans crédit) ouvre l'issue « 🔑 Jeton à renouveler » dès la
 passagère d'Anthropic (surcharge, réseau) ne l'ouvre pas.
 Quand une étape échoue après qu'une autre a abouti la même nuit, la ligne « IA » dit d'abord ce qui
 a été fait (« clé valide, analyse du mois rédigée ; puis erreur … ») : le texte écrit est gardé.
-Si Claude refuse de rédiger un texte (refus du modèle), le résumé du run le dit (« analyse du mois :
-refus du modèle ») et la demande payante n'est pas refaite les nuits suivantes pour le même mois (le
-même jour, pour un jour inhabituel) : elle repart avec le mois suivant, ou à la main pour l'analyse
-(`python -m collector insights --force`). Règle proposée, à confirmer (#821, `REFUSAL_HOLDS_PERIOD`
-dans `collector/claude.py`).
+Si Claude refuse de rédiger un texte, ou répond sans aucun texte lisible (compté comme un refus,
+#1178), le résumé du run le dit (« analyse du mois : refus du modèle ») et la demande payante n'est
+pas refaite les nuits suivantes pour le même mois (le même jour, pour un jour inhabituel) : elle
+repart avec le mois suivant, ou à la main pour l'analyse (`python -m collector insights --force`).
+Règle proposée, à confirmer (#821, `REFUSAL_HOLDS_PERIOD` dans `collector/claude.py`).
 
 **Protections budgétaires (#729)**, en plus de la limite de dépense que vous posez dans la Console
 Anthropic (*Settings* → *Limits*). Chaque appel à Claude est vérifié **avant** de partir ; un plafond
@@ -745,12 +762,15 @@ navigateur et enregistré dans le **secret** du dépôt `COLD_ALERT_JSON` (#497)
 publique, elle ne donne **ni température ni nom de pièce** : seulement « Pièce A », « Pièce B »… dans
 l'ordre de la liste ; la correspondance n'est affichée que dans l'application. Le journal public
 n'indique que des nombres (pièces suivies, sous le seuil, sans mesure récente). La vue Confort
-affiche aussi l'alerte, avec les vrais noms.
+affiche aussi l'alerte, avec les vrais noms. Une pièce suivie sans mesure récente n'est pas jugée :
+l'issue ouverte le reste jusqu'à une nouvelle mesure. Si la sonde ou le radiateur est retiré pour de
+bon, déclarez la pièce arrêtée (⚙ Mon logement) ou retirez-la des pièces suivies.
 
 Alerte « appareil injoignable » (facultative, v1.5) : avec la **variable** du dépôt
 `DEVICE_ALERT=true`, la collecte ouvre une issue tant qu'un radiateur, un relais, le chauffe-eau ou la
 passerelle ne répond plus, ou qu'une pile de la station passe sous 15 % (types de module et dates
-seulement, jamais un nom). Le détail est dans Paramètres → État des appareils.
+seulement, jamais un nom). Une nuit où l'état des appareils n'a pas pu être lu ne ferme pas l'issue.
+Le détail est dans Paramètres → État des appareils.
 
 > **Ce n'est pas un dispositif de sécurité.** Avec une collecte par nuit, le délai peut atteindre
 > **24 h** après la journée froide (davantage si la collecte échoue ou si une sonde ne remonte plus).

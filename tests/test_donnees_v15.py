@@ -230,6 +230,75 @@ def test_nightly_sync_reads_status_once_and_reports_counts_only(tmp_path, monkey
         assert leak not in text
 
 
+def test_a_module_missing_from_the_answer_stays_in_the_alert_until_it_answers(tmp_path):
+    """#1174: out of reach, then left out of homestatus or given without a state: it has not come back."""
+    store = Store(tmp_path, "pw")
+
+    def night(day, status, **kw):
+        return devices.collect_status(store, homesdata(), status, TZ, MOD_ROOM, now=at(day, 5), **kw)["alerts"]
+
+    line = ["1 radiateur injoignable depuis le 2025-01-10"]
+    assert night("2025-01-10", homestatus(reachable=False)) == line
+    absent = homestatus()
+    absent["body"]["home"]["modules"].pop(1)
+    assert night("2025-01-11", absent) == line
+    mute = homestatus()
+    del mute["body"]["home"]["modules"][1]["reachable"]
+    assert night("2025-01-12", mute) == line
+    stop = [{"room": "100", "from": "2025-01-12", "reason": "retires", "label": ""}]
+    assert night("2025-01-13", absent, stopped=stop) == []
+    assert night("2025-01-14", homestatus()) == []
+    assert night("2025-01-15", absent) == []  # it had answered
+
+
+def test_a_night_without_reading_does_not_restart_the_count():
+    """#1176: homestatus failed on the 3rd; only the 30th, when the module answered, ends the count."""
+    reach = {"2026-11-29": 0, "2026-11-30": 1, "2026-12-01": 0, "2026-12-02": 0, "2026-12-04": 0, "2026-12-05": 0}
+    assert devices.since_day(reach, "2026-12-05") == "2026-12-01"
+    assert devices.since_day({**reach, "2026-12-04": 1}, "2026-12-05") == "2026-12-05"
+    assert devices.since_day({"2026-12-05": 0}, "2026-12-05") == "2026-12-05"
+
+
+@pytest.mark.parametrize(
+    ("answer", "kept", "said"),
+    [
+        (httpx.Response(200, json=homestatus()), [], "normale\n"),
+        (httpx.Response(503), [], ""),
+        (httpx.Response(200, json={"body": {"home": {"id": "home1"}}}), [], ""),  # no module at all
+        (httpx.Response(503), ["1 radiateur sans relevé"], "partiel\n- 1 radiateur sans relevé\n"),
+        (httpx.Response(503), None, ""),
+        (httpx.Response(200, json=homestatus()), None, ""),
+    ],
+    ids=["lu", "panne", "sans module", "panne et piece muette", "rien de lu", "pieces non verifiees"],
+)
+def test_modules_not_read_are_not_said_answering(tmp_path, monkeypatch, answer, kept, said):
+    """#1174: an empty DEVICE_FILE changes nothing to an open alert, « normale » closes it."""
+    from collector import __main__ as cli
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/oauth2/token":
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
+        if path == "/api/homesdata":
+            return httpx.Response(200, json=homesdata())
+        if path == "/api/gethomemeasure":
+            return httpx.Response(200, json=json.loads((FIX / "gethomemeasure.json").read_text()))
+        return answer
+
+    client = IntuisClient(SETTINGS, http=httpx.Client(transport=httpx.MockTransport(handler)), min_interval=0)
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    monkeypatch.setattr(cli, "_client", lambda s: client)
+    monkeypatch.setattr(cli, "_silent_rooms", lambda *_: kept)
+    cold = tmp_path / "cold.txt"
+    monkeypatch.setenv("COLD_FILE", str(cold))
+    monkeypatch.setenv("COLD_ALERT_JSON", '{"threshold": 14, "rooms": ["999"]}')
+    alert = tmp_path / "devices.txt"
+    monkeypatch.setenv("DEVICE_FILE", str(alert))
+    cli.cmd_sync(Settings(passphrase="pw", data_dir=tmp_path / "data"), argparse.Namespace(days=10))
+    assert alert.read_text() == said
+    assert cold.read_text() == ""  # the followed room was never measured
+
+
 def test_nightly_status_failure_is_never_fatal(tmp_path, monkeypatch):
     from collector import __main__ as cli
 

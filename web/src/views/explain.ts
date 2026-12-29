@@ -12,7 +12,7 @@ import { routeKey } from '../router';
 import { html } from '../trusted';
 import { avgPrice, costAvailable, esc, fmtKwh, lastDay, offCol, priceAt, roomColor, table, tableToggle, useTrve } from '../ui';
 import { priceChange, priceSentence } from '../price-change';
-import { offlineInfo, stoppedShown } from './offline-rooms';
+import { offlineInfo, roomNameShown, stoppedIds } from './offline-rooms';
 import { stoveName, woodDays, woodSettings } from './wood-state';
 import { woodSpread } from '../wood';
 import { cutDays } from './quality';
@@ -49,7 +49,8 @@ export function renderExplain(view: HTMLElement, asked?: string) {
     estimate: off.estimate,
     lost: off.lost,
     cuts: cutDays(),
-    stopped: stoppedShown(),
+    stopped: stoppedIds(),
+    raw: { roomMap: d.roomMap, runs: off.raw.runs, nameOf: roomNameShown() },
   });
   const select = `<label class="select"><span>Mois expliqué</span> <select data-explain-month>${months
     .map((m) => `<option value="${m}"${m === month ? ' selected' : ''}>${esc(cap(monthLong(m)))}</option>`)

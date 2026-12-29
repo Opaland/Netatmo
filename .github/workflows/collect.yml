@@ -58,6 +58,7 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         with:
           persist-credentials: false
+          ref: ${{ github.ref }} # #1177: the branch as it is now, not the commit of the trigger (a run may wait)
       # #23: data/ on main, or in the branch named by the repository variable DATA_BRANCH.
       - name: Données (branche choisie)
         if: steps.check.outputs.configured == 'true'
@@ -356,7 +357,10 @@ jobs:
           fi
 
       # S-12.5: one open issue while a followed room stays below its threshold, closed when none
-      # is. cold.txt holds pseudonyms and day counts only, never a room name or a temperature.
+      # is. cold.txt holds pseudonyms and day counts only, never a room name or a temperature; or
+      # « normale » (every followed room measured, none cold), or nothing: a room without recent
+      # reading is not judged, and nothing changes (#1174, like standby.txt below). « attente »: none cold
+      # but a room not measured: said once in the open issue, so that the next cold spell is told again.
       - name: Alerte froid prolongé
         if: success() && steps.check.outputs.configured == 'true'
         env:
@@ -365,9 +369,18 @@ jobs:
           COLD_FILE: ${{ runner.temp }}/cold.txt
         run: |
           title="🥶 Alerte froid prolongé"
+          state=$(head -n 1 "$COLD_FILE" 2>/dev/null || true)
+          case "$state" in
+            "- "*|normale|attente) ;;
+            "") echo "Froid prolongé : non jugé cette nuit, rien ne change."; exit 0 ;;
+            *) echo "::warning::État du froid prolongé illisible, alerte ignorée"; exit 0 ;;
+          esac
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ -s "$COLD_FILE" ]; then
+          if [ "$state" = attente ] && [ -z "$num" ]; then
+            echo "Froid prolongé : aucune pièce froide, une pièce suivie sans relevé récent."
+          elif [ "$state" != normale ]; then
             body="$(cat "$COLD_FILE")"
+            [ "$state" != attente ] || body="Plus aucune pièce relevée n'est sous le seuil. Une pièce suivie n'a pas de relevé récent : l'alerte reste ouverte en attendant."
             if [ -z "$num" ]; then
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION une pièce suivie est restée sous le seuil choisi :
 
@@ -384,7 +397,7 @@ jobs:
                   gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
           $body"
-                  echo froid >> "$PUSH_FILE"
+                  [ "$state" = attente ] || echo froid >> "$PUSH_FILE"
                   ;;
               esac
             fi
@@ -485,7 +498,9 @@ jobs:
 
       # v1.5 (#214, #215): optional (repository variable DEVICE_ALERT=true). One open issue while a
       # radiator, relay, water heater or gateway does not answer, or a station battery is low;
-      # closed when none is. devices.txt holds module types, counts and dates only.
+      # closed when none is. devices.txt holds module types, counts and dates only; or « normale »
+      # (all read, all answering), or nothing: not read, nothing changes (#1174). A first line
+      # « partiel »: only a part was read, so an open issue changes only for a line it does not say yet.
       - name: Alerte appareil injoignable
         if: success() && steps.check.outputs.configured == 'true' && vars.DEVICE_ALERT == 'true'
         env:
@@ -494,9 +509,15 @@ jobs:
           DEVICE_FILE: ${{ runner.temp }}/devices.txt
         run: |
           title="📡 Appareil injoignable ou pile faible"
+          state=$(head -n 1 "$DEVICE_FILE" 2>/dev/null || true)
+          case "$state" in
+            "- "*|normale|partiel) ;;
+            "") echo "Appareils : non relevés cette nuit, rien ne change."; exit 0 ;;
+            *) echo "::warning::État des appareils illisible, alerte ignorée"; exit 0 ;;
+          esac
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ -s "$DEVICE_FILE" ]; then
-            body="$(cat "$DEVICE_FILE")"
+          if [ "$state" != normale ]; then
+            body="$(grep '^- ' "$DEVICE_FILE")"
             if [ -z "$num" ]; then
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION un appareil ne répond plus ou une pile faiblit :
 
@@ -507,6 +528,9 @@ jobs:
             else
               last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // empty')
               [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$num" --jq .body)
+              if [ "$state" = partiel ] && [ -z "$(printf '%s\n' "$body" | grep -vxF -e "$last")" ]; then
+                echo "Alerte appareil déjà ouverte (#$num), inchangée : relevé partiel."; exit 0
+              fi
               case "$last" in
                 *"$body"*) echo "Alerte appareil déjà ouverte (#$num), inchangée." ;;
                 *)

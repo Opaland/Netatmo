@@ -1033,7 +1033,7 @@ def test_expiry_is_estimated_and_announced_30_days_ahead():
     s.expiry("linky", None, None, LINKY_CONSENT_DAYS)
     assert s.state["linky"]["expires"] == "2026-11-30" and s.state["linky"]["expires_estimated"]
     assert s.alerts(date(2026, 10, 1)) == []
-    assert "dans 29 jours" in s.alerts(date(2026, 11, 1))[0]
+    assert "le 2026-11-30 —" in s.alerts(date(2026, 11, 1))[0]
     # A new token restarts the clock.
     s.credential("linky", "secret-b")
     assert "since" not in s.state["linky"] and "expires" not in s.state["linky"]

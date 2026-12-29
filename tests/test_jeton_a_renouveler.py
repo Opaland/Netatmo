@@ -8,7 +8,7 @@ import os
 import shutil
 import stat
 import subprocess
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -40,6 +40,54 @@ def test_sources_alerts_use_the_rule():
     s = Sources({"ia": {"auth_expired": True, "error": "2026-11-01T04:12:00+00:00"}})
     assert s.alerts(date(2026, 11, 9)) == expiry_alerts(s.state, date(2026, 11, 9))
     assert len(s.alerts(date(2026, 11, 9))) == 1
+
+
+def _nights(state: dict, night, first: date, n: int) -> tuple[list[list[str]], dict]:
+    """The alert lines of `n` nights in a row, each starting from the state the one before left."""
+    lines = []
+    for i in range(n):
+        s = Sources(state)
+        s.now = f"{first + timedelta(days=i)}T04:17:00+00:00"
+        s.credential("linky", "tok")
+        night(s, i)
+        state = s.state
+        lines.append(s.alerts(first + timedelta(days=i)))
+    return lines, state
+
+
+def test_a_refused_token_keeps_the_day_of_its_first_refusal():
+    """#1175: the same line every night (the issue is only commented when it changes)."""
+
+    def night(s, i):
+        # the third night fails for another reason: the token is still refused since the first
+        s.failed("linky", "HTTP 503" if i == 2 else "HTTP 401", auth=i != 2)
+
+    lines, state = _nights({}, night, date(2026, 12, 1), 5)
+    assert len(lines[0]) == 1 and "refusé depuis le 2026-12-01 —" in lines[0][0]
+    assert lines == [lines[0]] * 5
+    assert state["linky"]["error"].startswith("2026-12-05")  # the last failure keeps its own date
+    # accepted, or replaced: a later refusal starts again
+    for change in (lambda s: s.ok("linky"), lambda s: s.credential("linky", "autre")):
+        s = Sources(state)
+        change(s)
+        assert "refused_since" not in s.state["linky"]
+
+
+def test_a_refusal_known_before_keeps_the_date_it_had():
+    old = {"linky": {"auth_expired": True, "error": "2026-11-20T04:12:00+00:00"}}
+    old["linky"]["credential"] = _nights({}, lambda s, i: None, date(2026, 12, 1), 1)[1]["linky"]["credential"]
+    lines, _ = _nights(old, lambda s, i: s.failed("linky", "HTTP 401", auth=True), date(2026, 12, 1), 2)
+    assert all("refusé depuis le 2026-11-20 —" in x[0] for x in lines)
+
+
+def test_an_expiry_line_changes_only_when_its_date_is_past():
+    def night(s, i):
+        s.ok("linky")
+        s.expiry("linky", "2026-12-20")
+
+    lines, _ = _nights({}, night, date(2026, 12, 18), 5)
+    assert lines[0] == lines[1] == lines[2] and "le 2026-12-20 —" in lines[0][0]
+    assert lines[3] == lines[4] and "le 2026-12-20 (dépassée) —" in lines[3][0]
 
 
 def test_an_unreadable_date_is_not_a_crash():

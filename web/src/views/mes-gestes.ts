@@ -43,7 +43,7 @@ import { unmeasuredPhrase } from '../room-offline';
 import { html } from '../trusted';
 import { activeRooms, costAvailable, dayPrices, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct } from '../ui';
 import { HEATING_DAY_BELOW } from '../works';
-import { stoppedShown } from './offline-rooms';
+import { roomNameShown, stoppedIds } from './offline-rooms';
 import { judgedOut } from './quality';
 import { heatingPrice } from './setpoint';
 
@@ -141,7 +141,7 @@ function outcomeOf(a: Act): Shown {
     if (!s.byDay.has(a.day)) {
       // the signature of the days before this action, and the days weighed by it
       const fit = actFit(s.heating, ds!.weather, s.exclude, a.day);
-      s.byDay.set(a.day, fit ? heatingSeries(s.heating, ds!.weather, s.exclude, stoppedShown(), signatureWeight(fit)) : null);
+      s.byDay.set(a.day, fit ? heatingSeries(s.heating, ds!.weather, s.exclude, stoppedIds(), signatureWeight(fit)) : null);
     }
     const series = s.byDay.get(a.day);
     return series ? measureAct(a.day, firstDay(), lastDay(), series, signatureChange) : { state: 'sans-signature' };
@@ -158,7 +158,6 @@ const NOT_MEASURED: Record<'offre' | 'puissance' | 'radiateur', string> = {
 };
 const WHAT: Record<Measure, string> = { chauffage: 'de chauffage à climat égal', eau: 'd’eau chaude par jour' };
 const days = (n: number) => `${nf0.format(n)}\u00a0jour${n > 1 ? 's' : ''}`;
-const roomName = (id: string) => ds!.meta.rooms.find((r) => r.id === id)?.name ?? id;
 
 /** « ≈ 9 € de moins (≈ 45 kWh) », what the change weighs over the days counted after. */
 function weight(a: Act, m: Measured, measure: Measure): string {
@@ -174,7 +173,7 @@ function detail(a: Act, m: Measured, measure: Measure): string {
   const out = [`Les ${days(m.n)} après (du ${dayShort(m.after.from)} au ${dayShort(m.after.to, true)}) contre les ${days(m.n)} avant${measure === 'chauffage' ? ', chacun rapporté à ce que le logement consomme d’habitude par la même température dehors' : ''}.`];
   const gone = [m.after.missing ? `${days(m.after.missing)} après` : '', m.before.missing ? `${days(m.before.missing)} avant` : ''].filter(Boolean);
   if (gone.length) out.push(`Écartés (${measure === 'chauffage' ? `sans relevé, sans température dehors, ${HEATING_DAY_BELOW} °C ou plus dehors` : 'sans relevé'}, estimés ou touchés par une coupure) : ${gone.join(' et ')}.`);
-  if (m.leftOut.size) out.push(`Comparé ${unmeasuredPhrase(m.leftOut, roomName)}.`);
+  if (m.leftOut.size) out.push(`Comparé ${unmeasuredPhrase(m.leftOut, roomNameShown())}.`);
   if (m.n < ACT_MAX_DAYS && m.after.to >= lastDay()) out.push(`Nouveau calcul le ${longDate(addDays(a.day, m.n + 7))}, sur ${days(m.n + 7)}.`);
   return out.map((s) => `<p class="hint muted">${esc(s)}</p>`).join('');
 }

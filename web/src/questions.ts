@@ -36,7 +36,7 @@ export interface QuestionInput {
   roomState?: RoomState | null;
   groupOf?: (room: string) => string;
   drops?: Drops; // S-1.26: sharp falls of the half-hour temperature (raw rooms), when collected
-  /** #570: rooms switched off on purpose: they stay in a comparison (unmeasuredRooms). */
+  /** #570: rooms switched off on purpose (raw ids): they stay in a comparison (unmeasuredRooms). */
   stopped?: Set<string>;
   /** The raw rooms switched off on purpose, from the day declared to the last day off: a cause of its own, no « usage ». */
   stops?: { room: string; from: string; to: string }[];
@@ -130,7 +130,7 @@ function twoMonths(input: QuestionInput, month: string, first: string, end: stri
   // #570: a device without any reading in one of the two months (the water heater missing all year) is
   // left out of both and named
   const out = twoYears ? unmeasuredReasons(input.records, first, end, pf, pe, input.stopped) : new Map<string, string | null>();
-  const measured = out.size ? input.records.filter((r) => !out.has(r.room)) : input.records;
+  const measured = withoutRooms(input.records, new Set(out.keys())).records;
   // a room silent for long is left out and named; the few days the others lost leave both months
   // #998: a day without a reading, this year or a year earlier, leaves both months, its cold too: a
   // February of 11 days read against 28 said « +92 %, l’écart vient surtout des usages »
@@ -191,7 +191,7 @@ function why(month: string, first: string, end: string, input: QuestionInput): A
     const usage = perDjuChange(hNow, dNow.dju, hPrev, dPrev.dju, MONTH_MIN_DJU);
     const paid = priceSaid && price ? price.eur : 0;
     const gap = now - before;
-    if (usage !== null) lines.push(`À climat égal, le chauffage par degré-jour a évolué de ${pct(usage)}${moved.length ? `, hors ${andList(moved.map((d) => roomName(d.id)))}` : ''}.`);
+    if (usage !== null) lines.push(`À climat égal, le chauffage par degré-jour a évolué de ${pct(usage)}${moved.length ? `, hors ${andList([...new Set(moved.map((d) => roomName(d.id)))])}` : ''}.`);
     // no cause for a gap that is not there, and the price before the others when it weighs more
     if (Math.abs(shown) < 3) lines.push('Au total, à peu près autant que l’an dernier.');
     else if (c !== null && cb && paid && Math.abs(paid) > Math.abs(c - cb - paid)) lines.push('L’écart vient surtout du prix du kWh.');
@@ -216,7 +216,7 @@ function normal(month: string, first: string, end: string, input: QuestionInput)
   // year, a radiator added since) is left out of both sides and named, as on the Accueil
   const out = referenceUnmeasured(input.records, first, end, input.stopped);
   const lost: LostDays = input.lost ?? new Map();
-  const measured = out.size ? input.records.filter((r) => !out.has(r.room)) : input.records;
+  const measured = withoutRooms(input.records, new Set(out.keys())).records;
   const silent = longLosses(measured, lost, first, end); // as on the Accueil (#1000)
   const records = withoutRooms(measured, silent).records;
   const v = verdict(records, first, end, input.weather, undefined, lost);

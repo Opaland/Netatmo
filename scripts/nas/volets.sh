@@ -22,7 +22,7 @@
 #   S;<epoch>;<id>;<0-100>;<mouvement>;<origine>
 #                                        position (100 = ouvert, 0 = fermé), Stopped/Opening/
 #                                        Closing/Other, origine de la commande (Manual, Schedule…)
-#   E;<epoch>;<code>                     échec d'un relevé (une fois, jusqu'au prochain succès)
+#   E;<epoch>;<code>                     échec d'un relevé (une fois par jour, jusqu'au prochain succès)
 #   C;AAAA-MM-JJ;<24 nombres>;<échecs>   ajouté à l'envoi : relevés réussis heure par heure
 set -u
 umask 077
@@ -180,8 +180,9 @@ noter() {
 
 erreur_releve() {
 	printf '%s;%s\n' "$heure" "$1" >>"$DOSSIER/releves-$jour.txt"
-	# The journal gets the error once, until the next success.
-	if [ "$(cat "$DOSSIER/erreur" 2>/dev/null)" != "$1" ]; then
+	# The journal gets the error once a day, until the next success (#1181: a day without a journal is
+	# sent as « aucun_releve », which blames the scheduled task instead of the hub).
+	if [ ! -f "$(journal "$jour")" ] || [ "$(cat "$DOSSIER/erreur" 2>/dev/null)" != "$1" ]; then
 		nouveau_jour
 		noter "E;$maintenant;$1"
 		printf '%s\n' "$1" >"$DOSSIER/erreur"

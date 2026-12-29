@@ -77,11 +77,27 @@ def wood_config() -> dict | None:
         return None
 
 
-def write_device_file(lines: list[str]) -> None:
-    """Optional alert issue (#214, #215): module types, counts and dates, never a name or an id."""
+# #1174: first line of DEVICE_FILE when only a part was measured (collect.yml).
+PARTIEL = "partiel"
+
+
+def alert_text(lines: list[str], judged: bool) -> str:
+    """#1174: what an alert file says, as STANDBY_FILE does: the lines of the open alert, « normale »
+    (measured, nothing to tell: the issue is closed), or empty (not measured: nothing changes)."""
+    from .standby import NORMALE
+
+    if lines:
+        return "".join(f"- {line}\n" for line in lines)
+    return f"{NORMALE}\n" if judged else ""
+
+
+def write_device_file(lines: list[str], judged: bool = True) -> None:
+    """Optional alert issue (#214, #215): module types, counts and dates, never a name or an id.
+    `judged`: the state of the modules was read; otherwise the lines are only what is known."""
     path = os.environ.get("DEVICE_FILE")
     if path:
-        Path(path).write_text("".join(f"- {line}\n" for line in lines), encoding="utf-8")
+        head = f"{PARTIEL}\n" if lines and not judged else ""
+        Path(path).write_text(head + alert_text(lines, judged), encoding="utf-8")
 
 
 def write_refused_file(names: list[str]) -> None:
@@ -116,8 +132,8 @@ class Sources:
     """Last success / failure per data source (S-1.7), kept in the encrypted meta.
 
     S-1.12: per credential, a short hash (never the secret), the date of its first success
-    (`since`), `auth_expired` when the source refused it, and `expires` when known or
-    estimated (`expires_estimated`)."""
+    (`since`), `auth_expired` when the source refused it, with the day of the first refusal
+    (`refused_since`, #1175), and `expires` when known or estimated (`expires_estimated`)."""
 
     def __init__(self, previous: dict | None) -> None:
         self.state: dict[str, dict] = {k: dict(v) for k, v in (previous or {}).items()}
@@ -128,7 +144,7 @@ class Sources:
         digest = hashlib.sha256(secret.encode()).hexdigest()[:12]
         st = self.state.setdefault(name, {})
         if st.get("credential") != digest:
-            for key in ("since", "auth_expired", "expires", "expires_estimated"):
+            for key in ("since", "auth_expired", "refused_since", "expires", "expires_estimated"):
                 st.pop(key, None)
             st["credential"] = digest
 
@@ -137,6 +153,7 @@ class Sources:
         st["ok"] = self.now
         st.pop("message", None)
         st.pop("auth_expired", None)
+        st.pop("refused_since", None)
         st.pop("note", None)
         st.pop("format", None)
         if "credential" in st:
@@ -146,6 +163,8 @@ class Sources:
 
     def failed(self, name: str, message: str, auth: bool = False, err: Exception | None = None) -> None:
         st = self.state.setdefault(name, {})
+        if auth or st.get("auth_expired"):  # a state from before #1175 only has its last failure
+            st.setdefault("refused_since", (st.get("auth_expired") and st.get("error") or self.now)[:10])
         st["error"] = self.now
         st["message"] = message[:160]
         if auth:
@@ -193,18 +212,20 @@ def to_renew(state: dict[str, dict], today: date) -> list[str]:
 
 
 def expiry_alerts(state: dict[str, dict], today: date) -> list[str]:
-    """What the owner must renew: refused tokens, and tokens expiring within 30 days (`to_renew`)."""
+    """What the owner must renew: refused tokens, and tokens expiring within 30 days (`to_renew`).
+    #1175: no day count, a line that changes every night would comment and notify every night."""
     out = []
     for name in to_renew(state, today):
         st = state[name]
         how = RENEW.get(name, "mettre à jour le secret")
         if st.get("auth_expired"):
-            out.append(f"Renouveler le jeton {name} : refusé depuis le {st.get('error', '?')[:10]} — {how}")
+            since = st.get("refused_since") or st.get("error", "?")[:10]
+            out.append(f"Renouveler le jeton {name} : refusé depuis le {since} — {how}")
         else:
             left = _days_left(st, today)
             kind = "estimée" if st.get("expires_estimated") else "indiquée par le jeton"
-            when = f"dans {left} jours" if left >= 0 else f"dépassée de {-left} jours"
-            out.append(f"Renouveler le jeton {name} : expiration {kind} le {st['expires']} ({when}) — {how}")
+            past = " (dépassée)" if left < 0 else ""
+            out.append(f"Renouveler le jeton {name} : expiration {kind} le {st['expires']}{past} — {how}")
     return out
 
 

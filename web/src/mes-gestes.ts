@@ -8,7 +8,7 @@
 // periods WITHOUT any action differed by in this home's own past (the noise), and under it the
 // screen says « pas d'effet mesurable », never a gain.
 // Pure: no DOM, no app state. views/mes-gestes.ts reads, saves (encrypted on this device) and draws.
-import { type DayRecord, addDays, onWeather, ratioChange } from './aggregate';
+import { type DayRecord, addDays, onWeather, ratioChange, rawRecords } from './aggregate';
 import { type Fit, type TariffMap, type TrveRow, type Weather, energyCostTrve } from './analysis';
 import { expectedKwh, forecastFit } from './forecast';
 import { unmeasuredReasons } from './room-offline';
@@ -295,10 +295,10 @@ export const perDayChange: Change = (after, before) => ratioChange(after.days ? 
  * temperature (onWeather) and a weight (`weightOf`: null leaves the day out), is judged (`exclude`: lost, estimated, cut) and EVERY room of the
  * comparison has a reading — a room out of reach for a day would pass for a saving. The rooms
  * measured on one side only are left out of both and named (unmeasuredReasons; `stopped`: those
- * switched off on purpose stay, their fall is real).
+ * switched off on purpose stay, their fall is real). Counted on the raw rooms, the bedrooms of « Chambres » too (#1182).
  */
 export function heatingSeries(records: DayRecord[], weather: Weather, exclude: Set<string>, stopped: Set<string>, weightOf: (w: [number, number, number]) => number | null): Series {
-  const heat = records.filter((r) => r.cat === 'heating');
+  const heat = rawRecords(records).filter((r) => r.cat === 'heating');
   const byDay = new Map<string, Map<string, number>>();
   for (const r of onWeather(heat, weather)) {
     if (exclude.has(r.day)) continue;

@@ -23,6 +23,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from .devices import stopped_on
+from .reglages import alert_text
 from .storage import Store
 
 MAX_ROOMS = 10
@@ -55,6 +57,16 @@ def parse_cold_alert(raw: str) -> dict | None:
     if not rooms:
         return None
     return {"threshold": threshold, "days": days, "rooms": rooms}
+
+
+def cold_unreadable(raw: str) -> bool:
+    """A setting is there and cannot be read: the rooms to follow are unknown, nothing is judged (#1174)."""
+    try:
+        if raw.strip():
+            parse_cold_alert(raw)
+    except ColdError:
+        return True
+    return False
 
 
 def cold_config(raw: str, warn) -> dict | None:
@@ -112,12 +124,18 @@ def cold_status(
     return ("cold" if streak >= days else "ok"), streak
 
 
-def cold_alerts(store: Store, cfg: dict | None, today: date | None = None) -> tuple[list[str], dict[str, int]]:
-    """Lines for the public issue (pseudonyms only) and counts for the log."""
+def cold_alerts(
+    store: Store, cfg: dict | None, today: date | None = None, stopped: list[dict] | None = None
+) -> tuple[list[str], dict[str, int]]:
+    """Lines for the public issue (pseudonyms only) and counts for the log. #1174: a followed room
+    without recent reading (« sans_mesure ») is not judged, and an open alert waits for it; a room
+    switched off on purpose (`stopped`) is expected to be silent and holds nothing."""
     counts = {"suivies": 0, "froides": 0, "sans_mesure": 0}
     last = store.last_day()
-    if not cfg or not last:
+    if not cfg:
         return [], counts
+    if not last:
+        return [], {**counts, "suivies": len(cfg["rooms"]), "sans_mesure": len(cfg["rooms"])}
     zone = store.meta.get("home", {}).get("timezone") or "Europe/Paris"
     collected = (today or datetime.now(ZoneInfo(zone)).date()).isoformat()
     lines = []
@@ -125,7 +143,7 @@ def cold_alerts(store: Store, cfg: dict | None, today: date | None = None) -> tu
         counts["suivies"] += 1
         status, streak = cold_status(daily_means(store, room), cfg["threshold"], cfg["days"], last, collected)
         if status == "stale":
-            counts["sans_mesure"] += 1
+            counts["sans_mesure"] += not stopped_on(stopped, room, last)
         elif status == "cold":
             counts["froides"] += 1
             plural = "s" if streak > 1 else ""
@@ -133,8 +151,16 @@ def cold_alerts(store: Store, cfg: dict | None, today: date | None = None) -> tu
     return lines, counts
 
 
-def write_cold_file(lines: list[str]) -> None:
-    """One line per cold room for the workflow's alert issue (never a name or a value)."""
+ATTENTE = "attente"  # none cold among the rooms measured, but one was not: the open alert says so and waits
+
+
+def write_cold_file(lines: list[str], counts: dict[str, int], unreadable: bool = False) -> None:
+    """One line per cold room for the workflow's alert issue (never a name or a value), else a word
+    (`alert_text`): nothing when no followed room has a recent reading or the setting is `unreadable`."""
     path = os.environ.get("COLD_FILE")
-    if path:
-        Path(path).write_text("".join(f"- {line}\n" for line in lines), encoding="utf-8")
+    if not path:
+        return
+    text = alert_text(lines, not counts["sans_mesure"] and not unreadable)
+    if not text and counts["suivies"] > counts["sans_mesure"]:
+        text = f"{ATTENTE}\n"
+    Path(path).write_text(text, encoding="utf-8")

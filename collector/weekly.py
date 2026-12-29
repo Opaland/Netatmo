@@ -335,7 +335,7 @@ def generate(store: Store, client=None) -> bool:
         return False
     names = alias_names(store)
     answer = claude.ask(WEEK_NOTE, store, facts, client, period=period)
-    if answer.refused or not answer.text:
+    if answer.refused:
         return False
     now = _days(store)
     claude.store_answer(

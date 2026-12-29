@@ -17,7 +17,7 @@ import { ADEME_PER_DEGREE } from './checks';
 import { MONTHS_LONG, monthLong, signedPct } from './glossary';
 import type { CutKind } from './incidents';
 import { woodIn } from './wood';
-import { type OfflineEstimate, type OfflineRun, type StoppedRoom, offlineDaysIn, offlineText, unmeasuredPhrase, unmeasuredReasons, unreadDays } from './room-offline';
+import { type OfflineEstimate, type OfflineRun, type StoppedRoom, offlineDaysIn, offlineText, unmeasuredPhrase, unmeasuredReasons, unreadDays, withoutRooms } from './room-offline';
 
 export type StepKey = 'meteo' | 'consignes' | 'mode' | 'pieces' | 'horsligne' | 'eau' | 'autres';
 export const STEP_LABEL: Record<StepKey, string> = {
@@ -100,8 +100,10 @@ export interface ExplainInput {
   cuts?: Map<string, CutKind>;
   /** The days without a reading of each raw room (lostRoomDays). */
   lost?: LostDays;
-  /** #570: the rooms switched off on purpose (stoppedShown): they stay in the comparison. */
+  /** #570: the rooms switched off on purpose (stoppedIds, raw ids): they stay in the comparison. */
   stopped?: Set<string>;
+  /** #1182: household view: raw room → room shown, the runs of the raw rooms and their names (none: `rooms` are raw). */
+  raw?: { roomMap?: Map<string, string>; runs: OfflineRun[]; nameOf: (id: string) => string };
 }
 
 const monthEnd = (ym: string) => addDays(`${nextMonth(ym)}-01`, -1);
@@ -189,7 +191,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   const total = daysBetween(from, to);
   if (cuts.some((c) => c.kind === 'lost') && tooFewDays(total - cuts.length, total)) return null;
   const skip = skippedDays({ cuts });
-  const sum = (room: string, f: string, t: string) => i.records.reduce((s, r) => s + (r.room === room && r.day >= f && r.day <= t && !skip.has(r.day) ? r.kwh : 0), 0);
+  const sum = (room: string, f: string, t: string) => records.reduce((s, r) => s + (r.room === room && r.day >= f && r.day <= t && !skip.has(r.day) ? r.kwh : 0), 0);
   const estimatedIn = (est: OfflineEstimate, room: string, f: string, t: string): number | null => {
     const days = est.days.get(room);
     if (!days) return null;
@@ -218,9 +220,11 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   // radiator added since (no run: it was not there yet) are taken out
   const waterIds = new Set(i.rooms.filter((r) => r.category === 'water_heater').map((r) => r.id));
   const unmeasured = new Map(
-    [...unmeasuredReasons(i.records, from, to, refFrom, refTo, i.stopped)].filter(([id]) => waterIds.has(id) || !i.runs.some((x) => !x.stopped && x.room === id && touches(x))),
+    [...unmeasuredReasons(i.records, from, to, refFrom, refTo, i.stopped)].filter(([id]) => waterIds.has(id) || !(i.raw?.runs ?? i.runs).some((x) => !x.stopped && x.room === id && touches(x))),
   );
-  const followed = i.rooms.filter((r) => r.category !== 'ignore' && !unmeasured.has(r.id));
+  // #1182: judged on the raw rooms: « Chambres » keeps the bedrooms measured on both sides
+  const { records, whole } = withoutRooms(i.records, new Set(unmeasured.keys()), i.raw?.roomMap);
+  const followed = i.rooms.filter((r) => r.category !== 'ignore' && !whole.has(r.id));
   const heat = followed.filter((r) => r.category === 'heating');
   const waterRooms = followed.filter((r) => r.category === 'water_heater');
   // weather: the degree days of both periods, when every day is known
@@ -296,11 +300,11 @@ export function explainMonth(i: ExplainInput): Explanation | null {
     .flatMap((r) => {
       const run = i.runs.filter((x) => !x.stopped && x.room === r.id && touches(x)).pop();
       if (!run) return [];
-      const out = unmeasured.has(r.id);
+      const out = whole.has(r.id);
       return [{ id: r.id, name: r.name, since: run.from, until: run.to, ongoing: run.ongoing, ...(run.cut ? { cut: true } : {}), estimated: out ? null : estimatedIn(i.estimate, r.id, from, to), unmeasured: out }];
     });
   const name = new Map(i.rooms.map((r) => [r.id, r.name]));
-  const unmeasuredText = unmeasuredPhrase(unmeasured, (id) => name.get(id) ?? id);
+  const unmeasuredText = unmeasuredPhrase(unmeasured, i.raw?.nameOf ?? ((id) => name.get(id) ?? id));
   return {
     month: i.month,
     from,

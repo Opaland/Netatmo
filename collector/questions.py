@@ -367,9 +367,9 @@ def meta_flag(store: Store) -> dict:
 
 def generate(store: Store, today: date | None = None, client=None, force: bool = False) -> bool:
     """Answer the questions of the last complete month, once per month, the night after its analysis (a
-    refusal of the model holds for the month too, #821); no request without a question answerable.
-    `force` asks all the same (still after the analysis). Raises what `claude.ask` raises. True when
-    answers were stored."""
+    refusal of the model holds for the month too, #821, as does a text without any readable answer,
+    #1178); no request without a question answerable. `force` asks all the same (still after the
+    analysis). Raises what `claude.ask` raises. True when answers were stored."""
     today = today or datetime.now(UTC).date()
     month = due_month(store, today)
     if month is None or not claude.due(store, QUESTIONS_IA, month, force=force):
@@ -388,6 +388,9 @@ def generate(store: Store, today: date | None = None, client=None, force: bool =
         for q in facts["questions"]
         if q["id"] in texts
     ]
+    if not answers:
+        claude.note_unreadable(QUESTIONS_IA, month)
+        return False
     claude.store_answer(store, QUESTIONS_IA, answer, period=month, answers=answers, facts=facts, pseudonyms=names)
     log.info(
         "Questions du mois : %d réponse(s) sur %d (%d requête(s), %d jetons)",

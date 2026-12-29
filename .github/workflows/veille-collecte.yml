@@ -25,7 +25,7 @@ jobs:
   veille:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # No secret here: run states and dates only. `actions: write` starts collect.yml.
+    # No secret here: run and job states and dates only. `actions: write` reads them and starts collect.yml.
     permissions:
       actions: write
       issues: write
@@ -42,7 +42,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/collect.yml/runs?per_page=30" > "$RUNNER_TEMP/runs.json"
-          decision=$(python3 scripts/veille_collecte.py "$RUNNER_TEMP/runs.json")
+          # #1179: a run cancelled during its deployment did collect: its job « collect » decides. A read
+          # that fails leaves the run counted as cancelled.
+          mkdir -p "$RUNNER_TEMP/jobs"
+          for id in $(jq -r '.workflow_runs[]? | select(.conclusion == "cancelled") | .id' "$RUNNER_TEMP/runs.json"); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" > "$RUNNER_TEMP/jobs/$id.json" || echo "::warning::Tâches d'une collecte annulée illisibles : comptée comme non démarrée"
+          done
+          decision=$(python3 scripts/veille_collecte.py "$RUNNER_TEMP/runs.json" "$RUNNER_TEMP/jobs")
           echo "decision=$decision" >> "$GITHUB_OUTPUT"
           echo "::notice::Veille de la collecte : $decision"
       - name: Relance de la collecte

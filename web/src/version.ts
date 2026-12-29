@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'La démonstration ne change plus les réglages de votre logement.',
-  'La fin d’année estimée ne s’emballe plus après quelques jours froids.',
-  'Sur un réseau lent, l’application dit quand une partie des données est ancienne.',
+  'Les alertes de froid et d’appareil ne se ferment plus faute de mesure.',
+  'Une réponse vide de l’IA n’est plus présentée comme un texte.',
+  'Vue « Chambres » : les comparaisons donnent le même résultat que pièce par pièce.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
