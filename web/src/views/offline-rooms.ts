@@ -21,6 +21,7 @@ import {
   estimatedIn,
   lostRoomDays,
   longLosses,
+  longLossSides,
   offlineRuns,
   offlineText,
   parseStopped,
@@ -129,6 +130,31 @@ export function comparableRecords(records: DayRecord[], from: string, to: string
   const w = withoutRooms(records, out, ds!.roomMap);
   const named = (ids: Set<string>, suffix = '') => [...ids].filter((id) => names.has(id)).map((id) => names.get(id)! + suffix);
   return { records: w.records, left: [...named(w.whole), ...named(w.partial, PARTLY)] };
+}
+
+export type LeftWhy = 'offline' | 'cut' | 'gaps' | 'lastYear';
+const WHY_ORDER: LeftWhy[] = ['offline', 'cut', 'gaps', 'lastYear'];
+
+/**
+ * Why comparableRecords leaves each of its rooms out, by the name it gives: from the raw rooms and the side over
+ * LOST_SHARE, so that « Chambres (en partie) » has the reason of the bedroom left out, and last year is not blamed for
+ * this month. Several bedrooms: the reason that asks for something first. `since`: the first day of the outage going on.
+ */
+export function leftReasons(from: string, to: string): Map<string, { why: LeftWhy; since: string | null }> {
+  const { now, before } = longLossSides(ds!.records, offlineInfo().lost, from, to);
+  const ids = new Set([...now, ...before]);
+  const nameOf = roomNameShown();
+  const out = new Map<string, { why: LeftWhy; since: string | null }>();
+  for (const id of ids) {
+    const run = now.has(id) ? offlineInfo().raw.runs.find((r) => r.room === id && r.ongoing && !r.stopped) : undefined;
+    const why: LeftWhy = !now.has(id) ? 'lastYear' : !run ? 'gaps' : run.cut ? 'cut' : 'offline';
+    const since = why === 'offline' ? run!.from : null;
+    const name = nameOf(id, ids);
+    const had = out.get(name);
+    const rank = had ? WHY_ORDER.indexOf(why) - WHY_ORDER.indexOf(had.why) : -1;
+    if (rank < 0 || (rank === 0 && since && since < had!.since!)) out.set(name, { why, since });
+  }
+  return out;
 }
 
 /** #1054: names of the rooms cut at the panel right now, a bedroom of « Chambres » on its own too (#1182). */

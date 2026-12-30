@@ -243,11 +243,11 @@ describe('#1195 : sur l’Accueil et en vue simple', () => {
     for (const out of [radiator.page, radiator.home]) expect(out).toMatch(/hier 18,0 °C Il fait un peu frais\. Le radiateur ne répond plus\./);
   });
   /** The sentences of the vue Proche on the room left out, once `lost` days of a room are taken away. */
-  const leftSaid = (room: string, lost: (day: string) => boolean, o: Home = {}) => {
+  const leftSaid = (room: string, lost: (day: string) => boolean, o: Home = {}, other = (_day: string) => false) => {
     vi.useFakeTimers({ now: new Date('2026-02-01T08:00:00Z') });
     load(o);
     const raw = h.raw as Dataset;
-    const cut = { ...raw, records: raw.records.filter((r) => r.room !== room || !lost(r.day)) } as Dataset;
+    const cut = { ...raw, records: raw.records.filter((r) => !(r.room === room && lost(r.day)) && !(r.room === 'parents' && other(r.day))) } as Dataset;
     h.raw = cut;
     h.ds = o.grouped ? householdView(cut) : cut;
     const said = [...simple().matchAll(/<p>([^<]*pas comptée[^<]*)<\/p>/g)].map((m) => text(m[1]));
@@ -262,6 +262,24 @@ describe('#1195 : sur l’Accueil et en vue simple', () => {
     // silent this month, back since: last year has nothing to do with it
     expect(leftSaid('enfant', (d) => d >= '2026-01-05' && d <= '2026-01-15')).toBe("Chambre enfant n'est pas comptée : cette pièce n'a pas répondu tous les jours.");
     expect(leftSaid('enfant', (d) => d >= '2025-01-05' && d <= '2025-01-15')).toBe("Chambre enfant n'est pas comptée : cette pièce ne répondait pas l'an dernier.");
+  });
+  it('en vue simple, la raison est celle de la chambre et de l’année qui l’écartent', () => {
+    const GAPS = "n'est pas comptée : cette pièce n'a pas répondu tous les jours.";
+    const LAST_YEAR = "n'est pas comptée : cette pièce ne répondait pas l'an dernier.";
+    const gaps = (d: string) => d >= '2026-01-05' && d <= '2026-01-15';
+    const lastYear = (d: string) => d >= '2025-01-05' && d <= '2025-01-15';
+    // two days a year earlier leave nobody out: this month does
+    expect(leftSaid('enfant', (d) => gaps(d) || d === '2025-01-05' || d === '2025-01-06')).toBe(`Chambre enfant ${GAPS}`);
+    // one day in two is no « hors ligne » run, and last year is the cause all the same
+    expect(leftSaid('enfant', (d) => d.startsWith('2025-01') && Number(d.slice(8)) % 2 === 0)).toBe(`Chambre enfant ${LAST_YEAR}`);
+    // two days offline now are under the share: last year is the cause
+    expect(leftSaid('enfant', (d) => lastYear(d) || d >= '2026-01-30')).toBe(`Chambre enfant ${LAST_YEAR}`);
+    // « Chambres »: the other bedroom, kept in the figures, is not the reason
+    const grouped = { grouped: true };
+    expect(leftSaid('enfant', gaps, grouped, (d) => d === '2025-01-05' || d === '2025-01-06')).toBe(`Chambres (en partie) ${GAPS}`);
+    expect(leftSaid('enfant', lastYear, grouped, (d) => d >= '2026-01-30')).toBe(`Chambres (en partie) ${LAST_YEAR}`);
+    // both bedrooms out: the one that asks for something, since its first day
+    expect(leftSaid('enfant', lastYear, grouped, (d) => d >= '2026-01-10')).toMatch(/^Chambres ne répond plus depuis le 10 janvier/);
   });
   it('en vue simple, en quinze mots au plus', () => {
     vi.useFakeTimers({ now: new Date('2026-02-01T08:00:00Z') });

@@ -323,15 +323,23 @@ export function unreadDays(records: DayRecord[], from: string, to: string): Set<
  * room: they leave both sides. One switched off on purpose loses no day: its fall is real.
  */
 export function longLosses(records: DayRecord[], lost: LostDays, from: string, to: string, years = 1): Set<string> {
-  const out = new Set<string>();
-  for (const [f, t] of [[from, to], [minusYears(from, years), minusYears(to, years)]]) {
+  const { now, before } = longLossSides(records, lost, from, to, years);
+  return new Set([...now, ...before]);
+}
+
+/** longLosses, with the side that takes each room out: [from, to], or the same days `years` earlier (a room may be in both). */
+export function longLossSides(records: DayRecord[], lost: LostDays, from: string, to: string, years = 1): { now: Set<string>; before: Set<string> } {
+  const sides = ([[from, to], [minusYears(from, years), minusYears(to, years)]] as const).map(([f, t]) => {
+    const out = new Set<string>();
     const nobody = unreadDays(records, f, t);
     const span = Math.round((Date.parse(t) - Date.parse(f)) / 86400000) + 1;
     for (const [room, days] of lost) if ([...days].filter((d) => d >= f && d <= t && !nobody.has(d)).length > LOST_SHARE * span) out.add(room);
-  }
-  if (!out.size) return out;
+    return out;
+  });
+  if (!sides.some((s) => s.size)) return { now: sides[0], before: sides[1] };
   const seen = roomsRead(records, [from, to], [minusYears(from, years), minusYears(to, years)]);
-  return new Set([...out].filter((room) => seen.has(room)));
+  const [now, before] = sides.map((s) => new Set([...s].filter((room) => seen.has(room))));
+  return { now, before };
 }
 
 /** #998: fewer days read in both periods than this: no comparison. */

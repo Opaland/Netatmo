@@ -32,7 +32,7 @@ import { OFFLINE_MIN_DAYS } from '../room-offline';
 import type { Route } from '../router';
 import { html } from '../trusted';
 import { costOf, esc, lastDay } from '../ui';
-import { comparedYears, cutNow, leftName, offlineNow, offlineRun } from './offline-rooms';
+import { comparedYears, leftReasons, offlineNow } from './offline-rooms';
 import { colderSentence } from './cold-verdict';
 import { meanTemp } from './pinned';
 import { measured } from './room-temps';
@@ -137,12 +137,13 @@ const wholeHome = () => applyFilter(ds!.records, { cats: new Set<Category>(['hea
 /** #400: the rooms left out of the figures, in plain words. */
 function leftNote(left: string[], from: string, to: string, advise = false): string {
   if (!left.length) return '';
-  const now = new Map(offlineNow().map((o) => [o.name, o.run.from]));
-  const cut = cutNow();
-  const ids = new Map(activeRooms().map((r) => [r.name, r.id]));
-  // « l'an dernier » only when an outage of that year is known
-  const why = (name: string) => (cut.has(name) || cut.has(leftName(name)) ? 'cut' : offlineRun(ids.get(leftName(name)) ?? '', minusYears(from), minusYears(to)) ? 'lastYear' : 'gaps');
-  return left.map((name) => `<p>${esc(leftSentence(name, now.get(leftName(name)) ?? null, advise, why(name)))}</p>`).join('');
+  const reasons = leftReasons(from, to);
+  return left
+    .map((name) => {
+      const { why, since } = reasons.get(name) ?? { why: 'gaps' as const, since: null };
+      return `<p>${esc(leftSentence(name, since, advise, why === 'offline' ? undefined : why))}</p>`;
+    })
+    .join('');
 }
 
 /**
