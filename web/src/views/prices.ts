@@ -5,7 +5,7 @@ import { say, watchTyping, wholeDate } from '../date-field';
 import { onceSettled } from '../settle';
 import { KVAS, sorted } from '../contract';
 import { type ContractPeriod, OFFERS, periodAt, periodPriced } from '../offers';
-import { contractInfo, contracts, esc, lastDay, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
+import { contractInfo, contracts, esc, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
 import { tenant, tenantPricesForm } from '../tenant';
 import { dayLong, localDay } from '../glossary';
 import { term } from '../lexicon';
@@ -156,10 +156,16 @@ export function noPrice(list: ContractPeriod[], i: number): string {
   return `Prix inconnu : aucun tarif officiel connu pour cette offre à ${list[i].kva} kVA. Les coûts de cette période ne sont pas calculés. Vérifiez l’offre et la puissance, ou choisissez « Mes propres prix ».`;
 }
 
-/** #309: one line for the settings list, the period in force on the last day of data (#1223): « EDF Heures creuses · 9 kVA depuis le 1er oct. 2023 ». */
+/**
+ * #1223: the period in force today, never a change to come. One day for the whole contract screen, the real one: the
+ * readings stop the day before, and on the day of a change the summary contradicted « Aujourd'hui ».
+ */
+export const periodToday = (list: ContractPeriod[] = contracts()): ContractPeriod | null => periodAt(list, localDay());
+
+/** #309: one line for the settings list, the period in force today: « EDF Heures creuses · 9 kVA depuis le 1er oct. 2023 ». */
 export function contractSummary(): string {
   if (priceMode() === 'manual') return 'mes propres prix';
-  const c = periodAt(contracts(), lastDay());
+  const c = periodToday();
   if (!c) return '';
   const o = OFFERS.find((x) => x.id === c.offer);
   return `${o ? `${o.supplier} ${o.label}` : c.offer} · ${c.kva} kVA depuis le ${dayLong(c.from)}${contractInfo().source === 'shared' ? ' (partagé)' : ''}`;
@@ -242,7 +248,7 @@ export function handleClick(btn: HTMLElement): boolean {
     let list = contracts().map((c) => ({ ...c }));
     if (btn.id === 'contract-add') {
       // #1223: the contract of today changes, whatever is planned after it
-      const added = { ...periodAt(list, lastDay())!, from: lastDay() };
+      const added = { ...periodToday(list)!, from: localDay() };
       list = sorted([...list, added]);
       at = list.indexOf(added);
     } else list.splice(at, 1);

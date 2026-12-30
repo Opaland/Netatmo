@@ -8,13 +8,13 @@ import { alert, list } from '../components';
 import { KVAS, validContract } from '../contract';
 import type { Handlers } from '../events';
 import { type Who, STEP_COUNT, finishOnboarding, nextStep, stepKey, stepLabel, whoOf } from '../onboarding';
-import { OFFERS, periodAt } from '../offers';
+import { OFFERS } from '../offers';
 import type { OnboardingStep, Route } from '../router';
 import { setTenant, tenant } from '../tenant';
 import { html } from '../trusted';
 import { term } from '../lexicon';
 import { type PlugBrand, plugLines } from '../plug-sources';
-import { contracts, esc, lastDay } from '../ui';
+import { contracts, esc } from '../ui';
 import { scopeTag } from './settings';
 import * as prices from './prices';
 import '../proche.css';
@@ -113,12 +113,12 @@ function contract() {
   const shared = validContract(ds!.meta.contract);
   if (shared) {
     return `${head(4, 'Votre contrat')}
-    ${alert('good', 'Contrat du foyer trouvé', `${prices.contractSummary()}. ${esc(prices.noPrice(shared, shared.indexOf(periodAt(shared, lastDay())!))) || 'Les coûts seront calculés au tarif de chaque jour.'}`)}
+    ${alert('good', 'Contrat du foyer trouvé', `${prices.contractSummary()}. ${esc(prices.noPrice(shared, shared.indexOf(prices.periodToday(shared)!))) || 'Les coûts seront calculés au tarif de chaque jour.'}`)}
     <p class="hint muted">${scopeTag('foyer')} Le même contrat sert sur tous les appareils.</p>
     ${finish}<a class="btn secondary block" href="#parametres-contrat">Modifier le contrat</a>`;
   }
   const list = contracts();
-  const c = periodAt(list, lastDay()); // #1223: the one in force, not a change to come
+  const c = prices.periodToday(list); // #1223: the one in force, not a change to come
   const i = c ? list.indexOf(c) : -1;
   const fields =
     ds!.offers.size && c
