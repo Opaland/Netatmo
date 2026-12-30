@@ -389,6 +389,98 @@ def test_the_night_notes_the_radiator_means_of_the_day_under_way(tmp_path):
     assert store.partial_means == {"A": [today.isoformat()]}
 
 
+def test_a_collection_stopped_for_weeks_leaves_no_hole(tmp_path, monkeypatch):
+    """The night only asked 35 days of daily values and 4 of hourly ones: a longer stop of the collection
+    (a workflow GitHub has disabled, a changed password) left the days before them empty for good."""
+    paris = ZoneInfo("Europe/Paris")
+    stop, back = datetime(2026, 11, 10, 4, tzinfo=UTC), datetime(2027, 1, 2, 4, tzinfo=UTC)
+    windows: list[tuple[str, int]] = []
+
+    class Whole(_Nights):
+        _hourly = sync.Syncer._hourly
+
+        def _fetch_with(self, strategy, h, begin, end, scale="1day"):
+            windows.append((scale, begin))
+            step = 3600 if scale == "1hour" else 86400
+            return {"A": [(ts, 100.0) for ts in range(begin - begin % step, end, step)]}
+
+    def night(at: datetime) -> Store:
+        monkeypatch.setattr(sync.time, "time", lambda: at.timestamp())
+        n = Whole(object(), Store(tmp_path, "pw"))  # type: ignore[arg-type]
+        n.asked = []
+        n.run(save=False)
+        n.save(n.last_home)
+        return Store(tmp_path, "pw")
+
+    _archive_with_temperatures(tmp_path)
+    night(stop)
+    windows.clear()
+    store = night(back)
+    days = [(date(2026, 11, 7) + timedelta(days=i)).isoformat() for i in range(56)]  # to 1 January 2027
+    assert days[-1] == "2027-01-01"
+    assert [d for d in days if d not in store.daily()["A"]] == []
+    assert [d for d in days if d not in store.section("temps")["A"]] == []
+    hours = {**store.doc("2026.hourly")["hourly"]["A"], **store.doc("2027.hourly")["hourly"]["A"]}
+    assert [d for d in days if f"{d}T12" not in hours] == []
+    # the next night asks its usual windows again
+    windows.clear()
+    night(back + timedelta(days=1))
+    now = int((back + timedelta(days=1)).timestamp())
+    assert windows == [("1day", now - 35 * 86400), ("1hour", now - sync.HOURLY_DAYS_SYNC * 86400)]
+    # an hourly series stopped for longer than the source serves it asks no more than that year
+    windows.clear()
+    night(datetime(2028, 6, 1, 4, tzinfo=UTC))
+    far = datetime(2028, 6, 1, 4, tzinfo=UTC).timestamp()
+    assert windows[1] == ("1hour", int(far) - sync.HOURLY_DAYS_SYNC * 86400)
+    assert min(b for scale, b in windows if scale == "1hour") == int(datetime(2027, 6, 2, tzinfo=paris).timestamp())
+    assert windows[0] == ("1day", int(datetime(2027, 1, 2, tzinfo=paris).timestamp()))
+
+
+def test_an_old_hourly_period_always_refused_does_not_hold_the_others_back(tmp_path, monkeypatch):
+    """After a stop, the hours were asked in one go: one old period refused, and no hour came any more."""
+    refused = int(datetime(2026, 11, 20, 12, tzinfo=UTC).timestamp())
+    old: list[int] = []
+    down: list[int] = []
+
+    class Hours(_Nights):
+        _hourly = sync.Syncer._hourly
+
+        def _fetch_with(self, strategy, h, begin, end, scale="1day"):
+            if scale == "1hour":
+                old.append(begin) if begin <= refused < end else None
+                if begin <= refused < end or down:
+                    raise ApiError(endpoint="/api/gethomemeasure", status=500)
+            step = 3600 if scale == "1hour" else 86400
+            return {"A": [(ts, 100.0) for ts in range(begin - begin % step, end, step)]}
+
+    def night(at: datetime) -> dict:
+        monkeypatch.setattr(sync.time, "time", lambda: at.timestamp())
+        n = Hours(object(), Store(tmp_path, "pw"))  # type: ignore[arg-type]
+        n.asked = []
+        n.run(save=False)
+        n.save(n.last_home)
+        return Store(tmp_path, "pw").meta
+
+    def days() -> set[str]:
+        store = Store(tmp_path, "pw")
+        return {h[:10] for y in store.hourly_years() for h in store.doc(f"{y}.hourly")["hourly"]["A"]}
+
+    _archive_with_temperatures(tmp_path)
+    night(datetime(2026, 11, 10, 4, tzinfo=UTC))
+    back = datetime(2027, 1, 20, 4, tzinfo=UTC)
+    down.append(1)
+    assert "hourly_pending" not in night(back)  # the recent days are refused too: the next night does it all
+    down.clear()
+    old.clear()
+    meta = night(back + timedelta(days=1))
+    assert {"2027-01-20", "2027-01-10", "2026-12-15"} <= days() and "2026-11-20" not in days()
+    assert len(meta["hourly_pending"]) == 1  # the trace of what is still missing
+    for n in range(2, 40):
+        meta = night(back + timedelta(days=n))
+    assert "2027-02-27" in days()
+    assert len(old) == sync.TEMPS_NIGHTS and "hourly_pending" not in meta  # given up, not asked for ever
+
+
 def test_an_account_without_temperatures_notes_no_outage(tmp_path, monkeypatch):
     store = Store(tmp_path, "pw")
     store.merge("A", "2026-01-01", 100.0)

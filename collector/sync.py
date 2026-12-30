@@ -26,6 +26,8 @@ from .model import (
 from .storage import Store
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from .rattrapage import Tally
 
 log = logging.getLogger(__name__)
@@ -49,7 +51,8 @@ STRATEGIES = [("home", ALL)] + [("home", t) for t in MEASURE_TYPES] + [("room", 
 TEMPERATURES = "temperature,sp_temperature"
 HOURLY_DAYS_BACKFILL = 365
 HOURLY_DAYS_SYNC = 4
-TEMPS_NIGHTS = 30  # nights a period whose temperatures are refused is asked again, while the others answer
+HOURLY_LATE_DAYS = 30  # a longer stop is caught up by such periods: one refused does not hold the others back
+TEMPS_NIGHTS = 30  # nights a refused period (temperatures, hourly energy) is asked again, while the others answer
 TEMPS_PENDING_DAYS = 365  # longest period noted for an outage; a longer one goes on in the next period
 # A month whose days fall short of its total by no more than this is complete (the two scales of the
 # same backend agree within rounding and late values). Also the tolerance of the data audit (#532)
@@ -72,6 +75,8 @@ class Syncer:
         # #1137: the periods whose temperatures were refused, kept in the meta:
         # [begin, end, nights asked again, last of these nights].
         self.temps_pending: list[list] = [list(p) for p in getattr(store, "meta", {}).get("temps_pending") or []]
+        # the same for the hourly energy of a stopped collection
+        self.hourly_pending: list[list] = [list(p) for p in getattr(store, "meta", {}).get("hourly_pending") or []]
         self.last_home: Home | None = None
         self.last_homesdata: dict = {}  # raw, for the module -> room map of the room states (E13)
         self.room30: room30.Stats | None = None  # S-1.26: last 30-min collection (counters)
@@ -210,13 +215,13 @@ class Syncer:
                 n += self.store.merge_real(rid, to_local_day(ts, home.timezone), round(wh, 1))
         return n
 
-    def _hourly(self, home: Home, strategy: tuple[str, str], begin: int, end: int) -> int:
-        """Hourly energy, stored per local hour "YYYY-MM-DDTHH". Best effort."""
+    def _hourly(self, home: Home, strategy: tuple[str, str], begin: int, end: int) -> int | None:
+        """Hourly energy, stored per local hour "YYYY-MM-DDTHH". Best effort. None when the request failed."""
         try:
             data = self._fetch_with(strategy, home, begin, end, scale="1hour")
         except ApiError as err:
             log.warning("Données horaires indisponibles : %s", err)
-            return 0
+            return None
         tz = ZoneInfo(home.timezone)
         n = 0
         for rid, pts in data.items():
@@ -304,21 +309,54 @@ class Syncer:
                 for sid in set(home.water_heaters.values()):
                     self.store.delete_room(sid)
             self._backfill(home, strategy, now)
-            if strategy[0] == "home":
-                self._hourly(home, strategy, now - HOURLY_DAYS_BACKFILL * DAY, now)
+            if (
+                strategy[0] == "home"
+                and self._hourly(home, strategy, now - HOURLY_DAYS_BACKFILL * DAY, now) is not None
+            ):
+                self.hourly_pending = []  # the whole year was read again
             self._room30(home, strategy, now, backfill=True)
         else:
-            # Re-download a few weeks: the backend fills values in late (up to a day).
-            self._merge(home, self._fetch_with(strategy, home, now - days * DAY, now))
-            answered = self._temperatures(home, now - days * DAY, now) is not None
+            # Re-download a few weeks: the backend fills values in late (up to a day). After a longer stop
+            # of the collection, go on from what the archive holds: neither series leaves a hole.
+            begin = _resume(self.store.last_day(), now - days * DAY, home.timezone)
+            self._merge(home, self._fetch_with(strategy, home, begin, now))
+            answered = self._temperatures(home, begin, now) is not None
             if not answered:
-                self._note_outage(now - days * DAY, now)
-            if strategy[0] == "home":
-                self._hourly(home, strategy, now - HOURLY_DAYS_SYNC * DAY, now)
+                self._note_outage(begin, now)
+            hourly = strategy[0] == "home" and self._recent_hours(home, strategy, now)
             self._room30(home, strategy, now)
             if answered:  # else the source is down: no request, and no night counted
-                self._retry_temperatures(home)
+                self._ask_again(home, self.temps_pending, lambda b, e: self._temperatures(home, b, e, missing=True))
+            if hourly:
+                self._ask_again(home, self.hourly_pending, lambda b, e: self._hourly(home, strategy, b, e))
         return self.save(home) if save else []
+
+    def _recent_hours(self, home: Home, strategy: tuple[str, str], now: int) -> bool:
+        """The usual days first; those a stopped collection left before them are noted, and asked apart: an old
+        day Intuis refuses must not hold the recent ones back. False when the usual days were refused.
+        Nothing is noted until a newer day is stored: the next night starts from the same last day."""
+        usual, last = now - HOURLY_DAYS_SYNC * DAY, self._last_hourly_day()
+        if self._hourly(home, strategy, usual, now) is None:
+            return False
+        late = max(_resume(last, usual, home.timezone), now - HOURLY_DAYS_BACKFILL * DAY)
+        if late < usual and (self._last_hourly_day() or "") > (last or ""):
+            zone = ZoneInfo(home.timezone)
+            day, stop = (datetime.fromtimestamp(ts, zone).date() for ts in (late, usual + DAY))
+            while day < stop:  # whole local days: no hour is cut between two periods
+                end = min(day + timedelta(days=HOURLY_LATE_DAYS), stop)
+                self.hourly_pending.append(
+                    [int(datetime.combine(d, datetime.min.time(), zone).timestamp()) for d in (day, end)]
+                )
+                day = end
+        return True
+
+    def _last_hourly_day(self) -> str | None:
+        """The last day with an hour stored, whatever the room (they are all asked at once)."""
+        for year in reversed(self.store.hourly_years()):
+            hours = [max(h) for h in self.store.doc(f"{year}.hourly").get("hourly", {}).values() if h]
+            if hours:
+                return max(hours)[:10]
+        return None
 
     def _note_outage(self, begin: int, end: int) -> None:
         """#1150: the nightly request only covers the last weeks: an outage longer than that would leave
@@ -332,21 +370,21 @@ class Syncer:
                 return
         self.temps_pending.append([begin, end])
 
-    def _retry_temperatures(self, home: Home) -> None:
-        """#1137: one request per period still missing its temperatures, after the rest of the night.
-        Only the days missing are added: the last one of a refused night stops at its hour. A period
-        refused TEMPS_NIGHTS nights while the recent days answer is given up (#1150)."""
+    def _ask_again(self, home: Home, pending: list[list], ask: Callable[[int, int], int | None]) -> None:
+        """#1137: one request per refused period, after the rest of the night. For the temperatures, only
+        the days missing are added: the last one of a refused night stops at its hour. A period refused
+        TEMPS_NIGHTS nights while the recent days answer is given up (#1150)."""
         today = to_local_day(int(time.time()), home.timezone)
         try:
-            for period in list(self.temps_pending):
+            for period in list(pending):
                 begin, end, nights, last = [*period, 0, None][:4]
                 nights += last != today
-                if self._temperatures(home, begin, end, missing=True) is not None or nights >= TEMPS_NIGHTS:
-                    self.temps_pending.remove(period)
+                if ask(begin, end) is not None or nights >= TEMPS_NIGHTS:
+                    pending.remove(period)
                 else:
                     period[:] = [begin, end, nights, today]
         except CallCapReached:
-            log.warning("Températures : plafond d'appels Intuis atteint, reprise à la prochaine collecte")
+            log.warning("Jours en retard : plafond d'appels Intuis atteint, reprise à la prochaine collecte")
 
     def _room30(self, home: Home, strategy: tuple[str, str], now: int, backfill: bool = False) -> None:
         """S-1.26: per-room 30-min energy, temperature and setpoint, history resumed night after
@@ -363,6 +401,8 @@ class Syncer:
         keep = {k: self.store.meta[k] for k in ("weather_source", "has_linky", "has_station") if k in self.store.meta}
         if self.temps_pending:
             keep["temps_pending"] = self.temps_pending
+        if self.hourly_pending:
+            keep["hourly_pending"] = self.hourly_pending
         progress = self.store.doc(room30.PROGRESS).get("progress", {})
         if progress:  # S-1.26: counters only (rooms whose history is complete, oldest day reached)
             keep["room30_history"] = {
@@ -457,6 +497,15 @@ class Syncer:
                     self._store_tariffs(home, rid, *tariffs[(rid, day)])
                 missing[rid].discard(day)
                 tally.added(kinds[rid], day)
+
+
+def _resume(last: str | None, usual: int, tz: str) -> int:
+    """Where a nightly request begins: the usual window, or the day before the last one stored when it is
+    older (that day and the one before may have been read incomplete)."""
+    if not last:
+        return usual
+    midnight = datetime.combine(datetime.fromisoformat(last) - timedelta(days=1), datetime.min.time(), ZoneInfo(tz))
+    return min(usual, int(midnight.timestamp()))
 
 
 def _month_days(month: str) -> list[str]:

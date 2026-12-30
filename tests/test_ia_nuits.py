@@ -16,6 +16,7 @@ fictitious homes (tests/test_electromenager.py, tests/test_jour_explique.py, tes
 from __future__ import annotations
 
 from datetime import date, timedelta
+from functools import partial
 
 import pytest
 from claude_factice import KEY, FauxClaude, erreur, refus, reponse, tronquee
@@ -198,7 +199,13 @@ def test_the_flag_and_the_series_read_one_rule(tmp_path):
 
 
 # ------------------------------------------------------------------ 3. the line of the summary
-def test_an_error_at_the_appliances_step_keeps_what_the_night_did(tmp_path):
+@pytest.fixture
+def the_night(monkeypatch):
+    """`_ia` reads the real day: from January 1st the review of the year is due instead of the analysis."""
+    monkeypatch.setattr(insights, "nightly", partial(nightly, today=TODAY))
+
+
+def test_an_error_at_the_appliances_step_keeps_what_the_night_did(tmp_path, the_night):
     store = appliance_home(tmp_path)
     sources = Sources(None)
     client = FauxClaude([reponse("Rien."), erreur("500")])  # the analysis, then the appliances fail
@@ -209,7 +216,7 @@ def test_an_error_at_the_appliances_step_keeps_what_the_night_did(tmp_path):
     assert "error" in sources.state["ia"] and not sources.state["ia"].get("auth_expired")
 
 
-def test_a_refused_key_after_a_written_analysis_still_opens_the_alert(tmp_path):
+def test_a_refused_key_after_a_written_analysis_still_opens_the_alert(tmp_path, the_night):
     store = appliance_home(tmp_path)
     sources = Sources(None)
     row = main._ia(store, KEY, sources, client=FauxClaude([reponse("Rien."), erreur("400 billing_error")]))

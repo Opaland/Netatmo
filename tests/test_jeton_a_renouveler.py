@@ -14,7 +14,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from collector.reglages import EXPIRY_WARNING_DAYS, Sources, expiry_alerts, to_renew
+from collector.reglages import EXPIRY_WARNING_DAYS, LINKY_CONSENT_DAYS, Sources, expiry_alerts, to_renew
+from collector.resume import _expiry_label
 
 ROOT = Path(__file__).resolve().parent.parent
 VECTOR = json.loads((ROOT / "web/src/__fixtures__/renew-cases.json").read_text(encoding="utf-8"))
@@ -105,7 +106,9 @@ def test_a_removed_source_keeps_its_last_success_only():
     s.credential("ia", "clé")
     s.failed("ia", "HTTP 401", auth=True)
     s.forget_removed()
-    assert s.state["linky"] == {"ok": ok} and "linky-30min" not in s.state
+    # #1190: what brings the same secret back is set aside, under a key nothing reads
+    aside = {"credential": "abc", "since": "2026-01-01", "on": s.now[:10]}
+    assert s.state["linky"] == {"ok": ok, "removed": aside} and "linky-30min" not in s.state
     assert s.state["open-meteo"] == failed
     assert to_renew(s.state, date(2026, 12, 29)) == ["ia"]
 
@@ -149,3 +152,44 @@ def test_the_issue_links_to_the_sources_page(tmp_path):
     assert SITE in body
     assert "@personne-fictive un jeton" in body
     assert "Renouveler le jeton linky" in body
+
+
+def _linky_night(state: dict, day: str, secret: str | None) -> dict:
+    """One collection: the Linky source read with `secret`, or left out without it."""
+    s = Sources(state)
+    s.now = f"{day}T04:17:00+00:00"
+    if secret:
+        s.credential("linky", secret)
+        s.ok("linky")
+        s.expiry("linky", None, None, LINKY_CONSENT_DAYS)
+    s.forget_removed()
+    return s.state
+
+
+def test_a_secret_missing_one_night_keeps_its_estimated_expiry():
+    """#1190: the estimated expiry started again from the night the secret came back, three years late."""
+    before = _linky_night({}, "2024-02-01", "tok")
+    expires = before["linky"]["expires"]
+    away = before
+    for day in ("2026-12-28", "2026-12-29"):
+        away = _linky_night(away, day, None)
+        st = away["linky"]
+        # really removed, nothing asks for it nor shows a token (#1186; the app: expiryInfo)
+        assert not {"credential", "expires", "auth_expired", "since"} & set(st)
+        assert to_renew(away, date(2030, 1, 1)) == [] and _expiry_label(st) == "—"
+    back = _linky_night(away, "2026-12-30", "tok")["linky"]
+    assert back["expires"] == expires and back["since"] == "2024-02-01" and not {"removed", "on"} & set(back)
+    # another secret is a new token: a new lifetime
+    new = _linky_night(away, "2026-12-30", "autre")["linky"]
+    assert new["since"] == "2026-12-30" and new["expires"] > expires and "removed" not in new
+
+
+def test_a_secret_removed_for_good_is_forgotten_after_a_month():
+    """The hash of a deleted secret stayed in the archive for ever."""
+    state = _linky_night({}, "2026-01-01", "tok")
+    seen = []
+    for n in range(1, 40):
+        state = _linky_night(state, (date(2026, 1, 1) + timedelta(days=n)).isoformat(), None)
+        seen.append("removed" in state["linky"])
+    assert seen == [True] * 31 + [False] * 8  # the first night without it, then 30 days
+    assert set(state["linky"]) == {"ok"}

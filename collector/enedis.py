@@ -76,6 +76,8 @@ POWER_UNITS = {"VA": 0.001, "kVA": 1.0, "W": 0.001, "kW": 1.0}
 CURVE_CHUNK_DAYS = 7
 CURVE_BACKFILL_DAYS = 365  # first run: the last 12 months at most
 CURVE_REFRESH_DAYS = 3  # every night: the last days again (Enedis publishes them late)
+CURVE_LATE_DAYS = 10  # ... and, when the home has a curve, the days still short of it, as for the daily totals
+CURVE_TRIES = 30  # nights an older range Enedis refuses is asked again, then given up
 CURVE_MIN_SLOTS = 46  # a complete day has 48 half hours (46 on the spring DST day)
 # #569: Enedis keeps the load curve 24 months (Enedis Data Connect documentation, « courbe de charge » :
 # 24 mois et 15 jours ; à confirmer par le premier rattrapage, un refus est journalisé avec son code).
@@ -590,22 +592,50 @@ def collect_curve(
 ) -> int:
     """Fetch only the missing days of the 30-min load curve: the last 12 months at most on
     the first run, then the last 3 days each night. Returns the number of half hours
-    received. Raises LinkyError on an HTTP error, keeping what was fetched before."""
+    received. The last 3 days are asked first: LinkyError when Enedis refuses them. Then the days
+    before, from the newest to the oldest. A range refused there is kept in `curve_pending` with its
+    number of refusals and asked again on its own each night, CURVE_TRIES times at most: neither the
+    days around it nor the empty ones already answered pay for it. No access or too many requests:
+    the ranges left wait for the next night, their count unchanged."""
     api = _Paced(http or _client(), token, min_interval)
     today = today or datetime.now(ZoneInfo(tz)).date()
     linky = store.doc("linky")
     window = max(date.fromisoformat(first_day), today - timedelta(days=CURVE_BACKFILL_DAYS))
     # Days up to `curve_scan` were already asked for: an empty one (curve collection not
-    # enabled at the time) is not asked again, except the last few days.
+    # enabled at the time) is not asked again, except the last few days, more of them when the
+    # curve is known to be recorded (an empty day is then a late one).
     scanned = linky.get("curve_scan")
     begin = max(window, date.fromisoformat(scanned) + timedelta(days=1)) if scanned else window
     refresh_from = today - timedelta(days=CURVE_REFRESH_DAYS)
     have = _curve_days(store, range(window.year, today.year + 1))
+    if have:
+        begin = min(begin, max(window, today - timedelta(days=CURVE_LATE_DAYS)))
     days = [window + timedelta(days=i) for i in range((today - window).days)]
     wanted = [d for d in days if d >= refresh_from or (d >= begin and have.get(d.isoformat(), 0) < CURVE_MIN_SLOTS)]
+    recent = day_ranges([d for d in wanted if d >= refresh_from], CURVE_CHUNK_DAYS)
+    pending = [
+        (date.fromisoformat(a), date.fromisoformat(b), tries)
+        for a, b, tries in linky.get("curve_pending", [])
+        if date.fromisoformat(b) > window
+    ]
+    late = day_ranges(
+        [d for d in wanted if d < refresh_from and not any(a <= d < b for a, b, _ in pending)], CURVE_CHUNK_DAYS
+    )
+    older = sorted([*((a, b, 0) for a, b in late), *pending], reverse=True)
+    left: list[list] = []
+    stopped = False
     received = 0
-    for start, end in day_ranges(wanted, CURVE_CHUNK_DAYS):
+    for start, end, tries in [*((a, b, 0) for a, b in recent), *older]:
+        if stopped:
+            left.append([start.isoformat(), end.isoformat(), tries])
+            continue
         resp = api.get(API_CURVE, {"pointId": prm, "dateDebut": start.isoformat(), "dateFin": end.isoformat()})
+        if resp.status_code != 200 and start < refresh_from:
+            log.warning("Linky : courbe refusée avant %s (HTTP %d)", end.isoformat()[:7], resp.status_code)
+            stopped = resp.status_code in (401, 403, 429)
+            if tries + 1 < CURVE_TRIES:
+                left.append([start.isoformat(), end.isoformat(), tries + 1])
+            continue
         if resp.status_code != 200:
             raise LinkyError(
                 endpoint=endpoint_of(API_CURVE), status=resp.status_code, auth=resp.status_code in (401, 403)
@@ -617,9 +647,13 @@ def collect_curve(
             store.put(curve_doc(key[:4]), "curve", key, None, wh)
         _mark_read(store, curve)
         received += len(curve)
-        last = (end - timedelta(days=1)).isoformat()
-        if last > linky.get("curve_scan", ""):
-            store.set_top("linky", "curve_scan", last)
+    last = (today - timedelta(days=1)).isoformat()
+    if wanted and last > linky.get("curve_scan", ""):
+        store.set_top("linky", "curve_scan", last)
+    if left:
+        store.set_top("linky", "curve_pending", left)
+    else:
+        store.drop_top("linky", "curve_pending")
     log.info("Linky : courbe de charge, %d demi-heures pour %d jours demandés", received, len(wanted))
     return received
 

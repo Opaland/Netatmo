@@ -430,7 +430,7 @@ tranche (son journal dit, par mois, combien de jours il a demandés et combien l
 | Intuis (jour, 30 min) | au moins 1 460 jours à tous les pas, rien à 1 825 (inventaire du 9/11, § 6) | chaque nuit les 35 derniers jours ; la case « Récupérer tout l'historique disponible » redemande tout, **mais réécrit les jours présents que la source renvoie** (un jour qu'elle ne sert plus est gardé ; seule la première collecte vide le chauffe-eau, `Syncer.run`, `delete_room`) | non, sauf par ce geste qui écrase |
 | Station Netatmo | tout l'historique depuis la mise en service (API publique, `getmeasure`) | par module, depuis son dernier jour moins 10 jours | non : un trou au milieu reste |
 | Linky, jour | 36 mois (Enedis) | la première fois 3 ans, puis les 10 derniers jours | non |
-| Linky, demi-heures | **24 mois** (documentation Enedis Data Connect : « courbe de charge », 24 mois ; à confirmer par le rattrapage) et seulement si la collecte de la courbe était activée dans l'espace Enedis | la première fois **12 mois** (`CURVE_BACKFILL_DAYS`), puis les 3 derniers jours ; un jour déjà demandé et vide n'est plus redemandé (`curve_scan`) | non |
+| Linky, demi-heures | **24 mois** (documentation Enedis Data Connect : « courbe de charge », 24 mois ; à confirmer par le rattrapage) et seulement si la collecte de la courbe était activée dans l'espace Enedis | la première fois **12 mois** (`CURVE_BACKFILL_DAYS`), puis les 3 derniers jours et, si une courbe existe déjà, les jours vides ou incomplets des 10 derniers ; plus ancien, un jour déjà demandé et vide n'est plus redemandé (`curve_scan`) ; une période refusée l'est seule, 30 nuits au plus (`curve_pending`) | non |
 
 ### Trou par trou
 
