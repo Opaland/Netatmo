@@ -17,11 +17,14 @@ let loadedFor: Dataset | null = null;
 let last = 0;
 /** What was shown before changes that did not fit (`panelFull`): they stay on the screen, and go with the next one. */
 let unfit: Panel | null = null;
+/** Notes read again: a change still being sealed was drawn without it. */
+let reads = 0;
 onDatasetLoaded(() => {
   if (unfit && ds && ds === loadedFor) return void again(unfit); // the notes read again (another tab): what is not kept is only here
   draft = null;
   unfit = null;
   loadedFor = null;
+  reads++;
 });
 
 /** The household's panel (ELECTRIC_PANEL_JSON → meta.electric_panel); null: none recorded. */
@@ -58,6 +61,7 @@ export async function setPanelDraft(p: Panel | null, shown = currentPanel()): Pr
   let full = false;
   const typed = p && (parsePanel(p) ?? { boards: [] });
   const mine = ++last;
+  const before = reads;
   const change = (now: Panel | null) => {
     full = false;
     if (!typed) return null;
@@ -70,6 +74,7 @@ export async function setPanelDraft(p: Panel | null, shown = currentPanel()): Pr
   if (ds === d && mine === last) {
     unfit = full ? seen : null;
     draft = full ? typed && own(typed) : value;
+    if (before !== reads) rerender();
   }
   return kept;
 }

@@ -9,7 +9,7 @@ import type { LocationDraft } from './solar';
 
 const h = vi.hoisted(() => {
   (globalThis as { document?: unknown }).document = { getElementById: () => null };
-  return { ds: null as unknown, loaded: [] as (() => void)[] };
+  return { ds: null as unknown, loaded: [] as (() => void)[], draws: 0 };
 });
 vi.mock('./app', async (original) => ({
   ...(await original<object>()),
@@ -18,7 +18,7 @@ vi.mock('./app', async (original) => ({
   },
   rawDataset: () => h.ds,
   onDatasetLoaded: (fn: () => void) => void h.loaded.push(fn),
-  rerender: () => undefined,
+  rerender: () => void h.draws++,
 }));
 
 async function tab() {
@@ -176,6 +176,24 @@ describe('tableau électrique', () => {
     await b.setPanelDraft(withBreakers([breaker('Four', true), ...list.slice(1)]));
     expect(breakers(await later((t) => t.panelDraft())).map((c) => [c.label, c.off])).toEqual([['Four encastré', true], ['Lave-linge', false], ['Prises', false], ['Cave', false]]);
   });
+});
+
+it('notes relues pendant l’écriture : la page est redessinée avec le changement', async () => {
+  const a = await tab();
+  a.currentPanel();
+  a.currentPlan();
+  const list = PANEL.boards[0].rows[0].breakers;
+  h.draws = 0;
+  const panel = a.setPanelDraft(withBreakers(list.slice(1)));
+  readAgain(); // drawn before it is sealed
+  await panel;
+  expect(h.draws).toBe(1);
+  h.draws = 0;
+  const plan = a.setPlanDraft({ levels: [{ ...PLAN.levels[0], rooms: [room('p1', 'Séjour')] }] });
+  readAgain();
+  await plan;
+  expect(h.draws).toBe(1);
+  await vi.waitFor(() => expect([breakers(a.currentPanel()).length, a.currentPlan()!.levels[0].rooms[0].name]).toEqual([2, 'Séjour']));
 });
 
 describe('tableau électrique : un second geste depuis l’écran resté en place', () => {

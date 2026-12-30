@@ -16,11 +16,14 @@ let loadedFor: Dataset | null = null;
 let last = 0;
 /** What was shown before changes that did not fit (`planFull`): they stay on the screen, and go with the next one. */
 let unfit: FloorPlan | null = null;
+/** Notes read again: a change still being sealed was drawn without it. */
+let reads = 0;
 onDatasetLoaded(() => {
   if (unfit && ds && ds === loadedFor) return void again(unfit); // the notes read again (another tab): what is not kept is only here
   draft = null;
   unfit = null;
   loadedFor = null;
+  reads++;
 });
 
 /** The household's plan (FLOOR_PLAN_JSON → meta.floor_plan); null: none recorded. */
@@ -58,6 +61,7 @@ export async function setPlanDraft(p: FloorPlan | null): Promise<{ kept: boolean
   const seen = unfit ?? canonical(currentPlan() ?? emptyPlan());
   const typed = p && canonical(p);
   const mine = ++last;
+  const before = reads;
   let renamed = new Map<string, string>();
   let full = false;
   draft = typed && own(typed);
@@ -79,6 +83,7 @@ export async function setPlanDraft(p: FloorPlan | null): Promise<{ kept: boolean
   if (ds === d && mine === last) {
     unfit = full ? seen : null;
     draft = full ? typed && own(typed) : value;
+    if (before !== reads) rerender();
   }
   return { kept, renamed };
 }
