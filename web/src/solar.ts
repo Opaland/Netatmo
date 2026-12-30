@@ -126,6 +126,21 @@ export function parseLocationDraft(v: unknown): LocationDraft | null {
   };
 }
 
+export type TypedLocation = { v: 1; lat: number; lon: number; precision: number; commune: string; roofs: Record<keyof Roof, string | number>[] };
+
+/** The draft with its numbers parsed (a French comma accepted), for parseLocation. */
+export function asLocation(t: LocationDraft): TypedLocation {
+  const n = (s: string) => (s.trim() === '' ? NaN : Number(s.trim().replace(',', '.')));
+  return {
+    v: 1,
+    lat: n(t.lat),
+    lon: n(t.lon),
+    precision: Number(t.precision),
+    commune: t.commune,
+    roofs: t.roofs.map((r) => ({ name: r.name, azimuth: n(r.azimuth), tilt: n(r.tilt), kwc: n(r.kwc), loss: n(r.loss) })),
+  };
+}
+
 /** The JSON written to the secret: fixed key order, so that two equal locations compare equal. */
 export function locationJson(l: HomeLocation): string {
   return JSON.stringify({

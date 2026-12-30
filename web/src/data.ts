@@ -343,7 +343,7 @@ export async function unlock(source: Source, passphrase: string): Promise<Crypto
 export async function openRemembered(source: Source, key: CryptoKey, open = load, info = keyInfo): Promise<Dataset> {
   const params = await info(source).catch(() => null); // offline: recorded at the next unlock
   const ds = await open(source, key);
-  if (params) recordSealParams(source, params);
+  if (params) recordSealParams(source, params, key);
   return ds;
 }
 

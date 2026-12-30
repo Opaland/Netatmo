@@ -68,6 +68,9 @@ export function parseColdConfig(raw: unknown): ColdConfig | null {
   return { threshold, days, rooms };
 }
 
+/** The alert of the household (secret COLD_ALERT_JSON, copied into the meta by the collection); null: none. */
+export const householdCold = (meta: unknown): ColdConfig | null => parseColdConfig((meta as { cold_alert?: unknown }).cold_alert);
+
 /**
  * #359: the draft kept on this device while the alert is being chosen (rooms may be empty).
  * Unlike parseColdConfig it never refuses the whole draft for one bad field: each field falls

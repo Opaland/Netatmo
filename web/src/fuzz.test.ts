@@ -1069,17 +1069,39 @@ describe('#1194 fuzz : fichier de saisies', () => {
     const { CARRIED, readContent, same } = await load();
     const places = new Map(CARRIED.flatMap((i) => i.places.map((p) => [p.name, p] as const)));
     const names = [...places.keys(), 'remembered', 'push', 'state', '__proto__', 'constructor'];
+    // true values too, sometimes with a damaged entry beside: garbage alone is hardly ever read
+    const day = '2026-01-10';
+    const lists: Record<string, (more: unknown[]) => unknown> = {
+      invoices: (more) => [{ from: day, to: day, amount: 1, kwh: null, subscription: true, estimated: false }, ...more],
+      shutters: (more) => [day, ...more],
+      absences: (more) => ({ added: [{ from: day, to: day }, ...more], dismissed: [], earlier: [] }),
+      'wood-draft': (more) => ({ purchases: [{ day, steres: 3, species: 'chene', moisture: 20, price: 240 }, ...more] }),
+      'stopped-draft': (more) => [{ room: 'r', from: day, reason: 'poele', label: '' }, ...more],
+    };
     let read = 0;
+    let partial = 0;
     fuzz('readContent', (r) => {
       const saisies: Record<string, unknown> = {};
       for (const n of names) if (r() < 0.4) Object.defineProperty(saisies, n, { value: anyValue(r), enumerable: true, configurable: true, writable: true });
-      const v = r() < 0.2 ? anyValue(r) : { source: r() < 0.9 ? 'data' : anyValue(r), made: anyValue(r), saisies: r() < 0.9 ? saisies : anyValue(r) };
+      const damaged = new Set<string>();
+      for (const [n, make] of Object.entries(lists)) {
+        if (r() < 0.5) continue;
+        if (r() < 0.4) damaged.add(n);
+        saisies[n] = make(damaged.has(n) ? [pick(r, [null, 'x', 7, {}, { day: '2026-02-30' }])] : []);
+      }
+      const shape = r();
+      const v = shape < 0.2 ? anyValue(r) : { source: r() < 0.9 ? 'data' : anyValue(r), made: anyValue(r), saisies: shape < 0.9 ? saisies : anyValue(r) };
       const out = readContent(v, 'data');
       notPolluted();
       if ('error' in out) return assert(isStr(out.error) && out.error.length > 10, 'erreur sans raison');
       assert(out.made === null || realDay(out.made), `date ${out.made}`);
       assert(Number.isInteger(out.skipped) && out.skipped >= 0, `écartées ${out.skipped}`);
+      for (const id of out.partial.keys()) assert(out.items.has(id), `${id} lu en partie, mais absent`);
       for (const [id, values] of out.items) {
+        if (id in lists && saisies === (v as { saisies?: unknown }).saisies && JSON.stringify(saisies[id]).includes('2026-01-10')) {
+          assert(out.partial.has(id) === damaged.has(id), `${id} : perte ${damaged.has(id) ? 'tue' : 'inventée'}`);
+          partial += +damaged.has(id);
+        }
         const item = CARRIED.find((i) => i.id === id)!;
         assert(item && same(Object.keys(values), item.places.map((p) => p.name)), `saisie ${id}`);
         assert(Object.values(values).some((x) => x !== null), `${id} vide`);
@@ -1093,17 +1115,28 @@ describe('#1194 fuzz : fichier de saisies', () => {
         }
       }
     });
-    assert(read > 1000, `trop peu de saisies lues (${read}) : la passe ne prouve rien`);
+    assert(read > 1000 && partial > 100, `trop peu de saisies lues (${read}, dont ${partial} en partie) : la passe ne prouve rien`);
   });
 
   it('texte quelconque, ou enveloppe forgée : une erreur en français, jamais une exception', async () => {
     const { FORMAT, openFile } = await load();
     const key = await crypto.subtle.importKey('raw', new Uint8Array(32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    let asked = 0;
     await fuzzAsync('openFile', CASES, async (r) => {
-      const text = r() < 0.4 ? (storedText(r) ?? '') : (JSON.stringify({ format: r() < 0.7 ? FORMAT : anyValue(r), iv: anyValue(r), ct: anyValue(r) }) ?? '');
+      const n = () => (r() < 0.8 ? pick(r, [2, 3, 10, 11, 65_536, 262_144, 262_145, 599_999, 600_000, 2_000_000, 2_000_001]) : anyValue(r));
+      const salt = r() < 0.8 ? 'c2VsLWZpY3RpZi0xMjM0IQ==' : anyValue(r);
+      const keyinfo = pick(r, [() => anyValue(r), () => ({ salt, iter: n() }), () => ({ v: 2, kdf: 'Argon2id', salt, m: n(), t: pick(r, [1, 2, 10, 11, 1e9, anyValue(r)]), p: pick(r, [1, 1, 2, 'x']) })])();
+      const text = r() < 0.2 ? (storedText(r) ?? '') : (JSON.stringify({ format: r() < 0.9 ? FORMAT : anyValue(r), keyinfo, iv: r() < 0.7 ? 'AAAAAAAAAAAAAAAA' : anyValue(r), ct: r() < 0.5 ? 'AAAA' : anyValue(r) }) ?? '');
       const out = await openFile(text, { source: 'data', key });
-      assert('error' in out && out.error.length > 10, 'un fichier forgé a été lu');
+      if ('error' in out) return assert(out.error.length > 10, 'erreur sans raison');
+      // the passphrase of that day is asked: only for a derivation this device can bear
+      assert('derivation' in out, 'un fichier forgé a été lu');
+      asked++;
+      const d = out.derivation as { salt: string; iter?: number; m?: number; t?: number; p?: number };
+      assert(d.salt.length >= 11 && d.salt.length <= 88, `sel de ${d.salt.length} caractères`);
+      assert(d.iter !== undefined ? d.iter >= 600_000 && d.iter <= 2_000_000 : d.m! >= 65_536 && d.m! <= 262_144 && d.t! >= 2 && d.t! <= 10 && d.p === 1, `dérivation ${JSON.stringify(d)}`);
     });
+    assert(asked > 20, `trop peu de dérivations acceptées (${asked}) : la passe ne prouve rien`);
   });
 });
 

@@ -587,7 +587,7 @@ try {
     const name = dl.suggestedFilename();
     const buffer = readFileSync(await dl.path());
     check(/^saisies-energie-\d{4}-\d{2}-\d{2}\.json$/.test(name), `#1194 : fichier nommé ${name}`);
-    check(Object.keys(JSON.parse(buffer)).join() === 'format,iv,ct', `#1194 : en clair dans le fichier : ${Object.keys(JSON.parse(buffer))}`);
+    check(Object.keys(JSON.parse(buffer)).join() === 'format,keyinfo,iv,ct' && Object.keys(JSON.parse(buffer).keyinfo).sort().join() === 'iter,salt', `#1194 : en clair dans le fichier : ${Object.keys(JSON.parse(buffer))}`);
     check(/Fichier téléchargé.*Factures.*Budget/s.test(await said(a.page)), `#1194 : export : « ${await said(a.page)} »`);
     const file = { name, mimeType: 'application/json', buffer };
 
@@ -645,6 +645,44 @@ try {
     await other.fill('#inv-amount', '55');
     await other.click('#inv-add');
     await bills(other).nth(2).waitFor(SHORT).catch(async () => errors.push(`#1194 : une facture notée dans l’autre onglet a réécrit l’ancienne liste (${await bills(other).count()} sur 3)`));
+
+    // a file from before a rekey: sealed here with the same passphrase and another salt. Asked, a wrong one, then the right one
+    const old = await c.page.evaluate(async () => {
+      const salt = btoa('sel-fictif-ancien');
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode('demo'), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: new TextEncoder().encode('sel-fictif-ancien'), iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
+      const place = { commune: 'Ville-Exemple', lat: '45,76', lon: '4,84', precision: '2', roofs: [{ name: 'Abri', azimuth: '180', tilt: '30', kwc: '3', loss: '14' }] };
+      const invoice = { from: '2026-01-01', to: '2026-02-28', amount: 77, kwh: null, subscription: true, estimated: false };
+      const content = { source: 'data', made: '2026-06-01', saisies: { invoices: [invoice, null, null], 'location-draft': place } };
+      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(content)));
+      return JSON.stringify({ format: 'intuis-history-saisies/1', keyinfo: { salt, iter: 600000 }, iv: b64(iv), ct: b64(ct) });
+    });
+    // the form « Localisation » read once on this device, before the import: nothing in it
+    await goto(c.page, 'parametres-logement');
+    await c.page.locator('#loc-edit').waitFor(SHORT);
+    await goto(c.page, 'outils-exports');
+    await c.page.setInputFiles('#carry-file', { ...file, buffer: Buffer.from(old) });
+    await c.page.locator('#carry-pass').waitFor(SHORT);
+    check((await c.page.evaluate(() => document.activeElement?.id)) === 'carry-pass', '#1194 : la phrase demandée ne prend pas le focus');
+    await audit(c.page, 'emporter, phrase d’alors');
+    await c.page.fill('#carry-pass', 'pas-la-bonne');
+    await c.page.keyboard.press('Enter');
+    await c.page.waitForFunction(() => /n’ouvre pas le fichier/.test(document.getElementById('carry-msg')?.textContent ?? ''), null, SHORT);
+    check((await value(c.page, '#carry-pass')) === '', '#1194 : la phrase tapée reste à l’écran');
+    await c.page.fill('#carry-pass', 'demo');
+    await c.page.click('#carry-unlock');
+    await c.page.locator('#carry-diff').waitFor(SHORT);
+    check((await rows(c.page)).some((r) => /1 sur 3, le reste est illisible/.test(r)) && /lu en partie seulement.*1 sur 3/i.test(await said(c.page)), `#1194 : deux factures illisibles sur trois : ${await rows(c.page)} ; « ${await said(c.page)} »`);
+    const place = c.page.locator('[data-carry=location-draft]');
+    if (!(await place.isChecked())) await place.click();
+    await c.page.click('#carry-import');
+    await c.page.waitForFunction(() => /1 saisie reprise/.test(document.getElementById('carry-msg')?.textContent ?? ''), null, SHORT);
+    check(!(await c.page.evaluate(() => Object.values(localStorage).join())).includes('pas-la-bonne'), '#1194 : la phrase tapée est gardée');
+    await goto(c.page, 'parametres-logement');
+    await c.page.locator('#loc-commune').waitFor(SHORT).catch(() => errors.push('#1194 : la localisation reprise ne se montre pas'));
+    check((await value(c.page, '#loc-commune')) === 'Ville-Exemple', '#1194 : la localisation reprise n’est pas celle du fichier');
     await a.ctx.close();
     await c.ctx.close();
   });

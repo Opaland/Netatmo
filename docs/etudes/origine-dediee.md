@@ -188,11 +188,13 @@ prévue à 04:17 UTC, GitHub la lance parfois des heures plus tard).
 1. Sur chaque appareil, télécharger ce qui n'est gardé **que là** : la nouvelle origine ne le reprend
    pas. Outils → Exporter mes données → « Emporter mes saisies » → **Télécharger mes saisies** (#1194) :
    un fichier `saisies-energie-AAAA-MM-JJ.json`, chiffré avec la clé des données, donc illisible sans la
-   phrase de passe **en cours** ; ne pas la changer entre ici et l'étape 11. Un fichier par appareil :
+   phrase de passe **en cours ce jour-là** : si la clé ou la phrase change avant l'étape 11, l'appli la
+   redemandera pour ouvrir le fichier. Un fichier par appareil :
    les nommer à part s'ils n'ont pas les mêmes saisies.
    - emporté : factures, surfaces et travaux, absences, « Mes gestes », soirs de feu, soirs « volets
      fermés », niveau inférieur, contrat et prix, budget, mensualités, mode locataire, heures creuses,
-     offre de marché, simulateurs, profil PVGIS, et tout brouillon pas encore enregistré pour le foyer. La
+     offre de marché, simulateurs, profil PVGIS, et tout brouillon pas encore enregistré pour le foyer (ce que le foyer a déjà n'est
+     pas repris : la nouvelle adresse le lit dans les données). La
      liste complète est sur la carte (« Ce que contient le fichier ») et dans `web/src/carried.ts` ;
    - pas emporté : la clé mémorisée (la phrase sera redemandée), le jeton GitHub, l'abonnement aux
      notifications (étape 2), l'affichage de l'appareil (thème, vue simple, verrouillage), le rapport
@@ -262,7 +264,8 @@ dépôt, pas celles de Pages) :
 
 11. Ouvrir la nouvelle adresse, **réinstaller l'icône** (une PWA est liée à son origine), retaper la
     phrase de passe, puis Outils → Exporter mes données → **Reprendre un fichier de saisies…** avec le
-    fichier de l'étape 1 : l'appli montre ce qui diffère avant de remplacer quoi que ce soit. Refaire les
+    fichier de l'étape 1 : l'appli montre ce qui diffère avant de remplacer quoi que ce soit ; si la
+    clé a changé depuis, elle demande d'abord la phrase de passe du jour de l'étape 1. Refaire les
     réglages d'affichage, réactiver les notifications. Vérifier les totaux.
 12. Seulement quand tout est repris : **retirer l'ancienne icône** et effacer les données du site
     `opaland.github.io` dans le navigateur. L'ancienne adresse ne redirige pas, et l'ancienne icône peut

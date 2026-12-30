@@ -205,8 +205,12 @@ sont gardés que dans le navigateur où ils sont saisis ; la sauvegarde ci-dessu
 Juste en dessous, **Télécharger mes saisies** en fait un fichier `saisies-energie-AAAA-MM-JJ.json` chiffré
 avec la clé des données ; sur l'autre appareil (même phrase de passe), **Reprendre un fichier de saisies…**
 montre ce qui diffère, saisie par saisie, et ne remplace que ce que vous activez. N'y sont jamais : la clé
-mémorisée, la phrase de passe, le jeton GitHub, l'abonnement aux notifications. Après un changement de
-phrase ou de clé, un ancien fichier ne s'ouvre plus : refaites-le.
+mémorisée, la phrase de passe, le jeton GitHub, l'abonnement aux notifications. Un réglage déjà enregistré
+pour le foyer (plan, tableau électrique, bois, contrat…) n'y est pas repris : l'autre appareil l'a déjà ; et s'il en
+a une version, celle du fichier n'est jamais activée d'office. Le fichier porte en clair les réglages **publics** de
+la clé (sel et dérivation, ceux de `data/keyinfo.json`) : après un changement de phrase ou de clé (`rekey`), l'appli
+demande la phrase de passe **du jour où il a été fait**, et l'ouvre. L'envers : un ancien fichier reste lisible par
+qui connaît l'ancienne phrase ; si elle a fuité, **supprimez-le** partout où il est gardé, puis refaites-en un.
 
 **Copie locale sur un NAS** (#143, facultatif) : un conteneur reprend le dépôt chaque nuit et sert
 l'application et les données chiffrées sur le réseau de la maison, lisibles même si GitHub ne répond

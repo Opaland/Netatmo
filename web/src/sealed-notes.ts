@@ -74,10 +74,15 @@ export async function opensWith(raw: string | null, key: CryptoKey): Promise<boo
   }
 }
 
+/** The derivation of a key opened here: what the device remembers may be that of another tab, opened after a rekey. */
+const ofKey = new WeakMap<CryptoKey, KeyInfo>();
+
 /** Remember the derivation the notes of `source` are sealed with (public: salt and KDF). */
-export function recordSealParams(source: string, info: KeyInfo) {
+export function recordSealParams(source: string, info: KeyInfo, key?: CryptoKey) {
   try {
-    set(paramsKey(source), JSON.stringify(keyInfoFields(info)));
+    const fields = keyInfoFields(info);
+    if (key) ofKey.set(key, fields);
+    set(paramsKey(source), JSON.stringify(fields));
   } catch {
     /* a keyinfo.json the app refuses: the unlock already said so */
   }
@@ -91,6 +96,9 @@ function recordedParams(source: string): KeyInfo | null {
     return null;
   }
 }
+
+/** #1194: the public derivation of `key`, written in a file sealed with it (carried.ts); null: not known here. */
+export const sealParams = (source: string, key: CryptoKey): KeyInfo | null => ofKey.get(key) ?? recordedParams(source);
 
 let unreadable: { source: string; keys: string[] } = { source: '', keys: [] };
 
@@ -122,7 +130,7 @@ export async function migrateSealed(source: string, passphrase: string, info: Ke
     }
     lost.push(k);
   }
-  recordSealParams(source, info);
+  recordSealParams(source, info, key);
   unreadable = { source, keys: lost };
   return lost;
 }

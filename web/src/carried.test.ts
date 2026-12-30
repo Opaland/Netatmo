@@ -2,6 +2,8 @@
 // along, or left on the device); what must never leave does not; a refused file and a refusal change
 // nothing; two devices with the same key show the same things after the import.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Dataset } from './data';
+import vector from './__fixtures__/kdf-vector.json';
 
 const mem = new Map<string, string>();
 let refuse: (k: string) => boolean = () => false;
@@ -19,9 +21,14 @@ vi.stubGlobal('localStorage', {
 });
 vi.stubGlobal('document', { baseURI: 'https://exemple.github.io/', getElementById: () => null, addEventListener: () => {} });
 
+/** solar.enc.json, where the location of the household is. */
+let solarDoc: () => Promise<unknown> = () => Promise.resolve(null);
+vi.mock('./data', async (original) => ({ ...(await original<object>()), loadSolarDoc: () => solarDoc() }));
+
 const app = await import('./app');
 const c = await import('./carried');
 const { deriveKey, openLocal, sealLocal } = await import('./crypto');
+const { recordSealParams } = await import('./sealed-notes');
 const { forgetUnsaved, loadNote, noteKey, saveNote } = await import('./local-store');
 const { validInvoices } = await import('./invoice');
 const { budgetPref, planPref } = await import('./money');
@@ -32,10 +39,18 @@ const key = await deriveKey('phrase fictive', INFO);
 const otherKey = await deriveKey('ancienne phrase', INFO);
 const home = { source: 'data', key };
 const FEB = { from: '2026-01-01', to: '2026-02-28', amount: 200, kwh: 900, subscription: true, estimated: false };
+const WOOD = { day: '2026-01-10', steres: 3, species: 'chene', moisture: 20, price: 240 };
 const APR = { from: '2026-03-01', to: '2026-04-30', amount: 150, kwh: null, subscription: true, estimated: false };
+
+/** The home opened, with what the household recorded (the encrypted meta). */
+function household(meta: object) {
+  app.setDataset({ source: 'data', key, meta: { rooms: [], years: [2026], updated: '', ...meta }, records: [], tariffs: new Map(), temps: new Map(), weather: null, indoor: new Map(), linky: new Map(), offers: new Map(), pmax: new Map(), station: null } as unknown as Dataset);
+}
 
 /** A device as it is after a reload: what is in memory is forgotten, `stored` is what it keeps. */
 function device(stored: [string, string][] = []) {
+  app.setDataset(null);
+  solarDoc = () => Promise.resolve(null);
   refuse = () => false;
   forgetUnsaved();
   mem.clear();
@@ -48,7 +63,7 @@ const kept = () => [...mem].sort();
 async function filled() {
   await saveNote('invoices', 'data', key, [FEB, APR]);
   await saveNote('acts', 'data', key, [{ id: 'g1', day: '2026-01-10', kind: 'autre', note: 'Joint neuf', seen: false }]);
-  await saveNote('wood-draft', 'data', key, { purchases: [] });
+  await saveNote('wood-draft', 'data', key, { purchases: [WOOD] });
   mem.set('intuis-history:budget', '1800');
   mem.set('intuis-history:budget-scope', 'home');
   mem.set('intuis-history:bill-plan', JSON.stringify({ monthly: 97, month: 6, count: 11 }));
@@ -59,6 +74,7 @@ async function filled() {
 const open = async (text: string, h = home) => {
   const f = await c.openFile(text, h);
   if ('error' in f) throw new Error(f.error);
+  if ('derivation' in f) throw new Error('autre clé');
   return f;
 };
 const row = (rows: Awaited<ReturnType<typeof c.compare>>['rows'], id: string) => rows.find((r) => r.item.id === id);
@@ -170,8 +186,7 @@ describe('#1194 reprise sur un autre appareil', () => {
     expect([done.length, failed, moved]).toEqual([rows.length, [], []]);
     expect(await loadNote('invoices', 'data', key, validInvoices, [])).toEqual([FEB, APR]);
     expect([budgetPref('data'), planPref('data'), tenant().on, app.state.comfortThreshold, app.state.roomGoals]).toEqual([1800, { monthly: 97, month: 6, count: 11 }, true, 18, { salon: 10 }]);
-    // an empty draft is a choice (« no wood »), not nothing
-    expect(await loadNote('wood-draft', 'data', key, (v) => v, null)).toMatchObject({ purchases: [] });
+    expect(await loadNote('wood-draft', 'data', key, (v) => v, null)).toMatchObject({ purchases: [WOOD] });
     // everything is there: nothing to ask any more, and the same file comes out
     expect(await c.compare(file, home)).toEqual({ rows: [], same: rows.length, onlyHere: [] });
     const again = await open((await c.makeFile(home, '2026-12-30')).text);
@@ -282,5 +297,190 @@ describe('#1194 reprise sur un autre appareil', () => {
     let n = 0;
     await c.importRows(rows, home, () => n++ < 1);
     expect(kept().map(([k]) => k)).toEqual([noteKey('invoices', 'data')]);
+  });
+});
+
+describe('#1194 un fichier d’avant un changement de clé', () => {
+  const NEW = { salt: btoa('autre-sel-fictif'), iter: 600_000 };
+  const PHRASE = 'phrase fictive';
+  const asking = async (text: string, h: typeof home) => {
+    const f = await c.openFile(text, h);
+    if (!('derivation' in f)) throw new Error(`pas de phrase demandée : ${JSON.stringify(f)}`);
+    return f;
+  };
+  /** Made on the old address, then the key changed: `text`, and the home as opened now. */
+  async function rekeyed(phraseNow = PHRASE) {
+    device();
+    await filled();
+    recordSealParams('data', INFO, key);
+    const { text } = await c.makeFile(home, '2026-12-30');
+    device();
+    const now = await deriveKey(phraseNow, NEW);
+    recordSealParams('data', NEW, now);
+    return { text, now: { source: 'data', key: now } };
+  }
+
+  it('même phrase, autre sel : la phrase est demandée, le fichier s’ouvre, et ce qui est repris est chiffré avec la clé en cours', async () => {
+    const { text, now } = await rekeyed();
+    expect(JSON.parse(text).keyinfo).toEqual(INFO); // public, as data/keyinfo.json
+    const before = kept();
+    const ask = await asking(text, now);
+    expect(ask.derivation).toEqual(INFO);
+    expect(await c.openWithPhrase(ask, 'pas la bonne', now)).toBeNull();
+    const file = await c.openWithPhrase(ask, PHRASE, now);
+    if (!file || 'error' in file) throw new Error('le fichier ne s’ouvre pas');
+    expect(kept()).toEqual(before);
+    await c.importRows((await c.compare(file, now)).rows, now);
+    expect(await loadNote('invoices', 'data', now.key, validInvoices, [])).toEqual([FEB, APR]);
+    expect([...mem].flat().join()).not.toContain(PHRASE);
+  });
+
+  it('autre phrase depuis, ou dérivation passée à Argon2id : la phrase d’alors l’ouvre', async () => {
+    const { text, now } = await rekeyed('phrase d’aujourd’hui');
+    const ask = await asking(text, now);
+    expect(await c.openWithPhrase(ask, 'phrase d’aujourd’hui', now)).toBeNull();
+    expect(await c.openWithPhrase(ask, PHRASE, now)).toMatchObject({ skipped: 0 });
+    const info = vector.keyinfo as Parameters<typeof deriveKey>[1];
+    const argon = await deriveKey(vector.passphrase, info);
+    mem.set('intuis-history:budget', '900');
+    recordSealParams('data', info, argon);
+    const old = await c.makeFile({ source: 'data', key: argon }, '2026-12-30');
+    recordSealParams('data', NEW, now.key);
+    expect(await c.openWithPhrase(await asking(old.text, now), vector.passphrase, now)).toMatchObject({ skipped: 0 });
+  });
+
+  it('la clé d’un onglet resté ouvert garde sa dérivation, même si un autre onglet a ouvert la nouvelle', async () => {
+    device();
+    recordSealParams('data', INFO, key);
+    recordSealParams('data', NEW, await deriveKey(PHRASE, NEW)); // the other tab
+    mem.set('intuis-history:budget', '900');
+    expect(JSON.parse((await c.makeFile(home, '2026-12-30')).text).keyinfo).toEqual(INFO);
+  });
+
+  it('fait avec la clé en cours et pourtant illisible : abîmé, aucune phrase demandée', async () => {
+    recordSealParams('data', INFO, key);
+    await filled();
+    const { text } = await c.makeFile(home, '2026-12-30');
+    expect(await c.openFile(text.replace(/"ct":"..../, '"ct":"AAAA'), home)).toEqual({ error: expect.stringContaining('abîmé') });
+  });
+
+  it('dérivation démesurée, trop faible ou d’une autre forme : refusée avant toute phrase', async () => {
+    const { text, now } = await rekeyed();
+    const salt = INFO.salt;
+    const argon = { v: 2, kdf: 'Argon2id', salt, m: 65536, t: 2, p: 1 };
+    expect((await asking(JSON.stringify({ ...JSON.parse(text), keyinfo: argon }), now)).derivation).toEqual(argon);
+    const bad = [{ salt, iter: 2_000_001 }, { salt, iter: 1e12 }, { salt, iter: 1000 }, { salt, iter: '600000' }, { ...argon, m: 4_194_304 }, { ...argon, t: 1000 }, { ...argon, p: 64 }, { ...argon, v: 3 }, { ...argon, kdf: 'scrypt' }, { salt: 'AAAA', iter: 600_000 }, { salt: 'A'.repeat(4_000_000), iter: 600_000 }, { salt: '!!', iter: 600_000 }, null, [], 'x'];
+    for (const keyinfo of bad) expect(await c.openFile(JSON.stringify({ ...JSON.parse(text), keyinfo }), now), JSON.stringify(keyinfo)?.slice(0, 80)).toEqual({ error: expect.stringContaining('abîmé') });
+  });
+});
+
+describe('#1194 ce que le foyer a déjà', () => {
+  const HOURS = Object.fromEntries(Array.from({ length: 365 }, (_, i) => [new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(5, 10), Array(24).fill(100)]));
+  const ROOF = { name: 'Abri', azimuth: 180, tilt: 30, kwc: 3, loss: 14 };
+  const HOME = { v: 1, lat: 45.76, lon: 4.84, precision: 2, commune: 'Ville-Exemple', roofs: [ROOF] };
+  const PLACE = { commune: 'Ville-Exemple', lat: '45,76', lon: '4.84', precision: '2', roofs: [{ name: 'Abri', azimuth: '180', tilt: '30', kwc: '3', loss: '14' }] };
+  const PLAN = { levels: [{ id: 'rdc', rooms: [{ id: 'p1', name: 'Salon', x: 0, y: 0, w: 2, h: 2 }], devices: [] }] };
+  const PANEL = { boards: [{ name: 'Maison', rows: [{ rcd: 'A', breakers: [{ label: 'Four', amps: 16, use: 'autre', room: '', off: false }] }] }] };
+  const COLD = { threshold: 14, days: 1, rooms: ['r1'] };
+  const STOPPED = [{ room: 'r1', from: '2026-01-01', reason: 'poele', label: '' }];
+  const CONTRACT = [{ from: '2025-01-01', offer: 'edf-trv-hphc', kva: 9 }];
+  const META = { wood: { purchases: [WOOD] }, floor_plan: PLAN, electric_panel: PANEL, cold_alert: COLD, stopped_rooms: STOPPED, contract: CONTRACT };
+  const LABELS = ['Contrat', 'Bois', 'Plan', 'Tableau', 'Localisation', 'Pièces arrêtées', 'Alerte froid'];
+  const short = (labels: string[]) => labels.map((l) => LABELS.find((x) => l.startsWith(x)) ?? l);
+  async function drafts(o: { wood?: object; plan?: object; panel?: object; place?: object; cold?: object; stopped?: object; contract?: typeof CONTRACT } = {}) {
+    await saveNote('wood-draft', 'data', key, o.wood ?? META.wood);
+    await saveNote('plan-draft', 'data', key, o.plan ?? PLAN);
+    await saveNote('panel-draft', 'data', key, o.panel ?? PANEL);
+    await saveNote('location-draft', 'data', key, o.place ?? PLACE);
+    mem.set('intuis-history:cold-draft', JSON.stringify(o.cold ?? COLD));
+    mem.set('intuis-history:stopped-draft', JSON.stringify(o.stopped ?? STOPPED));
+    app.keepState({ contracts: o.contract ?? CONTRACT });
+  }
+  const located = () => (solarDoc = async () => ({ source: 'pvgis', year: 2023, database: 'X', fetched: '2026-11-10', location: HOME, roofs: [{ name: 'Abri', kwc: 3, hours: HOURS }] }));
+  const file = async () => (await c.makeFile(home, '2026-12-30')).text;
+
+  it('identique à la version du foyer (déjà envoyé) : pas emporté ; sans version du foyer, tout l’est', async () => {
+    household({});
+    await drafts();
+    expect(short((await c.makeFile(home, '2026-12-30')).taken)).toEqual(LABELS);
+    device();
+    household(META);
+    located();
+    await drafts();
+    expect((await c.makeFile(home, '2026-12-30')).taken).toEqual([]);
+    app.keepState({ contractLocalEdit: true, priceMode: 'manual' }); // the same contract, but for typed prices: it counts
+    expect((await c.makeFile(home, '2026-12-30')).taken).toEqual(['Contrat', 'Prix saisis']);
+  });
+
+  it('vide sans version du foyer : rien ; vide alors que le foyer en a une : un choix, emporté', async () => {
+    const none = { wood: { purchases: [] }, plan: { levels: [{ id: 'rdc', rooms: [], devices: [] }] }, cold: { ...COLD, rooms: [] }, stopped: [], place: { commune: '', lat: '', lon: '', precision: '2', roofs: [] } };
+    household({});
+    await drafts({ ...none, plan: (await import('./floorplan')).emptyPlan() });
+    expect(short((await c.makeFile(home, '2026-12-30')).taken)).toEqual(['Contrat', 'Tableau']);
+    device();
+    household(META);
+    await drafts(none);
+    expect(short((await c.makeFile(home, '2026-12-30')).taken)).toEqual(['Bois', 'Plan', 'Pièces arrêtées', 'Alerte froid']);
+  });
+
+  it('à l’arrivée, le foyer a avancé : demandé, jamais activé d’office ; le même : rien à demander', async () => {
+    household({});
+    await drafts();
+    const text = await file();
+    device();
+    household({ ...META, wood: { purchases: [WOOD, { ...WOOD, day: '2026-02-10' }] }, cold_alert: { ...COLD, threshold: 16 }, contract: [{ ...CONTRACT[0], kva: 6 }] });
+    solarDoc = () => Promise.reject(new Error('hors ligne')); // one is there, unread
+    const r = await c.compare(await open(text), home);
+    expect(r.rows.map((x) => [short([x.item.label])[0], x.state, x.here])).toEqual(['Contrat', 'Bois', 'Localisation', 'Alerte froid'].map((l) => [l, 'differs', 'la version du foyer']));
+    expect([r.same, r.onlyHere]).toEqual([3, []]);
+    device();
+    household(META);
+    located();
+    mem.set('intuis-history:cold-draft', JSON.stringify({ ...COLD, threshold: 18 })); // begun here: kept, not replaced by the household's
+    const same = await c.compare(await open(text), home);
+    expect([same.rows, same.same, short(same.onlyHere)]).toEqual([[], 6, ['Alerte froid']]);
+  });
+
+  it('une localisation reprise se montre, au lieu d’attendre un « Annuler » qui l’effacerait', async () => {
+    const { locationDraft, mountLocation } = await import('./views/location');
+    household({});
+    await drafts();
+    const text = await file();
+    device();
+    household({});
+    const card = { isConnected: true, innerHTML: '', removeAttribute: () => {}, querySelector: () => null, querySelectorAll: () => [] };
+    const draw = () => mountLocation(card as unknown as HTMLElement, () => '');
+    draw();
+    await vi.waitFor(() => expect(card.innerHTML).toContain('loc-edit')); // read once: no draft
+    await new Promise((r) => setTimeout(r, 20));
+    await c.importRows((await c.compare(await open(text), home)).rows, home);
+    app.dataImported();
+    app.dropMovedNotes(); // main.ts, as the page is drawn again
+    draw();
+    await vi.waitFor(() => expect(locationDraft()?.commune).toBe('Ville-Exemple'));
+    expect(card.innerHTML).toContain('value="Ville-Exemple"');
+  });
+});
+
+describe('#1194 lu en partie, ou vide', () => {
+  const sealed = async (saisies: object) => open(JSON.stringify({ format: c.FORMAT, ...(await sealLocal({ source: 'data', saisies }, key)) }));
+  const lost = (f: Awaited<ReturnType<typeof open>>) => [[...f.items.keys()], f.skipped, [...f.partial]];
+
+  it('trois factures dont deux illisibles : dit, avec le compte', async () => {
+    const f = await sealed({ invoices: [FEB, { ...APR, amount: 'x' }, null], acts: [{ id: 'g1', day: '2026-01-10', kind: 'nouvelle-nature', note: '', seen: false }], budget: 900 });
+    expect(lost(f)).toEqual([['invoices', 'acts', 'budget'], 0, [['invoices', '1 sur 3'], ['acts', '']]]);
+    const { rows } = await c.compare(f, home);
+    expect([row(rows, 'invoices')?.there, row(rows, 'acts')?.there, row(rows, 'budget')?.there]).toEqual(['1 facture (1 sur 3, le reste est illisible)', '1 geste (lu en partie)', 'renseigné']);
+  });
+
+  it('un brouillon dont rien ne se lit n’est pas « aucun achat »', async () => {
+    expect(lost(await sealed({ 'wood-draft': { purchases: [{ day: 'x' }] }, 'stopped-draft': 'x' }))).toEqual([[], 2, []]);
+  });
+
+  it('un contrat sans période, une portée sans budget : ni emportés, ni proposés', async () => {
+    app.keepState({ contractLocalEdit: true });
+    mem.set('intuis-history:budget-scope', 'home');
+    expect((await c.makeFile(home, '2026-12-30')).taken).toEqual([]);
+    expect(lost(await sealed({ 'state.contractLocalEdit': true, 'budget-scope': 'home' }))).toEqual([[], 0, []]);
   });
 });

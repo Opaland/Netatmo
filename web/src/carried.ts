@@ -4,14 +4,16 @@
 // (CARRIED) and of what stays (LEFT); carried.test.ts fails on a stored name that is in neither.
 // No DOM here: the card is views/carry.ts, loaded on demand like this module.
 import { isDay } from './aggregate';
-import { DEFAULT, HOME_FIELDS, type State, keepState, parseState, state, stateKept } from './app';
+import { DEFAULT, HOME_FIELDS, type State, ds, keepState, parseState, rawDataset, state, stateKept } from './app';
 import { validBudgetScope, validPlan } from './bill';
 import { validDeclared } from './breakdown';
 import { hcThresholdOk } from './checks';
-import { parseColdDraft } from './cold';
-import { openLocal, sealLocal } from './crypto';
+import { coldJson, householdCold, parseColdDraft } from './cold';
+import { sameContract, validContract } from './contract';
+import { type KeyInfo, deriveKey, keyInfoFields, openLocal, sealLocal } from './crypto';
+import { loadSolarDoc } from './data';
 import { EV_POWERS, parseEvInput } from './ev';
-import { parsePlan } from './floorplan';
+import { emptyPlan, parsePlan, planJson } from './floorplan';
 import { plural } from './glossary';
 import { parseHaLinks } from './ha';
 import { teleworkDaysOf, validEdits } from './habits';
@@ -25,17 +27,22 @@ import { readMarketOffer } from './market-offer';
 import { parseActs } from './mes-gestes';
 import { LS_BUDGET_ALERT, budgetOk, co2Ok, readPref, writePref } from './money';
 import { parseHcRanges } from './offpeak';
-import { parsePanel } from './panel';
+import type { ContractPeriod } from './offers';
+import { panelJson, parsePanel } from './panel';
 import { ROOM_ID } from './room-id';
-import { parseStopped } from './room-offline';
+import { parseStopped, stoppedJson } from './room-offline';
 import { lsKey, sourceKey } from './scope';
-import { opensWith } from './sealed-notes';
+import { opensWith, sealParams } from './sealed-notes';
 import { shellyKey, validShellyPrefs } from './shelly-prefs';
 import { changeNotes, cleanEvenings, loadNotes, shuttersKey } from './shutters';
-import { parseLocationDraft, parseSolarDoc, parseSolarInputs } from './solar';
+import { type LocationDraft, asLocation, locationJson, parseLocation, parseLocationDraft, parseSolarDoc, parseSolarInputs } from './solar';
 import { validAnswers } from './stove-fires';
 import { parseTenant, setTenant } from './tenant';
-import { parseWood } from './wood';
+import { sharedStopped } from './views/offline-rooms';
+import { sharedPanel } from './views/panel-state';
+import { sharedPlan } from './views/plan-state';
+import { sharedWood } from './views/wood-state';
+import { parseWood, woodJson } from './wood';
 import { validWorks } from './works';
 
 export const FORMAT = 'intuis-history-saisies/1';
@@ -161,10 +168,50 @@ const shutters: Place = (() => {
 
 const num = (ok: (v: number) => boolean): Read => (v) => (typeof v === 'number' && ok(v) ? v : null);
 
+/** The household's version of what an item holds here, for an item that exists on both sides. */
+interface Household {
+  /** None is recorded. */
+  none: boolean;
+  /** Does this device's version say something else? */
+  differs: (v: Values) => boolean;
+}
+const dataset = () => rawDataset() ?? ds;
+/** `text`: the canonical text of a version, how two compare; `blank`: what no version at all amounts to. */
+const against =
+  <T>(name: string, shared: () => T | null, text: (v: T) => string, blank: T): Item['household'] =>
+  async () => {
+    const now = text(shared() ?? blank);
+    return { none: now === text(blank), differs: (v) => v[name] !== null && text(v[name] as T) !== now };
+  };
+/** The location is in a document of its own: not readable (offline, another version), there is one, and nothing says it is the same. */
+const locationHousehold: Item['household'] = async () => {
+  const d = dataset();
+  const doc = d && (await loadSolarDoc(d).then((v) => ({ loc: v === null ? null : (parseSolarDoc(v) ?? undefined)?.location }), () => ({ loc: undefined })));
+  const loc = doc ? doc.loc : null;
+  return {
+    none: loc === null,
+    differs(v) {
+      const typed = v['location-draft'] as LocationDraft | null;
+      if (!typed || [typed.commune, typed.lat, typed.lon, ...typed.roofs.flatMap((r) => Object.values(r))].every((x) => !x.trim())) return false; // a form opened, nothing typed
+      const read = parseLocation(asLocation(typed));
+      return !loc || !read || locationJson(read) !== locationJson(loc);
+    },
+  };
+};
+/** The contract typed here stands over the household's only once « modifié ici »; the same one, only for typed prices. */
+const contractHousehold: Item['household'] = async () => {
+  const shared = validContract(dataset()?.meta.contract);
+  return { none: !shared, differs: (v) => !shared || v['state.contractLocalEdit'] === true || !sameContract(shared, v['state.contracts'] as ContractPeriod[]) };
+};
+
 export interface Item {
   id: string;
   label: string;
   places: Place[];
+  /** The place without which the others say nothing (a scope without its budget). */
+  main?: string;
+  /** Only for what the household may have too: the same is not taken along, another one is never switched on by itself. */
+  household?: () => Promise<Household>;
   /** What it counts, for « 3 factures »; without it, the setting is there or not. */
   count?: { of: (v: Record<string, any>) => number; one: string; many?: string }; // eslint-disable-line @typescript-eslint/no-explicit-any
   /** Kept under one name whatever the home shown: left out of the demo (its file would hold the real one). */
@@ -185,9 +232,9 @@ export const CARRIED: Item[] = [
   { id: 'shutters', label: 'Soirs « volets fermés »', places: [shutters], count: counted('shutters', 'soir') },
   { id: 'lower', label: 'Niveau inférieur', places: [note('lower', validLower)], count: { of: ({ lower: l }) => size(l?.rooms) + size(l?.markers) + (l?.probe ? 1 : 0), one: 'entrée' } },
   { id: 'postes', label: 'Appareils saisis à la main', places: [note('postes', validDeclared)], count: counted('postes', 'appareil') },
-  { id: 'budget', label: 'Budget annuel', places: [pref('budget', num(budgetOk)), pref('budget-scope', (v) => (validBudgetScope(v) === 'home' ? 'home' : null), { text: true })], after: (source) => writePref(sourceKey(LS_BUDGET_ALERT, source), null) }, // another budget: its alert starts afresh, as in views/budget.ts
+  { id: 'budget', label: 'Budget annuel', main: 'budget', places: [pref('budget', num(budgetOk)), pref('budget-scope', (v) => (validBudgetScope(v) === 'home' ? 'home' : null), { text: true })], after: (source) => writePref(sourceKey(LS_BUDGET_ALERT, source), null) }, // another budget: its alert starts afresh, as in views/budget.ts
   { id: 'bill-plan', label: 'Mensualités', places: [pref('bill-plan', validPlan)] },
-  { id: 'contracts', label: 'Contrat', places: [field('contracts'), field('contractLocalEdit')], count: { of: (v) => size(v['state.contracts']), one: 'période' } },
+  { id: 'contracts', label: 'Contrat', main: 'state.contracts', household: contractHousehold, places: [field('contracts'), field('contractLocalEdit')], count: { of: (v) => size(v['state.contracts']), one: 'période' } },
   { id: 'prices', label: 'Prix saisis', places: [field('prices'), field('priceMode')] },
   { id: 'offre-marche', label: 'Offre de marché', places: [note('offre-marche', readMarketOffer, true)] },
   { id: 'offpeak-ranges', label: 'Heures creuses saisies', places: [note('offpeak-ranges', parseHcRanges)], count: counted('offpeak-ranges', 'plage') },
@@ -206,12 +253,12 @@ export const CARRIED: Item[] = [
   { id: 'pvgis-import', label: 'Profil solaire importé (PVGIS)', places: [note('pvgis-import', parseSolarDoc, true)] },
   { id: 'hotwater', label: 'Simulateur de chauffe-eau thermodynamique', places: [pref('hotwater', typedOnly(parseHotWaterInputs))] },
   { id: 'insight-votes', label: 'Avis sur l’analyse du mois', places: [pref('insight-votes', typedOnly(validVotes), { at: () => lsKey('insight-votes') })], count: counted('insight-votes', 'avis', 'avis'), realOnly: true },
-  { id: 'wood-draft', label: `Bois du poêle, ${NOT_SENT}`, places: [note('wood-draft', parseWood, true)], count: { of: (v) => size(v['wood-draft']?.purchases), one: 'achat' } },
-  { id: 'plan-draft', label: `Plan de la maison, ${NOT_SENT}`, places: [note('plan-draft', parsePlan, true)] },
-  { id: 'panel-draft', label: `Tableau électrique, ${NOT_SENT}`, places: [note('panel-draft', parsePanel, true)] },
-  { id: 'location-draft', label: `Localisation et toits, ${NOT_SENT}`, places: [note('location-draft', parseLocationDraft, true)] },
-  { id: 'stopped-draft', label: `Pièces arrêtées, ${NOT_SENT}`, places: [pref('stopped-draft', draft(parseStopped))], count: counted('stopped-draft', 'pièce') },
-  { id: 'cold-draft', label: `Alerte froid, ${NOT_SENT}`, places: [pref('cold-draft', draft(parseColdDraft))], count: { of: (v) => size(v['cold-draft']?.rooms), one: 'pièce' } },
+  { id: 'wood-draft', label: `Bois du poêle, ${NOT_SENT}`, household: against('wood-draft', sharedWood, woodJson, parseWood(null)), places: [note('wood-draft', parseWood, true)], count: { of: (v) => size(v['wood-draft']?.purchases), one: 'achat' } },
+  { id: 'plan-draft', label: `Plan de la maison, ${NOT_SENT}`, household: against('plan-draft', sharedPlan, planJson, emptyPlan()), places: [note('plan-draft', parsePlan, true)] },
+  { id: 'panel-draft', label: `Tableau électrique, ${NOT_SENT}`, household: against('panel-draft', sharedPanel, panelJson, { boards: [] }), places: [note('panel-draft', parsePanel, true)] },
+  { id: 'location-draft', label: `Localisation et toits, ${NOT_SENT}`, household: locationHousehold, places: [note('location-draft', parseLocationDraft, true)] },
+  { id: 'stopped-draft', label: `Pièces arrêtées, ${NOT_SENT}`, household: against('stopped-draft', sharedStopped, stoppedJson, []), places: [pref('stopped-draft', draft(parseStopped))], count: counted('stopped-draft', 'pièce') },
+  { id: 'cold-draft', label: `Alerte froid, ${NOT_SENT}`, household: against('cold-draft', () => householdCold(dataset()?.meta ?? {}), (c) => (c.rooms.length ? coldJson(c) : ''), { threshold: 14, days: 1, rooms: [] }), places: [pref('cold-draft', draft(parseColdDraft))], count: { of: (v) => size(v['cold-draft']?.rooms), one: 'pièce' } },
 ];
 
 /** What stays on the device, and the names it is kept under. Said on the card as written here. */
@@ -250,6 +297,8 @@ async function held(item: Item, h: Home): Promise<Held> {
   return out;
 }
 const empty = (v: Values) => Object.values(v).every((x) => x === null);
+/** Nothing typed: a contract « modifié ici » without a period, a budget's scope without its amount. */
+const nothing = ({ main }: Item, v: Values) => empty(v) || (!!main && v[main] === null);
 
 // ------------------------------------------------------------------ export
 export interface Made {
@@ -266,11 +315,14 @@ export async function makeFile(h: Home, made: string): Promise<Made> {
   for (const item of itemsOf(h.source)) {
     const now = await held(item, h);
     if (now.locked) locked.push(item.label);
-    if (empty(now.values)) continue;
+    if (nothing(item, now.values)) continue;
+    if (item.household && !(await item.household()).differs(now.values)) continue; // the other device has it from the household
     taken.push(item.label);
     for (const [k, v] of Object.entries(now.values)) if (v !== null) saisies[k] = v;
   }
-  return { text: JSON.stringify({ format: FORMAT, ...(await sealLocal({ source: h.source, made, saisies }, h.key)) }), taken, locked };
+  // the PUBLIC derivation of the key (data/keyinfo.json): after a rekey, the passphrase of that day still opens the file
+  const keyinfo = sealParams(h.source, h.key);
+  return { text: JSON.stringify({ format: FORMAT, ...(keyinfo ? { keyinfo } : {}), ...(await sealLocal({ source: h.source, made, saisies }, h.key)) }), taken, locked };
 }
 
 // ------------------------------------------------------------------ reading a file
@@ -281,9 +333,20 @@ export interface Carried {
   items: Map<string, Values>;
   /** Entries this version does not know or cannot read: said, never passed over in silence. */
   skipped: number;
+  /** By item id, what was read only in part: « 1 sur 3 », or '' when it does not count. */
+  partial: Map<string, string>;
 }
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const own = (o: Record<string, unknown>, k: string) => (Object.hasOwn(o, k) ? o[k] : undefined);
+
+/** Does `raw` hold something `read` does not? A file of this app is written from values its readers give back whole. */
+function loses(raw: unknown, read: unknown): boolean {
+  if (raw === null || raw === undefined) return false;
+  if (typeof raw !== 'object') return raw !== read;
+  if (!read || typeof read !== 'object' || Array.isArray(raw) !== Array.isArray(read)) return true;
+  if (Array.isArray(raw) && raw.length !== (read as unknown[]).length) return true;
+  return Object.entries(raw).some(([k, v]) => loses(v, own(read as Record<string, unknown>, k)));
+}
 
 /** What the file holds once opened, each value through the reader of its screen; null when it is not one of ours. */
 export function readContent(v: unknown, source: string): Carried | { error: string } {
@@ -293,23 +356,66 @@ export function readContent(v: unknown, source: string): Carried | { error: stri
   if (own(o, 'source') !== source)
     return { error: source === 'demo' ? 'Ce fichier vient de votre logement, pas de la démonstration : quittez la démo, puis reprenez-le.' : 'Ce fichier vient de la démonstration : ses saisies sont fictives.' };
   const items = new Map<string, Values>();
+  const partial = new Map<string, string>();
   let read = 0;
   for (const item of itemsOf(source)) {
     const values: Values = {};
+    const typed: Values = {};
+    let part = false;
     for (const p of item.places) {
       const raw = own(all, p.name);
-      const value = raw === undefined ? null : p.read(raw); // no reader throws, whatever it is given (fuzz.test.ts)
+      let value = raw === undefined ? null : p.read(raw); // no reader throws, whatever it is given (fuzz.test.ts)
+      const lost = value !== null && loses(raw, value);
+      if (lost && same(value, p.read({}))) value = null; // nothing of a draft was read: not « no wood »
+      else part ||= lost;
+      typed[p.name] = raw;
       values[p.name] = value;
       if (value !== null) read++;
     }
-    if (!empty(values)) items.set(item.id, values);
+    if (nothing(item, values)) continue;
+    items.set(item.id, values);
+    if (!part) continue;
+    const [of, n] = item.count ? [item.count.of(typed), item.count.of(values)] : [0, 0];
+    partial.set(item.id, of > n ? `${n} sur ${of}` : '');
   }
   const made = own(o, 'made');
-  return { made: typeof made === 'string' && isDay(made) ? made : null, items, skipped: Object.keys(all).length - read };
+  return { made: typeof made === 'string' && isDay(made) ? made : null, items, skipped: Object.keys(all).length - read, partial };
 }
 
-/** A file picked by the person -> what it holds, or why it is refused (French). Nothing is written. */
-export async function openFile(text: string, h: Home): Promise<Carried | { error: string }> {
+/** A file sealed before the key changed: its content, and how the key was derived then. */
+export interface OtherKey {
+  derivation: KeyInfo;
+  sealed: { iv: string; ct: string };
+}
+/** The salt drawn by the collector is 16 bytes; that of a file comes from anyone. */
+const SALT = /^[A-Za-z0-9+/]{11,86}={0,2}$/;
+/** The derivation written in a file, held to the bounds of keyinfo.json (crypto.ts checkKeyInfo): never a
+ * derivation that would freeze the device; null when it is not one. */
+function derivationOf(v: unknown): KeyInfo | null {
+  try {
+    const info = keyInfoFields(v as KeyInfo);
+    return SALT.test(info.salt) ? info : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The passphrase of that day opens the file, or null. It is not kept, and the key derived only opens: what is
+ * taken back is sealed with the key in force (importRows). `derive` is injected by the tests. */
+export async function openWithPhrase({ derivation, sealed }: OtherKey, phrase: string, h: Home, derive = deriveKey): Promise<Carried | { error: string } | null> {
+  const key = await derive(phrase, derivation);
+  let content: unknown;
+  try {
+    content = await openLocal<unknown>(sealed, key);
+  } catch {
+    return null;
+  }
+  return readContent(content, h.source);
+}
+
+/** A file picked by the person -> what it holds, why it is refused (French), or `OtherKey`: the passphrase of that
+ * day is to be asked. Nothing is written. */
+export async function openFile(text: string, h: Home): Promise<Carried | { error: string } | OtherKey> {
   if (text.length > MAX_BYTES) return { error: TOO_BIG };
   let v: Record<string, unknown> | null;
   try {
@@ -327,7 +433,14 @@ export async function openFile(text: string, h: Home): Promise<Carried | { error
   try {
     content = await openLocal<unknown>({ iv, ct }, h.key);
   } catch {
-    return { error: 'Ce fichier ne s’ouvre pas avec la phrase de passe en cours : il a été fait avec une autre phrase ou avant un changement de clé, ou il est abîmé. Refaites-le sur l’appareil d’origine, ouvert avec la phrase d’aujourd’hui.' };
+    const derivation = derivationOf(own(v!, 'keyinfo'));
+    const now = sealParams(h.source, h.key);
+    if (derivation && !(now && same(derivation, now)) && /^[A-Za-z0-9+/]{16}$/.test(iv)) return { derivation, sealed: { iv, ct } };
+    return {
+      error: derivation
+        ? 'Ce fichier est abîmé : il a été fait avec la clé en cours, et ne s’ouvre pourtant pas. Reprenez-en une autre copie, ou refaites-le sur l’appareil d’origine.'
+        : 'Ce fichier ne s’ouvre pas avec la phrase de passe en cours, et ne dit pas (ou plus) avec quelle clé il a été fait : il est abîmé. Reprenez-en une autre copie, ou refaites-le sur l’appareil d’origine.',
+    };
   }
   return readContent(content, h.source);
 }
@@ -351,8 +464,9 @@ export interface Comparison {
   onlyHere: string[];
 }
 
-function describe({ count }: Item, v: Values): string {
-  return empty(v) ? 'rien' : count ? plural(count.of(v), count.one, count.many) : 'renseigné';
+function describe(item: Item, v: Values): string {
+  const { count } = item;
+  return nothing(item, v) ? 'rien' : count ? plural(count.of(v), count.one, count.many) : 'renseigné';
 }
 
 export async function compare(file: Carried, h: Home): Promise<Comparison> {
@@ -360,14 +474,20 @@ export async function compare(file: Carried, h: Home): Promise<Comparison> {
   for (const item of itemsOf(h.source)) {
     const values = file.items.get(item.id);
     const now = await held(item, h);
-    if (!values) {
-      if (!empty(now.values) || now.locked) out.onlyHere.push(item.label);
+    const none = nothing(item, now.values);
+    const home = values && (await item.household?.());
+    if (!values || (home && !home.differs(values))) {
+      if (!none || now.locked) out.onlyHere.push(item.label);
+      else if (values) out.same++; // the household's version, followed here
     } else if (now.locked) out.rows.push({ item, state: 'locked', here: 'illisible avec cette phrase de passe', there: describe(item, values), shown: now.values, values });
     else if (same(now.values, values) && now.kept) out.same++;
     else {
       const here = describe(item, now.values);
-      const there = describe(item, values);
-      out.rows.push({ item, state: empty(now.values) ? 'new' : 'differs', here: now.kept ? here : `${here}, pas enregistré`, there: here === there ? `${there}, contenu différent` : there, shown: now.values, values });
+      const part = file.partial.get(item.id);
+      const there = `${describe(item, values)}${part === undefined ? '' : part ? ` (${part}, le reste est illisible)` : ' (lu en partie)'}`;
+      // an old draft would hold this device on it, over a household that has moved on: asked, never by itself
+      if (none && home && !home.none) out.rows.push({ item, state: 'differs', here: 'la version du foyer', there, shown: now.values, values });
+      else out.rows.push({ item, state: none ? 'new' : 'differs', here: now.kept ? here : `${here}, pas enregistré`, there: here === there ? `${there}, contenu différent` : there, shown: now.values, values });
     }
   }
   return out;

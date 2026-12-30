@@ -8,7 +8,7 @@
 // radiators switched off), so that a change of tab, a visit to ⚙ Sources de données or a reload
 // does not lose it; it is dropped by « Enregistrer pour le foyer » and « Annuler ». The
 // coordinates are shown only while editing (a draft read back reopens the form).
-import { datasetDoc, ds, onLock } from '../app';
+import { datasetDoc, ds, onDatasetLoaded, onLock } from '../app';
 import { alertHtml } from '../components';
 import { type Dataset, loadSolarDoc } from '../data';
 import { onCard } from '../events';
@@ -23,6 +23,8 @@ import {
   MAX_ROOFS,
   PRECISIONS,
   ROOF_FIELDS,
+  type TypedLocation,
+  asLocation,
   azimuthWord,
   locationJson,
   parseLocation,
@@ -54,6 +56,14 @@ let last = 0;
 let redrawForm: (() => void) | null = null;
 /** The form as last drawn, before anything is typed in it. */
 let drawn: LocationDraft | null = null;
+// #1194: the notes are read again (another tab, a file of typed data taken back): so is the draft, or the one
+// taken back would not show, then be erased by « Annuler ». A form open with nothing typed in it stays open.
+onDatasetLoaded(() => {
+  if (draft) editing = false;
+  draft = null;
+  adoptedFor = null;
+  drawn = null;
+});
 // what was typed is forgotten in memory on lock, like the decrypted data (it stays encrypted)
 onLock(() => {
   editing = false;
@@ -243,8 +253,6 @@ onCard({
   },
 });
 
-type Typed = { v: 1; lat: number; lon: number; precision: number; commune: string; roofs: Record<keyof Roof, string | number>[] };
-
 /** The form as typed (the draft). */
 function read(card: HTMLElement): LocationDraft {
   const val = (sel: string) => card.querySelector<HTMLInputElement | HTMLSelectElement>(sel)?.value ?? '';
@@ -266,21 +274,8 @@ function write(card: HTMLElement, l: LocationDraft) {
   card.querySelectorAll<HTMLElement>('[data-roof]').forEach((fs, i) => ROOF_FIELDS.forEach((k) => set(fs.querySelector(`[data-f="${k}"]`), l.roofs[i][k])));
 }
 
-/** The draft with its numbers parsed (a French comma accepted), for parseLocation. */
-function asLocation(t: LocationDraft): Typed {
-  const n = (s: string) => (s.trim() === '' ? NaN : Number(s.trim().replace(',', '.')));
-  return {
-    v: 1,
-    lat: n(t.lat),
-    lon: n(t.lon),
-    precision: Number(t.precision),
-    commune: t.commune,
-    roofs: t.roofs.map((r) => ({ name: r.name, azimuth: n(r.azimuth), tilt: n(r.tilt), kwc: n(r.kwc), loss: n(r.loss) })),
-  };
-}
-
 /** What is wrong, in words (never the values). */
-function problem(t: Typed): string {
+function problem(t: TypedLocation): string {
   if (!(Math.abs(t.lat) <= 90) || !(Math.abs(t.lon) <= 180)) return 'Latitude entre −90 et 90, longitude entre −180 et 180, en degrés décimaux (par exemple 45,76 et 4,84).';
   const i = t.roofs.findIndex((r) => !parseLocation({ v: 1, lat: 0, lon: 0, precision: 1, roofs: [r] }));
   if (i >= 0) return `Toit ${i + 1} : un nom, une orientation de 0 à 359°, une pente de 0 à 90°, une puissance de 0,1 à 36 kWc et des pertes de 0 à 60 %.`;

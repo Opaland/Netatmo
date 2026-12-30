@@ -220,7 +220,7 @@ function card(): string {
         } ; chauffée, la pièce reste près de sa consigne : c'est l'énergie qui mesure les pertes.</li>
         ${probe ? `<li>Sonde − dehors : module « ${esc(ds!.station!.modules[x.probe!].name)} », dans un espace sans radiateur ; plus l'écart grandit à froid égal, mieux cet espace garde la chaleur.</li>` : ''}
       </ul>
-      <p class="hint muted">Pièces, sonde et changements restent sur cet appareil, chiffrés avec votre phrase de passe : ils ne sont ni envoyés à GitHub, ni à l'IA.</p>
+      <p class="hint muted">Pièces, sonde et changements restent sur cet appareil, chiffrés avec votre phrase de passe : ils ne sont ni envoyés à GitHub, ni à l'IA, et un autre appareil ne les voit pas : seul le fichier « Emporter mes saisies » (Outils → Exporter mes données) les y porte.</p>
     </details>
   </section>`;
 }
