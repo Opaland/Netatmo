@@ -117,18 +117,27 @@ export async function downloadBackup(source: string, open: (env: Envelope) => Pr
   const read = { copy: 0, network: 0 };
   const without: string[] = [];
   let sure: BackupMeta | null = null; // the meta, once read
+  /** The document when nothing proves that it exists: the one rule, offline and online. */
+  const mayLack = (name: string) => {
+    const doc = UNSURE[name.replace(/\.enc\.json$/, '')];
+    return doc && sure && !doc.proof?.(sure) ? doc : null;
+  };
   const fetchJson = async (name: string) => {
     let resp: Response;
     try {
       resp = await fetch(`${source}/${name}`, { cache: 'no-cache' });
     } catch {
       // #1190: offline, a document that does not exist fails like one never kept (a 404 is not cached)
-      const doc = UNSURE[name.replace(/\.enc\.json$/, '')];
-      if (!doc || !sure || doc.proof?.(sure)) throw new Error(`réseau absent, et ${name} n’est pas gardé sur cet appareil. Réessayez une fois en ligne.`);
+      const doc = mayLack(name);
+      if (!doc) throw new Error(`réseau absent, et ${name} n’est pas gardé sur cet appareil. Réessayez une fois en ligne.`);
       without.push(doc.label);
       return null;
     }
-    if (resp.status === 404 || (resp.headers.get('content-type') ?? '').includes('text/html')) return null;
+    if (resp.status === 404 || (resp.headers.get('content-type') ?? '').includes('text/html')) {
+      // announced by the meta: missing, the backup would be said whole without it (a publication half done)
+      if (sure && !mayLack(name)) throw new Error(`${name} est annoncé mais absent du site : une publication est peut-être en cours. Réessayez dans quelques minutes.`);
+      return null;
+    }
     if (!resp.ok) throw new Error(`${name} : HTTP ${resp.status}`);
     read[isFromCache(resp) ? 'copy' : 'network']++;
     return resp.json();

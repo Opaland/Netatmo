@@ -215,6 +215,18 @@ describe('#988 sauvegarde', () => {
     expect(saved).toBeNull();
   });
 
+  it('en ligne, un fichier annoncé par la méta mais absent du site : refus, jamais une sauvegarde dite réussie', async () => {
+    const online = (files: Record<string, unknown>) => {
+      serve(files, false);
+      saved = null;
+      return downloadBackup('demo', async (e) => e as never);
+    };
+    await expect(online({ ...some, 2025: undefined })).rejects.toThrow(/^2025\.enc\.json est annoncé mais absent du site/);
+    await expect(online({ ...some, meta: { ...some.meta, has_linky: true } })).rejects.toThrow(/linky\.enc\.json est annoncé/);
+    expect(saved).toBeNull();
+    expect((await online(some)).files).toBe(3); // nothing proves the others exist: left aside
+  });
+
   it('#1190 des copies d’avant et d’après un changement de phrase : refus, jamais une sauvegarde illisible', async () => {
     const old = { ...sealed, ct: 'ancien' };
     const open = async (e: { ct: string }) => {
