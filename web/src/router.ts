@@ -92,6 +92,7 @@ export const COMFORT_PAGES = {
   co2: 'CO₂ de la nuit',
   humidite: 'Humidité des pièces',
   froid: 'Heures sous le seuil',
+  ete: 'Pièces trop chaudes l’été', // #1197
   fenetres: 'Fenêtres ouvertes et radiateurs',
   'niveau-inferieur': 'Niveau inférieur',
   sondes: 'Radiateur et station',

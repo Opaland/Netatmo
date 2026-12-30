@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Recharger l’application : si le réseau coupe, elle se répare seule à son retour.',
-  'Lecteur d’écran : les dates des graphiques par jour se lisent en bon français.',
-  'Après une restauration, une copie des données refusée dit quoi faire.',
+  'Voyez quelles pièces ont été trop chaudes cet été, le jour et la nuit.',
+  'Comparez avec l’été d’avant, sur les mêmes jours relevés.',
+  'Sachez si la fraîcheur de la nuit entre dans la pièce.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

@@ -440,7 +440,7 @@ export function setDataset(next: Dataset | null) {
 }
 
 /** Links room → station module in force on the raw rooms, read or suggested (#1196). */
-function rawLinks(d: Dataset): Map<string, string> {
+export function rawLinks(d: Dataset): Map<string, string> {
   if (!d.station) return new Map();
   const read = new Set(d.records.map((r) => r.room));
   return effectiveMapping(d.meta.rooms.filter((r) => r.category === 'heating' && read.has(r.id)), d.station.modules, state.roomModuleMap);

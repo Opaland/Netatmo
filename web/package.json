@@ -1,7 +1,7 @@
 {
   "name": "intuis-history-web",
   "private": true,
-  "version": "3.9.5",
+  "version": "3.10.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -46,6 +46,7 @@
     "e2e:questions-ia": "node --import ./e2e/dist-a-jour.mjs e2e/questions-ia.mjs",
     "e2e:facture": "node --import ./e2e/dist-a-jour.mjs e2e/facture.mjs",
     "e2e:refroidissement": "node --import ./e2e/dist-a-jour.mjs e2e/refroidissement.mjs",
+    "e2e:ete": "node --import ./e2e/dist-a-jour.mjs e2e/ete.mjs",
     "e2e:notifications": "node --import ./e2e/dist-a-jour.mjs e2e/notifications.mjs",
     "size": "node scripts/size-budget.mjs",
     "porte": "node ../scripts/porte.mjs",

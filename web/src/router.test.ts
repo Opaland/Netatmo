@@ -116,7 +116,7 @@ describe('router (#308)', () => {
 
   it('#498 (D29): Air et confort keeps its address and has its sub-pages, under Pièces', () => {
     expect(parseRoute('#confort')).toEqual({ page: 'confort' });
-    expect(Object.keys(COMFORT_PAGES)).toEqual(['co2', 'humidite', 'froid', 'fenetres', 'niveau-inferieur', 'sondes', 'capteurs', 'pression']);
+    expect(Object.keys(COMFORT_PAGES)).toEqual(['co2', 'humidite', 'froid', 'ete', 'fenetres', 'niveau-inferieur', 'sondes', 'capteurs', 'pression']);
     const r = parseRoute('#confort-sondes');
     expect(r).toEqual({ page: 'confort-detail', sub: 'sondes' });
     expect(routeKey(r!)).toBe('confort-sondes');
