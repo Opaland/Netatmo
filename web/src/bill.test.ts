@@ -214,6 +214,18 @@ describe('projectBill: the rest of the period as in the previous years (the rule
     const b = ok<BillProjection>(projectBill(year, '2026-06-30', data(l, p)));
     expect(b.restEnergy).toBeCloseTo(92 * 5 * 0.2 + 92 * 25 * 0.4, 6);
   });
+  it('a day read in no reference year still weighs its price, at the kWh of an average day', () => {
+    // the meter was silent in December 2025 (under the 10 % allowed), when the price to come doubles
+    const p = priceOf([row('2000-01-01', '2026-11-30', 0.2, 365), row('2026-12-01', null, 0.4, 365)]);
+    const silent = Array.from({ length: 30 }, (_, i) => addDays('2025-12-01', i));
+    const b = ok<BillProjection>(projectBill(year, '2026-02-28', data(linky('2025-01-01', '2026-02-28', 10, silent), p)));
+    expect(b.restEnergy).toBeCloseTo(275 * 10 * 0.2 + 31 * 10 * 0.4, 6);
+  });
+  it('the range keeps the total between its ends when the usage falls', () => {
+    const b = ok<BillProjection>(projectBill(year, '2026-06-30', data(linky('2025-01-01', '2026-06-30', (d) => (d < '2026-01-01' ? 20 : 10)))));
+    expect(b.low).toBeCloseTo(b.total, 6);
+    expect(b.high).toBeGreaterThan(b.total + 100);
+  });
   it('passes on why the bill so far is unknown', () => {
     expect(projectBill(year, '2026-06-30', data(new Map()))).toBe('no-meter');
   });

@@ -207,21 +207,31 @@ export function projectBill(period: BillPeriod, last: string, d: InvoiceData, kn
   };
   let price = 0;
   let priced = 0;
+  let read = 0;
   let flat = 0;
-  let pricedDays = 0;
+  let unread = 0; // days read in none of the reference years: their count, and the sum of their prices
+  let unreadPrice = 0;
   let restSubscription = 0;
   for (let day = addDays(last, 1); day <= period.end; day = addDays(day, 1)) {
     const p = d.priceAt(day);
     if (!p) continue;
     const unitOf = s * p.hc + (1 - s) * p.hp;
-    const kwh = usual(day) ?? 0; // a day read in none of them: the price of the others
-    price += kwh * unitOf;
-    priced += kwh;
+    const kwh = usual(day);
+    if (kwh === null) {
+      unread++;
+      unreadPrice += unitOf;
+    } else {
+      price += kwh * unitOf;
+      priced += kwh;
+      read++;
+    }
     flat += unitOf;
-    pricedDays++;
     restSubscription += dayShareOfYear(p.fixedYear, day);
   }
-  const unit = priced ? price / priced : pricedDays ? flat / pricedDays : soFar.avgPrice;
+  // a day that was not read weighs an average one, as in meterSum: a price of its own still counts
+  const typical = read ? priced / read : 0;
+  const days = read + unread;
+  const unit = priced ? (price + typical * unreadPrice) / (priced + typical * unread) : days ? flat / days : soFar.avgPrice;
   const mean = refs.reduce((a, b) => a + b, 0) / refs.length;
   const at = (kwh: number) => soFar.total + kwh * unit + restSubscription;
   const restKwh = refs.reduce((a, kwh, i) => a + kwh * pace(i), 0) / refs.length;
