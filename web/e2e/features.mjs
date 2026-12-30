@@ -214,6 +214,18 @@ try {
     await ctx.close();
   }
 
+  // a site that answers with an error is not a site without data: the form stays, the reason is said
+  {
+    const ctx = await browser.newContext({ ...iphone, serviceWorkers: 'block' });
+    await ctx.route('**/data/keyinfo.json', (r) => r.fulfill({ status: 503, body: '' }));
+    const page = await ctx.newPage();
+    await page.goto(base);
+    await page.waitForSelector('.lock-card', { timeout: 15000 });
+    const card = await page.locator('.lock-card').innerText();
+    check((await page.locator('#pass').count()) === 1 && /HTTP 503/.test(card) && !/Aucune donnée/.test(card), `site en panne : écran « ${card.slice(0, 200)} »`);
+    await ctx.close();
+  }
+
   // ---------------------------------------------------------------- #139: a data folder in Argon2id
   // The demo re-encrypted as after `rekey --kdf argon2id`, served as real data: the app opens it
   // under its CSP (WebAssembly), a wrong phrase is refused as before, and the Argon2id code is

@@ -5,7 +5,7 @@
 import { toCsv } from './aggregate';
 import { type State, activeRooms, app, dropMovedNotes, ds, keepState, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
 import { darkTheme, disposeAll, fitToSheet, useChartPrefs } from './charts';
-import { BadEnvelope, InsecureContext, WrongPassphrase, decryptEnvelope } from './crypto';
+import { WrongPassphrase, decryptEnvelope } from './crypto';
 import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, load, openRemembered, readUpdated, recallKey } from './data';
 import { type Ctl, cardHandlers, dispatch } from './events';
 import { lazyAction } from './lazy';
@@ -23,7 +23,7 @@ import { HOME_PERIODS, type HomePeriod, historyPeriod, screenPeriod } from './pe
 import { historyPeriods } from './views/overview';
 import { tenant } from './tenant';
 import { downloadBlob, esc, filtered, keepFocusClear, lastDay, roomName, valuesFold } from './ui';
-import { renderLoading, renderLock, showApp } from './views/lock';
+import { openError, renderLoading, renderLock, showApp, siteDown } from './views/lock';
 import { toggleTerm, watchLexicon } from './lexicon';
 import { dismissTip, finishOnboarding, needsOnboarding, readFlags, tipPending } from './onboarding';
 import { onboardingHeader } from './views/onboarding';
@@ -678,6 +678,8 @@ async function showLockScreen() {
     return renderLock(navigator.onLine ? '' : unavailable('Données'), true);
   }
   const why = lockNotice() || lossMessage(loss, isIos(navigator.userAgent, navigator.maxTouchPoints)); // #334
+  // only a missing file means that nothing was collected: a site that answers with an error keeps its form
+  if (!resp.ok && resp.status !== 404) return renderLock(siteDown(resp.status), true, why);
   renderLock('', resp.ok, resp.ok ? why : '');
 }
 
@@ -685,10 +687,7 @@ async function showLockScreen() {
 function startError(err: unknown): string {
   if (err instanceof WrongPassphrase) return 'La clé mémorisée ne déchiffre plus les données (phrase de passe changée ?) : saisissez la phrase de passe.';
   if (err instanceof NoData) return ''; // the lock screen already says that nothing was collected
-  if (err instanceof InsecureContext) return ''; // #524: and that this page cannot decrypt
-  if (err instanceof BadEnvelope) return err.message;
-  if (!navigator.onLine) return unavailable('Données');
-  return `Ouverture impossible : ${err instanceof Error ? err.message : String(err)}`;
+  return openError(err);
 }
 
 // #357: registration, « new version » banner, check on coming back to the foreground (src/pwa.ts)

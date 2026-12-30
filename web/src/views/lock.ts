@@ -1,8 +1,8 @@
 // Unlock screen (passphrase or demo) and loading skeleton.
 import { app, rerender, setDataset } from '../app';
 import { disposeAll, escapeHtml as esc } from '../charts';
-import { INSECURE_DOC, INSECURE_MESSAGE, InsecureContext, WrongPassphrase, insecureContext } from '../crypto';
-import { type Dataset, type Source, forgetKeys, load, rememberKey, unlock } from '../data';
+import { BadEnvelope, INSECURE_DOC, INSECURE_MESSAGE, InsecureContext, WrongPassphrase, insecureContext } from '../crypto';
+import { type Dataset, NoData, type Source, forgetKeys, load, rememberKey, unlock } from '../data';
 import { html } from '../trusted';
 import { INSTALL_HASH, installSteps } from '../invite';
 import { clearLockNotice } from '../session';
@@ -11,6 +11,23 @@ import { bindReveal, hideSecrets, revealButton } from '../reveal';
 import { alertHtml, formMsg, loadingText, switchField } from '../components';
 import { lazyAction } from '../lazy';
 import { APP_TITLE } from '../router';
+import { unavailable } from '../offline';
+
+/** A file of the site was answered with an error, 404 apart: the site is down, not empty. */
+export const siteDown = (status: number) => `Le site ne répond pas correctement (HTTP ${status}) : réessayez dans quelques minutes. Vos données sont intactes.`;
+
+/** Why the data did not open, in words, for the lock screen (the passphrase apart). A dropped request
+ * has the browser's own English words (« Failed to fetch », « Load failed », « NetworkError… »). */
+export function openError(err: unknown): string {
+  if (err instanceof InsecureContext) return ''; // #524: already said by the lock screen itself
+  if (err instanceof BadEnvelope) return err.message;
+  if (err instanceof NoData) return `Un fichier manque sur le site (${err.message}) : il est peut-être en cours de publication, réessayez dans quelques minutes.`;
+  const text = err instanceof Error ? err.message : String(err);
+  if (!navigator.onLine) return unavailable('Données');
+  if (/ : HTTP \d{3}$/.test(text)) return siteDown(Number(text.slice(-3)));
+  if (err instanceof TypeError && /fetch|load failed|network/i.test(text)) return 'Le site n’a pas pu être joint : vérifiez la connexion, puis réessayez. La phrase de passe n’est pas en cause.';
+  return `Ouverture impossible : ${text}`;
+}
 
 /** `notice`: an information, not an error (S-7.9: key erased by the browser, data intact). */
 export function renderLock(message = '', hasRealData = true, notice = '', remember = true) {
@@ -107,8 +124,7 @@ async function open(source: Source, pass: string, remember: boolean) {
     renderLoading();
     opened = await load(source, key);
   } catch (err) {
-    // #524: an insecure page is already said by the lock screen itself
-    renderLock(err instanceof WrongPassphrase ? 'Phrase de passe incorrecte.' : err instanceof InsecureContext ? '' : `Erreur : ${(err as Error).message}`, true, '', ticked);
+    renderLock(err instanceof WrongPassphrase ? 'Phrase de passe incorrecte.' : openError(err), true, '', ticked);
     // #1145: `autofocus` only works at page load: the focus goes back to the passphrase
     (document.getElementById('pass') ?? document.getElementById('demo'))?.focus();
     return;
