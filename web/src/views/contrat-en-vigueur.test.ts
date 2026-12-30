@@ -15,6 +15,7 @@ vi.mock('../app', () => ({
   activeRooms: () => (h.ds as { meta: { rooms: unknown[] } }).meta.rooms,
   datasetDoc: () => ({ get: () => null, status: () => 'loaded' }),
   onDatasetLoaded: () => undefined,
+  onDatasetOpened: () => undefined,
   onLock: () => undefined,
   rerender: () => undefined,
 }));
