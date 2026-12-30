@@ -4,10 +4,10 @@ import { state } from '../app';
 import { activeRooms, esc } from '../ui';
 
 /** Mean measured temperature of a room between two days (inclusive), or null. */
-export function meanTemp(days: Map<string, [number, number | null]> | undefined, from: string, to: string): number | null {
+export function meanTemp(days: Map<string, number | null>, from: string, to: string): number | null {
   let sum = 0;
   let n = 0;
-  for (const [d, [t]] of days ?? []) {
+  for (const [d, t] of days) {
     if (d < from || d > to || typeof t !== 'number' || !Number.isFinite(t)) continue;
     sum += t;
     n++;

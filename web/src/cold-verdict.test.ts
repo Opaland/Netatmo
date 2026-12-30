@@ -193,6 +193,14 @@ describe('#1195 : sur l’Accueil et en vue simple', () => {
     load({});
     expect(accueil()).not.toContain('verdict-cold');
   });
+  it('en vue simple, « Ma pièce » compte le froid avec le même thermomètre que le verdict', () => {
+    vi.useFakeTimers({ now: new Date('2026-02-01T08:00:00Z') });
+    // the station under 19 °C all month, the probe of the radiator at 21 °C
+    load({ station: salon(8, 1, 24, 18) });
+    const view = { innerHTML: '' };
+    SIMPLE_PAGES.piece!.render(view as unknown as HTMLElement, { page: 'piece', room: 'salon' });
+    expect(text(String(view.innerHTML))).toMatch(/en moyenne 18 °C 31 jours sous 19 °C en moyenne/);
+  });
   /** The sentences of the vue Proche on the room left out, once `lost` days of a room are taken away. */
   const leftSaid = (room: string, lost: (day: string) => boolean, o: Home = {}) => {
     vi.useFakeTimers({ now: new Date('2026-02-01T08:00:00Z') });

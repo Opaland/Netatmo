@@ -34,6 +34,7 @@ import { costOf, esc, lastDay } from '../ui';
 import { comparedYears, cutNow, leftName, offlineNow, offlineRun } from './offline-rooms';
 import { colderSentence } from './cold-verdict';
 import { meanTemp } from './pinned';
+import { measured } from './room-temps';
 import { homeScope, yoy } from './verdict-scope';
 import { verdictWood } from './wood-state';
 import '../proche.css';
@@ -193,10 +194,10 @@ function renderRoom(view: HTMLElement, route: Route) {
   const last = lastDay();
   const from = `${last.slice(0, 8)}01`;
   const month = MONTHS_LONG[Number(last.slice(5, 7)) - 1];
-  const days = ds!.temps.get(room.id);
+  const { days } = measured(room.id); // the station's when linked, as Pièces and the cold line of the verdict
   const mean = meanTemp(days, from, last);
   let cold = 0;
-  for (const [d, [t]] of days ?? []) if (d >= from && d <= last && typeof t === 'number' && t < state.comfortThreshold) cold++;
+  for (const [d, t] of days) if (d >= from && d <= last && typeof t === 'number' && t < state.comfortThreshold) cold++;
   const p = mean === null ? null : pinnedTemp(mean, cold, state.comfortThreshold);
   const mine = ds!.records.filter((r) => r.room === room.id);
   view.innerHTML = html`${own ? title(room.name) : ''}
