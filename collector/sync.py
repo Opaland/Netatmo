@@ -213,8 +213,16 @@ class Syncer:
         n = 0
         for rid, pts in data.items():
             for ts, wh in pts:
-                n += self.store.merge_real(rid, to_local_day(ts, home.timezone), round(wh, 1))
+                day = to_local_day(ts, home.timezone)
+                if wh or not self._unproven_zero(day[:4], "daily", rid, day):
+                    n += self.store.merge_real(rid, day, round(wh, 1))
         return n
+
+    def _unproven_zero(self, doc: str, section: str, rid: str, key: str) -> bool:
+        """#1150: a zero over an archived value, on a night when one measure family alone was read (the others
+        were refused, see `detect_strategy`): the energy may be filed under another, the value stays."""
+        alone = self.strategy is not None and self.strategy[1] != ALL
+        return alone and bool(self.store.doc(doc).get(section, {}).get(rid, {}).get(key))
 
     def _hourly(self, home: Home, strategy: tuple[str, str], begin: int, end: int) -> int | None:
         """Hourly energy, stored per local hour "YYYY-MM-DDTHH". Best effort. None when the request failed."""
@@ -233,6 +241,8 @@ class Syncer:
                 hour = datetime.fromtimestamp(ts, tz).strftime("%Y-%m-%dT%H")
                 hours[hour] = hours.get(hour, 0.0) + wh
             for hour, wh in hours.items():
+                if not wh and self._unproven_zero(f"{hour[:4]}.hourly", "hourly", rid, hour):
+                    continue
                 self.store.put(f"{hour[:4]}.hourly", "hourly", rid, hour, round(wh, 1))
                 n += bool(wh)
         log.info("Horaire : %d heures non nulles", n)

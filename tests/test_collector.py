@@ -1167,6 +1167,25 @@ def test_netatmo_invalid_grant_marks_the_token_expired(tmp_path):
     assert s.alerts() == [] and s.state["netatmo"]["since"]
 
 
+def test_station_an_unreadable_hourly_answer_does_not_stop_the_other_modules(tmp_path):
+    """As for the pressure and the noise: best effort, the daily series are already stored."""
+    from collector.station import Station
+
+    answer = _hourly_station([])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("getmeasure") and "module_id" not in request.url.params:  # the main module
+            return httpx.Response(200, text="<html>")
+        return answer(request)
+
+    store = Store(tmp_path, "pw")
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    station = Station(store, "id", "secret", "seed", http=http, min_interval=0)
+    station.login()
+    station.collect_hourly(PARIS, now=_ts("2026-01-15T12:00"))
+    assert sorted(store.doc("2026.station_h")["hourly"]) == ["m1", "m2"]
+
+
 def test_station_hourly_backfills_a_year_in_chunks_then_three_days(tmp_path):
     from collector.station import DAY, HOURLY_CHUNK_DAYS, Station
 

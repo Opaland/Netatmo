@@ -251,6 +251,36 @@ def test_a_module_missing_from_the_answer_stays_in_the_alert_until_it_answers(tm
     assert night("2025-01-15", absent) == []  # it had answered
 
 
+def test_one_of_two_devices_back_leaves_the_line_of_the_other(tmp_path):
+    """#1190: one line per first day: « 2 … depuis le 10 » became « 1 … depuis le 12 », told as a new failure."""
+    store = Store(tmp_path, "pw")
+    home = homesdata()
+    home["body"]["homes"][0]["modules"].append({"id": "m2", "type": "NMH"})
+
+    def night(day, *silent):
+        status = homestatus()
+        status["body"]["home"]["modules"].append({"id": "m2", "type": "NMH"})
+        for m in status["body"]["home"]["modules"]:
+            if m["id"] in ("m1", "m2"):
+                m["reachable"] = m["id"] not in silent
+        return devices.collect_status(store, home, status, TZ, MOD_ROOM, now=at(day, 5))["alerts"]
+
+    first, second = (f"1 radiateur injoignable depuis le 2025-01-{d}" for d in (10, 12))
+    assert night("2025-01-10", "m1") == [first]
+    assert night("2025-01-12", "m1", "m2") == [first, second]
+    assert night("2025-01-13", "m2") == [second]
+    assert night("2025-01-14") == []
+    assert night("2025-01-15", "m1", "m2") == ["2 radiateurs injoignables depuis le 2025-01-15"]
+
+
+def test_the_plural_of_the_devices():
+    lines = devices.counted({"chauffe-eau": ["2025-01-10"] * 2, "relais": ["2025-01-10"] * 2}, "injoignable")
+    assert lines == [
+        "2 chauffe-eau injoignables depuis le 2025-01-10",
+        "2 relais injoignables depuis le 2025-01-10",
+    ]
+
+
 def test_a_night_without_reading_does_not_restart_the_count():
     """#1176: homestatus failed on the 3rd; only the 30th, when the module answered, ends the count."""
     reach = {"2026-11-29": 0, "2026-11-30": 1, "2026-12-01": 0, "2026-12-02": 0, "2026-12-04": 0, "2026-12-05": 0}
@@ -304,6 +334,39 @@ def test_modules_not_read_are_not_said_answering(tmp_path, monkeypatch, answer, 
         monkeypatch.setenv("COLD_ALERT_JSON", json.dumps({"threshold": 14, "rooms": [room]}))
         cli.cmd_sync(Settings(passphrase="pw", data_dir=tmp_path / "data"), argparse.Namespace(days=10))
         assert cold.read_text() == f"{text}- Pièce A : x\n"
+    # #1190: a setting unreadable for two nights does not hide that the letter was given to another room meanwhile
+    for raw in ("{", "{", '{"threshold": 14, "rooms": ["997"]}'):
+        monkeypatch.setenv("COLD_ALERT_JSON", raw)
+        cli.cmd_sync(Settings(passphrase="pw", data_dir=tmp_path / "data"), argparse.Namespace(days=10))
+    assert cold.read_text() == "remplacee\n- Pièce A : x\n"
+
+
+def test_a_low_battery_and_a_silent_module_are_two_lines(tmp_path, monkeypatch):
+    """#1190: in one line, a silent module back changed the words of the low battery, told as new."""
+    from collector import __main__ as cli
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/oauth2/token":
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
+        if path == "/api/homesdata":
+            return httpx.Response(200, json=homesdata())
+        if path == "/api/gethomemeasure":
+            return httpx.Response(200, json=json.loads((FIX / "gethomemeasure.json").read_text()))
+        return httpx.Response(200, json=homestatus())
+
+    client = IntuisClient(SETTINGS, http=httpx.Client(transport=httpx.MockTransport(handler)), min_interval=0)
+    monkeypatch.setattr(cli, "_client", lambda s: client)
+    note = health_note({"low_battery": 1, "silent": 1})
+    monkeypatch.setattr(cli, "_weather", lambda s, store, home, sources, kept: sources.ok("netatmo", note))
+    alert = tmp_path / "devices.txt"
+    monkeypatch.setenv("DEVICE_FILE", str(alert))
+    settings = Settings(passphrase="pw", data_dir=tmp_path / "data", netatmo_refresh_token="factice")  # noqa: S106
+    cli.cmd_sync(settings, argparse.Namespace(days=10))
+    assert alert.read_text().splitlines() == [
+        "- Station Netatmo : pile faible : 1 module",
+        "- Station Netatmo : 1 module muet depuis plus de 6 h",
+    ]
 
 
 def test_nightly_status_failure_is_never_fatal(tmp_path, monkeypatch):
@@ -485,12 +548,24 @@ def test_a_badly_written_index_date_is_ignored(tmp_path, bad):
     assert list(store.doc("linky")["index"]["total"]) == ["2026-11-01"]
 
 
-def test_a_badly_written_index_date_already_archived_does_not_stop_the_collection(tmp_path):
+def test_a_badly_written_index_date_already_archived_is_removed_and_its_day_asked_again(tmp_path):
+    """#1190: the whole year is asked once more, so the day it stood for is not lost; kept while Enedis refuses."""
     store = Store(tmp_path, "pw")
-    store.put("linky", "index", "total", "2026/11/02", 6)
-    http = linky_client({"index_consommation": (200, {"points": [{"d": "2026-11-09", "v": 5}]})})
-    enedis.collect_index(store, "tok", PRM, "2020-01-01", TZ, http=http, min_interval=0, today=date(2026, 11, 10))
-    assert "2026-11-09" in store.doc("linky")["index"]["total"]
+    asked: list = []
+    store.put("linky", "index", "total", "2026/09/02", 6)
+    store.put("linky", "index", "ancien", "02/09/2026", 6)
+    store.put("linky", "index", "total", "2026-11-08", 7)
+
+    def night(day, answer):
+        http = linky_client({"index_consommation": answer}, asked)
+        enedis.collect_index(store, "tok", PRM, "2020-01-01", TZ, http=http, min_interval=0, today=date(2026, 11, day))
+        return store.doc("linky")["index"]
+
+    assert "2026/09/02" in night(9, (503, {}))["total"]
+    good = (200, {"points": [{"d": "2026-09-02", "v": 6}, {"d": "2026-11-09", "v": 8}]})
+    assert night(10, good) == {"total": {"2026-09-02": 6, "2026-11-08": 7, "2026-11-09": 8}}
+    night(11, good)
+    assert [params["dateDebut"] for _path, params in asked] == ["2025-11-09", "2025-11-10", "2026-10-30"]
 
 
 def test_linky_inventory_lists_index_series_names_and_pmax_tout(capsys):
@@ -796,5 +871,4 @@ def test_demo_has_a_room_stopped_and_a_room_offline(tmp_path):
     assert devices.silent_rooms(s, s.meta["rooms"], stopped=s.meta["stopped_rooms"]) == [
         f"1 radiateur sans relevé de consommation depuis le {OFFLINE_ROOM[1].isoformat()} (48 h ou plus)"
     ]
-    assert len(devices.silent_rooms(s, s.meta["rooms"])) == 1  # both, as two radiators
-    assert devices.silent_rooms(s, s.meta["rooms"])[0].startswith("2 radiateurs")
+    assert len(devices.silent_rooms(s, s.meta["rooms"])) == 2  # both, each with its first day (#1190)

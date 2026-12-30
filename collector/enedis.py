@@ -390,8 +390,10 @@ def collect_index(
     have = store.doc("linky").get("index") or {}
     # a key archived before the check never stops a night (#838, #1190)
     last = max((d for days in have.values() for d in days if iso_day(d) == d), default=None)
+    # ... and is removed below, once the year, asked again, has given back the day it stood for
+    bad = [(name, d) for name, days in have.items() for d in days if iso_day(d) != d]
     start = max(date.fromisoformat(first_day), today - timedelta(days=INDEX_BACKFILL_DAYS))
-    if last:
+    if last and not bad:
         start = max(start, date.fromisoformat(last) - timedelta(days=10))
     if start >= today:
         return 0
@@ -411,6 +413,8 @@ def collect_index(
     for name, days in series.items():
         for d, v in days.items():
             store.put("linky", "index", name, d, round(v * factor))
+    for name, d in bad:
+        store.unflag("linky", "index", name, d)
     store.set_top("linky", "index_status", 200)
     log.info("Linky : %d index (%d cadrans)", len(rows), len(series))
     return len(rows)

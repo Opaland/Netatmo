@@ -38,11 +38,13 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from .roomstate import DISCONNECTED, gateway_fields, is_gateway, norm
 from .storage import KeyMap, Store
+from .texte import nombre
 
 DOC = "devices"
 SILENT_HOURS = 6  # a module whose last_seen is older is counted as not answering
@@ -216,6 +218,19 @@ def since_day(reach: dict[str, int], day: str) -> str:
     return start
 
 
+def counted(by_type: dict[str, list[str]], what: str, end: str = "") -> list[str]:
+    """Lines of the device alert: {type: [first day of each device]} → one line per type and first day. #1190:
+    a single line with the oldest day changed its day when that device answered again, and the others were told
+    as new; scripts/lignes-changees.sh reads a lower count of the same line as « some are gone »."""
+    out = []
+    for label, starts in sorted(by_type.items()):
+        many = label if label.endswith(("s", "eau")) else f"{label}s"
+        whats = f"{what}s" if what == "injoignable" else what
+        for day, n in sorted(Counter(starts).items()):
+            out.append(f"{nombre(n, f'{label} {what}', f'{many} {whats}')} depuis le {day}{end}")
+    return out
+
+
 def collect_status(
     store: Store,
     homesdata: dict,
@@ -286,10 +301,7 @@ def collect_status(
         if silent and not stopped_on(stopped, mod_room.get(mid) or info.get("room"), day):
             counts["unreachable"] += 1
             by_type.setdefault(type_label(info.get("type")), []).append(since_day(reach, max(reach)))
-    for label, starts in sorted(by_type.items()):
-        n = len(starts)
-        plural = "s" if n > 1 else ""
-        counts["alerts"].append(f"{n} {label}{plural} injoignable{plural} depuis le {min(starts)}")
+    counts["alerts"] = counted(by_type, "injoignable")
     observe_offline(store, now, links, tz)  # #280: every module out of reach at once
     return counts
 
@@ -463,12 +475,7 @@ def silent_rooms(
         if day <= limit:
             label = "chauffe-eau" if category[rid] == "water_heater" else "radiateur"
             by_type.setdefault(label, []).append(since)
-    out = []
-    for label, starts in sorted(by_type.items()):
-        n = len(starts)
-        plural = "s" if n > 1 else ""
-        out.append(f"{n} {label}{plural} sans relevé de consommation depuis le {min(starts)} (48 h ou plus)")
-    return out
+    return counted(by_type, "sans relevé de consommation", " (48 h ou plus)")
 
 
 # ---------------------------------------------------------------- tariff seen by Intuis (#278)

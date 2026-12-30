@@ -405,7 +405,7 @@ class Station:
                 begin = max(begin, min(last, now - HOURLY_DAYS_SYNC * DAY))
             try:
                 points = self._hourly_points(m["id"], m["module"], types, begin, now)
-            except (StationError, httpx.HTTPError) as err:  # best effort: the daily series are already stored
+            except (StationError, httpx.HTTPError, FormatError) as err:  # best effort: the daily series are stored
                 log.warning("Station Netatmo, relevés horaires indisponibles (%s) : %s", key, err)
                 continue
             hours = local_hours(points, zone, indoor)
