@@ -310,7 +310,15 @@ if (typeof window !== 'undefined') {
   // added to the old list erased the other tab's one) are read again, at the redraw: a form being
   // filled keeps its list until then.
   window.addEventListener('storage', (e: StorageEvent) => {
-    if (!ds || !e.key) return;
+    if (!e.key) return;
+    if (e.key === DEVICE_KEY) {
+      // the lock delay, the theme: of the device, so of every tab (« jamais » chosen in one, the other still locked both)
+      const patch = deviceOf(loadState());
+      state = { ...state, ...patch };
+      known = { ...known, ...patch };
+      return unasked();
+    }
+    if (!ds) return;
     if (e.key === sourceKey(LS_KEY, ds.source)) {
       const now = loadState(ds.source);
       const moved = HOME_FIELDS.filter((k) => JSON.stringify(now[k]) !== JSON.stringify(state[k]));

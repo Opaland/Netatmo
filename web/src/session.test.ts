@@ -118,6 +118,22 @@ describe('inactivity lock (S-8.11)', () => {
     expect(idleSince(60)).toBe(false);
   });
 
+  it('le délai choisi dans un autre onglet vaut ici, sans compter comme une activité', () => {
+    const onLock = vi.fn();
+    const idle = new IdleLock(onLock, () => Date.now(), target());
+    idle.start(15);
+    vi.advanceTimersByTime(4 * 60_000);
+    idle.follow(5);
+    vi.advanceTimersByTime(59_000);
+    expect(onLock).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2_000);
+    expect(onLock).toHaveBeenCalledTimes(1);
+    idle.start(15);
+    idle.follow(0); // « jamais »
+    vi.advanceTimersByTime(24 * 3_600_000);
+    expect(onLock).toHaveBeenCalledTimes(1);
+  });
+
   it('#334 : une interaction dans un autre onglet garde ouvert l’onglet laissé seul', () => {
     const onLockA = vi.fn();
     const a = new IdleLock(onLockA, () => Date.now(), target()); // left alone

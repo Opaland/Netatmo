@@ -133,6 +133,7 @@ function render() {
   aside.drawn();
   if (!ds) return;
   dropMovedNotes();
+  idle.follow(state.lockAfter);
   applyTheme();
   const route = currentRoute();
   const key = routeKey(route);

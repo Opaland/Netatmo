@@ -29,6 +29,8 @@ export function parseTenant(raw: unknown): Tenant {
 /** #1163: the demo has its own profile: read again when the source opened changes. */
 let cached: Tenant | null = null;
 let cachedOf = '';
+// changed in another tab: read again, or the next change here would put the old lease back
+globalThis.window?.addEventListener?.('storage', (e) => e.key === sourceKey(KEY, cachedOf) && (cached = null));
 export function tenant(): Tenant {
   if (!cached || cachedOf !== currentSource()) {
     cachedOf = currentSource();

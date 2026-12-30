@@ -456,4 +456,17 @@ describe('deux onglets du même logement', () => {
     app.dropMovedNotes();
     expect(forgot).toHaveBeenCalledTimes(1);
   });
+
+  it('les réglages de l’appareil et le profil locataire suivent aussi', async () => {
+    const { app, storage, tell } = await two();
+    const { setTenant, tenant } = await import('./tenant');
+    expect([app.state.lockAfter, tenant().on]).toEqual([15, false]);
+    storage.setItem('intuis-history:device', JSON.stringify({ lockAfter: 0, theme: 'dark' }));
+    storage.setItem('intuis-history:tenant', JSON.stringify({ on: true, leaseFrom: '2025-01-01', leaseTo: null }));
+    tell('intuis-history:device');
+    tell('intuis-history:tenant');
+    expect(app.state).toMatchObject({ lockAfter: 0, theme: 'dark', view: 'accueil' });
+    setTenant({ leaseTo: '2026-01-01' });
+    expect(JSON.parse(storage.getItem('intuis-history:tenant')!)).toEqual({ on: true, leaseFrom: '2025-01-01', leaseTo: '2026-01-01' });
+  });
 });
