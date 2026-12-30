@@ -1,5 +1,21 @@
 # Historique des versions
 
+## v3.9.4 — 30 décembre 2026 : un jour sans relevé n'est pas un jour à zéro
+
+### Application
+
+#### Bugs corrigés
+
+- **Historique et Pièces** : une période ou une pièce sans aucun relevé affiche « non mesuré », plus « 0 kWh ».
+- **Rapport annuel** : le froid de l'année est celui de toute l'année, et son évolution ne porte que sur les jours
+  connus les deux années.
+- **Rapport anonymisé** : il donne les mêmes chiffres que le rapport complet ; une première année n'est plus comparée
+  à rien.
+- **Journée type** : la courbe est la moyenne des jours relevés ; elle était trop basse en début de mois.
+- **Absences** : un jour sans relevé n'est plus compté comme une économie, ni un jour compté deux fois.
+- **Lecteur d'écran** : le résumé d'un graphique nomme les séries qu'il ne détaille pas.
+- **Export recherche** : une heure du compteur à moitié relevée n'est plus écrite.
+
 ## v3.9.3 — 30 décembre 2026 : le bon prix, le bon rythme
 
 ### Application
