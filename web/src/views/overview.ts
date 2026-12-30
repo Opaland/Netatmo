@@ -10,7 +10,7 @@ import {
   minusYears,
   totalsBy,
 } from '../aggregate';
-import { ds, setState, state } from '../app';
+import { ds, rawDataset, setState, state } from '../app';
 import { type Series, barChart } from '../charts';
 import { OTHER, activeRooms, avgPrice, catColor, esc, eurOf, firstDay, fmtKwh, lastDay, nf0, roomColor, roomGroup, roomName, seg, table, tableToggle, UNMEASURED_CELL } from '../ui';
 import { rangeLabel, usageLabel } from '../glossary';
@@ -118,7 +118,14 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
     split === 'category'
       ? (['heating', 'water_heater'] as string[]).filter((k) => set.groups.has(k))
       : [...activeRooms().map((r) => r.id), OTHER].filter((k) => set.groups.has(k));
-  const stopFrom = new Map(stoppedRooms().map((s) => [ds!.roomMap?.get(s.room) ?? s.room, s.from] as const));
+  // #1190: « Chambres » uses 0 once every bedroom is switched off, not from the first one (the others are then only not measured)
+  const stops = new Map(stoppedRooms().map((s) => [s.room, s.from] as const));
+  const stopFrom = new Map<string, string>();
+  for (const room of new Set(rawDataset()!.records.map((r) => r.room))) {
+    const k = ds!.roomMap?.get(room) ?? room;
+    const from = stops.get(room) ?? '9999';
+    if (from > (stopFrom.get(k) ?? '')) stopFrom.set(k, from);
+  }
   const ser: Series[] = order.map((k) => ({
     name: split === 'category' ? usageLabel(k as Category) : roomName(k),
     color: split === 'category' ? catColor(k as Category) : roomColor(k),
