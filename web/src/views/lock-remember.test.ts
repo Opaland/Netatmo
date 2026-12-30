@@ -10,7 +10,7 @@ const data = vi.hoisted(() => ({
   rememberKey: vi.fn(async () => undefined),
   forgetKeys: vi.fn(async () => undefined),
 }));
-vi.mock('../data', () => data);
+vi.mock('../data', async (original) => ({ ...(await original<typeof import('../data')>()), ...data }));
 vi.mock('../app', () => ({ app: { innerHTML: '', querySelector: () => null, querySelectorAll: () => [] }, rerender: () => undefined, setDataset: () => undefined }));
 vi.mock('../charts', () => ({ disposeAll: () => undefined, escapeHtml: (s: string) => s }));
 vi.mock('../sealed-notes', () => ({ hideUnreadableNotes: () => undefined, showUnreadableNotes: () => undefined }));
