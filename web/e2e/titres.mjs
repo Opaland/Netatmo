@@ -311,6 +311,16 @@ try {
     if (inside !== 'auto') failures.push(`${key} : à l'impression, la première carte (break-inside ${inside}) laisse une première feuille vide`);
     await page.emulateMedia({ media: null });
   }
+  // no blank sheet at the end (#1190): nothing takes room below the last line of the page
+  await goto(page, 'historique-froid');
+  await settled(page);
+  await page.emulateMedia({ media: 'print' });
+  const below = await page.evaluate(() => {
+    const end = document.getElementById('app').getBoundingClientRect().bottom;
+    return [...document.body.children].filter((e) => e.id !== 'app' && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().bottom > end).map((e) => e.id || e.tagName);
+  });
+  if (below.length) failures.push(`historique-froid : à l'impression, ${below.join(', ')} suit la dernière ligne et ajoute une feuille blanche`);
+  await page.emulateMedia({ media: null });
   await page.setViewportSize({ width: 390, height: 800 });
   await goto(page, 'parametres-objectifs');
   await ready(page);
