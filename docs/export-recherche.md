@@ -43,7 +43,7 @@ Nom des fichiers : `energie-recherche-v1.csv` / `.json` (pas de date dans le nom
 | `unit` | texte | `kWh` | `kWh`, `°C`, `%` ou `ppm` |
 
 Lignes triées par `time`, journalier avant horaire, puis entité et grandeur. Une valeur absente n'est
-pas écrite.
+pas écrite, ni une heure du compteur dont une des deux demi-heures manque.
 
 | `entity` | `metric` | `step_h` | `unit` | Source |
 |---|---|---|---|---|

@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'La facture prévue suit mieux un foyer qui a changé ses habitudes.',
-  '« Quelle offre ? » compare avec votre vraie offre, Base comprise.',
-  'Le chauffe-eau garde le prix de chaque jour, même après un changement de contrat.',
+  '« Non mesuré » remplace « 0 kWh » quand rien n’a été relevé.',
+  'Le rapport annuel compare les deux années sur les mêmes jours, froid compris.',
+  'Journée type et absences ne comptent plus un jour sans relevé comme un jour à zéro.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

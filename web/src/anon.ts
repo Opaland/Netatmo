@@ -6,15 +6,21 @@
 import { type Category, ratioChange } from './aggregate';
 import { DJU_BASE } from './analysis';
 import { type ClimateFigures, climateSentence } from './climate-line';
+import { type ComparedCold, TOO_FEW_COLD } from './dju';
 import { fmtKwh as kwh } from './glossary';
+import { UNMEASURED_CELL } from './unmeasured';
 
 export interface AnonRoomInput {
   id: string;
   category: Category;
   now: number; // kWh over the year
   before: number; // kWh over the same days of the previous year
+  /** The two cells of the table, on the same days of both years (null: no reading there, never 0). */
+  cells?: { now: number | null; before: number | null };
   /** #1027: both on the days read in both years (null: a room not compared). */
   compared?: { now: number; before: number } | null;
+  /** « (en partie) »: a group whose line leaves some of its rooms aside. */
+  mark?: string;
 }
 
 /** Heating rooms become « Pièce A, B… » by decreasing consumption; water heaters « Chauffe-eau (1, 2…) ». */
@@ -36,15 +42,24 @@ export interface AnonReport {
   to: string;
   total: number;
   prevTotal: number;
+  /** The days compared when they are not the whole period (« du 1er juin au 8 nov. »), or null. */
+  window?: string | null;
+  /** No reading a year earlier: nothing is compared, no column of zeros. */
+  noYearBefore?: boolean;
   /** #1027: the two totals on the days and rooms read in both years (null: a lease, or no year before). */
   compared?: { now: number; before: number } | null;
   /** Why they are not the totals written, or ''. */
   comparedNote?: string;
+  /** Which days the table and its changes count, when they are not all of both years, or ''. */
+  tableNote?: string;
   heating: number;
-  water: number;
+  /** Null: a water heater without any reading in the period. */
+  water: number | null;
   cost: number | null;
-  dju: number | null;
-  djuPrev: number | null;
+  /** « 2 140 », « au moins 2 140 » (dju.ts coldTotal). */
+  dju: string | null;
+  /** The cold on the days known in both years (null: too few). */
+  coldCompared: ComparedCold | null;
   /** « À climat égal », the figures of the full report (#1139). */
   climate: ClimateFigures | null;
   peak: { day: string; kwh: number } | null;
@@ -78,6 +93,8 @@ export function anonReportHtml(r: AnonReport): string {
   const share = (v: number) => nf0.format((v / Math.max(r.total, 1)) * 100);
   const top = rows.find((x) => x.category !== 'water_heater');
   const lease = !!r.lease;
+  const alone = lease || !!r.noYearBefore; // nothing to compare with
+  const cell = (v: number | null) => (v === null ? UNMEASURED_CELL : nf0.format(v));
   return `
   <section class="card report anon-report">
     <style>@media print { @page { margin: 0; } #view .anon-report.report { padding: 14mm 16mm !important; break-inside: auto; -webkit-box-decoration-break: clone; box-decoration-break: clone; } }</style>
@@ -96,13 +113,13 @@ export function anonReportHtml(r: AnonReport): string {
     <p class="hint muted no-print">À remettre à un tiers (chauffagiste, conseiller, futur occupant${lease ? ', bailleur' : ''}) : ni nom de logement, ni adresse, ni coordonnées, ni identifiant, ni nom de pièce, ni donnée horaire, ni relevé de la station météo. Dans la boîte d'impression, décochez « En-têtes et pieds de page » si l'adresse du site s'y affiche.</p>
     <h2 class="report-title">${lease ? 'Bilan énergie de la période du bail' : `Bilan énergie ${r.year}`} — logement chauffé à l'électricité</h2>
     <p><strong>Période</strong> : du ${longDate(r.from)} au ${longDate(r.to)} (${daysBetween(r.from, r.to)} jours)${
-      lease ? ', <strong>période du bail uniquement</strong> : aucun jour avant ou après n\'est compté.' : `, comparée aux mêmes jours de ${r.year - 1}.`
+      lease ? ', <strong>période du bail uniquement</strong> : aucun jour avant ou après n\'est compté.' : alone ? '.' : r.window ? `, comparée à ${r.year - 1} ${r.window} (mêmes jours des deux années).` : `, comparée aux mêmes jours de ${r.year - 1}.`
     }</p>
     <div class="kpis">
-      <article class="kpi"><p class="t-tile">Consommation</p><p class="kpi-value">${kwh(r.total)}</p>${lease ? '' : `<p class="kpi-sub">${r.compared ? change(r.compared.now, r.compared.before) : change(r.total, r.prevTotal)} vs ${r.year - 1}${r.comparedNote ? ` <small class="muted">${r.comparedNote}</small>` : ''}</p>`}</article>
+      <article class="kpi"><p class="t-tile">Consommation</p><p class="kpi-value">${kwh(r.total)}</p>${alone ? '' : `<p class="kpi-sub">${r.compared ? change(r.compared.now, r.compared.before) : change(r.total, r.prevTotal)} vs ${r.year - 1}${r.comparedNote ? ` <small class="muted">${r.comparedNote}</small>` : ''}</p>`}</article>
       ${r.cost !== null ? `<article class="kpi"><p class="t-tile">Coût estimé (abonnement inclus)</p><p class="kpi-value">${nf0.format(r.cost)} €</p></article>` : ''}
-      <article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${share(r.heating)} % / ${share(r.water)} %</p><p class="kpi-sub">${kwh(r.heating)} · ${kwh(r.water)}</p></article>
-      ${r.dju !== null ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (DJU, base ${DJU_BASE} °C)</p><p class="kpi-value">${nf0.format(r.dju)}</p>${r.djuPrev && !lease ? `<p class="kpi-sub">${change(r.dju, r.djuPrev)} vs ${r.year - 1}</p>` : ''}</article>` : ''}
+      <article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p>${r.water === null ? `<p class="kpi-value">${kwh(r.heating)}</p><p class="kpi-sub">chauffage seul : chauffe-eau non mesuré ${lease ? 'sur la période' : `en ${r.year}`}</p>` : `<p class="kpi-value">${share(r.heating)} % / ${share(r.water)} %</p><p class="kpi-sub">${kwh(r.heating)} · ${kwh(r.water)}</p>`}</article>
+      ${r.dju !== null ? `<article class="kpi"><p class="t-tile">Rigueur de l'hiver (DJU, base ${DJU_BASE} °C)</p><p class="kpi-value">${r.dju}</p>${alone ? '' : `<p class="kpi-sub">${r.coldCompared ? `${change(r.coldCompared.now, r.coldCompared.before)} vs ${r.year - 1}${r.coldCompared.note ? ` <small class="muted">${r.coldCompared.note}</small>` : ''}` : TOO_FEW_COLD}</p>`}</article>` : ''}
     </div>
     <h3>Faits marquants</h3>
     <ul class="facts">
@@ -112,19 +129,19 @@ export function anonReportHtml(r: AnonReport): string {
       ${r.estimated ? `<li class="muted">Certains jours de ${lease ? 'la période' : r.year} ont été reconstitués à partir des totaux mensuels du serveur (jours estimés).</li>` : ''}
     </ul>
     <h3>Mois par mois</h3>
-    <div class="chart" id="anon-chart" role="img" aria-label="${lease ? 'Consommation mensuelle sur la période du bail' : 'Consommation mensuelle comparée à l\'année précédente'}"></div>
+    <div class="chart" id="anon-chart" role="img" aria-label="${lease ? 'Consommation mensuelle sur la période du bail' : alone ? 'Consommation mensuelle' : 'Consommation mensuelle comparée à l\'année précédente'}"></div>
     <h3>Par pièce <small class="muted">pseudonymes</small></h3>
     <div class="table-wrap" tabindex="0"><table><thead><tr><th>Pièce</th>${
-      lease ? '<th class="num">kWh</th><th class="num">Part</th>' : `<th class="num">${r.year} kWh</th><th class="num">${r.year - 1} kWh</th><th class="num">Évolution</th>`
+      alone ? '<th class="num">kWh</th><th class="num">Part</th>' : `<th class="num">${r.year} kWh</th><th class="num">${r.year - 1} kWh</th><th class="num">Évolution</th>`
     }</tr></thead><tbody>${rows
       .map(
         (x) =>
-          `<tr><td>${names.get(x.id)}</td><td class="num">${nf0.format(x.now)}</td>${
-            lease ? `<td class="num">${share(x.now)} %</td>` : `<td class="num">${nf0.format(x.before)}</td><td class="num">${x.compared === null ? '—' : x.compared ? change(x.compared.now, x.compared.before) : change(x.now, x.before)}</td>`
+          `<tr><td>${names.get(x.id)}${x.mark ?? ''}</td><td class="num">${cell(x.cells ? x.cells.now : x.now)}</td>${
+            alone ? `<td class="num">${share(x.now)} %</td>` : `<td class="num">${cell(x.cells ? x.cells.before : x.before)}</td><td class="num">${x.compared === null ? '—' : x.compared ? change(x.compared.now, x.compared.before) : change(x.now, x.before)}</td>`
           }</tr>`,
       )
       .join('')}</tbody></table></div>
-    ${r.comparedNote ? `<p class="hint muted">Évolution : ${r.comparedNote}. Les kWh du tableau sont tous ceux mesurés.</p>` : ''}
+    ${r.tableNote && !alone ? `<p class="hint muted">${r.tableNote}</p>` : ''}
     ${r.extras}
     <p class="hint muted">Document anonymisé généré le ${longDate(r.generated)} par l'application Historique énergie (sources : ${r.sources}). Pièces désignées par des pseudonymes ; aucune adresse, coordonnée, identifiant ni donnée horaire.</p>
   </section>`;

@@ -23,6 +23,7 @@ import {
   pct,
   roomColor,
   table,
+  UNMEASURED_CELL,
 } from '../ui';
 import { html } from '../trusted';
 import { offlineText } from '../room-offline';
@@ -63,6 +64,9 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
   const pCaveat = yoyCaveat(pwin, uncertain, { toDate: false, cuts: cutDays() });
   const pRooms = activeRooms().filter((x) => pNow.has(x.id) || pBefore.has(x.id));
   const pSorted = pRooms.slice().sort((a, b) => (pNow.get(b.id) ?? 0) - (pNow.get(a.id) ?? 0));
+  // a room without a reading in the period is not measured; switched off on purpose, it used 0
+  const shownKwh = (id: string) => pNow.get(id) ?? (offlineRun(id, r.from, r.to)?.stopped ? 0 : null);
+  const rounded = (v: number | null) => (v === null ? null : Math.round(v));
   const listCard = () => `
   <section class="card">
     <div class="card-head">
@@ -83,7 +87,7 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
         ...(hasTemps ? ['Température moyenne mesurée', 'Température demandée aux radiateurs (consigne), moyenne', `Jours à moyenne sous ${thrLabel}`] : []),
       ],
       pSorted.map((x) => {
-        const v = pNow.get(x.id) ?? 0;
+        const v = shownKwh(x.id);
         const b = pBefore.get(x.id) ?? 0;
         // #346: a room offline over either window is not « en baisse », it is not measured
         const run = pwin ? offlineRun(x.id, pwin.prevFrom, pwin.to) : null;
@@ -93,8 +97,8 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
         return [
           // #413: the name wraps and its category goes under it, never cut by the table (« Cha… »)
           `<span class="cell-name"><a class="link" href="#piece-${esc(encodeURIComponent(x.id))}" data-room-link="${esc(x.id)}"><span class="swatch" style="background:${roomColor(x.id)}"></span>${esc(x.name)}</a> <small class="muted">${CATEGORY_LABEL[x.category]}</small></span>`,
-          v,
-          pSum ? `${nf0.format((v / pSum) * 100)}\u00a0%` : '—',
+          v ?? UNMEASURED_CELL,
+          pSum && v !== null ? `${nf0.format((v / pSum) * 100)}\u00a0%` : '—',
           pBefore.has(x.id) ? b : '—', // #1016: never « 0 » for a year not collected
           run ? `<small>${esc(offlineText(run))}</small>` : d === null ? '—' : pct(d),
           ...(hasTemps
@@ -160,10 +164,10 @@ export function renderRooms(view: HTMLElement, records: DayRecord[], part: 'list
       {
         name: 'Période (couleur de la pièce)',
         color: cssVar('--text-muted'),
-        data: pSorted.map((x) => Math.round(pNow.get(x.id) ?? 0)),
+        data: pSorted.map((x) => rounded(shownKwh(x.id))),
         colors: pSorted.map((x) => roomColor(x.id)),
       },
-      ...(pBefore.size ? [{ name: 'Un an plus tôt', color: cssVar('--usage-other'), data: pSorted.map((x) => Math.round(pBefore.get(x.id) ?? 0)) }] : []),
+      ...(pBefore.size ? [{ name: 'Un an plus tôt', color: cssVar('--usage-other'), data: pSorted.map((x) => rounded(pBefore.get(x.id) ?? null)) }] : []),
     ],
     price: avgPrice(),
     onClick: (i) => (location.hash = `#piece-${encodeURIComponent(pSorted[i].id)}`),

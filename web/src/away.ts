@@ -119,8 +119,8 @@ export function shiftBack(day: string, hour: number, h: number): { day: string; 
 
 /**
  * Heating saved by an absence: for each day, the share of the day in absence × (heating expected
- * at that weather by the energy signature − heating measured). Days without an expectation are
- * left out; never below zero overall.
+ * at that weather by the energy signature − heating measured). Days without an expectation or
+ * without a reading are left out (a lost day is no saving); never below zero overall.
  */
 export function absenceSaving(
   days: [string, number][],
@@ -132,10 +132,11 @@ export function absenceSaving(
   let n = 0;
   for (const [d, h] of days) {
     const x = expect(d);
-    if (x === null) continue;
+    const k = heat.get(d);
+    if (x === null || k === undefined) continue;
     const share = Math.min(1, h / 24);
     e += share * x;
-    m += share * (heat.get(d) ?? 0);
+    m += share * k;
     n++;
   }
   if (!n) return null;

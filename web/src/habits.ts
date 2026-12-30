@@ -256,10 +256,42 @@ export const teleworkDaysOf = (raw: unknown): number[] =>
 /** Under this a day (kWh), the water heater was cut for the absence: it only shows its electronics. */
 export const WATER_CUT = 0.3;
 
+/**
+ * The hours of each day not counted yet, noted in `counted`: the one rule of every total over several
+ * absences, where a period added by hand may lie over a detected one.
+ */
+export function uncounted(days: [string, number][], counted: Map<string, number>): [string, number][] {
+  return days.flatMap(([d, h]) => {
+    const had = counted.get(d) ?? 0;
+    if (h <= had) return [];
+    counted.set(d, h);
+    return [[d, h - had] as [string, number]];
+  });
+}
+
+/** The days of a period, whole. */
+export function wholeDays({ from, to }: Period): [string, number][] {
+  const out: [string, number][] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push([d, 24]);
+  return out;
+}
+
+/** Distinct days of absence inside [from, to]. */
+export function absentDays(list: Period[], from: string, to: string): number {
+  const days = new Map<string, number>();
+  for (const p of list) uncounted(wholeDays({ from: p.from > from ? p.from : from, to: p.to < to ? p.to : to }), days);
+  return days.size;
+}
+
+/** Which absences the total saved is about: the card lists the `shown` latest ones only. */
+export const savedWhen = (shown: number, all: number): string => (shown < all ? `pendant les ${shown} plus récentes, listées ci-dessous` : 'pendant ces absences');
+
 export interface AbsenceSummary {
   days: number;
-  heat: number;
-  heatExpected: number | null; // usual heating at that weather, from the signature
+  heatDays: number; // days with a heating reading: the others are missing, not 0
+  heat: number; // over heatDays
+  heatExpected: number | null; // usual heating at that weather, from the signature, over the days read
+  heatPct: number | null; // heating in % of the usual, over the days with both
   water: number;
   /**
    * The water heater was cut: judged on the days read between the departure and the return (that
@@ -277,13 +309,16 @@ export function summarizeAbsence(
   let h = 0;
   let w = 0;
   let e = 0;
+  let judgedHeat = 0;
   let eDays = 0;
+  let hDays = 0;
   let n = 0;
   const read: number[] = [];
   const inside: number[] = [];
   for (let d = p.from; d <= p.to; d = addDays(d, 1)) {
     n++;
-    h += heat.get(d) ?? 0;
+    const kh = heat.get(d);
+    if (kh !== undefined) (h += kh), hDays++;
     const k = water.get(d);
     if (k !== undefined) {
       w += k;
@@ -291,8 +326,8 @@ export function summarizeAbsence(
       if (d > p.from && d < p.to) inside.push(k);
     }
     const x = expect?.(d) ?? null;
-    if (x !== null) (e += x), eDays++;
+    if (x !== null && kh !== undefined) (e += x), (judgedHeat += kh), eDays++;
   }
   const judged = inside.length ? inside : read;
-  return { days: n, heat: h, heatExpected: eDays ? e : null, water: w, waterCut: judged.length ? judged.reduce((a, b) => a + b, 0) < WATER_CUT * judged.length : null };
+  return { days: n, heatDays: hDays, heat: h, heatExpected: eDays ? e : null, heatPct: e > 0 ? Math.round((judgedHeat / e) * 100) : null, water: w, waterCut: judged.length ? judged.reduce((a, b) => a + b, 0) < WATER_CUT * judged.length : null };
 }

@@ -1,13 +1,13 @@
 // Printable annual report ("Rapport annuel").
 import { type Category, type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, onWeather, pctChange, perDjuChange, rawRecords } from '../aggregate';
 import { djuBetween, fitSeason, roomDeltas, signaturePoints } from '../analysis';
-import { djuMethodText } from '../dju';
+import { TOO_FEW_COLD, coldTotal, comparedCold, djuMethodText } from '../dju';
 import { ds, rerender, setState, state } from '../app';
 import { type ClimateFigures, climateSentence } from '../climate-line';
 import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
-import { comparedYears, offlineInfo } from './offline-rooms';
+import { PARTLY, comparedYears, offlineInfo } from './offline-rooms';
 import { verdictWood, woodOver } from './wood-state';
 import { withWood as addWood } from '../isolation';
 import { offlineText, runStart, unmeasuredIn } from '../room-offline';
@@ -99,6 +99,40 @@ export function yearComparison(year: number) {
 }
 
 /**
+ * The « Par pièce » lines of a yearly report, the full one and the anonymised one: the two columns are the
+ * days compared, or « 2 080 contre 1 777, −5 % »; a room left out of the comparison keeps all it read, null
+ * where it has no reading. `change`: what its evolution is taken on, null when it is not compared.
+ * `mark`: « (en partie) » after a group compared without some of its rooms; its columns are then those of its evolution.
+ */
+export function roomLines({ win, both, cmpFrom, cmpTo, comparable }: ReturnType<typeof yearComparison>) {
+  const all = ds!.records;
+  const deltas = roomDeltas(all, cmpFrom, cmpTo);
+  const changes = both ? roomDeltas(comparable, cmpFrom, cmpTo) : deltas; // #1027: on the days read
+  const line = (id: string) => {
+    const off = both?.ids.has(id) ?? false;
+    const change = off ? null : (changes.get(id) ?? null);
+    const partly = !!change && !!both?.partial.has(id);
+    const kwh = (both?.days || partly) && change ? change : deltas.get(id)!;
+    const mine = all.filter((x) => x.room === id);
+    const cell = (f: string, t: string, v: number) => (off && unmeasuredIn(mine, f, t) ? null : v);
+    return { now: cell(cmpFrom, cmpTo, kwh.now), before: win ? cell(win.prevFrom, win.prevTo, kwh.before) : null, change, mark: partly ? PARTLY : '' };
+  };
+  return { deltas, changes, line };
+}
+
+/** What « (en partie) » leaves aside, when a line carries it ('' otherwise): no room is named. */
+export const partlyNote = (lines: { mark: string }[]): string =>
+  lines.some((l) => l.mark) ? '« en partie » : les kWh et l’évolution de cette ligne laissent de côté ses pièces sans assez de relevés les deux années. Le total de l’année, en tête, les compte.' : '';
+
+/** Which days that table counts, when some have no reading ('' otherwise). `span`: « du 1er juin au 8 nov. », when it is not said elsewhere. */
+export function daysReadNote(both: ReturnType<typeof yearComparison>['both'], span = ''): string {
+  if (!both?.days) return '';
+  return both.records.length
+    ? `Tableau et évolution${span && ` ${span}`} : ${both.days}. Le total de l’année, en tête, compte tous les jours${both.ids.size ? ', comme les lignes sans évolution' : ''}.`
+    : `Évolution : ${both.days}. Les kWh du tableau${span && `, ${span},`} sont tous ceux mesurés.`;
+}
+
+/**
  * #1140: the anonymised report asked for (its year or « lease »), null: the full report. Kept while
  * the page is shown, so that a redraw (theme, chart setting) never puts the names back before printing.
  */
@@ -156,7 +190,8 @@ export function renderReport(view: HTMLElement) {
   const { from, covFrom, to: end } = coveredYear(year, first, last);
   const months = monthsCovered(covFrom, end);
   const fullYear = covFrom === from && end === `${year}-12-31`;
-  const { win, cmpFrom, cmpTo, both, doubts, caveat, comparable, cmp, prev, climate, w, wPrev } = yearComparison(year);
+  const compared = yearComparison(year);
+  const { win, cmpFrom, cmpTo, both, doubts, caveat, cmp, prev, climate, w, wPrev } = compared;
   const unmeasured = both?.phrase ?? '';
   const unmeasuredHtml = unmeasured ? `<br><small class="muted">${esc(unmeasured)}</small>` : '';
   const yr = all.filter((r) => r.day >= from && r.day <= end);
@@ -165,14 +200,16 @@ export function renderReport(view: HTMLElement) {
   const tot = sum(yr);
   // the subscription is counted on the covered days only (not before the collection started)
   const cost = costOf(all, covFrom, end, true);
-  // the cold written is the one of the whole period, whatever the days compared
-  const cold = ds!.weather && win ? { now: djuBetween(ds!.weather, cmpFrom, cmpTo).dju, before: djuBetween(ds!.weather, win.prevFrom, win.prevTo).dju } : null;
-  const deltas = roomDeltas(all, cmpFrom, cmpTo);
-  const changes = both ? roomDeltas(comparable, cmpFrom, cmpTo) : deltas; // #1027: on the days read
+  // the cold written is the one of the whole period, whatever the days compared; its change, on the days known both years
+  const coldYear = ds!.weather && win ? coldTotal(ds!.weather, covFrom, end) : null;
+  const cold = coldYear ? comparedCold(ds!.weather!, cmpFrom, cmpTo, win!.cut) : null;
+  const { deltas, changes, line } = roomLines(compared);
   const ranked = roomDeltas(all, from, end);
   const roomsSorted = activeRooms()
     .filter((r) => deltas.has(r.id))
     .sort((a, b) => (ranked.get(b.id)?.now ?? 0) - (ranked.get(a.id)?.now ?? 0));
+  const roomRows = roomsSorted.map((r) => ({ name: r.name, ...line(r.id) }));
+  const partly = partlyNote(roomRows);
   const caveatHtml = caveat ? `<br><small class="muted">${esc(caveat)}</small>` : '';
   const nf1 = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
   const peak = yr.reduce(
@@ -220,7 +257,7 @@ export function renderReport(view: HTMLElement) {
           : ''
       }
       ${waterNone ? `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${fmtKwh(sum(yr, 'heating'))}</p><p class="kpi-sub">chauffage seul : chauffe-eau non mesuré en ${year}</p></article>` : `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${nf0.format((sum(yr, 'heating') / Math.max(tot, 1)) * 100)} % / ${nf0.format((sum(yr, 'water_heater') / Math.max(tot, 1)) * 100)} %</p><p class="kpi-sub">${fmtKwh(sum(yr, 'heating'))} · ${fmtKwh(sum(yr, 'water_heater'))}</p></article>`}
-      ${cold ? `<article class="kpi"><p class="t-tile">Froid de l'année (degrés-jours)</p><p class="kpi-value">${nf0.format(cold.now)}</p><p class="kpi-sub">${delta(cold.now, cold.before, `de froid vs ${year - 1}`)}</p></article>` : ''}
+      ${coldYear ? `<article class="kpi"><p class="t-tile">Froid de l'année (degrés-jours)</p><p class="kpi-value">${coldYear}</p><p class="kpi-sub">${cold ? `${delta(cold.now, cold.before, `de froid vs ${year - 1}`)}${cold.note ? `<br><small class="muted">${esc(cold.note)}</small>` : ''}` : TOO_FEW_COLD}</p></article>` : ''}
     </div>
     <h3>Faits marquants</h3>
     <ul class="facts">
@@ -237,20 +274,14 @@ export function renderReport(view: HTMLElement) {
     <h3>Par pièce</h3>
     ${win ? '<div class="chart" id="report-waterfall" role="img" aria-label="Évolution par pièce"></div>' : ''}
     ${win?.label ? `<p class="hint muted">Comparaison sur la même période des deux années : ${esc(win.label)}.${doubts.includes('jour') ? ` ${esc(doubts)}.` : ''}</p>` : doubts ? `<p class="hint muted">${esc(doubts)} : l'évolution en est faussée.</p>` : ''}
-    ${both?.days ? `<p class="hint muted" id="report-days-read">${both.records.length ? `Tableau et évolution : ${esc(both.days)}. Le total de l’année, en tête, compte tous les jours${both.ids.size ? ', comme les lignes sans évolution' : ''}.` : `Évolution : ${esc(both.days)}. Les kWh du tableau sont tous ceux mesurés.`}</p>` : ''}
+    ${both?.days ? `<p class="hint muted" id="report-days-read">${esc(daysReadNote(both))}</p>` : ''}
     ${unmeasured ? `<p class="hint muted">Évolution ${esc(unmeasured)} : « non mesuré » n’est pas 0.</p>` : ''}
+    ${partly ? `<p class="hint muted">${esc(partly)}</p>` : ''}
     ${table(
       ['Pièce', `${year} kWh`, `${year - 1} kWh`, 'Évolution'],
-      roomsSorted.map((r) => {
-        const d = deltas.get(r.id)!;
-        const off = both?.ids.has(r.id) ?? false;
-        const c = changes.get(r.id);
-        const pc = off || !c ? null : pctChange(c.now, c.before);
-        // the columns are the days compared, or « 2 080 contre 1 777, −5 % »
-        const kwh = both?.days && !off && c ? c : d;
-        const mine = all.filter((x) => x.room === r.id);
-        const cell = (f: string, t: string, v: number) => (off && unmeasuredIn(mine, f, t) ? UNMEASURED_CELL : v);
-        return [esc(r.name), cell(cmpFrom, cmpTo, kwh.now), win ? cell(win.prevFrom, win.prevTo, kwh.before) : '—', pc === null ? '—' : pct(pc)];
+      roomRows.map(({ name, now, before, change, mark }) => {
+        const pc = change ? pctChange(change.now, change.before) : null;
+        return [esc(name + mark), now ?? UNMEASURED_CELL, win ? (before ?? UNMEASURED_CELL) : '—', pc === null ? '—' : pct(pc)];
       }),
     )}
     <div id="report-extras"></div>

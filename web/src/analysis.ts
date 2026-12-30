@@ -505,8 +505,8 @@ export function comparedToExpected(
 // ------------------------------------------------------------------ hourly profiles
 export type Hourly = Map<string, Map<string, number>>; // room -> "YYYY-MM-DDTHH" -> kWh
 
-/** Average kWh per (weekday Monday=0, hour) over the given days. */
-export function weekHourGrid(hourly: Hourly, rooms: Set<string> | null, from: string, to: string): number[][] {
+/** Average kWh per (weekday Monday=0, hour) over the given days; null for a weekday without any day read (never 0). */
+export function weekHourGrid(hourly: Hourly, rooms: Set<string> | null, from: string, to: string): (number | null)[][] {
   const sum = Array.from({ length: 7 }, () => new Array(24).fill(0));
   const days = new Set<string>();
   for (const [room, hours] of hourly) {
@@ -521,12 +521,13 @@ export function weekHourGrid(hourly: Hourly, rooms: Set<string> | null, from: st
   }
   const perDow = new Array(7).fill(0);
   for (const d of days) perDow[(new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7]++;
-  return sum.map((row, i) => row.map((v) => (perDow[i] ? v / perDow[i] : 0)));
+  return sum.map((row, i) => row.map((v) => (perDow[i] ? v / perDow[i] : null)));
 }
 
-export function dayProfile(hourly: Hourly, rooms: Set<string>, from: string, to: string): number[] {
-  const grid = weekHourGrid(hourly, rooms, from, to);
-  return new Array(24).fill(0).map((_, h) => grid.reduce((s, row) => s + row[h], 0) / 7);
+/** The mean day: each weekday read counts once (the 3rd of the month has three of them, not seven); null without any. */
+export function dayProfile(hourly: Hourly, rooms: Set<string>, from: string, to: string): (number | null)[] {
+  const read = weekHourGrid(hourly, rooms, from, to).filter((row): row is number[] => row[0] !== null);
+  return Array.from({ length: 24 }, (_, h) => (read.length ? read.reduce((s, row) => s + row[h], 0) / read.length : null));
 }
 
 // ------------------------------------------------------------------ waterfall

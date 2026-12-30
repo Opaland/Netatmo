@@ -492,20 +492,21 @@ function drawHourly(records: DayRecord[], range?: [string, string]) {
         byHalf ? ` ; courbe au pas de 30 minutes sur ${halfDays} jours mesurés pièce par pièce` : ''
       }.`,
     )}`);
+  const cell = (v: number | null) => (v === null ? '—' : nf2.format(v)); // no day read is not 0
   const gridEl = document.getElementById('hour-grid')!;
   gridHeatmap(gridEl, {
     xLabels: hours,
     yLabels: dows,
-    data: grid.flatMap((row, y) => row.map((v, x) => [x, y, Math.round(v * 100) / 100] as [number, number, number])),
+    data: grid.flatMap((row, y) => row.flatMap((v, x) => (v === null ? [] : [[x, y, Math.round(v * 100) / 100] as [number, number, number]]))),
     unit: 'kWh',
   });
   // #743: one line per hour, one column per day (seven columns hold at 360 px, 24 would not)
   chartValues(
     gridEl,
     ['Heure', ...dows.map((d) => `${d} (kWh)`)],
-    hours.map((h, x) => [esc(h), ...grid.map((row) => nf2.format(row[x]))]),
+    hours.map((h, x) => [esc(h), ...grid.map((row) => cell(row[x]))]),
   );
-  const profile = (set: Set<string>) => (byHalf ? half!(set).profile : dayProfile(best, set, from, last)).map((v) => Math.round(v * 100) / 100);
+  const profile = (set: Set<string>) => (byHalf ? half!(set).profile : dayProfile(best, set, from, last)).map((v) => (v === null ? null : Math.round(v * 100) / 100));
   const profileEl = document.getElementById('hour-profile')!;
   const labels = byHalf ? Array.from({ length: 48 }, (_, i) => `${Math.floor(i / 2)}h${i % 2 ? '30' : ''}`) : hours;
   const series = [
@@ -516,7 +517,7 @@ function drawHourly(records: DayRecord[], range?: [string, string]) {
   chartValues(
     profileEl,
     ['Heure', ...series.map((x) => `${x.name} (kWh)`)],
-    labels.map((h, i) => [esc(h), ...series.map((x) => nf2.format(x.data[i]))]),
+    labels.map((h, i) => [esc(h), ...series.map((x) => cell(x.data[i]))]),
   );
 }
 

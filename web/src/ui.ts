@@ -22,9 +22,7 @@ export { fmtKwh } from './charts';
 export const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 /** Small means (kWh per hour) in a values table (#743): 0,12, not 0. */
 export const nf2 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
-/** #570: a cell for a device or usage without any reading there (unmeasuredIn): one word, never 0 nor a bare « — ». */
-export const UNMEASURED = 'non mesuré';
-export const UNMEASURED_CELL = `<small class="muted">${UNMEASURED}</small>`;
+export { UNMEASURED, UNMEASURED_CELL } from './unmeasured';
 /** Signed, rounded percentage without "-0" (glossary.ts, #315). */
 export const pct = signedPct;
 export const fmtEur = (v: number) => withUnit(nf0.format(v), '€');

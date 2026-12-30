@@ -2,15 +2,13 @@
 // Pure functions (no DOM, no app state), so they are unit tested and shared by the full
 // report and the anonymised one (S-6.4). Loaded lazily with the report extras.
 import { WITH_SUBSCRIPTION } from './synthese';
-import { MONTHS_LONG } from './aggregate';
-import { plural } from './glossary';
+import { MONTHS_LONG, dayLong as longDate, plural } from './glossary';
 import { powerDays } from './meter';
 import { type DaySplit, type OfferCost, type TempoRow, type TrveRow, NO_BASE_TEXT, comparedOffers, compareOffers } from './analysis';
 
 const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const eur = (v: number) => `${nf0.format(v)} €`;
-const longDate = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS_LONG[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 const th = (cells: string[]) => `<tr>${cells.map((c, i) => `<th${i ? ' class="num"' : ''}>${c}</th>`).join('')}</tr>`;
 const td = (cells: string[]) => `<tr>${cells.map((c, i) => `<td${i ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`;
 const tableHtml = (head: string[], rows: string[][]) =>

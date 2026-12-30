@@ -1,6 +1,8 @@
 // S-7.2, #295: the sentence a screen reader reads instead of a chart. Pure (no DOM, no
 // ECharts) so that the wording of each kind of measure is tested.
 
+import { andList, plural } from './glossary';
+
 /**
  * How a series is summed up:
  * - sum: energy, hours, euros (total of the raw values, rounded only at the end);
@@ -41,7 +43,7 @@ export function rankSummary(labels: string[], values: (number | null)[], unit: s
   if (!rows.length) return 'pas de donnée';
   const sorted = rows.slice().sort((a, b) => b[1] - a[1]);
   const shown = sorted.slice(0, 8).map(([l, v]) => `${l} ${fmtU(v, unit)}`);
-  return `du plus au moins : ${shown.join(', ')}${sorted.length > 8 ? `, et ${sorted.length - 8} autres` : ''}`;
+  return `du plus au moins : ${shown.join(', ')}${sorted.length > 8 ? `, et ${plural(sorted.length - 8, 'autre')}` : ''}`;
 }
 
 /** Changes between two periods: start, end, the largest rise and fall. */
@@ -57,7 +59,7 @@ export function changeSummary(start: { label: string; value: number }, end: { la
 
 /** Scatter + line per season: days and slope (« 2025–2026 : 228 jours, pente 2,3 kWh par °C »). */
 export function slopeSummary(series: { name: string; days: number; slope: number | null; unit: string }[]): string {
-  return series.map((s) => `${s.name} : ${s.days} jours${s.slope !== null ? `, ${nf1.format(Math.abs(s.slope))} ${s.unit}` : ''}`).join(' ; ');
+  return series.map((s) => `${s.name} : ${plural(s.days, 'jour')}${s.slope !== null ? `, ${nf1.format(Math.abs(s.slope))} ${s.unit}` : ''}`).join(' ; ');
 }
 
 /** Days of a year (calendar): total, mean and the day that used the most. */
@@ -65,7 +67,7 @@ export function daysSummary(days: [string, number][], dayText: (d: string) => st
   if (!days.length) return 'pas de donnée';
   const [maxD, maxV] = days.reduce((a, b) => (b[1] > a[1] ? b : a));
   const sum = days.reduce((a, [, v]) => a + v, 0);
-  return `${days.length} jours, total ${fmtU(sum, unit)}, moyenne ${fmtU(sum / days.length, unit)} par jour ; jour le plus consommateur : ${dayText(maxD)} (${fmtU(maxV, unit)})`;
+  return `${plural(days.length, 'jour')}, total ${fmtU(sum, unit)}, moyenne ${fmtU(sum / days.length, unit)} par jour ; jour le plus consommateur : ${dayText(maxD)} (${fmtU(maxV, unit)})`;
 }
 
 /** Cells of a grid (weekday × hour): the peak and the lowest cell. */
@@ -90,9 +92,12 @@ export function chartSentence(base: string, labels: string[], parts: string[], p
   return parts.length ? `${span} ${endSentence(parts.join(' ; '))}` : span;
 }
 
-/** One clause per series (six at most), e.g. « 2025 : 8 129 kWh au 31 déc. ». */
+/** Series summed up one by one; the others are named, so that nobody takes the list for the whole chart. */
+const DETAILED = 6;
+
+/** One clause per series (DETAILED at most, then the names of the rest), e.g. « 2025 : 8 129 kWh au 31 déc. ». */
 export function summarize(labels: string[], series: SummarySeries[], unit = 'kWh'): string[] {
-  return series.slice(0, 6).map((s) => {
+  const parts = series.slice(0, DETAILED).map((s) => {
     const u = s.unit ?? unit;
     const vals = s.data.map((v, i) => [v, i] as const).filter(([v]) => v !== null && v !== undefined) as [number, number][];
     if (!vals.length) return `${s.name} : pas de donnée`;
@@ -116,4 +121,6 @@ export function summarize(labels: string[], series: SummarySeries[], unit = 'kWh
       }
     }
   });
+  const rest = series.slice(DETAILED).map((s) => s.name);
+  return rest.length ? [...parts, `sans le détail de : ${andList(rest)}`] : parts;
 }

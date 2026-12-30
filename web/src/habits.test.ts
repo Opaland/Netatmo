@@ -139,7 +139,7 @@ describe('S-4.10 absences', () => {
     expect(cut(w(4, 0.1, 0.1, 6))).toBe(true);
     expect(cut(w(0.1, 2, 2, 0.1))).toBe(false);
     expect(cut(new Map())).toBeNull(); // not read is not cut
-    expect(s).toEqual({ days: 4, heat: 4, heatExpected: 80, water: 10, waterCut: false });
+    expect(s).toEqual({ days: 4, heatDays: 4, heat: 4, heatExpected: 80, heatPct: 5, water: 10, waterCut: false });
   });
 });
 

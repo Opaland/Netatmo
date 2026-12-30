@@ -250,8 +250,8 @@ describe('#678 : la grille semaine × heure et le profil du jour', () => {
     expect(g.every((row) => row.length === 24)).toBe(true);
     expect(g[0][8]).toBe((2 + 4 + 10) / 2); // two Mondays
     expect(g[1][23]).toBe(1);
-    expect(g[6][10]).toBe(0);
-    expect(g.flat().reduce((s, v) => s + v, 0)).toBe(9);
+    expect(g[6][10]).toBeNull(); // no Sunday read
+    expect(g.flat().reduce<number>((s, v) => s + (v ?? 0), 0)).toBe(9);
   });
   it('une pièce hors du choix est laissée', () => {
     expect(weekHourGrid(hourly, new Set(['a']), '2025-01-06', '2025-01-13')[0][8]).toBe(3);
@@ -259,11 +259,11 @@ describe('#678 : la grille semaine × heure et le profil du jour', () => {
     expect(sunday[6][10]).toBe(50);
     expect(weekHourGrid(hourly, null, '2025-01-14', '2025-01-14')[1][0]).toBe(70);
   });
-  it('le profil du jour : la moyenne des sept jours', () => {
+  it('le profil du jour : la moyenne des jours de la semaine relevés (lundi et mardi)', () => {
     const p = dayProfile(hourly, new Set(['a', 'b']), '2025-01-06', '2025-01-13');
     expect(p).toHaveLength(24);
-    expect(p[8]).toBeCloseTo(8 / 7, 9);
-    expect(p[23]).toBeCloseTo(1 / 7, 9);
+    expect(p[8]).toBe(8 / 2);
+    expect(p[23]).toBe(1 / 2);
     expect(p[0]).toBe(0);
   });
 });

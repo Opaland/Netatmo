@@ -10,9 +10,9 @@ import {
   minusYears,
   totalsBy,
 } from '../aggregate';
-import { ds, rawDataset, setState, state } from '../app';
+import { ds, setState, state } from '../app';
 import { type Series, barChart } from '../charts';
-import { OTHER, activeRooms, avgPrice, catColor, esc, eurOf, firstDay, fmtKwh, lastDay, nf0, roomColor, roomGroup, roomName, seg, table, tableToggle, UNMEASURED_CELL } from '../ui';
+import { OTHER, activeRooms, avgPrice, catColor, esc, eurOf, firstDay, fmtKwh, lastDay, nf0, roomColor, roomGroup, roomName, seg, table, tableToggle, UNMEASURED, UNMEASURED_CELL } from '../ui';
 import { rangeLabel, usageLabel } from '../glossary';
 import { periodBar } from '../components';
 import { HISTORY_FIXED, historyPeriod } from '../period-default';
@@ -20,6 +20,7 @@ import { yearGranularityAllowed } from '../history';
 import { countedHtml } from './counted';
 import { chartMarks, cutDays, cutDaysIn, uncertainDays } from './quality';
 import { INCOMPLETE, bucketMarks, bucketRange, cutText } from '../periods';
+import { roomSpans } from '../checks';
 import { stoppedRooms } from './offline-rooms';
 import { html } from '../trusted';
 import { ENERGY_ONLY, EUROS_NOTE } from '../synthese';
@@ -36,13 +37,16 @@ export function historyPeriods(): [string, string][] {
 /** The period shown: the remembered one, or the default of Historique (D115, period-default.ts). */
 const shownPeriod = () => historyPeriod(state.period, ds!.meta.years);
 
+/** Its days, never before the first one of the data: months not collected are no months at 0 kWh. */
 function periodRange(): [string, string] {
   const last = lastDay();
+  const first = firstDay();
+  const since = (from: string) => (from > first ? from : first);
   const p = shownPeriod();
-  if (p === 'all') return [firstDay(), last];
-  if (p === '12m') return [addDays(minusYears(last), 1), last];
-  if (p === '30d') return [addDays(last, -29), last];
-  return [`${p}-01-01`, `${p}-12-31` < last ? `${p}-12-31` : last];
+  if (p === 'all') return [first, last];
+  if (p === '12m') return [since(addDays(minusYears(last), 1)), last];
+  if (p === '30d') return [since(addDays(last, -29)), last];
+  return [since(`${p}-01-01`), `${p}-12-31` < last ? `${p}-12-31` : last];
 }
 
 /**
@@ -91,14 +95,28 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
   const shares = (['heating', 'water_heater'] as Category[])
     .filter((c) => byCat.get(c))
     .map((c) => ({ c, v: byCat.get(c)!, p: (byCat.get(c)! / periodTotal) * 100 }));
-  const periodEur = eurOf(records, from, to);
+  // #1190: « Chambres » uses 0 once every bedroom is switched off, not from the first one (the others are then only not measured)
+  const stops = new Map(stoppedRooms().map((s) => [s.room, s.from] as const));
+  // the rooms behind each series, and all of them; not one reading over days they are all switched off on purpose is a real 0
+  const seriesOf = (r: DayRecord): string => (split === 'category' ? r.cat : roomGroup(r.room));
+  const spans = roomSpans(records);
+  const shownRooms = new Set(spans.keys());
+  // a room is only waited for from its first reading on; gone before the period, it has no column there and says nothing of the others
+  const awaited = (room: string, end: string) => spans.get(room)!.first <= end && (!byCat.size || spans.get(room)!.last >= from);
+  const allOff = (rooms: Iterable<string>, start: string, end: string) => {
+    const expected = [...rooms].filter((k) => awaited(k, end));
+    return expected.length > 0 && expected.every((k) => (stops.get(k) ?? '9999') <= start);
+  };
+  // not one reading in the period: « non mesuré », unless all that is shown was switched off on purpose (it used 0)
+  const none = !byCat.size && !allOff(shownRooms, from, to);
+  const periodEur = none ? '' : eurOf(records, from, to);
   view.innerHTML = html`
   <section class="card" id="explore-card">
     <div class="card-head">
       <h2>Consommation en détail <small class="muted">kWh</small></h2><span class="card-period">${esc(rangeLabel(from, to))}</span>
     </div>
     ${exploreBar(period, gran, yearOk)}
-    <p class="period-total"><strong>${fmtKwh(periodTotal)}</strong>${uncertainDays(records, new Set(), from, to).size ? ` <small class="muted">${INCOMPLETE}</small>` : ''} ${periodEur ? `· ${periodEur} ${ENERGY_ONLY}` : ''}${estimatedNote(records, from, to)}</p>
+    <p class="period-total"><strong>${none ? UNMEASURED : fmtKwh(periodTotal)}</strong>${!none && uncertainDays(records, new Set(), from, to).size ? ` <small class="muted">${INCOMPLETE}</small>` : ''} ${periodEur ? `· ${periodEur} ${ENERGY_ONLY}` : ''}${estimatedNote(records, from, to)}</p>
     ${
       shares.length > 1
         ? `<div class="share" aria-hidden="true">${shares
@@ -113,24 +131,23 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
     ${countedHtml(false, periodEur ? EUROS_NOTE : '')}
   </section>`;
 
-  const set = aggregate(records, from, to, gran, split === 'category' ? (r) => r.cat : (r) => roomGroup(r.room));
+  const set = aggregate(records, from, to, gran, seriesOf);
+  const roomsOf = new Map<string, Set<string>>();
+  for (const r of records) {
+    const k = seriesOf(r);
+    const rooms = roomsOf.get(k) ?? roomsOf.set(k, new Set()).get(k)!;
+    for (const p of r.parts ?? [r]) rooms.add(p.room);
+  }
+  const ranges = set.keys.map((k) => bucketRange(k, gran)).map(([a, b]) => [a > from ? a : from, b] as const);
   const order =
     split === 'category'
       ? (['heating', 'water_heater'] as string[]).filter((k) => set.groups.has(k))
       : [...activeRooms().map((r) => r.id), OTHER].filter((k) => set.groups.has(k));
-  // #1190: « Chambres » uses 0 once every bedroom is switched off, not from the first one (the others are then only not measured)
-  const stops = new Map(stoppedRooms().map((s) => [s.room, s.from] as const));
-  const stopFrom = new Map<string, string>();
-  for (const room of new Set(rawDataset()!.records.map((r) => r.room))) {
-    const k = ds!.roomMap?.get(room) ?? room;
-    const from = stops.get(room) ?? '9999';
-    if (from > (stopFrom.get(k) ?? '')) stopFrom.set(k, from);
-  }
   const ser: Series[] = order.map((k) => ({
     name: split === 'category' ? usageLabel(k as Category) : roomName(k),
     color: split === 'category' ? catColor(k as Category) : roomColor(k),
-    // #570: a bucket without its measure is no 0; a room switched off on purpose does use 0 after its stop
-    data: measuredValues(set, k, (v) => Math.round(v * 10) / 10).map((v, i) => (v === null && stopFrom.has(k) && bucketRange(set.keys[i], gran)[1] >= stopFrom.get(k)! ? 0 : v)),
+    // #570: a bucket without its measure is no 0; rooms all switched off on purpose before it did use 0
+    data: measuredValues(set, k, (v) => Math.round(v * 10) / 10).map((v, i) => (v === null && allOff(roomsOf.get(k)!, ...ranges[i]) ? 0 : v)),
   }));
   const labels = set.keys.map((k) => bucketLabel(k, gran));
   // #297: partial buckets hatched, buckets with estimated or lost days paler, both explained in the tooltip
@@ -148,6 +165,8 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
       ['Période', ...ser.map((s) => s.name), 'Total'],
       labels
         .map((l, i) => {
+          // not one reading: the total is the 0 of the rooms switched off, or is not measured when another was not
+          if (!order.some((k) => set.seen.get(k)?.[i]) && !allOff(shownRooms, ...ranges[i])) return [esc(l), ...ser.map((s) => s.data[i] ?? UNMEASURED_CELL), UNMEASURED_CELL];
           const sum = ser.reduce((a, s) => a + (s.data[i] ?? 0), 0);
           return [esc(l), ...ser.map((s) => s.data[i] ?? UNMEASURED_CELL), lost[i].uncertain ? `${nf0.format(sum)} <small class="muted">${INCOMPLETE}</small>` : sum];
         })
