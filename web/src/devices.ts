@@ -276,7 +276,9 @@ export function indexCheck(
     const sums = new Map<string, number>();
     let complete = new Set<string>();
     names.forEach((name, i) => {
-      const days = Object.keys(index![name]).sort();
+      const days = Object.keys(index![name])
+        .filter((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`))) // #1190: a badly written day is kept by the collector
+        .sort();
       const here = new Set<string>();
       for (let j = 1; j < days.length; j++) {
         const [a, b] = [days[j - 1], days[j]];

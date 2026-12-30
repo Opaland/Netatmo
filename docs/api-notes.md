@@ -571,7 +571,11 @@ les collectes en échec (`failures`). Au plus 2 000 heures et 400 nuits gardées
   `linky.index = {série: {"YYYY-MM-DD": Wh}}`, `index_status` = dernier statut HTTP (400 : série non
   servie, sans erreur de collecte). La vue Qualité compare chaque jour la somme des écarts d'index
   d'un calendrier à la consommation quotidienne (écart signalé au-delà de 2 %), un index daté D
-  étant lu au début de D.
+  étant lu au début de D. Dates mal écrites archivées avant la 3.8.7 : `AAAA/MM/JJ` est réécrite en
+  `AAAA-MM-JJ` (sans remplacer un jour déjà là), sans nouvelle demande. Toute autre écriture reste, ignorée,
+  tant que chaque jour qu'elle peut désigner n'est pas dans la même série ; les 12 mois sont alors redemandés
+  jusqu'à une réponse 200 ou 400, une seule fois (`index_year_asked`). Un jour plus ancien, ou absent de
+  la réponse, n'est donc pas retrouvé.
 
 ## Prises Shelly (Shelly Cloud Control API, S-1.17)
 

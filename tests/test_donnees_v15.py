@@ -548,24 +548,52 @@ def test_a_badly_written_index_date_is_ignored(tmp_path, bad):
     assert list(store.doc("linky")["index"]["total"]) == ["2026-11-01"]
 
 
-def test_a_badly_written_index_date_already_archived_is_removed_and_its_day_asked_again(tmp_path):
-    """#1190: the whole year is asked once more, so the day it stood for is not lost; kept while Enedis refuses."""
-    store = Store(tmp_path, "pw")
-    asked: list = []
-    store.put("linky", "index", "total", "2026/09/02", 6)
-    store.put("linky", "index", "ancien", "02/09/2026", 6)
-    store.put("linky", "index", "total", "2026-11-08", 7)
-
+def index_nights(store, asked):
     def night(day, answer):
         http = linky_client({"index_consommation": answer}, asked)
         enedis.collect_index(store, "tok", PRM, "2020-01-01", TZ, http=http, min_interval=0, today=date(2026, 11, day))
-        return store.doc("linky")["index"]
+        return store.doc("linky")["index"]["total"]
 
-    assert "2026/09/02" in night(9, (503, {}))["total"]
-    good = (200, {"points": [{"d": "2026-09-02", "v": 6}, {"d": "2026-11-09", "v": 8}]})
-    assert night(10, good) == {"total": {"2026-09-02": 6, "2026-11-08": 7, "2026-11-09": 8}}
-    night(11, good)
+    return night
+
+
+def test_an_archived_index_date_with_slashes_is_rewritten_without_asking_the_year(tmp_path):
+    """#1190: 2026/09/02 is one day only: its reading, even older than a year, does not depend on the answer."""
+    store = Store(tmp_path, "pw")
+    asked: list = []
+    for d, v in {"2024/09/02": 5, "2026/09/02": 6, "2026/11/08": 1, "2026-11-08": 7}.items():
+        store.put("linky", "index", "total", d, v)
+    total = index_nights(store, asked)(10, (503, {}))
+    assert total == {"2024-09-02": 5, "2026-09-02": 6, "2026-11-08": 7}  # a day already there keeps its value
+    assert asked[0][1]["dateDebut"] == "2026-10-29"
+
+
+def test_another_badly_written_index_date_is_kept_until_its_day_is_there(tmp_path):
+    """#1190: 02/09/2026 may be two days: the year is asked until answered, once, and nothing is lost."""
+    store = Store(tmp_path, "pw")
+    asked: list = []
+    for d, v in {"02/09/2026": 6, "25/12/2024": 4, "2026-13-01": 3, "2026-11-08": 7}.items():
+        store.put("linky", "index", "total", d, v)
+    night = index_nights(store, asked)
+    kept = {"25/12/2024", "2026-13-01"}
+    assert kept | {"02/09/2026"} <= set(night(9, (503, {})))
+    half = [{"d": "2026-09-02", "v": 6}, {"d": "2026-11-09", "v": 8}]
+    assert kept | {"02/09/2026"} <= set(night(10, (200, {"points": half})))  # 9 February is not there
+    total = night(11, (200, {"points": [*half, {"d": "2026-02-09", "v": 2}]}))
+    assert "02/09/2026" not in total and kept <= set(total)
     assert [params["dateDebut"] for _path, params in asked] == ["2025-11-09", "2025-11-10", "2026-10-30"]
+
+
+@pytest.mark.parametrize("answer", [(400, {}), (200, {})])
+def test_the_year_of_index_is_not_asked_every_night_when_it_is_not_served(tmp_path, answer):
+    store = Store(tmp_path, "pw")
+    asked: list = []
+    for d in ("02/09/2026", "2026-11-08"):
+        store.put("linky", "index", "total", d, 6)
+    night = index_nights(store, asked)
+    for day in (9, 10):
+        assert "02/09/2026" in night(day, answer)
+    assert [params["dateDebut"] for _path, params in asked] == ["2025-11-09", "2026-10-29"]
 
 
 def test_linky_inventory_lists_index_series_names_and_pmax_tout(capsys):

@@ -372,6 +372,31 @@ def parse_index(body: object) -> dict[str, dict[str, float]]:
     return dict(sorted(out.items())[:MAX_INDEX_SERIES])
 
 
+def _repair_index_days(store: Store) -> bool:
+    """Index keys archived before the check of the date (#1190). "2026/09/02" is one day only: rewritten,
+    unless that day is there. Any other one ("02/09/2026": two days possible) is removed only when each day
+    it may stand for is there, else kept, unread. True when some are left."""
+    left = False
+    for name, days in (store.doc("linky").get("index") or {}).items():
+        for d in [d for d in days if iso_day(d) != d]:
+            slashed, others = _read_as(d, "%Y/%m/%d"), _read_as(d, "%d/%m/%Y", "%m/%d/%Y")
+            if slashed and slashed[0] not in days:
+                store.put("linky", "index", name, slashed[0], days[d])
+            if slashed or (others and all(o in days for o in others)):
+                store.unflag("linky", "index", name, d)
+            else:
+                left = True
+    return left
+
+
+def _read_as(text: str, *formats: str) -> list[str]:
+    out = []
+    for f in formats:
+        with contextlib.suppress(ValueError):
+            out.append(datetime.strptime(text, f).date().isoformat())  # noqa: DTZ007 - a day, no time
+    return out
+
+
 def collect_index(
     store: Store,
     token: str,
@@ -383,21 +408,23 @@ def collect_index(
     today: date | None = None,
 ) -> int:
     """Daily meter index per rate period in linky["index"] = {series: {day: Wh}}. The last 12
-    months on the first run, then the last 10 days. Best effort: an HTTP error or an empty answer
+    months on the first run, then the last 10 days; the 12 months once more, until answered, when a badly
+    written day is left (`_repair_index_days`). Best effort: an HTTP error or an empty answer
     (series not served for this meter) is not an error of the collection. Returns the readings."""
     api = _Paced(http or _client(), token, min_interval)
     today = today or datetime.now(ZoneInfo(tz)).date()
+    ask_year = _repair_index_days(store) and not store.doc("linky").get("index_year_asked")
     have = store.doc("linky").get("index") or {}
     # a key archived before the check never stops a night (#838, #1190)
     last = max((d for days in have.values() for d in days if iso_day(d) == d), default=None)
-    # ... and is removed below, once the year, asked again, has given back the day it stood for
-    bad = [(name, d) for name, days in have.items() for d in days if iso_day(d) != d]
     start = max(date.fromisoformat(first_day), today - timedelta(days=INDEX_BACKFILL_DAYS))
-    if last and not bad:
+    if last and not ask_year:
         start = max(start, date.fromisoformat(last) - timedelta(days=10))
     if start >= today:
         return 0
     resp = api.get(API_INDEX, {"pointId": prm, "dateDebut": start.isoformat(), "dateFin": today.isoformat()})
+    if ask_year and resp.status_code in (200, 400):  # 400: not served for this meter; any other: asked again
+        store.set_top("linky", "index_year_asked", True)
     if resp.status_code != 200:
         log.warning("Linky : index par cadran indisponibles (HTTP %s)", resp.status_code)
         store.set_top("linky", "index_status", resp.status_code)
@@ -413,8 +440,7 @@ def collect_index(
     for name, days in series.items():
         for d, v in days.items():
             store.put("linky", "index", name, d, round(v * factor))
-    for name, d in bad:
-        store.unflag("linky", "index", name, d)
+    _repair_index_days(store)
     store.set_top("linky", "index_status", 200)
     log.info("Linky : %d index (%d cadrans)", len(rows), len(series))
     return len(rows)
