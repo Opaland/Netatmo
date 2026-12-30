@@ -42,7 +42,7 @@ import { deviceMark, fitPlanText, roomLabel, watchPlanText } from '../plan-text'
 import { html } from '../trusted';
 import { esc } from '../ui';
 import { secretWhere, tokenHint } from './household-secret';
-import { PLAN_SECRET, currentPlan, planDraft, planFull, planPersisted, setPlanDraft, sharedPlan } from './plan-state';
+import { PLAN_SECRET, currentPlan, planDraft, planFull, planPersisted, planToSend, setPlanDraft, sharedPlan } from './plan-state';
 import '../plan.css';
 import '../simulators.css';
 
@@ -292,7 +292,8 @@ export function mountPlanEditor(card: HTMLElement | null, repo: () => string) {
   card.querySelector('#plan-save')?.addEventListener('click', () => {
     message = { ok: true, text: 'Envoi chiffré en cours…' };
     remount();
-    putSecret(repo(), PLAN_SECRET, planJson(working()))
+    planToSend()
+      .then((p) => putSecret(repo(), PLAN_SECRET, planJson(p)))
       .then(() => (message = { ok: true, text: 'Enregistré pour le foyer, scellé en secret : partagé avec les autres appareils après la prochaine collecte.' }))
       .catch((err: Error) => (message = { ok: false, text: err.message }))
       .finally(remount);

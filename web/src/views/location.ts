@@ -77,17 +77,32 @@ onLock(() => {
 
 /**
  * Keep the form as typed over the one shown (null: drop the draft) on this device, encrypted. #1190: what
- * another tab typed meanwhile in the other fields stays, and shows here.
+ * another tab typed meanwhile in the other fields stays, and shows here. Returns the draft as it is after.
  */
-export async function keepLocationDraft(shown: LocationDraft | null, typed: LocationDraft | null) {
+export async function keepLocationDraft(shown: LocationDraft | null, typed: LocationDraft | null): Promise<LocationDraft | null> {
   const d = ds;
-  if (!d) return;
+  if (!d) return typed;
   const mine = ++last;
   draft = typed;
   const { value } = await updateNote<LocationDraft | null>(NOTE, d.source, d.key, parseLocationDraft, null, (now) => typed && (shown && now ? merge(shown, typed, now) : typed), (v) => v === null);
-  if (ds !== d || mine !== last || !value || JSON.stringify(value) === JSON.stringify(typed)) return;
+  if (ds !== d || mine !== last || !value || JSON.stringify(value) === JSON.stringify(typed)) return value;
   draft = value;
   redrawForm?.();
+  return value;
+}
+/** `sent` is saved for the household: the draft is dropped, but not what was typed since, here or in another tab
+ * (#1190): true when there is some left, the form then stays open. */
+export async function dropSentDraft(sent: LocationDraft): Promise<boolean> {
+  const d = ds;
+  if (!d) return false;
+  const mine = ++last;
+  const text = JSON.stringify(parseLocationDraft(sent));
+  const { value } = await updateNote<LocationDraft | null>(NOTE, d.source, d.key, parseLocationDraft, null, (now) => (JSON.stringify(now) === text ? null : now), (v) => v === null);
+  if (ds === d && mine === last) {
+    draft = value;
+    editing = !!value;
+  }
+  return !!value;
 }
 export const locationDraft = () => draft;
 
@@ -230,13 +245,20 @@ export function mountLocation(card: HTMLElement | null, repo: () => string) {
       return rerender();
     }
     message = { ok: true, text: 'Envoi chiffré en cours…' };
-    redraw(typed);
-    putSecret(repo(), LOCATION_SECRET, locationJson(loc))
-      .then(() => {
-        sentNow = { at: Date.now(), loc };
-        close();
-        message = { ok: true, text: 'Enregistré pour le foyer, chiffré : la prochaine collecte demandera le profil de production à PVGIS (coordonnées arrondies à environ 1 km).' };
-      })
+    // #1190: what is sent is the form with what another tab typed in it, not yet shown here maybe
+    const kept = keepLocationDraft(draft ?? f, typed);
+    rerender();
+    const send = async () => {
+      const sent = (await kept) ?? typed;
+      const all = parseLocation(asLocation(sent));
+      if (!all) throw new Error(problem(asLocation(sent)));
+      await putSecret(repo(), LOCATION_SECRET, locationJson(all));
+      if (!ds) return; // locked meanwhile: nothing of it stays in memory
+      sentNow = { at: Date.now(), loc: all };
+      const more = await dropSentDraft(sent);
+      message = { ok: true, text: `Enregistré pour le foyer, chiffré : la prochaine collecte demandera le profil de production à PVGIS (coordonnées arrondies à environ 1 km).${more ? ' Ce qui a été tapé depuis n’est pas encore envoyé : enregistrez de nouveau.' : ''}` };
+    };
+    send()
       .catch((err: Error) => (message = { ok: false, text: err.message }))
       .finally(() => card.isConnected && rerender());
   });

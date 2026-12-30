@@ -84,7 +84,9 @@ export function mountStopped(card: HTMLElement | null, repo: () => string) {
   const remount = () => (card.isConnected ? mountStopped(card, repo) : rerender());
   if (canWrite) checkPlain(repo(), STOPPED_VARIABLE, remount);
   bindMigrate(card, repo(), STOPPED_VARIABLE, (m) => (message = m), remount);
-  const apply = (next: StoppedRoom[]) => {
+  // #1190: over what the device holds now, not the list drawn: another tab may have declared a room since
+  const apply = (change: (now: StoppedRoom[]) => StoppedRoom[]) => {
+    const next = change(stoppedRooms());
     setStoppedDraft(stoppedJson(next) === stoppedJson(shared) ? null : parseStopped(next));
     message = null;
     rerender();
@@ -98,13 +100,13 @@ export function mountStopped(card: HTMLElement | null, repo: () => string) {
     }
     const reason = card.querySelector<HTMLSelectElement>('#stop-reason')!.value as StopReason;
     const label = card.querySelector<HTMLInputElement>('#stop-label')!.value.trim();
-    apply([...list, { room, from, reason, label }]);
+    apply((now) => [...now, { room, from, reason, label }]);
   });
-  for (const b of card.querySelectorAll<HTMLButtonElement>('[data-stop-remove]')) b.addEventListener('click', () => apply(list.filter((x) => x.room !== b.dataset.stopRemove)));
-  card.querySelector('#stop-reset')?.addEventListener('click', () => apply(shared));
+  for (const b of card.querySelectorAll<HTMLButtonElement>('[data-stop-remove]')) b.addEventListener('click', () => apply((now) => now.filter((x) => x.room !== b.dataset.stopRemove)));
+  card.querySelector('#stop-reset')?.addEventListener('click', () => apply(() => shared));
   card.querySelector('#stop-save')?.addEventListener('click', () => {
     message = { ok: true, text: 'En cours…' };
     mountStopped(card, repo);
-    void saveSecret(repo(), STOPPED_VARIABLE, stoppedJson(list), (m) => (message = m)).finally(remount);
+    void saveSecret(repo(), STOPPED_VARIABLE, stoppedJson(stoppedRooms()), (m) => (message = m)).finally(remount);
   });
 }

@@ -4,7 +4,7 @@
 // The heat and cost per day are computed once per dataset and settings (wood.ts).
 import { ds, onDatasetLoaded, rawDataset, rerender } from '../app';
 import type { Dataset } from '../data';
-import { loadNote, noteKept, updateNote } from '../local-store';
+import { loadNote, noteKept, settledNote, updateNote } from '../local-store';
 import { type WoodSettings, parseWood, woodDaily, woodIn, woodJson } from '../wood';
 import { lastDay } from '../ui';
 import { type StoveFires, parseFires } from '../stove-fires';
@@ -49,6 +49,12 @@ export async function changeWood(change: (now: WoodSettings) => WoodSettings): P
     return woodJson(w) === woodJson(shared) ? null : w;
   });
   if (ds === d) draft = value;
+}
+/** #1190: the settings to save for the household: as the device holds them, with what another tab is writing. */
+export async function woodToSend(): Promise<WoodSettings> {
+  const d = ds!;
+  const shared = sharedWood();
+  return (await settledNote<WoodSettings | null>(NOTE, d.source, d.key, validDraft, null)) ?? shared;
 }
 export const woodPersisted = () => noteKept(NOTE, ds!.source);
 

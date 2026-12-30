@@ -4,13 +4,13 @@
 // Kept on this device, encrypted with the data key; the half hours read win over them.
 import { ds } from '../app';
 import { alertHtml, waiting } from '../components';
-import { MAX_RANGES, SEASON_TEXT, type Season, type TypedRange, minuteField, offPeakJson, offPeakSentence, parseHcRanges, periodsText, typedText } from '../offpeak';
+import { MAX_RANGES, SEASON_TEXT, type TypedRange, minuteField, offPeakJson, offPeakSentence, parseHcRanges, periodsText, typedText } from '../offpeak';
 import { hasToken, putSecret } from '../settings';
 import { OFFPEAK_SECRET, explainHtml } from '../tariff-note';
 import { html } from '../trusted';
 import { contractInfo, esc, lastDay } from '../ui';
 import { tokenHint } from './household-secret';
-import { offPeakNow, setTypedRanges, typedRanges } from './offpeak-state';
+import { type RefusedForm, keepRefused, offPeakNow, rangesToSend, refusedForm, setTypedRanges, typedRanges } from './offpeak-state';
 import { scopeTag } from './settings';
 import '../simulators.css';
 
@@ -18,7 +18,10 @@ let message: { ok: boolean; text: string } | null = null;
 /** The form stays open once used (it is redrawn after each save). */
 let formOpen = false;
 
-const messageHtml = () => (message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : '');
+const messageHtml = () => {
+  const refused = refusedForm(); // said as long as the form shows what was not kept
+  return (refused ? alertHtml('bad', esc(refused.why), { role: 'status' }) : '') + (message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : '');
+};
 
 export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
   if (!el || !ds) return;
@@ -29,15 +32,19 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
   }
   const typed = typedRanges();
   // one empty row more than typed, two at least (a night range and an afternoon one are common)
-  const rows = [...typed, ...Array<null>(Math.max(0, Math.min(MAX_RANGES, Math.max(2, typed.length + 1)) - typed.length)).fill(null)];
+  const refused = refusedForm(); // #1190: what was typed and not kept, rather than what is
+  const base = refused?.shown ?? typed;
+  type Row = RefusedForm['rows'][number];
+  const filled: Row[] = refused?.rows ?? typed.map((r) => ({ from: minuteField(r.from), to: minuteField(r.to), since: r.since ?? '', season: r.season ?? '' }));
+  const rows = [...filled, ...Array<null>(Math.max(0, Math.min(MAX_RANGES, Math.max(2, filled.length + 1)) - filled.length)).fill(null)];
   // #797: « saison » (optional): the second phase of the reform places other ranges in summer
-  const season = (v: Season | '', label: string, r: TypedRange | null) => `<option value="${v}"${(r?.season ?? '') === v ? ' selected' : ''}>${label}</option>`;
+  const season = (v: string, label: string, r: Row | null) => `<option value="${v}"${(r?.season ?? '') === v ? ' selected' : ''}>${label}</option>`;
   // #441: « à compter du » (optional): Enedis moves the ranges from a day it notifies
-  const field = (r: TypedRange | null, i: number) => `<div class="sim-form" role="group" aria-label="Plage ${i + 1}" data-hc-row="${i}">
-      <label>Plage ${i + 1}, début<input type="time" step="60" data-hc="from" value="${r ? minuteField(r.from) : ''}"></label>
-      <label>Plage ${i + 1}, fin<input type="time" step="60" data-hc="to" value="${r ? minuteField(r.to) : ''}"></label>
+  const field = (r: Row | null, i: number) => `<div class="sim-form" role="group" aria-label="Plage ${i + 1}" data-hc-row="${i}">
+      <label>Plage ${i + 1}, début<input type="time" step="60" data-hc="from" value="${esc(r?.from ?? '')}"></label>
+      <label>Plage ${i + 1}, fin<input type="time" step="60" data-hc="to" value="${esc(r?.to ?? '')}"></label>
       <label>Plage ${i + 1}, saison<select data-hc="season">${season('', 'Toute l’année', r)}${season('summer', 'Été seulement', r)}${season('winter', 'Hiver seulement', r)}</select></label>
-      <label>Plage ${i + 1}, à compter du (facultatif)<input type="date" data-hc="since" value="${r?.since ?? ''}"></label>
+      <label>Plage ${i + 1}, à compter du (facultatif)<input type="date" data-hc="since" value="${esc(r?.since ?? '')}"></label>
     </div>`;
   // #797 (D142, question 3): what the half hours show stays on the screen next to what is typed per season
   const control =
@@ -48,7 +55,7 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
     <div class="card-head"><h2 id="hc-title">Heures creuses</h2>${scopeTag('appareil')}</div>
     <p class="hint" id="hc-now">${esc(offPeakSentence(hc))}.</p>${control}
     <p class="hint muted">Elles servent au simulateur solaire, à la recharge d’une voiture et aux plannings. Les relevés à la demi-heure des radiateurs passent avant ce qui est saisi ici, sauf les plages saisies pour une saison ; sans relevé ni saisie, 22 h → 6 h est supposé.</p>
-    <details class="table-details" id="hc-form"${formOpen || hc.source === 'supposees' ? ' open' : ''}><summary>Saisir les plages de votre contrat</summary>
+    <details class="table-details" id="hc-form"${formOpen || refused || hc.source === 'supposees' ? ' open' : ''}><summary>Saisir les plages de votre contrat</summary>
       <p class="hint">Sur votre facture ou dans votre espace Enedis (« heures creuses »), à la minute près ; une plage peut passer minuit. Quand Enedis change vos plages, gardez les anciennes et saisissez les nouvelles « à compter du » jour annoncé : chaque jour est compté avec les siennes. Heures creuses différentes l’été (${SEASON_TEXT.summer.bounds}) et l’hiver (${SEASON_TEXT.winter.bounds}) ? Choisissez la saison de chaque plage. Les plages saisies avec une saison passent avant les relevés : l’été, les radiateurs éteints ne montrent rien.${typed.length ? ` Saisies : ${esc(typedText(typed))}.` : ''}</p>
       ${rows.map(field).join('')}
       <div class="controls">
@@ -59,15 +66,19 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
     ${ds.source === 'demo' ? '' : explainHtml(typed, lastDay(), ds.records.map((r) => r.day), contractInfo().shared, hasToken() && !!repo() ? null : tokenHint)}
     <div id="hc-msg">${messageHtml()}</div>
   </section>`);
-  const keep = (ranges: TypedRange[], done: string) =>
-    void setTypedRanges(ranges, typed).then((kept) => {
+  const d = ds;
+  const keep = (ranges: TypedRange[], done: string, shown: TypedRange[], raw: Row[]) =>
+    void setTypedRanges(ranges, shown).then((kept) => {
+      if (ds !== d) return; // locked meanwhile
       if (kept === 'full') {
-        // not redrawn: what was typed stays in the form
-        message = { ok: false, text: `Plages non enregistrées : avec celles qu’un autre onglet vient d’ajouter, il y en aurait plus de ${MAX_RANGES}. Votre saisie reste affichée ici : retirez une plage, ici ou dans l’autre onglet, puis enregistrez de nouveau.` };
+        // not redrawn: what is being typed stays in the form
+        message = null;
+        keepRefused({ rows: raw, shown, why: `Plages non enregistrées : avec celles qu’un autre onglet vient d’ajouter, il y en aurait plus de ${MAX_RANGES}. Votre saisie reste affichée ici : retirez une plage, ici ou dans l’autre onglet, puis enregistrez de nouveau.` });
         const zone = el.querySelector('#hc-msg');
         if (zone) zone.innerHTML = html(messageHtml());
         return;
       }
+      keepRefused(null);
       message = { ok: true, text: kept ? `${done}.` : `${done} (gardées jusqu’au verrouillage seulement : cet appareil n’a pas pu les chiffrer).` };
       if (el.isConnected) mountOffPeak(el, repo);
     });
@@ -81,22 +92,24 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
       .filter((r) => r.from || r.to || r.since); // a season alone, on a row without hours, is no range
     const ranges = parseHcRanges(raw);
     if (ranges.length !== raw.length) {
-      message = { ok: false, text: 'Plage non enregistrée : un début et une fin différents sont attendus (heures et minutes), et une date valide si elle est saisie.' };
+      message = null;
+      keepRefused({ rows: raw, shown: base, why: 'Plage non enregistrée : un début et une fin différents sont attendus (heures et minutes), et une date valide si elle est saisie.' });
       return mountOffPeak(el, repo);
     }
-    keep(ranges, ranges.length ? 'Plages enregistrées, chiffrées sur cet appareil' : 'Aucune plage saisie');
+    keep(ranges, ranges.length ? 'Plages enregistrées, chiffrées sur cet appareil' : 'Aucune plage saisie', base, raw);
   });
   el.querySelector('#hc-explain')?.addEventListener('click', () => {
     const redraw = () => el.isConnected && mountOffPeak(el, repo);
     message = { ok: true, text: 'Envoi chiffré en cours…' };
     redraw();
-    putSecret(repo(), OFFPEAK_SECRET, offPeakJson(typed))
+    rangesToSend(d)
+      .then((now) => putSecret(repo(), OFFPEAK_SECRET, offPeakJson(now)))
       .then(() => (message = { ok: true, text: 'Enregistré, scellé en secret : le changement est calculé à la prochaine collecte.' }))
       .catch((err: Error) => (message = { ok: false, text: err.message }))
       .finally(redraw);
   });
   el.querySelector('#hc-clear')?.addEventListener('click', () => {
     formOpen = true;
-    keep([], 'Plages saisies effacées');
+    keep([], 'Plages saisies effacées', typed, []);
   });
 }

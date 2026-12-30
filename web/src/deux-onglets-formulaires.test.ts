@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type FloorPlan, MAX_ROOMS, freeId, parsePlan } from './floorplan';
 import { merge } from './merge';
 import { MAX_RANGES, type TypedRange } from './offpeak';
-import { MAX_BREAKERS, type Panel } from './panel';
+import { type Breaker, MAX_BREAKERS, type Panel, panelJson, rename } from './panel';
 import type { LocationDraft } from './solar';
 
 const h = vi.hoisted(() => {
@@ -24,7 +24,7 @@ vi.mock('./app', async (original) => ({
 
 async function tab() {
   vi.resetModules();
-  return { ...(await import('./views/plan-state')), ...(await import('./views/panel-state')), ...(await import('./views/offpeak-state')), ...(await import('./views/location')) };
+  return { ...(await import('./views/plan-state')), ...(await import('./views/panel-state')), ...(await import('./views/offpeak-state')), ...(await import('./views/location')), ...(await import('./views/wood-state')) };
 }
 /** What a tab opened now reads. */
 async function later<T>(read: (t: Awaited<ReturnType<typeof tab>>) => T) {
@@ -58,7 +58,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const room = (id: string, name: string, x = 0) => ({ id, name, x, y: 0, w: 2, h: 2 });
 const PLAN: FloorPlan = { levels: [{ id: 'rdc', rooms: [room('p1', 'Salon')], devices: [] }] };
-const breaker = (label: string, off = false) => ({ label, amps: 16, use: 'autre' as const, room: '', off });
+const breaker = (label: string, off = false): Breaker => ({ label, amps: 16, use: 'autre', room: '', off });
 const PANEL: Panel = { boards: [{ name: 'Maison', rows: [{ rcd: 'A', breakers: [breaker('Four'), breaker('Lave-linge'), breaker('Prises')] }] }] };
 const breakers = (p: Panel | null) => p!.boards[0].rows[0].breakers;
 const withBreakers = (list: Panel['boards'][0]['rows'][0]['breakers']): Panel => ({ boards: [{ name: 'Maison', rows: [{ rcd: 'A', breakers: list }] }] });
@@ -227,6 +227,52 @@ describe('tableau électrique : un second geste depuis l’écran resté en plac
     expect(breakers(c.currentPanel())).toEqual([four, wash, breaker('Cave'), breaker('Prises', true)]);
   });
 
+  /** As the card does it (panel-edit.ts). */
+  const named = (c: Breaker, label: string) => {
+    const out = { ...c };
+    rename(out, label);
+    return out;
+  };
+  const rated = (c: Breaker, amps: number) => ({ ...c, amps });
+
+  it('renommé là-bas, son calibre changé ici, dernier de sa rangée ou non : une seule ligne, et le foyer ne reçoit que le nom', async () => {
+    for (const i of [0, 2]) {
+      const list = [four, wash, plugs];
+      const [a, b] = await two();
+      await a.setPanelDraft(withBreakers(list.map((c, j) => (j === i ? named(c, 'Renommé') : c))), PANEL);
+      await b.setPanelDraft(withBreakers(list.map((c, j) => (j === i ? rated(c, 32) : c))), PANEL);
+      expect(breakers(b.currentPanel()).map((c) => [c.label, c.amps])).toEqual(list.map((c, j) => (j === i ? ['Renommé', 32] : [c.label, 16])));
+      expect(panelJson(b.currentPanel()!)).not.toContain('was');
+      await b.setPanelDraft(null);
+    }
+  });
+
+  it('le calibre d’abord, le nom ensuite ; un disjoncteur retiré avant lui ; deux noms différents : toujours une seule ligne', async () => {
+    let [a, b] = await two();
+    await a.setPanelDraft(withBreakers([four, wash, rated(plugs, 32)]), PANEL);
+    await b.setPanelDraft(withBreakers([four, wash, named(plugs, 'Salon')]), PANEL);
+    expect(breakers(b.currentPanel()).map((c) => [c.label, c.amps])).toEqual([['Four', 16], ['Lave-linge', 16], ['Salon', 32]]);
+    await b.setPanelDraft(null);
+    [a, b] = await two();
+    await a.setPanelDraft(withBreakers([wash, named(plugs, 'Salon')]), PANEL);
+    await b.setPanelDraft(withBreakers([four, wash, rated(plugs, 32)]), PANEL);
+    expect(breakers(b.currentPanel()).map((c) => [c.label, c.amps])).toEqual([['Lave-linge', 16], ['Salon', 32]]);
+    await b.setPanelDraft(null);
+    [a, b] = await two();
+    await a.setPanelDraft(withBreakers([four, wash, named(plugs, 'Salon')]), PANEL);
+    await b.setPanelDraft(withBreakers([four, wash, named(plugs, 'Séjour')]), PANEL);
+    expect(names(b.currentPanel())).toEqual(['Four', 'Lave-linge', 'Séjour']);
+  });
+
+  it('deux disjoncteurs du même nom, le premier renommé là-bas : c’est lui qui change ici', async () => {
+    const twins = withBreakers([plugs, plugs]);
+    (h.ds as { meta: { electric_panel: Panel } }).meta.electric_panel = twins;
+    const [a, b] = await two();
+    await a.setPanelDraft(withBreakers([named(plugs, 'Salon'), plugs]), twins);
+    await b.setPanelDraft(withBreakers([rated(plugs, 32), plugs]), twins);
+    expect(breakers(b.currentPanel()).map((c) => [c.label, c.amps])).toEqual([['Salon', 32], ['Prises', 16]]);
+  });
+
   it('modifié là-bas, retiré ici : gardé, et montré', async () => {
     const [a, b] = await two();
     await a.setPanelDraft(withBreakers([four, wash, breaker('Prises', true)]));
@@ -311,6 +357,45 @@ describe('localisation', () => {
     expect(a.locationDraft()).toEqual({ ...empty, commune: 'Ville-Exemple', lat: '45,7', roofs: [roof, { ...roof, name: 'Abri' }] });
     await a.keepLocationDraft(null, null);
     expect((await tab()).locationDraft()).toBeNull();
+  });
+});
+
+describe('enregistrer pour le foyer', () => {
+  /** Real locks between the two tabs, whatever the Node running this. */
+  function withLocks() {
+    let held: Promise<unknown> = Promise.resolve();
+    vi.stubGlobal('navigator', { locks: { request: (_: string, _o: object, act: () => Promise<unknown>) => (held = held.then(act, act)) } });
+  }
+  it('l’ajout qu’un autre onglet est en train d’écrire part avec : tableau, plan, bois, heures creuses', async () => {
+    withLocks();
+    const [a, b] = [await tab(), await tab()];
+    a.currentPanel();
+    a.currentPlan();
+    const list = PANEL.boards[0].rows[0].breakers;
+    // pressed in a while b is still sealing: a still shows the household's version
+    void b.setPanelDraft(withBreakers([...list, breaker('Cave')]), PANEL);
+    expect(breakers(await a.panelToSend())).toHaveLength(4);
+    void b.setPlanDraft({ levels: [{ ...PLAN.levels[0], rooms: [...PLAN.levels[0].rooms, room('p2', 'Cuisine')] }] });
+    expect((await a.planToSend()).levels[0].rooms).toHaveLength(2);
+    void b.changeWood((now) => ({ ...now, purchases: [{ day: '2026-10-01', steres: 2, species: 'chene', moisture: 20, price: 180 }] }));
+    expect((await a.woodToSend()).purchases).toHaveLength(1);
+    void b.setTypedRanges([{ from: 1320, to: 360 }], []);
+    expect(await a.rangesToSend(h.ds as never)).toHaveLength(1);
+  });
+  it('rien sur cet appareil : la version du foyer', async () => {
+    const a = await tab();
+    expect([await a.panelToSend(), await a.planToSend()]).toEqual([PANEL, PLAN]);
+  });
+  it('localisation : ce qui est tapé pendant l’envoi, ici ou à côté, n’est pas effacé avec le brouillon envoyé', async () => {
+    const roof = { name: '', azimuth: '', tilt: '', kwc: '', loss: '' };
+    const typed: LocationDraft = { commune: 'Ville-Exemple', lat: '45,7', lon: '4,8', precision: '2', roofs: [roof] };
+    const [a, b] = [await tab(), await tab()];
+    const sent = (await a.keepLocationDraft(null, typed))!;
+    await b.keepLocationDraft(typed, { ...typed, commune: 'Ville-Exemple-sur-Test' });
+    expect(await a.dropSentDraft(sent)).toBe(true);
+    expect(a.locationDraft()?.commune).toBe('Ville-Exemple-sur-Test');
+    expect(await b.dropSentDraft(a.locationDraft()!)).toBe(false); // all of it was sent: nothing left
+    expect(b.locationDraft()).toBeNull();
   });
 });
 

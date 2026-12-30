@@ -38,11 +38,16 @@ function byId(seen: Obj[], typed: Obj[], now: Obj[]): Obj[] {
   return out;
 }
 
+/** The name a breaker had before it was renamed (panel.ts rename), else its name. */
+const first = (v: unknown) => (isObj(v) ? v.was || v.label : undefined);
+/** `b` is `a`, renamed in another tab. */
+const renamed = (a: unknown, b: unknown) => isObj(a) && isObj(b) && !!b.was && b.was === first(a) && b.label !== a.label;
+
 /** `b`, found where `a` was shown: the same item changed since, or another one that took its place? */
 function akin(a: unknown, b: unknown): boolean {
   if (!isObj(a) || !isObj(b)) return false;
   if (Object.values(a).some(Array.isArray)) return true; // a board, a row: its items are looked up one by one
-  if (a.label) return a.label === b.label; // what a person knows a breaker by
+  if (a.label) return first(a) === first(b); // what a person knows a breaker by
   return Object.keys(a).filter((k) => a[k] && !same(a[k], b[k])).length <= 1;
 }
 
@@ -57,7 +62,12 @@ function byPlace(seen: unknown[], typed: unknown[], now: unknown[]): unknown[] {
   // new items go last: one shown further on and still at its place says that none before it was taken off
   const held = (i: number) => seen.some((s, j) => j > i && same(s, out[j]) && once(seen, s) && once(out, s));
   const place = (i: number) => {
+    if (renamed(seen[i], out[i])) return i; // before another one that reads the same (two breakers « Prises »)
     const at = as(i);
+    if (at < 0) {
+      const further = out.flatMap((x, j) => (renamed(seen[i], x) ? [j] : [])); // one before it was taken off too
+      if (further.length === 1 && seen.filter((s) => first(s) === first(seen[i])).length === 1) return further[0];
+    }
     return at >= 0 || i >= out.length || seen.some((s) => same(s, out[i])) ? at : held(i) || akin(seen[i], out[i]) ? i : -1;
   };
   // as many, but one of them moved: taken off and added at once (ranges; a change that did not fit)

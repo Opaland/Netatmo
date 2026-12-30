@@ -65,6 +65,13 @@ export async function loadNote<T>(name: string, source: string, key: CryptoKey, 
   return read(noteKey(name, source), key, validate, fallback);
 }
 
+/** The same once the other tabs too have ended their writing: what is about to be sent to the household. */
+export async function settledNote<T>(name: string, source: string, key: CryptoKey, validate: (v: unknown) => T, fallback: T): Promise<T> {
+  await writing;
+  const k = noteKey(name, source);
+  return alone(k, () => read(k, key, validate, fallback));
+}
+
 /**
  * Change a note: `change` is applied to what the device holds NOW, not to the list drawn (another tab may
  * have added to it since, which writing the drawn list erased). `value`: the note as it is after;

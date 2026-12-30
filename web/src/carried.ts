@@ -39,8 +39,9 @@ import { type LocationDraft, asLocation, locationJson, parseLocation, parseLocat
 import { validAnswers } from './stove-fires';
 import { parseTenant, setTenant } from './tenant';
 import { sharedStopped } from './views/offline-rooms';
-import { sharedPanel } from './views/panel-state';
-import { sharedPlan } from './views/plan-state';
+import { refusedForm } from './views/offpeak-state';
+import { panelFull, sharedPanel } from './views/panel-state';
+import { planFull, sharedPlan } from './views/plan-state';
 import { sharedWood } from './views/wood-state';
 import { parseWood, woodJson } from './wood';
 import { validWorks } from './works';
@@ -217,6 +218,8 @@ export interface Item {
   /** Kept under one name whatever the home shown: left out of the demo (its file would hold the real one). */
   realOnly?: boolean;
   after?: (source: string) => void;
+  /** Its last change is on the screen only: it went over a limit, or was refused (#1190). */
+  unkept?: () => boolean;
 }
 const size = (v: unknown) => (Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : 0);
 const counted = (name: string, one: string, many?: string): Item['count'] => ({ of: (v) => size(v[name]), one, many });
@@ -237,7 +240,7 @@ export const CARRIED: Item[] = [
   { id: 'contracts', label: 'Contrat', main: 'state.contracts', household: contractHousehold, places: [field('contracts'), field('contractLocalEdit')], count: { of: (v) => size(v['state.contracts']), one: 'période' } },
   { id: 'prices', label: 'Prix saisis', places: [field('prices'), field('priceMode')] },
   { id: 'offre-marche', label: 'Offre de marché', places: [note('offre-marche', readMarketOffer, true)] },
-  { id: 'offpeak-ranges', label: 'Heures creuses saisies', places: [note('offpeak-ranges', parseHcRanges)], count: counted('offpeak-ranges', 'plage') },
+  { id: 'offpeak-ranges', label: 'Heures creuses saisies', places: [note('offpeak-ranges', parseHcRanges)], count: counted('offpeak-ranges', 'plage'), unkept: () => refusedForm() !== null },
   { id: 'tenant', label: 'Mode locataire et bail', places: [pref('tenant', typedOnly(parseTenant), { put: (v) => setTenant(parseTenant(v)) })] },
   { id: 'comfort', label: 'Seuil de confort', places: [field('comfortThreshold')] },
   { id: 'goals', label: 'Objectifs des pièces', places: [field('roomGoals')], count: counted('state.roomGoals', 'objectif') },
@@ -254,8 +257,8 @@ export const CARRIED: Item[] = [
   { id: 'hotwater', label: 'Simulateur de chauffe-eau thermodynamique', places: [pref('hotwater', typedOnly(parseHotWaterInputs))] },
   { id: 'insight-votes', label: 'Avis sur l’analyse du mois', places: [pref('insight-votes', typedOnly(validVotes), { at: () => lsKey('insight-votes') })], count: counted('insight-votes', 'avis', 'avis'), realOnly: true },
   { id: 'wood-draft', label: `Bois du poêle, ${NOT_SENT}`, household: against('wood-draft', sharedWood, woodJson, parseWood(null)), places: [note('wood-draft', parseWood, true)], count: { of: (v) => size(v['wood-draft']?.purchases), one: 'achat' } },
-  { id: 'plan-draft', label: `Plan de la maison, ${NOT_SENT}`, household: against('plan-draft', sharedPlan, planJson, emptyPlan()), places: [note('plan-draft', parsePlan, true)] },
-  { id: 'panel-draft', label: `Tableau électrique, ${NOT_SENT}`, household: against('panel-draft', sharedPanel, panelJson, { boards: [] }), places: [note('panel-draft', parsePanel, true)] },
+  { id: 'plan-draft', label: `Plan de la maison, ${NOT_SENT}`, household: against('plan-draft', sharedPlan, planJson, emptyPlan()), places: [note('plan-draft', parsePlan, true)], unkept: planFull },
+  { id: 'panel-draft', label: `Tableau électrique, ${NOT_SENT}`, household: against('panel-draft', sharedPanel, panelJson, { boards: [] }), places: [note('panel-draft', parsePanel, true)], unkept: panelFull },
   { id: 'location-draft', label: `Localisation et toits, ${NOT_SENT}`, household: locationHousehold, places: [note('location-draft', parseLocationDraft, true)] },
   { id: 'stopped-draft', label: `Pièces arrêtées, ${NOT_SENT}`, household: against('stopped-draft', sharedStopped, stoppedJson, []), places: [pref('stopped-draft', draft(parseStopped))], count: counted('stopped-draft', 'pièce') },
   { id: 'cold-draft', label: `Alerte froid, ${NOT_SENT}`, household: against('cold-draft', () => householdCold(dataset()?.meta ?? {}), (c) => (c.rooms.length ? coldJson(c) : ''), { threshold: 14, days: 1, rooms: [] }), places: [pref('cold-draft', draft(parseColdDraft))], count: { of: (v) => size(v['cold-draft']?.rooms), one: 'pièce' } },
@@ -309,15 +312,19 @@ export interface Made {
   locked: string[];
   /** Already saved for the household: the other device has it from there. */
   shared: string[];
+  /** Their last change is not on the device, so not in the file. */
+  unkept: string[];
 }
 export async function makeFile(h: Home, made: string): Promise<Made> {
   const saisies: Values = {};
   const taken: string[] = [];
   const locked: string[] = [];
   const shared: string[] = [];
+  const unkept: string[] = [];
   for (const item of itemsOf(h.source)) {
     const now = await held(item, h);
     if (now.locked) locked.push(item.label);
+    if (item.unkept?.()) unkept.push(item.label.replace(`, ${NOT_SENT}`, ''));
     if (nothing(item, now.values)) continue;
     if (item.household && !(await item.household()).differs(now.values)) {
       shared.push(item.label);
@@ -328,7 +335,7 @@ export async function makeFile(h: Home, made: string): Promise<Made> {
   }
   // the PUBLIC derivation of the key (data/keyinfo.json): after a rekey, the passphrase of that day still opens the file
   const keyinfo = sealParams(h.source, h.key);
-  return { text: JSON.stringify({ format: FORMAT, ...(keyinfo ? { keyinfo } : {}), ...(await sealLocal({ source: h.source, made, saisies }, h.key)) }), taken, locked, shared };
+  return { text: JSON.stringify({ format: FORMAT, ...(keyinfo ? { keyinfo } : {}), ...(await sealLocal({ source: h.source, made, saisies }, h.key)) }), taken, locked, shared, unkept };
 }
 
 // ------------------------------------------------------------------ reading a file

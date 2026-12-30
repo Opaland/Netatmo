@@ -37,6 +37,8 @@ export interface Breaker {
   room: string;
   /** Usually switched off. */
   off: boolean;
+  /** #1190: its name before it was renamed on this device: how another tab still knows it. Never sent (panelJson). */
+  was?: string;
 }
 export interface Row {
   rcd: (typeof RCD_TYPES)[number] | '';
@@ -70,12 +72,15 @@ export function parsePanel(v: unknown): Panel | null {
         const x = obj(c);
         if (!x || left <= 0) continue;
         left--;
+        const label = cleanName(x.label);
+        const was = cleanName(x.was);
         breakers.push({
-          label: cleanName(x.label),
+          label,
           amps: RATINGS.includes(x.amps as number) ? (x.amps as number) : 0,
           use: typeof x.use === 'string' && Object.hasOwn(USES, x.use) ? (x.use as Use) : 'autre',
           room: typeof x.room === 'string' && ROOM_ID.test(x.room) ? x.room : '',
           off: x.off === true,
+          ...(was && was !== label ? { was } : {}),
         });
       }
       rows.push({ rcd: RCD_TYPES.find((t) => t === ro.rcd) ?? '', breakers });
@@ -86,7 +91,15 @@ export function parsePanel(v: unknown): Panel | null {
 }
 
 /** The canonical text of a panel (fields in a fixed order): what is sealed, and how two compare. */
-export const panelJson = (p: Panel): string => JSON.stringify(parsePanel(p) ?? { boards: [] });
+export const panelJson = (p: Panel): string => JSON.stringify(parsePanel(p) ?? { boards: [] }, (k, v: unknown) => (k === 'was' ? undefined : v));
+
+/** #1190: name a breaker, keeping the first name it had: another tab may be changing it under that one. */
+export function rename(c: Breaker, label: string) {
+  const first = c.was ?? c.label;
+  c.label = label;
+  if (first && first !== label) c.was = first;
+  else delete c.was;
+}
 
 export const breakersOf = (p: Panel | null): Breaker[] => p?.boards.flatMap((b) => b.rows.flatMap((r) => r.breakers)) ?? [];
 
