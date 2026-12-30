@@ -240,7 +240,7 @@ describe('#1195 : sur l’Accueil et en vue simple', () => {
     });
     for (const out of [old.page, old.home]) expect(out).toMatch(/le 20 janvier 18,0 °C C'est la dernière mesure reçue : le thermomètre de cette pièce ne répond plus\./);
     const radiator = myRoom(() => undefined, '2026-01-20');
-    for (const out of [radiator.page, radiator.home]) expect(out).toMatch(/hier 18,0 °C Il fait un peu frais\. Le radiateur ne répond plus\./);
+    for (const out of [radiator.page, radiator.home]) expect(out).toMatch(/hier 18,0 °C Le radiateur ne répond plus\./);
   });
   /** The sentences of the vue Proche on the room left out, once `lost` days of a room are taken away. */
   const leftSaid = (room: string, lost: (day: string) => boolean, o: Home = {}, other = (_day: string) => false) => {

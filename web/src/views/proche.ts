@@ -121,8 +121,9 @@ function roomTodayCard(roomId: string, name: string, heading = true): string {
   const old = source === 'station' && t.day <= addDays(last, -OFFLINE_MIN_DAYS); // the module stopped, whatever the radiator does
   const said = () => {
     if (old || (mute && source === 'radiator')) return `C'est la dernière mesure reçue : ${mute ? 'cette pièce' : 'le thermomètre de cette pièce'} ne répond plus. Prévenez la personne qui a installé l'appli.`;
-    const feel = stopped() ? '' : `${roomFeel(t.temp, state.comfortThreshold)} ${heatingSentence(t.temp, t.asked)}`.trim();
-    return mute ? `${feel} Le radiateur ne répond plus. Prévenez la personne qui a installé l'appli.`.trim() : feel;
+    // the station still measures: the figure is right, but a radiator out of reach is no « Il fait bon »
+    if (mute) return "Le radiateur ne répond plus. Prévenez la personne qui a installé l'appli.";
+    return stopped() ? '' : `${roomFeel(t.temp, state.comfortThreshold)} ${heatingSentence(t.temp, t.asked)}`.trim();
   };
   return `<section class="card proche-room">
     ${heading ? `<h2 class="muted">${esc(name)}, ${esc(when)}</h2>` : `<h2 class="muted">Température, ${esc(when)}</h2>`}
