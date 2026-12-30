@@ -288,7 +288,8 @@ par jour, par mois et par fonction ; 62 jours et 24 mois gardés) n'apparaît da
 dans l'issue « 🛑 IA bloquée : budget ou rafale » que par des comptes, jamais par un montant.
 Il est aussi écrit, chiffré comme `data/`, à chaque appel (`IA_LEDGER_FILE`) : si la nuit n'est pas enregistrée
 (écriture ou envoi raté), `collect.yml` garde ce fichier dans un cache Actions et la collecte suivante repart de
-la plus avancée des deux dépenses (#1185). Le texte, lui, est perdu et redemandé, dans les mêmes plafonds. La revue
+la plus avancée des deux dépenses (#1185). « Changer la phrase de passe » reprend ce fichier dans les données avant de
+les rechiffrer ; un fichier que la phrase n'ouvre plus est ignoré, avec un avertissement, une seule fois (#1190). Le texte, lui, est perdu et redemandé, dans les mêmes plafonds. La revue
 par agents compte ses runs du mois (API Actions, `actions: read`, sans secret) et refuse au-delà de
 `IA_MAX_REVUES_MOIS` (6).
 Le rattrapage des jours manquants (case « rattrapage », #569, `docs/audit-donnees.md` § 10) passe après

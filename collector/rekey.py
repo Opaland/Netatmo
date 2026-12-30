@@ -20,6 +20,7 @@ import re
 import shutil
 from pathlib import Path
 
+from .claude_budget import take_kept
 from .crypto import VERSION_GZIP, Kdf, decrypt_json, encrypt_json, keyinfo_doc, parse_keyinfo
 from .storage import Store
 
@@ -57,13 +58,23 @@ def default_backup(data_dir: Path) -> Path:
     return data_dir.with_name(f"{data_dir.name}-avant-rekey")
 
 
-def rekey(data_dir: Path, old: str, new: str, kdf: Kdf | None = None, backup_dir: Path | None = None) -> list[str]:
+def rekey(
+    data_dir: Path,
+    old: str,
+    new: str,
+    kdf: Kdf | None = None,
+    backup_dir: Path | None = None,
+    ledger: Path | None = None,
+) -> list[str]:
     """Re-encrypt every document with a new salt, a new passphrase and/or a new derivation (#139).
 
     Nothing in data_dir is overwritten before: every document decrypted with the old passphrase,
     every new envelope written aside and decrypted again with the new one to the same document,
     the totals of `verify` identical, and a copy of the current files in backup_dir. After the
     swap, the totals are compared once more; on any difference the copy is put back.
+
+    `ledger`: the spending of the AI kept aside by a night that could not be saved (#1185), sealed with the
+    old passphrase: taken into the meta when it went further (#1190).
     """
     _, current_kdf = parse_keyinfo(json.loads((data_dir / "keyinfo.json").read_text()))
     kdf = kdf or current_kdf
@@ -76,6 +87,9 @@ def rekey(data_dir: Path, old: str, new: str, kdf: Kdf | None = None, backup_dir
     envelopes = {p: json.loads(p.read_text()) for p in docs}
     plain = {p: decrypt_json(env, old) for p, env in envelopes.items()}  # fails before writing anything
     before = Store(data_dir, old).all_totals()
+    meta = plain.get(data_dir / "meta.enc.json")
+    if ledger is not None and meta is not None and (said := take_kept(meta, ledger, old)):
+        print(said)
 
     staging = data_dir.with_name(f".{data_dir.name}.rekey")
     shutil.rmtree(staging, ignore_errors=True)

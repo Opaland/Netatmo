@@ -271,21 +271,23 @@ jobs:
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           what="la collecte du $(date -u +%F) a échoué : $run_url"
           again="Nouvel échec le $(date -u +%F) : $run_url"
+          word=collecte
           help="Causes fréquentes : mot de passe Intuis changé (mettre à jour le secret INTUIS_PASSWORD), serveur Intuis indisponible (réessayer plus tard), changement de l'API (lancer Actions → Diagnostic)."
           if [ -n "$REFUSED" ]; then
             what="la collecte du $(date -u +%F) a mis de côté des documents qui contiennent une valeur non finie ($REFUSED) : $run_url"
             again="Documents encore mis de côté le $(date -u +%F) ($REFUSED) : $run_url"
             help="Ces documents gardent leur dernière version lisible ; le reste de la collecte est enregistré et publié."
+            word=documents  # the phone is not told that the night is lost (collector/push.py VARIANTS)
           fi
           if [ -n "$num" ]; then
             gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$again"
-            echo collecte >> "$PUSH_FILE"
+            echo "$word" >> "$PUSH_FILE"
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION $what
 
           $help
           Cette issue se fermera toute seule à la prochaine collecte réussie."
-            echo collecte >> "$PUSH_FILE"
+            echo "$word" >> "$PUSH_FILE"
           fi
       - name: Fermeture de l'alerte
         if: success() && steps.check.outputs.configured == 'true' && steps.refus.outputs.noms == ''
@@ -377,10 +379,12 @@ jobs:
           fi
 
       # S-12.5: one open issue while a followed room stays below its threshold, closed when none
-      # is. cold.txt holds pseudonyms and day counts only, never a room name or a temperature; or
+      # is. cold.txt holds pseudonyms and the first cold day (a date), never a room name or a temperature; or
       # « normale » (every followed room measured, none cold), or nothing: a room without recent
       # reading is not judged, and nothing changes (#1174, like standby.txt below). « attente »: none cold
       # but a room not measured: said once in the open issue, so that the next cold spell is told again.
+      # The lines are compared one by one: a room warm again is told, but not on the phone. « ~ Pièce B » after them:
+      # not measured, what the issue says of it stands. First line « remplacee »: a letter now names another room.
       - name: Alerte froid prolongé
         if: success() && steps.check.outputs.configured == 'true'
         env:
@@ -391,7 +395,7 @@ jobs:
           title="🥶 Alerte froid prolongé"
           state=$(head -n 1 "$COLD_FILE" 2>/dev/null || true)
           case "$state" in
-            "- "*|normale|attente) ;;
+            "- "*|normale|attente|remplacee) ;;
             "") echo "Froid prolongé : non jugé cette nuit, rien ne change."; exit 0 ;;
             *) echo "::warning::État du froid prolongé illisible, alerte ignorée"; exit 0 ;;
           esac
@@ -399,8 +403,9 @@ jobs:
           if [ "$state" = attente ] && [ -z "$num" ]; then
             echo "Froid prolongé : aucune pièce froide, une pièce suivie sans relevé récent."
           elif [ "$state" != normale ]; then
-            body="$(cat "$COLD_FILE")"
+            body="$(grep '^- ' "$COLD_FILE" || true)"
             [ "$state" != attente ] || body="Plus aucune pièce relevée n'est sous le seuil. Une pièce suivie n'a pas de relevé récent : l'alerte reste ouverte en attendant."
+            silent="$(sed -n 's/^~ \(.*\)$/- \1 :/p' "$COLD_FILE")"
             if [ -z "$num" ]; then
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION une pièce suivie est restée sous le seuil choisi :
 
@@ -410,15 +415,24 @@ jobs:
               echo froid >> "$PUSH_FILE"
             else
               last=$(scripts/dernier-dit.sh "$num")
-              case "$last" in
-                *"$body"*) echo "Alerte froid déjà ouverte (#$num), inchangée." ;;
-                *)
-                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+              told="$(printf '%s\n' "$last" | grep -e '^- ' -e '^Plus aucune pièce relevée' || true)"
+              judged="$told"
+              [ -z "$silent" ] || judged="$(printf '%s\n' "$told" | grep -vF -e "$silent" || true)"
+              if [ "$state" != remplacee ] && { [ "$body" = "$told" ] || [ "$body" = "$judged" ]; }; then
+                echo "Alerte froid déjà ouverte (#$num), inchangée."; exit 0
+              fi
+              new="$(printf '%s\n' "$body" | grep -vxF -e "$last" || true)"
+              intro="Mise à jour du $(date -u +%F) :"
+              [ "$state" != remplacee ] || intro="Mise à jour du $(date -u +%F), les pièces suivies ont changé :"
+              [ -z "$silent" ] || body="$body
+
+          Une autre pièce suivie n'a pas de relevé récent : elle n'est pas jugée."
+              gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$intro
 
           $body"
-                  [ "$state" = attente ] || echo froid >> "$PUSH_FILE"
-                  ;;
-              esac
+              if [ "$state" = remplacee ] || { [ "$state" != attente ] && [ -n "$new" ]; }; then
+                echo froid >> "$PUSH_FILE"
+              fi
             fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Plus aucune pièce suivie sous le seuil le $(date -u +%F)."
@@ -480,7 +494,8 @@ jobs:
       # #724: one open issue while the home's standby (the night base load of the Linky curve) stays
       # TALON_DERIVE_W above the 30 days before for TALON_DERIVE_NUITS nights in a row (D111, to be
       # confirmed, collector/standby.py). standby.txt holds one word: « hausse » opens the issue (once),
-      # « normale » closes it, empty (no Linky curve, a night missing) changes nothing. Never a value:
+      # « normale » closes it (a rise that lasts a month enters the 30 days before: the closing text does not
+      # say the standby went down), empty (no Linky curve, a night missing) changes nothing. Never a value:
       # the watts and the euros are in the app, behind the link.
       - name: Alerte veille en hausse
         if: success() && steps.check.outputs.configured == 'true'
@@ -508,11 +523,11 @@ jobs:
 
           Combien, depuis quand et ce que cela coûte par an : ${site%/}/#usages-veille
 
-          Un appareil resté allumé, un nouvel appareil, un réfrigérateur ou un congélateur qui force ? Cette issue se fermera toute seule quand la veille reviendra à son niveau habituel."
+          Un appareil resté allumé, un nouvel appareil, un réfrigérateur ou un congélateur qui force ? Cette issue se fermera toute seule quand la veille ne dépassera plus nettement celle des 30 jours d'avant : redescendue, ou restée haute si longtemps qu'elle est devenue la référence."
               echo veille >> "$PUSH_FILE"
             fi
           elif [ -n "$num" ]; then
-            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "La veille est revenue à son niveau habituel le $(date -u +%F)."
+            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Le $(date -u +%F), la veille ne dépasse plus nettement celle des 30 jours d'avant. Si vous n'avez rien changé, elle est peut-être restée haute assez longtemps pour devenir la référence : son niveau actuel est ici : ${site%/}/#usages-veille"
           fi
 
       # v1.5 (#214, #215): optional (repository variable DEVICE_ALERT=true). One open issue while a

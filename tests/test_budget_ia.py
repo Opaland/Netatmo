@@ -14,6 +14,7 @@ import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -646,3 +647,65 @@ def test_the_workflow_keeps_the_spending_when_the_night_is_not_committed():
     assert after["with"]["key"].startswith(before["with"]["restore-keys"])
     assert after["if"].startswith("always()") and "steps.commit.outcome != 'success'" in after["if"]
     assert before["continue-on-error"] is after["continue-on-error"] is True  # never the reason of a lost night
+
+
+# ------------------------------------------------------------------ a change of passphrase (#1190)
+def _spent(store: Store, cost: float) -> None:
+    cb.open_ledger(store)
+    LEDGER.record("analyse")
+    LEDGER.after_call("analyse", {"cost_usd": cost})
+
+
+def test_a_rekey_takes_the_spending_of_a_night_not_saved(tmp_path, monkeypatch, capsys):
+    data, path = tmp_path / "data", tmp_path / "ia-depense.enc.json"
+    monkeypatch.setenv(cb.ENV_FILE, str(path))
+    store = january(data)
+    _spent(store, 0.5)  # the night is not saved: only the file knows
+    monkeypatch.setenv("NEW_DATA_PASSPHRASE", "une phrase neuve de sept mots au moins")
+    old = store.passphrase
+    main.cmd_rekey(
+        SimpleNamespace(data_dir=data, passphrase=old, require=lambda *a: None),
+        SimpleNamespace(kdf=None, force=False, sauvegarde=str(tmp_path / "avant")),
+    )
+    assert "reprise dans les données" in capsys.readouterr().out
+    after = Store(data, "une phrase neuve de sept mots au moins")
+    cb.open_ledger(after)
+    assert LEDGER.month_cost("analyse") == 0.5
+    assert capsys.readouterr().out == ""  # the old file is still in the cache: known, nothing to say
+    # going back (git revert): the old passphrase opens the file again, and it is still ahead
+    cb.open_ledger(Store(tmp_path / "avant", old))
+    assert LEDGER.month_cost("analyse") == 0.5
+
+
+def test_an_unreadable_kept_ledger_is_said_once_and_the_saved_spending_holds(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "ia-depense.enc.json"
+    monkeypatch.setenv(cb.ENV_FILE, str(path))
+    store = january(tmp_path / "data")
+    _spent(store, 0.5)
+    store.meta["ia_budget"] = LEDGER.snapshot()
+    other = january(tmp_path / "autre")
+    other.passphrase = "autre phrase"
+    _spent(other, 0.7)  # the same file, sealed with a passphrase nobody has any more
+    sealed = path.read_text(encoding="utf-8")
+    capsys.readouterr()
+    cb.open_ledger(store)
+    assert LEDGER.month_cost("analyse") == 0.5  # not zero: the last night saved
+    assert "illisible" in capsys.readouterr().out
+    store.meta["ia_budget"] = LEDGER.snapshot()
+    path.write_text(sealed, encoding="utf-8")  # the next night restores the same cache
+    cb.open_ledger(store)
+    assert LEDGER.month_cost("analyse") == 0.5 and capsys.readouterr().out == ""
+
+
+def test_the_rekey_workflow_reads_the_cache_of_the_collection():
+    def steps(name: str, job: str) -> dict:
+        jobs = yaml.safe_load((WF / name).read_text(encoding="utf-8"))["jobs"]
+        return {s.get("name"): s for s in jobs[job]["steps"]}
+
+    restore = "Dépense IA d'une nuit non enregistrée"
+    rekey, collect = steps("rekey.yml", "rekey"), steps("collect.yml", "collect")
+    assert {k: v for k, v in rekey[restore].items() if k != "if"} == {
+        k: v for k, v in collect[restore].items() if k != "if"
+    }
+    assert list(rekey).index(restore) < list(rekey).index("Rechiffrement")
+    assert rekey["Rechiffrement"]["env"][cb.ENV_FILE] == rekey[restore]["with"]["path"]

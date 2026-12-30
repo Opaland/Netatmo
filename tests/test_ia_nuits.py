@@ -228,3 +228,35 @@ def test_an_error_before_any_request_still_says_the_key_is_not_checked(tmp_path)
     store = appliance_home(tmp_path)
     row = main._ia(store, KEY, Sources(None), client=FauxClaude([erreur("500")]))
     assert row == "| IA | clé non vérifiée (erreur InternalServerError) |"
+
+
+# ------------------------------------------------------------------ 4. one text that cannot be written
+def test_a_text_that_cannot_be_sent_does_not_hold_the_others(tmp_path, monkeypatch):
+    """The analysis comes first and stays due until the end of the month: its error, the same every night,
+    also cost the unusual days, the appliances and the word of the week."""
+    store = appliance_home(tmp_path)
+
+    def leaking(*_a, **_k):
+        return {"total_kwh": 1.0, "piece": store.meta["home"]["name"]}
+
+    monkeypatch.setattr(insights, "analysis_facts", leaking)
+    sources, client = Sources(None), FauxClaude([reponse("Rien.")])
+    row = main._ia(store, KEY, sources, client=client)
+    assert row == "| IA | clé valide, électroménager commenté ; puis erreur ContractError |"
+    assert claude.stored(store, appliances.APPLIANCE_NOTE)["period"] == "2026-11"
+    assert "error" in sources.state["ia"]  # said all the same
+    next_night()
+    row = main._ia(store, KEY, sources, client=client)
+    assert row == "| IA | clé valide, aucun autre texte à écrire ; puis erreur ContractError |"
+    assert len(client.created) == 1 and client.retrieved == [MODEL]
+
+
+@pytest.mark.parametrize("name", sorted(claude.FACT_WORDS))
+def test_a_plug_named_as_a_word_of_the_facts_does_not_stop_the_analysis(tmp_path, name):
+    store = january(tmp_path)
+    store.put("shelly", "plugs", "p1", None, {"name": name})
+    store.put("shelly", "daily", "p1", "2024-01-05", 900.0)
+    assert nightly(store, client=FauxClaude([reponse("Rien.")]), today=date(2024, 2, 10)).endswith("rédigée")
+    assert claude.leaks(f"{name} de Paul", store) == 0
+    store.put("shelly", "plugs", "p1", None, {"name": f"{name} de Paul"})  # a real name is still refused
+    assert claude.leaks(f"{name} de Paul", store) == 1

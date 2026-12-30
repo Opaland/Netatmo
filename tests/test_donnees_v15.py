@@ -297,6 +297,13 @@ def test_modules_not_read_are_not_said_answering(tmp_path, monkeypatch, answer, 
     cli.cmd_sync(Settings(passphrase="pw", data_dir=tmp_path / "data"), argparse.Namespace(days=10))
     assert alert.read_text() == said
     assert cold.read_text() == ""  # the followed room was never measured
+    # the next nights: a cold « Pièce A », then the same letter given to another room, said once
+    counts = {"suivies": 1, "froides": 1, "sans_mesure": 0}
+    monkeypatch.setattr(cli, "cold_alerts", lambda *_, **__: (["Pièce A : x"], counts, []))
+    for room, text in (("999", ""), ("998", "remplacee\n"), ("998", "")):
+        monkeypatch.setenv("COLD_ALERT_JSON", json.dumps({"threshold": 14, "rooms": [room]}))
+        cli.cmd_sync(Settings(passphrase="pw", data_dir=tmp_path / "data"), argparse.Namespace(days=10))
+        assert cold.read_text() == f"{text}- Pièce A : x\n"
 
 
 def test_nightly_status_failure_is_never_fatal(tmp_path, monkeypatch):

@@ -13,6 +13,7 @@ from collector.cold import (
     cold_status,
     cold_unreadable,
     daily_means,
+    letters_moved,
     parse_cold_alert,
     write_cold_file,
 )
@@ -116,21 +117,46 @@ def test_alert_file_has_pseudonyms_only(tmp_path, monkeypatch):
     store.put("station", "daily", "70:ee:50:aa:bb:cc", "2025-01-03", [10.0, 12.0, 11.3, 60, 900])
     assert daily_means(store, "100") == {"2025-01-02": 12.4, "2025-01-03": 12.4}
     cfg = {"threshold": 14, "days": 2, "rooms": ["200", "100", "70:ee:50:aa:bb:cc", "300"]}
-    lines, counts = cold_alerts(store, cfg)
-    assert lines == ["Pièce B : sous le seuil choisi depuis 2 jours relevés (moyenne journalière)"]
+    lines, counts, silent = cold_alerts(store, cfg)
+    assert lines == ["Pièce B : sous le seuil choisi tous les jours relevés depuis le 2025-01-02 (moyenne journalière)"]
     assert counts == {"suivies": 4, "froides": 1, "sans_mesure": 1}  # module: 1 day only (ok); 300: no reading
     path = tmp_path / "cold.txt"
     monkeypatch.setenv("COLD_FILE", str(path))
-    write_cold_file(lines, counts)
+    write_cold_file(lines, counts, silent)
     text = path.read_text()
-    assert text == "- Pièce B : sous le seuil choisi depuis 2 jours relevés (moyenne journalière)\n"
+    assert (
+        text == "- Pièce B : sous le seuil choisi tous les jours relevés depuis le 2025-01-02 (moyenne journalière)\n"
+        "~ Pièce D\n"
+    )
     for secret in ("100", "12,4", "12.4", "14", "70:ee"):
         assert secret not in text
-    write_cold_file([], {"suivies": 0, "sans_mesure": 0}, unreadable=cold_unreadable("{oops"))
+    write_cold_file([], {"suivies": 0, "sans_mesure": 0}, [], unreadable=cold_unreadable("{oops"))
     assert path.read_text() == ""  # the rooms to follow are unknown: an open alert is not closed
-    write_cold_file([], {"suivies": 0, "sans_mesure": 0}, unreadable=cold_unreadable('{"threshold": 14, "rooms": []}'))
+    write_cold_file(
+        [], {"suivies": 0, "sans_mesure": 0}, [], unreadable=cold_unreadable('{"threshold": 14, "rooms": []}')
+    )
     assert path.read_text() == "normale\n"
-    assert cold_alerts(store, None) == ([], {"suivies": 0, "froides": 0, "sans_mesure": 0})
+    assert cold_alerts(store, None) == ([], {"suivies": 0, "froides": 0, "sans_mesure": 0}, [])
+
+
+def test_the_same_cold_spell_is_told_once(tmp_path):
+    """collect.yml comments the open issue, and notifies, when the text changes: a day count changed it every
+    night of the spell. A silent day does not move its start (#1190); a new spell has its own."""
+    store = Store(tmp_path, "pw")
+    cfg = {"threshold": 14, "days": 2, "rooms": ["100"]}
+
+    def night(n: int, mean: float | None) -> list[str]:
+        store.merge("200", f"2025-01-{n:02d}", 1000.0)
+        if mean is not None:
+            store.put("2025", "temps", "100", f"2025-01-{n:02d}", [mean, 19.0])
+        return cold_alerts(store, cfg, date(2025, 1, n + 1))[0]
+
+    assert night(1, 18.0) == night(2, 12.0) == []
+    spell = night(3, 12.0)
+    assert spell and "2025-01-02" in spell[0]
+    assert all(night(n, None if n == 5 else 12.0) == spell for n in range(4, 9))
+    assert night(9, 18.0) == night(10, 12.0) == []
+    assert night(11, 12.0) != spell
 
 
 def test_a_followed_room_without_recent_reading_is_not_judged(tmp_path, monkeypatch):
@@ -146,24 +172,39 @@ def test_a_followed_room_without_recent_reading_is_not_judged(tmp_path, monkeypa
 
     def night(rooms, stopped=None):
         cfg = {"threshold": 14, "days": 1, "rooms": rooms}
-        lines, counts = cold_alerts(store, cfg, date(2025, 1, 9), stopped)
-        write_cold_file(lines, counts)
+        write_cold_file(*cold_alerts(store, cfg, date(2025, 1, 9), stopped))
         return path.read_text()
 
     assert night(["100"]) == "" and night(["100", "200"]) == "attente\n"
     assert night(["200"]) == "normale\n"  # the silent room taken out of the list
-    # another room is cold: it is told, the silent one is not
+    # another room is cold: it is told, the silent one is only named as not judged
     store.put("2025", "temps", "300", "2025-01-08", [9.0, 19.0])
-    assert night(["100", "300"]) == "- Pièce B : sous le seuil choisi depuis 1 jour relevé (moyenne journalière)\n"
+    said = "- Pièce B : sous le seuil choisi tous les jours relevés depuis le 2025-01-08 (moyenne journalière)\n"
+    assert night(["100", "300"]) == said + "~ Pièce A\n"
     # a radiator removed for good, declared stopped: it holds the alert no more
     stop = {"room": "100", "from": "2025-01-04", "reason": "retires", "label": ""}
     assert night(["100", "200"], [stop]) == "normale\n"
     assert night(["100", "200"], [{**stop, "from": "2025-02-01"}]) == "attente\n"
 
 
+def test_a_letter_given_to_another_cold_room_is_told(tmp_path, monkeypatch):
+    """« Pièce A » since the same day: the text did not change, and the room now followed was never told."""
+    path = tmp_path / "cold.txt"
+    monkeypatch.setenv("COLD_FILE", str(path))
+    before = {"rooms": ["100", "200"]}
+    lines = ["Pièce A : sous le seuil"]
+    assert letters_moved(before, {"rooms": ["300", "200"]}, lines)
+    assert letters_moved(before, {"rooms": ["200"]}, lines)
+    for same in ({"rooms": ["100", "200", "300"]}, {"rooms": ["100", "300"]}, before, None):
+        assert not letters_moved(before, same, lines)
+    assert not letters_moved(None, before, lines)
+    write_cold_file(lines, {"suivies": 2, "sans_mesure": 0}, [], moved=True)
+    assert path.read_text() == "remplacee\n- Pièce A : sous le seuil\n"
+
+
 def test_an_empty_archive_is_not_judged(tmp_path):
     cfg = {"threshold": 14, "days": 1, "rooms": ["100"]}
-    assert cold_alerts(Store(tmp_path, "pw"), cfg) == ([], {"suivies": 1, "froides": 0, "sans_mesure": 1})
+    assert cold_alerts(Store(tmp_path, "pw"), cfg) == ([], {"suivies": 1, "froides": 0, "sans_mesure": 1}, ["Pièce A"])
 
 
 def test_log_line_gives_counts_only():
@@ -182,3 +223,10 @@ def test_nombre_agrees_the_noun():
     assert nombre(1, "module") == "1 module"
     assert nombre(2, "module") == "2 modules"
     assert nombre(3, "mise à jour détectée", "mises à jour détectées") == "3 mises à jour détectées"
+
+
+def test_the_texts_say_what_the_public_issue_holds():
+    """The line carries the date of the first cold day: every text saying what is public says so."""
+    root = Path(__file__).resolve().parents[1]
+    for path in ("README.md", "web/src/views/coldalert.ts", "web/src/views/settings.ts"):
+        assert "la date du premier jour froid" in (root / path).read_text(encoding="utf-8"), path

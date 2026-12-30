@@ -81,6 +81,9 @@ REFUSAL_HOLDS_PERIOD = True
 # The pseudonyms the functions send in place of the names ("Pièce A", "Capteur B", #717 "prise 1"):
 # never a name.
 PSEUDONYM = re.compile(r"\b(?:(?:Pièce|Capteur) [A-Z]+|prise \d+)\b")
+# Words the facts write themselves (« usage »: « chauffe-eau »): a room or a plug named so by the household says
+# nothing more, and refusing it would refuse every text (the whole name only: « chauffage de Paul » is a name).
+FACT_WORDS = frozenset({"chauffage", "chauffe-eau", "eau chaude", "compteur Linky"})
 _MIN_ID = 4  # a shorter purely numeric id ("100") is also a number of the facts: not checkable
 _MIN_NAME = 3
 
@@ -175,6 +178,14 @@ def key_refused(err: BaseException) -> bool:
     return isinstance(error, dict) and error.get("type") == "billing_error"
 
 
+def holds_every_text(err: BaseException) -> bool:
+    """What stops one text and would stop the next one too: the key, the network, Anthropic, a cap or the
+    breaker. Anything else (facts that cannot be computed or sent) is that text's own."""
+    import anthropic
+
+    return isinstance(err, anthropic.APIError | IABlocked | CallCapReached)
+
+
 # ------------------------------------------------------------------ every request goes through here
 def _before_call(name: str) -> None:
     """Checked before every request, before the per-run cap: the caps of the day and of the month and
@@ -260,7 +271,7 @@ def leaks(sent: str, store: Store, labels: tuple[str, ...] = ()) -> int:
     sent = PSEUDONYM.sub(" ", sent)
     names, ids = forbidden_values(store)
     found = 0
-    for value in names | ids:
+    for value in (names | ids) - FACT_WORDS:
         if re.search(rf"(?<![\w]){re.escape(value)}(?![\w])", sent):
             found += 1
     return found

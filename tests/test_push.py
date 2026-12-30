@@ -294,9 +294,20 @@ def test_a_message_names_the_screen_and_carries_no_value_and_no_name():
     assert json.loads(push.payload(push.TRIAL))["url"] == "#parametres-objectifs"
 
 
+def test_a_document_set_aside_is_not_told_as_a_lost_night():
+    """#855: the night is saved and published, one document apart: « les données d'hier ne sont pas arrivées »
+    would be false. Sent to the devices that chose « collecte »."""
+    [event] = push.parse_events("documents\n")[0]
+    m = json.loads(push.payload(event))
+    assert m["tag"] == "collecte" and "enregistré" in m["body"] and "échoué" not in m["title"]
+    assert not re.search(r"\d", m["title"] + m["body"])
+    subs = {1: push.parse_subscription(sub(alertes=["collecte"])), 2: push.parse_subscription(sub(alertes=["jour"]))}
+    assert push.plan([event], subs) == [(1, event)]
+
+
 def test_each_link_is_a_page_of_the_app():
     router = (ROOT / "web" / "src" / "router.ts").read_text(encoding="utf-8")
-    for kind in [*push.KINDS, "essai"]:
+    for kind in [*push.KINDS, *push.VARIANTS, "essai"]:
         page = push.MESSAGES[kind][2].removeprefix("#")
         if page.startswith(("parametres-", "usages-")):
             assert re.search(rf"^  {page.split('-', 1)[1]}: '", router, re.M), page
@@ -494,6 +505,9 @@ def test_each_alert_step_tells_the_notifications_what_it_told_the_issue():
         step = alerts[name]
         assert step["env"]["PUSH_FILE"] == "${{ runner.temp }}/push.txt", name
         run = step["run"]
+        if name == "Alerte en cas d'échec":  # one of two words, chosen above in the step
+            assert set(re.findall(r"^\s*word=(\w+)", run, re.M)) == {code, *push.VARIANTS}
+            run = run.replace('echo "$word"', f"echo {code}")
         told = re.findall(r'echo "?(\w+)( \$day)?"? >> "\$PUSH_FILE"', run)
         assert told and {t[0] for t in told} == {code}, name
         assert all(bool(t[1]) == (code == "jour") for t in told), name
@@ -569,6 +583,8 @@ STEP_CASES = [
     # step, files, open issue, its last text, what gh did, what the phone is told
     ("Alerte en cas d'échec", {}, "", "", "create", "collecte\n"),
     ("Alerte en cas d'échec", {}, "9", "", "comment", "collecte\n"),
+    ("Alerte en cas d'échec", {"REFUSED": "2025, linky"}, "", "", "create", "documents\n"),
+    ("Alerte en cas d'échec", {"REFUSED": "2025, linky"}, "9", "", "comment", "documents\n"),
     ("Alerte jetons à renouveler", {"RENEW_FILE": "- un\n"}, "", "", "create", "jeton\n"),
     ("Alerte jetons à renouveler", {"RENEW_FILE": "- un\n"}, "3", "- un", "", ""),
     ("Alerte jetons à renouveler", {"RENEW_FILE": "- un\n"}, "3", "- autre", "comment", "jeton\n"),
@@ -596,6 +612,31 @@ STEP_CASES = [
         "",
     ),
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "3", "Plus aucune pièce relevée", "comment", "froid\n"),
+    # one of two rooms is warm again: said, without waking the phone, then nothing more
+    (
+        "Alerte froid prolongé",
+        {"COLD_FILE": "- Pièce B : x\n"},
+        "3",
+        "Bla :\n\n- Pièce A : x\n- Pièce B : x",
+        "comment",
+        "",
+    ),
+    ("Alerte froid prolongé", {"COLD_FILE": "- Pièce B : x\n"}, "3", "Bla :\n\n- Pièce B : x\n\nBla.", "", ""),
+    # the other one is only silent: what the issue says of it stands; another silent room hides nothing
+    ("Alerte froid prolongé", {"COLD_FILE": "- Pièce B : x\n~ Pièce A\n"}, "3", "- Pièce A : x\n- Pièce B : x", "", ""),
+    (
+        "Alerte froid prolongé",
+        {"COLD_FILE": "- Pièce B : x\n~ Pièce C\n"},
+        "3",
+        "- Pièce A : x\n- Pièce B : x",
+        "comment",
+        "",
+    ),
+    ("Alerte froid prolongé", {"COLD_FILE": "- Pièce B : x\n~ Pièce A\n"}, "3", "- Pièce A : x", "comment", "froid\n"),
+    ("Alerte froid prolongé", {"COLD_FILE": "- Pièce B : x\n~ Pièce A\n"}, "3", "- Pièce B : x", "", ""),
+    # the followed rooms changed: the same letter, cold since the same day, is another room
+    ("Alerte froid prolongé", {"COLD_FILE": "remplacee\n- Pièce A : x\n"}, "3", "- Pièce A : x", "comment", "froid\n"),
+    ("Alerte froid prolongé", {"COLD_FILE": "remplacee\n- Pièce A : x\n"}, "", "", "create", "froid\n"),
     # #1174: not measured (empty) changes nothing
     ("Alerte froid prolongé", {"COLD_FILE": ""}, "3", "- un", "", ""),
     ("Alerte froid prolongé", {"COLD_FILE": "autre chose\n"}, "3", "- un", "", ""),
