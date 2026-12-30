@@ -1,5 +1,23 @@
 # Historique des versions
 
+## v3.8.4 — 30 décembre 2026 : la bonne raison, la bonne année
+
+### Application
+
+#### Bugs corrigés
+
+- **« Cette semaine »** nomme les bonnes années au passage du nouvel an (« 2025–2026 »), comme les jours manquants d'une
+  période à cheval sur deux années.
+- **Sur « 12 mois »**, la station, les volets et le refroidissement écrivent les mêmes dates que les autres cartes quand un
+  29 février tombe dedans.
+- **Vue simple** : une pièce écartée l'est pour sa vraie raison, y compris une chambre du groupe « Chambres » ; la
+  température du jour et la moyenne du mois viennent du même thermomètre, et un radiateur muet n'est plus dit « Il fait
+  bon ».
+- **« Expliquer un mois »** ne dit plus « plus mesurée » d'une pièce qui était hors ligne un an plus tôt et répond
+  aujourd'hui.
+- **« Ma journée »** compte le même nombre de radiateurs mesurés dans la vue par pièce et dans la vue « Chambres », même
+  quand une chambre est arrêtée exprès (#1190).
+
 ## v3.8.3 — 30 décembre 2026 : des prix et un budget justes au passage de l'année
 
 ### Application

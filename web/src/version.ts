@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Budget : l’alerte de décembre s’arrête avec l’année.',
-  'Contrat et prix : le prix affiché est celui du jour.',
-  'Simulateurs : un prix proposé suit de nouveau votre contrat ; videz le champ si un ancien prix y est resté.',
+  'La semaine du nouvel an est comparée aux bonnes années.',
+  'Vue simple : une pièce laissée de côté l’est avec la vraie raison.',
+  'Vue simple : la température du jour et la moyenne du mois viennent du même thermomètre.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
