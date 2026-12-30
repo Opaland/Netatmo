@@ -6,6 +6,7 @@ Fictitious data only. The scripts run against local bare repositories (no networ
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -525,3 +526,88 @@ def test_readme_says_a_rekey_between_two_copies_is_refused():
     text = (ROOT / "README.md").read_text()
     section = text.split("### Branche des données", 1)[1].split("\n### ", 1)[0]
     assert "Changer la phrase de passe" in section and "tout** l'historique" in section
+
+
+@needs_git
+def test_a_month_set_aside_by_a_restore_is_refused_with_the_way_out(tmp_path):
+    """#1188: main restored from an older backup, whose restore moved a newer month aside, then copied to
+    the `data` branch that still has it. Refused, said in words; both ways out of the README, played."""
+    from collector.backup import FORMAT, restore, set_aside_dir
+    from collector.compare import compare_before
+
+    home, rooms = {"id": "h", "name": "Maison fictive"}, [{"id": "100", "category": "heating"}]
+    month = "2026-02.hourly.enc.json"
+    origin, runner = _repo(tmp_path)
+    seed, env, out = tmp_path / "seed", _env(tmp_path), tmp_path / "copie"
+    data = seed / "data"
+
+    def push(message: str) -> None:
+        _git(seed, "add", "-A", "data")
+        _git(seed, "commit", "-q", "-m", message)
+        _git(seed, "push", "-q", "origin", "HEAD:main")
+
+    def copy() -> None:
+        r = _run(runner, env, str(SCRIPT), "copier", "main", "data", str(out))
+        assert r.returncode == 0, r.stderr
+        compare_dirs(out / "source" / "data", out / "copie" / "data", PASS)
+
+    def night(hour: str) -> None:
+        store = Store(data, PASS)
+        store.put("2026.hourly", "hourly", "100", hour, 1.0)
+        store.save(home, rooms)
+
+    night("2026-01-01T00")
+    bundle = {
+        "format": FORMAT,
+        "keyinfo": json.loads((data / "keyinfo.json").read_text()),
+        "files": {p.name: json.loads(p.read_text()) for p in data.glob("*.enc.json")},
+    }
+    (tmp_path / "s.json").write_text(json.dumps(bundle))
+    night("2026-02-01T00")
+    assert (data / month).exists()
+    push("data: nuit")
+    copy()
+    assert _run(runner, env, str(SCRIPT), "pousser", str(out), "data").returncode == 0
+
+    restore(tmp_path / "s.json", data, PASS)
+    aside = set_aside_dir(data) / month
+    assert aside.exists() and not (data / month).exists()
+    push("data: restauration")
+    copy()
+    with pytest.raises(CompareError) as err:
+        compare_before(out / "avant" / "data", out / "copie" / "data", PASS)
+    said = str(err.value)
+    assert month in said and "restore-backup" in said and "data-avant-restauration/" in said
+    assert "rien n'est envoyé" in said.lower() and "README" in said
+
+    # way out 2: the restored state is the one wanted. The branch `data` deleted (its data/ is in the
+    # history of main, `copier` has just checked it), the copy makes it again.
+    _git(origin, "branch", "-D", "data")
+    copy()
+    assert compare_before(out / "avant" / "data", out / "copie" / "data", PASS) == 0
+    _git(origin, "branch", "data", "main~1")
+
+    # way out 1: the month put back beside what was restored
+    shutil.copy(aside, data / month)
+    assert "2026-02-01T00" in Store(data, PASS).doc("2026.hourly")["hourly"]["100"]
+    push("data: mois remis")
+    copy()
+    assert compare_before(out / "avant" / "data", out / "copie" / "data", PASS) == 0
+
+
+def test_a_lost_file_that_is_no_month_is_refused_without_naming_a_restore(tmp_path):
+    from collector.compare import compare_before
+
+    a, before = tmp_path / "a", tmp_path / "avant"
+    _folder(a)
+    shutil.copytree(a, before)
+    (before / "volets.enc.json").write_text((before / "meta.enc.json").read_text())
+    with pytest.raises(CompareError) as err:
+        compare_before(before, a, PASS)
+    assert "restore-backup" not in str(err.value)
+
+
+def test_readme_says_what_to_do_after_a_restore():
+    text = (ROOT / "README.md").read_text()
+    section = text.split("### Branche des données", 1)[1].split("\n### ", 1)[0]
+    assert "data-avant-restauration/" in section and "restauration" in section

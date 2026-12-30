@@ -12,11 +12,19 @@ import json
 from pathlib import Path
 
 from .crypto import DecryptError, decrypt_json
-from .storage import Store
+from .storage import MONTH_NAME, Store
 
 
 class CompareError(SystemExit):
     pass
+
+
+# #1188: the likely cause of a lost monthly file, and where the ways out are written.
+AFTER_RESTORE = (
+    " Un fichier mensuel manque : c'est ce que laisse une restauration (restore-backup), qui met de côté, dans "
+    "data-avant-restauration/, les mois absents de la sauvegarde. Rien n'est envoyé. Remettez-le dans data/ de la "
+    "source, ou suivez README, « Branche des données », « Après une restauration »."
+)
 
 
 def compare_dirs(source: Path, copy: Path, passphrase: str) -> tuple[int, int]:
@@ -48,7 +56,9 @@ def compare_before(before: Path, copy: Path, passphrase: str) -> int:
         return 0
     lost = sorted({p.name for p in before.glob("*.json")} - {p.name for p in copy.glob("*.json")})
     if lost:
-        raise CompareError(f"La copie perdrait des fichiers de la destination : {lost}")
+        month = any(MONTH_NAME.match(n.removesuffix(".enc.json")) for n in lost)
+        why = AFTER_RESTORE if month else ""
+        raise CompareError(f"La copie perdrait des fichiers de la destination : {lost}.{why}")
     try:
         old = Store(before, passphrase).file_totals()
     except DecryptError as exc:

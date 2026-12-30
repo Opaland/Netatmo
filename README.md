@@ -299,6 +299,19 @@ l'ancien `data/` de la destination ne s'ouvre plus avec la phrase actuelle : la 
 en le disant, rien n'est envoyé. Ne forcez rien : gardez la sauvegarde de l'étape 1 ; la suite est
 à décider (#529).
 
+**Après une restauration** (`restore-backup`, plus haut) de la source : les mois absents de la sauvegarde ont été
+mis de côté dans `data-avant-restauration/`, la destination les a encore, et la copie est refusée (« La copie
+perdrait des fichiers de la destination », suivi de leurs noms) ; rien n'est envoyé (#1188). Deux façons d'en sortir :
+
+- **garder ces mois** : remettez les fichiers nommés de `data-avant-restauration/` dans `data/` de la source,
+  lancez `python -m collector verify`, commitez, puis relancez la copie. Ils sont relus par-dessus ce qui a été
+  restauré : pour ces mois-là, vous revenez aux valeurs d'avant la restauration. Un fichier que `restore-backup`
+  a dit « illisible avec sa clé » ne se remet pas ;
+- **s'en tenir à la sauvegarde**, dans le sens **main → data** seulement, et si `DATA_BRANCH` n'est pas `data` :
+  supprimez la branche `data` sur GitHub, puis relancez la copie, qui la recrée. Rien n'est perdu quand le refus
+  est celui-ci : le workflow vient de vérifier que ce `data/` est dans l'historique de `main`. Ne supprimez
+  jamais `main` ; dans l'autre sens, seule la première façon convient.
+
 En local, avec `DATA_BRANCH=data` : `git fetch origin data && git worktree add ../donnees origin/data`,
 puis `DATA_DIR=../donnees/data python -m collector verify`. `python -m collector comparer A B` dit si
 deux dossiers chiffrés ont les mêmes fichiers et les mêmes totaux, sans afficher de valeur.
