@@ -14,8 +14,12 @@ let draft: FloorPlan | null = null;
 let loadedFor: Dataset | null = null;
 /** The last change of this tab: an earlier one that ends its writing does not undo it. */
 let last = 0;
+/** What was shown before changes that did not fit (`planFull`): they stay on the screen, and go with the next one. */
+let unfit: FloorPlan | null = null;
 onDatasetLoaded(() => {
+  if (unfit && ds && ds === loadedFor) return; // the notes read again (another tab): what is not kept is only here
   draft = null;
+  unfit = null;
   loadedFor = null;
 });
 
@@ -24,6 +28,8 @@ export const sharedPlan = (): FloorPlan | null => parsePlan(((rawDataset() ?? ds
 
 const validDraft = (v: unknown): FloorPlan | null => (v === null ? null : parsePlan(v));
 const canonical = (p: FloorPlan): FloorPlan => parsePlan(JSON.parse(planJson(p))) ?? emptyPlan();
+
+const count = (p: FloorPlan) => p.levels.reduce((n, l) => n + l.rooms.length + l.devices.length, 0);
 
 /** This device's draft (null: none); read once per dataset, the page redrawn if there is one. */
 export function planDraft(): FloorPlan | null {
@@ -49,10 +55,11 @@ export async function setPlanDraft(p: FloorPlan | null): Promise<{ kept: boolean
   const d = ds!;
   const shared = sharedPlan();
   const own = (v: FloorPlan) => (shared && planJson(v) === planJson(shared) ? null : canonical(v));
-  const seen = canonical(currentPlan() ?? emptyPlan());
+  const seen = unfit ?? canonical(currentPlan() ?? emptyPlan());
   const typed = p && canonical(p);
   const mine = ++last;
   let renamed = new Map<string, string>();
+  let full = false;
   draft = typed && own(typed);
   const { value, kept } = await updateNote<FloorPlan | null>(
     NOTE,
@@ -61,17 +68,25 @@ export async function setPlanDraft(p: FloorPlan | null): Promise<{ kept: boolean
     validDraft,
     null,
     (stored) => {
+      full = false;
       if (!typed) return null;
       const now = canonical(stored ?? shared ?? emptyPlan());
       renamed = takenIds(seen, typed, now);
       const free = <T extends { id: string }>(x: T): T => ({ ...x, id: renamed.get(x.id) ?? x.id });
-      return own(merge(seen, { levels: typed.levels.map((l) => ({ ...l, rooms: l.rooms.map(free), devices: l.devices.map(free) })) }, now));
+      const next = merge(seen, { levels: typed.levels.map((l) => ({ ...l, rooms: l.rooms.map(free), devices: l.devices.map(free) })) }, now);
+      full = count(next) > count(canonical(next));
+      return full ? stored : own(next);
     },
     (v) => v === null,
   );
-  if (ds === d && mine === last) draft = value;
+  if (ds === d && mine === last) {
+    unfit = full ? seen : null;
+    draft = full ? typed && own(typed) : value;
+  }
   return { kept, renamed };
 }
+/** #1190: with what another tab added, the last changes go over the bounds of a level: shown, not kept. */
+export const planFull = () => unfit !== null;
 export const planPersisted = () => noteKept(NOTE, ds!.source);
 
 /** What the app shows: this device's draft, else the household's plan; null: no plan at all. */

@@ -16,7 +16,7 @@ import { coverageHtml } from './panel-coverage-view';
 import { html } from '../trusted';
 import { esc } from '../ui';
 import { secretWhere, tokenHint } from './household-secret';
-import { PANEL_SECRET, currentPanel, panelDraft, panelPersisted, setPanelDraft, sharedPanel } from './panel-state';
+import { PANEL_SECRET, currentPanel, panelDraft, panelFull, panelPersisted, setPanelDraft, sharedPanel } from './panel-state';
 import '../simulators.css';
 import '../panel.css';
 
@@ -25,7 +25,10 @@ let message: { ok: boolean; text: string } | null = null;
 const open = new Set<string>();
 
 const rooms = () => (rawDataset() ?? ds)!.meta.rooms.filter((r) => r.category === 'heating' || r.category === 'water_heater');
-const working = (): Panel => (currentPanel() ? parsePanel(currentPanel())! : { boards: [] });
+const working = (): Panel => parsePanel(currentPanel()) ?? { boards: [] };
+/** The panel as the rows of the card show it: a gesture names a place in it (#1190: another tab may have changed the draft since). */
+let shown: Panel = { boards: [] };
+const asShown = (): Panel => parsePanel(shown) ?? { boards: [] };
 const newBreaker = (): Breaker => ({ label: '', amps: 0, use: 'autre', room: '', off: false });
 const newRow = (): Row => ({ rcd: '', breakers: [newBreaker()] });
 
@@ -89,18 +92,20 @@ function statusHtml(repo: string): string {
       : '';
   return `${p ? `<p class="hint" id="panel-cut">${cut.length ? `Coupé au tableau : <b>${esc(andList(cut))}</b>. Sans relevé, ${cut.length > 1 ? 'ces pièces sont dites' : 'cette pièce est dite'} « coupée au tableau », pas « hors ligne ».` : 'Aucune pièce n’a tous ses circuits de chauffage notés coupés.'}</p>` : ''}
     ${coverageHtml(p, open.has('coverage'))}
-    <p class="hint muted">${esc(state)}${panelPersisted() ? '' : ' Ce navigateur n’a pas pu le garder : il dure jusqu’au verrouillage.'}</p>
+    <p class="hint muted">${panelFull() ? 'Pas gardé sur cet appareil.' : esc(state)}${panelPersisted() ? '' : ' Ce navigateur n’a pas pu le garder : il dure jusqu’au verrouillage.'}</p>
     ${
       draft
-        ? `<div class="controls">${hasToken() && repo ? '<button type="button" class="btn secondary" id="panel-save">Enregistrer pour le foyer</button>' : ''}<button type="button" class="link" id="panel-reset">${shared ? 'Revenir au tableau du foyer' : 'Effacer la saisie'}</button></div>
+        ? `<div class="controls">${hasToken() && repo && !panelFull() ? '<button type="button" class="btn secondary" id="panel-save">Enregistrer pour le foyer</button>' : ''}<button type="button" class="link" id="panel-reset">${shared ? 'Revenir au tableau du foyer' : 'Effacer la saisie'}</button></div>
           <p class="hint muted">${hasToken() && repo ? `${secretWhere(PANEL_SECRET)} le tableau saisi (noms des circuits, pièces).` : tokenHint}</p>`
         : ''
     }
+    ${panelFull() ? alert('bad', 'Dernier changement non enregistré', `Avec ce qu’un autre onglet a ajouté, le tableau dépasse ses limites (${MAX_BOARDS} tableaux, ${MAX_ROWS} rangées par tableau, ${MAX_BREAKERS} disjoncteurs). Votre saisie reste affichée ici : retirez une ligne pour qu’elle soit gardée.`) : ''}
     ${message ? alert(message.ok ? 'good' : 'bad', message.text) : ''}`;
 }
 
 export function mountPanelEditor(card: HTMLElement, repoOf: () => string) {
   const p = currentPanel();
+  shown = working();
   card.innerHTML = html(`<section class="card" id="panel-card" aria-labelledby="panel-title">
     <div class="card-head"><h2 id="panel-title" tabindex="-1">Tableau électrique</h2>${scopeTag('foyer')}</div>
     <p class="hint muted">Notez vos disjoncteurs : une pièce dont le circuit de chauffage est coupé exprès n’est plus dite « hors ligne ».</p>
@@ -118,10 +123,27 @@ export function mountPanelEditor(card: HTMLElement, repoOf: () => string) {
 /** Apply a change on this device and redraw at once; the sealing ends later. */
 function commit(card: HTMLElement, repo: () => string, next: Panel, redraw: 'all' | 'status' = 'all') {
   message = null;
-  const saved = setPanelDraft(next);
+  const wasFull = panelFull();
+  const saved = setPanelDraft(next, shown);
+  shown = next;
   if (redraw === 'all') mountPanelEditor(card, repo);
   else drawStatus(card, repo);
-  void saved.then((ok) => !ok && card.isConnected && drawStatus(card, repo));
+  void saved.then((ok) => {
+    if (!card.isConnected) return;
+    // #1190: another tab changed it too: redrawn, but never under a field being typed (its rows stay those of `shown`)
+    if (panelJson(working()) !== panelJson(shown) && (redraw === 'all' || !card.contains(document.activeElement))) redrawAll(card, repo);
+    else if (!ok || wasFull || panelFull()) drawStatus(card, repo);
+  });
+}
+
+/** The rows as they are now; the focus stays on its control only if that still speaks of the same row. */
+function redrawAll(card: HTMLElement, repo: () => string) {
+  const id = card.contains(document.activeElement) ? document.activeElement!.id : '';
+  const [b, r, i] = (id.match(/\d+/g) ?? []).map(Number);
+  const item = () => JSON.stringify(i === undefined ? (shown.boards[b]?.rows[r] ?? shown.boards[b]) : shown.boards[b]?.rows[r]?.breakers[i]);
+  const before = item();
+  mountPanelEditor(card, repo);
+  if (id) card.querySelector<HTMLElement>(item() === before ? `#${id}` : '#panel-title')?.focus({ preventScroll: true });
 }
 
 function drawStatus(card: HTMLElement, repo: () => string) {
@@ -166,7 +188,7 @@ function bind(card: HTMLElement, repo: () => string) {
   const on = (sel: string, run: (el: HTMLElement, p: Panel) => void) =>
     card.querySelectorAll<HTMLElement>(sel).forEach((el) =>
       el.addEventListener('click', () => {
-        const p = working();
+        const p = asShown();
         run(el, p);
         const next = after(el, p);
         commit(card, repo, p);
@@ -201,14 +223,14 @@ function bind(card: HTMLElement, repo: () => string) {
   card.dataset.live = ''; // unsaved.ts
   card.querySelectorAll<HTMLInputElement>('[data-pn-board]').forEach((f) =>
     f.addEventListener('change', () => {
-      const p = working();
+      const p = asShown();
       p.boards[Number(f.dataset.pnBoard)].name = f.value = cleanName(f.value);
       commit(card, repo, p, 'status');
     }),
   );
   card.querySelectorAll<HTMLSelectElement>('[data-pn-rcd]').forEach((f) =>
     f.addEventListener('change', () => {
-      const p = working();
+      const p = asShown();
       const [b, r] = at(f.dataset.pnRcd!);
       p.boards[b].rows[r].rcd = RCD_TYPES.find((t) => t === f.value) ?? '';
       commit(card, repo, p);
@@ -216,7 +238,7 @@ function bind(card: HTMLElement, repo: () => string) {
   );
   card.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-pn-f]').forEach((f) =>
     f.addEventListener('change', () => {
-      const p = working();
+      const p = asShown();
       const [b, r, i] = at(f.dataset.pnAt!);
       const c = p.boards[b]?.rows[r]?.breakers[i];
       if (!c) return;

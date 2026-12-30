@@ -217,10 +217,10 @@ export function extent(level: PlanLevel): { w: number; h: number } {
   return { w, h };
 }
 
-/** An id not used anywhere in the plan, `prefix` + a number. */
+/** A new id, `prefix` + the time: never one of a room taken off, another tab may still show it (#1190). */
 export function freeId(p: FloorPlan, prefix: 'p' | 'a'): string {
   const used = new Set(p.levels.flatMap((l) => [...l.rooms.map((r) => r.id), ...l.devices.map((d) => d.id)]));
-  for (let i = 1; ; i++) if (!used.has(`${prefix}${i}`)) return `${prefix}${i}`;
+  for (let t = Date.now(); ; t++) if (!used.has(prefix + t.toString(36))) return prefix + t.toString(36);
 }
 
 /** #1190: the ids given here to new items that another tab gave to its own meanwhile (`now`), and the free ones they take. */

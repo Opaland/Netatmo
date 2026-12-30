@@ -582,6 +582,26 @@ try {
     await page.locator('#panel-card [data-pn-board]').nth(n).waitFor(SHORT).catch(() => undefined);
     const now = await boards(page);
     check(now[0] === 'Garage' && now.length === n + 1, `deux onglets : tableau électrique ${JSON.stringify(now)} pour ${n + 1} tableaux, le premier « Garage »`);
+    // a breaker taken off in one; in the other, whose rows stay under the caret, the next one renamed then taken off
+    const names = (p) => p.locator('[data-pn-row="0-0"] [data-pn-f="label"]').evaluateAll((l) => l.map((x) => x.value));
+    await reopen(other);
+    for (const p of [page, other]) await p.locator('#pn-0-0-summary').click();
+    const before = await names(page);
+    check(before.length >= 4, `deux onglets : ${before.length} disjoncteurs dans la première rangée, 4 attendus au moins`);
+    await other.bringToFront();
+    await other.locator('#pn-0-0-1-label').fill('Renommé'); // the caret holds the redraw back
+    await page.bringToFront();
+    await page.locator('#pn-0-0-0-remove').click();
+    await ready(page);
+    await other.bringToFront();
+    await other.locator('#pn-0-0-2-label').focus();
+    await ready(other);
+    await frames(other);
+    check(JSON.stringify(await names(other)) === JSON.stringify([before[0], 'Renommé', ...before.slice(2)]), `deux onglets : les rangées ont bougé sous la saisie (${JSON.stringify(await names(other))})`);
+    await other.locator('#pn-0-0-1-remove').click();
+    const left = JSON.stringify(before.slice(2));
+    await other.waitForFunction((v) => JSON.stringify([...document.querySelectorAll('[data-pn-row="0-0"] [data-pn-f="label"]')].map((x) => x.value)) === v, left, SHORT).catch(() => undefined);
+    check(JSON.stringify(await names(other)) === left, `deux onglets : retirer « Renommé » laisse ${JSON.stringify(await names(other))} au lieu de ${left}`);
     await ctx.close();
   });
 

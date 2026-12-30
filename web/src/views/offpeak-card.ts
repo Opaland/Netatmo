@@ -18,6 +18,8 @@ let message: { ok: boolean; text: string } | null = null;
 /** The form stays open once used (it is redrawn after each save). */
 let formOpen = false;
 
+const messageHtml = () => (message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : '');
+
 export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
   if (!el || !ds) return;
   const hc = offPeakNow(() => el.isConnected && mountOffPeak(el, repo));
@@ -55,10 +57,17 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
       </div>
     </details>
     ${ds.source === 'demo' ? '' : explainHtml(typed, lastDay(), ds.records.map((r) => r.day), contractInfo().shared, hasToken() && !!repo() ? null : tokenHint)}
-    ${message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : ''}
+    <div id="hc-msg">${messageHtml()}</div>
   </section>`);
   const keep = (ranges: TypedRange[], done: string) =>
     void setTypedRanges(ranges, typed).then((kept) => {
+      if (kept === 'full') {
+        // not redrawn: what was typed stays in the form
+        message = { ok: false, text: `Plages non enregistrées : avec celles qu’un autre onglet vient d’ajouter, il y en aurait plus de ${MAX_RANGES}. Votre saisie reste affichée ici : retirez une plage, ici ou dans l’autre onglet, puis enregistrez de nouveau.` };
+        const zone = el.querySelector('#hc-msg');
+        if (zone) zone.innerHTML = html(messageHtml());
+        return;
+      }
       message = { ok: true, text: kept ? `${done}.` : `${done} (gardées jusqu’au verrouillage seulement : cet appareil n’a pas pu les chiffrer).` };
       if (el.isConnected) mountOffPeak(el, repo);
     });

@@ -42,7 +42,7 @@ import { deviceMark, fitPlanText, roomLabel, watchPlanText } from '../plan-text'
 import { html } from '../trusted';
 import { esc } from '../ui';
 import { secretWhere, tokenHint } from './household-secret';
-import { PLAN_SECRET, currentPlan, planDraft, planPersisted, setPlanDraft, sharedPlan } from './plan-state';
+import { PLAN_SECRET, currentPlan, planDraft, planFull, planPersisted, setPlanDraft, sharedPlan } from './plan-state';
 import '../plan.css';
 import '../simulators.css';
 
@@ -88,13 +88,14 @@ const working = (): FloorPlan => clone(currentPlan() ?? emptyPlan());
  */
 function commit(card: HTMLElement, repo: () => string, next: FloorPlan, redraw: 'all' | 'drawing' = 'all') {
   message = null;
+  const wasFull = planFull();
   const saved = setPlanDraft(next);
   if (redraw === 'all') mountPlanEditor(card, repo);
   else drawParts(card, repo, next);
   void saved.then(({ kept, renamed }) => {
     const id = selected && renamed.get(selected);
     if (id) selected = id; // #1190: another tab had just given this id to its own item
-    if ((!kept || id) && card.isConnected) mountPlanEditor(card, repo);
+    if ((!kept || id || wasFull || planFull()) && card.isConnected) mountPlanEditor(card, repo);
   });
 }
 
@@ -202,9 +203,10 @@ export function mountPlanEditor(card: HTMLElement | null, repo: () => string) {
     <div id="plan-edit-items">${itemsList(l)}</div>
     <div id="plan-edit-form">${itemForm(sel)}</div>
     ${tooBig ? alert('warn', 'Plan trop grand pour le foyer', `${tooBig}. Retirez des pièces ou des appareils, ou raccourcissez des noms.`) : ''}
-    <p class="hint muted">${pending ? (planPersisted() ? 'Appliqué sur cet appareil, pas encore pour le foyer.' : 'Appliqué jusqu’au verrouillage : ce navigateur ne peut pas le garder.') : shared ? 'Enregistré pour le foyer.' : 'Rien d’enregistré pour le foyer.'} ${secretWhere(PLAN_SECRET).replace(' Contenu envoyé :', '')}</p>
+    ${planFull() ? alert('bad', 'Dernier changement non enregistré', `Avec ce qu’un autre onglet a ajouté, un niveau dépasse ${MAX_ROOMS} pièces ou ${MAX_DEVICES} appareils. Votre saisie reste affichée ici : retirez une pièce ou un appareil pour qu’elle soit gardée.`) : ''}
+    <p class="hint muted">${planFull() ? 'Pas gardé sur cet appareil.' : pending ? (planPersisted() ? 'Appliqué sur cet appareil, pas encore pour le foyer.' : 'Appliqué jusqu’au verrouillage : ce navigateur ne peut pas le garder.') : shared ? 'Enregistré pour le foyer.' : 'Rien d’enregistré pour le foyer.'} ${secretWhere(PLAN_SECRET).replace(' Contenu envoyé :', '')}</p>
     <div class="controls">
-      <button type="button" class="btn secondary" id="plan-save" ${canWrite && pending && !tooBig ? '' : 'disabled'}>Enregistrer pour le foyer</button>
+      <button type="button" class="btn secondary" id="plan-save" ${canWrite && pending && !tooBig && !planFull() ? '' : 'disabled'}>Enregistrer pour le foyer</button>
       ${pending && shared ? '<button type="button" class="link" id="plan-reset">Revenir à la version du foyer</button>' : ''}
     </div>
     <p class="hint muted">${demo ? 'Démo : appliqué sur cet appareil seulement, rien n’est envoyé.' : hasToken() ? 'Partagé avec les autres appareils après la prochaine collecte.' : tokenHint}</p>
@@ -262,7 +264,7 @@ export function mountPlanEditor(card: HTMLElement | null, repo: () => string) {
     f.addEventListener('change', () => {
       const next = working(); // at the time of the gesture: a field typed just before is in it
       const x = itemOf(levelOf(next), selected);
-      if (!x) return;
+      if (!x) return mountPlanEditor(card, repo); // taken off in another tab
       const k = f.dataset.planF!;
       const v = f.value;
       const n = Number(v);

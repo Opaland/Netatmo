@@ -7,7 +7,7 @@ import { datasetDoc, ds } from '../app';
 import { type Dataset, loadRoom30 } from '../data';
 import { loadNote, updateNote } from '../local-store';
 import { merge } from '../merge';
-import { type HcPeriod, type OffPeak, type TypedRange, parseHcRanges, periodsFromR30, resolveOffPeak } from '../offpeak';
+import { type HcPeriod, MAX_RANGES, type OffPeak, type TypedRange, parseHcRanges, periodsFromR30, resolveOffPeak } from '../offpeak';
 import type { Room30 } from '../room30';
 
 /** #441: days of half hours read: the 365 of the solar simulator, and a margin before them. */
@@ -58,16 +58,19 @@ export async function typedRangesOf(d: Dataset): Promise<TypedRange[]> {
 
 /**
  * Keep the ranges as typed over those the form showed (empty: forget them); false when they could not be kept
- * encrypted (until locking). #1190: a range another tab kept meanwhile stays, once.
+ * encrypted (until locking). #1190: a range another tab kept meanwhile stays, once; « full »: with it there are
+ * more than MAX_RANGES, nothing is changed.
  */
-export async function setTypedRanges(ranges: TypedRange[], shown: TypedRange[]): Promise<boolean> {
+export async function setTypedRanges(ranges: TypedRange[], shown: TypedRange[]): Promise<boolean | 'full'> {
   const d = ds!;
   const clean = parseHcRanges(ranges);
+  let full = false;
   const change = (now: TypedRange[]) => {
-    const all = merge(shown, clean, now).map((r) => JSON.stringify(r));
-    return parseHcRanges([...new Set(all)].map((r) => JSON.parse(r)));
+    const all = new Set(merge(shown, clean, now).map((r) => JSON.stringify(r)));
+    full = all.size > MAX_RANGES;
+    return full ? now : parseHcRanges([...all].map((r) => JSON.parse(r)));
   };
   const { kept } = await updateNote(NOTE, d.source, d.key, parseHcRanges, [] as TypedRange[], change, (l) => !l.length);
   typedDoc.reset();
-  return kept;
+  return full ? 'full' : kept;
 }

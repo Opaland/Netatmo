@@ -38,16 +38,31 @@ function byId(seen: Obj[], typed: Obj[], now: Obj[]): Obj[] {
   return out;
 }
 
-/** Items without an id (breakers, roofs, ranges): found as they were shown, else at their place. */
+/** `b`, found where `a` was shown: the same item changed since, or another one that took its place? */
+function akin(a: unknown, b: unknown): boolean {
+  if (!isObj(a) || !isObj(b)) return false;
+  if (Object.values(a).some(Array.isArray)) return true; // a board, a row: its items are looked up one by one
+  if (a.label) return a.label === b.label; // what a person knows a breaker by
+  return Object.keys(a).filter((k) => a[k] && !same(a[k], b[k])).length <= 1;
+}
+
+/**
+ * Items without an id (breakers, roofs, ranges): found as they were shown, else at their place when it is surely
+ * the same one. Not sure: nothing is taken off, and what was changed here is added.
+ */
 function byPlace(seen: unknown[], typed: unknown[], now: unknown[]): unknown[] {
   const out = [...now];
+  const as = (i: number) => (same(out[i], seen[i]) ? i : out.findIndex((x) => same(x, seen[i])));
+  const once = (list: unknown[], x: unknown) => list.filter((y) => same(x, y)).length === 1;
+  // new items go last: one shown further on and still at its place says that none before it was taken off
+  const held = (i: number) => seen.some((s, j) => j > i && same(s, out[j]) && once(seen, s) && once(out, s));
   const place = (i: number) => {
-    if (same(out[i], seen[i])) return i;
-    const at = out.findIndex((x) => same(x, seen[i]));
-    // changed in the other tab, unless it is another of the items shown (this one was taken off)
-    return at >= 0 ? at : i < out.length && !seen.some((s) => same(s, out[i])) ? i : -1;
+    const at = as(i);
+    return at >= 0 || i >= out.length || seen.some((s) => same(s, out[i])) ? at : held(i) || akin(seen[i], out[i]) ? i : -1;
   };
-  if (typed.length === seen.length) {
+  // as many, but one of them moved: taken off and added at once (ranges; a change that did not fit)
+  const moved = typed.some((t, i) => !same(t, seen[i]) && seen.some((s) => same(s, t)));
+  if (typed.length === seen.length && !moved) {
     const at = seen.map((s, i) => (same(s, typed[i]) ? null : place(i))); // before any change
     at.forEach((j, i) => {
       if (j === null) return;
@@ -63,7 +78,7 @@ function byPlace(seen: unknown[], typed: unknown[], now: unknown[]): unknown[] {
     return k < 0;
   });
   for (const i of gone.reverse()) {
-    const j = place(i);
+    const j = as(i);
     if (j >= 0) out.splice(j, 1);
   }
   return [...out, ...added];

@@ -104,10 +104,13 @@ describe('#202 plan de la maison : géométrie', () => {
     expect(extent({ id: 'rdc', rooms: [], devices: [] })).toEqual({ w: 0, h: 0 });
   });
 
-  it('freeId: a number not used, rooms and devices alike', () => {
+  it('freeId: never an id used, nor one of a room taken off (#1190)', () => {
     const p = parsePlan({ levels: [{ id: 'rdc', rooms: [room('p1', 0, 0, 1, 1), room('p2', 0, 0, 1, 1)], devices: [{ id: 'a1', kind: 'prise', ref: '', x: 0, y: 0 }] }] })!;
-    expect(freeId(p, 'p')).toBe('p3');
-    expect(freeId(p, 'a')).toBe('a2');
+    const id = freeId(p, 'p');
+    expect(id).toMatch(/^p[a-z0-9]{6,11}$/);
+    p.levels[0].rooms.push({ ...room(id, 0, 0, 1, 1), name: '' });
+    expect(freeId(p, 'p')).not.toBe(id);
+    expect(freeId(p, 'a')).toMatch(/^a[a-z0-9]{6,11}$/);
   });
 });
 

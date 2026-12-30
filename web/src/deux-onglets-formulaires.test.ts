@@ -1,15 +1,15 @@
 // #1190: the forms kept whole on this device (plan, panel, off-peak hours, location) in two tabs, two copies
 // of the modules over one storage: what one changed is not erased by the next change of the other.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FloorPlan } from './floorplan';
+import { type FloorPlan, MAX_ROOMS, freeId, parsePlan } from './floorplan';
 import { merge } from './merge';
-import type { TypedRange } from './offpeak';
-import type { Panel } from './panel';
+import { MAX_RANGES, type TypedRange } from './offpeak';
+import { MAX_BREAKERS, type Panel } from './panel';
 import type { LocationDraft } from './solar';
 
 const h = vi.hoisted(() => {
   (globalThis as { document?: unknown }).document = { getElementById: () => null };
-  return { ds: null as unknown };
+  return { ds: null as unknown, loaded: [] as (() => void)[] };
 });
 vi.mock('./app', async (original) => ({
   ...(await original<object>()),
@@ -17,6 +17,7 @@ vi.mock('./app', async (original) => ({
     return h.ds;
   },
   rawDataset: () => h.ds,
+  onDatasetLoaded: (fn: () => void) => void h.loaded.push(fn),
   rerender: () => undefined,
 }));
 
@@ -31,6 +32,9 @@ async function later<T>(read: (t: Awaited<ReturnType<typeof tab>>) => T) {
   await vi.waitFor(() => expect(read(t)).not.toBeNull());
   return read(t);
 }
+
+/** The page about to be drawn, another tab having written (app.ts dropMovedNotes). */
+const readAgain = () => h.loaded.forEach((fn) => fn());
 
 let full = false;
 beforeEach(async () => {
@@ -64,8 +68,9 @@ describe('plan du logement', () => {
     expect([a.currentPlan(), b.currentPlan()]).toEqual([PLAN, PLAN]); // drawn in both
     await a.setPlanDraft({ levels: [{ ...PLAN.levels[0], rooms: [room('p1', 'Salon', 5), room('p2', 'Cuisine')] }] });
     const { kept, renamed } = await b.setPlanDraft({ levels: [{ ...PLAN.levels[0], rooms: [room('p1', 'Séjour'), room('p2', 'Bureau')] }] });
-    expect([kept, [...renamed]]).toEqual([true, [['p2', 'p3']]]);
-    const rooms = [room('p1', 'Séjour', 5), room('p2', 'Cuisine'), room('p3', 'Bureau')];
+    const id = renamed.get('p2')!;
+    expect([kept, [...renamed.keys()], id === 'p2']).toEqual([true, ['p2'], false]);
+    const rooms = [room('p1', 'Séjour', 5), room('p2', 'Cuisine'), room(id, 'Bureau')];
     expect(b.currentPlan()!.levels[0].rooms).toEqual(rooms);
     expect((await later((t) => t.planDraft()))!.levels[0].rooms).toEqual(rooms);
   });
@@ -78,6 +83,37 @@ describe('plan du logement', () => {
     await a.setPlanDraft({ levels: [cellar('p2', 'Cellier'), PLAN.levels[0]] });
     await b.setPlanDraft({ levels: [cellar('p2', 'Atelier'), { id: 'rdc', rooms: [], devices: [] }] });
     expect(b.currentPlan()!.levels.map((l) => [l.id, l.rooms.map((r) => r.name)])).toEqual([['cave', ['Cellier', 'Atelier']], ['rdc', []]]);
+  });
+
+  it('une pièce retirée là-bas et remplacée : la retirer ici ne retire pas la nouvelle', async () => {
+    (h.ds as { meta: { floor_plan: FloorPlan } }).meta.floor_plan = { levels: [{ ...PLAN.levels[0], rooms: [room('p1', 'Salon'), room('p2', 'Cuisine')] }] };
+    const [a, b] = [await tab(), await tab()];
+    a.currentPlan();
+    b.currentPlan();
+    await a.setPlanDraft(PLAN);
+    const next = parsePlan(a.currentPlan())!;
+    next.levels[0].rooms.push(room(freeId(next, 'p'), 'Bureau'));
+    await a.setPlanDraft(next);
+    await b.setPlanDraft(PLAN); // still shows Cuisine, takes it off
+    expect((await later((t) => t.planDraft()))!.levels[0].rooms.map((r) => r.name)).toEqual(['Salon', 'Bureau']);
+  });
+
+  it('trop de pièces avec celles de l’autre onglet : dit, la saisie reste, et part dès qu’il y a la place', async () => {
+    const many = (n: number, p: string) => Array.from({ length: n }, (_, i) => room(`${p}${i}`, `${p}${i}`));
+    const level = (rooms: ReturnType<typeof many>): FloorPlan => ({ levels: [{ id: 'rdc', rooms, devices: [] }] });
+    const [a, b] = [await tab(), await tab()];
+    a.currentPlan();
+    b.currentPlan();
+    const full = [PLAN.levels[0].rooms[0], ...many(MAX_ROOMS - 1, 'x')];
+    await a.setPlanDraft(level(full));
+    const typed = [PLAN.levels[0].rooms[0], room('y', 'Bureau')];
+    await b.setPlanDraft(level(typed));
+    readAgain();
+    expect([b.planFull(), b.currentPlan()!.levels[0].rooms]).toEqual([true, typed]);
+    expect((await later((t) => t.planDraft()))!.levels[0].rooms).toEqual(full);
+    await b.setPlanDraft(level([typed[1]])); // Salon taken off: Bureau fits
+    expect(b.planFull()).toBe(false);
+    expect((await later((t) => t.planDraft()))!.levels[0].rooms.map((r) => r.name)).toEqual([...full.slice(1).map((r) => r.name), 'Bureau']);
   });
 
   it('deux gestes coup sur coup : le premier écrit ne défait pas le second à l’écran', async () => {
@@ -126,6 +162,58 @@ describe('tableau électrique', () => {
   });
 });
 
+describe('tableau électrique : un second geste depuis l’écran resté en place', () => {
+  const [four, wash, plugs] = PANEL.boards[0].rows[0].breakers;
+  const two = async () => {
+    const [a, b] = [await tab(), await tab()];
+    a.currentPanel();
+    b.currentPanel();
+    return [a, b];
+  };
+  const names = (p: Panel | null) => breakers(p).map((c) => c.label);
+
+  it('Four retiré là-bas, Lave-linge renommé puis retiré ici : Prises reste', async () => {
+    const [a, b] = await two();
+    await a.setPanelDraft(withBreakers([wash, plugs]));
+    const shown = withBreakers([four, breaker('Machine'), plugs]);
+    await b.setPanelDraft(shown, PANEL);
+    expect(names(b.currentPanel())).toEqual(['Machine', 'Prises']);
+    await b.setPanelDraft(withBreakers([four, plugs]), shown); // the rows were not redrawn
+    expect(names(b.currentPanel())).toEqual(['Prises']);
+  });
+
+  it('Prises retiré là-bas, Cave ajouté : retirer ou couper Prises ici ne touche pas Cave', async () => {
+    const [a, b] = await two();
+    await a.setPanelDraft(withBreakers([four, wash, breaker('Cave')]));
+    await b.setPanelDraft(withBreakers([four, wash]), PANEL);
+    expect(names(b.currentPanel())).toEqual(['Four', 'Lave-linge', 'Cave']);
+    const c = await tab();
+    await c.setPanelDraft(withBreakers([four, wash, breaker('Prises', true)]), PANEL);
+    expect(breakers(c.currentPanel())).toEqual([four, wash, breaker('Cave'), breaker('Prises', true)]);
+  });
+
+  it('modifié là-bas, retiré ici : gardé, et montré', async () => {
+    const [a, b] = await two();
+    await a.setPanelDraft(withBreakers([four, wash, breaker('Prises', true)]));
+    await b.setPanelDraft(withBreakers([four, wash]), PANEL);
+    expect(breakers(b.currentPanel())).toEqual([four, wash, breaker('Prises', true)]);
+  });
+
+  it('au-delà des limites avec l’autre onglet : dit, la saisie reste, et part dès qu’il y a la place', async () => {
+    const [a, b] = await two();
+    const more = Array.from({ length: MAX_BREAKERS - 3 }, (_, i) => breaker(`c${i}`));
+    await a.setPanelDraft(withBreakers([four, wash, plugs, ...more]));
+    const typed = withBreakers([four, wash, plugs, breaker('Cave')]);
+    await b.setPanelDraft(typed, PANEL);
+    readAgain();
+    expect([b.panelFull(), b.currentPanel()]).toEqual([true, typed]);
+    expect(breakers(await later((t) => t.panelDraft()))).toHaveLength(MAX_BREAKERS);
+    await b.setPanelDraft(withBreakers([wash, plugs, breaker('Cave')]), typed);
+    expect(b.panelFull()).toBe(false);
+    expect(names(await later((t) => t.panelDraft()))).toEqual(['Lave-linge', 'Prises', ...more.map((c) => c.label), 'Cave']);
+  });
+});
+
 describe('heures creuses', () => {
   const night: TypedRange = { from: 1320, to: 360 };
   const noon: TypedRange = { from: 720, to: 840 };
@@ -136,6 +224,13 @@ describe('heures creuses', () => {
     expect(await a.typedRangesOf(h.ds as never)).toEqual([night, noon]);
     await a.setTypedRanges([], [night]);
     expect(await b.typedRangesOf(h.ds as never)).toEqual([noon]);
+  });
+  it('trop de plages avec celles de l’autre onglet : rien n’est changé, et c’est dit', async () => {
+    const [a, b] = [await tab(), await tab()];
+    const there = Array.from({ length: MAX_RANGES }, (_, i) => ({ from: i * 60, to: i * 60 + 30 }));
+    await a.setTypedRanges(there, []);
+    expect(await b.setTypedRanges([night], [])).toBe('full');
+    expect(await b.typedRangesOf(h.ds as never)).toEqual(there);
   });
   it('non écrites (stockage plein) : gardées jusqu’au verrouillage', async () => {
     const a = await tab();
