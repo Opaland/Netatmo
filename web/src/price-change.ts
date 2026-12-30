@@ -1,7 +1,7 @@
 // #999: what the price of the kWh alone did between a period and the same days a year earlier: the
 // kWh of the period, day by day at the price of their day, then at the price of the same day a year
 // before. The rise of the price was never named as a cause. Pure functions, no DOM.
-import { type DayRecord, minusYears } from './aggregate';
+import { type DayRecord, minusYears, pctChange } from './aggregate';
 import { type PriceAt, type TariffMap, energyCostTrve, offPeakShares } from './analysis';
 import { signedPct } from './glossary';
 
@@ -22,9 +22,9 @@ export function priceChange(records: DayRecord[], from: string, to: string, tari
   const shares = offPeakShares(tariffs, off);
   const at = (price: PriceAt) => energyCostTrve(recs, tariffs, price, 0, off, shares).energy;
   const then = at((d) => priceAt(minusYears(d)));
-  if (!(then > 0)) return null;
-  const eur = at(priceAt) - then;
-  return { eur, pct: (100 * eur) / then };
+  const now = at(priceAt);
+  const pct = pctChange(now, then);
+  return pct === null ? null : { eur: now - then, pct };
 }
 
 /** « Le prix du kWh a monté (+4 %) : ≈ 6 € de plus pour les mêmes kWh. », or '' under one euro or 1 %. */

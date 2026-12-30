@@ -8,7 +8,7 @@
 // rest of the period is the one of the Accueil (home.ts, referenceRests: the same days of the
 // previous years, at the pace of this one).
 import { pairedPace } from './meter-gaps';
-import { addDays, dayShareOfYear, minusYears } from './aggregate';
+import { addDays, dayShareOfYear, minusYears, pctChange } from './aggregate';
 import { MONTHS_LONG, monthShort, withUnit } from './glossary';
 import { referenceRests } from './home';
 import { type InvoiceData, periodDays, reconcile, tolerance } from './invoice';
@@ -315,8 +315,8 @@ export function correctedMonthly(old: BillPlan, monthly: number, day: string): B
 
 /** Why there is something to pay: the bill against the one of the twelve months before. Empty when it says nothing. */
 export function whyDue(r: Regularisation, total: number, before: number | null): string {
-  if (r.settled || r.due <= 0 || !before) return '';
-  const pct = (100 * (total - before)) / before;
+  const pct = before === null ? null : pctChange(total, before);
+  if (r.settled || r.due <= 0 || before === null || pct === null) return '';
   const was = `la période précédente (${eur(before)} d’après l’appli)`;
   if (pct >= 3) {
     const low = before - r.paid > tolerance(before);

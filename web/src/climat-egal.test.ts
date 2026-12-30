@@ -171,17 +171,22 @@ describe('à climat égal et écart en % : une seule règle (#638, #677)', () =>
 
   // #677: the other way to write a change in %, `((a - b) / b) * 100`, is pctChange's own rule:
   // nowhere else. Whatever a and b are, as long as the denominator is the number subtracted.
-  const handWrittenChange = /\(\(\s*[^()]+?\s-\s*([\w.]+)\s*\)\s*\/\s*\1\s*\)\s*\*\s*100/g;
+  // #649 n° 3: the 100 before or after, or none (a share compared with a threshold).
+  const handWrittenChange = /\([^()]+?\s-\s*([\w.]+)\s*\)\s*(?:\*\s*100\s*)?\)?\s*\/\s*\1(?![\w.(])/g;
   it('la garde voit « ((a − b) / b) * 100 », et pas une largeur ni une part', () => {
     const seen = (code: string) => (code.match(handWrittenChange) ?? []).length;
     expect(seen('pct: ((now - ref) / ref) * 100,')).toBe(1);
     expect(seen('signedPct(((w.now - w.ref) / w.ref) * 100)')).toBe(1);
     expect(seen('signedPct(((end - opts.start) / opts.start) * 100)')).toBe(1);
     expect(seen('const p = ((actual - expected)/expected)*100;')).toBe(1);
+    expect(seen('pct = (100 * (total - before)) / before;')).toBe(1);
+    expect(seen('pct = ((total - before) * 100) / before;')).toBe(1);
+    expect(seen('if ((now - ref) / ref > 0.1)')).toBe(1);
     expect(seen('width:${pctW(((b - a) / 24) * 100)}')).toBe(0); // a width in % of a day
     expect(seen('nf0.format((sum(yr, "heating") / Math.max(tot, 1)) * 100)')).toBe(0); // a share
     expect(seen('((Number(d.slice(8, 10)) - 1) / n) * 100')).toBe(0); // a position
     expect(seen('((a - b) / c) * 100')).toBe(0); // not a change: the denominator is not b
+    expect(seen('(a - b) / b2')).toBe(0);
   });
 
   // Revue de fin de v3.0: in the sandbox of `npm run mutation`, Stryker rewrites aggregate.ts with
@@ -192,7 +197,7 @@ describe('à climat égal et écart en % : une seule règle (#638, #677)', () =>
   const mutating = sources().some(([, text]) => text.includes('stryMutAct_'));
   it.skipIf(mutating)('aucun « ((a − b) / b) * 100 » écrit à la main hors de pctChange', () => {
     const found = sources().flatMap(([f, text]) => (text.match(handWrittenChange) ?? []).map((m) => `${f}: ${m}`));
-    expect(found).toEqual(['aggregate.ts: ((now - before) / before) * 100']);
+    expect(found).toEqual(['aggregate.ts: (now - before) / before']);
     const rule = /export function pctChange\(now: number, before: number\): number \| null \{\n\s*return before > 0 \? \(\(now - before\) \/ before\) \* 100 : null;/;
     expect(sources().find(([f]) => f === 'aggregate.ts')?.[1]).toMatch(rule);
   });
