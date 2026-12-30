@@ -304,7 +304,8 @@ est abandonnée.
 
 Une nuit redemande les 35 derniers jours (4 pour l'énergie horaire). Quand la collecte s'est arrêtée plus
 longtemps, elle repart de la veille du dernier jour gardé, et d'un an au plus pour l'horaire : l'arrêt ne
-laisse pas de trou.
+laisse pas de trou. Pour l'horaire, les 4 derniers jours passent d'abord ; le retard est noté par périodes de
+30 jours (`meta.hourly_pending`) et demandé à part, avec la même règle : refusée 30 nuits, une période est abandonnée.
 
 `meta.partial_means` (#1157) : `{"<pièce ou module de la station>": ["YYYY-MM-DD", …]}`, les jours dont la
 moyenne de température a été lue avant la fin du jour et jamais relue depuis. Ce ne sont pas des moyennes
