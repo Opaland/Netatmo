@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bucketLabel } from './aggregate';
 import { rangeLabel } from './glossary';
 import { changeSummary, chartSentence, daysSummary, gridSummary, rankSummary, slopeSummary } from './summary';
 
@@ -44,6 +45,18 @@ describe('phrase d’un graphique (#746)', () => {
     );
     expect(chartSentence('Cumul', ['janv.', 'nov.'], ['2026 : 812 kWh au 8 nov.'])).toBe('Cumul, de janv. à nov. 2026 : 812 kWh au 8 nov.');
     expect(chartSentence('Vide', [], [])).toBe('Vide, de — à —.');
+  });
+  // #865 L6: Usages by day, open windows, cold rooms, probes: « de 1 nov. 2026 à 8 nov. 2026 »
+  it('des jours ou des semaines en étiquettes se disent « du … au … », les mois, années et heures « de … à … »', () => {
+    const said = (from: string, to: string) => chartSentence('G', [from, 'x', to], []);
+    expect(said(bucketLabel('2026-11-01', 'day'), bucketLabel('2026-11-08', 'day'))).toBe('G, du 1er nov. 2026 au 8 nov. 2026.');
+    expect(said('1er août', '31 août')).toBe('G, du 1er août au 31 août.');
+    expect(said('sem. du 3 nov. 2025', bucketLabel('2026-11-02', 'week'))).toBe('G, de la sem. du 3 nov. 2025 à la sem. du 2 nov. 2026.');
+    expect(said('oct. 2025', 'sept. 2026')).toBe('G, d’oct. 2025 à sept. 2026.');
+    expect(said('2024', '2026')).toBe('G, de 2024 à 2026.');
+    expect(said('12 mois', '24 mois')).toBe('G, de 12 mois à 24 mois.');
+    expect(said('0 h', '23 h')).toBe('G, de 0 h à 23 h.');
+    expect(said('00:00', '23:30')).toBe('G, de 00:00 à 23:30.');
   });
   it('#782 : une période de jours se dit par la règle des périodes (« du 1er nov. au 8 nov. 2026 »)', () => {
     expect(chartSentence('Salon', ['1er nov.', '8 nov.'], ['Mesurée : moyenne 19 °C'], rangeLabel('2026-11-01', '2026-11-08'))).toBe(
