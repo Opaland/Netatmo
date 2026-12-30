@@ -482,7 +482,8 @@ jobs:
       # #724: one open issue while the home's standby (the night base load of the Linky curve) stays
       # TALON_DERIVE_W above the 30 days before for TALON_DERIVE_NUITS nights in a row (D111, to be
       # confirmed, collector/standby.py). standby.txt holds one word: « hausse » opens the issue (once),
-      # « normale » closes it, empty (no Linky curve, a night missing) changes nothing. Never a value:
+      # « normale » closes it (a rise that lasts a month enters the 30 days before: the closing text does not
+      # say the standby went down), empty (no Linky curve, a night missing) changes nothing. Never a value:
       # the watts and the euros are in the app, behind the link.
       - name: Alerte veille en hausse
         if: success() && steps.check.outputs.configured == 'true'
@@ -510,11 +511,11 @@ jobs:
 
           Combien, depuis quand et ce que cela coûte par an : ${site%/}/#usages-veille
 
-          Un appareil resté allumé, un nouvel appareil, un réfrigérateur ou un congélateur qui force ? Cette issue se fermera toute seule quand la veille reviendra à son niveau habituel."
+          Un appareil resté allumé, un nouvel appareil, un réfrigérateur ou un congélateur qui force ? Cette issue se fermera toute seule quand la veille ne dépassera plus nettement celle des 30 jours d'avant : redescendue, ou restée haute si longtemps qu'elle est devenue la référence."
               echo veille >> "$PUSH_FILE"
             fi
           elif [ -n "$num" ]; then
-            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "La veille est revenue à son niveau habituel le $(date -u +%F)."
+            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Le $(date -u +%F), la veille ne dépasse plus nettement celle des 30 jours d'avant. Si vous n'avez rien changé, elle est peut-être restée haute assez longtemps pour devenir la référence : son niveau actuel est ici : ${site%/}/#usages-veille"
           fi
 
       # v1.5 (#214, #215): optional (repository variable DEVICE_ALERT=true). One open issue while a

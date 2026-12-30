@@ -751,7 +751,8 @@ confirmer, D111), elle ouvre une *issue* « 📈 Consommation de veille en hauss
 allumé, un réfrigérateur qui force… Une seule nuit plus haute ne suffit pas. L'issue, publique, ne donne
 **aucune valeur** : seulement un lien vers l'application (`#usages-veille` ; l'ancienne adresse `#compteur-veille`, celle des issues ouvertes avant #754, y mène aussi), qui dit depuis quand,
 combien de watts en plus et ce qu'ils coûtent par an au prix du contrat. Elle se ferme seule quand la
-veille revient sous le seuil. Rien n'est jugé sans courbe Linky, quand une nuit manque, ou quand un
+veille revient sous le seuil : redescendue, ou restée haute environ un mois et devenue la référence (le
+texte de fermeture le dit). Rien n'est jugé sans courbe Linky, quand une nuit manque, ou quand un
 radiateur mesuré se tait (hors de portée, il chauffe encore : ses watts passeraient pour de la veille).
 
 ### Alerte froid prolongé (facultative, désactivée par défaut)

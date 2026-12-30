@@ -266,6 +266,7 @@ def test_a_drift_opens_the_issue_with_the_link_and_no_value(tmp_path):
     assert create.startswith("issue create") and TITLE in create
     assert "https://fictif.github.io/depot/#usages-veille" in create
     body = create.replace("https://fictif.github.io/depot/#usages-veille", "")
+    body = body.replace("30 jours", "")  # the window of the rule
     assert not any(ch.isdigit() for ch in body), body  # no watts, no euros, no date
 
 
@@ -283,6 +284,28 @@ def test_a_drift_already_told_is_not_told_again(tmp_path):
 def test_the_standby_back_closes_the_issue(tmp_path):
     [close] = _writes(_run(tmp_path, "normale\n", num="7"))
     assert close.startswith("issue close 7")
+
+
+def test_a_rise_that_lasts_closes_without_saying_it_went_down(tmp_path):
+    """A fridge that forces for good: after about a month, its nights are most of the « 30 days before », and
+    the rule says « normale » with the standby as high as the night the issue was opened."""
+
+    def night(after: int) -> bool:
+        end = date(2026, 11, 1) + timedelta(days=after)
+        days = [end - timedelta(days=i) for i in range(36)]
+        curve = {
+            f"{d}T{h:02d}:{m}": 150.0 if d >= date(2026, 11, 1) else 100.0
+            for d in days
+            for h in range(24)
+            for m in ("00", "30")
+        }
+        return standby.drift(curve, "Europe/Paris")["drifting"]
+
+    assert night(4) and night(30) and not night(32)
+    [close] = _writes(_run(tmp_path, "normale\n", num="7"))
+    assert "revenue" not in close and "devenir la référence" in close and "#usages-veille" in close
+    [create] = _writes(_run(tmp_path, "hausse\n"))
+    assert "niveau habituel" not in create
 
 
 @pytest.mark.parametrize("content", [None, "", "normale\n"])
