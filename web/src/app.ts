@@ -272,6 +272,9 @@ let known: State = { ...state };
 /** False when the last change could not be written (storage full, or refused by the browser). */
 export let stateKept = true;
 
+/** The fields changed in this tab and not written yet. */
+const changedHere = (): Partial<State> => Object.fromEntries((Object.keys(state) as (keyof State)[]).filter((k) => state[k] !== known[k]).map((k) => [k, state[k]]));
+
 /** Merge a patch, persist it and re-render. */
 /** The state changed and saved without drawing: for a field being left, drawn once the press is over.
  * Only what changed here is written, over what the device holds now: another tab may have saved a contract
@@ -279,8 +282,7 @@ export let stateKept = true;
 export function keepState(patch: Partial<State>) {
   state = { ...state, ...patch };
   try {
-    const changed = Object.fromEntries((Object.keys(state) as (keyof State)[]).filter((k) => state[k] !== known[k]).map((k) => [k, state[k]]));
-    localStorage.setItem(sourceKey(LS_KEY, currentSource()), JSON.stringify({ ...loadState(currentSource()), ...changed }));
+    localStorage.setItem(sourceKey(LS_KEY, currentSource()), JSON.stringify({ ...loadState(currentSource()), ...changedHere() }));
     known = { ...state };
     const device = deviceOf(patch);
     if (Object.keys(device).length) localStorage.setItem(DEVICE_KEY, JSON.stringify({ ...stored(DEVICE_KEY), ...device }));
@@ -401,14 +403,18 @@ export function activeRooms() {
 /** Install a freshly loaded dataset (or null when locking) and fix the state against it. */
 export function setDataset(next: Dataset | null) {
   const fresh = next !== raw;
-  raw = next;
-  if (next && next.source !== currentSource()) {
+  const moved = !!next && next.source !== currentSource();
+  if (next && (moved || !raw)) {
     // #1163: the demo opened after the real home, or the reverse: each has its own settings. Locking
     // changes nothing: what a view still saves goes to the source it was shown for.
+    // Opened from the lock screen: read again, another tab may have saved a contract meanwhile (its events
+    // are not followed while locked). What this tab could not write is kept over it.
+    const mine = stateKept ? {} : changedHere();
     openSource(next.source);
-    state = { ...loadState(next.source), ...deviceOf(state) };
-    known = { ...state };
+    known = loadState(next.source);
+    state = { ...known, ...(moved ? deviceOf(mine) : mine) };
   }
+  raw = next;
   if (!next) {
     revealed = false; // S-12.2: the detail stays visible only until the next lock
     forgetUnsaved();

@@ -472,6 +472,36 @@ describe('deux onglets du même logement', () => {
     expect(forgot).toHaveBeenCalledTimes(1);
   });
 
+  it('resté sur l’écran de verrouillage, il relit à l’ouverture ce que l’autre a enregistré', async () => {
+    const { app, storage, other, tell } = await two();
+    app.setDataset(null);
+    other({ contracts: mine, comfortThreshold: 18 });
+    tell(KEY); // not followed while locked
+    app.setDataset(dataset());
+    expect(app.state).toMatchObject({ contracts: mine, comfortThreshold: 18 });
+    app.setState({ contracts: [...app.state.contracts, { ...mine[0], from: '2025-01-01' }] });
+    expect(JSON.parse(storage.getItem(KEY)!).contracts).toHaveLength(2);
+  });
+
+  it('un réglage que l’appareil n’a pas pu écrire survit au verrouillage, et de nouvelles données lues sur place ne changent pas de page', async () => {
+    const { app, storage, other } = await two();
+    const write = storage.setItem;
+    storage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    app.setState({ comfortThreshold: 18 });
+    storage.setItem = write;
+    app.setDataset(null);
+    other({ contracts: mine, view: 'usages' });
+    app.setDataset(dataset());
+    expect(app.state).toMatchObject({ comfortThreshold: 18, contracts: mine });
+    app.setState({ view: 'pieces' });
+    expect(JSON.parse(storage.getItem(KEY)!)).toMatchObject({ comfortThreshold: 18, contracts: mine });
+    other({ view: 'historique' });
+    app.setDataset(dataset());
+    expect(app.state.view).toBe('pieces');
+  });
+
   it('les réglages de l’appareil et le profil locataire suivent aussi', async () => {
     const { app, storage, tell } = await two();
     const { setTenant, tenant } = await import('./tenant');
