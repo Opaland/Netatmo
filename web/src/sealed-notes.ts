@@ -14,8 +14,10 @@ import { NS, lsKey, sourceKey } from './scope';
 
 const paramsKey = (source: string) => `${NS}:sealed-with:${source}`;
 
-/** A key holding notes of `source` (`<NS>:<name>:<source>`, and the evenings of shutters.ts), whatever its value. */
-export const isNoteKey = (k: string, source: string) => (k.startsWith(`${NS}:`) && k.endsWith(`:${source}`) && k !== paramsKey(source)) || k === sourceKey(lsKey('shutters'), source);
+/** What is typed for a home and kept in clear, under its own name (shutters.ts, views/offline-rooms.ts, views/coldalert.ts). */
+const IN_CLEAR = [lsKey('shutters'), lsKey('stopped-draft'), lsKey('cold-draft')];
+/** A key holding notes of `source` (`<NS>:<name>:<source>`, and those kept in clear), whatever its value. */
+export const isNoteKey = (k: string, source: string) => (k.startsWith(`${NS}:`) && k.endsWith(`:${source}`) && k !== paramsKey(source)) || IN_CLEAR.some((n) => k === sourceKey(n, source));
 
 type Sealed = { iv: string; ct: string };
 const isSealed = (v: unknown): v is Sealed =>

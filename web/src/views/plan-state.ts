@@ -5,7 +5,7 @@
 import { ds, noteReplaced, onDatasetLoaded, rawDataset, rerender } from '../app';
 import type { Dataset } from '../data';
 import { type FloorPlan, emptyPlan, parsePlan, planJson, takenIds } from '../floorplan';
-import { loadNote, noteKept, updateNote } from '../local-store';
+import { loadNote, noteKept, settledNote, updateNote } from '../local-store';
 import { merge } from '../merge';
 
 export const PLAN_SECRET = 'FLOOR_PLAN_JSON';
@@ -108,6 +108,13 @@ async function again(seen: FloorPlan) {
 /** #1190: with what another tab added, the last changes go over the bounds of a level: shown, not kept. */
 export const planFull = () => unfit !== null;
 export const planPersisted = () => noteKept(NOTE, ds!.source);
+
+/** #1190: the plan to save for the household: as the device holds it, with what another tab is writing. */
+export async function planToSend(): Promise<FloorPlan> {
+  const d = ds!;
+  const shared = sharedPlan();
+  return (await settledNote<FloorPlan | null>(NOTE, d.source, d.key, validDraft, null)) ?? shared ?? emptyPlan();
+}
 
 /** What the app shows: this device's draft, else the household's plan; null: no plan at all. */
 export const currentPlan = (): FloorPlan | null => planDraft() ?? sharedPlan();

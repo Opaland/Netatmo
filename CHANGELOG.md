@@ -1,5 +1,21 @@
 # Historique des versions
 
+## v3.9.2 — 30 décembre 2026 : deux onglets, aucune saisie perdue
+
+### Application
+
+#### Bugs corrigés
+
+- **Tableau électrique, deux onglets** : renommer un disjoncteur dans l'un et changer son calibre dans l'autre ne crée
+  plus deux lignes (#1190).
+- **« Enregistrer pour le foyer »** envoie aussi ce qu'un autre onglet vient d'ajouter : tableau, plan, bois,
+  localisation, heures creuses (#1190).
+- **Localisation et toits** : ce que vous tapez pendant l'envoi n'est plus effacé.
+- **Heures creuses** : une plage refusée reste dans le formulaire, même après un changement de page (#1190).
+- **Radiateurs arrêtés et alerte froid** : un onglet n'efface plus le choix fait dans un autre.
+- **Emporter mes saisies** : le message nomme un changement qui n'a pas pu être gardé, donc absent du fichier ;
+  l'ouverture d'un fichier fait avec une autre clé prévient qu'elle peut prendre quelques secondes (#1190).
+
 ## v3.9.1 — 30 décembre 2026 : alertes sans répétition, relevés gardés
 
 ### Moteur (collecteur)

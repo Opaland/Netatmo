@@ -31,7 +31,7 @@ import {
   woodSeasons,
 } from '../wood';
 import { bindMigrate, checkPlain, plainOffer, redrawKeepingTyped, saveSecret, secretWhere, tokenHint } from './household-secret';
-import { changeWood, sharedWood, stoveName, woodDraft, woodPersisted, woodSettings } from './wood-state';
+import { changeWood, sharedWood, stoveName, woodDraft, woodPersisted, woodSettings, woodToSend } from './wood-state';
 import '../simulators.css';
 
 export const WOOD_VARIABLE = 'WOOD_JSON';
@@ -219,6 +219,8 @@ export function mountWood(card: HTMLElement | null, repo: () => string) {
   card.querySelector('#wood-save')?.addEventListener('click', () => {
     message = { ok: true, text: 'En cours…' };
     mountWood(card, repo);
-    void saveSecret(repo(), WOOD_VARIABLE, woodJson(w), (m) => (message = m)).finally(remount);
+    void woodToSend()
+      .then((now) => saveSecret(repo(), WOOD_VARIABLE, woodJson(now), (m) => (message = m)))
+      .finally(remount);
   });
 }

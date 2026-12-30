@@ -9,14 +9,14 @@ import { ds, rawDataset } from '../app';
 import { alert } from '../components';
 import { MAX_NAME, cleanName } from '../floorplan';
 import { andList, plural } from '../glossary';
-import { type Breaker, MAX_BOARDS, MAX_BREAKERS, MAX_ROWS, type Panel, RATINGS, RCD_TYPES, type Row, USES, type Use, breakersOf, cutRooms, panelJson, parsePanel } from '../panel';
+import { type Breaker, MAX_BOARDS, MAX_BREAKERS, MAX_ROWS, type Panel, RATINGS, RCD_TYPES, type Row, USES, type Use, breakersOf, cutRooms, panelJson, parsePanel, rename } from '../panel';
 import { hasToken, putSecret } from '../settings';
 import { scopeTag } from './settings';
 import { coverageHtml } from './panel-coverage-view';
 import { html } from '../trusted';
 import { esc } from '../ui';
 import { secretWhere, tokenHint } from './household-secret';
-import { PANEL_SECRET, currentPanel, panelDraft, panelFull, panelPersisted, setPanelDraft, sharedPanel } from './panel-state';
+import { PANEL_SECRET, currentPanel, panelDraft, panelFull, panelPersisted, panelToSend, setPanelDraft, sharedPanel } from './panel-state';
 import '../simulators.css';
 import '../panel.css';
 
@@ -243,7 +243,7 @@ function bind(card: HTMLElement, repo: () => string) {
       const c = p.boards[b]?.rows[r]?.breakers[i];
       if (!c) return;
       const k = f.dataset.pnF!;
-      if (k === 'label') c.label = f.value = cleanName(f.value);
+      if (k === 'label') rename(c, (f.value = cleanName(f.value)));
       else if (k === 'amps') c.amps = Number(f.value);
       else if (k === 'use') c.use = f.value as Use;
       else if (k === 'room') c.room = f.value;
@@ -268,7 +268,8 @@ function bindStatus(card: HTMLElement, repo: () => string) {
   card.querySelector('#panel-save')?.addEventListener('click', () => {
     message = { ok: true, text: 'Envoi chiffré en cours…' };
     drawStatus(card, repo);
-    putSecret(repo(), PANEL_SECRET, panelJson(working()))
+    panelToSend()
+      .then((p) => putSecret(repo(), PANEL_SECRET, panelJson(p)))
       .then(() => (message = { ok: true, text: 'Enregistré pour le foyer, scellé en secret : partagé avec les autres appareils après la prochaine collecte.' }))
       .catch((err: Error) => (message = { ok: false, text: err.message }))
       .finally(() => drawStatus(card, repo));

@@ -441,6 +441,23 @@ describe('#1194 ce que le foyer a déjà', () => {
     expect([same.rows, same.same, short(same.onlyHere)]).toEqual([[], 6, ['Alerte froid']]);
   });
 
+  it('un changement au-delà des limites n’est pas dans le fichier : il est nommé, jusqu’à ce qu’il soit gardé', async () => {
+    const { setPanelDraft } = await import('./views/panel-state');
+    const { MAX_BREAKERS } = await import('./panel');
+    const one = PANEL.boards[0].rows[0].breakers[0] as import('./panel').Breaker;
+    const panel = (n: number, more: string[] = []) => ({ boards: [{ name: 'Maison', rows: [{ rcd: 'A' as const, breakers: [one, ...Array.from({ length: n - 1 }, (_, i) => ({ ...one, label: `c${i}` })), ...more.map((label) => ({ ...one, label }))] }] }] });
+    household({ electric_panel: PANEL });
+    await saveNote('panel-draft', 'data', key, panel(MAX_BREAKERS)); // the other tab
+    await setPanelDraft(panel(1, ['Cave']), panel(1));
+    const made = await c.makeFile(home, '2026-12-30');
+    expect([short(made.taken), made.unkept]).toEqual([['Tableau'], ['Tableau électrique']]);
+    const file = await open(made.text);
+    expect(JSON.stringify([...file.items])).not.toContain('Cave');
+    await saveNote('panel-draft', 'data', key, panel(2));
+    await setPanelDraft(panel(1, ['Cave']), panel(1));
+    expect((await c.makeFile(home, '2026-12-30')).unkept).toEqual([]);
+  });
+
   it('une localisation reprise se montre, au lieu d’attendre un « Annuler » qui l’effacerait', async () => {
     const { locationDraft, mountLocation } = await import('./views/location');
     household({});

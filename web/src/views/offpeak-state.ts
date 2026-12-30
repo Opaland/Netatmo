@@ -3,9 +3,9 @@
 // device, local-store.ts), else 22 h → 6 h stated as an assumption. #441: dated, read over the
 // year of the solar simulator and a margin, one period per placement found.
 import { addDays } from '../aggregate';
-import { datasetDoc, ds } from '../app';
+import { datasetDoc, ds, noteReplaced, onDatasetLoaded, onDatasetOpened, onLock } from '../app';
 import { type Dataset, loadRoom30 } from '../data';
-import { loadNote, updateNote } from '../local-store';
+import { loadNote, settledNote, updateNote } from '../local-store';
 import { merge } from '../merge';
 import { type HcPeriod, MAX_RANGES, type OffPeak, type TypedRange, parseHcRanges, periodsFromR30, resolveOffPeak } from '../offpeak';
 import type { Room30 } from '../room30';
@@ -55,6 +55,29 @@ export function typedRanges(then?: () => void): TypedRange[] {
 export async function typedRangesOf(d: Dataset): Promise<TypedRange[]> {
   return loadNote(NOTE, d.source, d.key, parseHcRanges, [] as TypedRange[]);
 }
+
+/** #1190: the ranges to send: as the device holds them, with what another tab is writing. */
+export async function rangesToSend(d: Dataset): Promise<TypedRange[]> {
+  const now = await settledNote(NOTE, d.source, d.key, parseHcRanges, [] as TypedRange[]);
+  if (!now.length) typedDoc.reset(); // emptied in another tab: the card is drawn without them
+  return now;
+}
+
+/** #1190: the form as typed when it was refused (one range wrong, or too many): shown again until it is saved,
+ * whatever page is seen meanwhile. `shown`: the ranges it was drawn from; `why`: what to say. */
+export interface RefusedForm {
+  rows: Record<'from' | 'to' | 'since' | 'season', string>[];
+  shown: TypedRange[];
+  why: string;
+}
+let refused: RefusedForm | null = null;
+export const refusedForm = () => refused;
+export const keepRefused = (f: RefusedForm | null) => void (refused = f);
+onDatasetOpened(() => (refused = null));
+onLock(() => (refused = null));
+onDatasetLoaded(() => {
+  if (noteReplaced(NOTE)) refused = null; // a file taken back here: its ranges are shown
+});
 
 /**
  * Keep the ranges as typed over those the form showed (empty: forget them); false when they could not be kept

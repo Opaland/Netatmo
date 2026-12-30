@@ -82,7 +82,7 @@ it('fichier d’une autre clé : la phrase est lue une fois, son champ vidé, ri
   pickFile(text);
   await vi.waitFor(() => expect(last()).toContain('id="carry-pass"'));
   const field = { value: 'mauvaise phrase' };
-  const form = { id: 'carry-phrase', setAttribute: () => {}, querySelectorAll: () => [], querySelector: (s: string) => (s === '#carry-pass' ? field : { textContent: '' }) };
+  const form = { id: 'carry-phrase', setAttribute: () => {}, querySelectorAll: () => [], querySelector: (s: string) => (s === '#carry-pass' ? field : { textContent: '', setAttribute: () => {} }) };
   const send = (phrase: string) => {
     field.value = phrase;
     on('submit', form, { preventDefault: () => {} });
@@ -95,6 +95,48 @@ it('fichier d’une autre clé : la phrase est lue une fois, son champ vidé, ri
   send('phrase fictive');
   await vi.waitFor(() => expect(last()).toContain('data-carry="budget"'));
   for (const no of ['phrase fictive', 'mauvaise phrase']) expect([...said, ...[...mem].flat()].join()).not.toContain(no);
+});
+
+it('chiffrement lourd : l’attente est dite et peinte avant de dériver la clé, et un second appui ne relance rien', async () => {
+  const text = await aFile();
+  const NEW = { salt: btoa('autre-sel-fictif'), iter: 600_000 };
+  const now = await deriveKey('phrase fictive', NEW);
+  recordSealParams('data', NEW, now);
+  open(now);
+  pickFile(text);
+  await vi.waitFor(() => expect(last()).toContain('id="carry-pass"'));
+  const frames: (() => void)[] = [];
+  vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f));
+  const derived = vi.spyOn(crypto.subtle, 'deriveKey');
+  const parts: Record<string, { textContent: string; value: string; setAttribute: (k: string, v: string) => void }> = {};
+  const attrs: string[] = [];
+  const part = (s: string) => (parts[s] ??= { textContent: '', value: 'phrase fictive', setAttribute: (k, v) => void attrs.push(`${s} ${k}=${v}`) });
+  const form = { id: 'carry-phrase', setAttribute: () => {}, querySelectorAll: () => [], querySelector: part };
+  try {
+    on('submit', form, { preventDefault: () => {} });
+    on('submit', form, { preventDefault: () => {} });
+    await new Promise((r) => setTimeout(r, 20));
+    expect([derived.mock.calls.length, frames.length]).toEqual([0, 1]);
+    expect(parts['#carry-wait'].textContent).toContain('quelques secondes');
+    expect(attrs).toEqual(['#carry-unlock aria-disabled=true']);
+    frames.shift()!();
+    expect(derived).not.toHaveBeenCalled(); // the frame that shows it is being drawn
+    frames.shift()!();
+    await vi.waitFor(() => expect(last()).toContain('data-carry="budget"'));
+    expect(derived).toHaveBeenCalledTimes(1);
+  } finally {
+    derived.mockRestore();
+    vi.stubGlobal('requestAnimationFrame', undefined);
+  }
+});
+
+it('une saisie refusée, affichée seulement : le téléchargement dit qu’elle n’est pas dans le fichier', async () => {
+  const { keepRefused } = await import('./offpeak-state');
+  open(key);
+  keepRefused({ rows: [{ from: '22:00', to: '', since: '', season: '' }], shown: [], why: 'refusée' });
+  click('carry-save');
+  await vi.waitFor(() => expect(last()).toContain('Rien à emporter'));
+  expect(last()).toMatch(/Pas emporté, car pas enregistré sur cet appareil\s: le dernier changement de «\sHeures creuses saisies\s»/);
 });
 
 it('« Annuler » pendant la comparaison : elle ne revient pas, et un autre fichier se choisit aussitôt', async () => {

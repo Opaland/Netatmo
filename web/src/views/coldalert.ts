@@ -102,12 +102,16 @@ export function mountColdSettings(card: HTMLElement | null, repo: () => string, 
   if (!card || !ds || !card.isConnected) return;
   const list = sensors();
   if (!list.length) return card.remove();
-  const c = draft();
+  /** What the device holds, without the rooms that are gone. */
+  const kept = (): ColdConfig => {
+    const c = draft();
+    return { ...c, rooms: c.rooms.filter((id) => list.some((s) => s.id === id)) };
+  };
+  const cfg = kept();
+  const chosen = cfg.rooms;
   const active = shared();
   const demo = ds.source === 'demo';
   const canWrite = !demo && hasToken();
-  const chosen = c.rooms.filter((id) => list.some((s) => s.id === id));
-  const cfg: ColdConfig = { ...c, rooms: chosen };
   card.hidden = false;
   card.innerHTML = html`<h2>Alerte froid prolongé <small class="muted">désactivée par défaut</small></h2>
     <p class="hint">Pour un proche âgé ou une résidence secondaire : quand une pièce choisie reste sous le seuil sur une journée entière (moyenne de 24 h), la collecte de la nuit ouvre une issue GitHub « Alerte froid prolongé » (GitHub vous l'envoie par e-mail), qui se ferme d'elle-même au retour au-dessus du seuil. L'issue est publique : <strong>ni température ni nom de pièce</strong>, seulement la date du premier jour froid et un pseudonyme (Pièce A, B…) dont la correspondance n'est visible qu'ici.</p>
@@ -156,7 +160,7 @@ export function mountColdSettings(card: HTMLElement | null, repo: () => string, 
   if (canWrite) checkPlain(repo(), COLD_SECRET, remount);
   bindMigrate(card, repo(), COLD_SECRET, (m) => (message = m), remount);
   const update = (patch: Partial<ColdConfig>, from: string) => {
-    saveDraft({ ...cfg, ...patch });
+    saveDraft({ ...kept(), ...patch }); // #1190: over what the device holds now, another tab may have changed it
     message = null;
     mountColdSettings(card, repo, from); // keyboard users keep their place
   };
@@ -165,7 +169,8 @@ export function mountColdSettings(card: HTMLElement | null, repo: () => string, 
   for (const box of card.querySelectorAll<HTMLInputElement>('[data-cold-room]')) {
     box.addEventListener('change', () => {
       const id = box.dataset.coldRoom!;
-      const next = box.checked ? [...chosen, id] : chosen.filter((r) => r !== id);
+      const others = kept().rooms.filter((r) => r !== id);
+      const next = box.checked ? [...others, id] : others;
       if (next.length > COLD_MAX_ROOMS) return void (box.checked = false);
       update({ rooms: next }, `[data-cold-room="${CSS.escape(id)}"]`);
     });
@@ -179,7 +184,10 @@ export function mountColdSettings(card: HTMLElement | null, repo: () => string, 
       .finally(() => (card.isConnected ? mountColdSettings(card, repo) : rerender()));
   };
   card.querySelector('#cold-save')!.addEventListener('click', () => {
-    if (chosen.length) write(coldJson(cfg), `alerte de ${chosen.length} pièce${chosen.length > 1 ? 's' : ''}, elle s'applique à la prochaine collecte`);
+    const now = kept();
+    const n = now.rooms.length;
+    if (!n) return remount(); // emptied in another tab
+    write(coldJson(now), `alerte de ${n} pièce${n > 1 ? 's' : ''}, elle s'applique à la prochaine collecte`);
   });
   card.querySelector('#cold-off')!.addEventListener('click', () => {
     write(JSON.stringify({ threshold: cfg.threshold, days: cfg.days, rooms: [] }), 'alerte désactivée à la prochaine collecte (l\'issue éventuelle se fermera)');

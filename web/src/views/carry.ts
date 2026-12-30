@@ -8,6 +8,7 @@ import { alertHtml, switchField } from '../components';
 import { downloadBlob } from '../download';
 import { onCard } from '../events';
 import { andList, localDay, plural } from '../glossary';
+import { painted } from '../painted';
 import { bindReveal, hideSecrets, revealButton } from '../reveal';
 import { noSaveAttrs } from '../settings';
 import { html } from '../trusted';
@@ -63,7 +64,8 @@ function phraseForm(): string {
     <div class="controls">
       <button type="submit" class="btn primary" id="carry-unlock">Ouvrir le fichier</button>
       <button type="button" class="btn secondary" id="carry-cancel">Annuler</button>
-    </div></form>`;
+    </div>
+    <p class="hint" id="carry-wait" role="status"></p></form>`;
 }
 
 export function drawCarry(el: HTMLElement) {
@@ -119,9 +121,9 @@ async function run(what: string, fn: (h: Home, here: () => boolean) => Promise<v
 
 const save = () =>
   run('Fichier impossible', async (h, here) => {
-    const { text, taken, locked, shared } = await makeFile(h, localDay());
+    const { text, taken, locked, shared, unkept } = await makeFile(h, localDay());
     if (!here()) return;
-    const left = locked.length ? ` Pas emporté, car gardé ici avec une autre phrase de passe : ${names(locked)}.` : '';
+    const left = `${locked.length ? ` Pas emporté, car gardé ici avec une autre phrase de passe : ${names(locked)}.` : ''}${unkept.length ? ` Pas emporté, car pas enregistré sur cet appareil : le dernier changement de ${names(unkept)} (l’écran où il est saisi dit pourquoi).` : ''}`;
     if (!taken.length) return say('info', `Rien à emporter : ${shared.length ? 'ce que cet appareil garde est déjà enregistré pour le foyer' : 'aucune saisie lisible sur cet appareil'}.${left}`);
     downloadBlob(new Blob([text], { type: 'application/json' }), datedFileName('saisies'));
     say(left ? 'info' : 'good', `Fichier téléchargé, avec ${plural(taken.length, 'saisie')} : ${andList(taken)}.${left}`);
@@ -151,7 +153,12 @@ const unlock = (form: HTMLFormElement) =>
     field.value = '';
     const asked = other!;
     form.setAttribute('aria-busy', 'true');
-    form.querySelector<HTMLButtonElement>('#carry-unlock')!.textContent = 'Ouverture…';
+    const button = form.querySelector<HTMLButtonElement>('#carry-unlock')!;
+    button.textContent = 'Ouverture…';
+    button.setAttribute('aria-disabled', 'true'); // not `disabled`: the focus stays; a second press does nothing (run)
+    form.querySelector('#carry-wait')!.textContent = 'Ouverture du fichier : l’écran peut rester figé quelques secondes.';
+    await painted(); // #1190: the derivation may hold the page for seconds: said before
+    if (!here() || other !== asked) return;
     let file: Awaited<ReturnType<typeof openWithPhrase>>;
     try {
       file = await openWithPhrase(asked, phrase, h);

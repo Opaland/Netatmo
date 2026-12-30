@@ -4,7 +4,7 @@
 // collection). The same two layers as the plan of the house (plan-state.ts); one reader, parsePanel.
 import { ds, noteReplaced, onDatasetLoaded, rawDataset, rerender } from '../app';
 import type { Dataset } from '../data';
-import { loadNote, noteKept, updateNote } from '../local-store';
+import { loadNote, noteKept, settledNote, updateNote } from '../local-store';
 import { merge } from '../merge';
 import { type Panel, breakersOf, panelJson, parsePanel } from '../panel';
 
@@ -93,6 +93,13 @@ async function again(seen: Panel) {
 /** #1190: with what another tab added, the last changes go over the bounds of the panel: shown, not kept. */
 export const panelFull = () => unfit !== null;
 export const panelPersisted = () => noteKept(NOTE, ds!.source);
+
+/** #1190: the panel to save for the household: as the device holds it, with what another tab is writing. */
+export async function panelToSend(): Promise<Panel> {
+  const d = ds!;
+  const shared = sharedPanel();
+  return (await settledNote<Panel | null>(NOTE, d.source, d.key, validDraft, null)) ?? shared ?? { boards: [] };
+}
 
 /** What the app applies: this device's draft, else the household's panel; null: no panel. */
 export const currentPanel = (): Panel | null => panelDraft() ?? sharedPanel();

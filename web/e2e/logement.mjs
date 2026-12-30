@@ -20,6 +20,7 @@
 // Run after `npm run build`: node e2e/logement.mjs (port: E2E_PORT; E2E_BROWSER=webkit|chromium).
 // - two tabs of the home: an invoice typed in one shows in the other, and is not erased by the next one typed there,
 //   a form begun before included; the lock delay chosen in one is followed by the other at once.
+// - ⚙ Mon contrat, « Heures creuses » (#1190): a range refused stays in the form, another page seen meanwhile.
 // Captures in e2e/screenshots/logement-*.png.
 import { chromium, webkit } from 'playwright';
 import { readFileSync } from 'node:fs';
@@ -764,6 +765,47 @@ try {
     const left = JSON.stringify(before.slice(2));
     await other.waitForFunction((v) => JSON.stringify([...document.querySelectorAll('[data-pn-row="0-0"] [data-pn-f="label"]')].map((x) => x.value)) === v, left, SHORT).catch(() => undefined);
     check(JSON.stringify(await names(other)) === left, `deux onglets : retirer « Renommé » laisse ${JSON.stringify(await names(other))} au lieu de ${left}`);
+    // the last breaker of the row, renamed in one, its rating changed in the other before it is drawn again: one line
+    for (const p of [page, other]) {
+      await reopen(p);
+      const row = p.locator('[data-pn-row="0-0"]');
+      if (!(await row.evaluate((d) => d.open))) await p.locator('#pn-0-0-summary').click();
+    }
+    const last = (await names(page)).length - 1;
+    await other.bringToFront();
+    await other.locator('#pn-0-0-0-label').focus(); // the caret holds the redraw back
+    await page.bringToFront();
+    await page.locator(`#pn-0-0-${last}-label`).fill('Dernier');
+    await page.locator(`#pn-0-0-${last}-label`).blur();
+    await ready(page);
+    await other.bringToFront();
+    await other.locator(`#pn-0-0-${last}-amps`).selectOption('32');
+    const lines = (p) => p.evaluate((i) => [...document.querySelectorAll('[data-pn-row="0-0"] [data-pn-f="label"]')].slice(i).map((x) => `${x.value} ${document.getElementById(x.id.replace('label', 'amps')).value}`).join(), last);
+    await other.waitForFunction((i) => document.querySelector(`#pn-0-0-${i}-label`)?.value === 'Dernier', last, SHORT).catch(() => undefined);
+    check((await lines(other)) === 'Dernier 32', `deux onglets : renommé dans l’un, 32 A dans l’autre : ${await lines(other)} au lieu de « Dernier 32 »`);
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ Heures creuses : ce qui est refusé reste à l'écran, même après un changement de page (#1190)
+  await part('heures creuses refusées', async () => {
+    const { ctx, page } = await newPage();
+    await openDemo(page, base, null, 'parametres-contrat');
+    const fold = page.locator('#hc-form');
+    await fold.waitFor(SHORT);
+    if (!(await fold.evaluate((d) => d.open))) await fold.locator('summary').click();
+    const at = (k) => page.locator('#hc-card [data-hc-row="0"]').locator(`[data-hc="${k}"]`);
+    await at('from').fill('12:30');
+    await at('to').fill('');
+    await page.locator('#hc-save').click();
+    await page.locator('#hc-msg').getByText('Plage non enregistrée').waitFor(SHORT).catch(() => errors.push('heures creuses : une plage sans fin n’est pas refusée'));
+    check((await at('from').inputValue()) === '12:30', 'heures creuses : le début tapé est effacé par le refus');
+    await goto(page, 'accueil');
+    await goto(page, 'parametres-contrat');
+    await fold.waitFor(SHORT);
+    check((await at('from').inputValue()) === '12:30', 'heures creuses : la plage refusée n’est plus affichée après un changement de page');
+    await at('to').fill('14:30');
+    await page.locator('#hc-save').click();
+    await page.locator('#hc-msg').getByText('Plages enregistrées').waitFor(SHORT).catch(() => errors.push('heures creuses : la plage complétée n’est pas enregistrée'));
     await ctx.close();
   });
 
