@@ -473,6 +473,18 @@ def test_index_labels_are_identifiers_only():
     assert enedis.parse_index(body) == {"total": {"2026-11-01": 5.0}}
 
 
+@pytest.mark.parametrize("bad", ["2026/11/02", "02/11/2026", "2026-13-01", ""])
+def test_a_badly_written_index_date_is_ignored(tmp_path, bad):
+    """#1190: archived as a key, it was the last day known, and every later collection stopped there (as #838)."""
+    points = [{"d": "2026-11-01", "v": 5}, {"d": bad, "v": 6}]
+    assert enedis.parse_index({"points": points}) == {"total": {"2026-11-01": 5.0}}
+    store = Store(tmp_path, "pw")
+    http = linky_client({"index_consommation": (200, {"points": points})})
+    for day in (10, 11):
+        enedis.collect_index(store, "tok", PRM, "2020-01-01", TZ, http=http, min_interval=0, today=date(2026, 11, day))
+    assert list(store.doc("linky")["index"]["total"]) == ["2026-11-01"]
+
+
 def test_linky_inventory_lists_index_series_names_and_pmax_tout(capsys):
     from collector.diagnose import inventory_linky
 

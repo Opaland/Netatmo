@@ -356,10 +356,11 @@ def parse_index(body: object) -> dict[str, dict[str, float]]:
             dk = next((k for k in DATE_KEYS if isinstance(o.get(k), str)), None)
             vk = next((k for k in VALUE_KEYS if k in o), None)
             if dk and vk is not None:
+                day = iso_day(o[dk])
                 with contextlib.suppress(TypeError, ValueError):
                     v = float(o[vk])
-                    if math.isfinite(v):
-                        out.setdefault(".".join(path) or "total", {})[o[dk][:10]] = v
+                    if day and math.isfinite(v):
+                        out.setdefault(".".join(path) or "total", {})[day] = v
             for v in o.values():
                 if isinstance(v, dict | list):
                     walk(v, here)
