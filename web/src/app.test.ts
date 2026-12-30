@@ -138,6 +138,10 @@ describe('default state and what older versions saved', () => {
     app.setState({ cat: 'heating' });
     expect(app.state.cat).toBe('heating');
     expect(render).toHaveBeenCalled();
+    expect(app.stateKept).toBe(false); // said in ⚙ Paramètres
+    storage.setItem = () => {};
+    app.setState({ cat: 'all' });
+    expect(app.stateKept).toBe(true);
   });
 });
 

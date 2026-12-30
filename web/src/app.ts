@@ -268,6 +268,8 @@ export function loadState(source = 'data'): State {
 export let state = loadState();
 /** The fields as last read from, or written to, this device: what differs in `state` was changed in this tab. */
 let known: State = { ...state };
+/** False when the last change could not be written (storage full, or refused by the browser). */
+export let stateKept = true;
 
 /** Merge a patch, persist it and re-render. */
 /** The state changed and saved without drawing: for a field being left, drawn once the press is over.
@@ -281,8 +283,9 @@ export function keepState(patch: Partial<State>) {
     known = { ...state };
     const device = deviceOf(patch);
     if (Object.keys(device).length) localStorage.setItem(DEVICE_KEY, JSON.stringify({ ...stored(DEVICE_KEY), ...device }));
+    stateKept = true;
   } catch {
-    /* storage unavailable */
+    stateKept = false; // said in ⚙ Paramètres (main.ts), where « enregistré sur cet appareil » is read
   }
 }
 export function setState(patch: Partial<State>) {

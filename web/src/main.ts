@@ -3,7 +3,7 @@
 // of the page shown (pages.ts) then those of the cards loaded on demand (events.ts); boot.
 // Each view lives in src/views/, shared helpers in src/ui.ts, state in src/app.ts.
 import { toCsv } from './aggregate';
-import { type State, activeRooms, app, dropMovedNotes, ds, keepState, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
+import { type State, activeRooms, app, dropMovedNotes, ds, keepState, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state, stateKept } from './app';
 import { darkTheme, disposeAll, fitToSheet, useChartPrefs } from './charts';
 import { WrongPassphrase, decryptEnvelope } from './crypto';
 import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, load, openRemembered, readUpdated, recallKey } from './data';
@@ -188,6 +188,7 @@ function render() {
   </nav>
   <main>
   ${s.stale ? alertHtml('bad', `Données arrêtées au ${esc(s.date)} (il y a ${s.days} jours) : la collecte est peut-être en panne. ${state.simple ? '<a href="#aide">Qui appeler ?</a>' : '<a href="#etat">Voir pourquoi</a>'}`) : ''}
+  ${!stateKept && key.startsWith('parametres') ? alertHtml('warn', 'Ce navigateur n’a pas pu enregistrer vos derniers réglages (stockage plein ou refusé) : ils seront perdus à la fermeture de l’application. Libérez de la place, puis refaites le changement.', { id: 'not-kept' }) : ''}
   <p class="offline" id="net-status" role="status" hidden></p>
   ${
     sub
