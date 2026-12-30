@@ -332,7 +332,7 @@ Netatmo renouvelle le jeton à chaque utilisation : le collecteur garde le nouve
    répartition heures pleines / heures creuses et le talon de nuit), activez la « collecte de la
    courbe de charge » dans votre espace client Enedis (intitulé à vérifier). Enedis ne la garde
    qu'à partir de cette activation. Le collecteur récupère au plus les 12 derniers mois, par
-   tranches de 7 jours, puis seulement les jours manquants (les 3 derniers jours chaque nuit) ;
+   tranches de 7 jours, puis seulement les jours manquants (les 3 derniers jours chaque nuit, et jusqu’à 10 s’ils sont encore vides) ;
    elle est rangée chiffrée dans `data/AAAA-MM.linky30.enc.json`. Sans cette activation, rien
    n'échoue : l'état de la source `linky-30min` l'indique.
 

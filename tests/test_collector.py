@@ -988,6 +988,31 @@ def test_load_curve_initial_backfill_is_capped_to_a_year_and_tolerates_empty_ans
     assert store.linky_curve_years() == []
 
 
+def test_load_curve_published_a_week_late_is_still_read(tmp_path):
+    """Enedis silent for six days, then everything at once: only the last 3 days were asked again, and
+    the others stayed without half hours while their daily totals came back."""
+    from datetime import date, timedelta
+
+    from collector.enedis import collect_curve
+
+    def night(day: date, empty: bool) -> list:
+        calls: list = []
+        http = httpx.Client(transport=httpx.MockTransport(_curve_handler(calls, empty=empty)))
+        store = Store(tmp_path, "pw")
+        collect_curve(store, "tok", "1", "2026-12-01", "Europe/Paris", today=day, http=http, min_interval=0)
+        store.save({"id": "h"}, [])
+        return calls
+
+    night(date(2026, 12, 26), empty=False)
+    for n in range(27, 33):
+        night(date(2026, 12, 1) + timedelta(days=n - 1), empty=True)
+    assert night(date(2027, 1, 2), empty=False) == [("2026-12-26", "2027-01-02")]
+    store = Store(tmp_path, "pw")
+    keys = {*store.doc("2026.linky30")["curve"], *store.doc("2027.linky30")["curve"]}
+    assert {k[:10] for k in keys} == {(date(2026, 12, 1) + timedelta(days=i)).isoformat() for i in range(32)}
+    assert night(date(2027, 1, 3), empty=False) == [("2026-12-31", "2027-01-03")]  # nothing missing any more
+
+
 def test_sync_keeps_going_without_load_curve_consent_and_flags_expired_token(tmp_path, monkeypatch):
     import collector.enedis as enedis
     from collector.__main__ import Sources, _linky

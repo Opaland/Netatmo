@@ -76,6 +76,7 @@ POWER_UNITS = {"VA": 0.001, "kVA": 1.0, "W": 0.001, "kW": 1.0}
 CURVE_CHUNK_DAYS = 7
 CURVE_BACKFILL_DAYS = 365  # first run: the last 12 months at most
 CURVE_REFRESH_DAYS = 3  # every night: the last days again (Enedis publishes them late)
+CURVE_LATE_DAYS = 10  # ... and, when the home has a curve, the days still short of it, as for the daily totals
 CURVE_MIN_SLOTS = 46  # a complete day has 48 half hours (46 on the spring DST day)
 # #569: Enedis keeps the load curve 24 months (Enedis Data Connect documentation, « courbe de charge » :
 # 24 mois et 15 jours ; à confirmer par le premier rattrapage, un refus est journalisé avec son code).
@@ -596,11 +597,14 @@ def collect_curve(
     linky = store.doc("linky")
     window = max(date.fromisoformat(first_day), today - timedelta(days=CURVE_BACKFILL_DAYS))
     # Days up to `curve_scan` were already asked for: an empty one (curve collection not
-    # enabled at the time) is not asked again, except the last few days.
+    # enabled at the time) is not asked again, except the last few days, more of them when the
+    # curve is known to be recorded (an empty day is then a late one).
     scanned = linky.get("curve_scan")
     begin = max(window, date.fromisoformat(scanned) + timedelta(days=1)) if scanned else window
     refresh_from = today - timedelta(days=CURVE_REFRESH_DAYS)
     have = _curve_days(store, range(window.year, today.year + 1))
+    if have:
+        begin = min(begin, max(window, today - timedelta(days=CURVE_LATE_DAYS)))
     days = [window + timedelta(days=i) for i in range((today - window).days)]
     wanted = [d for d in days if d >= refresh_from or (d >= begin and have.get(d.isoformat(), 0) < CURVE_MIN_SLOTS)]
     received = 0
