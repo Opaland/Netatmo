@@ -31,6 +31,8 @@ data/
   2024.hourly.enc.json    {"hourly":  {room: {"YYYY-MM-DDTHH": Wh}}}   (loaded on demand by the app)
   weather.enc.json        {"source": "...", "outdoor": {"YYYY-MM-DD": [min, max, mean]},
                            "indoor": {"YYYY-MM-DD": mean},
+                           "outdoor_filled": ["YYYY-MM-DD"] (days of `outdoor` the station's module
+                           did not send, taken from Open-Meteo: weather.py),
                            "forecast": {"YYYY-MM-DD": [min, max, mean]} (#799: the seven days after
                            the collection, replaced each night, never a measure),
                            "forecast_made": "YYYY-MM-DD"}

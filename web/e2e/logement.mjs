@@ -571,6 +571,7 @@ try {
     const said = (p) => p.locator('#carry-msg').innerText();
     const give = async (p, file) => {
       await goto(p, 'outils-exports');
+      await p.evaluate(() => document.activeElement?.blur()); // the last answer still has the focus: without this, the wait below ends before a slow browser has read the file
       await p.setInputFiles('#carry-file', file);
       await p.waitForFunction(() => document.activeElement?.id === 'carry-title' || document.activeElement?.id === 'carry-msg', null, SHORT);
     };

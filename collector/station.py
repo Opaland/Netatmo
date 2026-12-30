@@ -41,6 +41,7 @@ from .storage import KeyMap, Store
 if TYPE_CHECKING:
     from .rattrapage import Tally
 from .texte import nombre
+from .weather import put_station_outdoor
 
 log = logging.getLogger(__name__)
 
@@ -252,7 +253,7 @@ class Station:
                 self.store.put("station", "daily", key, day, row)
                 self.store.note_mean(key, day, today)
                 if m["type"] == "NAModule1":
-                    self.store.put("weather", "outdoor", day, None, row[:3])
+                    put_station_outdoor(self.store, day, row[:3])
                     outdoor_days += 1
                 elif m["type"] == "NAMain":
                     self.store.put("weather", "indoor", day, None, row[2])
@@ -302,8 +303,10 @@ class Station:
                         continue
                     self.store.put("station", "daily", key, day, row)
                     tally.added(STATION_SERIE, day)
-                    if m["type"] == "NAModule1" and day not in (weather.get("outdoor") or {}):
-                        self.store.put("weather", "outdoor", day, None, row[:3])
+                    if m["type"] == "NAModule1" and (
+                        day not in (weather.get("outdoor") or {}) or day in (weather.get("outdoor_filled") or [])
+                    ):
+                        put_station_outdoor(self.store, day, row[:3])
                     elif m["type"] == "NAMain" and day not in (weather.get("indoor") or {}):
                         self.store.put("weather", "indoor", day, None, row[2])
 

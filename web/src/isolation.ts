@@ -49,6 +49,12 @@ export function woodYear(heat: DayRecord[], daily: Map<string, [number, number]>
 /** Heat loss in W per °C of the home from the slope of the signature (kWh per day per °C outdoors). */
 export const wattsPerDegree = (slopeKwhPerDay: number) => (Math.abs(slopeKwhPerDay) * 1000) / 24;
 
+/**
+ * A slope the home's losses can be read from: more heating when it is colder, and an interval that
+ * leaves out 0. Otherwise the days do not follow the cold, and its size says nothing of the insulation.
+ */
+export const followsCold = (fit: { slopeCi: [number, number] }) => fit.slopeCi[1] < 0;
+
 export type Grade = 'très bien isolé' | 'bien isolé' | 'moyennement isolé' | 'mal isolé';
 const GRADES: Grade[] = ['très bien isolé', 'bien isolé', 'moyennement isolé', 'mal isolé'];
 

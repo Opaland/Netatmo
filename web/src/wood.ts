@@ -248,12 +248,37 @@ const seasonDays = (y: number, last: string): [string, string] => [`${y}-09-01`,
 const HEATING_DAYS = 212;
 
 /**
+ * D214: the most useful heat (kWh) an evening of fire can be given: about 10 kW for 15 hours, more than a
+ * home's stove gives in a day. Above it, the detection missed fires: the few it found cannot hold the season's wood.
+ */
+export const MAX_FIRE_KWH = 150;
+
+/** One season placed on its days: `days` holds the weights, `sum` their total. */
+interface Placed {
+  days: Map<string, number>;
+  sum: number;
+  /** The fires found were too few for the wood: the degree days took their place. */
+  tooFew: boolean;
+}
+function place(weight: Map<string, number>, fires: StoveFires | null, kwh: number): Placed {
+  const total = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+  const onFires = fires && onFireDays(weight, fires);
+  if (onFires) {
+    const sum = total(onFires);
+    const most = Math.max(0, ...[...fires.fires.keys()].map((d) => onFires.get(d) ?? 0));
+    if (sum > 0 && (kwh * most) / sum <= MAX_FIRE_KWH) return { days: onFires, sum, tooFew: false };
+  }
+  return { days: weight, sum: total(weight), tooFew: !!onFires };
+}
+
+/**
  * Wood heat and cost per day: each season's wood burnt (woodSeasons: the stock rule) spread over its days in proportion to their
  * degree days (base 18 °C). A season still running, or begun before the weather is known, is spread over the degree days of an average
  * whole season (the complete ones of the weather): what is still in the woodshed is not counted
- * yet. Without weather, evenly from October to April.
+ * yet. Without weather, evenly from October to April. `tooFew` receives the seasons whose fires found are
+ * too few to hold their wood (MAX_FIRE_KWH): spread over the degree days, as without detection.
  */
-export function woodDaily(s: WoodSettings, weather: Weather | null, last: string, fires: StoveFires | null = null): Map<string, [number, number]> {
+export function woodDaily(s: WoodSettings, weather: Weather | null, last: string, fires: StoveFires | null = null, tooFew: number[] = []): Map<string, [number, number]> {
   const out = new Map<string, [number, number]>();
   const seasons = woodSeasons(s);
   if (!seasons.length || !last) return out;
@@ -287,8 +312,9 @@ export function woodDaily(s: WoodSettings, weather: Weather | null, last: string
     const share = complete ? 1 : usual !== null ? so / Math.max(so, usual) : Math.min(1, cold / HEATING_DAYS);
     if (so <= 0) continue;
     // #469: the share of the season so far stays the degree days'; the fires only choose its days
-    const days = (fires && onFireDays(weight, fires)) || weight;
-    const sum = [...days.values()].reduce((a, b) => a + b, 0);
+    const placed = place(weight, fires, w.kwh * share);
+    const { days, sum } = placed;
+    if (placed.tooFew) tooFew.push(w.season);
     if (sum <= 0) continue;
     for (const [d, x] of days) {
       if (!x) continue;

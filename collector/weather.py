@@ -17,6 +17,10 @@ A refusal of these variables (HTTP 400) never costs the temperatures: they are a
 The whole map is replaced each night: a forecast is never kept as a measure, and never enters
 `outdoor` (degree days, signature).
 
+A day the outdoor module of the station did not send (out of reach, flat battery) takes the Open-Meteo
+temperatures, and is listed so that the station takes its place back when it sends it at last:
+  "outdoor_filled": ["YYYY-MM-DD"]
+
 #452: the daily global radiation (`shortwave_radiation_sum`, MJ/m²) comes with them, to tell the
 days with little sun (a south-facing door hides its losses on sunny days): "sun": {"YYYY-MM-DD": MJ/m²}.
 """
@@ -193,33 +197,62 @@ def open_meteo(store: Store, lat: float, lon: float, tz: str, first_day: str, ht
     return len(rows)
 
 
+def put_station_outdoor(store: Store, day: str, row: list) -> None:
+    """The outdoor temperatures of a day read by the station: it takes the place of a filled day."""
+    store.put("weather", "outdoor", day, None, row)
+    filled = store.doc("weather").get("outdoor_filled") or []
+    if day in filled:
+        store.set_top("weather", "outdoor_filled", [d for d in filled if d != day])
+
+
+def _fill_outdoor(store: Store, body: dict, first: str, today: str) -> int:
+    """The days from `first` to yesterday the outdoor module did not send, from Open-Meteo."""
+    doc = store.doc("weather")
+    have = doc.get("outdoor") or {}
+    rows = [(day, vals) for day, vals in _rows(body) if first <= day < today and day not in have]
+    for day, vals in rows:
+        store.put("weather", "outdoor", day, None, vals)
+    if rows:
+        store.set_top("weather", "outdoor_filled", sorted({*(doc.get("outdoor_filled") or []), *(d for d, _ in rows)}))
+    return len(rows)
+
+
 def open_meteo_wind(
     store: Store, lat: float, lon: float, tz: str, first_day: str, http: httpx.Client | None = None
 ) -> int:
-    """S-3.12 (#221): wind and rain alone (the Netatmo station gives the temperatures). Same
-    windows as the temperatures: everything missing once, then the last 10 days."""
+    """S-3.12 (#221): wind and rain (the Netatmo station gives the temperatures, except the days
+    since its first one that its outdoor module did not send). Same windows as the temperatures:
+    everything missing once, then the last 10 days."""
     http = http or httpx.Client(timeout=30.0)
     today = datetime.now(ZoneInfo(tz)).date()
     start = date.fromisoformat(first_day)
     doc = store.doc("weather")
     stop = today - timedelta(days=10)
+    outdoor = doc.get("outdoor") or {}
+    since = min(outdoor, default=today.isoformat())  # nothing read by the station yet: nothing to fill
+    holes = _first_missing(outdoor, date.fromisoformat(since), stop)
     missing_from = min(
-        (*_first_missing(doc.get("wind", {}), start, stop), *_first_missing(doc.get("sun", {}), start, stop)),
+        (*_first_missing(doc.get("wind", {}), start, stop), *_first_missing(doc.get("sun", {}), start, stop), *holes),
         default=None,
     )
     params = {**_params(lat, lon, tz), "daily": WIND}
-    spec = schema.OPEN_METEO_WIND
-    n = 0
+    spec: object = schema.OPEN_METEO_WIND
+    n = filled = 0
     if missing_from:
         span = {"start_date": missing_from.isoformat(), "end_date": today.isoformat()}
+        if holes:
+            span["daily"], spec = f"{DAILY},{WIND}", schema.OPEN_METEO_DAILY
         body = _get(http, ARCHIVE, {**params, **span}, spec)
         n += _store_wind(store, body, today.isoformat())
+        if holes:
+            filled += _fill_outdoor(store, body, since, today.isoformat())
     # #799: the temperatures of the days to come ride with the wind (the station gives the past ones)
     ahead_params = {**params, "daily": f"{DAILY},{WIND}", "past_days": 10, "forecast_days": 1 + FORECAST_DAYS}
     body = _get(http, FORECAST, ahead_params, schema.OPEN_METEO_DAILY)
     n += _store_wind(store, body, today.isoformat())
+    filled += _fill_outdoor(store, body, since, today.isoformat())
     ahead = _store_forecast(store, body, today.isoformat())
-    log.info("Vent Open-Meteo : %d jours, prévision : %d jours", n, ahead)
+    log.info("Vent Open-Meteo : %d jours, prévision : %d jours, module extérieur muet : %d jours", n, ahead, filled)
     return n
 
 

@@ -4,7 +4,7 @@
 // ⚙ Mon logement (works.ts, loaded on demand): without them, no kWh/m².
 import { type DayRecord, addDays, minusYears } from '../aggregate';
 import { activeRooms, ds } from '../app';
-import { DAYS_OF_A_YEAR, KWH_M2_GRID, W_PER_K_GRID, gradeOf, gridText, homePerM2, wattsPerDegree } from '../isolation';
+import { DAYS_OF_A_YEAR, KWH_M2_GRID, W_PER_K_GRID, followsCold, gradeOf, gridText, homePerM2, wattsPerDegree } from '../isolation';
 import type { SeasonSignatures } from '../indoorsig';
 import { seasonLabel } from '../glossary';
 import { lazyCard } from '../lazy';
@@ -28,10 +28,13 @@ export function isolationBlock(whole: boolean, judged: SeasonSignatures[], alone
   const s = judgedSeason(judged, minDays);
   const label = (season: string) => `hiver ${seasonLabel(Number(season.slice(0, 4)))}${Number(season.slice(0, 4)) >= current ? ', en cours' : ''}`;
   let wk = `<p id="iso-wk" class="hint muted">Pertes en W/°C : il faut une saison d’au moins ${minDays} jours de chauffe.</p>`;
-  if (s) {
+  if (s && !followsCold(s.outdoor!)) {
+    wk = `<p id="iso-wk" class="hint muted">Pertes en W/°C : non calculées pour l’${esc(label(s.season))}, le chauffage n’y suit pas assez nettement le froid.</p>`;
+  } else if (s) {
     // graded on the figure as written (rounded to 5 W/°C), so that « 100 W/°C » is never « très bien »
     const w = Math.round(wattsPerDegree(s.outdoor!.slope) / 5) * 5;
-    const a = alone?.find((x) => x.season === s.season)?.outdoor;
+    const only = alone?.find((x) => x.season === s.season)?.outdoor;
+    const a = only && followsCold(only) ? only : null;
     // #499: the words of the grid first (« bien isolé »), the figure and its unit in detail
     wk = `<p id="iso-wk">Logement <strong>${gradeOf(w, W_PER_K_GRID)}</strong>, à titre indicatif (pertes ≈ ${nf0.format(w)} W/°C${alone ? ', électricité + bois' : ''}, ${esc(label(s.season))}).${
       a ? ` <span class="muted">Électricité seule : ${nf0.format(Math.round(wattsPerDegree(a.slope) / 5) * 5)} W/°C.</span>` : ''
