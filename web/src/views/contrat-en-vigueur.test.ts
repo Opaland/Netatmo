@@ -26,6 +26,7 @@ const { gestes } = await import('./gestes');
 const { intuisContractLine } = await import('./devices-quality');
 const { heatingPrice } = await import('./setpoint');
 const { currentHcHp } = await import('./waterheater');
+const { mountDepart } = await import('./depart');
 
 const old: ContractPeriod = { from: '2025-10-14', kva: 9, offer: 'edf-trv-hphc' } as ContractPeriod;
 const next: ContractPeriod = { from: '2027-02-01', kva: 6, offer: 'edf-trv-base' } as ContractPeriod;
@@ -61,5 +62,20 @@ describe('le jour d’un changement de contrat', () => {
     expect(x.intuis).toContain('diffère du contrat en vigueur');
     expect(x.heating).toBeCloseTo(0.18, 9);
     expect(x.consumed).toBeCloseTo(0.2, 9); // the days read are the old contract's
+  });
+  it('un départ à venir : l’eau chaude au prix du jour, pas à celui du dernier relevé', () => {
+    vi.setSystemTime(new Date(2027, 1, 1, 8));
+    Object.assign(h.ds as object, { temps: new Map(), records: [{ day: '2027-01-31', room: 'w', cat: 'water_heater', kwh: 5 }] });
+    const offers = (h.ds as { offers: Map<string, unknown> }).offers;
+    const water = (base: number) => {
+      offers.set('edf-trv-base', [row(6, 140, base, base)]);
+      const els: Record<string, { value: string; innerHTML: string; hidden: boolean; addEventListener: () => void }> = {};
+      const el = (k: string) => (els[k] ??= { value: { '#dep-from': '2027-02-02', '#dep-to': '2027-03-02', '#dep-left': '12' }[k] ?? '', innerHTML: '', hidden: false, addEventListener: () => undefined });
+      mountDepart({ isConnected: true, removeAttribute: () => undefined, innerHTML: '', querySelector: el } as unknown as HTMLElement);
+      return /Chauffe-eau coupé[\s\S]*?<dd class="num">([^<]*)/.exec(els['#dep-result'].innerHTML)![1];
+    };
+    const one = Number(water(1).replace(/\D/g, ''));
+    expect(one).toBeGreaterThan(10); // kWh × 1 €
+    expect(Number(water(2).replace(/\D/g, '')) / one).toBeCloseTo(2, 1);
   });
 });
