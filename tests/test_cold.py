@@ -117,13 +117,15 @@ def test_alert_file_has_pseudonyms_only(tmp_path, monkeypatch):
     assert daily_means(store, "100") == {"2025-01-02": 12.4, "2025-01-03": 12.4}
     cfg = {"threshold": 14, "days": 2, "rooms": ["200", "100", "70:ee:50:aa:bb:cc", "300"]}
     lines, counts = cold_alerts(store, cfg)
-    assert lines == ["Pièce B : sous le seuil choisi depuis 2 jours relevés (moyenne journalière)"]
+    assert lines == ["Pièce B : sous le seuil choisi tous les jours relevés depuis le 2025-01-02 (moyenne journalière)"]
     assert counts == {"suivies": 4, "froides": 1, "sans_mesure": 1}  # module: 1 day only (ok); 300: no reading
     path = tmp_path / "cold.txt"
     monkeypatch.setenv("COLD_FILE", str(path))
     write_cold_file(lines, counts)
     text = path.read_text()
-    assert text == "- Pièce B : sous le seuil choisi depuis 2 jours relevés (moyenne journalière)\n"
+    assert (
+        text == "- Pièce B : sous le seuil choisi tous les jours relevés depuis le 2025-01-02 (moyenne journalière)\n"
+    )
     for secret in ("100", "12,4", "12.4", "14", "70:ee"):
         assert secret not in text
     write_cold_file([], {"suivies": 0, "sans_mesure": 0}, unreadable=cold_unreadable("{oops"))
@@ -131,6 +133,26 @@ def test_alert_file_has_pseudonyms_only(tmp_path, monkeypatch):
     write_cold_file([], {"suivies": 0, "sans_mesure": 0}, unreadable=cold_unreadable('{"threshold": 14, "rooms": []}'))
     assert path.read_text() == "normale\n"
     assert cold_alerts(store, None) == ([], {"suivies": 0, "froides": 0, "sans_mesure": 0})
+
+
+def test_the_same_cold_spell_is_told_once(tmp_path):
+    """collect.yml comments the open issue, and notifies, when the text changes: a day count changed it every
+    night of the spell. A silent day does not move its start (#1190); a new spell has its own."""
+    store = Store(tmp_path, "pw")
+    cfg = {"threshold": 14, "days": 2, "rooms": ["100"]}
+
+    def night(n: int, mean: float | None) -> list[str]:
+        store.merge("200", f"2025-01-{n:02d}", 1000.0)
+        if mean is not None:
+            store.put("2025", "temps", "100", f"2025-01-{n:02d}", [mean, 19.0])
+        return cold_alerts(store, cfg, date(2025, 1, n + 1))[0]
+
+    assert night(1, 18.0) == night(2, 12.0) == []
+    spell = night(3, 12.0)
+    assert spell and "2025-01-02" in spell[0]
+    assert all(night(n, None if n == 5 else 12.0) == spell for n in range(4, 9))
+    assert night(9, 18.0) == night(10, 12.0) == []
+    assert night(11, 12.0) != spell
 
 
 def test_a_followed_room_without_recent_reading_is_not_judged(tmp_path, monkeypatch):
@@ -154,7 +176,8 @@ def test_a_followed_room_without_recent_reading_is_not_judged(tmp_path, monkeypa
     assert night(["200"]) == "normale\n"  # the silent room taken out of the list
     # another room is cold: it is told, the silent one is not
     store.put("2025", "temps", "300", "2025-01-08", [9.0, 19.0])
-    assert night(["100", "300"]) == "- Pièce B : sous le seuil choisi depuis 1 jour relevé (moyenne journalière)\n"
+    said = "- Pièce B : sous le seuil choisi tous les jours relevés depuis le 2025-01-08 (moyenne journalière)\n"
+    assert night(["100", "300"]) == said
     # a radiator removed for good, declared stopped: it holds the alert no more
     stop = {"room": "100", "from": "2025-01-04", "reason": "retires", "label": ""}
     assert night(["100", "200"], [stop]) == "normale\n"

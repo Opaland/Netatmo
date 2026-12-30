@@ -103,6 +103,11 @@ def daily_means(store: Store, room: str) -> dict[str, float]:
     return out
 
 
+def _measured(means: dict[str, float], collected: str | None) -> dict[str, float]:
+    """The means that count: finite (#841), and not of `collected`, the home's day of the collection (#1150)."""
+    return {d: v for d, v in means.items() if math.isfinite(v) and (collected is None or d < collected)}
+
+
 def cold_status(
     means: dict[str, float], threshold: float, days: int, archive_last: str, collected: str | None = None
 ) -> tuple[str, int]:
@@ -110,7 +115,7 @@ def cold_status(
     Up to MAX_SILENT_DAYS days without a reading do not cut the series and are not counted (#1190).
     A mean that is not a finite number is no reading (web/src/cold.ts coldStatus, #841), nor is the one
     of `collected`, the home's day of the collection: a few hours, not 24 (#1150)."""
-    means = {d: v for d, v in means.items() if math.isfinite(v) and (collected is None or d < collected)}
+    means = _measured(means, collected)
     if not means:
         return "stale", 0
     ordered = sorted(means)
@@ -145,15 +150,19 @@ def cold_alerts(
     lines = []
     for i, room in enumerate(cfg["rooms"]):
         counts["suivies"] += 1
-        status, streak = cold_status(daily_means(store, room), cfg["threshold"], cfg["days"], last, collected)
+        means = daily_means(store, room)
+        status, streak = cold_status(means, cfg["threshold"], cfg["days"], last, collected)
         if status == "stale":
             counts["sans_mesure"] += not stopped_on(stopped, room, last)
         elif status == "cold":
             counts["froides"] += 1
-            plural = "s" if streak > 1 else ""
+            # the first cold day, never a day count: a line that changes every night would comment the issue
+            # and notify every night (as `expiry_alerts`, #1175)
+            since = sorted(_measured(means, collected))[-streak]
             # measured days: one or two without a reading may stand between them (#1190)
-            days = f"{streak} jour{plural} relevé{plural}"
-            lines.append(f"{pseudonym(i)} : sous le seuil choisi depuis {days} (moyenne journalière)")
+            lines.append(
+                f"{pseudonym(i)} : sous le seuil choisi tous les jours relevés depuis le {since} (moyenne journalière)"
+            )
     return lines, counts
 
 
