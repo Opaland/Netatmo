@@ -15,7 +15,7 @@ export const LS_GRID_SEEN = lsKey('grid-seen');
 export const LS_PLAN = lsKey('bill-plan');
 /** #801: what the annual budget counts (« home »: the whole bill; absent: heating and hot water). */
 export const LS_BUDGET_SCOPE = lsKey('budget-scope');
-/** #801: « 1 » while the alert « budget dépassé en projection » is on (its hysteresis: bill.ts, budgetAlert). */
+/** #801: the year (« 2026 ») while its alert « budget dépassé en projection » is on (its hysteresis: bill.ts, budgetAlert). */
 export const LS_BUDGET_ALERT = lsKey('budget-alert');
 
 /** Used with every key of this file; lives with the names of the app (scope.ts). */

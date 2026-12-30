@@ -122,8 +122,16 @@ describe('le budget dans les premiers jours', () => {
     }
   });
   it('l’alerte de l’an dernier ne passe pas dans une année sans projection', () => {
-    mem.set(LS_BUDGET_ALERT, '1');
+    mem.set(LS_BUDGET_ALERT, '2025');
     expect(at(alone('2026-01-02', 50), '2026-01-02').alert).toBe(false);
+    expect(mem.has(LS_BUDGET_ALERT)).toBe(false);
+  });
+  it('l’alerte de décembre ne reste pas allumée en janvier pour un dépassement sous la marge', () => {
+    mem.set(LS_BUDGET, '1300');
+    expect(at(home('2025-12-20', 20), '2025-12-20').alert).toBe(true); // 1 460 € against 1 300 €
+    mem.set(LS_BUDGET, '1420'); // the budget of 2026: 1 460 € is 3 % over, under the 5 % that start an alert
+    expect(at(home('2025-12-20', 20), '2025-12-20').alert).toBe(true); // 2025: still on until back under
+    expect(at(home('2026-01-02', 20), '2026-01-02').alert).toBe(false);
     expect(mem.has(LS_BUDGET_ALERT)).toBe(false);
   });
   it('au-dessus en juillet : l’alerte reste jusqu’à repasser sous le budget', () => {

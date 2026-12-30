@@ -88,12 +88,14 @@ const scopeWords = (scope: BudgetScope, capital = false) => (capital ? `${BUDGET
 
 /**
  * #801: is the year heading above the budget? With the margin and the memory of budgetAlert
- * (bill.ts), kept on this device, so that the row of « À faire » does not come and go.
+ * (bill.ts), kept on this device, so that the row of « À faire » does not come and go. The memory is the year's:
+ * a December over its budget says nothing of January.
  */
 function alertNow(b: YearBudget | null): boolean {
-  const was = readPref(key(LS_BUDGET_ALERT)) === '1';
-  const on = !!b && budgetAlert(was, b.projected, b.budget);
-  if (on !== was) writePref(key(LS_BUDGET_ALERT), on ? '1' : null);
+  const year = lastDay().slice(0, 4);
+  const kept = readPref(key(LS_BUDGET_ALERT));
+  const on = !!b && budgetAlert(kept === year, b.projected, b.budget);
+  if ((on ? year : null) !== kept) writePref(key(LS_BUDGET_ALERT), on ? year : null);
   return on;
 }
 
