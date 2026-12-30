@@ -7,7 +7,7 @@ import { KVAS, sorted } from '../contract';
 import { type ContractPeriod, OFFERS, periodAt, periodPriced } from '../offers';
 import { contractInfo, contracts, esc, lastDay, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
 import { tenant, tenantPricesForm } from '../tenant';
-import { dayLong } from '../glossary';
+import { dayLong, localDay } from '../glossary';
 import { term } from '../lexicon';
 import { alertHtml, radioField } from '../components';
 import { icon } from '../icons';
@@ -87,7 +87,7 @@ export function pricesForm(labelledBy: string) {
   const [n1, n2] = tariffNames();
   const input = (key: keyof Prices, label: string, ph: string) =>
     `<label><span>${esc(label)}</span><input data-price="${key}" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="${ph}" value="${p[key] ?? ''}"></label>`;
-  const now = priceAt(lastDay());
+  const now = priceAt(localDay()); // the real day: the data may stop before a new tariff (1 February, 1 August)
   const fmt4 = (v: number) => v.toFixed(4).replace('.', ',');
   const rows = contracts()
     .map(

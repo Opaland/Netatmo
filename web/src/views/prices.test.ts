@@ -1,5 +1,5 @@
 // ⚙ Contrat et prix: the period in force is the one of the last day of data, whatever is planned after.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContractPeriod } from '../offers';
 
 const h = vi.hoisted(() => ({ ds: null as unknown, state: {} as Record<string, unknown>, said: [] as string[], focused: [] as string[] }));
@@ -176,5 +176,20 @@ describe('aucun fichier de tarif chargé (#1190)', () => {
     const form = pricesForm('t');
     expect(form).toContain('<option value="9" selected>9 kVA</option>');
     expect(form).not.toContain('data-price="base"');
+  });
+});
+
+describe('le prix annoncé pour « aujourd’hui »', () => {
+  afterEach(() => void vi.useRealTimers());
+  it('est celui du jour, pas celui du dernier jour relevé, au lendemain d’un nouveau tarif', () => {
+    setup([current]);
+    const old = { ...row(9), to: '2027-01-31', hc: 0.15, hp: 0.21 };
+    const next = { ...row(9), from: '2027-02-01', hc: 0.16, hp: 0.22 };
+    Object.assign(h.ds as object, { offers: new Map([['edf-trv-hphc', [old, next]]]) });
+    Object.assign((h.ds as { meta: object }).meta, { last_day: '2027-01-31' });
+    vi.useFakeTimers({ now: new Date(2027, 1, 1, 12) });
+    expect(plain(pricesForm('t'))).toContain("Aujourd'hui : HP 0,2200 €, HC 0,1600 €/kWh");
+    vi.setSystemTime(new Date(2027, 0, 31, 12));
+    expect(plain(pricesForm('t'))).toContain("Aujourd'hui : HP 0,2100 €, HC 0,1500 €/kWh");
   });
 });
