@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Première installation : une période refusée ne bloque plus toute l’année.',
-  'Une alerte réglée puis revenue prévient de nouveau.',
-  'L’alerte « IA bloquée » se ferme quand la clé est retirée.',
+  'Plan, tableau électrique et heures creuses : deux onglets ne s’effacent plus leurs saisies.',
+  'Accueil : une pièce écartée l’est avec la vraie raison.',
+  'Le jour d’un nouveau contrat, les prix suivent aussitôt.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
