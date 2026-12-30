@@ -201,8 +201,12 @@ export function projectBill(period: BillPeriod, last: string, d: InvoiceData, kn
   // the days to come: the price announced for each (a new tariff counts for its days), and their subscription
   const s = Math.min(1, Math.max(0, d.offShare));
   // each price weighs the kWh its day had in the reference years: a winter price counts for a winter
+  // at the pace of each, as restKwh
   const usual = (day: string) => {
-    const read = years.map((k) => d.linky.get(minusYears(day, k))).filter((v) => v !== undefined);
+    const read = years.flatMap((k, i) => {
+      const v = d.linky.get(minusYears(day, k));
+      return v === undefined ? [] : [v * pace(i)];
+    });
     return read.length ? read.reduce((a, b) => a + b, 0) / read.length : null;
   };
   let price = 0;
