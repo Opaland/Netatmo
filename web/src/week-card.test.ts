@@ -39,6 +39,14 @@ describe('Cette semaine : l’écart d’un jour inhabituel (#782, L1)', () => {
   });
 });
 
+describe('Cette semaine : l’année de la comparaison', () => {
+  const vs = (w: WeekSummary) => /vs les mêmes jours de ([^,]+), à climat égal/.exec(weekHtml(w))?.[1];
+  it('la semaine du nouvel an se compare à celle d’un an plus tôt, à cheval aussi, jamais à « 2026 » seul', () => {
+    expect(vs({ ...week(1), from: '2026-12-29', to: '2027-01-04', beforeFrom: '2025-12-29', beforeTo: '2026-01-04' })).toBe('2025–2026');
+    expect(vs(week(1))).toBe('2025');
+  });
+});
+
 // #799: « Les jours qui viennent », in the same fold
 const ahead = (past: WeekForecast['past']): WeekForecast => ({
   from: '2026-11-09',

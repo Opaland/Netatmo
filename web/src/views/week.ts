@@ -1,7 +1,7 @@
 // #726: the card « Cette semaine » of the Accueil, loaded on demand (lazyCard) so that the first
 // screen keeps its budget (CONTRIBUTING.md § 2). Folded to one line (a <summary>): the Accueil holds in
 // three iPhone screens (#311, e2e/hauteurs-limites.mjs) with too little room for an open card.
-import { daysBetween } from '../periods';
+import { daysBetween, sideYears } from '../periods';
 import { type DayRecord, pctChange } from '../aggregate';
 import { loadWeekNote } from '../data';
 import { shownExpected, shownGap } from '../analysis';
@@ -77,7 +77,7 @@ function noneUnusual(w: WeekSummary): string {
 
 export function weekHtml(w: WeekSummary, ahead = '', nameOf: (id: string, out?: ReadonlySet<string>) => string = (id) => id, note = ''): string {
   const span = spanText(w.from, w.to);
-  const vs = `vs les mêmes jours de ${w.beforeTo.slice(0, 4)}, à climat égal`;
+  const vs = `vs les mêmes jours de ${sideYears(w.beforeFrom, w.beforeTo)}, à climat égal`;
   const climate = w.climate !== null ? comparison(w.climate, vs, { neutral: Math.abs(Math.round(w.climate)) < WEEK_NOISE }) : `<span class="delta neutral">${esc(NO_CLIMATE_TEXT[w.noClimate!])}</span>`;
   const unusual =
     w.noClimate === 'sans-meteo'
