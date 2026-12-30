@@ -1,5 +1,6 @@
 // S-7.2, #295: the sentence a screen reader reads instead of a chart. Pure (no DOM, no
 // ECharts) so that the wording of each kind of measure is tested.
+import { MONTHS_SHORT } from './aggregate';
 
 import { andList, plural } from './glossary';
 
@@ -81,14 +82,26 @@ export function gridSummary(xLabels: string[], yLabels: string[], data: [number,
 /** #746: one full stop at the end of a sentence, never two (« … à nov. », « … au 8 nov. »). */
 export const endSentence = (s: string) => (s.endsWith('.') ? s : `${s}.`);
 
+/** A day, « 8 nov. » or « 1 nov. 2026 »: never « 12 mois » nor « 8 h ». */
+const DAY = new RegExp(`^(1er|\\d{1,2}) (${MONTHS_SHORT.join('|')})`);
+/**
+ * #865 L6: « de déc. 2025 à nov. 2026 », « de 0 h à 23 h », but « du 1er nov. 2026 au 8 nov. 2026 » when
+ * the labels are days and « de la sem. du … à la sem. du … » when they are weeks.
+ */
+function between(first = '—', last = '—'): string {
+  if (DAY.test(first) && DAY.test(last)) return `du ${first.replace(/^1 /, '1er ')} au ${last.replace(/^1 /, '1er ')}`;
+  const said = (l: string) => (l.startsWith('sem. ') ? `la ${l}` : l);
+  return `${/^[aeiouy]/i.test(first) ? 'd’' : 'de '}${said(first)} à ${said(last)}`;
+}
+
 /**
  * S-7.2, #746: the sentence of a chart over labels, « Consommation par mois, de déc. 2025 à
  * nov. 2026. Chauffage : total … ». `labels` say the year (the axis ticks may leave it out).
  * `period`, #782: the bounds already written by the rule of the periods (glossary.ts `rangeLabel`,
- * « du 1er nov. 2025 au 8 nov. 2026 »), for a chart of days: « de 1er nov. » is no French.
+ * « du 1er nov. 2025 au 8 nov. 2026 »), for a chart of days whose labels leave the year out.
  */
 export function chartSentence(base: string, labels: string[], parts: string[], period?: string): string {
-  const span = endSentence(`${base}, ${period ?? `de ${labels[0] ?? '—'} à ${labels[labels.length - 1] ?? '—'}`}`);
+  const span = endSentence(`${base}, ${period ?? between(labels[0], labels[labels.length - 1])}`);
   return parts.length ? `${span} ${endSentence(parts.join(' ; '))}` : span;
 }
 

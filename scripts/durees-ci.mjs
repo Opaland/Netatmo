@@ -6,8 +6,10 @@
 //   node scripts/durees-ci.mjs <run> [<run>…]   each job of these runs (every attempt), and its long steps
 //   node scripts/durees-ci.mjs --main 5         the last 5 green runs of ci.yml on main, then per job
 //                                               its shortest and longest duration and its longest step
-//   --rouges                                    with --main: the red runs too (#673: a run cut by a
-//                                               timeout-minutes is the duration one wants to follow)
+//   --pr 5                                      the same for the last 5 green runs of the pull requests
+//   --rouges                                    with --main or --pr: the red runs too (#673: a run cut by a
+//                                               timeout-minutes is the duration one wants to follow), and
+//                                               every attempt in the summary (a cut one re-run until green)
 //   --seuil 60                                  a step is « long » from this many seconds (default 60);
 //                                               the browser installations are always printed
 //
@@ -76,6 +78,11 @@ export function mainRunsPath(repo, n, withRed = false) {
   return `repos/${repo}/actions/workflows/ci.yml/runs?branch=main&event=push&status=${withRed ? 'completed' : 'success'}&per_page=${n}`;
 }
 
+/** The same for the last `n` runs of ci.yml on the pull requests. */
+export function prRunsPath(repo, n, withRed = false) {
+  return `repos/${repo}/actions/workflows/ci.yml/runs?event=pull_request&status=${withRed ? 'completed' : 'success'}&per_page=${n}`;
+}
+
 /** The lines printed for one run. */
 export function runLines(id, jobs, threshold = 60) {
   const out = [`Run ${id} :`];
@@ -88,19 +95,21 @@ export function runLines(id, jobs, threshold = 60) {
 
 /**
  * Per job, over several runs ([{ id, jobs }]): shortest and longest duration, longest step (and
- * its range) — the table of the review. Only the last attempt of each job counts.
+ * its range) — the table of the review. Only the last attempt of each job counts, or with
+ * `everyAttempt` each one that ran: an attempt cut by its bound, then re-run until green, shows.
  */
-export function summaryLines(runs, threshold = 60) {
+export function summaryLines(runs, threshold = 60, everyAttempt = false) {
   const byJob = new Map();
   for (const run of runs) {
     const last = new Map();
-    for (const j of jobDurations(run.jobs, threshold)) if (!last.has(j.name) || j.attempt >= last.get(j.name).attempt) last.set(j.name, j);
-    for (const j of last.values()) {
+    const ran = jobDurations(ranJobs(run.jobs), threshold);
+    for (const j of ran) if (!last.has(j.name) || j.attempt >= last.get(j.name).attempt) last.set(j.name, j);
+    for (const j of everyAttempt ? ran : last.values()) {
       if (!byJob.has(j.name)) byJob.set(j.name, []);
       byJob.get(j.name).push(j);
     }
   }
-  const out = [`Sur ${runs.length} run(s) :`];
+  const out = [`Sur ${runs.length} run(s)${everyAttempt ? ', toutes les tentatives' : ''} :`];
   for (const [name, js] of byJob) {
     const d = js.map((j) => j.duration).filter((x) => x !== null);
     const steps = new Map();
@@ -135,20 +144,19 @@ function main(argv) {
   };
   const threshold = opt('--seuil', 60);
   const onMain = opt('--main', 0);
+  const onPr = opt('--pr', 0);
   const withRed = argv.includes('--rouges');
   const ids = argv.filter((a) => /^\d+$/.test(a));
-  if (!onMain && !ids.length) {
-    console.error('Usage : node scripts/durees-ci.mjs <run> [<run>…] | --main <n> [--rouges]  [--seuil <s>]');
+  if (!onMain && !onPr && !ids.length) {
+    console.error('Usage : node scripts/durees-ci.mjs <run> [<run>…] | --main <n> | --pr <n>  [--rouges] [--seuil <s>]');
     process.exit(2);
   }
   const repo = repository();
-  if (onMain) {
-    const { workflow_runs } = api(mainRunsPath(repo, onMain, withRed));
-    ids.push(...workflow_runs.map((r) => String(r.id)));
-  }
+  for (const path of [onMain && mainRunsPath(repo, onMain, withRed), onPr && prRunsPath(repo, onPr, withRed)])
+    if (path) ids.push(...api(path).workflow_runs.map((r) => String(r.id)));
   const runs = ids.map((id) => ({ id, jobs: api(`repos/${repo}/actions/runs/${id}/jobs?filter=all&per_page=100`).jobs }));
   for (const r of runs) console.log(`${runLines(r.id, r.jobs, threshold).join('\n')}\n`);
-  if (runs.length > 1) console.log(summaryLines(runs, threshold).join('\n'));
+  if (runs.length > 1) console.log(summaryLines(runs, threshold, withRed).join('\n'));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2));

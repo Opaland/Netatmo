@@ -1,7 +1,7 @@
 // Pure helpers for the money / impact cards (v1.3):
 // S-2.12 annual budget, S-2.13 CO₂ footprint, S-2.11 new regulated tariff.
 // Preferences are per device (localStorage), like the other display settings.
-import { addDays } from './aggregate';
+import { addDays, pctChange } from './aggregate';
 import type { TrveRow } from './analysis';
 import { withUnit } from './glossary';
 import { BILL_MIN_DAYS, type BillPlan, type BudgetScope, validBudgetScope, validPlan } from './bill';
@@ -162,5 +162,5 @@ export function gridImpact(oldEnergy: number, newEnergy: number, prev: TrveRow, 
   const subscription = next.fixedYear - prev.fixedYear;
   const oldCost = oldEnergy + prev.fixedYear;
   const total = energy + subscription;
-  return { energy, subscription, total, pct: oldCost > 0 ? (total / oldCost) * 100 : null, oldCost };
+  return { energy, subscription, total, pct: pctChange(oldCost + total, oldCost), oldCost };
 }

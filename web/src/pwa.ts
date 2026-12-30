@@ -153,11 +153,11 @@ export function announceUpdate(kind: UpdateKind, apply: () => void, show: (kind:
 /** Set by startPwa: watches a registration reloadApp had to make again (#639). */
 let rewatch: ((reg: ServiceWorkerRegistration) => void) | null = null;
 
-/** Resolve once `worker` is activated (or redundant), at the latest after `ms`. */
-function settled(worker: ServiceWorker | null, ms: number): Promise<void> {
+/** Resolve once `worker` is activated (or redundant), at the latest after `ms` when given. */
+function settled(worker: ServiceWorker | null, ms?: number): Promise<void> {
   return new Promise((done) => {
     if (!worker || worker.state === 'activated' || worker.state === 'redundant') return done();
-    const timer = setTimeout(done, ms);
+    const timer = ms === undefined ? undefined : setTimeout(done, ms);
     worker.addEventListener('statechange', () => {
       if (worker.state !== 'activated' && worker.state !== 'redundant') return;
       clearTimeout(timer);
@@ -183,6 +183,8 @@ function settled(worker: ServiceWorker | null, ms: number): Promise<void> {
  */
 export async function reloadApp(): Promise<string | null> {
   if (!navigator.onLine) return 'Hors connexion : l’application ne peut pas être retéléchargée. Réessayez une fois en ligne.';
+  // #649 n° 2: never reloaded while the origin has no registration (WebKit would empty its caches)
+  if (lost && !(await registerAgain())) return 'Rechargement impossible : le site ne répond pas. Réessayez plus tard.';
   let unregistered = false;
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
@@ -200,14 +202,16 @@ export async function reloadApp(): Promise<string | null> {
       // can hold a version waiting (the update banner was shown): it would never activate
       // (nothing sends SKIP_WAITING), so it is never waited for (seen 15 s in Chromium, e2e/pwa.mjs).
       const fresh = newWorker(next);
-      if (fresh) await settled(fresh, 15_000);
-      else await next.unregister();
+      if (fresh) {
+        await settled(fresh, 15_000);
+        if (failed(fresh)) throw new Error(DOWNLOAD_FAILED);
+      } else await next.unregister();
     }
   } catch (err) {
     // #639: the page stays open: registered again (without one, WebKit empties every cache of
     // the origin at the next load, #604) and its update banner back
     if (unregistered) await registerAgain();
-    appReloading = false;
+    else appReloading = false;
     return `Rechargement impossible : ${err instanceof Error ? err.message : String(err)}`;
   }
   location.reload();
@@ -217,15 +221,39 @@ export async function reloadApp(): Promise<string | null> {
 /** The worker of a registration just made, or none when the browser revived an active one. */
 const newWorker = (reg: ServiceWorkerRegistration) => (reg.active ? null : (reg.installing ?? reg.waiting));
 
-/** #639: after a failed reloadApp, the worker registered again, once it is activated (it claims
- * this page: still reloadApp's own worker, not another tab's version), and watched for updates. */
-async function registerAgain() {
+/** register() resolves before the download: when that fails, the worker ends « redundant » and the browser
+ *  removes the registration. (Read apart: TypeScript would keep the state seen before the wait.) */
+const failed = (worker: ServiceWorker | null) => worker?.state === 'redundant';
+const DOWNLOAD_FAILED = 'le téléchargement de l’application a échoué';
+
+/** #649 n° 2: the registration reloadApp removed and could not make again; tried again once online. */
+let lost = false;
+const backOnline = () => void (lost && registerAgain());
+/** Made again when the network is back, else by the next load (startPwa). */
+function noteLost() {
+  lost = true;
+  appReloading = false;
+  window.addEventListener('online', backOnline, { once: true });
+}
+
+/** #639: after a failed reloadApp, the worker registered again, and watched for updates. Whether it is.
+ * It claims this page once activated: held as reloadApp's own worker until then, however long that takes
+ * (#649 n° 2), not announced as another tab's version. */
+async function registerAgain(): Promise<boolean> {
+  appReloading = true;
   try {
     const reg = await navigator.serviceWorker.register(SW_URL, { scope: SW_SCOPE });
-    await settled(newWorker(reg), 15_000);
+    lost = false;
+    const worker = newWorker(reg);
+    // however late it ends: a download that fails after the 15 s below is a lost registration too
+    void settled(worker).then(() => (failed(worker) ? noteLost() : (appReloading = false)));
+    await settled(worker, 15_000);
+    if (failed(worker)) return false;
     rewatch?.(reg);
+    return true;
   } catch {
-    // still no network: the next load registers it (startPwa)
+    noteLost(); // still no network
+    return false;
   }
 }
 

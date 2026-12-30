@@ -68,7 +68,7 @@ export function renderExplain(view: HTMLElement, asked?: string) {
   // the whole home: as the bill prices the meter (views/bill-state.ts), one amount for one question
   const [eurNow, eurThen] = e.basis === 'linky' && useTrve() ? [meterEnergy(e.from, e.to, skip), meterEnergy(e.from, e.to, skip, true)] : [null, null];
   const meter = e.basis === 'linky';
-  const change = meter ? (eurNow !== null && eurThen ? { eur: eurNow - eurThen, pct: (100 * (eurNow - eurThen)) / eurThen } : null) : useTrve() ? priceChange(d.records.filter((r) => !skip.has(r.day)), e.from, e.to, d.tariffs, priceAt, offCol()) : null;
+  const change = meter ? (eurNow !== null && eurThen ? { eur: eurNow - eurThen, pct: pctChange(eurNow, eurThen)! } : null) : useTrve() ? priceChange(d.records.filter((r) => !skip.has(r.day)), e.from, e.to, d.tariffs, priceAt, offCol()) : null;
   const priceSaid = priceSentence(change);
   // #423: the wood on the same days as the electricity (the cuts left out of both)
   const w = woodSettings().purchases.length ? explainWood(woodDays(), e) : null;

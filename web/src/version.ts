@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  '« Non mesuré » remplace « 0 kWh » quand rien n’a été relevé.',
-  'Le rapport annuel compare les deux années sur les mêmes jours, froid compris.',
-  'Journée type et absences ne comptent plus un jour sans relevé comme un jour à zéro.',
+  'Recharger l’application : si le réseau coupe, elle se répare seule à son retour.',
+  'Lecteur d’écran : les dates des graphiques par jour se lisent en bon français.',
+  'Après une restauration, une copie des données refusée dit quoi faire.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
