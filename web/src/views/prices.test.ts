@@ -135,3 +135,46 @@ describe('offre sans tarif officiel à cette puissance (#1221)', () => {
     expect(welcome()).not.toContain('aucun tarif officiel connu');
   });
 });
+
+describe('aucun fichier de tarif chargé (#1190)', () => {
+  const offline = (contracts: ContractPeriod[], priceMode = 'trve') => {
+    setup(contracts);
+    (h.ds as { offers: Map<string, unknown[]>; trve: unknown[] }).offers.clear();
+    (h.ds as { trve: unknown[] }).trve = [];
+    h.state.priceMode = priceMode;
+  };
+  it('dit pourquoi le bloc officiel manque et que le contrat ne change pas', () => {
+    offline([past, current]);
+    const form = plain(pricesForm('t'));
+    expect(form).toMatch(/Tarifs officiels non chargés : .*Votre contrat ne change pas \(EDF .* · 9 kVA depuis le 14 octobre 2025\).*les coûts suivent les prix saisis ici/);
+    expect(form).toContain('data-price="base"');
+    expect(h.state.contracts).toEqual([past, current]);
+  });
+  it('un contrat jamais saisi n’est pas annoncé comme le sien', () => {
+    offline([]);
+    const form = plain(pricesForm('t'));
+    expect(form).toContain('Votre contrat ne change pas et s’appliquera');
+    expect(form).not.toContain('kVA');
+  });
+  it('ses propres prix : ils s’appliquent comme avant', () => {
+    offline([past], 'manual');
+    expect(pricesForm('t')).toContain('Vos propres prix s’appliquent comme avant.');
+  });
+  it('le premier lancement le dit aussi ; rien n’en est dit une fois les tarifs chargés', () => {
+    offline([]);
+    const view = { innerHTML: '' };
+    renderOnboarding(view as unknown as HTMLElement, { page: 'bienvenue', step: 4 } as never);
+    expect(String(view.innerHTML)).toContain('Tarifs officiels non chargés');
+    expect(String(view.innerHTML)).not.toContain('Deux renseignements');
+    setup([past]);
+    expect(pricesForm('t')).not.toContain('non chargés');
+  });
+  it('un seul fichier manquant : la puissance reste lisible, sans prix à saisir qui ne serviraient à rien', () => {
+    setup([{ ...current, offer: 'edf-trv-base' }]);
+    (h.ds as { offers: Map<string, unknown[]> }).offers.delete('edf-trv-hphc');
+    (h.ds as { trve: unknown[] }).trve = [];
+    const form = pricesForm('t');
+    expect(form).toContain('<option value="9" selected>9 kVA</option>');
+    expect(form).not.toContain('data-price="base"');
+  });
+});

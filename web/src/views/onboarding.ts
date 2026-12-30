@@ -5,7 +5,7 @@
 // (#309): « ce téléphone » (who uses it, prices typed here) or « foyer » (shared contract).
 import { ds, setState, state } from '../app';
 import { alert, list } from '../components';
-import { validContract } from '../contract';
+import { KVAS, validContract } from '../contract';
 import type { Handlers } from '../events';
 import { type Who, STEP_COUNT, finishOnboarding, nextStep, stepKey, stepLabel, whoOf } from '../onboarding';
 import { OFFERS, periodAt } from '../offers';
@@ -120,15 +120,15 @@ function contract() {
   const list = contracts();
   const c = periodAt(list, lastDay()); // #1223: the one in force, not a change to come
   const i = c ? list.indexOf(c) : -1;
-  const kvas = [...new Set(ds!.trve.map((r) => r.kva))].sort((a, b) => a - b);
   const fields =
-    ds!.offers.size && c && kvas.length
+    ds!.offers.size && c
       ? `<label class="field">Offre<select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${esc(o.id)}"${o.id === c.offer ? ' selected' : ''}>${esc(`${o.supplier} ${o.label}`)}</option>`).join('')}</select></label>
-    <label class="field">Puissance souscrite<select data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}"${k === c.kva ? ' selected' : ''}>${k} kVA</option>`).join('')}</select></label>
+    <label class="field">Puissance souscrite<select data-contract="${i}" data-field="kva">${KVAS.map((k) => `<option value="${k}"${k === c.kva ? ' selected' : ''}>${k} kVA</option>`).join('')}</select></label>
     <p class="hint muted">Elles figurent sur votre facture : la puissance en ${term('kva')}, l'offre avec ou sans ${term('hc')}. ${esc(prices.noPrice(list, i)) || 'Les coûts seront calculés au tarif officiel de chaque jour.'}</p>`
-      : `<label class="field">Prix du kWh (€/kWh)<input data-price="base" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="ex. 0,2516" value="${state.prices.base ?? ''}"></label>`;
+      : `<label class="field">Prix du kWh (€/kWh)<input data-price="base" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="ex. 0,2516" value="${state.prices.base ?? ''}"></label>
+    <p class="hint" id="offers-unread">${esc(prices.offersUnread())}</p>`;
   return `${head(4, 'Votre contrat')}
-  <p>Aucun contrat partagé n'a été trouvé. Deux renseignements suffisent :</p>
+  <p>Aucun contrat partagé n'a été trouvé. ${ds!.offers.size ? 'Deux renseignements suffisent :' : 'En attendant les tarifs officiels, un prix suffit :'}</p>
   ${fields}
   <p class="hint muted">${scopeTag('appareil')} Enregistré sur ce téléphone ; vous pourrez le partager au foyer dans ${GEAR}Paramètres → Contrat et prix.</p>
   ${finish}<a class="btn secondary block" href="#parametres-contrat">Plus de réglages</a>`;
