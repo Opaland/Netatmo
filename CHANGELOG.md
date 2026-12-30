@@ -1,5 +1,21 @@
 # Historique des versions
 
+## v3.10.0 — 30 décembre 2026 : les pièces trop chaudes l'été
+
+### Moteur (collecteur)
+
+#### Nouveautés : enablers
+
+- La démonstration contient deux épisodes de chaleur fictifs, en août 2025 et juillet 2026 (#1197).
+
+### Application
+
+#### Nouveautés : fonctionnalités
+
+- **Pièces trop chaudes l'été** (Pièces, puis Air et confort) : par pièce, les heures au-dessus de 28 °C le jour et de
+  26 °C la nuit, comparées à l'été précédent sur les mêmes jours relevés, la température la plus haute et l'écart avec
+  dehors en fin de nuit. Un jour sans relevé n'est jamais compté comme frais (#1197, D213).
+
 ## v3.9.5 — 30 décembre 2026 : recharger et restaurer sans risque
 
 ### Moteur (collecteur)

@@ -326,7 +326,7 @@ D105 à D109 : [cadrage v3.1](revues/v3.1-cadrage.md) ; D192 : issue #793 (le mo
 | 6. Tests, CI, outils | D31, D64, D80, D84, D86, D87, D91, D92, D94, D95, D96, D149 |
 | 7. Rangement des jalons | D16, D34, D43, D53, D62, D69 |
 
-**Bilan au relevé** (195 lignes : les 109 numéros, les trois sous-décisions et soixante-douze décisions posées par une
+**Bilan au relevé** (196 lignes : les 109 numéros, les trois sous-décisions et soixante-treize décisions posées par une
 issue) : ouvertes 27 ; en place,
-à confirmer 12 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 148 (128 confirmées le 28/12/2026 ; D209, D212, le 30/12/2026 ; D191 et D194, le 28/12/2026 ; D105 à
+à confirmer 12 ; appliquées 6 ; remplacées 1 ; sans objet 1 ; tranchées par le propriétaire 149 (128 confirmées le 28/12/2026 ; D209, D212, D213, le 30/12/2026 ; D191 et D194, le 28/12/2026 ; D105 à
 D109, D113 et D114, le 02/12/2026 ; D93, D95, D97, D100 à D104 et D139, le 26/12/2026 ; D117, tranchée le même jour, est appliquée par #754 ; la destination de D39 mise à part). Ces chiffres sont recomptés par `web/src/decisions.test.ts`.
