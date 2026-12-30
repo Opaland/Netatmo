@@ -122,10 +122,8 @@ export function splitHtml(s: DaySplit, price: number | null, merossFailed: boole
   rows.push(row('Compteur Linky', 'tout le logement', s.linky, price, s.linky === null ? 'absent' : undefined));
   for (const r of s.radiators) rows.push(row(r.name, r.partial ? `radiateurs, ${partText(r.partial)}` : 'radiateur', r.kwh, price, r.why, '', r.note));
   if (s.radiators.length > 1) {
-    // « Chambres » measured in part counts its bedrooms, as in the detail
-    const of = s.radiators.reduce((n, r) => n + (r.partial?.of ?? 1), 0);
-    const missing = s.radiators.reduce((n, r) => n + (r.partial?.missing ?? (r.kwh === null ? 1 : 0)), 0);
-    rows.push(row('Radiateurs', missing ? `sous-total des ${of - missing} mesurés sur ${of}` : 'sous-total', s.radiators.every((r) => r.kwh === null) ? null : s.heating, price, undefined, 'subtotal'));
+    const { measured, of } = s.counted;
+    rows.push(row('Radiateurs', measured < of ? `sous-total des ${measured} mesurés sur ${of}` : 'sous-total', s.radiators.every((r) => r.kwh === null) ? null : s.heating, price, undefined, 'subtotal'));
   }
   for (const w of s.water) rows.push(row(w.name, 'chauffe-eau', w.kwh, price, w.why, '', w.note));
   for (const p of s.plugs) rows.push(row(p.name, p.brand ? BRAND[p.brand] : 'prise', p.kwh, price, p.why));

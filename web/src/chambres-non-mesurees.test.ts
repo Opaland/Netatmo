@@ -368,4 +368,15 @@ describe('« Ma journée » : une chambre non mesurée ne se cache pas dans « C
     expect(both.s.radiators[1]).toMatchObject({ kwh: null, why: 'absent' });
     expect(both.s.unmeasured).toEqual(['Chambres']);
   });
+
+  it('le même nombre de radiateurs mesurés dans les deux vues (#1190)', () => {
+    const sub = ({ html }: { html: string }) => /Radiateurs (sous-total(?: des \d+ mesurés sur \d)?)/.exec(html)?.[1];
+    const stop = [{ room: 'enfant', from: DAY }];
+    // one switched off on purpose is not missing; the others are counted one by one
+    expect(inBoth(HOLE, stop, split).map(sub)).toEqual(['sous-total', 'sous-total']);
+    const noSalon = { ...HOLE, salon: HOLE.enfant };
+    expect(inBoth(noSalon, stop, split).map(sub)).toEqual(Array(2).fill('sous-total des 1 mesurés sur 2'));
+    expect(inBoth({ ...noSalon, enfant: [all] }, [], split).map(sub)).toEqual(Array(2).fill('sous-total des 2 mesurés sur 3'));
+    expect(inBoth({ salon: [all], parents: HOLE.enfant, enfant: HOLE.enfant }, [], split).map(sub)).toEqual(Array(2).fill('sous-total des 1 mesurés sur 3'));
+  });
 });
