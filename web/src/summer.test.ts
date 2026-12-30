@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from './aggregate';
 import type { Day30 } from './room30';
-import { type Hours, type Source, dawnGap, heatOf, hottest, radiatorHours, roomSummer, sameDays, stationHours, summerOf } from './summer';
+import { type Hours, type Source, dawnGap, heatOf, hottest, radiatorHours, type RoomSummer, roomSummer as anySummer, sameDays, stationHours, summerOf } from './summer';
 
 const pad = (h: number) => String(h).padStart(2, '0');
 /** Whole days at one temperature by day (6 h to 22 h) and one by night; `skip`: hours not read. */
@@ -15,6 +15,7 @@ const join = (...m: Hours[]): Hours => new Map(m.flatMap((x) => [...x]));
 const station = (hours: Hours): Source => ({ kind: 'station', hours });
 const radiator = (hours: Hours): Source => ({ kind: 'radiator', hours });
 const none = () => null;
+const roomSummer = (...a: Parameters<typeof anySummer>) => anySummer(...a) as RoomSummer;
 const S26 = summerOf('2026-11-08');
 
 describe('summerOf: which summer the page shows', () => {
@@ -51,7 +52,7 @@ describe('heatOf: hours above the thresholds', () => {
   it('missing hours: under 18 the day is set apart, but its highest reading is kept', () => {
     const h = heatOf(join(flat('2026-07-01', 1, 30, 20, (x) => x >= 18), flat('2026-07-02', 1, 33, 20, (x) => x >= 17)), S26.from, S26.to);
     expect([...h.days.keys()]).toEqual(['2026-07-01']); // 18 hours read
-    expect(h).toMatchObject({ day: 12, night: 0, partial: 1, max: { t: 33, at: '2026-07-02T06' } });
+    expect(h).toMatchObject({ day: 12, night: 0, partial: new Set(['2026-07-02']), max: { t: 33, at: '2026-07-02T06' } });
   });
 
   it('only the days of the summer', () => {
@@ -62,9 +63,9 @@ describe('heatOf: hours above the thresholds', () => {
 
   it('the clock changes: 23 hours in spring, two hours under one key in autumn', () => {
     const spring = heatOf(flat('2026-03-29', 1, 29, 27, (h) => h === 2), '2026-03-29', '2026-03-29');
-    expect(spring).toMatchObject({ day: 16, night: 7, partial: 0 });
+    expect(spring).toMatchObject({ day: 16, night: 7, partial: new Set() });
     const autumn = heatOf(flat('2026-10-25', 1, 29, 27), '2026-10-25', '2026-10-25');
-    expect(autumn).toMatchObject({ day: 16, night: 8, partial: 0 });
+    expect(autumn).toMatchObject({ day: 16, night: 8, partial: new Set() });
   });
 });
 
@@ -122,8 +123,8 @@ describe('roomSummer: a room with several sensors', () => {
   });
 
   it('nothing read this summer: no line, even when the previous one was', () => {
-    expect(roomSummer([[station(flat('2025-07-01', 5, 30))]], none, S26)).toBeNull();
-    expect(roomSummer([[]], none, S26)).toBeNull();
+    expect(roomSummer([[station(flat('2025-07-01', 5, 30))]], none, S26)).toEqual({ unread: 'silent', hot: null });
+    expect(roomSummer([[]], none, S26)).toEqual({ unread: 'silent', hot: null });
   });
 
   it('grouped bedrooms: the hottest one, on the hours all were read; a silent one is counted', () => {
@@ -136,6 +137,28 @@ describe('roomSummer: a room with several sensors', () => {
     // no comparison borrowed from one bedroom's other sensor for the whole group
     const other = radiator(join(flat('2026-07-02', 1, 20), flat('2025-07-02', 1, 20)));
     expect(roomSummer([[station(a), other], [radiator(b)]], none, S26)!.compared).toBeNull();
+  });
+
+  it('grouped bedrooms: one read far less than the others is left out and counted, its peak kept', () => {
+    const long = station(flat('2026-06-01', 107, 30, 20));
+    const r = roomSummer([[long], [radiator(flat('2026-07-20', 1, 35, 20))]], none, S26);
+    expect(r).toMatchObject({ sparse: 1, silent: 0, kinds: ['station'], heat: { day: 107 * 16, night: 0, max: { t: 35, at: '2026-07-20T06' } } });
+    // half the days is enough to stay in the group, one less is not
+    const other = (n: number) => roomSummer([[station(flat('2026-06-01', 10, 30, 20))], [station(flat('2026-06-01', n, 20))]], none, S26);
+    expect(other(5)).toMatchObject({ sparse: 0, heat: { day: 80 } });
+    expect(other(5).heat.partial.size).toBe(5); // the days one bedroom alone was read: not counted, not « no reading »
+    expect(other(4)).toMatchObject({ sparse: 1, heat: { day: 160 } });
+  });
+
+  it('grouped bedrooms never read on the same dates: not « without a reading »', () => {
+    expect(roomSummer([[station(flat('2026-06-01', 20, 30))], [station(flat('2026-07-01', 20, 20))]], none, S26)).toEqual({ unread: 'apart', hot: { t: 30, at: '2026-06-01T00' } });
+  });
+
+  it('only incomplete days: said apart, with the highest reading above its threshold', () => {
+    const at = (day: number, night: number) => roomSummer([[station(flat('2026-07-20', 1, day, night, (h) => h > 10))]], none, S26);
+    expect(at(35, 20)).toEqual({ unread: 'partial', hot: { t: 35, at: '2026-07-20T06' } });
+    expect(at(28, 27)).toEqual({ unread: 'partial', hot: { t: 27, at: '2026-07-20T00' } }); // 28 °C by day is not too hot
+    expect(at(28, 26)).toEqual({ unread: 'partial', hot: null });
   });
 
   it('the running summer is compared up to the same date', () => {

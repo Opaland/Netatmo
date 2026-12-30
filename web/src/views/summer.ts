@@ -10,7 +10,7 @@ import { dayLong, fmt1, plural, rangeLabel } from '../glossary';
 import { BEDROOMS_ID } from '../household';
 import type { Room30 } from '../room30';
 import { routeKey } from '../router';
-import { DAY_FROM, DAY_TO, HOT_DAY, HOT_NIGHT, READ_HOURS, type RoomSummer, type Source, type Summer, dawn, radiatorHours, roomSummer, stationHours, summerOf } from '../summer';
+import { DAY_FROM, DAY_TO, HOT_DAY, HOT_NIGHT, type NoSummer, type Peak, READ_HOURS, type RoomSummer, type Source, type Summer, dawn, radiatorHours, roomSummer, stationHours, summerOf } from '../summer';
 import { html } from '../trusted';
 import { esc, lastDay, moduleColor, nf0, roomColor, table, tableToggle } from '../ui';
 
@@ -34,8 +34,12 @@ interface Row {
   /** Address of the room's page, none for a module tied to no room. */
   href: string | null;
   color: string;
-  summer: RoomSummer | null;
+  /** The grouped bedrooms: what is said of them never names one. */
+  group: boolean;
+  summer: RoomSummer | NoSummer;
 }
+type Read = Row & { summer: RoomSummer };
+const isRead = (r: Row): r is Read => !('unread' in r.summer);
 
 /** The rooms shown, from the raw data: the grouped bedrooms are read one by one, then shown as one line. */
 function rowsOf(d: Dataset, l: Loaded, s: Summer, outdoor: (day: string) => number | null): Row[] {
@@ -57,11 +61,12 @@ function rowsOf(d: Dataset, l: Loaded, s: Summer, outdoor: (day: string) => numb
     .map((r): Row => {
       const group = r.id === BEDROOMS_ID;
       const members = group ? [...[...(d.roomMap ?? [])].filter(([, g]) => g === r.id).map(([id]) => sources(id)), ...free.filter(grouped).map(alone)] : [sources(r.id)];
-      return { name: r.name, href: `#${routeKey({ page: 'piece', room: r.id })}`, color: roomColor(r.id), summer: roomSummer(members, outdoor, s) };
+      return { name: r.name, href: `#${routeKey({ page: 'piece', room: r.id })}`, color: roomColor(r.id), group, summer: roomSummer(members, outdoor, s) };
     });
-  for (const k of free) if (!grouped(k)) rows.push({ name: st!.modules[k].name, href: null, color: moduleColor(st!, k), summer: roomSummer([alone(k)], outdoor, s) });
-  const total = (r: Row) => (r.summer ? r.summer.heat.day + r.summer.heat.night : -1);
-  return rows.sort((a, b) => total(b) - total(a) || (b.summer?.heat.max?.t ?? 0) - (a.summer?.heat.max?.t ?? 0));
+  for (const k of free) if (!grouped(k)) rows.push({ name: st!.modules[k].name, href: null, color: moduleColor(st!, k), group: false, summer: roomSummer([alone(k)], outdoor, s) });
+  const total = (r: Row) => (isRead(r) ? r.summer.heat.day + r.summer.heat.night : -1);
+  const max = (r: Row) => (isRead(r) ? (r.summer.heat.max?.t ?? 0) : 0);
+  return rows.sort((a, b) => total(b) - total(a) || max(b) - max(a));
 }
 
 /** Outdoors at the end of the night: the outdoor module's own hours, else the lowest of the day (Open-Meteo). */
@@ -77,21 +82,32 @@ const h = (n: number) => `${nf0.format(n)}\u00a0h`;
 const deg = (v: number) => `${fmt1(v)}\u00a0°C`;
 const LIMITS = `${HOT_DAY}\u00a0°C le jour et ${HOT_NIGHT}\u00a0°C la nuit`;
 
-const HOW = (from: 'station' | 'weather') => `<p class="hint">Une heure est comptée quand la pièce est <strong>au-dessus de ${HOT_DAY}\u00a0°C le jour</strong> (de ${DAY_FROM} h à ${DAY_TO} h) ou <strong>au-dessus de ${HOT_NIGHT}\u00a0°C la nuit</strong> (de ${DAY_TO} h à ${DAY_FROM} h). Ces repères viennent de la réglementation des logements neufs (RE2020) : la gêne y commence à 26\u00a0°C la nuit, et le jour entre 26 et 28\u00a0°C selon la chaleur des jours d’avant ; l’appli garde ${HOT_DAY}\u00a0°C, le haut de cette fourchette. Ce sont des repères de confort, pas un seuil de danger pour la santé.</p>
-  <p class="hint">Été : du 1er juin au 15 septembre, la période de la veille nationale sur la chaleur.</p>
+const HOW = (from: 'station' | 'weather') => `<p class="hint">Une heure est comptée quand la pièce est <strong>au-dessus de ${HOT_DAY}\u00a0°C le jour</strong> (de ${DAY_FROM} h à ${DAY_TO} h) ou <strong>au-dessus de ${HOT_NIGHT}\u00a0°C la nuit</strong> (de ${DAY_TO} h à ${DAY_FROM} h). Ces repères viennent de la réglementation des logements neufs (RE2020) : la gêne y commence à 26\u00a0°C la nuit, et le jour entre 26 et 28\u00a0°C selon la chaleur des jours d’avant ; l’appli garde ${HOT_DAY}\u00a0°C, le haut de cette fourchette. Elle compte des heures : ce n’est pas le calcul de la RE2020, qui additionne des degrés sur un été de référence. Ce sont des repères de confort, pas un seuil de danger pour la santé.</p>
+  <p class="hint">Été : du 1er juin au 15 septembre, les dates de la surveillance nationale des vagues de chaleur (celles de 2023).</p>
   <p class="hint">Un jour compte s’il a au moins ${READ_HOURS} heures relevées. Un jour sans relevé n’est <strong>jamais compté comme un jour frais</strong> : il manque, et le nombre de jours relevés le dit. Les deux étés sont comparés sur les seules dates relevées les deux années.</p>
-  <p class="hint">Température : le module de la station lié à la pièce, sinon la sonde du radiateur, posée contre l’appareil ; quand une pièce a les deux, celui qui a relevé le plus de jours, sans jamais les mélanger. Des chambres regroupées sont lues ensemble, à la plus chaude de chaque heure.</p>
+  <p class="hint">Température : le module de la station lié à la pièce, sinon la sonde du radiateur, posée contre l’appareil ; quand une pièce a les deux, celui qui a relevé le plus de jours, sans jamais les mélanger. Des chambres regroupées sont lues ensemble, à la plus chaude de chaque heure ; une chambre relevée moins de la moitié des jours de la plus relevée est laissée de côté, et la page le dit.</p>
   <p class="hint">Écart en fin de nuit : la pièce moins dehors, ${from === 'station' ? `entre ${DAY_FROM - 2} h et ${DAY_FROM} h, d’après le module extérieur` : `entre ${DAY_FROM - 2} h et ${DAY_FROM} h dans la pièce, et la température la plus basse du jour dehors (Open-Meteo)`}, en moyenne sur les nuits relevées. Un grand écart veut dire que la fraîcheur de la nuit n’entre pas : ouvrir la nuit et fermer les volets le jour peut aider.</p>`;
 
-/** The first sentence: the room that was too hot the longest, or that none was. */
-function verdict(read: (Row & { summer: RoomSummer })[]): string {
+/** The first sentence: the room that was too hot the longest, or that none was, unless a day not counted was. */
+function verdict(rows: Row[], read: Read[]): string {
   const top = read[0];
   const { day, night } = top.summer.heat;
-  if (!day && !night) return `<p id="summer-verdict">Aucune pièce relevée n’a dépassé ${LIMITS}, sur les jours relevés.</p>`;
+  if (!day && !night) {
+    const aside = rows
+      .flatMap((r): { r: Row; hot: Peak }[] => {
+        const hot = 'unread' in r.summer ? r.summer.hot : r.summer.heat.hot;
+        return hot ? [{ r, hot }] : [];
+      })
+      .sort((a, b) => b.hot.t - a.hot.t)[0];
+    const but = aside
+      ? `, mais <strong>${deg(aside.hot.t)}</strong> relevés le ${esc(dayLong(aside.hot.at, false))} à ${Number(aside.hot.at.slice(11, 13))}\u00a0h (${esc(aside.r.name)}), ${aside.r.group ? 'un relevé non compté' : 'jour incomplet'}`
+      : '';
+    return `<p id="summer-verdict">Aucune pièce relevée n’a dépassé ${LIMITS} sur les jours comptés${but}.</p>`;
+  }
   return `<p id="summer-verdict">La pièce trop chaude le plus longtemps : <strong>${esc(top.name)}</strong>, <strong>${h(day)}</strong> au-dessus de ${HOT_DAY}\u00a0°C le jour, <strong>${h(night)}</strong> au-dessus de ${HOT_NIGHT}\u00a0°C la nuit.</p>`;
 }
 
-function comparison(read: (Row & { summer: RoomSummer })[], s: Summer): string {
+function comparison(read: Read[], s: Summer): string {
   const [y0, y1] = [`été ${s.year - 1}`, `été ${s.year}`];
   const title = `<h3 class="sub-title">Par rapport à l’${y0} <small class="muted">sur les mêmes jours relevés</small></h3>`;
   const rows = read.flatMap((r) => {
@@ -102,12 +118,23 @@ function comparison(read: (Row & { summer: RoomSummer })[], s: Summer): string {
   if (!rows.length) return `${title}<p class="hint" id="summer-no-comparison">Pas de comparaison : aucun jour n’est relevé à la fois pendant l’${y0} et l’${y1}.</p>`;
   const without = read.filter((r) => !r.summer.compared).map((r) => esc(r.name));
   return `${title}${table(['Pièce', `Jour, ${y0}`, `Jour, ${y1}`, `Nuit, ${y0}`, `Nuit, ${y1}`, 'Jours comparés'], rows, 1, { stack: true })}
-    ${without.length ? `<p class="hint muted">Sans relevé pendant l’${y0} : ${without.join(', ')}.</p>` : ''}`;
+    ${without.length ? `<p class="hint muted">Aucun jour assez relevé aux mêmes dates les deux étés : ${without.join(', ')}.</p>` : ''}`;
 }
 
 const section = (s: Summer, body: string) => `<section class="card" id="summer-card" aria-labelledby="summer-title">
   <div class="card-head"><h2 id="summer-title">Été ${s.year} <small class="muted">heures au-dessus de ${LIMITS}</small></h2><span class="card-period">${esc(rangeLabel(s.from, s.to))}</span></div>
   ${body}</section>`;
+
+/** The rooms without a line, by reason; the household view passes « Chambres », never a bedroom. */
+function unreadHtml(rows: Row[]): string {
+  const names = (why: NoSummer['unread']) => rows.filter((r) => !isRead(r) && (r.summer as NoSummer).unread === why).map((r) => esc(r.name)).join(', ');
+  const line = (id: string, text: string, list: string) => (list ? `<p class="hint muted" id="${id}">${text} : ${list}.</p>` : '');
+  return (
+    line('summer-silent', 'Sans relevé heure par heure cet été, donc ni chaudes ni fraîches', names('silent')) +
+    line('summer-partial', 'Relevé seulement des jours trop incomplets pour être comptés', names('partial')) +
+    line('summer-apart', 'Jamais relevées ensemble une journée entière, donc non comptées', names('apart'))
+  );
+}
 
 /** Out of summer the page says so first; while it runs, up to which day it counts. */
 const season = (s: Summer, any: boolean) =>
@@ -126,31 +153,37 @@ export function mountSummer(el: HTMLElement | null) {
   }
   const outdoor = outdoorOf(d, loaded, s);
   const rows = rowsOf(d, loaded, s, outdoor.at);
-  const read = rows.filter((r): r is Row & { summer: RoomSummer } => !!r.summer);
+  const read = rows.filter(isRead);
   const lost = loaded.partial ? statusLine('Une partie des relevés n’a pas pu être lue : les chiffres sont incomplets.') : '';
   if (!read.length) {
-    el.innerHTML = html(section(s, `${season(s, false)}${lost}${s.running ? '<p class="hint" id="summer-none">Aucune pièce n’a encore de relevé heure par heure cet été.</p>' : ''}${howDetails('Comment c’est compté', HOW(outdoor.from))}`));
+    const some = rows.some((r) => (r.summer as NoSummer).unread !== 'silent');
+    el.innerHTML = html(section(s, `${season(s, some)}${lost}${some ? unreadHtml(rows) : s.running ? '<p class="hint" id="summer-none">Aucune pièce n’a encore de relevé heure par heure cet été.</p>' : ''}${howDetails('Comment c’est compté', HOW(outdoor.from))}`));
     return;
   }
   const dates: string[] = [];
   for (let day = s.from; day <= s.to; day = addDays(day, 1)) dates.push(day);
   const hot = read.filter((r) => r.summer.heat.day + r.summer.heat.night > 0);
   const hotDays = dates.filter((day) => hot.some((r) => (r.summer.heat.days.get(day)?.day ?? 0) + (r.summer.heat.days.get(day)?.night ?? 0) > 0));
-  const total = (r: Row & { summer: RoomSummer }, day: string) => {
+  const total = (r: Read, day: string) => {
     const c = r.summer.heat.days.get(day);
     return c ? c.day + c.night : null;
   };
   const name = (r: Row) => (r.href ? `<a href="${esc(r.href)}">${esc(r.name)}</a>` : esc(r.name));
-  const silent = rows.filter((r) => !r.summer).map((r) => esc(r.name));
-  const partial = Math.max(...read.map((r) => r.summer.heat.partial));
-  const absent = read.filter((r) => r.summer.silent).map((r) => `${esc(r.name)} : ${plural(r.summer.silent, 'capteur')} sans relevé cet été, non compté${r.summer.silent > 1 ? 's' : ''}.`);
+  const partial = Math.max(...read.map((r) => r.summer.heat.partial.size));
+  const absent = read.flatMap((r) => {
+    const { silent, sparse } = r.summer;
+    return [
+      ...(silent ? [`${esc(r.name)} : ${plural(silent, 'capteur')} sans jour assez relevé cet été, non compté${silent > 1 ? 's' : ''}.`] : []),
+      ...(sparse ? [`${esc(r.name)} : ${plural(sparse, 'capteur')} relevé${sparse > 1 ? 's' : ''} bien moins de jours que les autres, ${sparse > 1 ? 'leurs' : 'ses'} heures ne sont pas comptées.`] : []),
+    ];
+  });
   const SOURCE = { station: 'station', radiator: 'radiateur' } as const;
   el.innerHTML = html(
     section(
       s,
       `${season(s, true)}${lost}
     ${countedNote(esc(`température de chaque heure, ${plural(dates.length, 'jour')} au plus, seuls les jours relevés`))}
-    ${verdict(read)}
+    ${verdict(rows, read)}
     ${table(
       ['Pièce', `Jour, plus de ${HOT_DAY}\u00a0°C`, `Nuit, plus de ${HOT_NIGHT}\u00a0°C`, 'La plus haute', 'Écart avec dehors en fin de nuit', 'Jours relevés'],
       read.map((r) => {
@@ -167,9 +200,9 @@ export function mountSummer(el: HTMLElement | null) {
       1,
       { stack: true },
     )}
-    ${silent.length ? `<p class="hint muted" id="summer-silent">Sans relevé heure par heure cet été, donc ni chaudes ni fraîches : ${silent.join(', ')}.</p>` : ''}
+    ${unreadHtml(rows)}
     ${absent.map((t) => `<p class="hint muted">${t}</p>`).join('')}
-    ${partial ? `<p class="hint muted">Jours trop incomplets pour être comptés : jusqu’à ${nf0.format(partial)} par pièce.</p>` : ''}
+    ${partial ? `<p class="hint muted">Jours trop incomplets${read.some((r) => r.group) ? ', ou sans toutes les chambres,' : ''} pour être comptés : jusqu’à ${nf0.format(partial)} par pièce.</p>` : ''}
     ${
       hot.length
         ? `<h3 class="sub-title">Heures trop chaudes, jour par jour <small class="muted">jour et nuit ensemble</small></h3>
@@ -177,7 +210,7 @@ export function mountSummer(el: HTMLElement | null) {
     ${tableToggle(
       table(
         ['Jour', ...hot.map((r) => r.name)],
-        hotDays.map((day) => [esc(dayLong(day)), ...hot.map((r) => (total(r, day) === null ? 'pas de relevé' : h(total(r, day)!)))]),
+        hotDays.map((day) => [esc(dayLong(day)), ...hot.map((r) => (total(r, day) !== null ? h(total(r, day)!) : r.summer.heat.partial.has(day) ? 'pas compté' : 'pas de relevé'))]),
       ),
     )}`
         : ''
