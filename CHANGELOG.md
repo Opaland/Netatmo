@@ -1,5 +1,24 @@
 # Historique des versions
 
+## v3.9.5 — 30 décembre 2026 : recharger et restaurer sans risque
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Branche des données après une restauration** : la copie refusée dit pourquoi (un mois mis de côté par la
+  restauration) et comment en sortir ; le README aussi. Elle est refusée aussi quand un mois est revenu sans tous ses
+  jours (#1188, D212).
+
+### Application
+
+#### Bugs corrigés
+
+- **Recharger l'application** : si le réseau tombe en plein rechargement, l'appli se répare seule à son retour, et ne
+  parle plus à tort d'une version « activée dans un autre onglet » (#649).
+- **Lecteur d'écran** : les graphiques par jour disent « du 1er nov. au 8 nov. » au lieu de « de 1 nov. à 8 nov. »
+  (#865).
+
 ## v3.9.4 — 30 décembre 2026 : un jour sans relevé n'est pas un jour à zéro
 
 ### Application
