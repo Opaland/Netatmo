@@ -271,21 +271,23 @@ jobs:
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           what="la collecte du $(date -u +%F) a échoué : $run_url"
           again="Nouvel échec le $(date -u +%F) : $run_url"
+          word=collecte
           help="Causes fréquentes : mot de passe Intuis changé (mettre à jour le secret INTUIS_PASSWORD), serveur Intuis indisponible (réessayer plus tard), changement de l'API (lancer Actions → Diagnostic)."
           if [ -n "$REFUSED" ]; then
             what="la collecte du $(date -u +%F) a mis de côté des documents qui contiennent une valeur non finie ($REFUSED) : $run_url"
             again="Documents encore mis de côté le $(date -u +%F) ($REFUSED) : $run_url"
             help="Ces documents gardent leur dernière version lisible ; le reste de la collecte est enregistré et publié."
+            word=documents  # the phone is not told that the night is lost (collector/push.py VARIANTS)
           fi
           if [ -n "$num" ]; then
             gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$again"
-            echo collecte >> "$PUSH_FILE"
+            echo "$word" >> "$PUSH_FILE"
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION $what
 
           $help
           Cette issue se fermera toute seule à la prochaine collecte réussie."
-            echo collecte >> "$PUSH_FILE"
+            echo "$word" >> "$PUSH_FILE"
           fi
       - name: Fermeture de l'alerte
         if: success() && steps.check.outputs.configured == 'true' && steps.refus.outputs.noms == ''

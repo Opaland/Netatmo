@@ -58,6 +58,11 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
         "Les données d'hier ne sont pas arrivées. L'état des données dit quelle source a échoué.",
         "#etat",
     ),
+    "documents": (
+        "Une partie des données est mise de côté",
+        "Un document avec une valeur illisible garde sa version précédente. Le reste de la collecte est enregistré.",
+        "#etat",
+    ),
     "jeton": (
         "Un jeton est à renouveler",
         "Un jeton ou un consentement doit être renouvelé pour que la collecte continue.",
@@ -94,7 +99,9 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
         "#parametres-objectifs",
     ),
 }
-KINDS = tuple(k for k in MESSAGES if k != "essai")
+# Another text of an alert the app offers: sent to the devices that chose that one.
+VARIANTS = {"documents": "collecte"}
+KINDS = tuple(k for k in MESSAGES if k != "essai" and k not in VARIANTS)
 DATED = ("jour",)
 
 RECORD_SIZE = 4096
@@ -145,7 +152,7 @@ def parse_events(text: str) -> tuple[list[Event], int]:
             continue
         kind, rest = words[0], words[1:]
         event = None
-        if kind in KINDS and kind not in DATED and not rest:
+        if (kind in KINDS or kind in VARIANTS) and kind not in DATED and not rest:
             event = Event(kind)
         elif kind in DATED and len(rest) == 1 and re.fullmatch(r"\d{4}-\d{2}-\d{2}", rest[0]):
             try:
@@ -164,7 +171,12 @@ def payload(event: Event, quiet: tuple[int, int] | None = None) -> bytes:
     """What the service worker of the app shows: a title, a sentence, the page to open; and the
     quiet range of the device, when it has one."""
     title, body, url = MESSAGES[event.kind]
-    message: dict[str, Any] = {"title": title, "body": body, "url": url.format(day=event.day or ""), "tag": event.kind}
+    message: dict[str, Any] = {
+        "title": title,
+        "body": body,
+        "url": url.format(day=event.day or ""),
+        "tag": VARIANTS.get(event.kind, event.kind),
+    }
     if quiet:
         message["calme"] = {"from": quiet[0], "to": quiet[1]}
     return json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode()
@@ -249,7 +261,7 @@ def plan(events: list[Event], subs: dict[int, Subscription], only: int | None = 
         if only is not None and slot != only:
             continue
         for event in events:
-            if event.kind == TRIAL.kind or event.kind in subs[slot].alertes:
+            if event.kind == TRIAL.kind or VARIANTS.get(event.kind, event.kind) in subs[slot].alertes:
                 out.append((slot, event))
     return out
 
