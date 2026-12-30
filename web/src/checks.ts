@@ -262,22 +262,32 @@ export function lateRoomDays(records: DayRecord[], from: string, to: string): Se
   return out;
 }
 
+/** The first and last day read of each raw room: outside them nothing is expected of it (added later, or taken away). */
+export function roomSpans(records: DayRecord[]): Map<string, { first: string; last: string }> {
+  const out = new Map<string, { first: string; last: string }>();
+  for (const r of rawRecords(records)) {
+    const s = out.get(r.room);
+    if (!s) out.set(r.room, { first: r.day, last: r.day });
+    else if (r.day < s.first) s.first = r.day;
+    else if (r.day > s.last) s.last = r.day;
+  }
+  return out;
+}
+
 /** Days where one of the given rooms is estimated or missing (between its first and last day). */
 export function uncertainDays(records: DayRecord[], estimated: Set<string>, from: string, to: string): Set<string> {
   const out = new Set<string>();
   const byRoom = new Map<string, Set<string>>();
-  const first = new Map<string, string>();
-  const last = new Map<string, string>();
+  const spans = roomSpans(records);
   for (const r of rawRecords(records)) {
     if (!byRoom.has(r.room)) byRoom.set(r.room, new Set());
     byRoom.get(r.room)!.add(r.day);
-    if (!first.has(r.room) || r.day < first.get(r.room)!) first.set(r.room, r.day);
-    if (!last.has(r.room) || r.day > last.get(r.room)!) last.set(r.room, r.day);
     if (r.day >= from && r.day <= to && estimated.has(`${r.room}|${r.day}`)) out.add(r.day);
   }
   for (const [room, set] of byRoom) {
-    const end = last.get(room)! < to ? last.get(room)! : to;
-    for (let d = first.get(room)! > from ? first.get(room)! : from; d <= end; d = addDays(d, 1)) if (!set.has(d)) out.add(d);
+    const { first, last } = spans.get(room)!;
+    const end = last < to ? last : to;
+    for (let d = first > from ? first : from; d <= end; d = addDays(d, 1)) if (!set.has(d)) out.add(d);
   }
   return out;
 }

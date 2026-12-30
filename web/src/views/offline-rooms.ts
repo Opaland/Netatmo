@@ -196,14 +196,15 @@ export function roomNameShown(): (id: string, out?: ReadonlySet<string>) => stri
 }
 
 /** The raw rooms of `reasons` out of `records`, the ids shown left out entirely, the names and the sentence that says so (#570). */
-function leftOutOf(records: DayRecord[], reasons: Map<string, string | null>): { records: DayRecord[]; ids: Set<string>; names: string[]; phrase: string } {
+function leftOutOf(records: DayRecord[], reasons: Map<string, string | null>): { records: DayRecord[]; ids: Set<string>; partial: Set<string>; names: string[]; phrase: string } {
   const out = new Set(reasons.keys());
-  const { records: kept, whole: ids } = withoutRooms(records, out, ds!.roomMap);
-  if (!out.size) return { records, ids, names: [], phrase: '' };
+  const { records: kept, whole: ids, partial } = withoutRooms(records, out, ds!.roomMap);
+  if (!out.size) return { records, ids, partial, names: [], phrase: '' };
   const nameOf = roomNameShown();
   return {
     records: kept,
     ids,
+    partial,
     names: [...new Set([...out].map((id) => nameOf(id, out)))].sort((a, b) => a.localeCompare(b, 'fr')),
     phrase: unmeasuredPhrase(reasons, nameOf),
   };
@@ -221,6 +222,8 @@ export const measuredOnBoth = (records: DayRecord[], from: string, to: string, p
 export const referenceLeftOut = (records: DayRecord[], from: string, to: string) => leftOutOf(records, referenceUnmeasured(records, from, to, stoppedIds()));
 
 export interface ComparedYears extends ReturnType<typeof leftOutOf> {
+  /** The groups shown (« Chambres ») that keep some of their rooms only. */
+  partial: Set<string>;
   /** The weather of the days compared. */
   weather: Weather | null;
   /** The days, of either side, left out of both. */
@@ -243,9 +246,11 @@ export function comparedYears(all: DayRecord[], from: string, to: string, years 
   const n = [...r.cut].filter((d) => d >= from && d <= to).length;
   const enough = !r.cut.size || r.days >= MIN_COMPARED_DAYS; // the first days of January are few, not missing
   const w = ds!.weather;
+  const ids = new Set([...both.ids, ...silent.whole]);
   return {
     records: enough ? r.records : [],
-    ids: new Set([...both.ids, ...silent.whole]),
+    ids,
+    partial: new Set([...both.partial, ...silent.partial].filter((id) => !ids.has(id))),
     names: [...both.names, ...gone].sort((a, b) => a.localeCompare(b, 'fr')),
     phrase: [both.phrase, gone.length ? `hors ${gone.join(', ')} : trop de jours sans relevé` : ''].filter(Boolean).join(' · '),
     weather: w && r.cut.size ? new Map([...w].filter(([d]) => !r.cut.has(d))) : (w ?? null),

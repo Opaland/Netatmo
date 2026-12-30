@@ -7,7 +7,7 @@ import { type ClimateFigures, climateSentence } from '../climate-line';
 import { barChart } from '../charts';
 import { uncertainDays } from '../checks';
 import { cutDays } from './quality';
-import { comparedYears, offlineInfo } from './offline-rooms';
+import { PARTLY, comparedYears, offlineInfo } from './offline-rooms';
 import { verdictWood, woodOver } from './wood-state';
 import { withWood as addWood } from '../isolation';
 import { offlineText, runStart, unmeasuredIn } from '../room-offline';
@@ -102,6 +102,7 @@ export function yearComparison(year: number) {
  * The « Par pièce » lines of a yearly report, the full one and the anonymised one: the two columns are the
  * days compared, or « 2 080 contre 1 777, −5 % »; a room left out of the comparison keeps all it read, null
  * where it has no reading. `change`: what its evolution is taken on, null when it is not compared.
+ * `mark`: « (en partie) » after a group compared without some of its rooms; its columns are then those of its evolution.
  */
 export function roomLines({ win, both, cmpFrom, cmpTo, comparable }: ReturnType<typeof yearComparison>) {
   const all = ds!.records;
@@ -110,13 +111,18 @@ export function roomLines({ win, both, cmpFrom, cmpTo, comparable }: ReturnType<
   const line = (id: string) => {
     const off = both?.ids.has(id) ?? false;
     const change = off ? null : (changes.get(id) ?? null);
-    const kwh = both?.days && change ? change : deltas.get(id)!;
+    const partly = !!change && !!both?.partial.has(id);
+    const kwh = (both?.days || partly) && change ? change : deltas.get(id)!;
     const mine = all.filter((x) => x.room === id);
     const cell = (f: string, t: string, v: number) => (off && unmeasuredIn(mine, f, t) ? null : v);
-    return { now: cell(cmpFrom, cmpTo, kwh.now), before: win ? cell(win.prevFrom, win.prevTo, kwh.before) : null, change };
+    return { now: cell(cmpFrom, cmpTo, kwh.now), before: win ? cell(win.prevFrom, win.prevTo, kwh.before) : null, change, mark: partly ? PARTLY : '' };
   };
   return { deltas, changes, line };
 }
+
+/** What « (en partie) » leaves aside, when a line carries it ('' otherwise): no room is named. */
+export const partlyNote = (lines: { mark: string }[]): string =>
+  lines.some((l) => l.mark) ? '« en partie » : les kWh et l’évolution de cette ligne laissent de côté ses pièces sans assez de relevés les deux années. Le total de l’année, en tête, les compte.' : '';
 
 /** Which days that table counts, when some have no reading ('' otherwise). `span`: « du 1er juin au 8 nov. », when it is not said elsewhere. */
 export function daysReadNote(both: ReturnType<typeof yearComparison>['both'], span = ''): string {
@@ -202,6 +208,8 @@ export function renderReport(view: HTMLElement) {
   const roomsSorted = activeRooms()
     .filter((r) => deltas.has(r.id))
     .sort((a, b) => (ranked.get(b.id)?.now ?? 0) - (ranked.get(a.id)?.now ?? 0));
+  const roomRows = roomsSorted.map((r) => ({ name: r.name, ...line(r.id) }));
+  const partly = partlyNote(roomRows);
   const caveatHtml = caveat ? `<br><small class="muted">${esc(caveat)}</small>` : '';
   const nf1 = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
   const peak = yr.reduce(
@@ -268,12 +276,12 @@ export function renderReport(view: HTMLElement) {
     ${win?.label ? `<p class="hint muted">Comparaison sur la même période des deux années : ${esc(win.label)}.${doubts.includes('jour') ? ` ${esc(doubts)}.` : ''}</p>` : doubts ? `<p class="hint muted">${esc(doubts)} : l'évolution en est faussée.</p>` : ''}
     ${both?.days ? `<p class="hint muted" id="report-days-read">${esc(daysReadNote(both))}</p>` : ''}
     ${unmeasured ? `<p class="hint muted">Évolution ${esc(unmeasured)} : « non mesuré » n’est pas 0.</p>` : ''}
+    ${partly ? `<p class="hint muted">${esc(partly)}</p>` : ''}
     ${table(
       ['Pièce', `${year} kWh`, `${year - 1} kWh`, 'Évolution'],
-      roomsSorted.map((r) => {
-        const { now, before, change } = line(r.id);
+      roomRows.map(({ name, now, before, change, mark }) => {
         const pc = change ? pctChange(change.now, change.before) : null;
-        return [esc(r.name), now ?? UNMEASURED_CELL, win ? (before ?? UNMEASURED_CELL) : '—', pc === null ? '—' : pct(pc)];
+        return [esc(name + mark), now ?? UNMEASURED_CELL, win ? (before ?? UNMEASURED_CELL) : '—', pc === null ? '—' : pct(pc)];
       }),
     )}
     <div id="report-extras"></div>
