@@ -133,6 +133,8 @@ export class GitHubError extends Error {
 
 async function gh(path: string, init: RequestInit = {}): Promise<Response> {
   if (!token) throw new GitHubError('Jeton GitHub manquant', 401);
+  const call = ghCall(path, init.method);
+  // no answer at all: the browser's own words (« Failed to fetch ») said neither what nor why
   const resp = await fetch(`https://api.github.com${path}`, {
     ...init,
     headers: {
@@ -141,9 +143,11 @@ async function gh(path: string, init: RequestInit = {}): Promise<Response> {
       'X-GitHub-Api-Version': '2022-11-28',
       ...(init.body ? { 'Content-Type': 'application/json' } : {}),
     },
+  }).catch(() => {
+    throw new GitHubError(ghErrorText(0, call), 0);
   });
   // #463: the call and the permission in cause, never a value nor the repository
-  if (!resp.ok) throw new GitHubError(ghErrorText(resp.status, ghCall(path, init.method)), resp.status);
+  if (!resp.ok) throw new GitHubError(ghErrorText(resp.status, call), resp.status);
   return resp;
 }
 

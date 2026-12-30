@@ -37,10 +37,13 @@ export function ghCall(path: string, method = 'GET'): GhCall {
   return { what: 'un appel à GitHub', permission: ALL };
 }
 
-/** The message of a failed call: the call, the HTTP status and, when refused, the permission. */
+/** Refused for want of a permission (404: what a fine-grained token gets for what it does not cover). */
+export const ghRefused = (status: number) => status === 403 || status === 404;
+
+/** The message of a failed call: the call, the HTTP status (0: no answer) and, when refused, the permission. */
 export function ghErrorText(status: number, call: GhCall): string {
+  if (status === 0) return `GitHub n’a pas répondu pour ${call.what} : vérifiez la connexion, puis réessayez. Le jeton n’est pas en cause.`;
   if (status === 401) return `GitHub : jeton invalide ou expiré (refusé pour ${call.what}, HTTP 401).`;
-  // 404: what a fine-grained token gets for a repository or a permission it does not cover
-  if (status === 403 || status === 404) return `GitHub : droits insuffisants pour ${call.what} (HTTP ${status}) : le jeton doit viser ce dépôt avec la permission ${call.permission}.`;
+  if (ghRefused(status)) return `GitHub : droits insuffisants pour ${call.what} (HTTP ${status}) : le jeton doit viser ce dépôt avec la permission ${call.permission}.`;
   return `GitHub : échec pour ${call.what} (HTTP ${status}).`;
 }
