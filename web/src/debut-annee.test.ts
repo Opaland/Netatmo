@@ -107,6 +107,13 @@ describe('le budget dans les premiers jours', () => {
     expect(r.alert).toBe(true);
     expect(r.card.replace(/\s/g, ' ')).toContain('3 650 €');
   });
+  it('un premier relevé en octobre : décembre au rythme des jours relevés, pas étalé depuis janvier', () => {
+    const recs = days('2026-10-01', '2026-11-30', () => 50); // 61 days, 610 €
+    const r = at(recs, '2026-11-30');
+    expect(r.card.replace(/\s/g, ' ')).toContain('920 €'); // and 31 days at 10 €, not 610 / 334 × 365 = 667 €
+    // three days read are three days, whatever the date
+    expect(at(days('2026-10-01', '2026-10-03', () => 50), '2026-10-03').card).toContain('Pas encore de fin d’année estimée');
+  });
   it('rien dépensé après dix jours : pas « 0 € » pour l’année', () => {
     for (const recs of [alone('2026-01-10', 0), home('2026-01-10', 0)]) {
       const r = at(recs, '2026-01-10');

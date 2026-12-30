@@ -77,7 +77,7 @@ export interface BudgetStatus {
 /**
  * Projected spending: what is already spent, plus the kWh still expected this year
  * (year-end projection of the consumption) at the average price paid so far. Without
- * previous years, prorata of the days elapsed. Null (nothing is projected, #1166) when that prorata
+ * previous years, the days to come at the average of the days elapsed. Null (nothing is projected, #1166) when that prorata
  * would rest on under BILL_MIN_DAYS days, or on nothing spent.
  */
 export function budgetStatus(
@@ -88,6 +88,8 @@ export function budgetStatus(
   /** Days elapsed, the last day included (1 Jan = 1, #244). */
   daysElapsed: number,
   daysInYear: number,
+  /** Days of the year before the first reading (an archive begun in October): their cost is unknown, not 0 €. */
+  daysBefore = 0,
 ): BudgetStatus | null {
   let projected: number;
   let share: number;
@@ -98,9 +100,10 @@ export function budgetStatus(
     share = ytdKwh / projectedKwh;
     method = 'profile';
   } else {
-    if (daysElapsed < BILL_MIN_DAYS || spent <= 0) return null;
-    share = Math.min(1, daysElapsed / daysInYear);
-    projected = spent / share;
+    const days = daysElapsed - daysBefore;
+    if (days < BILL_MIN_DAYS || spent <= 0) return null;
+    projected = spent + (spent / days) * Math.max(0, daysInYear - daysElapsed);
+    share = spent / projected;
     method = 'prorata';
   }
   const gap = projected - budget;
