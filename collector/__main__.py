@@ -33,7 +33,7 @@ from . import redact
 from .api import IntuisClient
 from .appliances import meta_flag as appliance_note_flag
 from .budget import METER, CallCapReached, caps_from_env
-from .claude_budget import LEDGER, IABlocked, open_ledger, write_alert_file
+from .claude_budget import ENV_FILE, LEDGER, IABlocked, open_ledger, write_alert_file
 from .cold import cold_alerts, cold_config, cold_unreadable, write_cold_file
 from .config import Settings
 from .daynote import meta_flag as day_note_flag
@@ -847,7 +847,8 @@ def cmd_rekey(s: Settings, args: argparse.Namespace) -> None:
         if bits < 50 and not args.force:
             raise SystemExit("Phrase trop faible : choisissez-en une plus longue (ou --force).")
     backup = Path(args.sauvegarde) if args.sauvegarde else default_backup(s.data_dir)
-    files = rekey(s.data_dir, s.passphrase, new or s.passphrase, kdf, backup)
+    kept = os.environ.get(ENV_FILE, "").strip()  # #1190: the spending of a night not saved, sealed with the old key
+    files = rekey(s.data_dir, s.passphrase, new or s.passphrase, kdf, backup, Path(kept) if kept else None)
     # Counts only: the totals compared stay out of the (public) log.
     print(f"{len(files)} fichiers rechiffrés, relus et totaux identiques. Copie d'avant : {backup}/")
     if new:

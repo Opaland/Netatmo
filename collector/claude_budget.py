@@ -25,7 +25,8 @@ it again for that period, so a refusal is paid once, not every night until the e
 The meta is written at the end of the collection only. So that a night that is not saved does not forget
 what it spent (#1185), the ledger is also written, encrypted like data/, at every change to IA_LEDGER_FILE:
 collect.yml keeps that file in an Actions cache when the night's commit failed, and `open_ledger` starts
-from it when it is ahead of the meta (`at`, the time of the last change).
+from it when it is ahead of the meta (`at`, the time of the last change). A change of passphrase would
+leave that file unreadable: `rekey` takes it into the meta first (`take_kept`, #1190).
 
 The values are proposals (D112, « proposée, à confirmer »): repository variables override them.
 """
@@ -41,6 +42,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from .crypto import decrypt_json, encrypt_json
+from .reglages import _warn
 from .storage import Store
 
 log = logging.getLogger(__name__)
@@ -61,6 +63,7 @@ ENV_DAY = "IA_MAX_APPELS_JOUR"
 ENV_MONTH = "IA_BUDGET_MOIS_USD"
 ENV_REARM = "IA_REARMER"
 ENV_FILE = "IA_LEDGER_FILE"  # #1185: where the ledger is kept during the run (collect.yml)
+UNREADABLE = "unreadable"  # #1190: the nonce of a kept file already said unreadable, or taken in by `rekey`
 
 # What each guard says in the public log, the issue and the app: counts and names, never an amount.
 REASONS = {
@@ -168,7 +171,7 @@ class Ledger:
                 if isinstance(k, str) and isinstance(v, str)
             },
         }
-        for k in ("breaker", "rearmed", "at"):
+        for k in ("breaker", "rearmed", "at", UNREADABLE):
             if prev.get(k):
                 self.state[k] = prev[k]
         self._now = now or (lambda: datetime.now(UTC))
@@ -361,16 +364,47 @@ class Ledger:
 LEDGER = Ledger()
 
 
-def _read_kept(store: Store, path: Path) -> dict | None:
-    """The ledger of a run that could not be saved; None when absent or unreadable (another passphrase)."""
+def _nonce(path: Path) -> str:
+    """What tells one kept file from another without opening it: public, new at each encryption."""
     try:
-        kept = decrypt_json(json.loads(path.read_text(encoding="utf-8")), store.passphrase)
+        return str(json.loads(path.read_text(encoding="utf-8")).get("iv") or "?")
+    except (OSError, ValueError, AttributeError):
+        return "?"
+
+
+def _read_kept(path: Path, passphrase: str) -> tuple[dict | None, str | None]:
+    """(the ledger of a run that could not be saved, None), (None, None) when there is no file, or (None, the
+    nonce of the file) when it cannot be opened (another passphrase)."""
+    try:
+        kept = decrypt_json(json.loads(path.read_text(encoding="utf-8")), passphrase)
     except FileNotFoundError:
-        return None
-    except Exception as err:  # noqa: BLE001 - never lose the night because of it (the type only)
-        log.info("Dépense IA gardée à part illisible (%s) : ignorée", type(err).__name__)
-        return None
-    return kept if isinstance(kept, dict) else None
+        return None, None
+    except Exception:  # noqa: BLE001 - never lose the night because of it
+        return None, _nonce(path)
+    return (kept, None) if isinstance(kept, dict) else (None, _nonce(path))
+
+
+def _furthest(saved: dict | None, kept: dict | None) -> dict | None:
+    """#1185: the ledger of the two that went further."""
+    return kept if kept and str(kept.get("at") or "") > str((saved or {}).get("at") or "") else saved
+
+
+LOST = (
+    "Dépense IA d'une nuit non enregistrée illisible (autre phrase de passe ?), ignorée : "
+    "les plafonds comptent à partir de la dernière nuit enregistrée"
+)
+
+
+def take_kept(meta: dict, path: Path, passphrase: str) -> str | None:
+    """#1190, `rekey`: the kept ledger, sealed with the passphrase that goes away, taken into `meta` when it
+    went further; its file is then known (`UNREADABLE`) and the next nights ignore it. Returns what to say."""
+    saved = meta.get("ia_budget")
+    kept, unreadable = _read_kept(path, passphrase)
+    if kept is None:  # not marked: the collection says it too
+        return LOST if unreadable and unreadable != (saved or {}).get(UNREADABLE) else None
+    ahead = _furthest(saved, kept) is not saved
+    meta["ia_budget"] = {**(kept if ahead else saved or {}), UNREADABLE: _nonce(path)}
+    return "Dépense IA d'une nuit non enregistrée reprise dans les données." if ahead else None
 
 
 def _write_kept(store: Store, path: Path, state: dict) -> None:
@@ -392,11 +426,15 @@ def open_ledger(store: Store) -> None:
         LEDGER.open(saved)
         return
     path = Path(name)
-    kept = _read_kept(store, path)
-    if kept and str(kept.get("at") or "") > str((saved or {}).get("at") or ""):
+    kept, unreadable = _read_kept(path, store.passphrase)
+    if unreadable and unreadable != (saved or {}).get(UNREADABLE):
+        # once per file: the cache keeps an old one as long as each night reads it
+        _warn(LOST)
+        saved = {**(saved or {}), UNREADABLE: unreadable}
+    furthest = _furthest(saved, kept)
+    if furthest is not saved:
         log.info("Dépense IA reprise d'une collecte non enregistrée")
-        saved = kept
-    LEDGER.open(saved, keep=lambda state: _write_kept(store, path, state))
+    LEDGER.open(furthest, keep=lambda state: _write_kept(store, path, state))
 
 
 def write_alert_file(lines: list[str]) -> None:

@@ -65,8 +65,18 @@ jobs:
       # S-1.16 #265: locked versions with hashes, and no secret in this step's environment
       # (a compromised package would run here). The collector runs from the checkout, not installed.
       - run: pip install --require-hashes -r requirements-lock.txt
+      # #1190: what Claude cost in a night that could not be saved (collect.yml) is sealed with the
+      # former passphrase: taken into the data now, or it would be lost with it.
+      - name: Dépense IA d'une nuit non enregistrée
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ia-depense.enc.json
+          key: ia-depense-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ia-depense-
       - name: Rechiffrement
         env:
+          IA_LEDGER_FILE: ${{ runner.temp }}/ia-depense.enc.json
           DATA_PASSPHRASE: ${{ secrets.DATA_PASSPHRASE }}
           NEW_DATA_PASSPHRASE: ${{ secrets.NEW_DATA_PASSPHRASE }}
           DERIVATION: ${{ inputs.derivation }}
