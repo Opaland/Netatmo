@@ -11,14 +11,13 @@ import { ds } from '../app';
 import { alert, list } from '../components';
 import { type Geste, MIN_GESTE_DAYS, OFFER_NAME, type OfferKey, lowerPower, offerSaving, rankGestes } from '../gestes';
 import { onCard } from '../events';
-import { fmt1 } from '../glossary';
+import { fmt1, localDay } from '../glossary';
 import { pendingKind } from '../mes-gestes';
 import { lazyCard } from '../lazy';
 import { kva } from '../meter';
-import { periodAt } from '../offers';
 import { tenant } from '../tenant';
 import { html } from '../trusted';
-import { contracts, esc, filtered, fmtEur, fmtKwh, lastDay, nf0, priceMode } from '../ui';
+import { esc, filtered, fmtEur, fmtKwh, lastDay, nf0, periodToday, priceMode } from '../ui';
 import { comparison } from './offer-comparison';
 import { oneDegreeLess } from './setpoint';
 
@@ -32,10 +31,10 @@ const OFFER_CAUTION: Record<OfferKey, string> = {
 /** The twelve months that end on the last day of the data. */
 const year = (): [string, string] => [addDays(minusYears(lastDay()), 1), lastDay()];
 
-/** The contract in force, when the costs follow the regulated tariff (else the offer is not known). */
+/** The contract in force today, when the costs follow the regulated tariff (else the offer is not known). */
 function contract(): { offer: OfferKey; id: string; kva: number } | null {
   if (tenant().on || priceMode() !== 'trve') return null;
-  const c = periodAt(contracts(), lastDay());
+  const c = periodToday();
   const offer = c && Object.hasOwn(OFFER_OF, c.offer) ? OFFER_OF[c.offer] : null;
   return c && offer ? { offer, id: c.offer, kva: c.kva } : null;
 }
@@ -67,8 +66,8 @@ function powerGeste(): Geste | null {
   if (days < MIN_GESTE_DAYS) return null;
   const step = lowerPower(peak, c.kva);
   const rows = ds!.offers.get(c.id) ?? [];
-  const now = trveAt(rows, c.kva, to);
-  const lower = step === null ? null : trveAt(rows, step, to);
+  const now = trveAt(rows, c.kva, localDay());
+  const lower = step === null ? null : trveAt(rows, step, localDay());
   if (step === null || !now || !lower) return null;
   return {
     id: 'puissance',

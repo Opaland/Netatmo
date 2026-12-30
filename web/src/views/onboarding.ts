@@ -14,7 +14,7 @@ import { setTenant, tenant } from '../tenant';
 import { html } from '../trusted';
 import { term } from '../lexicon';
 import { type PlugBrand, plugLines } from '../plug-sources';
-import { contracts, esc } from '../ui';
+import { contracts, esc, periodToday } from '../ui';
 import { scopeTag } from './settings';
 import * as prices from './prices';
 import '../proche.css';
@@ -113,12 +113,12 @@ function contract() {
   const shared = validContract(ds!.meta.contract);
   if (shared) {
     return `${head(4, 'Votre contrat')}
-    ${alert('good', 'Contrat du foyer trouvé', `${prices.contractSummary()}. ${esc(prices.noPrice(shared, shared.indexOf(prices.periodToday(shared)!))) || 'Les coûts seront calculés au tarif de chaque jour.'}`)}
+    ${alert('good', 'Contrat du foyer trouvé', `${prices.contractSummary()}. ${esc(prices.noPrice(shared, shared.indexOf(periodToday(shared)!))) || 'Les coûts seront calculés au tarif de chaque jour.'}`)}
     <p class="hint muted">${scopeTag('foyer')} Le même contrat sert sur tous les appareils.</p>
     ${finish}<a class="btn secondary block" href="#parametres-contrat">Modifier le contrat</a>`;
   }
   const list = contracts();
-  const c = prices.periodToday(list); // #1223: the one in force, not a change to come
+  const c = periodToday(list); // #1223: the one in force, not a change to come
   const i = c ? list.indexOf(c) : -1;
   const fields =
     ds!.offers.size && c

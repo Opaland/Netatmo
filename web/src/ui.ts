@@ -186,6 +186,12 @@ export function contractInfo(): ResolvedContract {
 export function contracts(): ContractPeriod[] {
   return contractInfo().periods;
 }
+/**
+ * #1223: the period in force today, never a change to come: what the screens call « en vigueur », « actuel ». The real
+ * day (#1190): the readings stop the day before, and on the day of a change the old contract was still said. A day
+ * already consumed keeps the contract of that day (priceAt).
+ */
+export const periodToday = (list: ContractPeriod[] = contracts()): ContractPeriod | null => periodAt(list, localDay());
 /** A shared contract means the official tariffs, unless changed on this device. */
 export function priceMode(): State['priceMode'] {
   if (tenant().on) return 'manual'; // S-12.6: the tenant's average price, never the holder's contract

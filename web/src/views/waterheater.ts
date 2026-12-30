@@ -23,9 +23,9 @@ function threshold(): number {
   }
 }
 
-/** Current off-peak / peak prices (€/kWh): regulated tariff under today's contract, else manual prices. */
-export function currentHcHp(): { hc: number; hp: number; source: string } | null {
-  const p = hcHpAt(lastDay()); // #252: one rule (ui.ts)
+/** Off-peak / peak prices (€/kWh) of `day`, the last one read when the kWh are already used: regulated tariff of its contract, else manual prices. */
+export function currentHcHp(day = lastDay()): { hc: number; hp: number; source: string } | null {
+  const p = hcHpAt(day); // #252: one rule (ui.ts)
   if (!p) return null;
   const source = { trve: 'tarif réglementé en vigueur', manual: 'prix saisis', tenant: 'prix moyen saisi (locataire)' }[p.source];
   return { hc: p.hc, hp: p.hp, source };

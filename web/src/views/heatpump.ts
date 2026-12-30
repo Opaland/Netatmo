@@ -11,7 +11,7 @@ import { currentHcHp } from './waterheater';
 import { html } from '../trusted';
 import '../simulators.css';
 import { lsKey, sourceKey } from '../scope';
-import { dayShort, fmt1 as num1 } from '../glossary';
+import { dayShort, fmt1 as num1, localDay } from '../glossary';
 import { GEAR, icon } from '../icons';
 import { wattsPerDegree } from '../isolation';
 import { stoveName, woodOver } from './wood-state';
@@ -43,7 +43,7 @@ function save(v: Inputs) {
 
 /** Price of a heating kWh: current HP/HC prices mixed with the heating's own off-peak share. */
 function heatingPrice(): { price: number; source: string } | null {
-  const p = currentHcHp();
+  const p = currentHcHp(localDay());
   if (!p) return null;
   const heating = new Set(activeRooms().filter((r) => r.category === 'heating').map((r) => r.id));
   const shares = offPeakShares(new Map([...ds!.tariffs].filter(([room]) => heating.has(displayId(ds!, room)))), offCol());

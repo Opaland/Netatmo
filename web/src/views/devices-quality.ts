@@ -13,8 +13,8 @@ import {
   setupDates,
   typeLabel,
 } from '../devices';
-import { OFFERS, periodAt } from '../offers';
-import { contracts, esc, lastDay, longDate, table } from '../ui';
+import { OFFERS } from '../offers';
+import { esc, lastDay, longDate, periodToday, table } from '../ui';
 import { fmt1, plural } from '../glossary';
 import { stoppedRooms } from './offline-rooms';
 import { stoppedOn } from '../room-offline';
@@ -32,7 +32,7 @@ export function intuisContractLine(): string {
   if (!ic) return '';
   const offer = intuisOffer(ic);
   const label = offer === 'tempo' ? 'Tempo' : offer ? (OFFERS.find((o) => o.id === offer)?.label ?? offer) : [ic.tariff_option ?? ic.tariff ?? 'option inconnue'].flat().join(', ');
-  const current = periodAt(contracts(), lastDay()) ?? undefined;
+  const current = periodToday() ?? undefined;
   const diff = contractMismatch(ic, current);
   const what = `Intuis indique : option ${esc(label)}${typeof ic.kva === 'number' ? `, ${f1(ic.kva).replace(',0', '')} kVA` : ''}.`;
   return diff.length
