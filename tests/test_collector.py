@@ -959,7 +959,12 @@ def test_load_curve_backfills_by_7_days_then_only_missing_days(tmp_path):
     kw = {"http": httpx.Client(transport=httpx.MockTransport(_curve_handler(calls))), "min_interval": 0}
     n = collect_curve(store, "tok", "1", "2023-12-15", "Europe/Paris", today=date(2024, 1, 2), **kw)
     assert n == 18 * 48
-    assert calls == [("2023-12-15", "2023-12-22"), ("2023-12-22", "2023-12-29"), ("2023-12-29", "2024-01-02")]
+    assert calls == [
+        ("2023-12-30", "2024-01-02"),  # the last 3 days first
+        ("2023-12-29", "2023-12-30"),
+        ("2023-12-22", "2023-12-29"),
+        ("2023-12-15", "2023-12-22"),
+    ]
     assert store.doc("2023.linky30")["curve"]["2023-12-31T23:30"] == 500.0
     assert store.doc("linky")["curve_scan"] == "2024-01-01"
     store.merge("100", "2024-01-01", 1.0)
@@ -980,7 +985,7 @@ def test_load_curve_initial_backfill_is_capped_to_a_year_and_tolerates_empty_ans
     kw = {"http": httpx.Client(transport=httpx.MockTransport(_curve_handler(calls, empty=True))), "min_interval": 0}
     store = Store(tmp_path, "pw")
     assert collect_curve(store, "tok", "1", "2020-01-01", "Europe/Paris", today=date(2024, 6, 1), **kw) == 0
-    assert calls[0][0] == "2023-06-02" and len(calls) == 53
+    assert calls[-1][0] == "2023-06-02" and len(calls) == 53
     # Empty answer (curve collection not enabled): not an error, and not asked again.
     calls.clear()
     collect_curve(store, "tok", "1", "2020-01-01", "Europe/Paris", today=date(2024, 6, 2), **kw)
@@ -1006,11 +1011,51 @@ def test_load_curve_published_a_week_late_is_still_read(tmp_path):
     night(date(2026, 12, 26), empty=False)
     for n in range(27, 33):
         night(date(2026, 12, 1) + timedelta(days=n - 1), empty=True)
-    assert night(date(2027, 1, 2), empty=False) == [("2026-12-26", "2027-01-02")]
+    assert night(date(2027, 1, 2), empty=False) == [("2026-12-30", "2027-01-02"), ("2026-12-26", "2026-12-30")]
     store = Store(tmp_path, "pw")
     keys = {*store.doc("2026.linky30")["curve"], *store.doc("2027.linky30")["curve"]}
     assert {k[:10] for k in keys} == {(date(2026, 12, 1) + timedelta(days=i)).isoformat() for i in range(32)}
     assert night(date(2027, 1, 3), empty=False) == [("2026-12-31", "2027-01-03")]  # nothing missing any more
+
+
+def test_an_old_day_of_the_load_curve_refused_does_not_stop_the_recent_ones(tmp_path):
+    """The oldest range was asked first: refused, no recent day was read either, night after night."""
+    from datetime import date, timedelta
+
+    from collector.enedis import LinkyError, collect_curve
+
+    calls: list = []
+    answer = _curve_handler(calls)
+
+    def night(store: Store, day: date, first: str, refused_before: str) -> set[str]:
+        def handler(request: httpx.Request) -> httpx.Response:
+            start = request.url.params["dateDebut"]
+            return httpx.Response(400) if start < refused_before else answer(request)
+
+        http = httpx.Client(transport=httpx.MockTransport(handler))
+        collect_curve(store, "tok", "1", first, "Europe/Paris", today=day, http=http, min_interval=0)
+        return {k[:10] for y in store.linky_curve_years() for k in store.doc(f"{y}.linky30")["curve"]}
+
+    def days(first: date, n: int) -> set[str]:
+        return {(first + timedelta(days=i)).isoformat() for i in range(n)}
+
+    # a curve known up to the 20th, then an old day left empty and refused
+    store = Store(tmp_path / "a", "pw")
+    night(store, date(2026, 12, 21), "2026-12-10", "")
+    store.doc("2026.linky30")["curve"] = {
+        k: v for k, v in store.doc("2026.linky30")["curve"].items() if k[:10] != "2026-12-15"
+    }
+    got = night(store, date(2026, 12, 22), "2026-12-10", "2026-12-16")
+    assert "2026-12-21" in got and "2026-12-15" not in got
+    # first run, Enedis refusing what is before the activation: all the rest is read, the trace is kept
+    store = Store(tmp_path / "b", "pw")
+    assert night(store, date(2026, 12, 21), "2026-11-01", "2026-11-28") == days(date(2026, 11, 29), 22)
+    assert "curve_scan" not in store.doc("linky")
+    calls.clear()
+    assert night(store, date(2026, 12, 22), "2026-11-01", "") == days(date(2026, 11, 1), 51)
+    assert store.doc("linky")["curve_scan"] == "2026-12-21"
+    with pytest.raises(LinkyError):  # the recent days refused: the source is failing
+        night(Store(tmp_path / "c", "pw"), date(2026, 12, 22), "2026-11-01", "9999")
 
 
 def test_sync_keeps_going_without_load_curve_consent_and_flags_expired_token(tmp_path, monkeypatch):
