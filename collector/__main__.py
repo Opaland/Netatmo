@@ -580,7 +580,8 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     rs_rows += dev_rows + meross_rows
     station_note = sources.state.get("netatmo", {}).get("note") if s.netatmo_refresh_token else None
     if station_note and "pile" in station_note:
-        dev_alerts.append(f"Station Netatmo : {station_note}")
+        # one line per count: a module silent no more does not make the low battery new (#1190)
+        dev_alerts += [f"Station Netatmo : {part}" for part in station_note.split(" ; ")]
     silent = _silent_rooms(store, syncer)
     dev_alerts += silent or []
     write_device_file(dev_alerts, judged=unreachable is not None and silent is not None)
@@ -653,12 +654,17 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         extra["stove_fires"] = fires  # #469: encrypted meta only, never a line of the log
     cold_raw = household_setting("COLD_ALERT_JSON")
     cold = cold_config(cold_raw, _warn)
+    unreadable = cold_unreadable(cold_raw)
+    # the rooms the letters of the open issue name: kept while the setting cannot be read (#1190)
+    before = store.meta.get("cold_alert") or store.meta.get("cold_alert_before")
     if cold:
         extra["cold_alert"] = cold
+    elif unreadable and before:
+        extra["cold_alert_before"] = before
     stops = _alert_stops(store, [{"id": r.id, "category": r.category} for r in home.rooms])
     cold_lines, cold_counts, cold_silent = cold_alerts(store, cold, stopped=stops)
-    moved = letters_moved(store.meta.get("cold_alert"), cold)  # the meta of the night before
-    write_cold_file(cold_lines, cold_counts, cold_silent, unreadable=cold_unreadable(cold_raw), moved=moved)
+    moved = letters_moved(before, cold)
+    write_cold_file(cold_lines, cold_counts, cold_silent, unreadable=unreadable, moved=moved)
     changed = syncer.save(home, extra)
     write_refused_file(store.refused)
     write_unusual_file(_unusual_yesterday(store, home.timezone))

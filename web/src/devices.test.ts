@@ -128,7 +128,7 @@ describe('Linky peak time and index (#219, #277)', () => {
     expect(peakTimeText(pmax, undefined, '2025-01-01', '2025-01-31')).toBeNull();
   });
   it('index deltas of one calendar vs the daily total, 2 % tolerance', () => {
-    const index = {
+    const index: Record<string, Record<string, number>> = {
       'distributeur.hph': { '2025-01-01': 1_000_000, '2025-01-02': 1_006_000, '2025-01-03': 1_012_000 },
       'distributeur.hch': { '2025-01-01': 500_000, '2025-01-02': 504_000, '2025-01-03': 509_000 },
     };
@@ -136,6 +136,9 @@ describe('Linky peak time and index (#219, #277)', () => {
       ['2025-01-01', 10],
       ['2025-01-02', 10],
     ]);
+    expect(indexCheck(index, daily)).toEqual({ days: 2, off: [{ day: '2025-01-02', index: 11, daily: 10 }] });
+    // #1190: a badly written day the collector keeps is not read, and does not break the screen
+    index['distributeur.hph'] = { ...index['distributeur.hph'], '02/09/2024': 1, '2024-13-01': 2, '2026/01/02': 3 };
     expect(indexCheck(index, daily)).toEqual({ days: 2, off: [{ day: '2025-01-02', index: 11, daily: 10 }] });
   });
 });

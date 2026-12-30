@@ -51,6 +51,29 @@ def test_a_later_backfill_keeps_the_water_heater_days_no_longer_served(tmp_path)
     assert store.doc(f"{old[:4]}.hourly")["hourly"]["W"] == {f"{old}T02": 2000.0}
 
 
+def test_a_zero_of_one_measure_family_does_not_replace_what_another_gave(tmp_path):
+    """#1150: when a family is refused, one family alone is read that night; the energy of a room filed under
+    another is then 0. The archived day (and hour) stays; a zero of all the families is the measure."""
+    midnight = int(datetime(2026, 12, 1, tzinfo=ZoneInfo("Europe/Paris")).timestamp())
+    home = Home("h", "n", "Europe/Paris", "b", [Room("R", "x", HEATING, []), Room("S", "y", HEATING, [])])
+
+    def night(strategy, read):
+        syncer = sync.Syncer(object(), store)  # type: ignore[arg-type]
+        syncer.strategy = strategy
+        syncer._fetch_with = lambda *_a, **_k: read  # type: ignore[method-assign]
+        syncer._merge(home, read)
+        syncer._hourly(home, strategy, 0, 1)
+        hours = store.doc("2026.hourly")["hourly"]
+        return {rid: (days["2026-12-01"], hours[rid]["2026-12-01T00"]) for rid, days in store.daily().items()}
+
+    store = Store(tmp_path, "pw")
+    assert night(("home", sync.ALL), {"R": [(midnight, 900.0)]}) == {"R": (900.0, 900.0)}
+    alone = {"R": [(midnight, 0.0)], "S": [(midnight, 0.0)]}
+    assert night(("home", sync.TARIFFS), alone) == {"R": (900.0, 900.0), "S": (0.0, 0.0)}
+    assert night(("home", sync.TARIFFS), {"R": [(midnight, 950.0)]})["R"] == (950.0, 950.0)
+    assert night(("home", sync.ALL), {"R": [(midnight, 0.0)]})["R"] == (0.0, 0.0)
+
+
 def test_a_failed_30_min_window_is_neither_empty_nor_done(tmp_path):
     """#1131: an Intuis error is not an empty window: the history waits and is asked again."""
     store = Store(tmp_path, "pw")

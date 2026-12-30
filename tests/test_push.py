@@ -670,6 +670,31 @@ STEP_CASES = [
     ("Alerte appareil injoignable", {"DEVICE_FILE": "partiel\n- un\n"}, "", "", "create", "appareil\n"),
     ("Alerte appareil injoignable", {"DEVICE_FILE": "partiel\n- un\n"}, "3", "Bla :\n\n- deux\n- un", "", ""),
     ("Alerte appareil injoignable", {"DEVICE_FILE": "partiel\n- un\n"}, "3", "- deux", "comment", "appareil\n"),
+    # fewer of the same devices since the same day: some answer again, nothing new for the phone
+    (
+        "Alerte appareil injoignable",
+        {"DEVICE_FILE": "- 1 radiateur injoignable depuis le 2026-12-20\n"},
+        "3",
+        "- 2 radiateurs injoignables depuis le 2026-12-20",
+        "comment",
+        "",
+    ),
+    (
+        "Alerte appareil injoignable",
+        {"DEVICE_FILE": "- 2 radiateurs injoignables depuis le 2026-12-20\n"},
+        "3",
+        "- 1 radiateur injoignable depuis le 2026-12-20",
+        "comment",
+        "appareil\n",
+    ),
+    (
+        "Alerte appareil injoignable",
+        {"DEVICE_FILE": "- 1 radiateur injoignable depuis le 2026-12-22\n"},
+        "3",
+        "- 2 radiateurs injoignables depuis le 2026-12-20",
+        "comment",
+        "appareil\n",
+    ),
 ]
 
 
@@ -733,6 +758,21 @@ def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
     assert phone == told
     # and what was written is what the notifications read
     assert push.parse_events(told) == ([push.Event(*told.split())] if told else [], 0)
+
+
+def test_a_device_not_read_one_night_is_not_told_again(tmp_path):
+    """#1190: the comment of a night half read had dropped what was not read: told as new the next night."""
+    said, phone = "- 2 radiateurs injoignables depuis le 2026-12-20", []
+    room = "- 1 chauffe-eau sans relevé de consommation depuis le 2026-12-21 (48 h ou plus)"
+    for n, night in enumerate((f"partiel\n{room}\n", f"{said}\n{room}\n", f"{said}\n")):
+        work = tmp_path / str(n)
+        work.mkdir()
+        did, told, text = run_step(work, "Alerte appareil injoignable", {"DEVICE_FILE": night}, "3", said)
+        phone.append((did, told))
+        said = text or said
+        assert "- 2 radiateurs injoignables depuis le 2026-12-20" in said
+    assert phone == [(["comment"], "appareil\n"), ([], ""), (["comment"], "")]
+    assert room not in said
 
 
 # A `gh api` that answers as the real one: pages of 30 or `per_page` comments, the first alone without

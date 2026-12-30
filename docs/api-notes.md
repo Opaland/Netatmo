@@ -61,7 +61,9 @@ une colonne par type demandé ; ou forme simple `{"<timestamp>": [v, ...]}`. Les
   de la pièce. Les modules `NMR` ne renvoient rien.
 
 - **Les données arrivent en retard** (jusqu'à un jour). Chaque collecte re-télécharge les 35 derniers
-  jours et remplace les valeurs.
+  jours et remplace les valeurs. Un 0 remplace aussi une valeur archivée (#1150), sauf sur un jour estimé et
+  sauf une nuit où une seule famille de types a été lue, une autre étant refusée : l'énergie peut être rangée
+  sous une autre famille, la valeur archivée reste. Une valeur `null` n'est pas un 0 : elle est ignorée.
 - **La consommation est mesurée par pièce**, pas par radiateur : plusieurs radiateurs d'une même pièce
   sont additionnés par le serveur.
 - Les radiateurs **fil pilote** (`muller_type` FPN) peuvent ne remonter aucune consommation.
@@ -515,7 +517,8 @@ relevé horaire (S-13.2) garde en plus, par liste blanche : `reachable`, `connec
   `anticipating_h`, `lowering_h` (même calcul au prorata que les autres heures).
 - **Module injoignable** : `reachable` faux, `connection_status` parmi `disconnected`, `offline`,
   `unreachable`… (valeurs **à confirmer**), ou `last_seen` de plus de 6 h. Journal : « N module(s)
-  injoignable(s) » ; issue facultative (variable `DEVICE_ALERT=true`) : types et dates seulement.
+  injoignable(s) » ; issue facultative (variable `DEVICE_ALERT=true`) : types et dates seulement, une ligne
+  par type et par premier jour.
 - **Redémarrage de la passerelle** (coupure de courant probable) : l'heure de démarrage déduite
   (relevé − `uptime`) avance de plus de **15 min** entre deux relevés. La première observation
   enregistre le dernier démarrage connu (antérieur au suivi). Wi-Fi : `[min, moyenne, max, n]` par jour
@@ -568,7 +571,11 @@ les collectes en échec (`failures`). Au plus 2 000 heures et 400 nuits gardées
   `linky.index = {série: {"YYYY-MM-DD": Wh}}`, `index_status` = dernier statut HTTP (400 : série non
   servie, sans erreur de collecte). La vue Qualité compare chaque jour la somme des écarts d'index
   d'un calendrier à la consommation quotidienne (écart signalé au-delà de 2 %), un index daté D
-  étant lu au début de D.
+  étant lu au début de D. Dates mal écrites archivées avant la 3.8.7 : `AAAA/MM/JJ` est réécrite en
+  `AAAA-MM-JJ` (sans remplacer un jour déjà là), sans nouvelle demande. Toute autre écriture reste, ignorée,
+  tant que chaque jour qu'elle peut désigner n'est pas dans la même série ; les 12 mois sont alors redemandés
+  jusqu'à une réponse 200 ou 400, une seule fois (`index_year_asked`). Un jour plus ancien, ou absent de
+  la réponse, n'est donc pas retrouvé.
 
 ## Prises Shelly (Shelly Cloud Control API, S-1.17)
 

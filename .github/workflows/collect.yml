@@ -557,7 +557,8 @@ jobs:
       # radiator, relay, water heater or gateway does not answer, or a station battery is low;
       # closed when none is. devices.txt holds module types, counts and dates only; or « normale »
       # (all read, all answering), or nothing: not read, nothing changes (#1174). A first line
-      # « partiel »: only a part was read, so an open issue changes only for a line it does not say yet.
+      # « partiel »: only a part was read, so an open issue changes only for a line it does not say yet, and
+      # its comment says again what was not read: told as new the next night otherwise (#1190).
       - name: Alerte appareil injoignable
         if: success() && steps.check.outputs.configured == 'true' && vars.DEVICE_ALERT == 'true'
         env:
@@ -584,11 +585,18 @@ jobs:
               echo appareil >> "$PUSH_FILE"
             else
               last=$(scripts/dernier-dit.sh "$num")
+              kept=""
+              [ "$state" != partiel ] || kept=$(scripts/lignes-changees.sh --gardees "$last" "$body")
               change=$(scripts/lignes-changees.sh "$last" "$body")
               [ "$state" != partiel ] || [ "$change" != retiree ] || change=""  # not read: not gone
               if [ -z "$change" ]; then
                 echo "Alerte appareil déjà ouverte (#$num), inchangée."
               else
+                [ -z "$kept" ] || body="$body
+
+          Dernier état connu, faute de relevé cette nuit :
+
+          $kept"
                 gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
           $body"
