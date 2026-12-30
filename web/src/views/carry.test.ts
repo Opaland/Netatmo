@@ -96,3 +96,16 @@ it('fichier d’une autre clé : la phrase est lue une fois, son champ vidé, ri
   await vi.waitFor(() => expect(last()).toContain('data-carry="budget"'));
   for (const no of ['phrase fictive', 'mauvaise phrase']) expect([...said, ...[...mem].flat()].join()).not.toContain(no);
 });
+
+it('« Annuler » pendant la comparaison : elle ne revient pas, et un autre fichier se choisit aussitôt', async () => {
+  const text = await aFile();
+  open(key);
+  pickFile(text);
+  click('carry-cancel');
+  await new Promise((r) => setTimeout(r, 50));
+  expect(last()).toContain('Reprise annulée');
+  pickFile(text);
+  click('carry-cancel');
+  pickFile(text); // at once
+  await vi.waitFor(() => expect(last()).toContain('carry-diff'));
+});

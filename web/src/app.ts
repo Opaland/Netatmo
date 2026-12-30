@@ -338,10 +338,14 @@ if (typeof window !== 'undefined') {
     unasked();
   });
 }
+/** The notes a file has just replaced in this tab, until the page is drawn: a change not kept there is dropped. */
+const replaced = new Set<string>();
+export const noteReplaced = (name: string) => replaced.has(name);
 /** Settings and notes were replaced in this tab by those of a file: everything is read again, here and in the
  * other tabs (the mark, a name isNoteKey knows, reaches those that listen to the notes only). */
-export function dataImported() {
+export function dataImported(names: string[] = []) {
   notesMoved = true;
+  for (const n of names) replaced.add(n);
   try {
     localStorage.setItem(`${NS}:imported:${currentSource()}`, String(Date.now()));
   } catch {
@@ -354,6 +358,7 @@ export function dropMovedNotes() {
   if (!notesMoved) return;
   notesMoved = false;
   if (ds) hooks.changed(ds, false);
+  replaced.clear();
 }
 
 // ------------------------------------------------------------------ dataset

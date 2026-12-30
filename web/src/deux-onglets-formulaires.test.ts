@@ -9,7 +9,7 @@ import type { LocationDraft } from './solar';
 
 const h = vi.hoisted(() => {
   (globalThis as { document?: unknown }).document = { getElementById: () => null };
-  return { ds: null as unknown, loaded: [] as (() => void)[], draws: 0 };
+  return { ds: null as unknown, loaded: [] as (() => void)[], draws: 0, replaced: '' };
 });
 vi.mock('./app', async (original) => ({
   ...(await original<object>()),
@@ -19,6 +19,7 @@ vi.mock('./app', async (original) => ({
   rawDataset: () => h.ds,
   onDatasetLoaded: (fn: () => void) => void h.loaded.push(fn),
   rerender: () => void h.draws++,
+  noteReplaced: (name: string) => h.replaced === name,
 }));
 
 async function tab() {
@@ -242,7 +243,18 @@ describe('tableau électrique : un second geste depuis l’écran resté en plac
     readAgain();
     expect([b.panelFull(), b.currentPanel()]).toEqual([true, typed]);
     expect(breakers(await later((t) => t.panelDraft()))).toHaveLength(MAX_BREAKERS);
-    await vi.waitFor(() => expect(a.panelDraft()).not.toBeNull());
+    h.replaced = 'panel-draft'; // a file taken up here: what was not kept goes, the file is shown
+    readAgain();
+    h.replaced = '';
+    expect(b.panelFull()).toBe(false);
+    await vi.waitFor(() => expect(breakers(b.currentPanel())).toHaveLength(MAX_BREAKERS));
+  });
+
+  it('au-delà des limites, puis la place faite là-bas : gardée d’elle-même', async () => {
+    const [a, b] = await two();
+    const more = Array.from({ length: MAX_BREAKERS - 3 }, (_, i) => breaker(`c${i}`));
+    await a.setPanelDraft(withBreakers([four, wash, plugs, ...more]));
+    await b.setPanelDraft(withBreakers([four, wash, plugs, breaker('Cave')]), PANEL);
     await a.setPanelDraft(withBreakers([four, wash, plugs, ...more.slice(1)])); // room made there: kept by itself
     readAgain();
     await vi.waitFor(() => expect(b.panelFull()).toBe(false));

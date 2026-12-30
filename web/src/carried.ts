@@ -307,22 +307,28 @@ export interface Made {
   taken: string[];
   /** Notes sealed with another passphrase: they cannot be read, so not taken. */
   locked: string[];
+  /** Already saved for the household: the other device has it from there. */
+  shared: string[];
 }
 export async function makeFile(h: Home, made: string): Promise<Made> {
   const saisies: Values = {};
   const taken: string[] = [];
   const locked: string[] = [];
+  const shared: string[] = [];
   for (const item of itemsOf(h.source)) {
     const now = await held(item, h);
     if (now.locked) locked.push(item.label);
     if (nothing(item, now.values)) continue;
-    if (item.household && !(await item.household()).differs(now.values)) continue; // the other device has it from the household
+    if (item.household && !(await item.household()).differs(now.values)) {
+      shared.push(item.label);
+      continue;
+    }
     taken.push(item.label);
     for (const [k, v] of Object.entries(now.values)) if (v !== null) saisies[k] = v;
   }
   // the PUBLIC derivation of the key (data/keyinfo.json): after a rekey, the passphrase of that day still opens the file
   const keyinfo = sealParams(h.source, h.key);
-  return { text: JSON.stringify({ format: FORMAT, ...(keyinfo ? { keyinfo } : {}), ...(await sealLocal({ source: h.source, made, saisies }, h.key)) }), taken, locked };
+  return { text: JSON.stringify({ format: FORMAT, ...(keyinfo ? { keyinfo } : {}), ...(await sealLocal({ source: h.source, made, saisies }, h.key)) }), taken, locked, shared };
 }
 
 // ------------------------------------------------------------------ reading a file

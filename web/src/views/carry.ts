@@ -99,26 +99,30 @@ function say(kind: 'good' | 'info' | 'bad', text: string) {
   redraw('carry-msg');
 }
 
-/** One action at a time; dropped when the app is locked, or another home opened, before its end. */
+/** The action under way: « Annuler » moves on, so what it was doing is dropped and another file can be picked at once. */
+let turn = 0;
+/** One action at a time; dropped when the app is locked, another home opened, or it is cancelled, before its end. */
 async function run(what: string, fn: (h: Home, here: () => boolean) => Promise<void>) {
   if (busy) return;
   busy = true;
   const d = ds;
+  const mine = ++turn;
+  const here = () => ds === d && mine === turn;
   try {
-    await fn(home(), () => ds === d);
+    await fn(home(), here);
   } catch (err) {
-    if (ds === d) say('bad', `${what} : ${err instanceof Error ? err.message : err}`);
+    if (here()) say('bad', `${what} : ${err instanceof Error ? err.message : err}`);
   } finally {
-    busy = false;
+    if (mine === turn) busy = false;
   }
 }
 
 const save = () =>
   run('Fichier impossible', async (h, here) => {
-    const { text, taken, locked } = await makeFile(h, localDay());
+    const { text, taken, locked, shared } = await makeFile(h, localDay());
     if (!here()) return;
     const left = locked.length ? ` Pas emporté, car gardé ici avec une autre phrase de passe : ${names(locked)}.` : '';
-    if (!taken.length) return say('info', `Rien à emporter : aucune saisie lisible sur cet appareil.${left}`);
+    if (!taken.length) return say('info', `Rien à emporter : ${shared.length ? 'ce que cet appareil garde est déjà enregistré pour le foyer' : 'aucune saisie lisible sur cet appareil'}.${left}`);
     downloadBlob(new Blob([text], { type: 'application/json' }), datedFileName('saisies'));
     say(left ? 'info' : 'good', `Fichier téléchargé, avec ${plural(taken.length, 'saisie')} : ${andList(taken)}.${left}`);
   });
@@ -197,7 +201,7 @@ const accept = () =>
     if (bad) await show(file, h, here, `${good}${bad}`);
     else message = { kind: 'good', text: good.trim() };
     if (!here()) return;
-    dataImported(); // the page is drawn again, this card with it
+    dataImported(chosen.filter((r) => done.includes(r.item.label)).flatMap((r) => r.item.places.map((p) => p.name))); // the page is drawn again, this card with it
     document.getElementById('carry-msg')?.focus();
   });
 
@@ -208,6 +212,8 @@ onCard({
     else if (el.id === 'carry-import') void accept();
     else if (el.id === 'carry-cancel') {
       if (writing) return true; // the end of the writing says what was changed
+      turn++;
+      busy = false;
       pending = null;
       other = null;
       say('info', `Reprise annulée. ${REFUSED}`);
