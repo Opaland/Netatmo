@@ -175,6 +175,10 @@ function offlineBlock(e: Explanation): string {
           ? e.basis === 'linky'
             ? 'Aucun relevé sur l’un des deux mois : sa consommation est comptée avec les autres usages (compteur Linky), des deux côtés, et non comme une hausse ou une baisse.'
             : 'Aucun relevé sur l’un des deux mois : elle est laissée hors de la comparaison, des deux côtés.'
+          : o.before
+          ? o.estimated !== null
+            ? `Sa consommation n’était pas mesurée ces jours-là, un an plus tôt. Le compteur en voyait ≈ ${fmtKwh(o.estimated)} (Linky moins les autres pièces et les usages habituels) : c’est une estimation, comptée dans « ${STEP_LABEL.horsligne} ».`
+            : 'Sa consommation n’était pas mesurée ces jours-là, un an plus tôt, et n’a pas pu être estimée : une hausse apparente peut venir de ce trou.'
           : o.estimated !== null
           ?`Sa consommation n’est plus mesurée. Ce mois-ci, le compteur en voit ≈ ${fmtKwh(o.estimated)} (Linky moins les autres pièces et les usages habituels) : c’est une estimation, comptée dans « ${STEP_LABEL.horsligne} ». Hors ligne, le radiateur garde son dernier réglage : ni planning, ni mode absence.`
           : 'Sa consommation n’est plus mesurée et aucun compteur Linky ne permet de l’estimer : sa baisse n’est pas une économie.',
@@ -238,7 +242,9 @@ function roomsCard(e: Explanation): string {
         sub: r.stopped
           ? `radiateur ${offlineText({ from: r.stopped.from, to: e.to, ongoing: true, stopped: r.stopped })} · changement de mode de chauffage`
           : r.offline
-          ? `${offlineText(r.run ?? { from: e.from, to: e.to, ongoing: false })}${r.estimated ? ` · ≈ ${fmtKwh(r.estimated)} estimés` : ' · plus mesurée'}`
+          ? r.run && r.run.to < e.from // read all this month
+            ? `${offlineText(r.run)} · ${fmtKwh(r.now)} contre ${r.estimatedRef ? '≈ ' : ''}${fmtKwh(r.ref)}`
+            : `${offlineText(r.run ?? { from: e.from, to: e.to, ongoing: false })}${r.estimated ? ` · ≈ ${fmtKwh(r.estimated)} estimés` : ' · plus mesurée'}`
           : `${fmtKwh(r.now)} contre ${fmtKwh(r.ref)}${r.setpoint ? ` · températures demandées ${kwhSigned(r.setpoint)}` : ''}`,
         value: kwhSigned(r.rest),
         color: roomColor(r.id), // #731 (D114): the colour of the room, as everywhere

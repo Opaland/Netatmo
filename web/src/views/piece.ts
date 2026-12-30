@@ -18,7 +18,7 @@ import { GOAL_CHOICES, goalOf, goalProgress, goalSentence, stopsOf, validGoals, 
 import { HOME_PERIODS, type HomeRange, homeRange, scopeSentences, scopeTitle } from '../home';
 import { screenPeriod } from '../period-default';
 import { daysBetween } from '../periods';
-import { bucketMarks, countIn, missingText } from '../periods';
+import { bucketMarks, countIn, missingText, sideYears } from '../periods';
 import { uncertainDays } from '../checks';
 import {
   type ColdDay,
@@ -680,7 +680,7 @@ function consoCard(room: { id: string; name: string; category: string }, mine: D
     [r.from, r.to],
     [minusYears(r.from), minusYears(r.to)],
   ]
-    .map(([f, t]) => [f.slice(0, 4), countIn(lost, f, t)] as const)
+    .map(([f, t]) => [sideYears(f, t), countIn(lost, f, t)] as const)
     .filter(([, n]) => n)
     .map(([y, n]) => `${y} : ${missingText(n)}`);
   const doubtHtml = doubt.length ? ` <small class="muted">(${esc(doubt.join(' · '))})</small>` : '';

@@ -81,10 +81,12 @@ export function verdictSentences(v: PlainVerdict, from: string, kwh = 'kWh'): st
 
 /**
  * #400: a room left out of the figures, said in plain words: « Chambre enfant ne répond plus
- * depuis le 5 novembre : cette pièce n'est pas comptée. » (`since` null: not measured a year
- * earlier, so not comparable).
+ * depuis le 5 novembre : cette pièce n'est pas comptée. » (`since` null: `why` says it, a year
+ * earlier not measured, cut at the panel, or silent for some days, back since).
  */
-export function leftSentence(name: string, since: string | null, advise = false): string {
+export function leftSentence(name: string, since: string | null, advise = false, why: 'lastYear' | 'cut' | 'gaps' = 'lastYear'): string {
+  if (!since && why === 'cut') return `${name} est coupée au tableau électrique : cette pièce n'est pas comptée.`;
+  if (!since && why === 'gaps') return `${name} n'est pas comptée : cette pièce n'a pas répondu tous les jours.`;
   return since
     ? `${name} ne répond plus depuis le ${dayOf(since)} ${monthOf(since)} : cette pièce n'est pas comptée.${advise ? " Prévenez la personne qui a installé l'appli." : ''}`
     : `${name} n'est pas comptée : cette pièce ne répondait pas l'an dernier.`;

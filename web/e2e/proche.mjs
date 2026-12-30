@@ -246,7 +246,8 @@ try {
       await p.locator('[data-pin-room]', { hasText: 'Chambre enfant' }).click();
       await p.waitForFunction(() => /ne répond plus/.test(document.getElementById('view')?.innerText ?? ''), null, { timeout: 10000 });
       const mine = await p.locator('#view').innerText();
-      check(/dernière mesure reçue/.test(mine) && !/Il fait bon|atteint la température/.test(mine), `pièce muette : Ma pièce rassure (« ${mine.slice(0, 300)} »)`);
+      // its station module still measures (« hier »): the radiator is what does not answer
+      check(/Le radiateur ne répond plus/.test(mine) && !/Il fait bon|atteint la température/.test(mine), `pièce muette : Ma pièce rassure (« ${mine.slice(0, 300)} »)`);
       check(!/(^|[^\d])0\s€/.test(mine), `pièce muette : 0 € affiché (« ${mine.slice(0, 300)} »)`);
       await layout(p, 'pièce muette');
       await goto(p, 'accueil');

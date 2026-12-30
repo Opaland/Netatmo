@@ -165,6 +165,12 @@ export function windowSuffix(w: YoyWindow | null): string {
   return toDate ? ` (au ${shortDate(w.to)})` : '';
 }
 
+/** The year of a side of a comparison: « 2026 », « 2025–2026 » for a season or twelve months across a new year. */
+export function sideYears(from: string, to: string): string {
+  const [a, b] = [from.slice(0, 4), to.slice(0, 4)];
+  return a === b ? a : `${a}–${b}`;
+}
+
 /** Number of estimated or lost days between two days (inclusive). */
 export function countIn(days: Set<string>, from: string, to: string): number {
   let n = 0;
@@ -183,14 +189,14 @@ export function yoyCaveat(w: YoyWindow | null, uncertain: Set<string>, opts: { t
   else if (w.label && opts.toDate !== false) parts.push('à date');
   const now = countIn(uncertain, w.from, w.to);
   const before = countIn(uncertain, w.prevFrom, w.prevTo);
-  if (now) parts.push(`${w.from.slice(0, 4)} : ${uncertainText(now)}`);
-  if (before) parts.push(`${w.prevFrom.slice(0, 4)} : ${uncertainText(before)}`);
+  if (now) parts.push(`${sideYears(w.from, w.to)} : ${uncertainText(now)}`);
+  if (before) parts.push(`${sideYears(w.prevFrom, w.prevTo)} : ${uncertainText(before)}`);
   // #394: a cut lowers its day without saying anything of the household
   const cut = (f: string, t: string) => cutText([...(opts.cuts?.keys() ?? [])].filter((d) => d >= f && d <= t), opts.cuts ?? new Map());
   const cutNow = cut(w.from, w.to);
   const cutBefore = cut(w.prevFrom, w.prevTo);
-  if (cutNow) parts.push(`${w.from.slice(0, 4)} : ${cutNow}`);
-  if (cutBefore) parts.push(`${w.prevFrom.slice(0, 4)} : ${cutBefore}`);
+  if (cutNow) parts.push(`${sideYears(w.from, w.to)} : ${cutNow}`);
+  if (cutBefore) parts.push(`${sideYears(w.prevFrom, w.prevTo)} : ${cutBefore}`);
   return parts.join(' · ');
 }
 

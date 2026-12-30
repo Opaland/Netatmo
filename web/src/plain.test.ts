@@ -134,6 +134,9 @@ describe('figures shared with the Accueil (#400)', () => {
     expect(s).toBe("Chambre enfant ne répond plus depuis le 5 novembre : cette pièce n'est pas comptée. Prévenez la personne qui a installé l'appli.");
     expect(leftSentence('Bureau', null)).toBe("Bureau n'est pas comptée : cette pièce ne répondait pas l'an dernier.");
     for (const n of sentenceLengths(s)) expect(n).toBeLessThanOrEqual(15);
+    const cut = leftSentence('Chambre enfant', null, true, 'cut');
+    expect(cut).toBe("Chambre enfant est coupée au tableau électrique : cette pièce n'est pas comptée.");
+    for (const n of sentenceLengths(cut)) expect(n).toBeLessThanOrEqual(15);
   });
   // #488: the month of the home counts the hot water too, and says so with the Accueil's words
   it('the month of the home says what it counts (countedWhat)', () => {

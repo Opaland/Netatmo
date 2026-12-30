@@ -162,6 +162,15 @@ describe('#297 partial buckets and lost days', () => {
     expect(yoyCaveat(w, new Set())).toBe('');
     expect(yoyCaveat(yoyWindow(2025, '2024-06-01', '2026-11-08'), new Set())).toBe('même période (du 1er juin au 31 déc.)');
   });
+  it('a season across the new year is not given the year of its first day', () => {
+    // read on 3 January 2027: the days lost are of January, not of 2026
+    const w = { from: '2026-09-01', to: '2027-01-03', prevFrom: '2025-09-01', prevTo: '2026-01-03', cut: false, label: null };
+    const lost = new Set(['2027-01-01', '2027-01-02', '2026-01-02']);
+    const cuts = new Map([['2027-01-03', 'power'], ['2025-12-24', 'internet']] as const);
+    expect(yoyCaveat(w, lost, { toDate: false, cuts })).toBe(
+      '2026–2027 : 2 jours estimés ou manquants · 2025–2026 : 1 jour estimé ou manquant · 2026–2027 : 1 jour de coupure de courant · 2025–2026 : 1 jour de coupure Internet',
+    );
+  });
 });
 
 // #495: the survivors of the mutation run on periods.ts that change a result (the others are

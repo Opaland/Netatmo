@@ -4,7 +4,7 @@
 // and asks for a confirmation in the page before showing the whole app. Plain language (S-7.13,
 // plain.ts): short sentences, rounded figures, no technical word. Every figure is computed over
 // the whole home (the selection made in the full view does not apply here).
-import { type Category, type DayRecord, MONTHS_LONG, applyFilter, minusYears, total } from '../aggregate';
+import { type Category, type DayRecord, MONTHS_LONG, addDays, applyFilter, minusYears, total } from '../aggregate';
 import { writtenGap } from '../home';
 import { activeRooms, ds, setState, state } from '../app';
 import type { Handlers } from '../events';
@@ -28,12 +28,14 @@ import {
   verdictTitle,
   whenWord,
 } from '../plain';
+import { OFFLINE_MIN_DAYS } from '../room-offline';
 import type { Route } from '../router';
 import { html } from '../trusted';
 import { costOf, esc, lastDay } from '../ui';
-import { comparedYears, offlineNow } from './offline-rooms';
+import { comparedYears, leftReasons, offlineNow } from './offline-rooms';
 import { colderSentence } from './cold-verdict';
 import { meanTemp } from './pinned';
+import { measured } from './room-temps';
 import { homeScope, yoy } from './verdict-scope';
 import { verdictWood } from './wood-state';
 import '../proche.css';
@@ -70,18 +72,29 @@ function verdictCard(from: string, to: string): string {
   return `<section class="card proche-verdict verdict-${v.level}">
     <span class="mark" aria-hidden="true">${mark}</span>
     <div><p class="proche-strong">${esc(verdictTitle(v.level))}</p>
-    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${colder ? `<p id="verdict-cold">${colder}</p>` : ''}${leftNote(sc.left, true)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
+    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${colder ? `<p id="verdict-cold">${colder}</p>` : ''}${leftNote(sc.left, from, to, true)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
   </section>`;
 }
 
+type Thermometer = Pick<ReturnType<typeof measured>, 'days' | 'source'> & { /** The probe of the radiator, for a module silent all month. */ instead: boolean };
+
+/**
+ * The one thermometer of the screen: the room's, as its page counts it (measured: the station when linked). A module
+ * without a reading this month gives way to the probe of the radiator, everywhere on the screen, and the screen says so.
+ */
+function thermometer(roomId: string, last: string): Thermometer {
+  const m = measured(roomId);
+  const from = `${last.slice(0, 8)}01`;
+  if (m.source === 'radiator' || meanTemp(m.days, from, last) !== null) return { ...m, instead: false };
+  const days = new Map([...(ds!.temps.get(roomId) ?? [])].map(([d, [t]]) => [d, t] as const));
+  return meanTemp(days, from, last) === null ? { ...m, instead: false } : { days, source: 'radiator', instead: true };
+}
+
 /** Last measured day of a room (mean of the day) and the temperature asked for that day. */
-function lastTemp(roomId: string): { day: string; temp: number; asked: number | null } | null {
-  const days = ds!.temps.get(roomId);
-  let best: string | null = null;
-  for (const [d, [t]] of days ?? []) if (typeof t === 'number' && Number.isFinite(t) && (!best || d > best)) best = d;
-  if (!best) return null;
-  const [temp, asked] = days!.get(best)!;
-  return { day: best, temp, asked };
+function lastTemp(roomId: string, days: Thermometer['days'], last: string): { day: string; temp: number; asked: number | null } | null {
+  let best: { day: string; temp: number } | null = null;
+  for (const [day, temp] of days) if (day <= last && typeof temp === 'number' && Number.isFinite(temp) && (!best || day > best.day)) best = { day, temp };
+  return best && { ...best, asked: ds!.temps.get(roomId)?.get(best.day)?.[1] ?? null };
 }
 
 /** The data stopped (the red banner): no screen speaks of today any more. */
@@ -98,15 +111,24 @@ function stoppedCard(last: string): string {
 }
 
 function roomTodayCard(roomId: string, name: string, heading = true): string {
-  const t = lastTemp(roomId);
+  const last = lastDay();
+  const { days, source, instead } = thermometer(roomId, last);
+  const t = lastTemp(roomId, days, last);
   if (!t) return `<section class="card"><p class="muted">${esc(name)}</p><p>Pas encore de température mesurée dans cette pièce.</p></section>`;
   const when = whenWord(t.day, localDay());
   // a room that stopped answering says nothing of today either, whatever the others do
   const mute = offlineNow().some((o) => o.id === roomId);
+  const old = source === 'station' && t.day <= addDays(last, -OFFLINE_MIN_DAYS); // the module stopped, whatever the radiator does
+  const said = () => {
+    if (old || (mute && source === 'radiator')) return `C'est la dernière mesure reçue : ${mute ? 'cette pièce' : 'le thermomètre de cette pièce'} ne répond plus. Prévenez la personne qui a installé l'appli.`;
+    // the station still measures: the figure is right, but a radiator out of reach is no « Il fait bon »
+    if (mute) return "Le radiateur ne répond plus. Prévenez la personne qui a installé l'appli.";
+    return stopped() ? '' : `${roomFeel(t.temp, state.comfortThreshold)} ${heatingSentence(t.temp, t.asked)}`.trim();
+  };
   return `<section class="card proche-room">
     ${heading ? `<h2 class="muted">${esc(name)}, ${esc(when)}</h2>` : `<h2 class="muted">Température, ${esc(when)}</h2>`}
     <p class="proche-big">${fmtTemp.format(t.temp)} °C</p>
-    ${mute ? `<p>C'est la dernière mesure reçue : cette pièce ne répond plus. Prévenez la personne qui a installé l'appli.</p>` : stopped() ? '' : `<p>${esc(roomFeel(t.temp, state.comfortThreshold))} ${esc(heatingSentence(t.temp, t.asked))}</p>`}
+    ${said() ? `<p>${esc(said())}</p>` : ''}${instead ? '<p>Mesure prise sur le radiateur : le thermomètre de la pièce est muet ce mois-ci.</p>' : ''}
   </section>`;
 }
 
@@ -114,10 +136,15 @@ function roomTodayCard(roomId: string, name: string, heading = true): string {
 const wholeHome = () => applyFilter(ds!.records, { cats: new Set<Category>(['heating', 'water_heater']), rooms: null });
 
 /** #400: the rooms left out of the figures, in plain words. */
-function leftNote(left: string[], advise = false): string {
+function leftNote(left: string[], from: string, to: string, advise = false): string {
   if (!left.length) return '';
-  const now = new Map(offlineNow().map((o) => [o.name, o.run.from]));
-  return left.map((name) => `<p>${esc(leftSentence(name, now.get(name) ?? null, advise))}</p>`).join('');
+  const reasons = leftReasons(from, to);
+  return left
+    .map((name) => {
+      const { why, since } = reasons.get(name) ?? { why: 'gaps' as const, since: null };
+      return `<p>${esc(leftSentence(name, since, advise, why === 'offline' ? undefined : why))}</p>`;
+    })
+    .join('');
 }
 
 /**
@@ -132,7 +159,7 @@ function homeMonthCard(last: string): string {
   return `<section class="card proche-month">
     <h2 class="muted">${esc(homeMonthTitle(last))}</h2>
     <p class="proche-big">${sc.spent.unit === '€' ? plainEur(sc.spent.value) : `${plainNum(sc.spent.kwh)} kWh`}</p>
-    <p>${esc(comparedPct(yoy(all, from, last, sc.wood ? wood : null)))}${sc.wood ? ' Le bois du poêle est compris.' : ''}</p>${leftNote(sc.left)}
+    <p>${esc(comparedPct(yoy(all, from, last, sc.wood ? wood : null)))}${sc.wood ? ' Le bois du poêle est compris.' : ''}</p>${leftNote(sc.left, from, last)}
   </section>`;
 }
 
@@ -189,10 +216,10 @@ function renderRoom(view: HTMLElement, route: Route) {
   const last = lastDay();
   const from = `${last.slice(0, 8)}01`;
   const month = MONTHS_LONG[Number(last.slice(5, 7)) - 1];
-  const days = ds!.temps.get(room.id);
+  const { days } = thermometer(room.id, last);
   const mean = meanTemp(days, from, last);
   let cold = 0;
-  for (const [d, [t]] of days ?? []) if (d >= from && d <= last && typeof t === 'number' && t < state.comfortThreshold) cold++;
+  for (const [d, t] of days) if (d >= from && d <= last && typeof t === 'number' && t < state.comfortThreshold) cold++;
   const p = mean === null ? null : pinnedTemp(mean, cold, state.comfortThreshold);
   const mine = ds!.records.filter((r) => r.room === room.id);
   view.innerHTML = html`${own ? title(room.name) : ''}
