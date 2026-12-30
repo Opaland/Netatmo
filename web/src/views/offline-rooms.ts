@@ -157,13 +157,6 @@ export function leftReasons(from: string, to: string): Map<string, { why: LeftWh
   return out;
 }
 
-/** #1054: names of the rooms cut at the panel right now, a bedroom of « Chambres » on its own too (#1182). */
-export function cutNow(): Set<string> {
-  const shown = new Set([...activeRooms().map((r) => r.id), ...(ds!.roomMap?.keys() ?? [])]);
-  const { runs, raw } = offlineInfo();
-  return new Set([...runs, ...raw.runs].filter((r) => r.cut && shown.has(r.room)).map((r) => roomNameShown()(r.room)));
-}
-
 /** Rooms shown out of reach right now (ongoing run, not switched off on purpose): the alerts. */
 export function offlineNow(): { id: string; name: string; run: OfflineRun }[] {
   const names = new Map(activeRooms().map((r) => [r.id, r.name]));

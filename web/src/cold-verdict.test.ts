@@ -243,13 +243,16 @@ describe('#1195 : sur l’Accueil et en vue simple', () => {
     for (const out of [radiator.page, radiator.home]) expect(out).toMatch(/hier 18,0 °C Le radiateur ne répond plus\./);
   });
   /** The sentences of the vue Proche on the room left out, once `lost` days of a room are taken away. */
-  const leftSaid = (room: string, lost: (day: string) => boolean, o: Home = {}, other = (_day: string) => false) => {
+  const lose = (room: string, lost: (day: string) => boolean, o: Home = {}, other = (_day: string) => false) => {
     vi.useFakeTimers({ now: new Date('2026-02-01T08:00:00Z') });
     load(o);
     const raw = h.raw as Dataset;
     const cut = { ...raw, records: raw.records.filter((r) => !(r.room === room && lost(r.day)) && !(r.room === 'parents' && other(r.day))) } as Dataset;
     h.raw = cut;
     h.ds = o.grouped ? householdView(cut) : cut;
+  };
+  const leftSaid = (...home: Parameters<typeof lose>) => {
+    lose(...home);
     const said = [...simple().matchAll(/<p>([^<]*pas comptée[^<]*)<\/p>/g)].map((m) => text(m[1]));
     expect(said.length).toBe(2);
     for (const s of said) expect(Math.max(...sentenceLengths(s))).toBeLessThanOrEqual(15);
@@ -280,6 +283,29 @@ describe('#1195 : sur l’Accueil et en vue simple', () => {
     expect(leftSaid('enfant', lastYear, grouped, (d) => d >= '2026-01-30')).toBe(`Chambres (en partie) ${LAST_YEAR}`);
     // both bedrooms out: the one that asks for something, since its first day
     expect(leftSaid('enfant', lastYear, grouped, (d) => d >= '2026-01-10')).toMatch(/^Chambres ne répond plus depuis le 10 janvier/);
+  });
+  it('l’Accueil dit la même raison, dans la phrase et pour le lecteur d’écran (#1190)', () => {
+    const say = (...home: Parameters<typeof lose>) => {
+      lose(...home);
+      const view = { innerHTML: '' };
+      renderHome(view as unknown as HTMLElement, (h.ds as Dataset).records);
+      const page = String(view.innerHTML);
+      return { said: /consommés (hors .*?), en janvier/.exec(text(page))?.[1], label: /aria-label="[^"]*?, (hors [^"]*?) : /.exec(page.slice(page.indexOf('month-strip')))?.[1], page: text(page) };
+    };
+    const lastYear = (d: string) => d >= '2025-01-05' && d <= '2025-01-15';
+    const since = (d: string) => d >= '2026-01-10';
+    const both = (home: Parameters<typeof lose>, expected: string) => {
+      const x = say(...home);
+      expect([x.said, x.label]).toEqual([expected, expected]);
+      return x.page;
+    };
+    both(['enfant', since], 'hors Chambre enfant, hors ligne depuis le 10 janv.');
+    both(['enfant', since, { grouped: true }], 'hors Chambres (en partie), hors ligne depuis le 10 janv.');
+    both(['enfant', lastYear, { grouped: true }], 'hors Chambres (en partie), hors ligne l’an dernier');
+    both(['enfant', (d) => d >= '2026-01-05' && d <= '2026-01-15'], 'hors Chambre enfant, trop de jours sans relevé');
+    // left out for last year, silent again for two days: both are said
+    const page = both(['enfant', (d) => lastYear(d) || d >= '2026-01-30'], 'hors Chambre enfant, hors ligne l’an dernier');
+    expect(page).toContain('Chambre enfant hors ligne depuis le 30 janv.');
   });
   it('en vue simple, en quinze mots au plus', () => {
     vi.useFakeTimers({ now: new Date('2026-02-01T08:00:00Z') });

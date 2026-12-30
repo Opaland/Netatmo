@@ -31,7 +31,7 @@ import type { Dataset } from './data';
 import { householdView } from './household';
 import { heatingSeries, measureAct, signatureChange } from './mes-gestes';
 import { type QuestionId, answer } from './questions';
-import { cutNow, comparedYears, offlineInfo, offlineLine, roomNameShown, stoppedIds } from './views/offline-rooms';
+import { comparedYears, leftReasons, offlineInfo, offlineLine, roomNameShown, stoppedIds } from './views/offline-rooms';
 import { askedRoomName } from './views/questions';
 import { splitHtml, splitOf } from './views/journee';
 import { renderExplain } from './views/explain';
@@ -311,10 +311,10 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
   });
 
   it('une chambre coupée au tableau est reconnue', () => {
-    const d = load({ ...ADDED, enfant: [['2025-06-01', '2026-01-28']] }, [], true);
+    const d = load({ ...ADDED, enfant: [[FIRST, '2026-01-10']] }, [], true);
     Object.assign((h.raw as Dataset).meta, { electric_panel: { boards: [{ name: 'T', rows: [{ rcd: '', breakers: [{ label: 'x', amps: 16, use: 'radiateur', room: 'enfant', off: true }] }] }] } });
-    expect(homeScope(d.records, ...JAN).unmeasured.names).toEqual([PART]);
-    expect([...cutNow()]).toEqual(['Chambres', PART]);
+    expect(homeScope(d.records, ...JAN).left).toEqual([PART]);
+    expect([...leftReasons(...JAN)]).toEqual([[PART, { why: 'cut', since: null }]]);
   });
 });
 
