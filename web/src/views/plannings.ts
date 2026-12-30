@@ -11,7 +11,7 @@ import { activeRooms, ds } from '../app';
 import { homeAwayHours } from '../away';
 import { alert, card, legend, list, scheduleBand, tile, countedText } from '../components';
 import { loadIaReglages, loadRoom30, loadRoomState } from '../data';
-import { dayShort, fmt1, hourMin, hourRange } from '../glossary';
+import { dayShort, fmt1, hourMin, hourRange, localDay } from '../glossary';
 import { type HcRange, type TypedRange, declaredRangesOn, periodsFromR30, periodsText, rangesOn, rangesText, slotMask, toHours } from '../offpeak';
 import { REGLAGES_TITLE, reglagesHtml, reglagesOf } from '../ia-reglages';
 import { scheduleOf } from '../piece';
@@ -115,7 +115,7 @@ function render(r30: Room30, away: Map<string, number>, typed: TypedRange[], pro
   const offOn = (day: string) => declaredRangesOn(typed, day) ?? rangesOn(periods, day);
   const off = offOn(to);
   const mask = off.length ? slotMask(off) : null;
-  const p = hcHpAt(to);
+  const p = hcHpAt(localDay()); // #1190: a gain to come, at today's prices
   const prices = mask && p && p.hp > p.hc ? { hp: p.hp, hc: p.hc } : null;
   const rooms = activeRooms().filter((r) => r.category === 'heating');
   const results: RoomResult[] = [];

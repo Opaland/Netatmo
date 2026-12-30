@@ -7,7 +7,6 @@ import { daysRead, energyCostTrve, firstDayOf, offPeakShares, projectYear } from
 import { withLostDays } from '../room-offline';
 import { offlineInfo } from './offline-rooms';
 import { ds, rerender } from '../app';
-import { periodAt } from '../offers';
 import {
   CO2_DEFAULT,
   CO2_SOURCE,
@@ -28,7 +27,7 @@ import {
   sourceKey,
   writePref,
 } from '../money';
-import { contracts, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
+import { costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, periodToday, priceMode } from '../ui';
 import { html } from '../trusted';
 import { TODO_RANK, type TodoItem, budgetItem } from '../todo';
 import { BILL_MIN_DAYS, BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BillPlan, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, asksWhich, budgetAlert, changedMonthly, correctedMonthly, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText, settleMonthly } from '../bill';
@@ -306,7 +305,7 @@ function gridCard(where: 'offres'): string | null;
 function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
   if (priceMode() !== 'trve' || !ds!.offers.size) return null;
   const last = lastDay();
-  const c = periodAt(contracts(), last);
+  const c = periodToday(); // #1190: on the day of a change, the grid of the new offer
   const rows = c ? ds!.offers.get(c.offer) : null;
   if (!c || !rows) return null;
   const g = newGrid(rows, c.kva, last);
@@ -453,7 +452,7 @@ onCard({
       return true;
     }
     if (el.id === 'grid-seen') {
-      const c = periodAt(contracts(), lastDay());
+      const c = periodToday();
       const g = c ? newGrid(ds!.offers.get(c.offer) ?? [], c.kva, lastDay()) : null;
       if (g) writePref(key(LS_GRID_SEEN), g.next.from);
       rerender();
