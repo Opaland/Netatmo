@@ -269,6 +269,20 @@ describe('une chambre non mesurée d’un côté : la même comparaison par piè
       }
     });
 
+    it('hors ligne l’an dernier seulement : mesurée ce mois-ci, le trou est dit un an plus tôt', () => {
+      const spans = { ...FULL, parents: [[FIRST, '2025-01-09'], ['2025-01-20', LAST]] as Span[] };
+      for (const meter of [true, false]) {
+        const [rooms, grouped] = same(spans, [], january({}, { meter }));
+        for (const x of [rooms, grouped]) {
+          expect(x.page).toContain('hors ligne du 10 janv. au 19 janv. 2025');
+          expect(x.page).not.toMatch(/plus mesurée|aucun compteur Linky|Ce mois-ci, le compteur|pas une économie/);
+          expect(x.page).toContain(meter ? 'Le compteur en voyait ≈ 100 kWh' : 'n’a pas pu être estimée');
+          expect(x.rooms).toContain(`janv. 2025 · 310 kWh contre ${meter ? '≈ 310' : '210'} kWh`);
+          expect(x.page).toContain(meter ? 'estimée d’après le compteur Linky' : 'non mesurée un an plus tôt, sans compteur Linky');
+        }
+      }
+    });
+
     it('la température demandée se compte chambre par chambre', () => {
       // one bedroom heats three times the other: the mean of the group would weigh them alike
       const [rooms] = same(FULL, [], (raw) => {

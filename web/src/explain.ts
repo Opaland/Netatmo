@@ -53,8 +53,9 @@ export interface RoomPart {
   run?: OfflineRun;
   /** Switched off on purpose (a stove…): its change is a change of heating. */
   stopped?: StoppedRoom;
-  /** kWh estimated from the meter this month (offline days). */
+  /** kWh estimated from the meter this month (offline days), and in the same month a year earlier. */
   estimated: number;
+  estimatedRef: number;
 }
 
 export interface Explanation {
@@ -77,8 +78,8 @@ export interface Explanation {
   setpoint: { now: number; ref: number } | null;
   other: { now: number; ref: number } | null;
   water: { now: number; ref: number };
-  /** #570: `until` the run's last day; `unmeasured`: no reading in one of the two months, counted in « autres usages ». */
-  offline: { id: string; name: string; since: string; until: string; ongoing: boolean; cut?: boolean; estimated: number | null; unmeasured: boolean }[];
+  /** `before`: out of reach a year earlier only (`estimated` is then the estimate of that month). #570: `until` the run's last day; `unmeasured`: no reading in one of the two months, counted in « autres usages ». */
+  offline: { id: string; name: string; since: string; until: string; ongoing: boolean; cut?: boolean; before?: boolean; estimated: number | null; unmeasured: boolean }[];
   /** #570: the rooms without readings on one side (unmeasuredPhrase, « hors … »): counted in « autres usages » with the meter, else left out. */
   unmeasured: string;
   /** Rooms switched off on purpose over the month or a year earlier. */
@@ -277,7 +278,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
     const stopped = i.runs.find((x) => x.stopped && x.room === r.id && x.to >= refFrom && x.from <= to)?.stopped;
     if (stopped) {
       // a change of heating: all of it, not the weather nor the setpoints
-      if (now || ref) rooms.push({ id: r.id, name: r.name, now, ref, rest: now - ref, setpoint: 0, offline: false, stopped, estimated: 0 });
+      if (now || ref) rooms.push({ id: r.id, name: r.name, now, ref, rest: now - ref, setpoint: 0, offline: false, stopped, estimated: 0, estimatedRef: 0 });
       continue;
     }
     const expected = ref * wf;
@@ -293,7 +294,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
       }
     }
     if (!now && !ref) continue;
-    rooms.push({ id: r.id, name: r.name, now, ref, rest: now - expected - setpoint, setpoint, offline, ...(offline ? { run: runOf(r.id) } : {}), estimated: estNow });
+    rooms.push({ id: r.id, name: r.name, now, ref, rest: now - expected - setpoint, setpoint, offline, ...(offline ? { run: runOf(r.id) } : {}), estimated: estNow, estimatedRef: estRef });
   }
   const H = (k: 'now' | 'ref') => rooms.reduce((s, r) => s + r[k], 0);
   const water = {
@@ -316,7 +317,9 @@ export function explainMonth(i: ExplainInput): Explanation | null {
       const run = runOf(r.id);
       if (!run) return [];
       const out = unmeasured.has(r.id);
-      return [{ id: r.id, name: r.name, since: run.from, until: run.to, ongoing: run.ongoing, ...(run.cut ? { cut: true } : {}), estimated: out ? null : estimatedIn(i.estimate, r.id, from, to), unmeasured: out }];
+      const before = run.to < from; // read all this month: the hole is a year earlier
+      const estimated = out ? null : before ? estimatedIn(i.estimate, r.id, refFrom, refTo) : estimatedIn(i.estimate, r.id, from, to);
+      return [{ id: r.id, name: r.name, since: run.from, until: run.to, ongoing: run.ongoing, ...(run.cut ? { cut: true } : {}), ...(before ? { before } : {}), estimated, unmeasured: out }];
     });
   const members = [...rooms, ...offline].map((r) => r.id).concat([...unmeasured.keys()]);
   const roomsShown = groupShown(rooms, members, i.shown, stateOf, (a, b) => ({
@@ -326,6 +329,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
     rest: a.rest + b.rest,
     setpoint: a.setpoint + b.setpoint,
     estimated: a.estimated + b.estimated,
+    estimatedRef: a.estimatedRef + b.estimatedRef,
   }));
   const offlineShown = groupShown(
     offline,
@@ -343,7 +347,7 @@ export function explainMonth(i: ExplainInput): Explanation | null {
   ];
   const atPanel = new Set(i.runs.filter((x) => x.cut && touches(x)).map((x) => x.room));
   const allCut = offRooms.every((r) => atPanel.has(r.id)); // #1054
-  if (offRooms.length) steps.push({ key: 'horsligne', label: allCut ? 'Pièces coupées au tableau' : STEP_LABEL.horsligne, kwh: offRooms.reduce((s, r) => s + r.rest, 0), estimated: offRooms.some((r) => r.estimated > 0) });
+  if (offRooms.length) steps.push({ key: 'horsligne', label: allCut ? 'Pièces coupées au tableau' : STEP_LABEL.horsligne, kwh: offRooms.reduce((s, r) => s + r.rest, 0), estimated: offRooms.some((r) => r.estimated > 0 || r.estimatedRef > 0) });
   if (waterRooms.length) steps.push({ key: 'eau', label: STEP_LABEL.eau, kwh: water.now - water.ref });
   if (other) steps.push({ key: 'autres', label: STEP_LABEL.autres, kwh: other.now - other.ref });
   const name = new Map(i.rooms.map((r) => [r.id, r.name]));
@@ -404,7 +408,7 @@ export function stepNote(e: Explanation, s: Step): string {
     case 'pieces':
       return 'à météo et températures demandées égales';
     case 'horsligne':
-      return s.estimated ? 'estimée d’après le compteur Linky' : 'plus mesurée, sans compteur Linky pour l’estimer';
+      return s.estimated ? 'estimée d’après le compteur Linky' : `${e.offline.every((o) => o.before) ? 'non mesurée un an plus tôt' : 'plus mesurée'}, sans compteur Linky pour l’estimer`;
     case 'eau':
       return 'chauffe-eau';
     default:
