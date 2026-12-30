@@ -17,7 +17,7 @@ import { localDay } from '../glossary';
 import { coldTotal, comparedCold } from '../dju';
 import { unmeasuredIn } from '../room-offline';
 import { coveredYear, monthKeys } from '../periods';
-import { daysReadNote, monthsChart, roomLines, yearComparison } from './report';
+import { daysReadNote, monthsChart, partlyNote, roomLines, yearComparison } from './report';
 
 /** S-6.3: HTML of the two sections (offers, maximum power) for the report year. */
 export function extrasHtml(year: number): string {
@@ -46,7 +46,7 @@ export function renderReportExtras(el: HTMLElement | null, year: number) {
   if (el && ds) el.innerHTML = html(extrasHtml(year));
 }
 
-const cellsOf = ({ now, before, change }: { now: number | null; before: number | null; change: { now: number; before: number } | null }) => ({ cells: { now, before }, compared: change });
+const cellsOf = ({ now, before, change, mark }: ReturnType<ReturnType<typeof roomLines>['line']>) => ({ cells: { now, before }, compared: change, mark });
 
 /** Everything the anonymised report shows, as figures and pseudonymisable ids only. */
 /** S-12.6: the lease of a tenant, clipped to the archive, or null. */
@@ -75,7 +75,9 @@ function anonData(choice: number | 'lease'): AnonReport {
   const peak = [...byDay].reduce<{ day: string; kwh: number } | null>((b, [day, kwh]) => (!b || kwh > b.kwh ? { day, kwh } : b), null);
   const deltas = roomDeltas(isLease ? yr : all, from, to);
   const cmp = win && both ? { now: total(both.records, win.from, win.to), before: total(both.records, win.prevFrom, win.prevTo) } : null;
+  const shown = activeRooms().filter((r) => deltas.has(r.id));
   const lines = cmpYear && win ? roomLines(cmpYear) : null; // the lines of the full report
+  const partly = lines ? partlyNote(shown.map((r) => lines.line(r.id))) : '';
   const span = (win?.cut && win.label) || '';
   const missing = both?.names.length ? 'hors pièces sans assez de relevés les deux années' : '';
   const heatNow = sum(yr, 'heating');
@@ -89,7 +91,7 @@ function anonData(choice: number | 'lease'): AnonReport {
     prevTotal: sum(prev),
     compared: cmp,
     comparedNote: both ? [missing, both.days].filter(Boolean).join(' · ') : '',
-    tableNote: [daysReadNote(both, span) || (span && `Tableau ${span} : les mêmes jours des deux années.`), missing && `Évolution ${missing}.`].filter(Boolean).join(' '),
+    tableNote: [daysReadNote(both, span) || (span && `Tableau ${span} : les mêmes jours des deux années.`), missing && `Évolution ${missing}.`, partly].filter(Boolean).join(' '),
     heating: heatNow,
     water: unmeasuredIn(all.filter((r) => r.cat === 'water_heater'), from, to) ? null : sum(yr, 'water_heater'),
     cost: costOf(all, isLease ? from : covered.covFrom, to, true), // #1222: as the full report
@@ -99,9 +101,7 @@ function anonData(choice: number | 'lease'): AnonReport {
     noYearBefore: !isLease && !win,
     climate: cmpYear?.climate ?? null,
     peak,
-    rooms: activeRooms()
-      .filter((r) => deltas.has(r.id))
-      .map((r) => ({ id: r.id, category: r.category, now: deltas.get(r.id)!.now, before: deltas.get(r.id)!.before, ...(lines ? cellsOf(lines.line(r.id)) : {}) })),
+    rooms: shown.map((r) => ({ id: r.id, category: r.category, now: deltas.get(r.id)!.now, before: deltas.get(r.id)!.before, ...(lines ? cellsOf(lines.line(r.id)) : {}) })),
     estimated: [...d.estimated].some((k) => (isLease ? k.slice(-10) >= from && k.slice(-10) <= to : k.slice(-10).startsWith(String(year)))),
     sources: ['Intuis', d.weather ? `météo ${d.meta.weather_source === 'netatmo' ? 'station Netatmo (extérieur)' : 'Open-Meteo'}` : '', (d.linky.size || d.pmax.size) && !tenant().on ? 'compteur Linky' : '']
       .filter(Boolean)

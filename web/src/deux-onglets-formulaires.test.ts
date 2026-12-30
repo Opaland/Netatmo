@@ -464,6 +464,10 @@ describe('merge', () => {
     expect(merge<object>(seen, seen, typed)).toBe(typed);
     expect(merge<object>(seen, typed, { ...seen, b: 1 })).toEqual({ l: [2, 3, 4], b: 1 });
   });
+  it('déjà renommé pour le foyer ici, renommé pareil dans un onglet plus ancien : un seul disjoncteur', () => {
+    const [seen, typed] = [[{ label: 'Four', a: 16 }, { label: 'Salon', a: 16 }], [{ label: 'Four', a: 16 }, { label: 'Salon', a: 32 }]];
+    expect(merge<object[]>(seen, typed, [{ label: 'Four', a: 16 }, { label: 'Salon', was: 'Prises', a: 16 }]).map((b) => `${(b as { label: string }).label} ${(b as { a: number }).a}`)).toEqual(['Four 16', 'Salon 32']);
+  });
   it('retiré là-bas, changé ici : gardé', () => {
     expect(merge([{ id: 'a', x: 1 }], [{ id: 'a', x: 2 }], [])).toEqual([{ id: 'a', x: 2 }]);
     expect(merge([{ x: 1 }, { x: 5 }], [{ x: 2 }, { x: 5 }], [{ x: 5 }])).toEqual([{ x: 5 }, { x: 2 }]);

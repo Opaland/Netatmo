@@ -221,6 +221,14 @@ describe('projectBill: the rest of the period as in the previous years (the rule
     const b = ok<BillProjection>(projectBill(year, '2026-02-28', data(linky('2025-01-01', '2026-02-28', 10, silent), p)));
     expect(b.restEnergy).toBeCloseTo(275 * 10 * 0.2 + 31 * 10 * 0.4, 6);
   });
+  it('weighs the prices to come at the pace of each year, as the kWh', () => {
+    // 40 kWh a day in 2024 with twice that in December, 20 since: December weighs as at today's pace
+    const p = priceOf([row('2000-01-01', '2026-11-30', 0.2, 365), row('2026-12-01', null, 0.4, 365)]);
+    const l = linky('2024-01-01', '2026-06-30', (d) => (d < '2025-01-01' ? (d >= '2024-12-01' ? 80 : 40) : 20));
+    const b = ok<BillProjection>(projectBill(year, '2026-06-30', data(l, p)));
+    // at the pace ½: 20 then 40 in 2024, 20 and 20 in 2025, so 20 a day then 30 in December
+    expect(b.restEnergy).toBeCloseTo(153 * 20 * 0.2 + 31 * 30 * 0.4, 6);
+  });
   it('the range keeps the total between its ends when the usage falls', () => {
     const b = ok<BillProjection>(projectBill(year, '2026-06-30', data(linky('2025-01-01', '2026-06-30', (d) => (d < '2026-01-01' ? 20 : 10)))));
     expect(b.low).toBeCloseTo(b.total, 6);

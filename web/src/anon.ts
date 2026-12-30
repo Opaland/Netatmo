@@ -19,6 +19,8 @@ export interface AnonRoomInput {
   cells?: { now: number | null; before: number | null };
   /** #1027: both on the days read in both years (null: a room not compared). */
   compared?: { now: number; before: number } | null;
+  /** « (en partie) »: a group whose line leaves some of its rooms aside. */
+  mark?: string;
 }
 
 /** Heating rooms become « Pièce A, B… » by decreasing consumption; water heaters « Chauffe-eau (1, 2…) ». */
@@ -134,7 +136,7 @@ export function anonReportHtml(r: AnonReport): string {
     }</tr></thead><tbody>${rows
       .map(
         (x) =>
-          `<tr><td>${names.get(x.id)}</td><td class="num">${cell(x.cells ? x.cells.now : x.now)}</td>${
+          `<tr><td>${names.get(x.id)}${x.mark ?? ''}</td><td class="num">${cell(x.cells ? x.cells.now : x.now)}</td>${
             alone ? `<td class="num">${share(x.now)} %</td>` : `<td class="num">${cell(x.cells ? x.cells.before : x.before)}</td><td class="num">${x.compared === null ? '—' : x.compared ? change(x.compared.now, x.compared.before) : change(x.now, x.before)}</td>`
           }</tr>`,
       )
