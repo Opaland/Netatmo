@@ -62,15 +62,24 @@ function currentRoute(): Route {
 /** History depth of the entry shown: the back arrow goes back only to a page of the app. */
 const depth = () => (history.state as { depth?: number } | null)?.depth ?? 0;
 
+/** Where the reader was in each entry left, by its rank `n`: once Back or Forward has moved, `history.state`
+ * is the next entry's, so the one left (`at`) can no longer be written there. */
+const left = new Map<number, number>();
+let at = 0;
+/** The state of the entry shown. */
+const entry = (y?: number) => ({ depth: depth(), n: at, y });
+const leave = () => left.set(at, Math.round(window.scrollY));
+
 /** Go to a page: a new history entry (Back returns), the page remembered. */
 export function navigate(key: string, replace = false) {
   const r = parseRoute(key);
   if (!r) return;
   const k = routeKey(allowed(r, tenant().on));
-  if (replace) history.replaceState({ depth: depth() }, '', `#${k}`);
+  if (replace) history.replaceState(entry(), '', `#${k}`);
   else if (`#${k}` !== location.hash) {
-    history.replaceState({ depth: depth(), y: Math.round(window.scrollY) }, ''); // where Back returns
-    history.pushState({ depth: depth() + 1 }, '', `#${k}`);
+    leave();
+    history.replaceState(entry(left.get(at)), ''); // where Back returns, a reload in between included
+    history.pushState({ depth: depth() + 1, n: ++at }, '', `#${k}`);
   }
   if (k !== state.view) setState({ view: k });
 }
@@ -81,9 +90,13 @@ function syncRoute() {
   const r = parseRoute(location.hash);
   if (!r) return; // an anchor of the page, not a route
   const k = routeKey(allowed(r, tenant().on));
+  if (k !== state.view) leave();
+  const to = history.state as { n?: number; y?: number } | null;
+  at = to?.n ?? at + 1;
+  if (!to) history.replaceState(entry(), ''); // an address typed: an entry of its own, after the one left
   if (k === state.view) return;
   closeSheets(); // Back leaves the sheet with its page: it stayed open, modal, over the next one
-  backTo = (history.state as { y?: number } | null)?.y ?? null;
+  backTo = left.get(at) ?? to?.y ?? null;
   setState({ view: k });
   backTo = null;
 }
@@ -148,7 +161,7 @@ function render() {
   const route = currentRoute();
   const key = routeKey(route);
   // the address bar follows the page (first render, or a page reached without a link)
-  if (location.hash !== `#${key}`) history.replaceState({ depth: depth() }, '', `#${key}`);
+  if (location.hash !== `#${key}`) history.replaceState(entry(), '', `#${key}`);
   const changed = shownRoute !== null && shownRoute !== key;
   const focus = changed ? null : focusSelector(document.activeElement);
   const home = homeOf(document.activeElement);
@@ -643,7 +656,9 @@ onDatasetOpened(warmViews);
 onDatasetOpened(() => {
   const r = parseRoute(location.hash);
   if (r) state.view = routeKey(r);
-  history.replaceState({ depth: 0 }, '', location.href);
+  left.clear();
+  at = 0;
+  history.replaceState({ depth: 0, n: at }, '', location.href);
 });
 // #312: the first unlock on this device opens the first launch (never in the demo).
 onDatasetOpened(() => {

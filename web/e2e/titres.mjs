@@ -398,6 +398,15 @@ try {
   await settled(page);
   const at = await page.waitForFunction((y) => Math.abs(scrollY - y) <= 2, left, { timeout: 5000 }).then(() => left, () => page.evaluate(() => scrollY));
   if (!(left > 1000) || at !== left) failures.push(`accueil : quitté à ${left} px, retrouvé à ${at} px par le bouton Retour`);
+  // moved since, then left by Forward: Back returns there, not to where the link had been touched
+  await page.evaluate(() => scrollTo(0, 300));
+  await page.waitForFunction(() => scrollY === 300);
+  await page.goForward();
+  await settled(page);
+  await page.goBack();
+  await settled(page);
+  const again = await page.waitForFunction(() => Math.abs(scrollY - 300) <= 2, null, { timeout: 5000 }).then(() => 300, () => page.evaluate(() => scrollY));
+  if (again !== 300) failures.push(`accueil : quitté à 300 px par Avancer, retrouvé à ${again} px par Retour`);
   await page.locator('.tabs a').nth(1).click();
   await settled(page);
   await page.locator('#view [data-chart-settings]').first().click();
