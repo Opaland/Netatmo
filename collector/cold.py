@@ -10,8 +10,8 @@ measured days (a daily mean covers 24 h; the day of the collection, still under 
 them, nor is a day the next collections never read again once over, #1157). A day without a reading
 counts neither for nor against, up to MAX_SILENT_DAYS in a row (#1190). Same rule as the web app (web/src/cold.ts).
 
-Public output only: the alert file lists pseudonyms (« Pièce A » = first room of the list),
-never a room name, an id or a temperature; the log prints counts. The real names are shown
+Public output only: the alert file lists pseudonyms (« Pièce A » = first room of the list) and the first
+cold day of each, never a room name, an id or a temperature; the log prints counts. The real names are shown
 by the app (Paramètres → Alerte froid prolongé), on the owner's devices only.
 """
 

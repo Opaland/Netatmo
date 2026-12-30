@@ -379,7 +379,7 @@ jobs:
           fi
 
       # S-12.5: one open issue while a followed room stays below its threshold, closed when none
-      # is. cold.txt holds pseudonyms and day counts only, never a room name or a temperature; or
+      # is. cold.txt holds pseudonyms and the first cold day (a date), never a room name or a temperature; or
       # « normale » (every followed room measured, none cold), or nothing: a room without recent
       # reading is not judged, and nothing changes (#1174, like standby.txt below). « attente »: none cold
       # but a room not measured: said once in the open issue, so that the next cold spell is told again.

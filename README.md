@@ -766,7 +766,7 @@ Réglage : Paramètres → **Alerte froid prolongé** (pièces, seuil, durée de
 navigateur et enregistré dans le **secret** du dépôt `COLD_ALERT_JSON` (#497), par exemple `{"threshold": 14, "days": 1, "rooms": ["1234567890"]}`
 (identifiants Intuis ou de modules de la station, dans l'ordre des pseudonymes). L'issue étant
 publique, elle ne donne **ni température ni nom de pièce** : seulement « Pièce A », « Pièce B »… dans
-l'ordre de la liste ; la correspondance n'est affichée que dans l'application. Le journal public
+l'ordre de la liste, et la date du premier jour froid de chacune ; la correspondance n'est affichée que dans l'application. Le journal public
 n'indique que des nombres (pièces suivies, sous le seuil, sans mesure récente). Sur une durée de 2 ou
 3 jours, un jour sans mesure ne compte pas et ne coupe pas la série ; trois de suite la coupent. La vue Confort
 affiche aussi l'alerte, avec les vrais noms. Une pièce suivie sans mesure récente n'est pas jugée :

@@ -223,3 +223,10 @@ def test_nombre_agrees_the_noun():
     assert nombre(1, "module") == "1 module"
     assert nombre(2, "module") == "2 modules"
     assert nombre(3, "mise à jour détectée", "mises à jour détectées") == "3 mises à jour détectées"
+
+
+def test_the_texts_say_what_the_public_issue_holds():
+    """The line carries the date of the first cold day: every text saying what is public says so."""
+    root = Path(__file__).resolve().parents[1]
+    for path in ("README.md", "web/src/views/coldalert.ts", "web/src/views/settings.ts"):
+        assert "la date du premier jour froid" in (root / path).read_text(encoding="utf-8"), path
