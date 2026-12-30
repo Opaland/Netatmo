@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Deux onglets ouverts : vos saisies ne s’effacent plus l’une l’autre.',
-  'Heures creuses : une plage refusée reste à l’écran pour être corrigée.',
-  '« Emporter mes saisies » dit ce qui n’est pas dans le fichier.',
+  'La facture prévue suit mieux un foyer qui a changé ses habitudes.',
+  '« Quelle offre ? » compare avec votre vraie offre, Base comprise.',
+  'Le chauffe-eau garde le prix de chaque jour, même après un changement de contrat.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

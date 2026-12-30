@@ -33,7 +33,7 @@ import {
 } from '../habits';
 import { readPref, writePref } from '../money';
 import { activeRooms, avgPrice, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, nf0, roomName, table } from '../ui';
-import { currentHcHp } from './waterheater';
+import { waterCost } from './waterheater';
 import { cutDays } from './quality';
 import { html } from '../trusted';
 import { onCard } from '../events';
@@ -234,21 +234,22 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
     m.set(r.day, (m.get(r.day) ?? 0) + r.kwh);
   }
   const expect = ds!.weather ? signatureExpect(ds!.records, ds!.weather) : null;
-  const hp = currentHcHp();
-  const waterPrice = hp?.hc ?? avgPrice();
   const euros = (v: number) => (v < 1 ? 'moins de 1 €' : fmtEur(v));
   const shown = list.slice(0, 12);
   const heatPrice = avgPrice();
   const earlier = new Set(edits.earlier ?? []);
   let totalWater = 0;
+  let totalWaterEur: number | null = 0; // null: a day without a price
   let waterRead = 0;
   let totalSaved = 0;
   const rows = shown.map((p, i) => {
     const s = summarizeAbsence(p, heat, water, expect);
     const heatPct = s.heatExpected ? Math.round((s.heat / s.heatExpected) * 100) : null;
-    if (s.waterCut === false) totalWater += s.water;
+    const waterEur = s.waterCut === false ? waterCost(water, p.from, p.to) : 0;
+    totalWater += s.waterCut === false ? s.water : 0;
+    totalWaterEur = totalWaterEur === null || waterEur === null ? null : totalWaterEur + waterEur;
     if (s.waterCut !== null) waterRead++;
-    const water_ = s.waterCut === null ? '' : s.waterCut ? ' · chauffe-eau coupé' : ` · chauffe-eau resté en marche : ${fmtKwh(s.water)}${waterPrice !== null ? `, <strong>${euros(s.water * waterPrice)}</strong>` : ''}`;
+    const water_ = s.waterCut === null ? '' : s.waterCut ? ' · chauffe-eau coupé' : ` · chauffe-eau resté en marche : ${fmtKwh(s.water)}${waterEur !== null ? `, <strong>${euros(waterEur)}</strong>` : ''}`;
     // S-13.7: hours of the absence mode, the detection delay, the heating saved
     const run = p.confirmed && !p.manual ? runOf(p) : null;
     const moved = !!run && earlier.has(p.from);
@@ -287,7 +288,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
       list.length
         ? `<p>${list.length} période${list.length > 1 ? 's' : ''} (points sur le calendrier).${totalSaved >= 1 ? ` Chauffage économisé pendant ces absences : <strong>${fmtEur(totalSaved)}</strong> environ.` : ''}${
             totalWater > 0
-              ? ` Le chauffe-eau est resté en marche : <strong>${fmtKwh(totalWater)}${waterPrice !== null ? `, ${euros(totalWater * waterPrice)}` : ''}</strong> sur les absences listées. Coupé au départ, il n’aurait coûté que la remise en chauffe du ballon au retour.`
+              ? ` Le chauffe-eau est resté en marche : <strong>${fmtKwh(totalWater)}${totalWaterEur !== null ? `, ${euros(totalWaterEur)}` : ''}</strong> sur les absences listées. Coupé au départ, il n’aurait coûté que la remise en chauffe du ballon au retour.`
               : waterRead
                 ? ' Le chauffe-eau était coupé pendant les absences listées.'
                 : ''
@@ -305,7 +306,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
     ${edits.dismissed.length ? `<button type="button" class="link" id="abs-restore">Rétablir les ${edits.dismissed.length} période${edits.dismissed.length > 1 ? 's' : ''} écartée${edits.dismissed.length > 1 ? 's' : ''}</button>` : ''}
     ${noteKept(NOTE, ds!.source) ? '' : '<p class="hint muted">Vos corrections dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
     <details class="table-details"><summary>Comment c’est calculé</summary>
-      <p class="hint">Un jour est « vide » quand, par temps froid (moins de 12 °C dehors), le chauffage reste sous ${nf0.format(ABSENCE_RATIO * 100)} % de ce qu'annonce la signature énergétique de la saison ; hors saison de chauffe, quand les autres usages relevés par le compteur Linky (compteur moins radiateurs et chauffe-eau) tombent sous ${nf0.format(LINKY_RATIO * 100)} % de leur médiane des 60 jours précédents. ${ABSENCE_MIN_DAYS} jours vides d'affilée ou plus font une absence probable.${byMode !== null && ds!.meta.has_roomstate ? ' Quand le relevé horaire de l\'état des pièces montre le mode <strong>absence</strong> ou <strong>hors-gel</strong> (dans toutes les pièces), la période est « confirmée par le mode de consigne », même courte, et ses heures de début et de fin sont reconstituées à l\'heure près à partir des heures en mode absent du premier et du dernier jour ; la consommation reste le repli les jours sans relevé. L\'<strong>économie estimée</strong> compare le chauffage mesuré à celui qu\'annonce la signature énergétique à la même météo, au prorata des heures d\'absence, au prix moyen du kWh.' : ''} Le <strong>chauffe-eau</strong> est compté en entier pendant l\'absence (personne ne tire d\'eau chaude), au prix ${hp ? `heures creuses (${hp.hc.toLocaleString('fr-FR', { maximumFractionDigits: 4 })} €/kWh, ${esc(hp.source)})` : 'moyen du kWh'} ; sous ${num1(WATER_CUT)} kWh par jour, il est tenu pour coupé. Tout n\'est pas évitable : au retour, le ballon se réchauffe une fois.</p>
+      <p class="hint">Un jour est « vide » quand, par temps froid (moins de 12 °C dehors), le chauffage reste sous ${nf0.format(ABSENCE_RATIO * 100)} % de ce qu'annonce la signature énergétique de la saison ; hors saison de chauffe, quand les autres usages relevés par le compteur Linky (compteur moins radiateurs et chauffe-eau) tombent sous ${nf0.format(LINKY_RATIO * 100)} % de leur médiane des 60 jours précédents. ${ABSENCE_MIN_DAYS} jours vides d'affilée ou plus font une absence probable.${byMode !== null && ds!.meta.has_roomstate ? ' Quand le relevé horaire de l\'état des pièces montre le mode <strong>absence</strong> ou <strong>hors-gel</strong> (dans toutes les pièces), la période est « confirmée par le mode de consigne », même courte, et ses heures de début et de fin sont reconstituées à l\'heure près à partir des heures en mode absent du premier et du dernier jour ; la consommation reste le repli les jours sans relevé. L\'<strong>économie estimée</strong> compare le chauffage mesuré à celui qu\'annonce la signature énergétique à la même météo, au prorata des heures d\'absence, au prix moyen du kWh.' : ''} Le <strong>chauffe-eau</strong> est compté en entier pendant l\'absence (personne ne tire d\'eau chaude), au prix des heures creuses de chaque jour ; sous ${num1(WATER_CUT)} kWh par jour, il est tenu pour coupé. Tout n\'est pas évitable : au retour, le ballon se réchauffe une fois.</p>
       <p class="hint muted">Les absences sont calculées sur cet appareil seulement : elles ne sont jamais écrites en clair (vos corrections sont chiffrées avec votre phrase de passe), ni envoyées à l'IA.</p>
     </details>
   </section>`;

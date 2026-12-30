@@ -16,11 +16,19 @@ export const hasPrices = (p: Prices) => p.base !== null || p.t1 !== null || p.t2
 /** Tariff detail: room -> day -> [kWh $0, kWh $1, kWh $2]. */
 export type TariffMap = Map<string, Map<string, [number, number, number]>>;
 
-/** Energy cost of the records (subscription excluded). */
+/**
+ * Energy cost of the records (subscription excluded). Without a single price, the kWh without tariff detail follow the
+ * share of the two columns measured in the room, else in the home (as the regulated prices, energyCostTrve): all at the
+ * first column, the water heater was priced in peak hours.
+ */
 export function energyCost(records: DayRecord[], tariffs: TariffMap, p: Prices): number {
-  const base = p.base ?? p.t1 ?? p.t2 ?? 0;
+  const { t1, t2 } = p;
+  const mix = p.base === null && t1 !== null && t2 !== null ? { t1, t2, shares: offPeakShares(tariffs, 2) } : null;
+  const flat = p.base ?? t1 ?? t2 ?? 0;
   let eur = 0;
   for (const r of rawRecords(records)) {
+    const second = mix ? (mix.shares.perRoom.get(r.room) ?? mix.shares.overall) : 0;
+    const base = mix ? second * mix.t2 + (1 - second) * mix.t1 : flat;
     const t = tariffs.get(r.room)?.get(r.day);
     if (t && (p.t1 !== null || p.t2 !== null)) {
       eur += t[0] * base + t[1] * (p.t1 ?? base) + t[2] * (p.t2 ?? base);

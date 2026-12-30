@@ -32,7 +32,7 @@ import {
 } from '../solar';
 import { localDay } from '../glossary';
 import { html } from '../trusted';
-import { esc, fmtEur, hcHpAt, lastDay, longDate, nf0, table, tableToggle } from '../ui';
+import { esc, fmtEur, hcHpAt, longDate, nf0, table, tableToggle } from '../ui';
 import '../simulators.css';
 import { GEAR, icon } from '../icons';
 
@@ -82,8 +82,8 @@ export function mountSolar(view: HTMLElement) {
   if (!ds || !view.isConnected) return;
   const d = ds;
   const typed = loadInputs();
-  // prices of the contract in force, offered (not saved) until the owner types their own
-  const contract = hcHpAt(lastDay());
+  // prices of the contract in force today (#1190), offered (not saved) until the owner types their own
+  const contract = hcHpAt(localDay());
   const value = (k: keyof SolarInputs) => {
     const v = typed[k];
     if (v !== null) return String(v);
@@ -153,7 +153,7 @@ function draw(view: HTMLElement, d: NonNullable<typeof ds>) {
     return;
   }
   const inputs = loadInputs();
-  const offered = hcHpAt(lastDay());
+  const offered = hcHpAt(localDay());
   if (inputs.priceHp === null && offered) inputs.priceHp = offered.hp;
   if (inputs.priceHc === null && offered) inputs.priceHc = offered.hc;
   const profile = combinedProfile(doc.roofs);

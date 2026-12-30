@@ -59,6 +59,15 @@ describe('#678 : le coût de l’énergie, colonnes du tarif', () => {
   it('sans prix des colonnes, le détail n’est pas lu : les kWh du jour au prix de base', () => {
     expect(energyCost(recs, tariffs, { base: 0.1, t1: null, t2: null, sub: null })).toBeCloseTo(17 * 0.1, 9);
   });
+  it('sans prix unique, un jour sans détail suit la part heures creuses de la pièce, pas la première colonne', () => {
+    const r = (day: string, room: string): DayRecord => ({ day, room, cat: 'water_heater', kwh: 10 });
+    const t: TariffMap = new Map([['w', new Map([['2026-01-02', [0, 1, 9]]])], ['a', new Map([['2026-01-02', [0, 7, 3]]])]]);
+    const p = { base: null, t1: 0.3, t2: 0.2, sub: null };
+    expect(energyCost([r('2026-01-01', 'w')], t, p)).toBeCloseTo(10 * (0.1 * 0.3 + 0.9 * 0.2), 9);
+    expect(energyCost([r('2026-01-01', 'x')], t, p)).toBeCloseTo(10 * (0.4 * 0.3 + 0.6 * 0.2), 9); // the whole home's
+    expect(energyCost([r('2026-01-01', 'w')], t, { ...p, t2: null })).toBeCloseTo(3, 9);
+    expect(energyCost([r('2026-01-01', 'w')], t, { ...p, base: 0.25 })).toBeCloseTo(2.5, 9);
+  });
   it('hasPrices : une colonne seule suffit (module rechargé : la fonction est définie au chargement)', async () => {
     vi.resetModules();
     const m = await import('./analysis');

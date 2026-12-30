@@ -15,12 +15,15 @@ export interface HcShare {
   peak: number;
   share: number | null;
   months: HcMonth[];
+  /** Peak-hour kWh of each day that has some: each is priced at its own day. */
+  peakByDay: Map<string, number>;
 }
 
 /** Off-peak share of the water heater(s) between from and to (days with tariff detail only). */
 export function waterHeaterHc(tariffs: TariffMap, rooms: string[], off: 1 | 2, from: string, to: string): HcShare {
   const on = off === 1 ? 2 : 1;
   const byMonth = new Map<string, HcMonth>();
+  const peakByDay = new Map<string, number>();
   for (const room of rooms) {
     for (const [day, t] of tariffs.get(room) ?? []) {
       if (day < from || day > to || t[1] + t[2] <= 0) continue;
@@ -28,6 +31,7 @@ export function waterHeaterHc(tariffs: TariffMap, rooms: string[], off: 1 | 2, f
       const e = byMonth.get(m) ?? { month: m, off: 0, peak: 0, share: null };
       e.off += t[off];
       e.peak += t[on];
+      if (t[on] > 0) peakByDay.set(day, (peakByDay.get(day) ?? 0) + t[on]);
       byMonth.set(m, e);
     }
   }
@@ -35,7 +39,7 @@ export function waterHeaterHc(tariffs: TariffMap, rooms: string[], off: 1 | 2, f
   for (const m of months) m.share = m.off + m.peak > 0 ? m.off / (m.off + m.peak) : null;
   const o = months.reduce((s, m) => s + m.off, 0);
   const p = months.reduce((s, m) => s + m.peak, 0);
-  return { off: o, peak: p, share: o + p > 0 ? o / (o + p) : null, months };
+  return { off: o, peak: p, share: o + p > 0 ? o / (o + p) : null, months, peakByDay };
 }
 
 export interface HcVerdict {

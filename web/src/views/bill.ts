@@ -78,8 +78,10 @@ export function billCard(now: BillNow): string {
 function how(p: BillProjection): string {
   return `<p class="hint"><strong>À ce jour</strong> : les kWh du compteur Linky (tout le logement) au prix de chaque jour de votre contrat, taxes comprises, avec les heures creuses mesurées du chauffage et du chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l’abonnement au prorata des jours ; un jour sans relevé compte comme les mêmes jours d’une année passée, au rythme des jours relevés (sans année précédente, à la moyenne des autres), jamais pour zéro. C’est le calcul de « Recouper avec une facture », sans facture en face.</p>
   <p class="hint"><strong>Jours à venir</strong> : les mêmes jours des années passées au compteur (${p.refs} année${p.refs > 1 ? 's' : ''} ici)${
-    p.ratio !== 1 ? `, au rythme de cette période (× ${p.ratio.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} face aux mêmes jours un an plus tôt)` : ''
-  }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur (un seul jour manquant est toujours accepté) ne sert pas de référence.</p>
+    p.paces.size
+      ? `, ${p.paces.size > 1 ? 'chacune ' : ''}au rythme de cette période face aux mêmes jours de cette année-là (${[...p.paces].map(([k, v]) => `× ${v.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} face à ${k > 1 ? `${k} ans` : 'un an'} plus tôt`).join(', ')})${p.paces.size > 1 ? ', puis leur moyenne' : ''}`
+      : ''
+  }, aux prix connus pour ces jours, plus leur abonnement. Une année passée dont plus d’un jour sur dix manque au compteur (un seul jour manquant est toujours accepté) ne sert pas de référence, ni une année sans rythme connu quand d’autres en ont un.</p>
   <p class="hint"><strong>Fourchette</strong> : de l’année passée la plus basse, telle quelle, à la plus haute au rythme de cette année. Elle ne couvre ni un hiver hors norme, ni un changement de prix non annoncé, ni un changement d’équipement.</p>
   <p class="hint">Votre fournisseur peut compter autrement (relevé estimé, dates de relevé, offre de marché, services)\u00a0: vérifiez une facture reçue plus bas, dans « Recouper avec une facture ».</p>`;
 }

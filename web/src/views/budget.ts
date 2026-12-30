@@ -7,7 +7,6 @@ import { daysRead, energyCostTrve, firstDayOf, offPeakShares, projectYear } from
 import { withLostDays } from '../room-offline';
 import { offlineInfo } from './offline-rooms';
 import { ds, rerender } from '../app';
-import { periodAt } from '../offers';
 import {
   CO2_DEFAULT,
   CO2_SOURCE,
@@ -28,7 +27,7 @@ import {
   sourceKey,
   writePref,
 } from '../money';
-import { contracts, costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, priceMode } from '../ui';
+import { costAvailable, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, longDate, nf0, offCol, pct, periodToday, priceMode } from '../ui';
 import { html } from '../trusted';
 import { TODO_RANK, type TodoItem, budgetItem } from '../todo';
 import { BILL_MIN_DAYS, BUDGET_ALERT_MARGIN, BUDGET_SCOPE_WORDS, type BillPlan, type BudgetScope, DEFAULT_COUNT, MAX_MONTHLY, PLAN_COUNTS, asksWhich, budgetAlert, changedMonthly, correctedMonthly, fairMonthly, gapText, periodLabel, rangeText, regularisation, regularisationText, settleMonthly } from '../bill';
@@ -293,7 +292,7 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
       <p class="hint"><strong>Budget sur le chauffage et l'eau chaude</strong> : coût de l'énergie (hors abonnement) du chauffage et du chauffe-eau, au prix de chaque jour selon votre contrat. La projection ajoute aux euros déjà dépensés les kWh encore attendus d'ici au 31 décembre (projection de fin d'année : le reste de l'année comme les années passées, au rythme de celle-ci dès ${PACE_MIN_DAYS} jours relevés, compté entre la moitié et le double), au prix moyen payé depuis janvier${
         b?.method === 'prorata' ? ' ; faute d\'année précédente, elle est faite ici au rythme moyen des jours relevés depuis janvier, sans tenir compte de la saison' : ''
       }.</p>
-      <p class="hint"><strong>Budget sur toute la facture</strong> : le compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les mêmes jours des années passées, au rythme de cette année (page « Ma facture » des Outils).</p>
+      <p class="hint"><strong>Budget sur toute la facture</strong> : le compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les mêmes jours des années passées, chacune au rythme de cette année (page « Ma facture » des Outils).</p>
       <p class="hint"><strong>Alerte</strong> : la ligne « À faire » de l'Accueil apparaît quand la projection dépasse le budget de plus de ${Math.round(BUDGET_ALERT_MARGIN * 100)} %, et disparaît quand elle repasse sous le budget, pour ne pas clignoter d'un jour à l'autre. Le budget est gardé sur cet appareil seulement.</p>
       <p class="hint"><strong>CO₂</strong> : kWh × facteur d'émission. Le facteur par défaut (${fmtFactor(CO2_DEFAULT)}) est celui du mix électrique moyen français ; l'ADEME publie aussi un facteur « usage chauffage », plus élevé (de l'ordre de 0,08), car on chauffe l'hiver, quand l'électricité est plus carbonée. Choisissez celui que vous voulez citer : il sert partout, rapport annuel compris.</p>
     </details>
@@ -306,7 +305,7 @@ function gridCard(where: 'offres'): string | null;
 function gridCard(where: 'accueil' | 'offres'): TodoItem | string | null {
   if (priceMode() !== 'trve' || !ds!.offers.size) return null;
   const last = lastDay();
-  const c = periodAt(contracts(), last);
+  const c = periodToday(); // #1190: on the day of a change, the grid of the new offer
   const rows = c ? ds!.offers.get(c.offer) : null;
   if (!c || !rows) return null;
   const g = newGrid(rows, c.kva, last);
@@ -453,7 +452,7 @@ onCard({
       return true;
     }
     if (el.id === 'grid-seen') {
-      const c = periodAt(contracts(), lastDay());
+      const c = periodToday();
       const g = c ? newGrid(ds!.offers.get(c.offer) ?? [], c.kva, lastDay()) : null;
       if (g) writePref(key(LS_GRID_SEEN), g.next.from);
       rerender();

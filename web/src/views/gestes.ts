@@ -17,11 +17,10 @@ import { lazyCard } from '../lazy';
 import { kva } from '../meter';
 import { tenant } from '../tenant';
 import { html } from '../trusted';
-import { esc, filtered, fmtEur, fmtKwh, lastDay, nf0, periodToday, priceMode } from '../ui';
-import { comparison } from './offer-comparison';
+import { esc, filtered, fmtEur, fmtKwh, lastDay, nf0 } from '../ui';
+import { comparison, currentOffer } from './offer-comparison';
 import { oneDegreeLess } from './setpoint';
 
-const OFFER_OF: Record<string, OfferKey> = { 'edf-trv-base': 'base', 'edf-trv-hphc': 'hphc' };
 const OFFER_CAUTION: Record<OfferKey, string> = {
   tempo: 'Tempo suppose de consommer moins les jours rouges (22 par hiver, de 6 h à 22 h) : le calcul reprend vos habitudes telles quelles. Tarifs réglementés d’EDF, les offres de marché ne sont pas comparées.',
   hphc: 'Tarifs réglementés d’EDF, les offres de marché ne sont pas comparées. Les heures creuses sont celles relevées ou saisies dans l’appli.',
@@ -31,16 +30,8 @@ const OFFER_CAUTION: Record<OfferKey, string> = {
 /** The twelve months that end on the last day of the data. */
 const year = (): [string, string] => [addDays(minusYears(lastDay()), 1), lastDay()];
 
-/** The contract in force today, when the costs follow the regulated tariff (else the offer is not known). */
-function contract(): { offer: OfferKey; id: string; kva: number } | null {
-  if (tenant().on || priceMode() !== 'trve') return null;
-  const c = periodToday();
-  const offer = c && Object.hasOwn(OFFER_OF, c.offer) ? OFFER_OF[c.offer] : null;
-  return c && offer ? { offer, id: c.offer, kva: c.kva } : null;
-}
-
 function offerGeste(): Geste | null {
-  const c = contract();
+  const c = currentOffer();
   if (!c || !ds!.offers.size || !ds!.tempo.rows.length) return null;
   const cmp = comparison();
   const s = offerSaving(cmp.year, c.offer);
@@ -57,7 +48,7 @@ function offerGeste(): Geste | null {
 }
 
 function powerGeste(): Geste | null {
-  const c = contract();
+  const c = currentOffer();
   if (!c) return null;
   const [from, to] = year();
   let peak = 0;

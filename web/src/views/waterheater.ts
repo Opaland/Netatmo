@@ -1,13 +1,13 @@
 // S-2.10: does the water heater (Intuis Aqua Manager) heat in off-peak hours?
 // Off-peak share over 12 months and per month, hours it runs, verdict and the extra
-// cost of its peak-hour kWh at the current prices.
+// cost of its peak-hour kWh, at the price of each day.
 import { MONTHS_SHORT, addDays, minusYears } from '../aggregate';
 import type { Hourly } from '../analysis';
 import { ds, rerender } from '../app';
 import { chartCaption, cssVar, gridHeatmap, lineChart, replaceHtml } from '../charts';
 import { hcThresholdOk, hcVerdict, hourByMonth, lowMonths, peakExtraCost, waterHeaterHc } from '../checks';
-import { activeRooms, chartValues, esc, fmtEur, fmtKwh, hcHpAt, lastDay, nf0, nf2, offCol, table, tableToggle } from '../ui';
-import { hour } from '../glossary';
+import { activeRooms, avgPrice, chartValues, esc, fmtEur, fmtKwh, hcHpAt, lastDay, nf0, nf2, offCol, table, tableToggle } from '../ui';
+import { hour, localDay } from '../glossary';
 import { lsKey, sourceKey } from '../scope';
 import { lazyCard } from '../lazy';
 import { statusLine, waiting } from '../components';
@@ -23,12 +23,43 @@ function threshold(): number {
   }
 }
 
-/** Off-peak / peak prices (€/kWh) of `day`, the last one read when the kWh are already used: regulated tariff of its contract, else manual prices. */
-export function currentHcHp(day = lastDay()): { hc: number; hp: number; source: string } | null {
+/** Off-peak / peak prices (€/kWh) of `day`, today for what is still to come (#1190): regulated tariff of its contract, else manual prices. */
+export function currentHcHp(day = localDay()): { hc: number; hp: number; source: string } | null {
   const p = hcHpAt(day); // #252: one rule (ui.ts)
   if (!p) return null;
   const source = { trve: 'tarif réglementé en vigueur', manual: 'prix saisis', tenant: 'prix moyen saisi (locataire)' }[p.source];
   return { hc: p.hc, hp: p.hp, source };
+}
+
+/**
+ * What the peak-hour kWh already used cost, and how much more than in off-peak hours, each day at its own price: a contract
+ * changed since does not rewrite them. Null without any, or when one of those days has no price (never a part of it).
+ */
+function peakCost(peaks: Map<string, number>): { eur: number; extra: number; source: string } | null {
+  let eur = 0;
+  let extra = 0;
+  let source = '';
+  for (const [day, kwh] of peaks) {
+    const p = hcHpAt(day);
+    if (!p) return null;
+    eur += kwh * p.hp;
+    extra += peakExtraCost(kwh, p.hp, p.hc);
+    source = { trve: 'tarif réglementé de chaque jour', manual: 'prix saisis', tenant: 'prix moyen saisi (locataire)' }[p.source];
+  }
+  return source ? { eur, extra, source } : null;
+}
+
+/** Cost of the water heated over [from, to] (day -> kWh), each day at its off-peak price; null when one has no price. */
+export function waterCost(water: Map<string, number>, from: string, to: string): number | null {
+  let eur = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const kwh = water.get(d);
+    if (!kwh) continue;
+    const price = hcHpAt(d)?.hc ?? avgPrice();
+    if (price === null) return null;
+    eur += kwh * price;
+  }
+  return eur;
 }
 
 function waterRooms() {
@@ -68,16 +99,15 @@ export function waterHeaterCard(): string {
   const thr = threshold();
   const v = hcVerdict(hc.share, thr);
   const low = new Set(lowMonths(hc.months, thr, from));
-  const prices = currentHcHp();
-  const extra = prices ? peakExtraCost(hc.peak, prices.hp, prices.hc) : null;
+  const cost = peakCost(hc.peakByDay);
   return `<section class="card" id="waterheater-card">
     <div class="card-head"><h2>Chauffe-eau : heures creuses ? <small class="muted">12 derniers mois</small></h2></div>
     <div class="verdict verdict-${v.ok ? 'low' : 'high'}" role="status">
       <span class="verdict-icon" aria-hidden="true">${icon(v.ok ? 'check' : 'bang', 'inline')}</span>
       <div><p class="verdict-title">${esc(v.text)}</p>
       <p class="verdict-sub">${fmtKwh(hc.off)} en heures creuses, ${fmtKwh(hc.peak)} en heures pleines${
-        prices && hc.peak > 0
-          ? ` · les heures pleines coûtent ${fmtEur(hc.peak * prices.hp)}, soit <strong>${fmtEur(extra!)} de plus</strong> que si tout avait chauffé en heures creuses (${prices.source})`
+        cost
+          ? ` · les heures pleines coûtent ${fmtEur(cost.eur)}, soit <strong>${fmtEur(cost.extra)} de plus</strong> que si tout avait chauffé en heures creuses (${cost.source})`
           : ''
       }.</p></div>
     </div>

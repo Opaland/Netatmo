@@ -134,8 +134,10 @@ export interface BillProjection {
   high: number;
   /** Previous years the rest is taken from (0 once the period is over). */
   refs: number;
-  /** Pace of this period against the same days a year earlier (½ to 2; 1 when unknown). */
+  /** What the average of those years is multiplied by (1 when no pace is known). */
   ratio: number;
+  /** D209: the pace of this period against each reference year (years back → ½ to 2), empty when unknown. */
+  paces: Map<number, number>;
 }
 
 /** kWh of the meter over [from, to], the few days without a reading at the average; null when too many are missing. */
@@ -159,38 +161,84 @@ function meterSum(linky: Map<string, number>, from: string, to: string): number 
 /**
  * The bill at the end of `period`, on the last day of the data: what is billed so far, plus the
  * days to come as the same days of the previous years (referenceRests, the rule of « fin de
- * période » of the Accueil) at the pace of this period, priced at the prices known for those days,
+ * période » of the Accueil), each at the pace of this period against that very year (D209, as projectYear), priced at the prices known for those days,
  * plus their subscription. The range goes from the lowest reference year « as it was » to the
- * highest « at this year's pace »: two hypotheses named, no figure invented. `pace`: the pace already known
+ * highest « at this year's pace »: two hypotheses named, no figure invented. `known`: the paces already known
  * over a longer period, for one too short to have its own (#1019, the month).
  */
-export function projectBill(period: BillPeriod, last: string, d: InvoiceData, pace?: number): BillProjection | BillGap {
+export function projectBill(period: BillPeriod, last: string, d: InvoiceData, known?: Map<number, number>): BillProjection | BillGap {
   const soFar = billSoFar(period.from, last < period.end ? last : period.end, d);
   if (typeof soFar === 'string') return soFar;
-  if (last >= period.end) return { period, soFar, restKwh: 0, restEnergy: 0, restSubscription: 0, total: soFar.total, low: soFar.total, high: soFar.total, refs: 0, ratio: 1 };
+  if (last >= period.end) return { period, soFar, restKwh: 0, restEnergy: 0, restSubscription: 0, total: soFar.total, low: soFar.total, high: soFar.total, refs: 0, ratio: 1, paces: new Map() };
   let first = '';
   for (const day of d.linky.keys()) if (!first || day < first) first = day;
-  const refs = referenceRests((f, t) => meterSum(d.linky, f, t), last, period.end, first);
+  let years: number[] = []; // how many years back each reference is
+  let refs = referenceRests(
+    (f, t) => {
+      const kwh = meterSum(d.linky, f, t);
+      if (kwh !== null) years.push(Number(period.end.slice(0, 4)) - Number(t.slice(0, 4)));
+      return kwh;
+    },
+    last,
+    period.end,
+    first,
+  );
   if (!refs.length) return 'no-reference';
-  // the pace: this period against the same days a year earlier, once it is long enough to say
+  // the pace: this period against the same days of each reference year, once it is long enough to say
   // (on the days read both years: a winter month lost on one side is no change of pace)
-  const ratio = pace ?? (minusYears(period.from) >= first ? pairedPace((day) => d.linky.get(day), period.from, last, PACE_MIN_DAYS) : null) ?? 1;
+  const paceOf = (k: number) => (minusYears(period.from, k) >= first ? pairedPace((day) => d.linky.get(day), period.from, last, PACE_MIN_DAYS, k) : null);
+  const paces = new Map<number, number>();
+  for (const k of years) {
+    const v = known ? known.get(k) : paceOf(k);
+    if (typeof v === 'number') paces.set(k, v);
+  }
+  // a year without a pace, beside others that have one, would bring back a usage that is over
+  if (paces.size) {
+    refs = refs.filter((_, i) => paces.has(years[i]));
+    years = years.filter((k) => paces.has(k));
+  }
+  const pace = (i: number) => paces.get(years[i]) ?? 1;
   // the days to come: the price announced for each (a new tariff counts for its days), and their subscription
   const s = Math.min(1, Math.max(0, d.offShare));
+  // each price weighs the kWh its day had in the reference years: a winter price counts for a winter
+  // at the pace of each, as restKwh
+  const usual = (day: string) => {
+    const read = years.flatMap((k, i) => {
+      const v = d.linky.get(minusYears(day, k));
+      return v === undefined ? [] : [v * pace(i)];
+    });
+    return read.length ? read.reduce((a, b) => a + b, 0) / read.length : null;
+  };
   let price = 0;
   let priced = 0;
+  let read = 0;
+  let flat = 0;
+  let unread = 0; // days read in none of the reference years: their count, and the sum of their prices
+  let unreadPrice = 0;
   let restSubscription = 0;
   for (let day = addDays(last, 1); day <= period.end; day = addDays(day, 1)) {
     const p = d.priceAt(day);
     if (!p) continue;
-    price += s * p.hc + (1 - s) * p.hp;
-    priced++;
+    const unitOf = s * p.hc + (1 - s) * p.hp;
+    const kwh = usual(day);
+    if (kwh === null) {
+      unread++;
+      unreadPrice += unitOf;
+    } else {
+      price += kwh * unitOf;
+      priced += kwh;
+      read++;
+    }
+    flat += unitOf;
     restSubscription += dayShareOfYear(p.fixedYear, day);
   }
-  const unit = priced ? price / priced : soFar.avgPrice;
+  // a day that was not read weighs an average one, as in meterSum: a price of its own still counts
+  const typical = read ? priced / read : 0;
+  const days = read + unread;
+  const unit = priced ? (price + typical * unreadPrice) / (priced + typical * unread) : days ? flat / days : soFar.avgPrice;
   const mean = refs.reduce((a, b) => a + b, 0) / refs.length;
   const at = (kwh: number) => soFar.total + kwh * unit + restSubscription;
-  const restKwh = mean * ratio;
+  const restKwh = refs.reduce((a, kwh, i) => a + kwh * pace(i), 0) / refs.length;
   return {
     period,
     soFar,
@@ -198,10 +246,11 @@ export function projectBill(period: BillPeriod, last: string, d: InvoiceData, pa
     restEnergy: restKwh * unit,
     restSubscription,
     total: at(restKwh),
-    low: at(Math.min(...refs) * Math.min(1, ratio)),
-    high: at(Math.max(...refs) * Math.max(1, ratio)),
+    low: at(Math.min(...refs.map((kwh, i) => kwh * Math.min(1, pace(i))))),
+    high: at(Math.max(...refs.map((kwh, i) => kwh * Math.max(1, pace(i))))),
     refs: refs.length,
-    ratio,
+    ratio: mean > 0 ? restKwh / mean : 1,
+    paces,
   };
 }
 

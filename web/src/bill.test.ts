@@ -142,11 +142,32 @@ describe('projectBill: the rest of the period as in the previous years (the rule
     const l = linky('2024-01-01', '2026-06-30', (d) => (d < '2025-01-01' ? 8 : 10));
     const p = ok<BillProjection>(projectBill(year, '2026-06-30', data(l)));
     expect(p.refs).toBe(2);
-    expect(p.ratio).toBeCloseTo(1, 6);
-    expect(p.restKwh).toBeCloseTo(184 * 9, 6);
+    expect([...p.paces]).toEqual([[1, 1], [2, 1.25]]);
+    expect(p.ratio).toBeCloseTo(10 / 9, 6); // what the average of the two is multiplied by
+    // D209: each year at its own pace, 8 kWh × 1,25 and 10 × 1: the 9 of the plain average was the usage of no year
+    expect(p.restKwh).toBeCloseTo(184 * 10, 6);
     expect(p.low).toBeLessThan(p.total);
-    expect(p.high).toBeGreaterThan(p.total);
+    expect(p.high).toBeCloseTo(p.total, 6);
     expect(p.high - p.low).toBeCloseTo(184 * 2 * 0.2, 6);
+  });
+  it('#1184, D209: a home that halved its usage a year ago is expected at its usage of today', () => {
+    const l = linky('2022-01-01', '2026-06-30', (d) => (d < '2025-01-01' ? 40 : 20));
+    const p = ok<BillProjection>(projectBill(year, '2026-06-30', data(l)));
+    expect(p.refs).toBe(4);
+    expect(p.restKwh / 184).toBeCloseTo(20, 6);
+    // the range keeps its two hypotheses: at this year's pace, and as the highest year was
+    expect(p.low).toBeCloseTo(p.total, 6);
+    expect(p.high - p.total).toBeCloseTo(184 * 20 * 0.2, 6);
+  });
+  it('D209: a year whose start was not read has no pace: it gives way to those that have one', () => {
+    // the archive starts in March 2024, 40 kWh a day until the end of that year, 20 since
+    const l = linky('2024-03-01', '2026-06-30', (d) => (d < '2025-01-01' ? 40 : 20));
+    const p = ok<BillProjection>(projectBill(year, '2026-06-30', data(l)));
+    expect(p.refs).toBe(1);
+    expect(p.restKwh / 184).toBeCloseTo(20, 6);
+    // alone, it counts as it was
+    const only = ok<BillProjection>(projectBill(year, '2026-06-30', data(linky('2025-03-01', '2026-06-30', (d) => (d < '2026-01-01' ? 40 : 20)))));
+    expect([only.refs, only.ratio]).toEqual([1, 1]);
   });
   it('does not take the pace of a period under thirty days', () => {
     const l = linky('2025-01-01', '2026-01-20', (d) => (d < '2026-01-01' ? 10 : 20));
@@ -185,6 +206,33 @@ describe('projectBill: the rest of the period as in the previous years (the rule
     const b = ok<BillProjection>(projectBill(year, '2026-06-30', data(l, p)));
     expect(b.restEnergy).toBeCloseTo(184 * 10 * ((92 * 0.2 + 92 * 0.4) / 184), 6);
     expect(b.restSubscription).toBeCloseTo(92 + 92 * 2, 6);
+  });
+  it('weighs the prices to come by the kWh of their days: a winter price counts for a winter', () => {
+    // 5 kWh a day in summer, 25 from October to December, when the price doubles
+    const p = priceOf([row('2000-01-01', '2026-09-30', 0.2, 365), row('2026-10-01', null, 0.4, 365)]);
+    const l = linky('2025-01-01', '2026-06-30', (d) => (d.slice(5) >= '10-01' ? 25 : 5));
+    const b = ok<BillProjection>(projectBill(year, '2026-06-30', data(l, p)));
+    expect(b.restEnergy).toBeCloseTo(92 * 5 * 0.2 + 92 * 25 * 0.4, 6);
+  });
+  it('a day read in no reference year still weighs its price, at the kWh of an average day', () => {
+    // the meter was silent in December 2025 (under the 10 % allowed), when the price to come doubles
+    const p = priceOf([row('2000-01-01', '2026-11-30', 0.2, 365), row('2026-12-01', null, 0.4, 365)]);
+    const silent = Array.from({ length: 30 }, (_, i) => addDays('2025-12-01', i));
+    const b = ok<BillProjection>(projectBill(year, '2026-02-28', data(linky('2025-01-01', '2026-02-28', 10, silent), p)));
+    expect(b.restEnergy).toBeCloseTo(275 * 10 * 0.2 + 31 * 10 * 0.4, 6);
+  });
+  it('weighs the prices to come at the pace of each year, as the kWh', () => {
+    // 40 kWh a day in 2024 with twice that in December, 20 since: December weighs as at today's pace
+    const p = priceOf([row('2000-01-01', '2026-11-30', 0.2, 365), row('2026-12-01', null, 0.4, 365)]);
+    const l = linky('2024-01-01', '2026-06-30', (d) => (d < '2025-01-01' ? (d >= '2024-12-01' ? 80 : 40) : 20));
+    const b = ok<BillProjection>(projectBill(year, '2026-06-30', data(l, p)));
+    // at the pace ½: 20 then 40 in 2024, 20 and 20 in 2025, so 20 a day then 30 in December
+    expect(b.restEnergy).toBeCloseTo(153 * 20 * 0.2 + 31 * 30 * 0.4, 6);
+  });
+  it('the range keeps the total between its ends when the usage falls', () => {
+    const b = ok<BillProjection>(projectBill(year, '2026-06-30', data(linky('2025-01-01', '2026-06-30', (d) => (d < '2026-01-01' ? 20 : 10)))));
+    expect(b.low).toBeCloseTo(b.total, 6);
+    expect(b.high).toBeGreaterThan(b.total + 100);
   });
   it('passes on why the bill so far is unknown', () => {
     expect(projectBill(year, '2026-06-30', data(new Map()))).toBe('no-meter');
@@ -311,7 +359,7 @@ describe('preferences read back', () => {
 
 describe('billTile: the one tile of the Accueil, each amount with its scope in its label', () => {
   const soFar: BillSoFar = { from: '2026-03-01', to: '2026-11-08', days: 253, measuredDays: 253, missingDays: 0, missingWords: '', kwh: 9000, energy: 1500, subscription: 150, total: 1650, avgPrice: 0.2 };
-  const p: BillProjection = { period: { from: '2026-03-01', end: '2027-02-28' }, soFar, restKwh: 4000, restEnergy: 800, restSubscription: 60, total: 2510, low: 2400, high: 2700, refs: 1, ratio: 1 };
+  const p: BillProjection = { period: { from: '2026-03-01', end: '2027-02-28' }, soFar, restKwh: 4000, restEnergy: 800, restSubscription: 60, total: 2510, low: 2400, high: 2700, refs: 1, ratio: 1, paces: new Map() };
   const month: BillSoFar = { ...soFar, from: '2026-11-01', days: 8, measuredDays: 8, total: 61.4 };
   it('names the period and says the subscription is in', () => {
     const t = billTile(p, month, { monthly: 215, month: 3, count: 11 });
@@ -327,7 +375,7 @@ describe('billTile: the one tile of the Accueil, each amount with its scope in i
   });
   it('#1019: the month is the days read, then those of a year before at the pace of the year', () => {
     const l = linky('2025-01-01', '2026-02-10', (day) => (day < '2026-01-01' ? 10 : 20));
-    const r = projectBill(calendarMonth('2026-02-10'), '2026-02-10', data(l), 1.5) as BillProjection;
+    const r = projectBill(calendarMonth('2026-02-10'), '2026-02-10', data(l), new Map([[1, 1.5]])) as BillProjection;
     expect(r.period).toEqual({ from: '2026-02-01', end: '2026-02-28' });
     expect(r.total).toBeCloseTo(10 * 20 * 0.2 + 18 * 10 * 1.5 * 0.2 + 28, 6);
     expect(calendarMonth('2024-02-10').end).toBe('2024-02-29');
