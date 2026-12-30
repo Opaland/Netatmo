@@ -133,7 +133,6 @@ function render() {
   aside.drawn();
   if (!ds) return;
   dropMovedNotes();
-  idle.follow(state.lockAfter);
   applyTheme();
   const route = currentRoute();
   const key = routeKey(route);
@@ -608,6 +607,8 @@ async function lockApp(idleFor = 0) {
   await start();
 }
 const idle = new IdleLock(() => void lockApp(state.lockAfter));
+// chosen in another tab: followed at once (app.ts, which listens first, has it), not at a redraw that a form being filled puts off
+window.addEventListener('storage', () => idle.follow(state.lockAfter));
 // #255: once per decrypted dataset, not when the household view is toggled.
 onDatasetOpened(() => idle.start(state.lockAfter));
 onDatasetOpened(() => prefetchForOffline(ds!));

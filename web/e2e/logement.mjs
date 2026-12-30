@@ -17,7 +17,7 @@
 // - « Télécharger une sauvegarde chiffrée » pressed twice (#1172): one file, and the button says its label again.
 // Run after `npm run build`: node e2e/logement.mjs (port: E2E_PORT; E2E_BROWSER=webkit|chromium).
 // - two tabs of the home: an invoice typed in one shows in the other, and is not erased by the next one typed there,
-//   a form begun before included.
+//   a form begun before included; the lock delay chosen in one is followed by the other at once.
 // Captures in e2e/screenshots/logement-*.png.
 import { chromium, webkit } from 'playwright';
 import { goto, openDemo, ready, seriousAxe, settled, startPreview, frames, turn } from './lib.mjs';
@@ -552,6 +552,21 @@ try {
     await bill(other, '2025-11-01', '2025-12-31', () => bill(page, '2025-09-01', '2025-10-31'));
     for (const [name, p] of [['l’un', page], ['l’autre', other]])
       await p.locator('#invoice-card .absence-list li').nth(3).waitFor(SHORT).catch(async () => errors.push(`deux onglets, formulaire entamé : ${await p.locator('#invoice-card .absence-list li').count()} facture(s) sur 4 dans ${name}`));
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ Deux onglets : le délai de verrouillage suit même pendant une saisie
+  await part('deux onglets, verrouillage', async () => {
+    const { ctx, page } = await newPage();
+    const other = await ctx.newPage();
+    await other.clock.install();
+    await openDemo(page, base, null, 'parametres-securite');
+    await openDemo(other, base, null, 'outils-facture');
+    await other.fill('#inv-from', '2026-01-01');
+    await page.locator('[data-lock-after]').selectOption('5');
+    await turn(other);
+    await other.clock.fastForward('06:00'); // over the 5 minutes just chosen, under the 15 of before
+    await other.locator('main.lock').waitFor(SHORT).catch(() => errors.push('deux onglets : délai de verrouillage ramené à 5 min dans l’un, l’autre (saisie entamée) reste ouvert après 6 min'));
     await ctx.close();
   });
 
