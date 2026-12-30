@@ -2,14 +2,15 @@
 // absences with what was consumed meanwhile (S-4.10). Filled into placeholders left by
 // analyse.ts. Absences are computed here only: the edits are kept on this device,
 // encrypted with the data key, and never sent anywhere (the AI included).
-import { MONTHS_SHORT, addDays, minusYears } from '../aggregate';
+import { addDays, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded, rerender } from '../app';
 import { calendarChart } from '../charts';
 import { loadNote, noteKept, updateNote } from '../local-store';
 import { loadRoomState } from '../data';
 import { bedroomGrouping } from '../windows';
 import { AUTO_AWAY_DELAY_H, type AwayRun, absenceSaving, homeAbsences, roomOnlyAway, shiftBack } from '../away';
-import { dayLong, dayShort, seasonLabel } from '../glossary';
+import { UNMEASURED } from '../unmeasured';
+import { dayLong, dayShort, plural, seasonLabel } from '../glossary';
 import {
   ABSENCE_MIN_DAYS,
   ABSENCE_RATIO,
@@ -20,6 +21,8 @@ import {
   type Period,
   WATER_CUT,
   absencePeriods,
+  absentDays,
+  savedWhen,
   absenceRefusal,
   dayTypeCost,
   lowDays,
@@ -41,7 +44,7 @@ import { lsKey, sourceKey } from '../scope';
 import { alertHtml, switchField, countedText } from '../components';
 
 const num1 = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-const shortDate = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS_SHORT[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+const shortDate = (d: string) => dayShort(d, true);
 
 function put(id: string, markup: string) {
   const el = document.getElementById(id);
@@ -244,9 +247,9 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
   let totalSaved = 0;
   const rows = shown.map((p, i) => {
     const s = summarizeAbsence(p, heat, water, expect);
-    const heatPct = s.heatExpected ? Math.round((s.heat / s.heatExpected) * 100) : null;
+    const heating = s.heatDays ? `${fmtKwh(s.heat)}${s.heatDays < s.days ? ` sur ${plural(s.heatDays, 'jour relevé', 'jours relevés')}` : ''}` : UNMEASURED;
     const waterEur = s.waterCut === false ? waterCost(water, p.from, p.to) : 0;
-    totalWater += s.waterCut === false ? s.water : 0;
+    if (s.waterCut === false) totalWater += s.water;
     totalWaterEur = totalWaterEur === null || waterEur === null ? null : totalWaterEur + waterEur;
     if (s.waterCut !== null) waterRead++;
     const water_ = s.waterCut === null ? '' : s.waterCut ? ' · chauffe-eau coupé' : ` · chauffe-eau resté en marche : ${fmtKwh(s.water)}${waterEur !== null ? `, <strong>${euros(waterEur)}</strong>` : ''}`;
@@ -272,7 +275,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
             })()
         : '';
     return `<li><div>${span}</div>
-      <div class="hint">Chauffage ${fmtKwh(s.heat)}${heatPct !== null ? ` (${heatPct} % de l'habituel à cette météo)` : ''}${saved}${water_}</div>
+      <div class="hint">Chauffage ${heating}${s.heatPct !== null ? ` (${s.heatPct} % de l'habituel à cette météo)` : ''}${saved}${water_}</div>
       ${delay}
       <button type="button" class="link" data-absence="${i}">${p.manual ? 'Retirer cette période' : 'Ce n\'était pas une absence'}</button></li>`;
   });
@@ -286,7 +289,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
     <div class="card-head"><h2>Absences probables <small class="muted">et consommation pendant celles-ci</small></h2></div>
     ${
       list.length
-        ? `<p>${list.length} période${list.length > 1 ? 's' : ''} (points sur le calendrier).${totalSaved >= 1 ? ` Chauffage économisé pendant ces absences : <strong>${fmtEur(totalSaved)}</strong> environ.` : ''}${
+        ? `<p>${list.length} période${list.length > 1 ? 's' : ''} (points sur le calendrier).${totalSaved >= 1 ? ` Chauffage économisé ${savedWhen(shown.length, list.length)} : <strong>${fmtEur(totalSaved)}</strong> environ.` : ''}${
             totalWater > 0
               ? ` Le chauffe-eau est resté en marche : <strong>${fmtKwh(totalWater)}${totalWaterEur !== null ? `, ${euros(totalWaterEur)}` : ''}</strong> sur les absences listées. Coupé au départ, il n’aurait coûté que la remise en chauffe du ballon au retour.`
               : waterRead
@@ -320,9 +323,8 @@ function historyAbsences(list: ReturnType<typeof absences>): string {
   const last = lastDay();
   const season = (y: number) => [`${y}-09-01`, `${y + 1}-08-31`] as const;
   const cur = Number(last.slice(5, 7)) >= 9 ? Number(last.slice(0, 4)) : Number(last.slice(0, 4)) - 1;
-  const days = (from: string, to: string) => list.reduce((n, p) => n + daysOf(p).filter((d) => d >= from && d <= to).length, 0);
-  const now = days(...season(cur));
-  const before = days(...season(cur - 1));
+  const now = absentDays(list, ...season(cur));
+  const before = absentDays(list, ...season(cur - 1));
   if (!now && !before) return '';
   const label = seasonLabel;
   const recent = list.filter((p) => p.to >= season(cur - 1)[0]).slice(0, 4);

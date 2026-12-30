@@ -86,8 +86,8 @@ export function preferRoom30(hourly: Hourly | null, from30: Hourly): Hourly {
   return out;
 }
 
-/** Average kWh per half hour of the day (48 values) over the days of [from, to] with data, and that count. */
-export function halfHourProfile(r30: Room30, rooms: Set<string>, from: string, to: string, roomMap?: Map<string, string>): { profile: number[]; days: number } {
+/** Average kWh per half hour of the day (48 values) over the days of [from, to] with data (null when there is none), and that count. */
+export function halfHourProfile(r30: Room30, rooms: Set<string>, from: string, to: string, roomMap?: Map<string, string>): { profile: (number | null)[]; days: number } {
   const sum = new Array(SLOTS).fill(0);
   const days = new Set<string>();
   for (const [raw, perDay] of r30) {
@@ -100,7 +100,7 @@ export function halfHourProfile(r30: Room30, rooms: Set<string>, from: string, t
       e.forEach((v, i) => (sum[i] += v ?? 0));
     }
   }
-  return { profile: sum.map((v) => (days.size ? v / days.size : 0)), days: days.size };
+  return { profile: sum.map((v) => (days.size ? v / days.size : null)), days: days.size };
 }
 
 export interface Drop {

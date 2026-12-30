@@ -256,10 +256,22 @@ export const teleworkDaysOf = (raw: unknown): number[] =>
 /** Under this a day (kWh), the water heater was cut for the absence: it only shows its electronics. */
 export const WATER_CUT = 0.3;
 
+/** Distinct days of absence inside [from, to]: a period added over a detected one counts its days once. */
+export function absentDays(list: Period[], from: string, to: string): number {
+  const days = new Set<string>();
+  for (const p of list) for (let d = p.from > from ? p.from : from; d <= p.to && d <= to; d = addDays(d, 1)) days.add(d);
+  return days.size;
+}
+
+/** Which absences the total saved is about: the card lists the `shown` latest ones only. */
+export const savedWhen = (shown: number, all: number): string => (shown < all ? `pendant les ${shown} plus récentes, listées ci-dessous` : 'pendant ces absences');
+
 export interface AbsenceSummary {
   days: number;
-  heat: number;
-  heatExpected: number | null; // usual heating at that weather, from the signature
+  heatDays: number; // days with a heating reading: the others are missing, not 0
+  heat: number; // over heatDays
+  heatExpected: number | null; // usual heating at that weather, from the signature, over the days read
+  heatPct: number | null; // heating in % of the usual, over the days with both
   water: number;
   /**
    * The water heater was cut: judged on the days read between the departure and the return (that
@@ -277,13 +289,16 @@ export function summarizeAbsence(
   let h = 0;
   let w = 0;
   let e = 0;
+  let judgedHeat = 0;
   let eDays = 0;
+  let hDays = 0;
   let n = 0;
   const read: number[] = [];
   const inside: number[] = [];
   for (let d = p.from; d <= p.to; d = addDays(d, 1)) {
     n++;
-    h += heat.get(d) ?? 0;
+    const kh = heat.get(d);
+    if (kh !== undefined) (h += kh), hDays++;
     const k = water.get(d);
     if (k !== undefined) {
       w += k;
@@ -291,8 +306,8 @@ export function summarizeAbsence(
       if (d > p.from && d < p.to) inside.push(k);
     }
     const x = expect?.(d) ?? null;
-    if (x !== null) (e += x), eDays++;
+    if (x !== null && kh !== undefined) (e += x), (judgedHeat += kh), eDays++;
   }
   const judged = inside.length ? inside : read;
-  return { days: n, heat: h, heatExpected: eDays ? e : null, water: w, waterCut: judged.length ? judged.reduce((a, b) => a + b, 0) < WATER_CUT * judged.length : null };
+  return { days: n, heatDays: hDays, heat: h, heatExpected: eDays ? e : null, heatPct: e > 0 ? Math.round((judgedHeat / e) * 100) : null, water: w, waterCut: judged.length ? judged.reduce((a, b) => a + b, 0) < WATER_CUT * judged.length : null };
 }

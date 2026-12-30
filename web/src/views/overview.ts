@@ -12,7 +12,7 @@ import {
 } from '../aggregate';
 import { ds, rawDataset, setState, state } from '../app';
 import { type Series, barChart } from '../charts';
-import { OTHER, activeRooms, avgPrice, catColor, esc, eurOf, firstDay, fmtKwh, lastDay, nf0, roomColor, roomGroup, roomName, seg, table, tableToggle, UNMEASURED_CELL } from '../ui';
+import { OTHER, activeRooms, avgPrice, catColor, esc, eurOf, firstDay, fmtKwh, lastDay, nf0, roomColor, roomGroup, roomName, seg, table, tableToggle, UNMEASURED, UNMEASURED_CELL } from '../ui';
 import { rangeLabel, usageLabel } from '../glossary';
 import { periodBar } from '../components';
 import { HISTORY_FIXED, historyPeriod } from '../period-default';
@@ -36,13 +36,16 @@ export function historyPeriods(): [string, string][] {
 /** The period shown: the remembered one, or the default of Historique (D115, period-default.ts). */
 const shownPeriod = () => historyPeriod(state.period, ds!.meta.years);
 
+/** Its days, never before the first one of the data: months not collected are no months at 0 kWh. */
 function periodRange(): [string, string] {
   const last = lastDay();
+  const first = firstDay();
+  const since = (from: string) => (from > first ? from : first);
   const p = shownPeriod();
-  if (p === 'all') return [firstDay(), last];
-  if (p === '12m') return [addDays(minusYears(last), 1), last];
-  if (p === '30d') return [addDays(last, -29), last];
-  return [`${p}-01-01`, `${p}-12-31` < last ? `${p}-12-31` : last];
+  if (p === 'all') return [first, last];
+  if (p === '12m') return [since(addDays(minusYears(last), 1)), last];
+  if (p === '30d') return [since(addDays(last, -29)), last];
+  return [since(`${p}-01-01`), `${p}-12-31` < last ? `${p}-12-31` : last];
 }
 
 /**
@@ -91,14 +94,24 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
   const shares = (['heating', 'water_heater'] as Category[])
     .filter((c) => byCat.get(c))
     .map((c) => ({ c, v: byCat.get(c)!, p: (byCat.get(c)! / periodTotal) * 100 }));
-  const periodEur = eurOf(records, from, to);
+  // #1190: « Chambres » uses 0 once every bedroom is switched off, not from the first one (the others are then only not measured)
+  const stops = new Map(stoppedRooms().map((s) => [s.room, s.from] as const));
+  const stopFrom = new Map<string, string>();
+  for (const room of new Set(rawDataset()!.records.map((r) => r.room))) {
+    const k = ds!.roomMap?.get(room) ?? room;
+    const from = stops.get(room) ?? '9999';
+    if (from > (stopFrom.get(k) ?? '')) stopFrom.set(k, from);
+  }
+  // not one reading in the period: « non mesuré », unless all that is shown was switched off on purpose (it used 0)
+  const none = !byCat.size && [...new Set(records.map((r) => r.room))].some((k) => stopFrom.get(k)! > from);
+  const periodEur = none ? '' : eurOf(records, from, to);
   view.innerHTML = html`
   <section class="card" id="explore-card">
     <div class="card-head">
       <h2>Consommation en détail <small class="muted">kWh</small></h2><span class="card-period">${esc(rangeLabel(from, to))}</span>
     </div>
     ${exploreBar(period, gran, yearOk)}
-    <p class="period-total"><strong>${fmtKwh(periodTotal)}</strong>${uncertainDays(records, new Set(), from, to).size ? ` <small class="muted">${INCOMPLETE}</small>` : ''} ${periodEur ? `· ${periodEur} ${ENERGY_ONLY}` : ''}${estimatedNote(records, from, to)}</p>
+    <p class="period-total"><strong>${none ? UNMEASURED : fmtKwh(periodTotal)}</strong>${!none && uncertainDays(records, new Set(), from, to).size ? ` <small class="muted">${INCOMPLETE}</small>` : ''} ${periodEur ? `· ${periodEur} ${ENERGY_ONLY}` : ''}${estimatedNote(records, from, to)}</p>
     ${
       shares.length > 1
         ? `<div class="share" aria-hidden="true">${shares
@@ -118,14 +131,6 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
     split === 'category'
       ? (['heating', 'water_heater'] as string[]).filter((k) => set.groups.has(k))
       : [...activeRooms().map((r) => r.id), OTHER].filter((k) => set.groups.has(k));
-  // #1190: « Chambres » uses 0 once every bedroom is switched off, not from the first one (the others are then only not measured)
-  const stops = new Map(stoppedRooms().map((s) => [s.room, s.from] as const));
-  const stopFrom = new Map<string, string>();
-  for (const room of new Set(rawDataset()!.records.map((r) => r.room))) {
-    const k = ds!.roomMap?.get(room) ?? room;
-    const from = stops.get(room) ?? '9999';
-    if (from > (stopFrom.get(k) ?? '')) stopFrom.set(k, from);
-  }
   const ser: Series[] = order.map((k) => ({
     name: split === 'category' ? usageLabel(k as Category) : roomName(k),
     color: split === 'category' ? catColor(k as Category) : roomColor(k),
@@ -148,6 +153,7 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
       ['Période', ...ser.map((s) => s.name), 'Total'],
       labels
         .map((l, i) => {
+          if (ser.every((s) => s.data[i] === null)) return [esc(l), ...ser.map(() => UNMEASURED_CELL), UNMEASURED_CELL];
           const sum = ser.reduce((a, s) => a + (s.data[i] ?? 0), 0);
           return [esc(l), ...ser.map((s) => s.data[i] ?? UNMEASURED_CELL), lost[i].uncertain ? `${nf0.format(sum)} <small class="muted">${INCOMPLETE}</small>` : sum];
         })

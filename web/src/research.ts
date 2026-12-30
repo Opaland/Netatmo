@@ -150,14 +150,15 @@ export function researchDocument(input: ResearchInput, opts: ResearchOptions): R
       if (h) push(h[0], h[1], 1, name, 'energy', v, 'kWh', 4);
     }
   }
-  const linkyHours = new Map<string, number>();
+  // an hour whose other half hour is missing is not written: half of it would pass for the whole
+  const linkyHours = new Map<string, number[]>();
   for (const [k, wh] of input.curve ?? []) {
     const hk = k.slice(0, 13);
-    if (ok(wh)) linkyHours.set(hk, (linkyHours.get(hk) ?? 0) + wh / 1000);
+    if (ok(wh)) (linkyHours.get(hk) ?? linkyHours.set(hk, []).get(hk)!).push(wh / 1000);
   }
-  for (const [k, v] of linkyHours) {
+  for (const [k, halves] of linkyHours) {
     const h = hourKey(k);
-    if (h) push(h[0], h[1], 1, 'logement', 'energy', v, 'kWh', 4);
+    if (h && halves.length === 2) push(h[0], h[1], 1, 'logement', 'energy', halves[0] + halves[1], 'kWh', 4);
   }
   for (const [id, m] of input.stationHourly ?? []) {
     const name = modules.get(id);

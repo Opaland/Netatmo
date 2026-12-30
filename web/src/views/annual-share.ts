@@ -2,9 +2,9 @@
 // the entry chunk):
 // - S-6.3: offer comparator and maximum power (Linky) of the report year;
 // - S-6.4: anonymised report for a third party (pseudonyms, no names, ids, hourly data or station).
-import { type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, total } from '../aggregate';
+import { type DayRecord, MONTHS_SHORT, monthlyByYear, total } from '../aggregate';
 import { type AnonReport, anonReportHtml, leaks } from '../anon';
-import { daySplits, djuBetween, offPeakShares, roomDeltas } from '../analysis';
+import { daySplits, offPeakShares, roomDeltas } from '../analysis';
 import { activeRooms, ds } from '../app';
 import { cssVar, disposeAll } from '../charts';
 import { periodAt } from '../offers';
@@ -14,7 +14,8 @@ import { html } from '../trusted';
 import { leaseWindow, tenant } from '../tenant';
 import { alertHtml } from '../components';
 import { localDay } from '../glossary';
-import { comparedYears } from './offline-rooms';
+import { coldTotal, comparedCold } from '../dju';
+import { unmeasuredIn } from '../room-offline';
 import { coveredYear, monthKeys } from '../periods';
 import { monthsChart, yearComparison } from './report';
 
@@ -60,19 +61,23 @@ function anonData(choice: number | 'lease'): AnonReport {
   const year = Number(to.slice(0, 4));
   const all = d.records;
   const yr = all.filter((r) => r.day >= from && r.day <= to);
-  // A lease is never compared with the days before it (another occupant, or none).
-  const prev = isLease ? [] : all.filter((r) => r.day >= `${year - 1}-01-01` && r.day <= minusYears(to));
+  // A lease is never compared with the days before it (another occupant, or none). A year is compared as the
+  // full report compares it: the same window of both years, from the first day of data of the year before.
+  const cmpYear = isLease ? null : yearComparison(year);
+  const win = cmpYear?.win ?? null;
+  const both = cmpYear?.both ?? null;
+  const prev = win ? all.filter((r) => r.day >= win.prevFrom && r.day <= win.prevTo) : [];
   const sum = (rs: DayRecord[], cat?: string) => rs.reduce((s, r) => s + (!cat || r.cat === cat ? r.kwh : 0), 0);
-  // #1027: the changes on the days read in both years, as the full report says them
-  const both = isLease || !prev.length ? null : comparedYears(all, from, to);
-  const cold = d.weather ? djuBetween(d.weather, from, to) : null;
-  const coldPrev = d.weather && !isLease ? djuBetween(d.weather, `${year - 1}-01-01`, minusYears(to)) : null;
   const byDay = new Map<string, number>();
   for (const r of yr) byDay.set(r.day, (byDay.get(r.day) ?? 0) + r.kwh);
   const peak = [...byDay].reduce<{ day: string; kwh: number } | null>((b, [day, kwh]) => (!b || kwh > b.kwh ? { day, kwh } : b), null);
   const deltas = roomDeltas(isLease ? yr : all, from, to);
-  const changes = both ? roomDeltas(both.records, from, to) : deltas;
-  const cmp = both ? { now: total(both.records, from, to), before: total(both.records, minusYears(from), minusYears(to)) } : null;
+  // #1027: the changes on the days read in both years, as the full report says them
+  const changes = win && both ? roomDeltas(both.records, win.from, win.to) : deltas;
+  const cmp = win && both ? { now: total(both.records, win.from, win.to), before: total(both.records, win.prevFrom, win.prevTo) } : null;
+  const inWindow = win ? roomDeltas(all, win.from, win.to) : deltas;
+  /** The kWh of a room on [f, t], null without a reading of it there (a room switched off on purpose used 0). */
+  const read = (room: string, f: string, t: string, v: number) => (both?.ids.has(room) && unmeasuredIn(all.filter((r) => r.room === room), f, t) ? null : v);
   const heatNow = sum(yr, 'heating');
   const first = yr[0]?.day ?? from;
   return {
@@ -85,15 +90,17 @@ function anonData(choice: number | 'lease'): AnonReport {
     compared: cmp,
     comparedNote: both ? [both.names.length ? 'hors pièces sans assez de relevés les deux années' : '', both.days].filter(Boolean).join(' · ') : '',
     heating: heatNow,
-    water: sum(yr, 'water_heater'),
+    water: unmeasuredIn(all.filter((r) => r.cat === 'water_heater'), from, to) ? null : sum(yr, 'water_heater'),
     cost: costOf(all, isLease ? from : covered.covFrom, to, true), // #1222: as the full report
-    dju: cold && cold.days ? cold.dju : null, // the cold of the whole period, whatever the days compared
-    djuPrev: coldPrev && coldPrev.days ? coldPrev.dju : null,
-    climate: isLease ? null : yearComparison(year).climate,
+    dju: d.weather ? coldTotal(d.weather, isLease ? from : covered.covFrom, to) : null, // the cold of the whole period, whatever the days compared
+    coldCompared: d.weather && win ? comparedCold(d.weather, win.from, win.to, win.cut) : null,
+    window: win?.cut ? win.label : null,
+    noYearBefore: !isLease && !win,
+    climate: cmpYear?.climate ?? null,
     peak,
     rooms: activeRooms()
       .filter((r) => deltas.has(r.id))
-      .map((r) => ({ id: r.id, category: r.category, now: deltas.get(r.id)!.now, before: deltas.get(r.id)!.before, compared: both?.ids.has(r.id) ? null : (changes.get(r.id) ?? null) })),
+      .map((r) => ({ id: r.id, category: r.category, now: deltas.get(r.id)!.now, before: deltas.get(r.id)!.before, ...(win ? { cells: { now: read(r.id, win.from, win.to, inWindow.get(r.id)!.now), before: read(r.id, win.prevFrom, win.prevTo, inWindow.get(r.id)!.before) } } : {}), compared: both?.ids.has(r.id) ? null : (changes.get(r.id) ?? null) })),
     estimated: [...d.estimated].some((k) => (isLease ? k.slice(-10) >= from && k.slice(-10) <= to : k.slice(-10).startsWith(String(year)))),
     sources: ['Intuis', d.weather ? `météo ${d.meta.weather_source === 'netatmo' ? 'station Netatmo (extérieur)' : 'Open-Meteo'}` : '', (d.linky.size || d.pmax.size) && !tenant().on ? 'compteur Linky' : '']
       .filter(Boolean)

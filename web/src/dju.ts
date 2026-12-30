@@ -1,7 +1,8 @@
 // #464: what a degree-day total is made of — base, method, source — and whether its span is
 // complete, said on every screen that shows a total (Historique → Année par année, Rapport).
-import { MIN_DJU_SPAN, addDays } from './aggregate';
-import { DJU_BASE, type Weather, djuBetween } from './analysis';
+import { MIN_DJU_SPAN, addDays, pairOf } from './aggregate';
+import { DJU_BASE, type Weather, dju, djuBetween } from './analysis';
+import { MIN_COMPARED_DAYS } from './room-offline';
 
 const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 
@@ -27,6 +28,47 @@ export function djuSpan(weather: Weather, from: string, to: string): { dju: numb
   let expected = 0;
   for (let d = from; d <= to; d = addDays(d, 1)) expected++;
   return { dju, days, missing: expected - days };
+}
+
+/** Said in place of the change when comparedCold is null. */
+export const TOO_FEW_COLD = 'trop peu de jours de température connus les deux années pour comparer';
+
+export interface ComparedCold {
+  now: number;
+  before: number;
+  /** Days of [from, to] compared. */
+  days: number;
+  /** Said after the change: the days it is taken on, or why there is none. '' when both spans are whole. */
+  note: string;
+}
+
+/**
+ * The cold of [from, to] against the same days a year earlier, on the days that have a temperature in both
+ * years: a day without one counts no degree day, half a year of them would make « +98 % de froid ».
+ * `cut`: the span is not the whole year shown beside it (the collection started late), so its days are said.
+ */
+export function comparedCold(weather: Weather, from: string, to: string, cut = false): ComparedCold | null {
+  let [now, before, days, missing] = [0, 0, 0, 0];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const pair = pairOf(d); // a February 29th goes alone
+    const a = weather.get(d);
+    const b = pair ? weather.get(pair) : undefined;
+    if (!a || (pair && !b)) {
+      missing++;
+      continue;
+    }
+    now += dju(a);
+    if (b) before += dju(b);
+    days++;
+  }
+  if (missing && days < MIN_COMPARED_DAYS) return null;
+  return { now, before, days, note: missing || cut ? `sur les ${days} jours connus les deux années` : '' };
+}
+
+/** « 1 930 », « au moins 1 930 » when days without a temperature count none. */
+export function coldTotal(weather: Weather, from: string, to: string): string | null {
+  const s = djuSpan(weather, from, to);
+  return s.days ? `${s.missing ? 'au moins ' : ''}${nf0.format(s.dju)}` : null;
 }
 
 export interface YearCold {

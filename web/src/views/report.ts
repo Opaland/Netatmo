@@ -1,7 +1,7 @@
 // Printable annual report ("Rapport annuel").
 import { type Category, type DayRecord, MONTHS_SHORT, minusYears, monthlyByYear, onWeather, pctChange, perDjuChange, rawRecords } from '../aggregate';
 import { djuBetween, fitSeason, roomDeltas, signaturePoints } from '../analysis';
-import { djuMethodText } from '../dju';
+import { TOO_FEW_COLD, coldTotal, comparedCold, djuMethodText } from '../dju';
 import { ds, rerender, setState, state } from '../app';
 import { type ClimateFigures, climateSentence } from '../climate-line';
 import { barChart } from '../charts';
@@ -165,8 +165,9 @@ export function renderReport(view: HTMLElement) {
   const tot = sum(yr);
   // the subscription is counted on the covered days only (not before the collection started)
   const cost = costOf(all, covFrom, end, true);
-  // the cold written is the one of the whole period, whatever the days compared
-  const cold = ds!.weather && win ? { now: djuBetween(ds!.weather, cmpFrom, cmpTo).dju, before: djuBetween(ds!.weather, win.prevFrom, win.prevTo).dju } : null;
+  // the cold written is the one of the whole period, whatever the days compared; its change, on the days known both years
+  const coldYear = ds!.weather && win ? coldTotal(ds!.weather, covFrom, end) : null;
+  const cold = coldYear ? comparedCold(ds!.weather!, cmpFrom, cmpTo, win!.cut) : null;
   const deltas = roomDeltas(all, cmpFrom, cmpTo);
   const changes = both ? roomDeltas(comparable, cmpFrom, cmpTo) : deltas; // #1027: on the days read
   const ranked = roomDeltas(all, from, end);
@@ -220,7 +221,7 @@ export function renderReport(view: HTMLElement) {
           : ''
       }
       ${waterNone ? `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${fmtKwh(sum(yr, 'heating'))}</p><p class="kpi-sub">chauffage seul : chauffe-eau non mesuré en ${year}</p></article>` : `<article class="kpi"><p class="t-tile">Chauffage / chauffe-eau</p><p class="kpi-value">${nf0.format((sum(yr, 'heating') / Math.max(tot, 1)) * 100)} % / ${nf0.format((sum(yr, 'water_heater') / Math.max(tot, 1)) * 100)} %</p><p class="kpi-sub">${fmtKwh(sum(yr, 'heating'))} · ${fmtKwh(sum(yr, 'water_heater'))}</p></article>`}
-      ${cold ? `<article class="kpi"><p class="t-tile">Froid de l'année (degrés-jours)</p><p class="kpi-value">${nf0.format(cold.now)}</p><p class="kpi-sub">${delta(cold.now, cold.before, `de froid vs ${year - 1}`)}</p></article>` : ''}
+      ${coldYear ? `<article class="kpi"><p class="t-tile">Froid de l'année (degrés-jours)</p><p class="kpi-value">${coldYear}</p><p class="kpi-sub">${cold ? `${delta(cold.now, cold.before, `de froid vs ${year - 1}`)}${cold.note ? `<br><small class="muted">${esc(cold.note)}</small>` : ''}` : TOO_FEW_COLD}</p></article>` : ''}
     </div>
     <h3>Faits marquants</h3>
     <ul class="facts">
