@@ -276,6 +276,18 @@ def _per_dju_change(
     return a, b, (a / b - 1) * 100
 
 
+def off_peak_column(store: Store) -> int:
+    """The off-peak column (1 or 2) of the tariff detail, as the app reads it (web/src/analysis.ts
+    offPeakColumn): the one where the water heaters of the home draw the most."""
+    merged = store.section("tariffs")
+    c1 = c2 = 0.0
+    for r in store.meta.get("rooms", []):
+        if r.get("category") == WATER_HEATER:
+            for v in merged.get(r["id"], {}).values():
+                c1, c2 = c1 + v[1], c2 + v[2]
+    return 1 if c1 > c2 else 2
+
+
 def _energy_cost(
     store: Store, rooms: dict, contract: list[dict], first: str, last: str, skip: frozenset[str] = frozenset()
 ) -> float | None:
@@ -286,12 +298,7 @@ def _energy_cost(
     web/src/__fixtures__/cout-heures-creuses.json."""
     # #550: the year files read as the app reads them (a day in two files once, its own year's value)
     merged = store.section("tariffs")
-    water = {r["id"] for r in store.meta.get("rooms", []) if r.get("category") == WATER_HEATER}
-    c1 = c2 = 0.0
-    for rid in water:
-        for v in merged.get(rid, {}).values():
-            c1, c2 = c1 + v[1], c2 + v[2]
-    off = 1 if c1 > c2 else 2
+    off = off_peak_column(store)
     on = 3 - off
     shares: dict[str, float] = {}
     all_off = all_tot = 0.0
@@ -606,6 +613,7 @@ def compute_facts(
             facts["evolution_a_climat_egal_pct"] = round(change[2])
     # Estimated cost under the shared contract (S-12.1), when there is one
     contract = meta.get("contract")
+    price = _price_at(contract, last) if contract else None
     if contract:
         cost = _energy_cost(store, rooms, contract, first, last, skip)
         if cost is not None:
@@ -617,22 +625,21 @@ def compute_facts(
             )
             if prev:
                 facts["cout_energie_estime_eur_annee_precedente"] = round(prev)
-            p = _price_at(contract, last)
-            if p:
-                facts["abonnement_eur_par_mois"] = round(p[0] / 12, 2)
-                if p[1] != p[2]:
-                    facts["prix_kwh_heures_creuses_eur"] = round(p[1], 4)
-                    facts["prix_kwh_heures_pleines_eur"] = round(p[2], 4)
+            if price:
+                facts["abonnement_eur_par_mois"] = round(price[0] / 12, 2)
+                if price[1] != price[2]:
+                    facts["prix_kwh_heures_creuses_eur"] = round(price[1], 4)
+                    facts["prix_kwh_heures_pleines_eur"] = round(price[2], 4)
                 else:
-                    facts["prix_kwh_eur"] = round(p[1], 4)
+                    facts["prix_kwh_eur"] = round(price[1], 4)
     # Tariff split and room temperatures over the month
     t1 = t2 = 0.0
     temps: dict[str, list[float | None]] = {}
     estimated = 0
     doc = store.doc(month[:4])
-    for days in doc.get("tariffs", {}).values():
+    for rid, days in doc.get("tariffs", {}).items():
         for d, v in days.items():
-            if first <= d <= last:
+            if rid in rooms and first <= d <= last:
                 t1 += v[1] / 1000
                 t2 += v[2] / 1000
     for rid, days in doc.get("temps", {}).items():
@@ -646,8 +653,11 @@ def compute_facts(
                 ]
     for days in doc.get("estimated", {}).values():
         estimated += sum(1 for d in days if first <= d <= last)
-    if t1 + t2:
-        facts["tarif_1_kwh"], facts["tarif_2_kwh"] = r1(t1), r1(t2)
+    if t1 and t2 and not (price and price[1] == price[2]):  # one price: the two columns say nothing
+        # named: Intuis only numbers them, and « tarif 1 » is peak in one home, off-peak in another
+        off, on = (t1, t2) if off_peak_column(store) == 1 else (t2, t1)
+        facts["radiateurs_et_chauffe_eau_heures_creuses_kwh"] = r1(off)
+        facts["radiateurs_et_chauffe_eau_heures_pleines_kwh"] = r1(on)
     if temps:
         facts["temperatures_pieces_moyenne_et_consigne"] = temps
     if estimated:
