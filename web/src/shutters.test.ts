@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addDays } from './aggregate';
 import type { Hourly, Weather } from './analysis';
-import { type VoletsDoc, changeNotes, compareShutters, evenings, lastReceived, loadNotes, nightHours, nights, notesCsv, parseNotesCsv, recentFailures, shutterNames, summarize } from './shutters';
+import { type VoletsDoc, changeNotes, compareShutters, evenings, importText, lastReceived, loadNotes, nightHours, nights, notesCsv, parseNotesCsv, recentFailures, shutterNames, summarize } from './shutters';
 
 describe('shutters notes (S-9.6)', () => {
   beforeEach(() => {
@@ -25,11 +25,25 @@ describe('shutters notes (S-9.6)', () => {
   it('exports and re-imports as CSV', () => {
     const csv = notesCsv(['2025-01-01', '2025-01-03']);
     expect(csv).toBe('date;volets_fermes\r\n2025-01-01;1\r\n2025-01-03;1\r\n');
-    expect(parseNotesCsv(csv)).toEqual(['2025-01-01', '2025-01-03']);
-    expect(parseNotesCsv('2025-13-45\n2025-02-30;1\n2024-02-29')).toEqual(['2024-02-29']); // #1085: real days only
+    expect(parseNotesCsv(csv).days).toEqual(['2025-01-01', '2025-01-03']);
+    expect(parseNotesCsv('2025-13-45\n2025-02-30;1\n2024-02-29').days).toEqual(['2024-02-29']); // #1085: real days only
     // our file opened then saved by a French spreadsheet: its days are written its own way
-    expect(parseNotesCsv('\ufeffdate;volets_fermes\r\n01/02/2025;1\r\n"02/02/2025";0\r\n31/02/2025;1\r\n')).toEqual(['2025-02-01']);
-    expect(parseNotesCsv('2025-02-01,0\n"2025-02-02";oui\n2025-02-03')).toEqual(['2025-02-02', '2025-02-03']);
+    expect(parseNotesCsv('\ufeffdate;volets_fermes\r\n01/02/2025;1\r\n"02/02/2025";0\r\n31/02/2025;1\r\n').days).toEqual(['2025-02-01']);
+    expect(parseNotesCsv('2025-02-01,0\n"2025-02-02";oui\n2025-02-03').days).toEqual(['2025-02-02', '2025-02-03']);
+  });
+
+  it('un fichier au mois d’abord est refusé en entier, en disant le format attendu', () => {
+    const us = parseNotesCsv('date;volets_fermes\r\n01/02/2026;1\r\n01/13/2026;1\r\n');
+    expect(us).toEqual({ days: [], skipped: 0, monthFirst: '01/13/2026' }); // 1 February would be a 2 January misread
+    expect(importText(us)).toMatch(/^Rien n’a été importé.*01\/13\/2026.*jour\/mois\/année/);
+  });
+
+  it('les lignes écartées sont comptées et dites, ni le titre ni un soir à 0', () => {
+    const read = parseNotesCsv('\ufeffdate;volets_fermes\r\n01/02/2025;1\r\n02/02/2025;0\r\n31/02/2025;1\r\nhier;1\r\n\r\n');
+    expect(read).toEqual({ days: ['2025-02-01'], skipped: 2, monthFirst: null });
+    expect(importText(read)).toBe('1 soir importé. 2 lignes écartées, sans date lisible.');
+    expect(importText(parseNotesCsv('2025-02-01\n2025-02-02'))).toBe('2 soirs importés.');
+    expect(importText(parseNotesCsv('demain'))).toBe('Aucun soir trouvé dans ce fichier.');
   });
 
   it('night runs from 22 h to 7 h', () => {

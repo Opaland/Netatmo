@@ -601,7 +601,7 @@ describe('#359 fuzz : préférences relues de cet appareil', () => {
     fuzz('parseNotesCsv', (r) => {
       const day = () => pick(r, ['2026-01-15', '2024-02-29', '2025-02-29', '2025-13-45', '2026-00-00', ...STRINGS]);
       const text = r() < 0.1 ? randomString(r) : Array.from({ length: Math.floor(r() * 5) }, () => `${day()}${pick(r, ['', ';1', ';0', ',non'])}`).join('\n');
-      const days = parseNotesCsv(text);
+      const { days } = parseNotesCsv(text);
       assert(days.every(realDay), `jour ${days}`);
       assert(days.every((d, i) => i === 0 || days[i - 1] < d), 'ordre ou doublon');
     });

@@ -16,6 +16,7 @@ import {
   changeNotes,
   compareShutters,
   evenings,
+  importText,
   lastReceived,
   loadNotes,
   nights,
@@ -250,8 +251,8 @@ function onChange(zone: HTMLElement, t: HTMLInputElement) {
     update(zone, (now) => (on ? [...now, d] : now.filter((x) => x !== d)));
   } else if (t.dataset.shutters === 'import' && t.files?.[0]) {
     void t.files[0].text().then((text) => {
-      const days = parseNotesCsv(text);
-      update(zone, (now) => [...now, ...days], days.length ? `${days.length > 1 ? `${days.length} soirs importés` : `${days.length} soir importé`}.` : 'Aucune date trouvée dans ce fichier.');
+      const read = parseNotesCsv(text);
+      update(zone, (now) => [...now, ...read.days], importText(read));
     });
   }
 }

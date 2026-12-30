@@ -46,16 +46,40 @@ export function notesCsv(days: string[]): string {
   return ['date;volets_fermes', ...days.map((d) => `${d};1`)].join('\r\n') + '\r\n';
 }
 
+export interface ReadNotes {
+  days: string[];
+  /** Lines without a day that can be read (the title of the columns and the evenings at 0 apart). */
+  skipped: number;
+  /** A date written month first (« 12/31/2025 »): no day of the file is sure, none is taken. */
+  monthFirst: string | null;
+}
+
 /** Real days found in an exported CSV (or any text: one day per line, value 0 drops it). A French
  * spreadsheet that opened our file writes its days back as DD/MM/YYYY: none was found then. */
-export function parseNotesCsv(text: string): string[] {
+export function parseNotesCsv(text: string): ReadNotes {
   const out: string[] = [];
-  for (const raw of text.split(/\r?\n/)) {
+  let skipped = 0;
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  for (const [i, raw] of lines.entries()) {
+    const slashed = raw.match(/^\s*"?((\d{2})\/(\d{2})\/(\d{4}))\b/);
+    if (slashed) {
+      const [, written, a, b, y] = slashed;
+      if (!isDay(`${y}-${b}-${a}`) && isDay(`${y}-${a}-${b}`)) return { days: [], skipped: 0, monthFirst: written };
+    }
     const line = raw.replace(/^(\s*"?)(\d{2})\/(\d{2})\/(\d{4})\b/, '$1$4-$3-$2');
     const m = line.match(/^\s*"?(\d{4}-\d{2}-\d{2})"?\s*(?:[;,]\s*"?(\w+)"?)?/);
-    if (m && isDay(m[1]) && !['0', 'non', 'false'].includes((m[2] ?? '1').toLowerCase())) out.push(m[1]);
+    if (!m || !isDay(m[1])) {
+      if (i > 0 || /\d/.test(raw)) skipped++;
+    } else if (!['0', 'non', 'false'].includes((m[2] ?? '1').toLowerCase())) out.push(m[1]);
   }
-  return [...new Set(out)].sort();
+  return { days: [...new Set(out)].sort(), skipped, monthFirst: null };
+}
+
+/** What an import did, in words. */
+export function importText({ days, skipped, monthFirst }: ReadNotes): string {
+  if (monthFirst) return `Rien n’a été importé : ce fichier écrit le mois avant le jour (${monthFirst}). Format attendu : jour/mois/année (31/12/2025) ou année-mois-jour (2025-12-31).`;
+  const left = skipped ? ` ${skipped > 1 ? `${skipped} lignes écartées` : '1 ligne écartée'}, sans date lisible.` : '';
+  return days.length ? `${days.length > 1 ? `${days.length} soirs importés` : '1 soir importé'}.${left}` : `Aucun soir trouvé dans ce fichier.${left}`;
 }
 
 // ------------------------------------------------------------------ comparison
