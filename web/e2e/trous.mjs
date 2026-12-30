@@ -100,7 +100,8 @@ try {
   const table = await text('#main-table');
   const line = (label) => table.split('\n').find((l) => l.startsWith(label)) ?? '';
   check(/^juin 2024\t[\d\s]+\tnon mesuré\t/.test(line('juin 2024')), `Historique : eau chaude de juin 2024 « ${line('juin 2024')} », attendu « non mesuré »`);
-  check(/incomplet/.test(line('sept. 2023')), `Historique : septembre 2023 (28 jours perdus) sans « incomplet » : ${line('sept. 2023')}`);
+  check(/\t[1-9][\d\s]* incomplet/.test(line('août 2023')), `Historique : août 2023 (8 jours perdus) sans total « incomplet » : ${line('août 2023')}`);
+  check(/^sept\. 2023(\tnon mesuré){3}$/.test(line('sept. 2023').trim()), `Historique : septembre 2023 (aucun relevé) n'est pas « non mesuré » : ${line('sept. 2023')}`);
   check(!/incomplet/.test(line('juin 2023')), `Historique : juin 2023 (complet) marqué « incomplet »`);
 
   // Hiver contre hiver: the days missing of each winter are said under the change
