@@ -5,7 +5,7 @@ import { type DayRecord, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded } from '../app';
 import { type Invoice, type Reconciliation, invoiceKey, looksLikeBalance, reconcile, validInvoice } from '../invoice';
 import { loadNote, saveNote } from '../local-store';
-import { costAvailable, costOf, esc, fmtKwh, firstDay, lastDay, longDate, nf0, priceMode } from '../ui';
+import { costAvailable, costOf, esc, fmtKwh, firstDay, lastDay, longDate, nf0, useTrve } from '../ui';
 import { meterPricing } from './bill-state';
 import { html } from '../trusted';
 import { onCard } from '../events';
@@ -126,7 +126,7 @@ function card(): string {
     ${
       !costAvailable()
         ? `<p class="hint">Renseignez votre contrat ou vos prix (${GEAR}Paramètres → Contrat et prix) pour comparer une facture.</p>`
-        : `<p class="hint muted">Recopiez la période de consommation et le total TTC, avant déduction des mensualités, d'une facture d'électricité : l'appli calcule ce qu'elle aurait facturé avec ${ds!.linky.size ? 'le compteur Linky' : 'les radiateurs et le chauffe-eau'} et le tarif de votre contrat, puis explique l'écart.</p>
+        : `<p class="hint muted">Recopiez la période de consommation et le total TTC, avant déduction des mensualités, d'une facture d'électricité : l'appli calcule ce qu'elle aurait facturé avec ${ds!.linky.size ? 'le compteur Linky' : 'les radiateurs et le chauffe-eau'} et ${useTrve() ? 'le tarif de votre contrat' : 'les prix que vous avez saisis'}, puis explique l'écart.</p>
     ${current ? result(current) : ''}
     <div class="absence-add invoice-form">
       <label class="money-field">Du <input type="date" id="inv-from" min="${min}" max="${max}" required></label>
@@ -149,7 +149,7 @@ function card(): string {
     }
     ${persisted ? '' : '<p class="hint muted">Ces factures dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
     <details class="table-details"><summary>Comment c’est calculé</summary>
-      <p class="hint">Chaque jour de la période, la consommation du compteur Linky est comptée ${priceMode() === 'manual' ? 'aux prix que vous avez saisis' : "au prix du tarif réglementé du contrat en vigueur ce jour-là (prix TTC publiés par la CRE : TVA, accise et contribution d'acheminement comprises)"}, avec les heures creuses mesurées sur vos radiateurs et votre chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l'abonnement est compté au prorata des jours. Un jour sans relevé compte comme les mêmes jours d’une année passée, au rythme des jours relevés (sans année précédente, à la moyenne des autres). L'écart est ensuite expliqué par les kWh facturés en plus ou en moins que le compteur (relevé estimé), puis le reste est jugé négligeable sous 3 % de la facture (2 € au moins).</p>
+      <p class="hint">Chaque jour de la période, la consommation du compteur Linky est comptée ${useTrve() ? "au prix du tarif réglementé du contrat en vigueur ce jour-là (prix TTC publiés par la CRE : TVA, accise et contribution d'acheminement comprises)" : 'aux prix que vous avez saisis'}, avec les heures creuses mesurées sur vos radiateurs et votre chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l'abonnement est compté au prorata des jours. Un jour sans relevé compte comme les mêmes jours d’une année passée, au rythme des jours relevés (sans année précédente, à la moyenne des autres). L'écart est ensuite expliqué par les kWh facturés en plus ou en moins que le compteur (relevé estimé), puis le reste est jugé négligeable sous 3 % de la facture (2 € au moins).</p>
       <p class="hint muted">Les factures saisies restent sur cet appareil, chiffrées avec votre phrase de passe ; elles ne sont jamais envoyées (ni à GitHub, ni à l'IA).</p>
     </details>`
     }

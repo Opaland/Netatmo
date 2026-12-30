@@ -1,7 +1,7 @@
 // « Comment c’est calculé » of the invoice check says the calculation made: the lost days, the prices used.
 import { describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ ds: null as unknown, state: { priceMode: 'trve', prices: { base: { hp: 0.2, hc: 0.2 } }, contracts: [], contractLocalEdit: false, kva: 9 } }));
+const h = vi.hoisted(() => ({ ds: null as unknown, state: { priceMode: 'trve', prices: { base: 0.2, t1: null, t2: null, sub: null }, contracts: [], contractLocalEdit: false, kva: 9 } }));
 vi.mock('../app', () => ({
   get ds() {
     return h.ds;
@@ -18,7 +18,7 @@ vi.mock('../local-store', () => ({ loadNote: () => Promise.resolve([]), saveNote
 
 const { fillInvoice } = await import('./invoice');
 
-async function words(priceMode: string): Promise<string> {
+async function words(priceMode: string, loaded = true): Promise<string> {
   h.state.priceMode = priceMode;
   h.ds = {
     source: 'test',
@@ -26,7 +26,7 @@ async function words(priceMode: string): Promise<string> {
     records: [],
     tariffs: new Map(),
     linky: new Map([['2026-12-30', 10]]),
-    offers: new Map([['edf-trv-hphc', [{ from: '2020-01-01', to: null, kva: 9, fixedYear: 200, hp: 0.21, hc: 0.15 }]]]),
+    offers: new Map(loaded ? [['edf-trv-hphc', [{ from: '2020-01-01', to: null, kva: 9, fixedYear: 200, hp: 0.21, hc: 0.15 }]]] : []),
   };
   const zone = { outerHTML: '' };
   vi.stubGlobal('document', { getElementById: (id: string) => (id === 'invoice-zone' ? zone : null) });
@@ -40,9 +40,14 @@ describe('recouper avec une facture : le calcul dit', () => {
   });
 
   it('le tarif réglementé n’est nommé que s’il sert', async () => {
-    expect(await words('trve')).toContain('tarif réglementé');
-    const own = await words('manual');
-    expect(own).toContain('aux prix que vous avez saisis');
-    expect(own).not.toContain('tarif réglementé');
+    const official = await words('trve');
+    expect(official).toContain('tarif réglementé');
+    expect(official).toContain('et le tarif de votre contrat, puis');
+    // the typed prices serve when chosen, and when the official ones were not loaded
+    for (const own of [await words('manual'), await words('trve', false)]) {
+      expect(own).toContain('aux prix que vous avez saisis');
+      expect(own).toContain('et les prix que vous avez saisis, puis');
+      expect(own).not.toMatch(/tarif réglementé|tarif de votre contrat/);
+    }
   });
 });
