@@ -50,3 +50,18 @@ def test_the_analysis_names_the_off_peak_kwh_whatever_the_column(tmp_path, off):
     store.meta["contract"] = [{"from": "2020-01-01", "offer": "edf-trv-base", "kva": 9}]
     facts = insights.compute_facts(store, "2026-11")  # one price: no off-peak hours to speak of
     assert "prix_kwh_eur" in facts and not any(k in facts for k in keys)
+
+
+@pytest.mark.parametrize("heater", [None, [4000.0, 0.0, 0.0]])
+def test_the_analysis_does_not_name_columns_nothing_tells_apart(tmp_path, heater):
+    """Without a water heater read by tariff, column 2 was called off-peak at random; the app says « Tarif 1 »."""
+    store = Store(tmp_path, "pw")
+    for d in range(1, 31):
+        store.merge("100", f"2026-11-{d:02d}", 9000.0)
+        store.put("2026", "tariffs", "100", f"2026-11-{d:02d}", [0.0, 2000.0, 7000.0])
+        if heater:
+            store.put("2026", "tariffs", "200", f"2026-11-{d:02d}", heater)
+    rooms = [{"id": "100", "name": "A", "category": "heating"}, {"id": "200", "name": "B", "category": "water_heater"}]
+    store.save({"id": "x"}, rooms, {})
+    facts = insights.compute_facts(store, "2026-11")
+    assert facts["total_kwh"] == 270.0 and not [k for k in facts if k.startswith("radiateurs_et_chauffe_eau_heures")]

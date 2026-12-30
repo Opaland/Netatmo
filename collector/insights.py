@@ -276,15 +276,18 @@ def _per_dju_change(
     return a, b, (a / b - 1) * 100
 
 
-def off_peak_column(store: Store) -> int:
+def off_peak_column(store: Store) -> int | None:
     """The off-peak column (1 or 2) of the tariff detail, as the app reads it (web/src/analysis.ts
-    offPeakColumn): the one where the water heaters of the home draw the most."""
+    offPeakColumn): the one where the water heaters of the home draw the most. None when no water heater
+    has a reading by tariff: nothing tells the two columns apart."""
     merged = store.section("tariffs")
     c1 = c2 = 0.0
     for r in store.meta.get("rooms", []):
         if r.get("category") == WATER_HEATER:
             for v in merged.get(r["id"], {}).values():
                 c1, c2 = c1 + v[1], c2 + v[2]
+    if not c1 + c2:
+        return None
     return 1 if c1 > c2 else 2
 
 
@@ -298,7 +301,7 @@ def _energy_cost(
     web/src/__fixtures__/cout-heures-creuses.json."""
     # #550: the year files read as the app reads them (a day in two files once, its own year's value)
     merged = store.section("tariffs")
-    off = off_peak_column(store)
+    off = off_peak_column(store) or 2  # unknown: the app's guess for a cost (web/src/ui.ts offCol)
     on = 3 - off
     shares: dict[str, float] = {}
     all_off = all_tot = 0.0
@@ -653,9 +656,10 @@ def compute_facts(
                 ]
     for days in doc.get("estimated", {}).values():
         estimated += sum(1 for d in days if first <= d <= last)
-    if t1 and t2 and not (price and price[1] == price[2]):  # one price: the two columns say nothing
+    column = off_peak_column(store)
+    if t1 and t2 and column and not (price and price[1] == price[2]):  # one price: the two columns say nothing
         # named: Intuis only numbers them, and « tarif 1 » is peak in one home, off-peak in another
-        off, on = (t1, t2) if off_peak_column(store) == 1 else (t2, t1)
+        off, on = (t1, t2) if column == 1 else (t2, t1)
         facts["radiateurs_et_chauffe_eau_heures_creuses_kwh"] = r1(off)
         facts["radiateurs_et_chauffe_eau_heures_pleines_kwh"] = r1(on)
     if temps:
