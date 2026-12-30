@@ -407,6 +407,27 @@ try {
   await settled(page);
   const again = await page.waitForFunction(() => Math.abs(scrollY - 300) <= 2, null, { timeout: 5000 }).then(() => 300, () => page.evaluate(() => scrollY));
   if (again !== 300) failures.push(`accueil : quitté à 300 px par Avancer, retrouvé à ${again} px par Retour`);
+  // opened again in between (reload, lock): the first entry of before keeps its own place, not the one of the page left since
+  {
+    const tab = await browser.newPage({ viewport: { width: 360, height: 740 } });
+    await openDemo(tab, base);
+    await settled(tab);
+    await tab.evaluate(() => scrollTo(0, 300));
+    await tab.waitForFunction(() => scrollY === 300);
+    await tab.locator('.tabs a').nth(1).click();
+    await settled(tab);
+    await tab.reload();
+    await tab.getByRole('button', { name: /données de démonstration/ }).click();
+    await ready(tab, 60000);
+    await settled(tab);
+    await tab.evaluate(() => scrollTo(0, 100));
+    await tab.waitForFunction(() => scrollY === 100);
+    await tab.goBack();
+    await settled(tab);
+    const kept = await tab.waitForFunction(() => Math.abs(scrollY - 300) <= 2, null, { timeout: 5000 }).then(() => 300, () => tab.evaluate(() => scrollY));
+    if (kept !== 300) failures.push(`accueil : quitté à 300 px avant un rechargement, retrouvé à ${kept} px par Retour`);
+    await tab.close();
+  }
   await page.locator('.tabs a').nth(1).click();
   await settled(page);
   await page.locator('#view [data-chart-settings]').first().click();

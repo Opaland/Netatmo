@@ -657,7 +657,8 @@ onDatasetOpened(() => {
   const r = parseRoute(location.hash);
   if (r) state.view = routeKey(r);
   left.clear();
-  at = 0;
+  // the entries of before a lock or a reload keep their rank: a new series starts above them all
+  at = (history.state as { n?: number } | null)?.n ?? Date.now();
   history.replaceState({ depth: 0, n: at }, '', location.href);
 });
 // #312: the first unlock on this device opens the first launch (never in the demo).

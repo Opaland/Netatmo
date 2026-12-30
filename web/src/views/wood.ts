@@ -149,9 +149,12 @@ export function mountWood(card: HTMLElement | null, repo: () => string) {
     if (folds.has(id)) fold.open = folds.get(id)!;
     fold.addEventListener('toggle', () => folds.set(id, fold.open));
   }
+  let writing = false; // a second press before the redraw would note, or take off, two of them
   const apply = (change: (now: WoodSettings) => WoodSettings) => {
+    if (writing) return;
+    writing = true;
     message = null;
-    void changeWood(change).then(() => rerender());
+    void changeWood(change).finally(() => (writing = false)).then(() => rerender());
   };
   // #1169: a field left empty is no number (it was 0: a purchase without its price cost nothing)
   const val = (id: string) => {
