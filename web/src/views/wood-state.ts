@@ -69,7 +69,7 @@ export function stoveFires(): StoveFires | null {
   return fireMemo.get(meta)!;
 }
 
-const memo = new WeakMap<Dataset, { key: string; daily: Map<string, [number, number]> }>();
+const memo = new WeakMap<Dataset, { key: string; daily: Map<string, [number, number]>; tooFew: number[] }>();
 /** Wood heat (kWh) and cost (€) per day, for the dataset shown. */
 export function woodDays(): Map<string, [number, number]> {
   const d = ds!;
@@ -77,9 +77,16 @@ export function woodDays(): Map<string, [number, number]> {
   const key = woodJson(w);
   const hit = memo.get(d);
   if (hit?.key === key) return hit.daily;
-  const daily = woodDaily(w, d.weather, lastDay(), stoveFires()); // #469: on the fires found, if any
-  memo.set(d, { key, daily });
+  const tooFew: number[] = [];
+  const daily = woodDaily(w, d.weather, lastDay(), stoveFires(), tooFew); // #469: on the fires found, if any
+  memo.set(d, { key, daily, tooFew });
   return daily;
+}
+
+/** The seasons whose fires found are too few to hold their wood (wood.ts MAX_FIRE_KWH), by first year. */
+export function seasonsOffFires(): number[] {
+  woodDays();
+  return memo.get(ds!)!.tooFew;
 }
 
 /** Wood heat and cost over [from, to]; null when no wood is recorded at all. */

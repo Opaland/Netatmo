@@ -5,14 +5,21 @@
 import { ds, onDatasetLoaded, rerender } from '../app';
 import { addDays } from '../aggregate';
 import { alertHtml, countedNote } from '../components';
-import { dayLong, localDay, monthLong, ofMonth } from '../glossary';
+import { andList, dayLong, localDay, monthLong, ofMonth, seasonLabel } from '../glossary';
 import { loadNote, noteKept, updateNote } from '../local-store';
 import { type Answers, RISE_MIN, type StoveFires, checkAnswers, fireClarity, isCovered, parseAnswers, slotTime, spanText, validAnswers } from '../stove-fires';
 import { html } from '../trusted';
 import { esc } from '../ui';
-import { stoveFires, stoveRooms } from './wood-state';
+import { seasonsOffFires, stoveFires, stoveRooms } from './wood-state';
 import '../fires.css';
 import { GEAR } from '../icons';
+
+/** The seasons whose wood is not on these evenings: too few were found to hold it (wood.ts MAX_FIRE_KWH). */
+function offText(): string {
+  const off = seasonsOffFires();
+  if (!off.length) return '';
+  return ` <span id="fires-off">${off.length > 1 ? 'Saisons' : 'Saison'} ${esc(andList(off.map(seasonLabel)))} : trop peu de soirs trouvés pour le bois acheté ; les degrés-jours le répartissent.</span>`;
+}
 
 const NOTE = 'stove-answers';
 let answers: Answers = new Map();
@@ -99,7 +106,7 @@ export function renderFires(el: HTMLElement) {
     <div class="card-head"><h2 id="fires-title">Les soirs de feu</h2></div>
     ${countedNote(esc(`${f.fires.size} soir${f.fires.size > 1 ? 's' : ''} de flambée sur ${covered} soirs où la détection peut juger, du ${dayLong(f.covered[0][0])} au ${dayLong(f.covered[f.covered.length - 1][1])}`))}
     <p class="hint">Un soir de flambée : après le coucher du soleil, au moins deux pièces voisines du poêle se réchauffent d’un demi-degré environ ou plus (${esc(RISE_MIN.toLocaleString('fr-FR'))} °C) alors que leur radiateur ne consomme rien, sans redoux dehors. ${
-      stove ? `Le bois du poêle est réparti sur ces soirs (selon leur durée) plutôt que sur les degrés-jours ; les jours où elle ne peut pas juger gardent les degrés-jours.` : 'Aucun poêle déclaré : rien n’est réparti.'
+      stove ? `Le bois du poêle est réparti sur ces soirs (selon leur durée) plutôt que sur les degrés-jours ; les jours où elle ne peut pas juger gardent les degrés-jours.${offText()}` : 'Aucun poêle déclaré : rien n’est réparti.'
     }</p>
     <p class="hint fires-confidence"><strong>Confiance :</strong> ${esc(confidence)}.${check.unseen ? ` <span class="hint muted">${esc(`${check.unseen} réponse${check.unseen > 1 ? 's' : ''} sur des soirs où la détection ne peut pas juger (ou pas encore collectés).`)}</span>` : ''}</p>
     ${question}

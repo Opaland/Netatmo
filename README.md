@@ -541,7 +541,8 @@ pouvez aussi saisir vos propres prix. Ces réglages restent sur votre appareil.
 bois*, notez chaque achat (date, stères, essence, humidité, prix). L'appli le convertit en chaleur avec
 des hypothèses affichées et modifiables (kWh par stère selon l'essence à 20 % d'humidité, correction
 d'humidité, rendement du poêle), le répartit sur la saison de chauffe qui suit l'achat, sur les soirs de
-flambée que la collecte a trouvés (ci-dessous), sinon au prorata des degrés-jours, et compte électricité **et** bois dans le coût du chauffage (Accueil, hiver contre hiver,
+flambée que la collecte a trouvés (ci-dessous), sinon au prorata des degrés-jours (aussi quand trop peu de
+soirs ont été trouvés pour le bois de la saison : plus de 150 kWh pour l'un d'eux), et compte électricité **et** bois dans le coût du chauffage (Accueil, hiver contre hiver,
 « Expliquer un mois »). Sans relevé, une saison est supposée brûler tout le bois qu'elle a ; sous
 *Bois réellement brûlé* (facultatif), notez les stères brûlés d'une saison ou le stock restant au
 printemps : le relevé remplace l'hypothèse et le reste passe à la saison suivante (le plus ancien

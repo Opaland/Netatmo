@@ -465,6 +465,10 @@ les températures quand Open-Meteo les fournit, sinon dans deux appels à part (
 manquants une fois, puis les 10 derniers jours). Un refus HTTP 400 des variables de vent redemande
 les températures seules.
 
+**Module extérieur muet.** Un jour que le module extérieur de la station n'a pas envoyé (hors de portée,
+pile vide) prend les températures d'Open-Meteo, dans les mêmes appels, et s'inscrit dans
+`"outdoor_filled"` ; quand la station rend ce jour plus tard, sa mesure reprend la place.
+
 **Prévision des jours à venir (#799).** L'appel `forecast` qui comble les derniers jours demande
 `forecast_days: 8` au lieu de 1 : les températures annoncées pour les sept jours après celui de la
 collecte sont rangées dans `weather.enc.json` (`"forecast": {"YYYY-MM-DD": [min, max, moyenne]}`,

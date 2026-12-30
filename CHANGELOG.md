@@ -1,5 +1,23 @@
 # Historique des versions
 
+## v3.10.1 — 30 décembre 2026 : le froid et le bois comptés juste
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Module extérieur de la station muet** : ses jours restaient sans température, et manquaient aux degrés-jours et à
+  « Le logement face au froid ». Open-Meteo les comble, y compris les jours passés ; la mesure de la station reprend
+  la place si elle arrive plus tard.
+
+### Application
+
+#### Bugs corrigés
+
+- **Bois du poêle** : quand trop peu de soirs de feu sont trouvés pour le bois de la saison, il est réparti selon les
+  degrés-jours, au lieu d’aller tout entier à ces quelques soirs. « Flambées du poêle » le dit (D214).
+- **Isolation, à titre indicatif** : aucun W/°C ni avis quand le chauffage ne suit pas nettement le froid.
+
 ## v3.10.0 — 30 décembre 2026 : les pièces trop chaudes l'été
 
 ### Moteur (collecteur)

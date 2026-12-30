@@ -178,10 +178,11 @@ def test_the_call_cap_stops_cleanly_and_keeps_what_was_added(tmp_path):
 
 
 # ---------------------------------------------------------------- Netatmo station
-def _station(tmp_path, calls: list) -> Station:
+def _station(tmp_path, calls: list, outdoor: bool = False) -> Station:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/getstationsdata":
-            modules = [{"_id": "kids", "type": "NAModule4", "module_name": "Chambre"}]
+            kind = "NAModule1" if outdoor else "NAModule4"
+            modules = [{"_id": "kids", "type": kind, "module_name": "Chambre"}]
             device = {"_id": "main", "type": "NAMain", "module_name": "Salon", "modules": modules}
             return httpx.Response(200, json={"body": {"devices": [device]}})
         if request.url.path == "/api/getmeasure":
@@ -229,6 +230,20 @@ def test_station_catch_up_fills_the_hole_of_one_module_only(tmp_path):
     calls.clear()
     st.catch_up("Europe/Paris", Tally())  # idempotent
     assert calls == []
+
+
+def test_station_catch_up_takes_back_the_days_open_meteo_filled(tmp_path):
+    st = _station(tmp_path, [], outdoor=True)
+    out = st.module_keys(st.modules())[1]
+    for d in _days("2026-01-01", "2026-01-31"):
+        if d not in ("2026-01-10", "2026-01-11"):
+            st.store.put("station", "daily", out, d, [2.0, 6.0, 4.0, 80])
+        st.store.put("weather", "outdoor", d, None, [2.0, 6.0, 4.0])
+    st.store.set_top("weather", "outdoor_filled", ["2026-01-10"])
+    st.catch_up("Europe/Paris", Tally())
+    doc = st.store.doc("weather")
+    assert doc["outdoor"]["2026-01-10"] == [1.0, 9.0, 5.0] and doc["outdoor_filled"] == []
+    assert doc["outdoor"]["2026-01-11"] == [2.0, 6.0, 4.0]  # not a filled day: never rewritten
 
 
 # ---------------------------------------------------------------- Linky load curve

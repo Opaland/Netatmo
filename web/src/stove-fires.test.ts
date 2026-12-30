@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from './aggregate';
 import type { Weather } from './analysis';
 import { checkAnswers, fireClarity, isCovered, parseAnswers, parseFires, slotTime, spanText } from './stove-fires';
-import { onFireDays, parseWood, woodDaily, woodIn } from './wood';
+import { MAX_FIRE_KWH, onFireDays, parseWood, woodDaily, woodIn } from './wood';
 
 const META = {
   v: 1,
@@ -90,5 +90,33 @@ describe('#469 the wood on the fires found (onFireDays, woodDaily)', () => {
     const plain = woodDaily(wood, weather, '2026-01-20');
     expect(woodIn(daily, '2025-09-01', '2026-01-20').eur).toBeCloseTo(woodIn(plain, '2025-09-01', '2026-01-20').eur, 9);
     expect(woodIn(plain, '2025-09-01', '2026-01-20').eur).toBeLessThan(200 * 0.5); // so far: an average season's share
+  });
+});
+
+describe('too few fires found for the wood of the season (D214)', () => {
+  const weather: Weather = new Map();
+  for (let d = '2024-09-01'; d <= '2026-08-31'; d = addDays(d, 1)) weather.set(d, [2, 8, 5]);
+  const wood = (steres: number) => parseWood({ purchases: [{ day: '2025-09-20', steres, species: 'chene', moisture: 20, price: 200 }] });
+  const found = (n: number) =>
+    parseFires({ covered: [['2025-09-01', '2026-08-31']], fires: Object.fromEntries(Array.from({ length: n }, (_, i) => [addDays('2025-11-01', i), [38, 6, 2, 12]])) });
+
+  it('three evenings do not take six stères: the degree days do, and the season is named', () => {
+    const off: number[] = [];
+    const daily = woodDaily(wood(6), weather, '2026-08-31', found(3), off);
+    expect(daily).toEqual(woodDaily(wood(6), weather, '2026-08-31'));
+    expect(off).toEqual([2025]);
+  });
+
+  it('enough evenings keep it, up to MAX_FIRE_KWH each', () => {
+    const heat = 2 * 2100 * 0.7; // kWh of two stères
+    const enough = Math.ceil(heat / MAX_FIRE_KWH);
+    for (const [n, kept] of [[enough, true], [enough - 1, false]] as const) {
+      const off: number[] = [];
+      const daily = woodDaily(wood(2), weather, '2026-08-31', found(n), off);
+      expect(off).toEqual(kept ? [] : [2025]);
+      expect(daily.get('2026-01-15')?.[0] ?? 0)[kept ? 'toBe' : 'toBeGreaterThan'](0);
+      expect(Math.max(...[...daily.values()].map((v) => v[0]))).toBeLessThanOrEqual(MAX_FIRE_KWH);
+      expect(woodIn(daily, '2025-09-01', '2026-08-31').kwh).toBeCloseTo(heat, 6);
+    }
   });
 });

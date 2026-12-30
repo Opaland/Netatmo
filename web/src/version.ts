@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Voyez quelles pièces ont été trop chaudes cet été, le jour et la nuit.',
-  'Comparez avec l’été d’avant, sur les mêmes jours relevés.',
-  'Sachez si la fraîcheur de la nuit entre dans la pièce.',
+  'Le bois du poêle n’est plus compté sur quelques soirs seulement.',
+  'Un module extérieur muet ne laisse plus de jours sans température.',
+  'L’isolation n’est jugée que si le chauffage suit le froid.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
