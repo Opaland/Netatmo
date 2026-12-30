@@ -406,6 +406,21 @@ try {
   await settled(page);
   const sheets = await page.evaluate(() => document.querySelectorAll('dialog[open]').length);
   if (sheets) failures.push('réglages du graphique : la fenêtre reste ouverte sur la page précédente après Retour');
+  // a button that its own gesture takes away leaves the focus to a title, never to the top of the document
+  for (const [key, sel, to] of [
+    ['confort-humidite', '[data-comfort="show-bedrooms"]', 'Humidité des pièces'],
+    ['parametres-logement', '#stopped-card [data-stop-remove]', 'Radiateurs arrêtés volontairement'],
+    ['parametres-apropos', '#legal-open', 'Cadre juridique'],
+    ['historique-calendrier', '#absence-card [data-absence]', null],
+  ]) {
+    await goto(page, key);
+    await page.waitForSelector(sel, { timeout: 20000 });
+    await page.locator(sel).last().focus();
+    await page.keyboard.press('Enter');
+    await settled(page);
+    const said = await page.waitForFunction(() => document.activeElement !== document.body && document.activeElement?.textContent, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
+    if (said === null || (to && !said.startsWith(to))) failures.push(`${key} : après « ${sel} », le focus est ${said === null ? 'perdu' : `sur « ${said.slice(0, 40)} »`}${to ? `, attendu sur « ${to} »` : ''}`);
+  }
 } finally {
   await browser.close();
   stop();

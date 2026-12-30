@@ -501,7 +501,9 @@ export function handleClick(btn: HTMLElement): boolean {
     // S-8.14: lazy module, only for whoever opens it
     void lazyAction(btn, () => import('../legal'), (m) => {
       const card = document.getElementById('legal-card');
-      if (card) card.innerHTML = html(`<div class="card-head"><h2>Cadre juridique</h2></div>${m.legalHtml()}`);
+      if (!card) return;
+      card.innerHTML = html(`<div class="card-head"><h2 tabindex="-1">Cadre juridique</h2></div>${m.legalHtml()}`);
+      card.querySelector('h2')?.focus();
     }, 'Cadre juridique');
     return true;
   }

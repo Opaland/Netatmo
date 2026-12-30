@@ -151,6 +151,7 @@ function render() {
   if (location.hash !== `#${key}`) history.replaceState({ depth: depth() }, '', `#${key}`);
   const changed = shownRoute !== null && shownRoute !== key;
   const focus = changed ? null : focusSelector(document.activeElement);
+  const home = homeOf(document.activeElement);
   // a redraw of the same page (a segment, a filter, a setting) keeps the reader where they were
   // #370: anchored on the control acted on, so that it stays where it was on screen
   const keepY = shownRoute === key ? anchorNow(focus) : null;
@@ -211,10 +212,10 @@ function render() {
   </main>`;
   // the same node, with its text: no blink, and nothing for a screen reader to announce again
   if (banner) document.getElementById('net-status')?.replaceWith(banner);
-  finishRender(route, key, changed, focus, keepTab, keepY);
+  finishRender(route, key, changed, focus, keepTab, keepY, home);
 }
 
-function finishRender(route: Route, key: string, changed: boolean, focus: string | null, keepTab: string | null, keepY: Anchor | null) {
+function finishRender(route: Route, key: string, changed: boolean, focus: string | null, keepTab: string | null, keepY: Anchor | null, home?: string) {
   document.title = documentTitle(route); // D100
   if (changed) closeAnonymised(); // #1140: kept while the report is shown, not beyond
   followTabBar(app.querySelector('.tabs')); // #747: the page keeps the height of the bar free
@@ -232,16 +233,18 @@ function finishRender(route: Route, key: string, changed: boolean, focus: string
     });
   } else if (focus) {
     // #256: give the focus back to the control that had it (the page was redrawn around it).
-    restoreFocus(focus);
+    restoreFocus(focus, home);
   }
 }
 
 /**
  * #256 / #353: give the focus back to the control found by `sel` once the page or the card was
  * redrawn around it. A control drawn by a lazy card (Télétravail, Questions…) is not there yet:
- * once the view is ready, try again, opening the fold that holds it (room picker).
+ * once the view is ready, try again, opening the fold that holds it (room picker). A control that
+ * its own gesture took away (« Retirer », « Afficher le détail ») leaves the focus to the title of
+ * its card (`home`), else of the page: at the top of the document, the keyboard starts over.
  */
-function restoreFocus(sel: string) {
+function restoreFocus(sel: string, home?: string) {
   const give = () => {
     if (document.activeElement && document.activeElement !== document.body) return true;
     const el = app.querySelector<HTMLElement>(sel);
@@ -251,8 +254,16 @@ function restoreFocus(sel: string) {
     el.focus({ preventScroll: true });
     return true;
   };
-  queueMicrotask(() => give() || onceReady(give));
+  const title = () => {
+    const t = (home && document.getElementById(home)?.querySelector<HTMLElement>('h2')) || app.querySelector<HTMLElement>('#page-title');
+    if (t) t.tabIndex = -1;
+    t?.focus({ preventScroll: true });
+  };
+  queueMicrotask(() => give() || onceReady(() => give() || title()));
 }
+
+/** The card (its id) that holds a control, to come back to when the control is gone. */
+const homeOf = (el: Element | null) => el?.closest('.card[id]')?.id;
 
 function renderView(view: HTMLElement, route: Route) {
   const page = pageOf(route);
@@ -467,9 +478,10 @@ app.addEventListener('click', async (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('button, a, [data-view]');
   if (!el || !ds) return;
   const sel = el.matches('button') ? focusSelector(el) : null;
+  const home = homeOf(el);
   if (await shellClick(el, e)) return;
   dispatch([...pageHandlers(), ...cardHandlers()], 'click', el, e);
-  if (sel && !el.isConnected) restoreFocus(sel); // #353: a card redrawn around its own button
+  if (sel && !el.isConnected) restoreFocus(sel, home); // #353: a card redrawn around its own button
 });
 
 // #599: a card redrawn around its own control, in that control's own listener, keeps it on
