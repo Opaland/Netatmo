@@ -50,7 +50,7 @@ function akin(seen: unknown[], a: unknown, b: unknown): boolean {
   if (!isObj(a) || !isObj(b)) return false;
   if (Object.values(a).some(Array.isArray)) return true; // a board, a row: its items are looked up one by one
   // what a person knows a breaker by; `was` may be gone from one side only (the household's panel has none)
-  if (a.label) return (a.label === b.label && !b.was) || (first(a) === first(b) && !another(seen, a, b));
+  if (a.label) return (a.label === b.label && (!b.was || (!a.was && !seen.some((s) => s !== a && first(s) === b.was)))) || (first(a) === first(b) && !another(seen, a, b));
   return Object.keys(a).filter((k) => a[k] && !same(a[k], b[k])).length <= 1;
 }
 
