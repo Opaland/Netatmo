@@ -111,6 +111,22 @@ describe('plan du logement', () => {
     readAgain();
     expect([b.planFull(), b.currentPlan()!.levels[0].rooms]).toEqual([true, typed]);
     expect((await later((t) => t.planDraft()))!.levels[0].rooms).toEqual(full);
+    await vi.waitFor(() => expect(a.planDraft()).not.toBeNull());
+    await a.setPlanDraft(level(full.slice(0, -1))); // room made there: kept by itself
+    readAgain();
+    await vi.waitFor(() => expect(b.planFull()).toBe(false));
+    expect((await later((t) => t.planDraft()))!.levels[0].rooms.map((r) => r.name)).toEqual([...full.slice(0, -1).map((r) => r.name), 'Bureau']);
+  });
+
+  it('trop de pièces : une pièce retirée ici fait la place', async () => {
+    const [a, b] = [await tab(), await tab()];
+    a.currentPlan();
+    b.currentPlan();
+    const level = (rooms: ReturnType<typeof room>[]): FloorPlan => ({ levels: [{ id: 'rdc', rooms, devices: [] }] });
+    const full = [PLAN.levels[0].rooms[0], ...Array.from({ length: MAX_ROOMS - 1 }, (_, i) => room(`x${i}`, `x${i}`))];
+    await a.setPlanDraft(level(full));
+    const typed = [PLAN.levels[0].rooms[0], room('y', 'Bureau')];
+    await b.setPlanDraft(level(typed));
     await b.setPlanDraft(level([typed[1]])); // Salon taken off: Bureau fits
     expect(b.planFull()).toBe(false);
     expect((await later((t) => t.planDraft()))!.levels[0].rooms.map((r) => r.name)).toEqual([...full.slice(1).map((r) => r.name), 'Bureau']);
@@ -208,6 +224,19 @@ describe('tableau électrique : un second geste depuis l’écran resté en plac
     readAgain();
     expect([b.panelFull(), b.currentPanel()]).toEqual([true, typed]);
     expect(breakers(await later((t) => t.panelDraft()))).toHaveLength(MAX_BREAKERS);
+    await vi.waitFor(() => expect(a.panelDraft()).not.toBeNull());
+    await a.setPanelDraft(withBreakers([four, wash, plugs, ...more.slice(1)])); // room made there: kept by itself
+    readAgain();
+    await vi.waitFor(() => expect(b.panelFull()).toBe(false));
+    expect(names(await later((t) => t.panelDraft()))).toEqual(['Four', 'Lave-linge', 'Prises', ...more.slice(1).map((c) => c.label), 'Cave']);
+  });
+
+  it('au-delà des limites : une ligne retirée ici fait la place', async () => {
+    const [a, b] = await two();
+    const more = Array.from({ length: MAX_BREAKERS - 3 }, (_, i) => breaker(`c${i}`));
+    await a.setPanelDraft(withBreakers([four, wash, plugs, ...more]));
+    const typed = withBreakers([four, wash, plugs, breaker('Cave')]);
+    await b.setPanelDraft(typed, PANEL);
     await b.setPanelDraft(withBreakers([wash, plugs, breaker('Cave')]), typed);
     expect(b.panelFull()).toBe(false);
     expect(names(await later((t) => t.panelDraft()))).toEqual(['Lave-linge', 'Prises', ...more.map((c) => c.label), 'Cave']);

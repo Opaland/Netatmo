@@ -17,7 +17,7 @@ let last = 0;
 /** What was shown before changes that did not fit (`planFull`): they stay on the screen, and go with the next one. */
 let unfit: FloorPlan | null = null;
 onDatasetLoaded(() => {
-  if (unfit && ds && ds === loadedFor) return; // the notes read again (another tab): what is not kept is only here
+  if (unfit && ds && ds === loadedFor) return void again(unfit); // the notes read again (another tab): what is not kept is only here
   draft = null;
   unfit = null;
   loadedFor = null;
@@ -70,11 +70,8 @@ export async function setPlanDraft(p: FloorPlan | null): Promise<{ kept: boolean
     (stored) => {
       full = false;
       if (!typed) return null;
-      const now = canonical(stored ?? shared ?? emptyPlan());
-      renamed = takenIds(seen, typed, now);
-      const free = <T extends { id: string }>(x: T): T => ({ ...x, id: renamed.get(x.id) ?? x.id });
-      const next = merge(seen, { levels: typed.levels.map((l) => ({ ...l, rooms: l.rooms.map(free), devices: l.devices.map(free) })) }, now);
-      full = count(next) > count(canonical(next));
+      let next: FloorPlan;
+      ({ next, renamed, full } = joined(seen, typed, stored));
       return full ? stored : own(next);
     },
     (v) => v === null,
@@ -84,6 +81,24 @@ export async function setPlanDraft(p: FloorPlan | null): Promise<{ kept: boolean
     draft = full ? typed && own(typed) : value;
   }
   return { kept, renamed };
+}
+/** `typed`, changed from `seen`, put into what the device holds; `full`: over the bounds of a level. */
+function joined(seen: FloorPlan, typed: FloorPlan, stored: FloorPlan | null) {
+  const now = canonical(stored ?? sharedPlan() ?? emptyPlan());
+  const renamed = takenIds(seen, typed, now);
+  const free = <T extends { id: string }>(x: T): T => ({ ...x, id: renamed.get(x.id) ?? x.id });
+  const next = merge(seen, { levels: typed.levels.map((l) => ({ ...l, rooms: l.rooms.map(free), devices: l.devices.map(free) })) }, now);
+  return { next, renamed, full: count(next) > count(canonical(next)) };
+}
+/** The other tab may have made room: the changes that did not fit are tried again; still over, nothing is written. */
+async function again(seen: FloorPlan) {
+  const d = ds!;
+  const typed = canonical(currentPlan() ?? emptyPlan());
+  const mine = last;
+  const now = await loadNote<FloorPlan | null>(NOTE, d.source, d.key, validDraft, null);
+  if (ds !== d || mine !== last || !unfit || joined(seen, typed, now).full) return;
+  await setPlanDraft(typed);
+  if (ds === d) rerender();
 }
 /** #1190: with what another tab added, the last changes go over the bounds of a level: shown, not kept. */
 export const planFull = () => unfit !== null;

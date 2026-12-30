@@ -18,7 +18,7 @@ let last = 0;
 /** What was shown before changes that did not fit (`panelFull`): they stay on the screen, and go with the next one. */
 let unfit: Panel | null = null;
 onDatasetLoaded(() => {
-  if (unfit && ds && ds === loadedFor) return; // the notes read again (another tab): what is not kept is only here
+  if (unfit && ds && ds === loadedFor) return void again(unfit); // the notes read again (another tab): what is not kept is only here
   draft = null;
   unfit = null;
   loadedFor = null;
@@ -72,6 +72,18 @@ export async function setPanelDraft(p: Panel | null, shown = currentPanel()): Pr
     draft = full ? typed && own(typed) : value;
   }
   return kept;
+}
+/** The other tab may have made room: the changes that did not fit are tried again; still over, nothing is written. */
+async function again(seen: Panel) {
+  const d = ds!;
+  const typed = currentPanel() ?? { boards: [] };
+  const mine = last;
+  const now = await loadNote<Panel | null>(NOTE, d.source, d.key, validDraft, null);
+  if (ds !== d || mine !== last || !unfit) return;
+  const next = merge(seen, typed, now ?? sharedPanel() ?? { boards: [] });
+  if (count(next) > count(parsePanel(next))) return;
+  await setPanelDraft(typed, seen);
+  if (ds === d) rerender();
 }
 /** #1190: with what another tab added, the last changes go over the bounds of the panel: shown, not kept. */
 export const panelFull = () => unfit !== null;
