@@ -145,6 +145,9 @@ class Sources:
         self.used.add(name)
         digest = hashlib.sha256(secret.encode()).hexdigest()[:12]
         st = self.state.setdefault(name, {})
+        aside = st.pop("removed", None) or {}  # #1190: the same secret, back after a night without it
+        if aside.get("credential") == digest:
+            st.update(aside)
         if st.get("credential") != digest:
             for key in ("since", "auth_expired", "refused_since", "expires", "expires_estimated"):
                 st.pop(key, None)
@@ -192,12 +195,16 @@ class Sources:
     def forget_removed(self) -> None:
         """#1186: a source whose secret is gone (not `used` by this collection) asks for nothing more:
         neither its token nor its last failure is kept, only its last success. The Linky curve goes with
-        the Linky token."""
+        the Linky token. #1190: the hash and the first day of the secret are set aside under `removed`, which
+        nothing displays: a secret missing one night does not start a new lifetime when it comes back."""
         for name in list(self.state):
             token = name.removesuffix("-30min")
             if token not in RENEW or token in self.used:
                 continue
-            kept = {k: v for k, v in self.state[name].items() if k in ("ok", "note")}
+            st = self.state[name]
+            kept = {k: v for k, v in st.items() if k in ("ok", "note", "removed")}
+            if "since" in st:
+                kept["removed"] = {k: st[k] for k in ("credential", "since") if k in st}
             if "ok" in kept:
                 self.state[name] = kept
             else:
