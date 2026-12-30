@@ -16,11 +16,14 @@ const KEY = lsKey('insight-votes');
  */
 export const votable = (period: string): boolean => /^\d{4}-\d{2}$/.test(period);
 
+export function validVotes(v: unknown): Votes {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter(([k, x]) => votable(k) && (x === 'up' || x === 'down'))) as Votes;
+}
+
 export function loadVotes(storage: Pick<Storage, 'getItem'> | null = safeStorage()): Votes {
   try {
-    const v = JSON.parse(storage?.getItem(KEY) ?? '{}');
-    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
-    return Object.fromEntries(Object.entries(v).filter(([k, x]) => votable(k) && (x === 'up' || x === 'down'))) as Votes;
+    return validVotes(JSON.parse(storage?.getItem(KEY) ?? '{}'));
   } catch {
     return {};
   }

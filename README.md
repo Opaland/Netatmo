@@ -200,6 +200,14 @@ Chaque fichier est essayé avec la phrase de passe en cours avant l'enregistreme
 pas, la sauvegarde est refusée. Hors ligne, elle se fait avec les copies de l'appareil, qui peuvent
 être d'âges différents : le bouton le dit, et nomme ce qui n'a pas de copie (#1190).
 
+**Emporter ses saisies** (#1194) : factures, travaux, gestes, budget, contrat, réglages des simulateurs… ne
+sont gardés que dans le navigateur où ils sont saisis ; la sauvegarde ci-dessus ne les contient **pas**.
+Juste en dessous, **Télécharger mes saisies** en fait un fichier `saisies-energie-AAAA-MM-JJ.json` chiffré
+avec la clé des données ; sur l'autre appareil (même phrase de passe), **Reprendre un fichier de saisies…**
+montre ce qui diffère, saisie par saisie, et ne remplace que ce que vous activez. N'y sont jamais : la clé
+mémorisée, la phrase de passe, le jeton GitHub, l'abonnement aux notifications. Après un changement de
+phrase ou de clé, un ancien fichier ne s'ouvre plus : refaites-le.
+
 **Copie locale sur un NAS** (#143, facultatif) : un conteneur reprend le dépôt chaque nuit et sert
 l'application et les données chiffrées sur le réseau de la maison, lisibles même si GitHub ne répond
 plus ; sortant seulement, sans jeton : [docs/nas-copie-locale.md](docs/nas-copie-locale.md).

@@ -13,7 +13,7 @@ import { DEFAULT_LOCK_MINUTES, lockMinutes } from './session';
 import { validGoals } from './goal';
 import { isNoteKey } from './sealed-notes';
 import { forgetUnsaved } from './local-store';
-import { currentSource, lsKey, openSource, sourceKey } from './scope';
+import { NS, currentSource, lsKey, openSource, sourceKey } from './scope';
 import { ROOM_ID as ID } from './room-id';
 import { DatasetDoc, DatasetHooks } from './loader';
 import { track } from './ready';
@@ -309,8 +309,8 @@ export function rerender() {
   renderer();
 }
 
-/** What is set for the home, not what a tab is showing: followed when another tab changes it. */
-const HOME_FIELDS = ['contracts', 'contractLocalEdit', 'prices', 'priceMode', 'comfortThreshold', 'roomModuleMap', 'moduleMatchNo', 'roomGoals'] as const satisfies readonly (keyof State)[];
+/** What is set for the home, not what a tab is showing: followed when another tab changes it, and taken along (carried.ts). */
+export const HOME_FIELDS = ['contracts', 'contractLocalEdit', 'prices', 'priceMode', 'comfortThreshold', 'roomModuleMap', 'moduleMatchNo', 'roomGoals'] as const satisfies readonly (keyof State)[];
 let notesMoved = false;
 if (typeof window !== 'undefined') {
   // Another tab saved something: its settings are taken over, and the notes held in memory (an invoice
@@ -337,6 +337,17 @@ if (typeof window !== 'undefined') {
     else return;
     unasked();
   });
+}
+/** Settings and notes were replaced in this tab by those of a file: everything is read again, here and in the
+ * other tabs (the mark, a name isNoteKey knows, reaches those that listen to the notes only). */
+export function dataImported() {
+  notesMoved = true;
+  try {
+    localStorage.setItem(`${NS}:imported:${currentSource()}`, String(Date.now()));
+  } catch {
+    /* storage full: the notes and the state still say it by themselves */
+  }
+  rerender();
 }
 /** Called as the page is about to be drawn: the notes another tab changed are forgotten, so read again. */
 export function dropMovedNotes() {

@@ -43,6 +43,9 @@ export function validInvoice(v: unknown): Invoice | null {
   };
 }
 
+/** The invoices read back from this device, or from a file of typed data (carried.ts). */
+export const validInvoices = (v: unknown): Invoice[] => (Array.isArray(v) ? v.map(validInvoice).filter((x): x is Invoice => !!x) : []);
+
 export const invoiceKey = (i: Invoice) => `${i.from}|${i.to}|${i.amount}`;
 
 /** Days of the period, both ends included. */

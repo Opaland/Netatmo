@@ -266,3 +266,14 @@ export function parseDeclared(name: string, watts: string, hours: string): Decla
   if (!Number.isFinite(h) || h <= 0 || h > 24) return 'Durée entre 0 et 24 h par jour.';
   return { name: n, watts: w, hours: h };
 }
+
+/** The appliances read back from this device, or from a file of typed data (carried.ts): each as the form takes it. */
+export function validDeclared(v: unknown): Declared[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((x: unknown) => {
+    const o = x && typeof x === 'object' ? (x as Partial<Record<keyof Declared, unknown>>) : {};
+    if (typeof o.name !== 'string' || typeof o.watts !== 'number' || typeof o.hours !== 'number') return [];
+    const d = parseDeclared(o.name, String(o.watts), String(o.hours));
+    return typeof d === 'string' ? [] : [d];
+  });
+}

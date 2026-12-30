@@ -14,6 +14,9 @@ export interface HeatPumpInputs {
 }
 export const HP_DEFAULT: HeatPumpInputs = { mode: 'scop', low: 3, high: 4, share: 1 };
 
+/** The shares of the heating offered. */
+export const HP_SHARES = [1, 0.75, 0.5] as const;
+
 /** #359: inputs read back from this device, each field bounded (anything else: its default). */
 export function parseHeatPumpInputs(raw: unknown, shares: readonly number[]): HeatPumpInputs {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof HeatPumpInputs, unknown>>;

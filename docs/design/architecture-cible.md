@@ -232,7 +232,7 @@ dans le dépôt, visible sur tous les appareils). Une modification locale d'un r
 | **Affichage et accessibilité** | mode (complet / simple), thème (système, clair, sombre), taille du texte, motifs dans les graphiques, réduire les animations | appareil |
 | **Foyer et partage** | inviter (QR), vue foyer (chambres regroupées), mode locataire et bail, IA (activer, avis) | appareil / foyer |
 | **Fiche de reprise** (#1198) | deux pages à imprimer pour un proche : ce qui tourne et où, comptes, coûts, expirations, que faire en cas d'arrêt, tout arrêter ; la phrase de passe est une ligne vide | — |
-| **Sécurité** | verrouillage automatique, rester connecté, sauvegarde chiffrée, changer de phrase (procédure), verrouiller maintenant | appareil |
+| **Sécurité** | verrouillage automatique, rester connecté, sauvegarde chiffrée, emporter ses saisies (#1194), changer de phrase (procédure), verrouiller maintenant | appareil |
 | **À propos et confidentialité** | ce qui est public, services tiers, cadre juridique, version, démo | — |
 | **Aide et lexique** (#748) | chaque terme du lexique et sa définition (`web/src/lexicon.ts`), guide d'installation (`docs/INSTALLER.md`), revoir la présentation ; en vue complète comme en vue simple | — |
 

@@ -1055,6 +1055,58 @@ describe('#359 fuzz : adresses, facture, CSV, enveloppes', () => {
   });
 });
 
+describe('#1194 fuzz : fichier de saisies', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** carried.ts holds app.ts: a page and a storage first. */
+  const load = async () => {
+    vi.stubGlobal('document', { baseURI: 'https://exemple.github.io/', getElementById: () => null });
+    vi.stubGlobal('localStorage', storageWith(null));
+    vi.resetModules();
+    return import('./carried');
+  };
+
+  it('contenu déchiffré quelconque : une erreur en français, ou des saisies connues que leur lecteur redonne à l’identique', async () => {
+    const { CARRIED, readContent, same } = await load();
+    const places = new Map(CARRIED.flatMap((i) => i.places.map((p) => [p.name, p] as const)));
+    const names = [...places.keys(), 'remembered', 'push', 'state', '__proto__', 'constructor'];
+    let read = 0;
+    fuzz('readContent', (r) => {
+      const saisies: Record<string, unknown> = {};
+      for (const n of names) if (r() < 0.4) Object.defineProperty(saisies, n, { value: anyValue(r), enumerable: true, configurable: true, writable: true });
+      const v = r() < 0.2 ? anyValue(r) : { source: r() < 0.9 ? 'data' : anyValue(r), made: anyValue(r), saisies: r() < 0.9 ? saisies : anyValue(r) };
+      const out = readContent(v, 'data');
+      notPolluted();
+      if ('error' in out) return assert(isStr(out.error) && out.error.length > 10, 'erreur sans raison');
+      assert(out.made === null || realDay(out.made), `date ${out.made}`);
+      assert(Number.isInteger(out.skipped) && out.skipped >= 0, `écartées ${out.skipped}`);
+      for (const [id, values] of out.items) {
+        const item = CARRIED.find((i) => i.id === id)!;
+        assert(item && same(Object.keys(values), item.places.map((p) => p.name)), `saisie ${id}`);
+        assert(Object.values(values).some((x) => x !== null), `${id} vide`);
+        const n = item.count?.of(values) ?? 0;
+        assert(Number.isInteger(n) && n >= 0, `${id} : ${n} entrées`);
+        for (const [k, x] of Object.entries(values)) {
+          if (x === null) continue;
+          read++;
+          // what is written, then read back, is what was shown
+          assert(same(places.get(k)!.read(JSON.parse(JSON.stringify(x))), x), `${k} : relu autrement`);
+        }
+      }
+    });
+    assert(read > 1000, `trop peu de saisies lues (${read}) : la passe ne prouve rien`);
+  });
+
+  it('texte quelconque, ou enveloppe forgée : une erreur en français, jamais une exception', async () => {
+    const { FORMAT, openFile } = await load();
+    const key = await crypto.subtle.importKey('raw', new Uint8Array(32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    await fuzzAsync('openFile', CASES, async (r) => {
+      const text = r() < 0.4 ? (storedText(r) ?? '') : (JSON.stringify({ format: r() < 0.7 ? FORMAT : anyValue(r), iv: anyValue(r), ct: anyValue(r) }) ?? '');
+      const out = await openFile(text, { source: 'data', key });
+      assert('error' in out && out.error.length > 10, 'un fichier forgé a été lu');
+    });
+  });
+});
+
 describe('#532 fuzz : rapport d’audit ouvert depuis un fichier', () => {
   it('une erreur en français, ou un rapport aux champs typés et bornés', () => {
     const base = auditFixture as unknown as Record<string, unknown>;

@@ -259,15 +259,24 @@ function renderExports(view: HTMLElement) {
   </section>
   <section class="card">
     <div class="card-head"><h2>Sauvegarde chiffrée</h2></div>
-    <p class="hint muted">Tous les fichiers chiffrés en un seul, toujours chiffrés : à garder hors de GitHub.</p>
+    <p class="hint muted">Tout l’historique en un seul fichier, toujours chiffré : à garder hors de GitHub. Vos saisies n’y sont pas : « Emporter mes saisies », ci-dessous.</p>
     <button type="button" class="btn secondary" id="backup">Télécharger une sauvegarde chiffrée</button>
   </section>
+  <section class="card" id="carry-card"></section>
   <section class="card"><div class="card-head"><h2>Pour un tiers</h2></div>
     <p class="hint">Le <a href="#rapport">rapport annuel</a> a une version anonymisée (bouton « Rapport anonymisé »).</p></section>`;
+  fillCarry();
 }
 
 /** #314: the « et si… » tools look like simulations (dashed cards, label, assumptions recalled). */
 const SIMULATORS = new Set<Tool>(['offres', 'voiture', 'consigne', 'pac', 'teletravail', 'solaire', 'thermodynamique', 'depart']);
+
+// #1194: « Emporter mes saisies », beside the encrypted backup, loaded on demand
+const carryView = lazyView(() => import('./views/carry'));
+const fillCarry = () => {
+  const el = document.getElementById('carry-card');
+  if (el) carryView.draw(el, (m) => m.drawCarry(el), 'Emporter mes saisies');
+};
 
 // #337: « Expliquer un mois », loaded on demand
 const explainView = lazyView(() => import('./views/explain'));
@@ -576,11 +585,13 @@ function renderSettingsPage(view: HTMLElement, route: Route) {
           <select data-lock-after>${LOCK_CHOICES.map((m) => `<option value="${m}" ${m === state.lockAfter ? 'selected' : ''}>${m ? (m < 60 ? `après ${m} min` : `après ${m / 60} h`) : 'jamais sur cet appareil'}</option>`).join('')}</select>
         </label></section>
       <section class="card"><div class="card-head"><h2>Sauvegarde chiffrée</h2>${scopeTag('appareil')}</div>
-        <p class="hint muted">Tous les fichiers chiffrés en un seul, toujours chiffrés : à garder hors de GitHub.</p>
+        <p class="hint muted">Tout l’historique en un seul fichier, toujours chiffré : à garder hors de GitHub. Vos saisies n’y sont pas : « Emporter mes saisies », ci-dessous.</p>
         <button type="button" class="btn secondary" id="backup">Télécharger une sauvegarde chiffrée</button></section>
+      <section class="card" id="carry-card"></section>
       <section class="card"><div class="card-head"><h2>Phrase de passe</h2></div>
         <p class="hint muted">Elle ne se change pas dans l'appli : procédure « rekey » du README.</p>${sharedOriginWarning(location.hostname)}</section>
       <button type="button" class="btn secondary block" id="lock">${ds!.source === 'demo' ? 'Quitter la démo' : 'Verrouiller maintenant'}</button>`;
+      fillCarry();
       return;
     case 'reprise':
       // #1198: on paper, nothing of the demo's banner

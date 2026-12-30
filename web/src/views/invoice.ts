@@ -3,7 +3,7 @@
 // this device, encrypted with the data key (local-store.ts), and are never sent anywhere.
 import { type DayRecord, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded } from '../app';
-import { type Invoice, type Reconciliation, invoiceKey, looksLikeBalance, reconcile, validInvoice } from '../invoice';
+import { type Invoice, type Reconciliation, invoiceKey, looksLikeBalance, reconcile, validInvoice, validInvoices } from '../invoice';
 import { loadNote, noteKept, updateNote } from '../local-store';
 import { costAvailable, costOf, esc, fmtKwh, firstDay, lastDay, longDate, nf0, useTrve } from '../ui';
 import { meterPricing } from './bill-state';
@@ -20,7 +20,6 @@ onDatasetLoaded(() => {
   selected = null;
 });
 
-const validList = (v: unknown): Invoice[] => (Array.isArray(v) ? v.map(validInvoice).filter((x): x is Invoice => !!x) : []);
 const eur2 = (v: number) => `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur2(Math.abs(v))}`;
 
@@ -30,7 +29,7 @@ export async function fillInvoice() {
   if (!zone) return;
   if (!invoices) {
     const d = ds!;
-    const list = await loadNote(NOTE, d.source, d.key, validList, []);
+    const list = await loadNote(NOTE, d.source, d.key, validInvoices, []);
     if (ds !== d) return; // #247: locked or another dataset since
     invoices = list;
   }
@@ -156,7 +155,7 @@ function card(): string {
 
 async function save(change: (now: Invoice[]) => Invoice[]) {
   const d = ds!;
-  const { value } = await updateNote(NOTE, d.source, d.key, validList, [], change);
+  const { value } = await updateNote(NOTE, d.source, d.key, validInvoices, [], change);
   if (ds !== d) return; // #247: locked or another dataset since
   invoices = value;
   draw();

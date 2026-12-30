@@ -2,7 +2,7 @@
 // S-4.9 cost of a working day vs a weekend day (telework), S-4.10 absences.
 // Everything is computed in the browser: absences are never written in clear nor sent to the AI.
 import { median } from './median';
-import { type DayRecord, addDays, seasonOf } from './aggregate';
+import { type DayRecord, addDays, isDay, seasonOf } from './aggregate';
 import { type Weather, dju, fitSeason, linearFit, signaturePoints } from './analysis';
 
 /** Monday = 0 … Sunday = 6. */
@@ -237,6 +237,21 @@ export interface AbsenceEdits {
   earlier?: string[];
 }
 export const NO_EDITS: AbsenceEdits = { dismissed: [], added: [], earlier: [] };
+
+/** The corrections read back from this device, or from a file of typed data (carried.ts): real days, periods in order. */
+export function validEdits(v: unknown): AbsenceEdits {
+  const o = v && typeof v === 'object' ? (v as Partial<Record<keyof AbsenceEdits, unknown>>) : {};
+  const days = (x: unknown) => (Array.isArray(x) ? [...new Set(x.filter((d): d is string => typeof d === 'string' && isDay(d)))] : []);
+  const added = (Array.isArray(o.added) ? (o.added as unknown[]) : []).flatMap((p) => {
+    const { from, to } = (p && typeof p === 'object' ? p : {}) as Partial<Record<keyof Period, unknown>>;
+    return typeof from === 'string' && typeof to === 'string' && isDay(from) && isDay(to) && from <= to ? [{ from, to }] : [];
+  });
+  return { dismissed: days(o.dismissed), added, earlier: days(o.earlier) };
+}
+
+/** The usual telework days (« 0,2 »: Monday and Wednesday) read back from this device: 0 to 4, once each, in order. */
+export const teleworkDaysOf = (raw: unknown): number[] =>
+  typeof raw === 'string' ? [...new Set(raw.split(',').filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 4))].sort() : [];
 
 /** Under this a day (kWh), the water heater was cut for the absence: it only shows its electronics. */
 export const WATER_CUT = 0.3;

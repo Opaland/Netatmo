@@ -109,7 +109,7 @@ const DESTINATIONS = {
   'historique-volets': ['#shutters-card', '#shutters-card .card-period', '#shutters-card .counted', '#shutters-auto table', 'text:Relevé automatique', '#shutters-result'],
   'outils-analyse': ['#insight-card .insight-usage'],
   'outils-questions': ['#questions-card [data-question]'],
-  'outils-exports': ['#export', '[data-export-long=csv]', '[data-export-long=json]', '[data-research]', '#backup'],
+  'outils-exports': ['#export', '[data-export-long=csv]', '[data-export-long=json]', '[data-research]', '#backup', '#carry-save', '#carry-open'],
   'parametres-contrat': ['[data-pmode]', '#contract-share'],
   // #366: the stove's wood (demo: three purchases, two seasons), on Accueil too (winter against winter: e2e/expliquer.mjs)
   'parametres-logement': ['#wood-card [aria-label="Bois par saison"] .row', '#wood-card #wood-add', '#works-card [data-works-surface]', 'a[href="#usages-autres"]', '#location-card #loc-edit', 'text:Commune d'],
@@ -118,7 +118,7 @@ const DESTINATIONS = {
   'parametres-affichage': ['[data-set=theme]', '[data-toggle=simple]', 'select[data-pin]', '[data-toggle=household]'],
   'parametres-foyer': ['#invite-open', '#tenant-card #tenant-on'],
   'parametres-reprise': ['#handover-print', '#handover-phrase .handwrite', '#handover-accounts table'], // #1198
-  'parametres-securite': ['select[data-lock-after]', '#backup', '#lock'],
+  'parametres-securite': ['select[data-lock-after]', '#backup', '#carry-save', '#lock'],
   'parametres-apropos': ['#legal-open', '#build-info', 'text:Ce qui est public'],
 };
 

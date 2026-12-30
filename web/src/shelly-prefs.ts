@@ -12,10 +12,10 @@ export interface ShellyPrefs {
   roles: Record<string, ShellyRole>;
 }
 
-const keyOf = (source: string) => sourceKey('intuis-history:shelly', source); // #1163: the demo has its own
+export const shellyKey = (source: string) => sourceKey('intuis-history:shelly', source); // #1163: the demo has its own
 export const ROLE_LABEL: Record<ShellyRole, string> = { '': 'usage mesuré', main: 'arrivée générale (contrôle)', water: 'chauffe-eau' };
 
-function valid(v: unknown): ShellyPrefs {
+export function validShellyPrefs(v: unknown): ShellyPrefs {
   const out: ShellyPrefs = { names: {}, roles: {} };
   if (!v || typeof v !== 'object') return out;
   const o = v as Partial<ShellyPrefs>;
@@ -26,7 +26,7 @@ function valid(v: unknown): ShellyPrefs {
 
 export function readShellyPrefs(source: string): ShellyPrefs {
   try {
-    return valid(JSON.parse(globalThis.localStorage?.getItem(keyOf(source)) ?? 'null'));
+    return validShellyPrefs(JSON.parse(globalThis.localStorage?.getItem(shellyKey(source)) ?? 'null'));
   } catch {
     return { names: {}, roles: {} };
   }
@@ -34,7 +34,7 @@ export function readShellyPrefs(source: string): ShellyPrefs {
 
 export function writeShellyPrefs(p: ShellyPrefs, source: string): void {
   try {
-    globalThis.localStorage?.setItem(keyOf(source), JSON.stringify(valid(p)));
+    globalThis.localStorage?.setItem(shellyKey(source), JSON.stringify(validShellyPrefs(p)));
   } catch {
     /* storage unavailable: the choice lasts for this visit only */
   }

@@ -6,7 +6,7 @@
 import type { Hourly } from '../analysis';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { addDays, minusYears } from '../aggregate';
-import { type Breakdown, type Declared, type Part, type Plug, breakdown, kwhPerYear, parseDeclared, plugsFrom } from '../breakdown';
+import { type Breakdown, type Declared, type Part, type Plug, breakdown, kwhPerYear, parseDeclared, plugsFrom, validDeclared } from '../breakdown';
 import { list, countedNote } from '../components';
 import { loadNote, updateNote } from '../local-store';
 import { type Curve, lastCurveDay, measuredWattsCached, standbyTalon } from '../curve';
@@ -21,7 +21,7 @@ import { activeRooms, avgPrice, esc, fmtEur, lastDay, nf0, table, tableToggle } 
 // #247: what the card needs, loaded for the dataset shown (a late result of another one is dropped).
 const doc = datasetDoc((d) =>
   Promise.all([
-    loadNote(NOTE, d.source, d.key, validList, []),
+    loadNote(NOTE, d.source, d.key, validDeclared, []),
     curveYears() ? loadCurve(d) : Promise.resolve(new Map<string, number>()),
     // #251: only the hourly years the tab's periods reach (12 months), not the whole history.
     d.linky.size ? loadHourly(d, addDays(minusYears(d.meta.last_day ?? lastDay()), 1)).catch(() => null) : Promise.resolve(null),
@@ -40,13 +40,12 @@ onDatasetLoaded(() => {
 });
 
 const NOTE = 'postes';
-const validList = (v: unknown): Declared[] => (Array.isArray(v) ? (v as Declared[]).filter((d) => typeof parseDeclared(d.name, String(d.watts), String(d.hours)) !== 'string') : []);
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const kwh = (v: number) => `${v < 10 ? nf1.format(v) : nf0.format(v)} kWh`;
 
 async function saveDeclared(change: (now: Declared[]) => Declared[], card: HTMLElement) {
   const d = ds!;
-  const { value, kept } = await updateNote(NOTE, d.source, d.key, validList, [], change, (l) => !l.length);
+  const { value, kept } = await updateNote(NOTE, d.source, d.key, validDeclared, [], change, (l) => !l.length);
   if (ds !== d) return; // #247: locked or another dataset since
   declared = value;
   formMsg = kept ? '' : 'Enregistré jusqu’au verrouillage seulement.';

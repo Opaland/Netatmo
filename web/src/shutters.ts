@@ -11,26 +11,26 @@ import { lsKey } from './scope';
 
 const LS_KEY = lsKey('shutters');
 /** #1118: the evenings noted in the demo are kept apart from the real ones. */
-const keyOf = (source: string) => sourceKey(LS_KEY, source);
+export const shuttersKey = (source: string) => sourceKey(LS_KEY, source);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-const clean = (days: Iterable<unknown>): string[] => [...new Set([...days].filter((d): d is string => typeof d === 'string' && isDay(d)))].sort();
+export const cleanEvenings = (days: Iterable<unknown>): string[] => [...new Set([...days].filter((d): d is string => typeof d === 'string' && isDay(d)))].sort();
 /** Evenings noted « volets fermés » on this device, sorted. */
 export function loadNotes(source: string): string[] {
   let days: string[] = [];
   try {
-    const v = JSON.parse(localStorage.getItem(keyOf(source)) ?? '[]');
-    if (Array.isArray(v)) days = clean(v);
+    const v = JSON.parse(localStorage.getItem(shuttersKey(source)) ?? '[]');
+    if (Array.isArray(v)) days = cleanEvenings(v);
   } catch {
     /* damaged, or storage unavailable */
   }
-  return clean(withUnsaved(keyOf(source), days));
+  return cleanEvenings(withUnsaved(shuttersKey(source), days));
 }
 
 /** Add or remove evenings, over what the device holds now (local-store.ts updateNote); the list as it is after. */
 export function changeNotes(change: (now: string[]) => string[], source: string): string[] {
-  const k = keyOf(source);
-  const list = clean(change(loadNotes(source)));
+  const k = shuttersKey(source);
+  const list = cleanEvenings(change(loadNotes(source)));
   let kept = true;
   try {
     localStorage.setItem(k, JSON.stringify(list));
