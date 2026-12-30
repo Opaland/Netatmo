@@ -3,6 +3,7 @@ import importlib.util
 import pytest
 
 from collector import redact
+from collector.budget import METER
 from collector.claude_budget import ENV_DAY, ENV_FILE, ENV_MONTH, ENV_REARM, LEDGER
 from collector.daynote import ENV_MAX as ENV_DAY_NOTES
 
@@ -52,3 +53,12 @@ def _fresh_ia_budget(monkeypatch):
     LEDGER.open(None)
     yield
     LEDGER.open(None)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_meter():
+    """#1190: the meter of the API calls is shared by the process: the calls and the caps of a collection
+    run by one test never count against the next one, whatever the order of the files."""
+    METER.reset()
+    yield
+    METER.reset()
