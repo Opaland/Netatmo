@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Humidité : un verdict pour chaque pièce de vie, plus seulement pour la cave.',
-  'Fiche de reprise : deux pages à imprimer pour un proche, sans aucun secret.',
-  'Vue « Chambres » : l’air d’une chambre reste masqué, quel que soit le nom de son capteur.',
+  'Après un arrêt de la collecte, les jours et les heures manquants sont rattrapés.',
+  'La courbe Linky publiée en retard n’est plus perdue.',
+  'Une année sans relevé n’empêche plus l’application de s’ouvrir.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

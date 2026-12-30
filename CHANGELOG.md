@@ -1,5 +1,23 @@
 # Historique des versions
 
+## v3.8.1 — 30 décembre 2026 : une collecte qui rattrape son retard
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Après un arrêt de plusieurs jours**, la collecte repart du dernier jour gardé : ni les jours ni les heures ne restent
+  vides. Une vieille période refusée par Intuis n'empêche pas de recevoir les heures récentes (D203).
+- **Courbe Linky** : une courbe publiée avec plus de 3 jours de retard est encore lue, jusqu'à 10 jours, sans qu'un vieux
+  jour refusé par Enedis bloque les derniers.
+- **Une année sans aucun relevé** n'est plus annoncée à l'application, qui refusait alors de s'ouvrir.
+- **Un secret absent une seule nuit** ne repousse plus l'échéance estimée de son jeton ; l'empreinte d'un secret retiré est
+  oubliée au bout de 30 jours (#1190).
+
+#### Enablers techniques
+
+- **Tests** : ils ne dépendent plus de l'ordre des fichiers (#1190) ni du passage au 1er janvier.
+
 ## v3.8.0 — 29 décembre 2026 : l'humidité des pièces et une fiche de reprise
 
 ### Application
