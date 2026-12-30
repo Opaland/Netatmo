@@ -428,6 +428,13 @@ try {
   await file;
   const heard = await page.waitForFunction(() => /^Sauvegarde (téléchargée|impossible)/.test(document.getElementById('sr-status')?.textContent ?? ''), null, { timeout: 5000 }).then(() => true, () => false);
   if (!heard) failures.push('sauvegarde : le résultat n’est pas annoncé au lecteur d’écran');
+  // every column of a table of values has a name to read
+  for (const [key, table] of [['accueil', '#view .table-details table'], ['historique', '#cmp-table table']]) {
+    await goto(page, key);
+    await page.waitForSelector(table, { state: 'attached', timeout: 20000 });
+    const heads = await page.evaluate((q) => [...document.querySelectorAll(`${q} th`)].map((h) => h.textContent.trim()), table);
+    if (!heads.length || heads.includes('')) failures.push(`${key} : une colonne de tableau sans nom (${heads.join(' · ')})`);
+  }
 } finally {
   await browser.close();
   stop();

@@ -289,7 +289,7 @@ export function renderCompare(view: HTMLElement, records: DayRecord[], part: 'hi
   const step = mode === 'cumul' ? 7 : 1;
   document.getElementById('cmp-table')!.innerHTML = html(tableToggle(
     table(
-      ['', ...ser.map((s) => s.name)],
+      [mode === 'cumul' ? 'Jour' : 'Mois', ...ser.map((s) => s.name)],
       labels.filter((_, i) => i % step === 0).map((l, j) => [esc(l), ...ser.map((s) => s.data[j * step] ?? '—')]),
     ),
   ));
