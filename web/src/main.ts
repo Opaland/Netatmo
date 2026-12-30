@@ -3,7 +3,7 @@
 // of the page shown (pages.ts) then those of the cards loaded on demand (events.ts); boot.
 // Each view lives in src/views/, shared helpers in src/ui.ts, state in src/app.ts.
 import { toCsv } from './aggregate';
-import { type State, activeRooms, app, ds, keepState, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
+import { type State, activeRooms, app, dropMovedNotes, ds, keepState, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
 import { darkTheme, disposeAll, fitToSheet, useChartPrefs } from './charts';
 import { BadEnvelope, InsecureContext, WrongPassphrase, decryptEnvelope } from './crypto';
 import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, load, openRemembered, readUpdated, recallKey } from './data';
@@ -132,6 +132,7 @@ function keptFilterBanner(): string {
 function render() {
   aside.drawn();
   if (!ds) return;
+  dropMovedNotes();
   applyTheme();
   const route = currentRoute();
   const key = routeKey(route);

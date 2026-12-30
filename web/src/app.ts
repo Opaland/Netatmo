@@ -11,6 +11,7 @@ import { KVAS, sameContract, validContract, validPeriod } from './contract';
 import type { ContractPeriod } from './offers';
 import { DEFAULT_LOCK_MINUTES, lockMinutes } from './session';
 import { validGoals } from './goal';
+import { isNoteKey } from './sealed-notes';
 import { currentSource, lsKey, openSource, sourceKey } from './scope';
 import { ROOM_ID as ID } from './room-id';
 import { DatasetDoc, DatasetHooks } from './loader';
@@ -265,13 +266,19 @@ export function loadState(source = 'data'): State {
 
 /** Current state (live binding: always read it as `state`, never copy it). */
 export let state = loadState();
+/** The fields as last read from, or written to, this device: what differs in `state` was changed in this tab. */
+let known: State = { ...state };
 
 /** Merge a patch, persist it and re-render. */
-/** The state changed and saved without drawing: for a field being left, drawn once the press is over. */
+/** The state changed and saved without drawing: for a field being left, drawn once the press is over.
+ * Only what changed here is written, over what the device holds now: another tab may have saved a contract
+ * since, which a mere change of page here used to erase. */
 export function keepState(patch: Partial<State>) {
   state = { ...state, ...patch };
   try {
-    localStorage.setItem(sourceKey(LS_KEY, currentSource()), JSON.stringify(state));
+    const changed = Object.fromEntries((Object.keys(state) as (keyof State)[]).filter((k) => state[k] !== known[k]).map((k) => [k, state[k]]));
+    localStorage.setItem(sourceKey(LS_KEY, currentSource()), JSON.stringify({ ...loadState(currentSource()), ...changed }));
+    known = { ...state };
     const device = deviceOf(patch);
     if (Object.keys(device).length) localStorage.setItem(DEVICE_KEY, JSON.stringify({ ...stored(DEVICE_KEY), ...device }));
   } catch {
@@ -293,6 +300,34 @@ export function setRenderer(fn: () => void, aside = fn) {
 }
 export function rerender() {
   renderer();
+}
+
+/** What is set for the home, not what a tab is showing: followed when another tab changes it. */
+const HOME_FIELDS = ['contracts', 'contractLocalEdit', 'prices', 'priceMode', 'comfortThreshold', 'roomModuleMap', 'moduleMatchNo', 'roomGoals'] as const satisfies readonly (keyof State)[];
+let notesMoved = false;
+if (typeof window !== 'undefined') {
+  // Another tab saved something: its settings are taken over, and the notes held in memory (an invoice
+  // added to the old list erased the other tab's one) are read again, at the redraw: a form being
+  // filled keeps its list until then.
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (!ds || !e.key) return;
+    if (e.key === sourceKey(LS_KEY, ds.source)) {
+      const now = loadState(ds.source);
+      const moved = HOME_FIELDS.filter((k) => JSON.stringify(now[k]) !== JSON.stringify(state[k]));
+      if (!moved.length) return;
+      const patch = Object.fromEntries(moved.map((k) => [k, now[k]]));
+      state = { ...state, ...patch };
+      known = { ...known, ...patch };
+    } else if (isNoteKey(e.key, ds.source)) notesMoved = true;
+    else return;
+    unasked();
+  });
+}
+/** Called as the page is about to be drawn: the notes another tab changed are forgotten, so read again. */
+export function dropMovedNotes() {
+  if (!notesMoved) return;
+  notesMoved = false;
+  if (ds) hooks.changed(ds, false);
 }
 
 // ------------------------------------------------------------------ dataset
@@ -360,6 +395,7 @@ export function setDataset(next: Dataset | null) {
     // changes nothing: what a view still saves goes to the source it was shown for.
     openSource(next.source);
     state = { ...loadState(next.source), ...deviceOf(state) };
+    known = { ...state };
   }
   if (!next) revealed = false; // S-12.2: the detail stays visible only until the next lock
   applyDisplay(fresh);
