@@ -6,6 +6,7 @@ import {
   gapMonths,
   hcVerdict,
   hourByMonth,
+  lowMonths,
   peakExtraCost,
   closeToAdeme,
   referenceSeason,
@@ -41,6 +42,17 @@ describe('S-2.10 water heater off-peak share', () => {
     // swapped columns
     expect(waterHeaterHc(tariffs, ['wh'], 1, '2025-01-01', '2025-12-31').share).toBeCloseTo(0.2);
     expect(waterHeaterHc(tariffs, ['none'], 2, '2025-01-01', '2025-12-31').share).toBeNull();
+  });
+
+  it('ne juge pas le premier mois d’une fenêtre ouverte en cours de mois : un seul jour n’est pas un mois', () => {
+    const wh = new Map<string, [number, number, number]>([
+      ['2025-12-31', [0, 4, 1]], // one evening in peak hours
+      ['2026-01-10', [0, 0.2, 4.8]],
+      ['2026-02-10', [0, 3, 2]],
+    ]);
+    const low = (from: string, to: string) => lowMonths(waterHeaterHc(new Map([['wh', wh]]), ['wh'], 2, from, to).months, 0.9, from).map((m) => m.month);
+    expect(low('2025-12-31', '2026-12-30')).toEqual(['2026-02']);
+    expect(low('2025-12-01', '2026-11-30')).toEqual(['2025-12', '2026-02']);
   });
 
   it('gives a verdict against the threshold', () => {
