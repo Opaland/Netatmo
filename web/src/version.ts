@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Plan, tableau électrique et heures creuses : deux onglets ne s’effacent plus leurs saisies.',
-  'Accueil : une pièce écartée l’est avec la vraie raison.',
-  'Le jour d’un nouveau contrat, les prix suivent aussitôt.',
+  'Emportez vos saisies (factures, travaux, budget…) dans un fichier chiffré.',
+  'Reprenez-les sur un autre appareil : l’appli montre ce qui diffère avant de remplacer.',
+  'Le bouton est dans Outils, sous la sauvegarde chiffrée.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

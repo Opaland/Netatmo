@@ -1,5 +1,15 @@
 # Historique des versions
 
+## v3.9.0 — 30 décembre 2026 : emporter ses saisies
+
+### Application
+
+#### Nouveautés : fonctionnalités
+
+- **Emporter mes saisies** : factures, travaux, gestes, absences, budget, contrat… dans un fichier chiffré, à reprendre sur
+  un autre appareil ou à une nouvelle adresse du site. L'appli montre ce qui diffère et ne remplace que ce que vous activez.
+  Le jeton GitHub, la phrase de passe et l'abonnement aux notifications n'y sont jamais (#1194, D206).
+
 ## v3.8.8 — 30 décembre 2026 : la bonne ligne, la bonne raison
 
 ### Application
