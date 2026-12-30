@@ -185,16 +185,21 @@ export interface RoomSummer {
   compared: Compared | null;
   /** The comparison comes from the other sensor of the room: the first one did not know the previous summer. */
   comparedKind: Source['kind'] | null;
+  /** Rooms in the comparison: a bedroom hardly read the previous summer is left out of both sides. */
+  comparedRooms: number;
   /** Rooms of the group without a day counted this summer. */
   silent: number;
   /** Rooms of the group left out: read on far fewer days than the most read one (GROUP_SHARE). */
   sparse: number;
+  /** The hot hours of the hottest room left out, on its own days counted; null when none had any. */
+  aside: { hours: number; days: number } | null;
 }
 
 /** No line for this room this summer: nothing read, incomplete days only, or bedrooms never read together. */
 export interface NoSummer {
   unread: 'silent' | 'partial' | 'apart';
   hot: Peak | null;
+  max: Peak | null;
 }
 
 /**
@@ -202,7 +207,7 @@ export interface NoSummer {
  * sensors, the preferred one first. One sensor per room, the one that read the most days: two sensors
  * are never mixed in a sum, nor compared with each other from one summer to the next (a radiator probe
  * and a module do not read the same temperature). A group is read on the hours all its bedrooms were, so
- * one hardly read is left out (GROUP_SHARE); its peak stays in `max` and `hot`.
+ * one hardly read is left out (GROUP_SHARE); its peak stays in `max` and `hot`, its hot hours in `aside`.
  */
 export function roomSummer(members: Source[][], outdoor: (day: string) => number | null, s: Summer): RoomSummer | NoSummer {
   const heat = (h: Hours) => heatOf(h, s.from, s.to);
@@ -213,17 +218,25 @@ export function roomSummer(members: Source[][], outdoor: (day: string) => number
   });
   const most = Math.max(0, ...read.map((r) => r.heat.days.size));
   const hot = read.reduce<Peak | null>((a, r) => higher(a, r.heat.hot), null);
-  if (!most) return { unread: read.length ? 'partial' : 'silent', hot };
+  const max = read.reduce<Peak | null>((a, r) => higher(a, r.heat.max), null);
+  if (!most) return { unread: read.length ? 'partial' : 'silent', hot, max };
   const counted = read.filter((r) => r.heat.days.size > 0);
   const kept = counted.filter((r) => r.heat.days.size >= most * GROUP_SHARE);
+  const aside = counted
+    .filter((r) => !kept.includes(r))
+    .map((r) => ({ hours: r.heat.day + r.heat.night, days: r.heat.days.size }))
+    .reduce<RoomSummer['aside']>((a, r) => (r.hours > (a?.hours ?? 0) ? r : a), null);
   const best = kept.map((r) => r.x);
   const hours = hottest(best.map((x) => x.hours));
   const now = heat(hours);
-  if (!now.days.size) return { unread: 'apart', hot };
-  now.max = read.reduce<Peak | null>((a, r) => higher(a, r.heat.max), null);
+  if (!now.days.size) return { unread: 'apart', hot, max };
+  now.max = max;
   now.hot = hot;
   now.partial = new Set(read.flatMap((r) => [...r.heat.days.keys(), ...r.heat.partial]).filter((day) => !now.days.has(day)));
-  let compared = sameDays(now, before(hours));
+  const past = best.map((x) => before(x.hours).days.size);
+  const both = best.filter((_, i) => past[i] >= Math.max(...past) * GROUP_SHARE);
+  const shared = both.length === best.length ? hours : hottest(both.map((x) => x.hours));
+  let compared = sameDays(heat(shared), before(shared));
   let comparedKind: RoomSummer['comparedKind'] = null;
   if (!compared && members.length === 1)
     for (const other of members[0]) {
@@ -231,5 +244,5 @@ export function roomSummer(members: Source[][], outdoor: (day: string) => number
       compared = sameDays(heat(other.hours), before(other.hours));
       if (compared) comparedKind = other.kind;
     }
-  return { kinds: best.map((x) => x.kind), heat: now, gap: dawnGap(hours, outdoor, s.from, s.to), compared, comparedKind, silent: members.length - counted.length, sparse: counted.length - kept.length };
+  return { kinds: best.map((x) => x.kind), heat: now, gap: dawnGap(hours, outdoor, s.from, s.to), compared, comparedKind, comparedRooms: both.length, silent: members.length - counted.length, sparse: counted.length - kept.length, aside };
 }

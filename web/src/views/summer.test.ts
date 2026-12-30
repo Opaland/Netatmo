@@ -87,7 +87,7 @@ describe('mountSummer', () => {
     const text = page('2026-11-08', { m2: days('2026-06-01', 107, 30), m3: days('2026-07-20', 1, 35) }, true);
     h.free = false;
     expect(text).toContain('Chambres|1 712 h|856 h|35,0 °C, le 20 juillet');
-    expect(text).toContain('Chambres : 1 capteur relevé bien moins de jours que les autres, ses heures ne sont pas comptées.');
+    expect(text).toContain('Chambres : 1 capteur relevé bien moins de jours que les autres, ses heures ne sont pas comptées (24 h trop chaudes).');
     expect(text).not.toMatch(/Chambre [123]/);
   });
 
@@ -97,6 +97,54 @@ describe('mountSummer', () => {
     h.free = false;
     expect(text).toContain('Jamais relevées ensemble une journée entière, donc non comptées : Chambres.');
     expect(text).not.toMatch(/aucune pièce n’a de relevé|Sans relevé[^.]*Chambres/);
+  });
+
+  it('the household view: a line not counted was hot too, the first sentence says it', () => {
+    h.free = true;
+    const text = page('2026-11-08', { m0: days('2026-07-01', 1, 29), m2: days('2026-06-01', 20, 30), m3: days('2026-07-01', 20, 30) }, true);
+    h.free = false;
+    expect(text).toContain('Parmi les pièces comptées, la plus longtemps trop chaude : Salon, 16 h au-dessus de 28 °C le jour, 8 h au-dessus de 26 °C la nuit, mais 30,0 °C relevés le 1er juin à 0 h (Chambres), un relevé non compté.');
+    expect(text).not.toMatch(/Chambre [123]/);
+  });
+
+  it('every room counted, or the others never hot: no reserve', () => {
+    const text = page('2026-11-08', { m0: [...days('2026-07-01', 1, 29), ...days('2026-07-05', 1, 35).slice(0, 5)], m2: days('2026-07-01', 1, 22).slice(0, 5) });
+    expect(text).toContain('8 h au-dessus de 26 °C la nuit.');
+  });
+
+  it('the household view: a bedroom left out was hot longer than any line, said without its name', () => {
+    h.free = true;
+    const cool = page('2026-11-08', { m2: days('2026-06-01', 107, 22), m3: days('2026-07-01', 50, 30) }, true);
+    const less = page('2026-11-08', { m0: days('2026-06-01', 60, 30), m2: days('2026-06-01', 107, 22), m3: days('2026-07-01', 50, 30) }, true);
+    const one = page('2026-11-08', { m2: days('2026-06-01', 107, 22), m3: days('2026-07-01', 1, 30) }, true);
+    h.free = false;
+    expect(cool).toContain('sur les jours comptés, mais une chambre moins relevée a dépassé ces seuils 1 200 h sur ses 50 jours.');
+    expect(cool).toContain('ses heures ne sont pas comptées (1 200 h trop chaudes).');
+    expect(less).toContain('960 h au-dessus de 28 °C le jour, 480 h au-dessus de 26 °C la nuit.'); // Salon was hot longer
+    expect(less).toContain('ses heures ne sont pas comptées (1 200 h trop chaudes).');
+    expect(one).toContain('a dépassé ces seuils 24 h sur son seul jour.');
+    expect(cool + less + one).not.toMatch(/Chambre [123]/);
+  });
+
+  it('no comparison: not « no day read », a day read in part was', () => {
+    const text = page('2026-11-08', { m0: [...days('2026-07-01', 3, 22), ...days('2025-07-01', 1, 22).slice(0, 12)] });
+    expect(text).toContain('Pas de comparaison : aucun jour assez relevé aux mêmes dates les deux étés.');
+  });
+
+  it('the household view: the comparison says how many bedrooms it holds when it leaves one out', () => {
+    h.free = true;
+    const both = [...days('2026-07-01', 10, 22), ...days('2025-07-01', 10, 22)];
+    const text = page('2026-11-08', { m2: both, m3: [...days('2026-07-01', 10, 30), ...days('2025-07-01', 1, 30)] }, true);
+    const all = page('2026-11-08', { m2: both, m3: both }, true);
+    h.free = false;
+    expect(text).toContain('{Chambres (1 chambre sur les 2 comptées)|0 h|0 h|0 h|0 h|10}');
+    expect(all).toContain('{Chambres|0 h|0 h|0 h|0 h|10}');
+  });
+
+  it('incomplete days only, everywhere: the highest temperature is said all the same', () => {
+    const text = page('2026-11-08', { m0: days('2026-07-20', 1, 25).slice(0, 12), m2: days('2026-07-21', 1, 24).slice(0, 12) });
+    expect(text).toContain('La plus haute température relevée : 25,0 °C, le 20 juillet à 0 h (Salon).');
+    expect(page('2026-11-08', {})).not.toContain('La plus haute');
   });
 
   it('too hot on an incomplete day only: the first sentence says it', () => {
