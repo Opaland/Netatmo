@@ -103,8 +103,11 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
     message = { ok: true, text: 'Envoi chiffré en cours…' };
     redraw();
     rangesToSend(d)
-      .then((now) => putSecret(repo(), OFFPEAK_SECRET, offPeakJson(now)))
-      .then(() => (message = { ok: true, text: 'Enregistré, scellé en secret : le changement est calculé à la prochaine collecte.' }))
+      .then(async (now) => {
+        if (!now.length) return void (message = null); // emptied in another tab
+        await putSecret(repo(), OFFPEAK_SECRET, offPeakJson(now));
+        message = { ok: true, text: 'Enregistré, scellé en secret : le changement est calculé à la prochaine collecte.' };
+      })
       .catch((err: Error) => (message = { ok: false, text: err.message }))
       .finally(redraw);
   });

@@ -16,7 +16,8 @@ vi.stubGlobal('localStorage', {
 vi.stubGlobal('document', { baseURI: 'https://exemple.github.io/', getElementById: () => null, addEventListener: () => {}, documentElement: {} });
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#123456' }));
 vi.stubGlobal('CSS', { escape: String });
-vi.mock('./settings', async (original) => ({ ...(await original<object>()), hasToken: () => true, saveHouseholdSecret: async (_r: string, _n: string, value: string) => (h.sent.push(value), { removedPlain: false }), plainVariable: async () => null }));
+vi.mock('./settings', async (original) => ({ ...(await original<object>()), hasToken: () => true, putSecret: async (_r: string, _n: string, value: string) => void h.sent.push(value), saveHouseholdSecret: async (_r: string, _n: string, value: string) => (h.sent.push(value), { removedPlain: false }), plainVariable: async () => null }));
+vi.mock('./tariff-note', async (original) => ({ ...(await original<object>()), explainHtml: (typed: unknown[]) => (typed.length ? '<button id="hc-explain"></button>' : '') }));
 vi.mock('./views/settings', () => ({ scopeTag: () => '' }));
 const h = vi.hoisted(() => ({ sent: [] as string[] }));
 
@@ -124,6 +125,21 @@ describe('heures creuses refusées', () => {
     const fresh = await shown();
     expect([values(fresh).length, fresh.text().includes('non enregistrées')]).toEqual([MAX_RANGES, false]);
     expect((await makeFile({ source: 'data', key }, '2026-12-30')).unkept).toEqual([]);
+  });
+
+  it('faire expliquer, les plages effacées à côté : rien n’est envoyé, le formulaire est redessiné vide', async () => {
+    const night = { from: 1320, to: 360, since: '2026-11-01' };
+    await setTypedRanges([night], []);
+    const p = await shown();
+    p.press('#hc-explain');
+    await vi.waitFor(() => expect(p.text()).toContain('scellé en secret'));
+    expect(h.sent).toHaveLength(1);
+    const kept = new Map(mem);
+    mem.clear(); // the other tab
+    p.press('#hc-explain');
+    await vi.waitFor(() => expect(p.text()).not.toContain('Envoi chiffré'));
+    await vi.waitFor(() => expect(p.rows.length).toBeGreaterThan(0));
+    expect([kept.size, h.sent.length, values(p), p.text().includes('hc-explain')]).toEqual([1, 1, [], false]);
   });
 });
 

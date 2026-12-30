@@ -57,7 +57,11 @@ export async function typedRangesOf(d: Dataset): Promise<TypedRange[]> {
 }
 
 /** #1190: the ranges to send: as the device holds them, with what another tab is writing. */
-export const rangesToSend = (d: Dataset): Promise<TypedRange[]> => settledNote(NOTE, d.source, d.key, parseHcRanges, [] as TypedRange[]);
+export async function rangesToSend(d: Dataset): Promise<TypedRange[]> {
+  const now = await settledNote(NOTE, d.source, d.key, parseHcRanges, [] as TypedRange[]);
+  if (!now.length) typedDoc.reset(); // emptied in another tab: the card is drawn without them
+  return now;
+}
 
 /** #1190: the form as typed when it was refused (one range wrong, or too many): shown again until it is saved,
  * whatever page is seen meanwhile. `shown`: the ranges it was drawn from; `why`: what to say. */

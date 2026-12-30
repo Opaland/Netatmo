@@ -278,6 +278,59 @@ describe('tableau électrique : un second geste depuis l’écran resté en plac
     expect(breakers(b.currentPanel()).map((c) => [c.label, c.amps])).toEqual([['Salon', 32], ['Prises', 16]]);
   });
 
+  const amps = (p: Panel | null) => breakers(p).map((c) => `${c.label} ${c.amps}`);
+  const household = (list: Breaker[]) => ((h.ds as { meta: { electric_panel: Panel } }).meta.electric_panel = withBreakers(list));
+
+  it('un seul onglet, le nom du foyer retapé puis le calibre changé : une seule ligne', async () => {
+    const renamed = withBreakers([four, named(plugs, 'Salon')]);
+    household([four, plugs]);
+    await (await tab()).setPanelDraft(renamed);
+    household([four, breaker('Salon')]); // saved for the household, then collected
+    const b = await tab();
+    b.currentPanel();
+    await vi.waitFor(() => expect(b.panelDraft()).not.toBeNull());
+    let shown = b.currentPanel()!; // the card is not redrawn after a name (panel-edit.ts)
+    const change = async (c: Breaker) => {
+      const next = withBreakers([four, c]);
+      await b.setPanelDraft(next, shown);
+      shown = next;
+    };
+    await change(named(breakers(shown)[1], 'Salonn'));
+    await change(named(breakers(shown)[1], 'Salon'));
+    expect(b.panelDraft()).toBeNull();
+    await change(rated(breakers(shown)[1], 32));
+    expect(amps(b.currentPanel())).toEqual(['Four 16', 'Salon 32']);
+  });
+
+  it('retour au tableau du foyer là-bas, calibre changé ici avant le redessin : une seule ligne', async () => {
+    const renamed = withBreakers([four, named(plugs, 'Salon')]);
+    household([four, breaker('Salon')]);
+    const [a, b] = await two();
+    await a.setPanelDraft(null);
+    await b.setPanelDraft(withBreakers([four, rated(breakers(renamed)[1], 32)]), renamed);
+    expect(amps(b.currentPanel())).toEqual(['Four 16', 'Salon 32']);
+  });
+
+  it('un ancien nom repris par un nouveau disjoncteur : le changement ne va pas à un autre, montré ici lui aussi', () => {
+    const salon = named(plugs, 'Salon');
+    const change = (seen: Breaker[], i: number, now: Breaker[]) => amps(merge(withBreakers(seen), withBreakers(seen.map((c, j) => (j === i ? rated(c, 32) : c))), withBreakers(now)));
+    expect(change([plugs, salon], 0, [salon])).toEqual(['Salon 16', 'Prises 32']); // the new « Prises » taken off there
+    expect(change([salon, plugs], 0, [{ ...plugs, off: true }])).toEqual(['Prises 16', 'Salon 32']); // « Salon » taken off there
+    expect(change([salon, named(plugs, 'Cuisine')], 0, [named(plugs, 'Cuisine')])).toEqual(['Cuisine 16', 'Salon 32']);
+    expect(change([salon, named(plugs, 'Cuisine')], 0, [named(salon, 'Séjour'), named(plugs, 'Cuisine')])).toEqual(['Séjour 32', 'Cuisine 16']); // two that had the same name
+    expect(change([salon], 0, [{ ...salon, off: true }])).toEqual(['Salon 32']); // itself, changed there too
+    expect(change([plugs, breaker('Salon')], 0, [salon])).toEqual(['Salon 32']); // the other « Salon » taken off, its name given to this one
+    expect(change([named(wash, 'Salon'), plugs], 0, [salon])).toEqual(['Salon 16', 'Salon 32']); // taken off there, « Prises » named « Salon »
+  });
+
+  it('plus loin, deux disjoncteurs possibles, là-bas ou ici : ajouté, jamais mis au hasard', () => {
+    const change = (seen: Breaker[], i: number, now: Breaker[]) => amps(merge(withBreakers(seen), withBreakers(seen.map((c, j) => (j === i ? rated(c, 32) : c))), withBreakers(now)));
+    // two that were « Prises » there
+    expect(change([four, wash, plugs], 2, [named(plugs, 'Salon'), named(plugs, 'Bureau')])).toEqual(['Salon 16', 'Bureau 16', 'Prises 32']);
+    // two « Prises » here, one left there under another name
+    expect(change([four, plugs, plugs], 1, [named(plugs, 'Salon')])).toEqual(['Salon 16', 'Prises 32']);
+  });
+
   it('modifié là-bas, retiré ici : gardé, et montré', async () => {
     const [a, b] = await two();
     await a.setPanelDraft(withBreakers([four, wash, breaker('Prises', true)]));
