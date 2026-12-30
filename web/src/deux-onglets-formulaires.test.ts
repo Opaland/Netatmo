@@ -262,6 +262,11 @@ describe('tableau électrique : un second geste depuis l’écran resté en plac
     await a.setPanelDraft(withBreakers([four, wash, named(plugs, 'Salon')]), PANEL);
     await b.setPanelDraft(withBreakers([four, wash, named(plugs, 'Séjour')]), PANEL);
     expect(names(b.currentPanel())).toEqual(['Four', 'Lave-linge', 'Séjour']);
+    // its first name given back there, under a tab that shows the new one
+    const shown = b.currentPanel()!;
+    await a.setPanelDraft(PANEL, shown);
+    await b.setPanelDraft(withBreakers([four, wash, rated(breakers(shown)[2], 32)]), shown);
+    expect(breakers(b.currentPanel()).map((c) => [c.label, c.amps])).toEqual([['Four', 16], ['Lave-linge', 16], ['Prises', 32]]);
   });
 
   it('deux disjoncteurs du même nom, le premier renommé là-bas : c’est lui qui change ici', async () => {

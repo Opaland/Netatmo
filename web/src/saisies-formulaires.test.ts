@@ -23,7 +23,7 @@ const h = vi.hoisted(() => ({ sent: [] as string[] }));
 const app = await import('./app');
 const { makeFile } = await import('./carried');
 const { isNoteKey } = await import('./sealed-notes');
-const { setTypedRanges, typedRangesOf } = await import('./views/offpeak-state');
+const { refusedForm, setTypedRanges, typedRangesOf } = await import('./views/offpeak-state');
 const { mountOffPeak } = await import('./views/offpeak-card');
 const { mountStopped } = await import('./views/stopped');
 const { mountColdSettings } = await import('./views/coldalert');
@@ -119,6 +119,7 @@ describe('heures creuses refusées', () => {
     expect(values(again)).toEqual(['22:00-06:00']);
     expect((await makeFile({ source: 'data', key }, '2026-12-30')).unkept).toEqual(['Heures creuses saisies']);
     app.setDataset(null);
+    expect(refusedForm()).toBeNull();
     open();
     const fresh = await shown();
     expect([values(fresh).length, fresh.text().includes('non enregistrées')]).toEqual([MAX_RANGES, false]);
