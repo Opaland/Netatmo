@@ -256,10 +256,30 @@ export const teleworkDaysOf = (raw: unknown): number[] =>
 /** Under this a day (kWh), the water heater was cut for the absence: it only shows its electronics. */
 export const WATER_CUT = 0.3;
 
-/** Distinct days of absence inside [from, to]: a period added over a detected one counts its days once. */
+/**
+ * The hours of each day not counted yet, noted in `counted`: the one rule of every total over several
+ * absences, where a period added by hand may lie over a detected one.
+ */
+export function uncounted(days: [string, number][], counted: Map<string, number>): [string, number][] {
+  return days.flatMap(([d, h]) => {
+    const had = counted.get(d) ?? 0;
+    if (h <= had) return [];
+    counted.set(d, h);
+    return [[d, h - had] as [string, number]];
+  });
+}
+
+/** The days of a period, whole. */
+export function wholeDays({ from, to }: Period): [string, number][] {
+  const out: [string, number][] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push([d, 24]);
+  return out;
+}
+
+/** Distinct days of absence inside [from, to]. */
 export function absentDays(list: Period[], from: string, to: string): number {
-  const days = new Set<string>();
-  for (const p of list) for (let d = p.from > from ? p.from : from; d <= p.to && d <= to; d = addDays(d, 1)) days.add(d);
+  const days = new Map<string, number>();
+  for (const p of list) uncounted(wholeDays({ from: p.from > from ? p.from : from, to: p.to < to ? p.to : to }), days);
   return days.size;
 }
 

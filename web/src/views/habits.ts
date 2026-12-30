@@ -22,6 +22,8 @@ import {
   WATER_CUT,
   absencePeriods,
   absentDays,
+  uncounted,
+  wholeDays,
   savedWhen,
   absenceRefusal,
   dayTypeCost,
@@ -191,7 +193,7 @@ const duration = (h: number) => (h < 48 ? `${Math.round(h)} h` : `${Math.floor(h
 
 /** Hours of absence per day of a period: the run's when the mode saw it (moved back if corrected), else whole days. */
 export function periodHours(p: Period, run: AwayRun | null, earlier: boolean): [string, number][] {
-  if (!run) return daysOf(p).map((d) => [d, 24]);
+  if (!run) return wholeDays(p);
   const days = run.days.map(([d, h]) => [d, h] as [string, number]);
   if (earlier && run.startHour !== null) {
     let left = AUTO_AWAY_DELAY_H;
@@ -229,7 +231,7 @@ function absences(edits: AbsenceEdits) {
   return mergeAbsences(detected.list, edits);
 }
 
-function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): string {
+export function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): string {
   const heat = new Map<string, number>();
   const water = new Map<string, number>();
   for (const r of ds!.records) {
@@ -245,12 +247,18 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
   let totalWaterEur: number | null = 0; // null: a day without a price
   let waterRead = 0;
   let totalSaved = 0;
+  // each day once in the totals, whatever the periods lying over one another
+  const [waterDays, savedDays] = [new Map<string, number>(), new Map<string, number>()];
   const rows = shown.map((p, i) => {
     const s = summarizeAbsence(p, heat, water, expect);
     const heating = s.heatDays ? `${fmtKwh(s.heat)}${s.heatDays < s.days ? ` sur ${plural(s.heatDays, 'jour relevé', 'jours relevés')}` : ''}` : UNMEASURED;
     const waterEur = s.waterCut === false ? waterCost(water, p.from, p.to) : 0;
-    if (s.waterCut === false) totalWater += s.water;
-    totalWaterEur = totalWaterEur === null || waterEur === null ? null : totalWaterEur + waterEur;
+    if (s.waterCut === false)
+      for (const [d] of uncounted(wholeDays(p), waterDays)) {
+        const eur = waterCost(water, d, d);
+        totalWater += water.get(d) ?? 0;
+        totalWaterEur = totalWaterEur === null || eur === null ? null : totalWaterEur + eur;
+      }
     if (s.waterCut !== null) waterRead++;
     const water_ = s.waterCut === null ? '' : s.waterCut ? ' · chauffe-eau coupé' : ` · chauffe-eau resté en marche : ${fmtKwh(s.water)}${waterEur !== null ? `, <strong>${euros(waterEur)}</strong>` : ''}`;
     // S-13.7: hours of the absence mode, the detection delay, the heating saved
@@ -263,7 +271,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
       : `<strong>${shortDate(p.from)} → ${shortDate(p.to)}</strong> <small class="muted">${s.days} jour${s.days > 1 ? 's' : ''}, ${p.manual ? 'ajoutée' : p.confirmed ? '<span class="tag tag-info">confirmée par le mode de consigne</span>' : 'détectée'}</small>`;
     const saving = expect ? absenceSaving(hours, heat, expect) : null;
     const savedEur = saving && heatPrice !== null ? saving.kwh * heatPrice : null;
-    if (savedEur !== null) totalSaved += savedEur;
+    if (expect && heatPrice !== null) totalSaved += (absenceSaving(uncounted(hours, savedDays), heat, expect)?.kwh ?? 0) * heatPrice;
     const saved = saving && saving.kwh >= 1 ? ` · économie estimée <strong>${savedEur !== null ? (savedEur < 1 ? 'moins de 1 €' : fmtEur(savedEur)) : fmtKwh(saving.kwh)}</strong> (${fmtKwh(saving.kwh)} de chauffage en moins qu'à cette météo)` : '';
     const delay =
       run && run.startHour !== null

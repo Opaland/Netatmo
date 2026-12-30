@@ -99,6 +99,34 @@ export function yearComparison(year: number) {
 }
 
 /**
+ * The « Par pièce » lines of a yearly report, the full one and the anonymised one: the two columns are the
+ * days compared, or « 2 080 contre 1 777, −5 % »; a room left out of the comparison keeps all it read, null
+ * where it has no reading. `change`: what its evolution is taken on, null when it is not compared.
+ */
+export function roomLines({ win, both, cmpFrom, cmpTo, comparable }: ReturnType<typeof yearComparison>) {
+  const all = ds!.records;
+  const deltas = roomDeltas(all, cmpFrom, cmpTo);
+  const changes = both ? roomDeltas(comparable, cmpFrom, cmpTo) : deltas; // #1027: on the days read
+  const line = (id: string) => {
+    const off = both?.ids.has(id) ?? false;
+    const change = off ? null : (changes.get(id) ?? null);
+    const kwh = both?.days && change ? change : deltas.get(id)!;
+    const mine = all.filter((x) => x.room === id);
+    const cell = (f: string, t: string, v: number) => (off && unmeasuredIn(mine, f, t) ? null : v);
+    return { now: cell(cmpFrom, cmpTo, kwh.now), before: win ? cell(win.prevFrom, win.prevTo, kwh.before) : null, change };
+  };
+  return { deltas, changes, line };
+}
+
+/** Which days that table counts, when some have no reading ('' otherwise). `span`: « du 1er juin au 8 nov. », when it is not said elsewhere. */
+export function daysReadNote(both: ReturnType<typeof yearComparison>['both'], span = ''): string {
+  if (!both?.days) return '';
+  return both.records.length
+    ? `Tableau et évolution${span && ` ${span}`} : ${both.days}. Le total de l’année, en tête, compte tous les jours${both.ids.size ? ', comme les lignes sans évolution' : ''}.`
+    : `Évolution : ${both.days}. Les kWh du tableau${span && `, ${span},`} sont tous ceux mesurés.`;
+}
+
+/**
  * #1140: the anonymised report asked for (its year or « lease »), null: the full report. Kept while
  * the page is shown, so that a redraw (theme, chart setting) never puts the names back before printing.
  */
@@ -156,7 +184,8 @@ export function renderReport(view: HTMLElement) {
   const { from, covFrom, to: end } = coveredYear(year, first, last);
   const months = monthsCovered(covFrom, end);
   const fullYear = covFrom === from && end === `${year}-12-31`;
-  const { win, cmpFrom, cmpTo, both, doubts, caveat, comparable, cmp, prev, climate, w, wPrev } = yearComparison(year);
+  const compared = yearComparison(year);
+  const { win, cmpFrom, cmpTo, both, doubts, caveat, cmp, prev, climate, w, wPrev } = compared;
   const unmeasured = both?.phrase ?? '';
   const unmeasuredHtml = unmeasured ? `<br><small class="muted">${esc(unmeasured)}</small>` : '';
   const yr = all.filter((r) => r.day >= from && r.day <= end);
@@ -168,8 +197,7 @@ export function renderReport(view: HTMLElement) {
   // the cold written is the one of the whole period, whatever the days compared; its change, on the days known both years
   const coldYear = ds!.weather && win ? coldTotal(ds!.weather, covFrom, end) : null;
   const cold = coldYear ? comparedCold(ds!.weather!, cmpFrom, cmpTo, win!.cut) : null;
-  const deltas = roomDeltas(all, cmpFrom, cmpTo);
-  const changes = both ? roomDeltas(comparable, cmpFrom, cmpTo) : deltas; // #1027: on the days read
+  const { deltas, changes, line } = roomLines(compared);
   const ranked = roomDeltas(all, from, end);
   const roomsSorted = activeRooms()
     .filter((r) => deltas.has(r.id))
@@ -238,20 +266,14 @@ export function renderReport(view: HTMLElement) {
     <h3>Par pièce</h3>
     ${win ? '<div class="chart" id="report-waterfall" role="img" aria-label="Évolution par pièce"></div>' : ''}
     ${win?.label ? `<p class="hint muted">Comparaison sur la même période des deux années : ${esc(win.label)}.${doubts.includes('jour') ? ` ${esc(doubts)}.` : ''}</p>` : doubts ? `<p class="hint muted">${esc(doubts)} : l'évolution en est faussée.</p>` : ''}
-    ${both?.days ? `<p class="hint muted" id="report-days-read">${both.records.length ? `Tableau et évolution : ${esc(both.days)}. Le total de l’année, en tête, compte tous les jours${both.ids.size ? ', comme les lignes sans évolution' : ''}.` : `Évolution : ${esc(both.days)}. Les kWh du tableau sont tous ceux mesurés.`}</p>` : ''}
+    ${both?.days ? `<p class="hint muted" id="report-days-read">${esc(daysReadNote(both))}</p>` : ''}
     ${unmeasured ? `<p class="hint muted">Évolution ${esc(unmeasured)} : « non mesuré » n’est pas 0.</p>` : ''}
     ${table(
       ['Pièce', `${year} kWh`, `${year - 1} kWh`, 'Évolution'],
       roomsSorted.map((r) => {
-        const d = deltas.get(r.id)!;
-        const off = both?.ids.has(r.id) ?? false;
-        const c = changes.get(r.id);
-        const pc = off || !c ? null : pctChange(c.now, c.before);
-        // the columns are the days compared, or « 2 080 contre 1 777, −5 % »
-        const kwh = both?.days && !off && c ? c : d;
-        const mine = all.filter((x) => x.room === r.id);
-        const cell = (f: string, t: string, v: number) => (off && unmeasuredIn(mine, f, t) ? UNMEASURED_CELL : v);
-        return [esc(r.name), cell(cmpFrom, cmpTo, kwh.now), win ? cell(win.prevFrom, win.prevTo, kwh.before) : '—', pc === null ? '—' : pct(pc)];
+        const { now, before, change } = line(r.id);
+        const pc = change ? pctChange(change.now, change.before) : null;
+        return [esc(r.name), now ?? UNMEASURED_CELL, win ? (before ?? UNMEASURED_CELL) : '—', pc === null ? '—' : pct(pc)];
       }),
     )}
     <div id="report-extras"></div>

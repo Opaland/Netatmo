@@ -32,7 +32,7 @@ vi.mock('../charts', () => ({ escapeHtml: (s: string) => s, cssVar: () => '', di
 vi.mock('../report-sections', () => ({ offersForYear: () => null, offersSectionHtml: () => '', pmaxForYear: () => null, pmaxSectionHtml: () => '' }));
 vi.mock('../tenant', () => ({ tenant: () => ({ on: false }), leaseWindow: () => null }));
 vi.mock('./offline-rooms', () => ({ comparedYears: () => null }));
-vi.mock('./report', () => ({ monthsChart: () => undefined, yearComparison: () => ({ climate: null }) }));
+vi.mock('./report', () => ({ monthsChart: () => undefined, daysReadNote: () => '', yearComparison: () => ({ climate: null }) }));
 
 describe('rapport anonymisé refusé (il contiendrait un nom)', () => {
   it('la carte qui cite le nom ne s’imprime pas', async () => {

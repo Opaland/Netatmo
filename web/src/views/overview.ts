@@ -102,8 +102,12 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
     const from = stops.get(room) ?? '9999';
     if (from > (stopFrom.get(k) ?? '')) stopFrom.set(k, from);
   }
+  // the rooms behind each series, and all of them; not one reading over days they are all switched off on purpose is a real 0
+  const seriesOf = (r: DayRecord): string => (split === 'category' ? r.cat : roomGroup(r.room));
+  const shownRooms = new Set(records.map((r) => r.room));
+  const allOff = (rooms: Iterable<string>, day: string) => ![...rooms].some((k) => stopFrom.get(k)! > day);
   // not one reading in the period: « non mesuré », unless all that is shown was switched off on purpose (it used 0)
-  const none = !byCat.size && [...new Set(records.map((r) => r.room))].some((k) => stopFrom.get(k)! > from);
+  const none = !byCat.size && !allOff(shownRooms, from);
   const periodEur = none ? '' : eurOf(records, from, to);
   view.innerHTML = html`
   <section class="card" id="explore-card">
@@ -126,7 +130,10 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
     ${countedHtml(false, periodEur ? EUROS_NOTE : '')}
   </section>`;
 
-  const set = aggregate(records, from, to, gran, split === 'category' ? (r) => r.cat : (r) => roomGroup(r.room));
+  const set = aggregate(records, from, to, gran, seriesOf);
+  const roomsOf = new Map<string, Set<string>>();
+  for (const r of records) (roomsOf.get(seriesOf(r)) ?? roomsOf.set(seriesOf(r), new Set()).get(seriesOf(r))!).add(r.room);
+  const starts = set.keys.map((k) => bucketRange(k, gran)[0]).map((d) => (d > from ? d : from));
   const order =
     split === 'category'
       ? (['heating', 'water_heater'] as string[]).filter((k) => set.groups.has(k))
@@ -134,8 +141,8 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
   const ser: Series[] = order.map((k) => ({
     name: split === 'category' ? usageLabel(k as Category) : roomName(k),
     color: split === 'category' ? catColor(k as Category) : roomColor(k),
-    // #570: a bucket without its measure is no 0; a room switched off on purpose does use 0 after its stop
-    data: measuredValues(set, k, (v) => Math.round(v * 10) / 10).map((v, i) => (v === null && stopFrom.has(k) && bucketRange(set.keys[i], gran)[1] >= stopFrom.get(k)! ? 0 : v)),
+    // #570: a bucket without its measure is no 0; rooms all switched off on purpose before it did use 0
+    data: measuredValues(set, k, (v) => Math.round(v * 10) / 10).map((v, i) => (v === null && allOff(roomsOf.get(k)!, starts[i]) ? 0 : v)),
   }));
   const labels = set.keys.map((k) => bucketLabel(k, gran));
   // #297: partial buckets hatched, buckets with estimated or lost days paler, both explained in the tooltip
@@ -153,7 +160,8 @@ export function renderOverview(view: HTMLElement, records: DayRecord[]) {
       ['Période', ...ser.map((s) => s.name), 'Total'],
       labels
         .map((l, i) => {
-          if (ser.every((s) => s.data[i] === null)) return [esc(l), ...ser.map(() => UNMEASURED_CELL), UNMEASURED_CELL];
+          // not one reading: the total is the 0 of the rooms switched off, or is not measured when another was not
+          if (!order.some((k) => set.seen.get(k)?.[i]) && !allOff(shownRooms, starts[i])) return [esc(l), ...ser.map((s) => s.data[i] ?? UNMEASURED_CELL), UNMEASURED_CELL];
           const sum = ser.reduce((a, s) => a + (s.data[i] ?? 0), 0);
           return [esc(l), ...ser.map((s) => s.data[i] ?? UNMEASURED_CELL), lost[i].uncertain ? `${nf0.format(sum)} <small class="muted">${INCOMPLETE}</small>` : sum];
         })

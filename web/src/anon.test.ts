@@ -98,10 +98,10 @@ describe('anonymised report', () => {
   });
 
   it('#1027: the change on the days read in both years, and why, not the one of the totals written', () => {
-    const html = anonReportHtml({ ...report, total: 1000, prevTotal: 500, compared: { now: 450, before: 500 }, comparedNote: 'comparaison sur les 180 jours relevés les deux années' });
+    const html = anonReportHtml({ ...report, total: 1000, prevTotal: 500, compared: { now: 450, before: 500 }, comparedNote: 'comparaison sur les 180 jours relevés les deux années', tableNote: 'Tableau et évolution : ces jours.' });
     expect(html).toContain('−10 %');
     expect(html).not.toContain('+100 %');
-    expect(html).toContain('Évolution : comparaison sur les 180 jours relevés les deux années.');
+    expect(html).toMatch(/−10 % vs 2024 <small class="muted">comparaison sur les 180 jours relevés les deux années<[^]*Tableau et évolution : ces jours\./);
   });
 });
 

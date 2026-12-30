@@ -17,7 +17,7 @@ import { localDay } from '../glossary';
 import { coldTotal, comparedCold } from '../dju';
 import { unmeasuredIn } from '../room-offline';
 import { coveredYear, monthKeys } from '../periods';
-import { monthsChart, yearComparison } from './report';
+import { daysReadNote, monthsChart, roomLines, yearComparison } from './report';
 
 /** S-6.3: HTML of the two sections (offers, maximum power) for the report year. */
 export function extrasHtml(year: number): string {
@@ -46,6 +46,8 @@ export function renderReportExtras(el: HTMLElement | null, year: number) {
   if (el && ds) el.innerHTML = html(extrasHtml(year));
 }
 
+const cellsOf = ({ now, before, change }: { now: number | null; before: number | null; change: { now: number; before: number } | null }) => ({ cells: { now, before }, compared: change });
+
 /** Everything the anonymised report shows, as figures and pseudonymisable ids only. */
 /** S-12.6: the lease of a tenant, clipped to the archive, or null. */
 const lease = () => (tenant().on ? leaseWindow(tenant(), firstDay(), lastDay()) : null);
@@ -72,12 +74,10 @@ function anonData(choice: number | 'lease'): AnonReport {
   for (const r of yr) byDay.set(r.day, (byDay.get(r.day) ?? 0) + r.kwh);
   const peak = [...byDay].reduce<{ day: string; kwh: number } | null>((b, [day, kwh]) => (!b || kwh > b.kwh ? { day, kwh } : b), null);
   const deltas = roomDeltas(isLease ? yr : all, from, to);
-  // #1027: the changes on the days read in both years, as the full report says them
-  const changes = win && both ? roomDeltas(both.records, win.from, win.to) : deltas;
   const cmp = win && both ? { now: total(both.records, win.from, win.to), before: total(both.records, win.prevFrom, win.prevTo) } : null;
-  const inWindow = win ? roomDeltas(all, win.from, win.to) : deltas;
-  /** The kWh of a room on [f, t], null without a reading of it there (a room switched off on purpose used 0). */
-  const read = (room: string, f: string, t: string, v: number) => (both?.ids.has(room) && unmeasuredIn(all.filter((r) => r.room === room), f, t) ? null : v);
+  const lines = cmpYear && win ? roomLines(cmpYear) : null; // the lines of the full report
+  const span = (win?.cut && win.label) || '';
+  const missing = both?.names.length ? 'hors pièces sans assez de relevés les deux années' : '';
   const heatNow = sum(yr, 'heating');
   const first = yr[0]?.day ?? from;
   return {
@@ -88,7 +88,8 @@ function anonData(choice: number | 'lease'): AnonReport {
     total: sum(yr),
     prevTotal: sum(prev),
     compared: cmp,
-    comparedNote: both ? [both.names.length ? 'hors pièces sans assez de relevés les deux années' : '', both.days].filter(Boolean).join(' · ') : '',
+    comparedNote: both ? [missing, both.days].filter(Boolean).join(' · ') : '',
+    tableNote: [daysReadNote(both, span) || (span && `Tableau ${span} : les mêmes jours des deux années.`), missing && `Évolution ${missing}.`].filter(Boolean).join(' '),
     heating: heatNow,
     water: unmeasuredIn(all.filter((r) => r.cat === 'water_heater'), from, to) ? null : sum(yr, 'water_heater'),
     cost: costOf(all, isLease ? from : covered.covFrom, to, true), // #1222: as the full report
@@ -100,7 +101,7 @@ function anonData(choice: number | 'lease'): AnonReport {
     peak,
     rooms: activeRooms()
       .filter((r) => deltas.has(r.id))
-      .map((r) => ({ id: r.id, category: r.category, now: deltas.get(r.id)!.now, before: deltas.get(r.id)!.before, ...(win ? { cells: { now: read(r.id, win.from, win.to, inWindow.get(r.id)!.now), before: read(r.id, win.prevFrom, win.prevTo, inWindow.get(r.id)!.before) } } : {}), compared: both?.ids.has(r.id) ? null : (changes.get(r.id) ?? null) })),
+      .map((r) => ({ id: r.id, category: r.category, now: deltas.get(r.id)!.now, before: deltas.get(r.id)!.before, ...(lines ? cellsOf(lines.line(r.id)) : {}) })),
     estimated: [...d.estimated].some((k) => (isLease ? k.slice(-10) >= from && k.slice(-10) <= to : k.slice(-10).startsWith(String(year)))),
     sources: ['Intuis', d.weather ? `météo ${d.meta.weather_source === 'netatmo' ? 'station Netatmo (extérieur)' : 'Open-Meteo'}` : '', (d.linky.size || d.pmax.size) && !tenant().on ? 'compteur Linky' : '']
       .filter(Boolean)

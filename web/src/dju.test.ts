@@ -2,7 +2,7 @@
 // and the same rule in the app and in the collector (AGENTS.md §5).
 import { describe, expect, it } from 'vitest';
 import { DJU_BASE, type Weather, dju } from './analysis';
-import { djuMethodText, djuSpan, weatherSourceLabel, yearCold } from './dju';
+import { comparedCold, djuMethodText, djuSpan, weatherSourceLabel, yearCold } from './dju';
 import { addDays } from './aggregate';
 import { GLOSSARY } from './plain';
 
@@ -75,5 +75,14 @@ describe('degrés-jours (#464)', () => {
   it('sans aucune température : un tiret, pas zéro degré-jour', () => {
     const c = yearCold(new Map(), 2025, '2025-01-01', '2025-12-31', () => 100);
     expect(c).toEqual({ cell: '—', perDju: '—', caveat: null });
+  });
+});
+
+describe('le froid comparé sur trop peu de jours', () => {
+  const w = (...spans: [string, number][]): Weather => new Map(spans.flatMap(([from, n]) => Array.from({ length: n }, (_, i) => [addDays(from, i), [8, 8, 8]] as [string, [number, number, number]])));
+  it('les premiers jours de janvier, tous connus, se comparent ; six jours connus sur un mois, non', () => {
+    expect(comparedCold(w(['2025-01-01', 3], ['2026-01-01', 3]), '2026-01-01', '2026-01-03')).toEqual({ now: 30, before: 30, days: 3, note: '' });
+    expect(comparedCold(w(['2025-01-01', 31], ['2026-01-01', 6]), '2026-01-01', '2026-01-31')).toBeNull();
+    expect(comparedCold(w(['2025-01-01', 31], ['2026-01-01', 7]), '2026-01-01', '2026-01-31')).toMatchObject({ days: 7 });
   });
 });

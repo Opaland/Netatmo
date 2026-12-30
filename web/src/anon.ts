@@ -48,6 +48,8 @@ export interface AnonReport {
   compared?: { now: number; before: number } | null;
   /** Why they are not the totals written, or ''. */
   comparedNote?: string;
+  /** Which days the table and its changes count, when they are not all of both years, or ''. */
+  tableNote?: string;
   heating: number;
   /** Null: a water heater without any reading in the period. */
   water: number | null;
@@ -137,8 +139,7 @@ export function anonReportHtml(r: AnonReport): string {
           }</tr>`,
       )
       .join('')}</tbody></table></div>
-    ${r.window && !alone ? `<p class="hint muted">Tableau : les mêmes jours des deux années, ${r.window}.</p>` : ''}
-    ${r.comparedNote ? `<p class="hint muted">Évolution : ${r.comparedNote}. Les kWh du tableau sont tous ceux mesurés.</p>` : ''}
+    ${r.tableNote && !alone ? `<p class="hint muted">${r.tableNote}</p>` : ''}
     ${r.extras}
     <p class="hint muted">Document anonymisé généré le ${longDate(r.generated)} par l'application Historique énergie (sources : ${r.sources}). Pièces désignées par des pseudonymes ; aucune adresse, coordonnée, identifiant ni donnée horaire.</p>
   </section>`;

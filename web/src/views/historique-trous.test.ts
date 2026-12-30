@@ -65,6 +65,7 @@ const { renderOverview } = await import('./overview');
 const { renderReport } = await import('./report');
 const { renderAnonymised } = await import('./annual-share');
 const { renderRooms } = await import('./rooms');
+const { absenceCard } = await import('./habits');
 
 describe('« Consommation en détail » sur une archive courte ou trouée', () => {
   const draw = (over: Record<string, unknown> = {}, keep: (r: DayRecord) => boolean = () => true) => {
@@ -96,7 +97,30 @@ describe('« Consommation en détail » sur une archive courte ou trouée', () =
   it('un radiateur arrêté exprès, seul choisi, a bien consommé 0', () => {
     const d = home('2026-04-30', [heater([['2026-01-01', '2026-03-15']]), tank([['2026-01-01', '2026-04-30']])]);
     (d.meta as unknown as { stopped_rooms: unknown }).stopped_rooms = [{ room: 'salon', from: '2026-03-16', reason: 'poele', label: '' }];
-    expect(draw({ period: '30d', cat: 'heating' }, (r) => r.cat === 'heating').view).toContain('0 kWh');
+    const stopped = draw({ period: '30d', cat: 'heating' }, (r) => r.cat === 'heating');
+    expect(stopped.view).toContain('0 kWh');
+    expect(stopped.table).toMatch(/avr. 2026 0 /);
+    expect(stopped.table).not.toContain('non mesuré');
+    for (const split of ['category', 'room']) {
+      // the column of the heating, or of the room, then the total: both 0 in April, the month after the stop
+      const year = draw({ period: '2026', cat: 'heating', split }, (r) => r.cat === 'heating').table;
+      expect(year).toMatch(/avr. 2026 0 0 /);
+      expect(year).not.toContain('non mesuré');
+    }
+  });
+  it('deux radiateurs arrêtés, un mois où l’autre n’a rien envoyé : ce mois reste « non mesuré »', () => {
+    const d = home('2026-04-30', [heater([['2026-01-01', '2026-01-31']]), { ...heater([['2026-01-01', '2026-01-31'], ['2026-03-01', '2026-03-31']]), id: 'bureau', name: 'Bureau' }, tank([['2026-01-01', '2026-04-30']])]);
+    (d.meta as unknown as { stopped_rooms: unknown }).stopped_rooms = [
+      { room: 'salon', from: '2026-02-01', reason: 'poele', label: '' },
+      { room: 'bureau', from: '2026-04-01', reason: 'poele', label: '' },
+    ];
+    const only = (r: DayRecord) => r.cat === 'heating';
+    const usage = draw({ period: '2026', cat: 'heating' }, only).table;
+    expect(usage).toContain('févr. 2026 non mesuré non mesuré');
+    expect(usage).toMatch(/avr. 2026 0 0 /);
+    const rooms = draw({ period: '2026', cat: 'heating', split: 'room' }, only).table;
+    expect(rooms).toMatch(/févr. 2026 (0 non mesuré|non mesuré 0) non mesuré/);
+    expect(rooms).toMatch(/avr. 2026 0 0 0 /);
   });
 });
 
@@ -161,7 +185,65 @@ describe('Rapport anonymisé, comparé comme le rapport complet', () => {
   });
 });
 
+describe('Rapport anonymisé et rapport complet, des jours perdus', () => {
+  const both = (year: number) => {
+    Object.assign(h.state as object, { reportYear: year });
+    const [full, anon] = [page(), page()];
+    renderReport(full);
+    renderAnonymised(anon, year, () => undefined);
+    return { full: text(full.innerHTML), anon: text(anon.innerHTML) };
+  };
+  it.each([
+    ['relevés depuis juin 2025, août 2026 perdu', [['2025-06-01', '2026-07-31'], ['2026-09-01', '2026-12-31']], '1 830 1 830 0 %'],
+    ['deux années entières, avril 2026 perdu', [['2025-01-01', '2026-03-31'], ['2026-05-01', '2026-12-31']], '3 350 3 350 0 %'],
+  ] as [string, [string, string][], string][])('%s : les mêmes chiffres, une seule explication', (_, spans, row) => {
+    home('2026-12-31', [heater(spans)]);
+    const t = both(2026);
+    expect(t.full).toContain(`Salon ${row}`);
+    expect(t.anon).toContain(`Pièce A ${row}`);
+    expect(t.anon.match(/Tableau/g)).toHaveLength(1);
+    expect(t.anon).toMatch(/Tableau et évolution.* : comparaison sur les \d+ jours relevés les deux années\. Le total de l’année, en tête, compte tous les jours\./);
+    expect(t.anon).not.toContain('tous ceux mesurés');
+  });
+  it('un radiateur arrêté exprès toute l’année a consommé 0, il n’est pas « non mesuré »', () => {
+    const d = home('2026-12-31', [heater([['2025-01-01', '2025-12-31']]), tank([['2025-01-01', '2026-12-31']])]);
+    (d.meta as unknown as { stopped_rooms: unknown }).stopped_rooms = [{ room: 'salon', from: '2026-01-01', reason: 'poele', label: '' }];
+    const t = both(2026);
+    expect(t.full).toMatch(/Salon 0 3 650 −100 %/);
+    expect(t.anon).toMatch(/Pièce A 0 3 650 −100 %/);
+  });
+});
+
+describe('Absences : les totaux de la carte', () => {
+  it('une absence ajoutée par-dessus une détectée ne compte pas ses jours deux fois, ni en euros ni en kWh', () => {
+    const d = home('2026-03-31', [heater([['2025-10-01', '2026-03-31']]), tank([['2025-10-01', '2026-03-31']])]);
+    const away = (day: string) => day >= '2026-01-10' && day <= '2026-01-19';
+    const t = (day: string) => Number(day.slice(8)) % 10;
+    d.weather = new Map(d.records.map((r) => [r.day, [t(r.day), t(r.day), t(r.day)]]));
+    for (const r of d.records) if (r.cat === 'heating') r.kwh = away(r.day) ? 0 : 2 * (18 - t(r.day));
+    Object.assign(h.state as object, { prices: { ...NO_PRICES, base: 0.2 } });
+    const total = (list: [string, string, boolean][]) => {
+      const card = text(absenceCard(list.map(([from, to, manual]) => ({ from, to, manual })), { dismissed: [], added: [] }));
+      return /Chauffage économisé .*?Coupé/.exec(card)![0];
+    };
+    const alone = total([['2026-01-10', '2026-01-19', false]]);
+    expect(alone).toContain('50 kWh, 10 €');
+    expect(total([['2026-01-12', '2026-01-15', true], ['2026-01-10', '2026-01-19', false]])).toBe(alone);
+    // half over it: the ten days, once each
+    expect(total([['2026-01-14', '2026-01-19', false], ['2026-01-10', '2026-01-16', true]])).toBe(alone);
+  });
+});
+
 describe('Pièces, comparées à l’an dernier', () => {
+  const bars = () => (h.hbars[0] as { series: { data: (number | null)[] }[] }).series.map((s) => s.data);
+  it('un radiateur arrêté exprès a consommé 0 ; une pièce sans relevé l’an dernier n’a pas de barre à 0', () => {
+    const d = home('2026-12-31', [heater([['2025-01-01', '2025-12-31']]), tank([['2026-01-01', '2026-12-31']])]);
+    (d.meta as unknown as { stopped_rooms: unknown }).stopped_rooms = [{ room: 'salon', from: '2026-01-01', reason: 'poele', label: '' }];
+    const view = page();
+    renderRooms(view, d.records, 'list');
+    expect(text(view.innerHTML)).toMatch(/Salon Chauffage 0 0 %/);
+    expect(bars()).toEqual([[1825, 0], [null, 3650]]);
+  });
   it('une pièce sans relevé sur la période est « non mesuré », ni 0 kWh ni 0 % du total', () => {
     home('2026-12-31', [heater([['2024-01-01', '2026-12-31']]), tank([['2024-01-01', '2025-12-31']])]);
     const view = page();
