@@ -133,6 +133,62 @@ def _station_v16(store: Store, today: date, start: date) -> None:
     assert NOISY_ABOVE  # the demo counts hours above the same threshold as the collection
 
 
+# #1197: two hot spells of the demo, for « Pièces trop chaudes l'été »: (first day, last day, °C added
+# outdoors at the peak, °C reached above the usual temperature by each room, day and night). The
+# children's bedroom, under the roof, heats up most and stays hot at night. No radiator runs on these
+# days (mean outdoors above 17 °C) and the energy is drawn before: no consumption figure moves.
+HEAT_SPELLS = (
+    (date(2025, 8, 9), date(2025, 8, 13), 7.0, {"m0": (6.8, 5.6), "m2": (9.6, 8.0)}),
+    (date(2026, 7, 14), date(2026, 7, 25), 9.0, {"m0": (8.2, 7.2), "m2": (12.4, 10.0)}),
+)
+# The radiator probes follow the room where they are; a room without a module, the living room.
+HEAT_ROOMS = {"r-salon": "m0", "r-cuisine": "m0", "r-ch1": "m0", "r-ch2": "m2", "r-sdb": "m0", "r-bureau": "m0"}
+# #1197: the station's hours of the previous summer, so that the two summers can be compared.
+LAST_SUMMER = (date(2025, 6, 1), date(2025, 9, 15))
+
+
+def _last_summer(store: Store, before: date) -> None:
+    """The hourly readings of LAST_SUMMER (only the days before the demo's usual hourly history)."""
+    rnd = random.Random(1197)  # separate stream: the rest of the demo stays identical
+    outdoor = store.doc("weather").get("outdoor", {})
+    d = LAST_SUMMER[0]
+    while d <= LAST_SUMMER[1] and d < before:
+        if row := outdoor.get(d.isoformat()):
+            tmin, tmax, tmean = row
+            _station_hours(store, rnd, d, tmean, tmin, tmax)
+        d += timedelta(days=1)
+
+
+def _heat_spells(store: Store, before: date) -> None:
+    """HEAT_SPELLS added to the outdoor temperature, the station (hours and days) and the radiator
+    probes: a rise over two days, the peak, then a last day that cools. No random draw."""
+    weather, station = store.doc("weather"), store.doc("station")
+    for first, last, peak, rooms in HEAT_SPELLS:
+        d = first
+        while d <= last and d < before:
+            day = d.isoformat()
+            force = min(1.0, ((d - first).days + 1) / 3, ((last - d).days + 1) / 2)
+            up = {"m1": (peak * force, peak * force)} | {k: (a * force, b * force) for k, (a, b) in rooms.items()}
+            hourly = store.doc(f"{d.year}.station_h").get("hourly", {})
+            for key, (by_day, by_night) in up.items():
+                mean = (by_day * 16 + by_night * 8) / 24
+                for h in range(24):
+                    hour = f"{day}T{h:02d}"
+                    if value := hourly.get(key, {}).get(hour):
+                        rise = by_night if h < 6 or h >= 22 else by_day
+                        row = [round(value[0] + rise, 1), *value[1:]]
+                        store.put(f"{d.year}.station_h", "hourly", key, hour, row)
+                if value := station.get("daily", {}).get(key, {}).get(day):
+                    row = [round(value[0] + by_night, 1), round(value[1] + by_day, 1), round(value[2] + mean, 1)]
+                    store.put("station", "daily", key, day, [*row, *value[3:]])
+                for rid in (r for r, m in HEAT_ROOMS.items() if m == key):
+                    if probe := store.doc(str(d.year)).get("temps", {}).get(rid, {}).get(day):
+                        store.put(str(d.year), "temps", rid, day, [round(probe[0] + mean, 1), probe[1]])
+            if value := weather.get("outdoor", {}).get(day):
+                store.put("weather", "outdoor", day, None, [round(v + peak * force, 1) for v in value])
+            d += timedelta(days=1)
+
+
 # #467: a station module named « Grenier », put in the parents' bedroom some months ago and never
 # linked to it: it follows the radiator probe of that room, 1.5 °C above (the probe sits against the
 # radiator). The app proposes to link them.
@@ -1256,8 +1312,11 @@ def generate(out_dir: Path, passphrase: str = "demo", start_year: int = 2022, to
     _tariffs(store, tariffed)
     _home_assistant(store, today, office)
     _solar(store, today)
+    _last_summer(store, min(hourly_from, today))
+    _heat_spells(store, today)
     for key in ("m0", "m1", "m2", "m3"):
         aggregate_days(store, key, key != "m1", hourly_from, today)
+        aggregate_days(store, key, key != "m1", LAST_SUMMER[0], min(hourly_from, LAST_SUMMER[1]))
     _station_v16(store, today, date(start_year, 1, 1))
     _station_attic(store, today)
     store.set_top("weather", "source", "open-meteo")

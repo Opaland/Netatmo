@@ -579,6 +579,20 @@ la médiane des nuits et dit « pas assez de nuits » sous dix nuits. C'est un c
 entre elles, pas un diagnostic : la chaleur des pièces voisines, une pièce non chauffée à côté et le
 soleil de l'après-midi le déplacent, et « Comment c'est calculé » l'écrit. Seuils réglés sur la démo.
 
+**Pièces trop chaudes l'été.** *Pièces → Air et confort → Pièces trop chaudes l'été* compte, par pièce,
+les heures au-dessus de 28 °C le jour (6 h à 22 h) et de 26 °C la nuit, du 1er juin au 15 septembre, et
+les compare à l'été précédent sur les seules dates relevées les deux années (`web/src/summer.ts`) ; elle
+donne aussi la température la plus haute et ce que la pièce garde de plus que dehors entre 4 h et 6 h.
+Un jour de moins de 18 heures relevées n'est jamais compté comme frais : le nombre de jours relevés est
+affiché. Hors été, la page le dit et montre le dernier été relevé. Le module de la station lié à la pièce
+sert d'abord, sinon la sonde du radiateur (celui des deux qui a relevé le plus de jours, sans les mélanger).
+Sources, lues le 30/12/2026 : la RE2020 fixe la gêne à 26 °C la nuit et, le jour, à une limite de 26 à
+28 °C selon les jours d'avant ([ministère](https://rt-re-batiment.developpement-durable.gouv.fr/IMG/pdf/seq5-thematique_confort_dete.pdf)),
+le jour allant par convention de 6 h à 22 h ([Cerema et DREAL Pays de la Loire](https://www.pays-de-la-loire.developpement-durable.gouv.fr/IMG/pdf/210917_presentation_re2020_webinaire-pdl-confort-ete-cerema.pdf)) ;
+l'appli garde 28 °C, le haut de la fourchette, sans suivre les jours d'avant : elle compte donc moins
+d'heures que la règle. Les dates sont celles de la [veille nationale sur la chaleur](https://sante.gouv.fr/loccasion-du-demarrage-de-la-surveillance-sanitaire-de-la-saison-estivale-partir-du-1er-juin-les-autorites-rappellent-les-gestes-adopter-par-tous).
+Ce sont des repères de confort, pas un seuil de danger pour la santé.
+
 **Tableau électrique.** ⚙ Paramètres → Mon logement → *Tableau électrique* : vos tableaux, leurs
 rangées (interrupteur différentiel de type AC ou A) et leurs disjoncteurs (nom, calibre, usage, pièce
 alimentée, « coupé habituellement »). Une pièce dont tous les circuits de radiateur (ou celui du

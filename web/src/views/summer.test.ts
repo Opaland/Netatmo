@@ -1,0 +1,84 @@
+// #1197: what « Pièces trop chaudes l'été » says when there is little to show: out of summer, a summer
+// running, a room never read, a summer without a previous one, the grouped bedrooms (made-up data).
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => ({ ds: null as unknown, raw: null as unknown, loaded: null as unknown, last: '2026-11-08', html: (): string => '', charts: [] as { series: { name: string; data: (number | null)[] }[] }[] }));
+vi.mock('../app', () => ({
+  get ds() {
+    return h.ds;
+  },
+  state: {},
+  activeRooms: () => (h.ds as { meta: { rooms: unknown[] } }).meta.rooms,
+  rawDataset: () => h.raw,
+  rawLinks: () => new Map([['salon', 'm0'], ['ch1', 'm2']]),
+  datasetDoc: () => ({ status: () => 'loaded', get: () => h.loaded }),
+}));
+vi.mock('../data', () => ({ isPartial: () => false, loadRoom30: () => null, loadStationHourly: () => null }));
+vi.mock('../charts', () => ({ lineChart: (_: unknown, o: never) => h.charts.push(o), escapeHtml: (s: string) => s }));
+vi.mock('../ui', () => ({
+  esc: (s: string) => s,
+  lastDay: () => h.last,
+  moduleColor: () => '',
+  roomColor: () => '',
+  nf0: new Intl.NumberFormat('fr-FR'),
+  table: (head: string[], rows: (string | number)[][]) => `[${head.join('|')}]${rows.map((r) => `{${r.join('|')}}`).join('')}`,
+  tableToggle: (s: string) => s,
+}));
+vi.stubGlobal('document', { getElementById: (id: string) => (h.html().includes(`id="${id}"`) ? {} : null) });
+
+import { addDays } from '../aggregate';
+import { mountSummer } from './summer';
+
+const MODULES = { m0: { name: 'Salon', type: 'NAMain', indoor: true }, m1: { name: 'Extérieur', type: 'NAModule1', indoor: false }, m2: { name: 'Chambre 1', type: 'NAModule4', indoor: true } };
+const room = (id: string, name: string) => ({ id, name, category: 'heating', module_types: [] });
+const days = (from: string, count: number, t: number) => Array.from({ length: count * 24 }, (_, i): [string, [number, null, null]] => [`${addDays(from, Math.floor(i / 24))}T${String(i % 24).padStart(2, '0')}`, [t, null, null]]);
+
+/** The page as text, for these hours of each module. */
+function page(last: string, hourly: Record<string, [string, [number, null, null]][]>, grouped = false): string {
+  h.last = last;
+  const rooms = [room('salon', 'Salon'), room('ch1', 'Chambre 1'), room('ch2', 'Chambre 2')];
+  const base = { station: { modules: MODULES, daily: {} }, weather: null };
+  h.raw = { ...base, meta: { rooms } };
+  h.ds = grouped ? { ...base, meta: { rooms: [rooms[0], room('__bedrooms__', 'Chambres')] }, roomMap: new Map([['ch1', '__bedrooms__'], ['ch2', '__bedrooms__']]) } : h.raw;
+  h.loaded = { station: new Map(Object.entries(hourly).map(([k, v]) => [k, new Map(v)])), r30: null, partial: false };
+  const el = { innerHTML: '', isConnected: true };
+  h.html = () => String(el.innerHTML);
+  mountSummer(el as never);
+  return String(el.innerHTML).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+}
+
+beforeEach(() => void (h.charts.length = 0));
+
+describe('mountSummer', () => {
+  it('out of summer without a reading: said, no chart, no table, no « 0 h »', () => {
+    const text = page('2026-11-08', {});
+    expect(text).toContain('Hors été');
+    expect(text).toContain('aucune pièce n’a de relevé heure par heure pour l’été 2026');
+    expect(text).not.toMatch(/\[Pièce|0 h au-dessus|n’a dépassé/);
+    expect(h.charts).toEqual([]);
+  });
+
+  it('a running summer: up to its last day, a hole in the chart for a day not read, the silent rooms named', () => {
+    const text = page('2026-06-10', { m0: [...days('2026-06-01', 2, 30), ...days('2026-06-05', 1, 20)] });
+    expect(text).not.toContain('Hors été');
+    expect(text).toContain('Été en cours : relevés jusqu’au 10 juin 2026');
+    expect(text).toContain('3 sur 10 (station)');
+    expect(text).toContain('Sans relevé heure par heure cet été, donc ni chaudes ni fraîches : Chambre 1, Chambre 2.');
+    expect(h.charts[0].series).toMatchObject([{ name: 'Salon', data: [24, 24, null, null, 0, null, null, null, null, null] }]);
+    expect(text).toContain('Pas de comparaison');
+  });
+
+  it('rooms read and never too hot: said, without an empty chart', () => {
+    const text = page('2026-11-08', { m0: days('2026-07-01', 3, 22), m1: days('2026-07-01', 3, 18) });
+    expect(text).toContain('Aucune pièce relevée n’a dépassé');
+    expect(text).toContain('+4,0 °C');
+    expect(h.charts).toEqual([]);
+  });
+
+  it('the household view: one line « Chambres », no bedroom named, the silent one said', () => {
+    const text = page('2026-11-08', { m2: days('2026-07-01', 3, 30) }, true);
+    expect(text).toContain('Chambres|48 h|24 h');
+    expect(text).toContain('Chambres : 1 capteur sans relevé cet été, non compté.');
+    expect(text).not.toMatch(/Chambre [12]/);
+  });
+});

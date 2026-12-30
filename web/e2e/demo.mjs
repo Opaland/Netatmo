@@ -639,7 +639,7 @@ try {
       if (/Chambre enfants/.test(summary)) errors.push(`${name}/confort: la synthèse montre le CO₂ d'une chambre sans le geste`);
       if (!/masqué par défaut/.test(summary)) errors.push(`${name}/confort: la synthèse ne dit pas qu'une chambre est masquée`);
       const links = await page.$$eval('#comfort-more a.row', (as) => as.map((a) => a.getAttribute('href')));
-      const wanted = ['co2', 'humidite', 'froid', 'fenetres', 'niveau-inferieur', 'sondes', 'capteurs', 'pression'].map((k) => `#confort-${k}`);
+      const wanted = ['co2', 'humidite', 'froid', 'ete', 'fenetres', 'niveau-inferieur', 'sondes', 'capteurs', 'pression'].map((k) => `#confort-${k}`);
       if (links.join() !== wanted.join()) errors.push(`${name}/confort: « Pour aller plus loin » liste ${links.join(', ')}`);
       // nothing of the former single page is drawn on the summary
       if (await page.locator('#view canvas, #view table').count()) errors.push(`${name}/confort: un graphique ou un tableau reste sur la synthèse`);

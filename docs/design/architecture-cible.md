@@ -41,7 +41,7 @@ Onglets (bas sur mobile, haut ≥ 760 px)
 │     └── Air et confort du logement (sous-page ; #498, D29 : une synthèse, le reste en sous-pages)
 │           En bref : un verdict par sujet (humidité, CO₂ de la nuit, froid), le plus pressant d'abord
 │           Pour aller plus loin → CO₂ de la nuit · Humidité des pièces · Heures sous le seuil
-│           · Fenêtres ouvertes et radiateurs · Niveau inférieur · Radiateur et station
+│           · Pièces trop chaudes l'été (#confort-ete, #1197) · Fenêtres ouvertes et radiateurs · Niveau inférieur · Radiateur et station
 │           · Capteurs Home Assistant · Pression et bruit
 ├── 3. Historique                     (#386, v1.7 : deux questions sur l'onglet, le reste en sous-pages)
 │     Hiver contre hiver : liste « Comparer » (D65) : Hiver / hiver précédent ▾, Cette année / l'an dernier,

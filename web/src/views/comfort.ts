@@ -97,6 +97,7 @@ const NOTHING: Record<ComfortPage, string> = {
   co2: 'Le CO₂ de la nuit vient de la station Netatmo : aucune n’est reliée à ces données.',
   humidite: 'L’humidité est suivie par les modules intérieurs de la station, dans une cave ou une pièce où l’on vit : aucun dans ces données.',
   froid: 'Aucune pièce chauffée n’a de température relevée dans ces données.',
+  ete: 'Aucune pièce chauffée n’a de température relevée dans ces données.',
   fenetres: 'Pas de relevé de l’état des pièces dans ces données.',
   'niveau-inferieur': 'Aucune pièce chauffée dans ces données.',
   sondes: 'La comparaison demande une station Netatmo avec un module intérieur et au moins une pièce chauffée.',
@@ -113,6 +114,8 @@ function pageHtml(sub: ComfortPage, st: Station | null, map: Map<string, string>
       return st ? humidityCards(st, map) : '';
     case 'froid':
       return comfortRooms(st, map).length ? coldCard(st, map) : '';
+    case 'ete':
+      return comfortRooms(st, map).length ? '<div id="summer-zone"></div>' : '';
     case 'fenetres':
       return windows.windowsCard(showBedrooms);
     case 'niveau-inferieur':
@@ -132,6 +135,7 @@ function available(st: Station | null, map: Map<string, string>): ComfortPage[] 
     co2: () => !!st,
     humidite: () => !!st && humidityModules(st.modules, map.values()).length > 0,
     froid: () => comfortRooms(st, map).length > 0,
+    ete: () => comfortRooms(st, map).length > 0,
     fenetres: () => true, // without the hourly record, the page says how to turn it on
     'niveau-inferieur': () => heatingRooms().length > 0,
     sondes: () => !!st && heatingRooms().length > 0 && indoorModules(st.modules).length > 0,
@@ -157,6 +161,9 @@ export function renderComfort(view: HTMLElement, sub: ComfortPage | null = null)
   if (st && sub === 'sondes') drawProbes(st, map);
   if (sub === 'froid') drawCold(st, map);
   if (sub === 'fenetres') windows.drawWindows(showBedrooms);
+  // #1197: the summer, loaded on demand with its hourly readings
+  if (sub === 'ete' && document.getElementById('summer-zone'))
+    void lazyCard(() => import('./summer'), (m) => m.mountSummer(document.getElementById('summer-zone')), { zone: 'summer-zone', what: COMFORT_PAGES.ete });
   // #452: the lower level, loaded on demand (its rooms and changes are read from this device)
   if (sub === 'niveau-inferieur' && document.getElementById('lower-zone'))
     void lazyCard(() => import('./lower'), (m) => m.fillLower(showBedrooms), { zone: 'lower-zone', what: 'Niveau inférieur' });
@@ -261,6 +268,7 @@ function moreCard(st: Station | null, map: Map<string, string>): string {
     co2: 'de 22 h à 7 h, les 30 dernières nuits, module par module',
     humidite: 'heures humides et point de rosée, 90 derniers jours',
     froid: `pièces chauffées sous ${t}, hiver par hiver`,
+    ete: 'heures au-dessus de 28\u00a0°C le jour et de 26\u00a0°C la nuit, contre l’été d’avant',
     fenetres: 'heures d’ouverture par pièce, et pourquoi une pièce était froide',
     'niveau-inferieur': 'la chaleur partie vers le bas, à froid égal',
     sondes: 'écart de température, et le module lié à chaque pièce',

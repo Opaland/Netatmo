@@ -126,6 +126,7 @@ jobs:
       - run: npm run e2e:reglages-ia # #792 : réglages proposés dans « Mes plannings » (fixture reglages-proposes : trois lignes chiffrées, étiquette, condition d'une pièce vide, peints ; noms réels, axe, 360 px 200 %) ; rien sur la démo
       - run: npm run e2e:facture # #802, #801 : facture entière du logement (tuile de l'Accueil, page de la facture dont les lignes s'additionnent, mensualité saisie → régularisation sur trois écrans, budget dépassé → ligne « À faire » et son hystérésis, rien d'inventé sur douze jours, axe, 360 px 200 %)
       - run: npm run e2e:refroidissement # #804 : vitesse de refroidissement des pièces (démo : carte à la demande, classement, chiffres à 10 % des constantes de temps fictives, « pas assez de nuits », liens, pièges écrits ; peint, axe, 360 px 200 % en fiches)
+      - run: npm run e2e:ete # #1197 : pièces trop chaudes l'été (démo et ses épisodes de chaleur : carte à la demande, « Hors été », heures par pièce, été précédent, jours relevés, vue foyer et vue simple ; peint, axe clair et sombre, 360 px 200 % en fiches)
       - run: npm run e2e:notifications # #800 : notifications Web Push (GitHub simulé : abonnement scellé dans son emplacement et relu par le collecteur, essai, retrait, désactivation ; démo ; iPhone hors de l'appli installée ; push remis au service worker construit, notification affichée ; axe, 360 px 200 %)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
