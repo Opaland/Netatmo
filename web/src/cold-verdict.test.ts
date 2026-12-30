@@ -201,6 +201,47 @@ describe('#1195 : sur l’Accueil et en vue simple', () => {
     SIMPLE_PAGES.piece!.render(view as unknown as HTMLElement, { page: 'piece', room: 'salon' });
     expect(text(String(view.innerHTML))).toMatch(/en moyenne 18 °C 31 jours sous 19 °C en moyenne/);
   });
+  /** « Ma pièce » and the card of the room on the Accueil, the module read as `daily` says, the probe at 21 °C. */
+  const myRoom = (edit: (daily: Record<string, unknown>) => void, silent = '') => {
+    vi.useFakeTimers({ now: new Date('2026-02-01T08:00:00Z') });
+    const station = salon(8, 1, 24, 18);
+    edit(station.daily.m as unknown as Record<string, unknown>);
+    load({ station });
+    if (silent) {
+      const raw = h.raw as Dataset;
+      const salonTemps = new Map([...raw.temps.get('salon')!].filter(([d]) => d < silent));
+      h.ds = h.raw = { ...raw, records: raw.records.filter((r) => r.room !== 'salon' || r.day < silent), temps: new Map([...raw.temps, ['salon', salonTemps]]) };
+    }
+    (h.state as { pinnedRoom: string }).pinnedRoom = 'salon';
+    const draw = (page: 'piece' | 'accueil') => {
+      const view = { innerHTML: '' };
+      SIMPLE_PAGES[page]!.render(view as unknown as HTMLElement, { page, room: 'salon' } as never);
+      return text(String(view.innerHTML));
+    };
+    const [page, home] = [draw('piece'), draw('accueil')];
+    for (const m of page.matchAll(/(?:C'est la dernière|Mesure prise|Le radiateur)[^.]*\./g)) expect(Math.max(...sentenceLengths(m[0]))).toBeLessThanOrEqual(15);
+    return { page, home };
+  };
+  it('en vue simple, la température du jour et la moyenne du mois viennent du même thermomètre', () => {
+    const { page, home } = myRoom(() => undefined);
+    for (const out of [page, home]) expect(out).toMatch(/hier 18,0 °C Il fait un peu frais\./);
+    expect(page).not.toContain('21');
+  });
+  it('en vue simple, un module muet tout le mois : la sonde du radiateur partout, et c’est dit', () => {
+    const { page, home } = myRoom((daily) => {
+      for (const d of Object.keys(daily)) if (d >= FROM) delete daily[d];
+    });
+    for (const out of [page, home]) expect(out).toMatch(/hier 21,0 °C Il fait bon\. Mesure prise sur le radiateur : le thermomètre de la pièce est muet ce mois-ci\./);
+    expect(page).toMatch(/En janvier, en moyenne 21 °C/);
+  });
+  it('en vue simple, un module muet depuis dix jours ne dit rien d’aujourd’hui ; un radiateur muet n’arrête pas le module', () => {
+    const old = myRoom((daily) => {
+      for (const d of Object.keys(daily)) if (d > '2026-01-20') delete daily[d];
+    });
+    for (const out of [old.page, old.home]) expect(out).toMatch(/le 20 janvier 18,0 °C C'est la dernière mesure reçue : le thermomètre de cette pièce ne répond plus\./);
+    const radiator = myRoom(() => undefined, '2026-01-20');
+    for (const out of [radiator.page, radiator.home]) expect(out).toMatch(/hier 18,0 °C Il fait un peu frais\. Le radiateur ne répond plus\./);
+  });
   /** The sentences of the vue Proche on the room left out, once `lost` days of a room are taken away. */
   const leftSaid = (room: string, lost: (day: string) => boolean, o: Home = {}) => {
     vi.useFakeTimers({ now: new Date('2026-02-01T08:00:00Z') });
