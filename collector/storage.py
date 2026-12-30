@@ -308,9 +308,10 @@ class Store:
         return self._years_of(".linky30")
 
     def _years_of(self, suffix: str) -> list[int]:
-        """Years with a document named YYYY<suffix> (on disk, its months included (#988), or in memory)."""
+        """Years with a document named YYYY<suffix>: on disk, its months included (#988), or waiting for
+        `save`. A document only read never counts: the app would stop on a file that is not there."""
         names = {MONTH_NAME.sub(r"\1.\3", n) for n in self._names()}
-        names |= {n for n, doc in self._docs.items() if doc}  # a document only read (absent) does not count
+        names |= {n for n in self._dirty if self._docs.get(n)}
         return sorted(int(n[:4]) for n in names if n[:4].isdigit() and n[4:] == suffix)
 
     def room30_years(self) -> list[int]:

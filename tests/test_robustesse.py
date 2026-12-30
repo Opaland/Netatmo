@@ -478,3 +478,15 @@ def test_the_shared_fixture_removes_the_local_max_day_notes(shell_max_day_notes)
     """#865 L5: only the autouse fixture `_fresh_ia_budget` can have removed it here
     (tests/test_jour_explique.py has one of its own, and calls `drop_ia_env` itself)."""
     assert daynote.ENV_MAX not in os.environ
+
+
+def test_a_year_only_looked_at_is_never_announced(tmp_path):
+    """A total of 0 for a month before the first reading made the backfill look at the year before:
+    `meta.years` announced a file never written, and the app, which reads them all, did not open."""
+    store = Store(tmp_path, "pw")
+    store.merge("A", "2026-01-15", 100.0)
+    assert store.year(2025) == {}
+    assert store.years() == [2026]
+    store.save({"id": "h"}, [])
+    assert store.meta["years"] == [2026] == Store(tmp_path, "pw").years()
+    assert sorted(p.name for p in tmp_path.glob("2*")) == ["2026.enc.json"]
