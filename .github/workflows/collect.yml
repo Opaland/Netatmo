@@ -325,17 +325,18 @@ jobs:
           Où le saisir : $page (⚙ Paramètres → Sources de données, qui affiche aussi la date d'expiration de chaque source). Cette issue se fermera toute seule quand plus rien ne sera à renouveler."
               echo jeton >> "$PUSH_FILE"
             else
-              # Comment only when the list changed, not every night.
+              # Comment only when a line changed, not every night.
               last=$(scripts/dernier-dit.sh "$num")
-              case "$last" in
-                *"$body"*) echo "Alerte déjà ouverte (#$num), inchangée." ;;
-                *)
-                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+              change=$(scripts/lignes-changees.sh "$last" "$body")
+              if [ -z "$change" ]; then
+                echo "Alerte déjà ouverte (#$num), inchangée."
+              else
+                gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
           $body"
-                  echo jeton >> "$PUSH_FILE"
-                  ;;
-              esac
+                # a line that is gone is told in the issue, without waking the phone (#1190)
+                [ "$change" != nouvelle ] || echo jeton >> "$PUSH_FILE"
+              fi
             fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Plus aucun jeton à renouveler le $(date -u +%F)."
@@ -369,15 +370,16 @@ jobs:
               echo ia >> "$PUSH_FILE"
             else
               last=$(scripts/dernier-dit.sh "$num")
-              case "$last" in
-                *"$body"*) echo "Alerte IA déjà ouverte (#$num), inchangée." ;;
-                *)
-                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+              change=$(scripts/lignes-changees.sh "$last" "$body")
+              if [ -z "$change" ]; then
+                echo "Alerte IA déjà ouverte (#$num), inchangée."
+              else
+                gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
           $body"
-                  echo ia >> "$PUSH_FILE"
-                  ;;
-              esac
+                # a line that is gone is told in the issue, without waking the phone (#1190)
+                [ "$change" != nouvelle ] || echo ia >> "$PUSH_FILE"
+              fi
             fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "$closing"
@@ -566,18 +568,17 @@ jobs:
               echo appareil >> "$PUSH_FILE"
             else
               last=$(scripts/dernier-dit.sh "$num")
-              if [ "$state" = partiel ] && [ -z "$(printf '%s\n' "$body" | grep -vxF -e "$last")" ]; then
-                echo "Alerte appareil déjà ouverte (#$num), inchangée : relevé partiel."; exit 0
-              fi
-              case "$last" in
-                *"$body"*) echo "Alerte appareil déjà ouverte (#$num), inchangée." ;;
-                *)
-                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+              change=$(scripts/lignes-changees.sh "$last" "$body")
+              [ "$state" != partiel ] || [ "$change" != retiree ] || change=""  # not read: not gone
+              if [ -z "$change" ]; then
+                echo "Alerte appareil déjà ouverte (#$num), inchangée."
+              else
+                gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
           $body"
-                  echo appareil >> "$PUSH_FILE"
-                  ;;
-              esac
+                # a line that is gone is told in the issue, without waking the phone (#1190)
+                [ "$change" != nouvelle ] || echo appareil >> "$PUSH_FILE"
+              fi
             fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Tous les appareils répondent le $(date -u +%F)."

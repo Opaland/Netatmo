@@ -672,6 +672,22 @@ STEP_CASES = [
 ]
 
 
+# #1190: whole lines, never a piece of text: « one of two » is told (without the phone), the same lines in
+# another order are not, and a line that begins as another one is another line
+for _name, _file, _word in (
+    ("Alerte jetons à renouveler", "RENEW_FILE", "jeton"),
+    ("Alerte IA bloquée", "IA_ALERT_FILE", "ia"),
+    ("Alerte appareil injoignable", "DEVICE_FILE", "appareil"),
+):
+    STEP_CASES += [
+        (_name, {_file: "- un\n"}, "3", "Bla :\n\n- un\n- deux\n\nBla.", "comment", ""),
+        (_name, {_file: "- deux\n"}, "3", "Bla :\n\n- un\n- deux", "comment", ""),
+        (_name, {_file: "- un\n- deux\n"}, "3", "Bla :\n\n- deux\n- un", "", ""),
+        (_name, {_file: "- un\n- deux\n"}, "3", "- un", "comment", f"{_word}\n"),
+        (_name, {_file: "- un\n"}, "3", "- un module", "comment", f"{_word}\n"),
+    ]
+
+
 @pytest.mark.parametrize(("name", "files", "num", "said", "did", "told"), STEP_CASES)
 def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
     tmp_path, name, files, num, said, did, told
