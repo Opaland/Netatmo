@@ -421,6 +421,13 @@ try {
     const said = await page.waitForFunction(() => document.activeElement !== document.body && document.activeElement?.textContent, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
     if (said === null || (to && !said.startsWith(to))) failures.push(`${key} : après « ${sel} », le focus est ${said === null ? 'perdu' : `sur « ${said.slice(0, 40)} »`}${to ? `, attendu sur « ${to} »` : ''}`);
   }
+  // the outcome of the backup, written for 4 s on its button, is announced
+  await goto(page, 'outils-exports');
+  const file = page.waitForEvent('download', { timeout: 30000 }).catch(() => null);
+  await page.click('#backup');
+  await file;
+  const heard = await page.waitForFunction(() => /^Sauvegarde (téléchargée|impossible)/.test(document.getElementById('sr-status')?.textContent ?? ''), null, { timeout: 5000 }).then(() => true, () => false);
+  if (!heard) failures.push('sauvegarde : le résultat n’est pas annoncé au lecteur d’écran');
 } finally {
   await browser.close();
   stop();

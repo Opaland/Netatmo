@@ -428,6 +428,7 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     } catch (err) {
       el.textContent = `Sauvegarde impossible : ${err instanceof Error ? err.message : err}`;
     }
+    announce(el.textContent); // the label of a button is not read again, and this one goes after 4 s
     setTimeout(() => {
       el.textContent = label;
       el.removeAttribute('aria-disabled');
