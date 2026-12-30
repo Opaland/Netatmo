@@ -114,6 +114,13 @@ describe('le budget dans les premiers jours', () => {
     // three days read are three days, whatever the date
     expect(at(days('2026-10-01', '2026-10-03', () => 50), '2026-10-03').card).toContain('Pas encore de fin d’année estimée');
   });
+  it('un relevé isolé en janvier ne remet pas neuf mois à 0 € dans le rythme', () => {
+    const recs = [...days('2026-01-05', '2026-01-05', () => 50), ...days('2026-10-01', '2026-11-30', () => 50)]; // 62 days, 620 €
+    const r = at(recs, '2026-11-30');
+    expect(r.card.replace(/\s/g, ' ')).toContain('930 €'); // and 31 days at 10 €, not 620 / 330 × 31 = 58 € more
+    // a week since that reading, but two days read
+    expect(at([...days('2026-01-05', '2026-01-05', () => 50), ...days('2026-01-20', '2026-01-20', () => 50)], '2026-01-20').card).toContain('Pas encore de fin d’année estimée');
+  });
   it('rien dépensé après dix jours : pas « 0 € » pour l’année', () => {
     for (const recs of [alone('2026-01-10', 0), home('2026-01-10', 0)]) {
       const r = at(recs, '2026-01-10');
