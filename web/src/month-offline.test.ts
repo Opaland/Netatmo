@@ -10,7 +10,8 @@ let saved: Blob | null = null;
 vi.mock('./download', () => ({ downloadBlob: (b: Blob) => (saved = b) }));
 
 const { clearDataCaches, forgetPartialLoads, isPartial, loadCurve, loadHourly, loadRoom30, loadStationHourly } = await import('./data');
-const { downloadBackup } = await import('./backup');
+const { downloadBackup, savedText } = await import('./backup');
+const { WrongPassphrase } = await import('./crypto');
 const { FROM_CACHE } = await import('./sw-cache-mark');
 type Dataset = import('./data').Dataset;
 
@@ -148,9 +149,10 @@ describe('#1165 en ligne', () => {
 });
 
 describe('#988 sauvegarde', () => {
+  const sealed = { v: 1, kdf: 'PBKDF2-SHA256', iter: 600_000, salt: 'c2VsZmljdGlm', ct: 'c', iv: 'i' };
   it('la liste vient de la méta publiée au moment de la sauvegarde', async () => {
     const now = { rooms: [], years: [], linky_curve_years: [2027], month_files: { linky30: ['2027-02'] }, month_only_years: { linky30: [2027] } };
-    const env = (x: unknown) => ({ ...(x as object), ct: 'c', iv: 'i' });
+    const env = (x: unknown) => ({ ...(x as object), ...sealed });
     serve({ 'keyinfo.json': { salt: 'c2VsZmljdGlm', iter: 600_000 }, meta: env(now), '2027-02.linky30': env({}) }, false);
     await downloadBackup('demo', async (e) => e as never);
     const bundle = JSON.parse(await saved!.text()) as { files: Record<string, unknown> };
@@ -158,7 +160,7 @@ describe('#988 sauvegarde', () => {
   });
 
   // #1190: what the service worker gives past 4 s is marked (#1164)
-  const some = { 'keyinfo.json': { salt: 'c2VsZmljdGlm', iter: 600_000 }, meta: { years: [2025, 2026], ct: 'c', iv: 'i' }, 2025: { ct: 'c', iv: 'i' }, 2026: { ct: 'c', iv: 'i' } };
+  const some = { 'keyinfo.json': { salt: 'c2VsZmljdGlm', iter: 600_000 }, meta: { years: [2025, 2026], ...sealed }, 2025: sealed, 2026: sealed };
   const copied = (from: (url: string) => boolean) => {
     serve(some, false);
     const served = fetch;
@@ -180,8 +182,49 @@ describe('#988 sauvegarde', () => {
 
   it('tout du réseau, ou tout de la copie de l’appareil (hors ligne) : la sauvegarde se fait', async () => {
     for (const from of [() => false, () => true]) {
-      expect(await copied(from)).toBe(3);
+      expect((await copied(from)).files).toBe(3);
       expect(saved).not.toBeNull();
     }
+  });
+
+  /** Offline: the worker gives its copies (marked), and rejects what it never kept, existing or not. */
+  const offline = (files: Record<string, unknown>, open: (e: never) => Promise<unknown> = async (e) => e) => {
+    serve(files, true);
+    const served = fetch;
+    vi.stubGlobal('fetch', async (url: string) => {
+      const resp = await served(url);
+      if (!resp.ok) throw new TypeError('Failed to fetch');
+      resp.headers.set(FROM_CACHE, '1');
+      return resp;
+    });
+    saved = null;
+    return downloadBackup('demo', open as never);
+  };
+
+  it('#1190 hors ligne, un document qui n’existe peut-être pas n’arrête rien, et est nommé', async () => {
+    const out = await offline(some);
+    expect(out).toMatchObject({ files: 3, copies: true });
+    expect(out.without).toContain('volets');
+    expect(savedText(out)).toMatch(/copies de cet appareil.*volets/);
+    expect(savedText({ files: 3, copies: false, without: [] })).toBe('Sauvegarde téléchargée (3 fichiers)');
+  });
+
+  it('#1190 hors ligne, un document que la méta annonce manque : refus, en français', async () => {
+    await expect(offline({ ...some, 2025: undefined })).rejects.toThrow(/^réseau absent, et 2025\.enc\.json n’est pas gardé/);
+    await expect(offline({ ...some, meta: { ...some.meta, has_linky: true } })).rejects.toThrow(/linky\.enc\.json n’est pas gardé/);
+    expect(saved).toBeNull();
+  });
+
+  it('#1190 des copies d’avant et d’après un changement de phrase : refus, jamais une sauvegarde illisible', async () => {
+    const old = { ...sealed, ct: 'ancien' };
+    const open = async (e: { ct: string }) => {
+      if (e.ct === 'ancien') throw new WrongPassphrase('Phrase de passe incorrecte');
+      return e;
+    };
+    await expect(offline({ ...some, 2025: old }, open as never)).rejects.toThrow(/2025\.enc\.json ne s’ouvre pas avec la phrase de passe en cours.*en ligne/);
+    // the keyinfo of the other passphrase: the restore reads nothing else
+    await expect(offline({ ...some, 'keyinfo.json': { salt: 'YXV0cmVzZWw=', iter: 600_000 } })).rejects.toThrow(/ne s’ouvre pas/);
+    await expect(offline({ ...some, meta: { ...old } }, open as never)).rejects.toThrow(/a changé/);
+    expect(saved).toBeNull();
   });
 });

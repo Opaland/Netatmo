@@ -393,21 +393,20 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     // #1172: a second click is ignored until the button says its own label again
     if (el.getAttribute('aria-disabled') === 'true') return true;
     el.setAttribute('aria-disabled', 'true');
-    // S-1.15: lazy module, the envelopes are copied as served (never decrypted).
+    // S-1.15: lazy module, the envelopes are copied as served (opened only to check them).
     const label = el.textContent;
     el.textContent = 'Sauvegarde en cours…';
     try {
-      const { downloadBackup } = await import('./backup');
+      const { downloadBackup, savedText } = await import('./backup');
       const { key } = ds;
-      const n = await downloadBackup(dataDir(ds.source), (env) => decryptEnvelope(env, key));
-      el.textContent = `Sauvegarde téléchargée (${n} fichiers)`;
+      el.textContent = savedText(await downloadBackup(dataDir(ds.source), (env) => decryptEnvelope(env, key)));
     } catch (err) {
       el.textContent = `Sauvegarde impossible : ${err instanceof Error ? err.message : err}`;
     }
     setTimeout(() => {
       el.textContent = label;
       el.removeAttribute('aria-disabled');
-    }, 4000);
+    }, Math.max(4000, el.textContent!.length * 80)); // #1190: a reason or a warning, time to read it
     return true;
   }
   if (el.id === 'lock') {

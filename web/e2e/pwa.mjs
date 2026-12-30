@@ -13,6 +13,7 @@
 // - #1164: a year slower than the worker's 4 s comes from its cache beside a new meta: the banner
 //   offers « Actualiser », which fails and says so until the year is really read; everything from
 //   the cache (server gone): the app opens as before, without a banner.
+// - #1190: a backup with the server gone is made from the worker's copies, and names what has none.
 // Run after `npm run build`: node e2e/pwa.mjs (serves dist/ itself, data/ answered by the demo
 // files, passphrase « demo »; port: E2E_PORT; E2E_BROWSER=webkit|chromium). Captures in
 // e2e/screenshots/pwa-*.png.
@@ -48,6 +49,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 let slow = null;
 let released = [];
 let gone = false;
+/** #1190: an optional document this home has not (404, never cached by the worker). */
+let absent = null;
 const release = () => {
   slow = null;
   released.splice(0).forEach((f) => f());
@@ -55,6 +58,7 @@ const release = () => {
 const server = createServer((req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (gone && path.startsWith('/data/')) return void res.destroy();
+  if (absent?.test(path)) return void res.writeHead(404).end();
   if (slow?.test(path)) return void released.push(() => answer(path, res));
   answer(path, res);
 });
@@ -361,6 +365,24 @@ try {
     await ready(page);
     check((await page.locator('#pass').count()) === 0, '#1164 : hors ligne, les données ne s’ouvrent plus');
     check((await page.locator('#data-banner').count()) === 0, '#1164 : bandeau alors que tout vient du cache');
+
+    progress('#1190 sauvegarde hors ligne : un document absent du dépôt ne l’empêche pas');
+    gone = false;
+    absent = /volets/;
+    const backup = async () => {
+      await page.reload();
+      await ready(page);
+      await go(page, 'parametres-securite');
+      await page.click('#backup');
+      await page.waitForFunction(() => /téléchargée|impossible/.test(document.getElementById('backup')?.textContent ?? ''), null, { timeout: 60000 });
+      return page.textContent('#backup');
+    };
+    const online = await backup(); // every file is kept by the worker from here
+    check(/^Sauvegarde téléchargée \(\d+ fichiers\)$/.test(online), `#1190 en ligne : « ${online} »`);
+    gone = true;
+    const offline = await backup();
+    check(offline.startsWith(online) && /copies de cet appareil/.test(offline) && /volets/.test(offline), `#1190 hors ligne : « ${offline} »`);
+    absent = null;
     gone = false;
     await ctx.close();
   }
