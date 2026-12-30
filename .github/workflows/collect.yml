@@ -391,7 +391,9 @@ jobs:
       # reading is not judged, and nothing changes (#1174, like standby.txt below). « attente »: none cold
       # but a room not measured: said once in the open issue, so that the next cold spell is told again.
       # The lines are compared one by one: a room warm again is told, but not on the phone. « ~ Pièce B » after them:
-      # not measured, what the issue says of it stands. First line « remplacee »: a letter now names another room.
+      # not measured, what the issue says of it stands, and is said again in each comment: its return is no new
+      # cold spell (#1190). « ! Pièce B »: not measured, and the letter now names another room: what the issue
+      # says of it is taken back. First line « remplacee »: a letter of a cold room now names another one.
       - name: Alerte froid prolongé
         if: success() && steps.check.outputs.configured == 'true'
         env:
@@ -411,8 +413,8 @@ jobs:
             echo "Froid prolongé : aucune pièce froide, une pièce suivie sans relevé récent."
           elif [ "$state" != normale ]; then
             body="$(grep '^- ' "$COLD_FILE" || true)"
-            [ "$state" != attente ] || body="Plus aucune pièce relevée n'est sous le seuil. Une pièce suivie n'a pas de relevé récent : l'alerte reste ouverte en attendant."
             silent="$(sed -n 's/^~ \(.*\)$/- \1 :/p' "$COLD_FILE")"
+            moved="$(sed -n 's/^! \(.*\)$/- \1 :/p' "$COLD_FILE")"
             if [ -z "$num" ]; then
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION une pièce suivie est restée sous le seuil choisi :
 
@@ -422,22 +424,36 @@ jobs:
               echo froid >> "$PUSH_FILE"
             else
               last=$(scripts/dernier-dit.sh "$num")
-              told="$(printf '%s\n' "$last" | grep -e '^- ' -e '^Plus aucune pièce relevée' || true)"
-              judged="$told"
-              [ -z "$silent" ] || judged="$(printf '%s\n' "$told" | grep -vF -e "$silent" || true)"
-              if [ "$state" != remplacee ] && { [ "$body" = "$told" ] || [ "$body" = "$judged" ]; }; then
+              kept=""
+              [ -z "$silent" ] || kept="$(printf '%s\n' "$last" | grep '^- ' | grep -F -e "$silent" || true)"
+              change=$(scripts/lignes-changees.sh "$last" "$body
+          $kept")
+              waited=non; now=non
+              case "$last" in *"Plus aucune pièce relevée"*) waited=oui ;; esac
+              [ "$state" != attente ] || now=oui
+              if [ "$state" != remplacee ] && [ -z "$change" ] && [ "$waited" = "$now" ]; then
                 echo "Alerte froid déjà ouverte (#$num), inchangée."; exit 0
               fi
-              new="$(printf '%s\n' "$body" | grep -vxF -e "$last" || true)"
               intro="Mise à jour du $(date -u +%F) :"
-              [ "$state" != remplacee ] || intro="Mise à jour du $(date -u +%F), les pièces suivies ont changé :"
-              [ -z "$silent" ] || body="$body
+              if [ "$state" = remplacee ] || [ -n "$moved" ]; then
+                intro="Mise à jour du $(date -u +%F), les pièces suivies ont changé :"
+              fi
+              if [ "$state" = attente ]; then
+                body="Plus aucune pièce relevée n'est sous le seuil. Une pièce suivie n'a pas de relevé récent : l'alerte reste ouverte en attendant."
+              elif [ -n "$silent$moved" ]; then
+                body="$body
 
           Une autre pièce suivie n'a pas de relevé récent : elle n'est pas jugée."
+              fi
+              [ -z "$kept" ] || body="$body
+
+          Dernier état connu, faute de relevé récent :
+
+          $kept"
               gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$intro
 
           $body"
-              if [ "$state" = remplacee ] || { [ "$state" != attente ] && [ -n "$new" ]; }; then
+              if [ "$state" = remplacee ] || [ "$change" = nouvelle ]; then
                 echo froid >> "$PUSH_FILE"
               fi
             fi

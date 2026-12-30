@@ -657,7 +657,7 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         extra["cold_alert"] = cold
     stops = _alert_stops(store, [{"id": r.id, "category": r.category} for r in home.rooms])
     cold_lines, cold_counts, cold_silent = cold_alerts(store, cold, stopped=stops)
-    moved = letters_moved(store.meta.get("cold_alert"), cold, cold_lines)  # the meta of the night before
+    moved = letters_moved(store.meta.get("cold_alert"), cold)  # the meta of the night before
     write_cold_file(cold_lines, cold_counts, cold_silent, unreadable=cold_unreadable(cold_raw), moved=moved)
     changed = syncer.save(home, extra)
     write_refused_file(store.refused)

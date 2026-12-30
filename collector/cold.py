@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from collections.abc import Collection
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -170,31 +171,33 @@ def cold_alerts(
     return lines, counts, silent
 
 
-def letters_moved(before: dict | None, cfg: dict | None, lines: list[str]) -> bool:
-    """A cold room of `lines` bears the pseudonym another room had the night before (the followed rooms were
-    changed): the line may read the same, and yet tells of another room."""
+def letters_moved(before: dict | None, cfg: dict | None) -> list[str]:
+    """The pseudonyms that named another room the night before (the followed rooms were changed): what the
+    open issue says of them is about the other room."""
     old, new = ((c or {}).get("rooms") or [] for c in (before, cfg))
-    moved = [f"{pseudonym(i)} :" for i, (a, b) in enumerate(zip(old, new, strict=False)) if a != b]
-    return any(line.startswith(m) for line in lines for m in moved)
+    return [pseudonym(i) for i, (a, b) in enumerate(zip(old, new, strict=False)) if a != b]
 
 
-REMPLACEE = "remplacee"  # first line of COLD_FILE when `letters_moved`: told even if the text is the same
+REMPLACEE = "remplacee"  # first line of COLD_FILE when a cold room has a moved letter: told, even the same text
 ATTENTE = "attente"  # none cold among the rooms measured, but one was not: the open alert says so and waits
 
 
 def write_cold_file(
-    lines: list[str], counts: dict[str, int], silent: list[str], unreadable: bool = False, moved: bool = False
+    lines: list[str], counts: dict[str, int], silent: list[str], unreadable: bool = False, moved: Collection[str] = ()
 ) -> None:
     """One line per cold room for the workflow's alert issue (never a name or a value), else a word
     (`alert_text`): nothing when no followed room has a recent reading or the setting is `unreadable`.
     After the lines, « ~ » and the pseudonym of each room not judged: the issue may say it is cold, and goes
-    on saying so until it is measured again."""
+    on saying so until it is measured again; « ! » when its letter `moved`: what the issue says is about
+    another room, and is taken back (#1190)."""
     path = os.environ.get("COLD_FILE")
     if not path:
         return
     text = alert_text(lines, not counts["sans_mesure"] and not unreadable)
-    if not text and counts["suivies"] > counts["sans_mesure"]:
+    if not text and (counts["suivies"] > counts["sans_mesure"] or any(name in moved for name in silent)):
         text = f"{ATTENTE}\n"
-    if lines:
-        text = (f"{REMPLACEE}\n" if moved else "") + text + "".join(f"~ {name}\n" for name in silent)
+    if any(line.startswith(f"{name} :") for line in lines for name in moved):
+        text = f"{REMPLACEE}\n{text}"
+    if text:
+        text += "".join(f"{'!' if name in moved else '~'} {name}\n" for name in silent)
     Path(path).write_text(text, encoding="utf-8")

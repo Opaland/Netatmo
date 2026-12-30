@@ -175,7 +175,7 @@ def test_a_followed_room_without_recent_reading_is_not_judged(tmp_path, monkeypa
         write_cold_file(*cold_alerts(store, cfg, date(2025, 1, 9), stopped))
         return path.read_text()
 
-    assert night(["100"]) == "" and night(["100", "200"]) == "attente\n"
+    assert night(["100"]) == "" and night(["100", "200"]) == "attente\n~ Pièce A\n"
     assert night(["200"]) == "normale\n"  # the silent room taken out of the list
     # another room is cold: it is told, the silent one is only named as not judged
     store.put("2025", "temps", "300", "2025-01-08", [9.0, 19.0])
@@ -184,7 +184,7 @@ def test_a_followed_room_without_recent_reading_is_not_judged(tmp_path, monkeypa
     # a radiator removed for good, declared stopped: it holds the alert no more
     stop = {"room": "100", "from": "2025-01-04", "reason": "retires", "label": ""}
     assert night(["100", "200"], [stop]) == "normale\n"
-    assert night(["100", "200"], [{**stop, "from": "2025-02-01"}]) == "attente\n"
+    assert night(["100", "200"], [{**stop, "from": "2025-02-01"}]) == "attente\n~ Pièce A\n"
 
 
 def test_a_letter_given_to_another_cold_room_is_told(tmp_path, monkeypatch):
@@ -193,13 +193,85 @@ def test_a_letter_given_to_another_cold_room_is_told(tmp_path, monkeypatch):
     monkeypatch.setenv("COLD_FILE", str(path))
     before = {"rooms": ["100", "200"]}
     lines = ["Pièce A : sous le seuil"]
-    assert letters_moved(before, {"rooms": ["300", "200"]}, lines)
-    assert letters_moved(before, {"rooms": ["200"]}, lines)
-    for same in ({"rooms": ["100", "200", "300"]}, {"rooms": ["100", "300"]}, before, None):
-        assert not letters_moved(before, same, lines)
-    assert not letters_moved(None, before, lines)
-    write_cold_file(lines, {"suivies": 2, "sans_mesure": 0}, [], moved=True)
+    assert letters_moved(before, {"rooms": ["300", "200"]}) == letters_moved(before, {"rooms": ["200"]}) == ["Pièce A"]
+    assert letters_moved(before, {"rooms": ["100", "300"]}) == ["Pièce B"]
+    for same in ({"rooms": ["100", "200", "300"]}, before, None):
+        assert not letters_moved(before, same)
+    assert not letters_moved(None, before)
+    write_cold_file(lines, {"suivies": 2, "sans_mesure": 0}, [], moved=["Pièce A"])
     assert path.read_text() == "remplacee\n- Pièce A : sous le seuil\n"
+    write_cold_file(lines, {"suivies": 2, "sans_mesure": 1}, ["Pièce B"], moved=["Pièce B"])
+    assert path.read_text() == "- Pièce A : sous le seuil\n! Pièce B\n"
+
+
+class _Issue:
+    """The alert issue through the nights: the collector's file, then the real step of collect.yml."""
+
+    def __init__(self, tmp_path, monkeypatch):
+        self.dir, self.store, self.said, self.before = tmp_path, Store(tmp_path / "d", "pw"), "", None
+        monkeypatch.setenv("COLD_FILE", str(tmp_path / "night.txt"))
+
+    def night(self, n: int, means: dict[str, float], rooms: list[str]) -> tuple[list[str], str]:
+        """(what the step did, what the phone is told) the night after the day `n`, with that day's `means`."""
+        from test_push import run_step
+
+        day = f"2025-01-{n:02d}"
+        self.store.merge("autre", day, 1000.0)
+        for room, mean in means.items():
+            self.store.put("2025", "temps", room, day, [mean, 19.0])
+        cfg = {"threshold": 14, "days": 1, "rooms": rooms}
+        write_cold_file(*cold_alerts(self.store, cfg, date(2025, 1, n + 1)), moved=letters_moved(self.before, cfg))
+        self.before = cfg
+        files = {"COLD_FILE": (self.dir / "night.txt").read_text(encoding="utf-8")}
+        work = self.dir / f"n{n}"
+        work.mkdir()
+        did, told, said = run_step(work, "Alerte froid prolongé", files, "3" if self.said else "", self.said)
+        self.said = said or self.said
+        assert not any(room in self.said for room in rooms)  # letters only
+        return did, told
+
+
+def test_a_cold_room_silent_then_back_is_told_once(tmp_path, monkeypatch):
+    """#1190: the two days without a reading are within what a cold spell tolerates (D200): same spell, same
+    first day, and yet the phone was told again, the comment written meanwhile having dropped the room."""
+    issue, rooms = _Issue(tmp_path, monkeypatch), ["r100", "r200"]
+    assert issue.night(1, {"r100": 9.0, "r200": 19.0}, rooms) == (["create"], "froid\n")
+    assert issue.night(2, {"r200": 19.0}, rooms) == ([], "")
+    assert issue.night(3, {"r200": 19.0}, rooms) == ([], "")
+    assert issue.night(4, {"r200": 19.0}, rooms) == (["comment"], "")  # not judged any more: waiting
+    assert "Plus aucune pièce relevée" in issue.said and "- Pièce A :" in issue.said
+    issue.store.put("2025", "temps", "r100", "2025-01-03", [9.0, 19.0])  # its readings arrive late
+    assert issue.night(5, {"r100": 9.0, "r200": 19.0}, rooms) == (["comment"], "")  # cold again, not a new spell
+    assert "Plus aucune" not in issue.said
+    assert issue.night(6, {"r100": 9.0, "r200": 19.0}, rooms) == ([], "")
+    assert issue.night(7, {"r100": 18.0, "r200": 19.0}, rooms) == (["close"], "")
+
+
+def test_another_room_told_meanwhile_does_not_make_the_silent_one_new(tmp_path, monkeypatch):
+    issue, rooms = _Issue(tmp_path, monkeypatch), ["r100", "r200"]
+    assert issue.night(1, {"r100": 9.0, "r200": 19.0}, rooms)[1] == "froid\n"
+    for n in (2, 3):
+        assert issue.night(n, {"r200": 19.0}, rooms) == ([], "")
+    assert issue.night(4, {"r200": 9.0}, rooms) == (["comment"], "froid\n")
+    assert "- Pièce A :" in issue.said and "- Pièce B :" in issue.said
+    issue.store.put("2025", "temps", "r100", "2025-01-03", [9.0, 19.0])
+    assert issue.night(5, {"r100": 9.0, "r200": 9.0}, rooms) == ([], "")
+    assert issue.night(6, {"r100": 18.0, "r200": 9.0}, rooms) == (["comment"], "")
+    assert "- Pièce A :" not in issue.said
+
+
+@pytest.mark.parametrize("other", [9.0, 19.0, None])
+def test_a_letter_given_to_a_room_without_reading_is_told(tmp_path, monkeypatch, other):
+    """#1190: « Pièce A » was cold, then names a room never measured: the issue still said it was cold."""
+    issue = _Issue(tmp_path, monkeypatch)
+    second = {} if other is None else {"r200": other}
+    issue.night(1, {"r100": 9.0, **second}, ["r100", "r200"])
+    assert "- Pièce A :" in issue.said
+    assert issue.night(2, {"r100": 9.0, **second}, ["r300", "r200"]) == (["comment"], "")  # nothing new for the phone
+    assert "les pièces suivies ont changé" in issue.said and "- Pièce A :" not in issue.said
+    assert ("- Pièce B :" in issue.said) == (other == 9.0)
+    assert issue.night(3, {"r100": 9.0, **second}, ["r300", "r200"]) == ([], "")
+    assert issue.night(4, {"r300": 9.0, **second}, ["r300", "r200"])[1] == "froid\n"
 
 
 def test_an_empty_archive_is_not_judged(tmp_path):

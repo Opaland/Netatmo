@@ -5,11 +5,10 @@
 #   scripts/lignes-changees.sh "<last words>" "<tonight's lines>"
 # Prints « nouvelle » (a line not said yet), « retiree » (only a line said before is gone), or nothing.
 set -euo pipefail
+export LC_ALL=C # one order for `sort` and `comm`
 lines() { printf '%s\n' "$1" | grep '^- ' | sort -u || true; }
-said=$(lines "$1")
-now=$(lines "$2")
-if [ -n "$(comm -13 <(printf '%s\n' "$said") <(printf '%s\n' "$now"))" ]; then
+if [ -n "$(comm -13 <(lines "$1") <(lines "$2"))" ]; then
   echo nouvelle
-elif [ -n "$(comm -23 <(printf '%s\n' "$said") <(printf '%s\n' "$now"))" ]; then
+elif [ -n "$(comm -23 <(lines "$1") <(lines "$2"))" ]; then
   echo retiree
 fi

@@ -573,6 +573,7 @@ def test_the_trial_workflow_sends_to_one_slot_given_as_a_number():
 # the issue is opened or commented.
 FAKE_GH = """#!/bin/sh
 echo "$1 $2" >> "$GH_LOG"
+case "$2" in create|comment) for body; do :; done; printf '%s' "$body" > "$GH_SAID" ;; esac
 case "$*" in
   "issue list"*) echo "$FAKE_NUM" ;;
   "api "*"/comments?"*"| .id"*) [ -z "$FAKE_SAID" ] || echo 41 ;;
@@ -688,10 +689,8 @@ for _name, _file, _word in (
     ]
 
 
-@pytest.mark.parametrize(("name", "files", "num", "said", "did", "told"), STEP_CASES)
-def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
-    tmp_path, name, files, num, said, did, told
-):
+def run_step(tmp_path, name: str, files: dict[str, str], num: str, said: str) -> tuple[list[str], str, str]:
+    """(what gh did to the issue, what the phone is told, the text written) by the step `name`."""
     step = next(s for s in steps("collect.yml", "collect") if s.get("name") == name)
     gh = tmp_path / "bin" / "gh"
     gh.parent.mkdir()
@@ -700,6 +699,7 @@ def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
     env = {
         "PATH": f"{gh.parent}{os.pathsep}{os.environ['PATH']}",
         "GH_LOG": str(tmp_path / "gh.log"),
+        "GH_SAID": str(tmp_path / "gh-said.txt"),
         "FAKE_NUM": num,
         "FAKE_SAID": said,
         "PUSH_FILE": str(tmp_path / "push.txt"),
@@ -716,12 +716,21 @@ def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
     script = re.sub(r"\$\{\{[^}]*\}\}", "exemple", step["run"])
     done = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True, check=False)  # noqa: S603, S607
     assert done.returncode == 0, done.stderr
-    log = (tmp_path / "gh.log").read_text(encoding="utf-8").splitlines() if (tmp_path / "gh.log").exists() else []
-    assert [line.split()[1] for line in log if line.split()[1] in ("create", "comment", "close")] == (
-        [did] if did else []
+    log, phone, text = (
+        (tmp_path / f).read_text(encoding="utf-8") if (tmp_path / f).exists() else ""
+        for f in ("gh.log", "push.txt", "gh-said.txt")
     )
-    push_file = tmp_path / "push.txt"
-    assert (push_file.read_text(encoding="utf-8") if push_file.exists() else "") == told
+    acts = [line.split()[1] for line in log.splitlines()]
+    return [a for a in acts if a in ("create", "comment", "close")], phone, text
+
+
+@pytest.mark.parametrize(("name", "files", "num", "said", "did", "told"), STEP_CASES)
+def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
+    tmp_path, name, files, num, said, did, told
+):
+    acts, phone, _text = run_step(tmp_path, name, files, num, said)
+    assert acts == ([did] if did else [])
+    assert phone == told
     # and what was written is what the notifications read
     assert push.parse_events(told) == ([push.Event(*told.split())] if told else [], 0)
 
