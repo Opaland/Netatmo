@@ -607,7 +607,69 @@ def test_a_lost_file_that_is_no_month_is_refused_without_naming_a_restore(tmp_pa
     assert "restore-backup" not in str(err.value)
 
 
+def test_a_month_made_again_by_the_collection_without_its_old_days_is_refused(tmp_path):
+    """The month set aside by a restore, made again by the next collection with the recent days only: its
+    file has the same name, so nothing but its days says what the destination would lose."""
+    from collector.compare import compare_before
+
+    def night(folder, *days: str) -> None:
+        store = Store(folder, PASS)
+        for day in days:
+            for name, section, sub in (("hourly", "hourly", "100"), ("station_h", "hourly", "m0")):
+                store.put(f"2026.{name}", section, sub, f"{day}T00", 1.0)
+            store.put("2026.linky30", "curve", f"{day}T00:00", None, 1.0)
+        store.save({"id": "h", "name": "Maison fictive"}, [{"id": "100", "category": "heating"}])
+
+    before, copy = tmp_path / "avant", tmp_path / "copie"
+    _folder(before)
+    shutil.copytree(before, copy)
+    night(before, "2026-01-01", "2026-02-01", "2026-02-02")
+    night(copy, "2026-01-01", "2026-02-02", "2026-02-03")
+    with pytest.raises(CompareError) as err:
+        compare_before(before, copy, PASS)
+    said = str(err.value)
+    for kind in ("hourly", "linky30", "station_h"):
+        assert f"2026-02.{kind}.enc.json" in said and f"2026-01.{kind}" not in said
+    assert "Après une restauration" in said and "2026-02-01" not in said  # public log: files, never a day
+    # the days are back (read again, or the file put back): accepted
+    night(copy, "2026-02-01")
+    assert compare_before(before, copy, PASS) == 0
+
+
+def test_an_ordinary_copy_is_never_refused_for_its_days(tmp_path):
+    """New nights, values read again, a yearly file whose months are now written apart (#988)."""
+    from collector.compare import compare_before
+
+    before, copy = tmp_path / "avant", tmp_path / "copie"
+    _folder(before)
+    home, rooms = {"id": "h", "name": "Maison fictive"}, [{"id": "100", "category": "heating"}]
+    yearly = Store(before, PASS, monthly=False)
+    yearly.put("2026.hourly", "hourly", "100", "2026-02-01T00", 1.0)
+    yearly.save(home, rooms)
+    shutil.copytree(before, copy)
+    store = Store(copy, PASS)
+    store.put("2026.hourly", "hourly", "100", "2026-02-01T00", 2.0)
+    store.put("2026.hourly", "hourly", "100", "2026-02-02T00", 1.0)
+    store.save(home, rooms)
+    assert (copy / "2026-02.hourly.enc.json").exists() and not (before / "2026-02.hourly.enc.json").exists()
+    assert compare_before(before, copy, PASS) == 0
+    # a day lost from a yearly file: that one is named, the destination has no file of the month
+    shutil.rmtree(copy)
+    _folder(copy)
+    store = Store(copy, PASS, monthly=False)
+    store.put("2026.hourly", "hourly", "100", "2026-03-01T00", 1.0)
+    store.save(home, rooms)
+    with pytest.raises(CompareError, match=r"dans : \['2026.hourly.enc.json'\]"):
+        compare_before(before, copy, PASS)
+
+
 def test_readme_says_what_to_do_after_a_restore():
     text = (ROOT / "README.md").read_text()
-    section = text.split("### Branche des données", 1)[1].split("\n### ", 1)[0]
-    assert "data-avant-restauration/" in section and "restauration" in section
+    section = text.split("**Après une restauration**", 1)[1].split("\nEn local, avec", 1)[0]
+    section = " ".join(section.split())
+    # what keeps the second way out from losing data
+    assert "dans le sens **main → data** seulement" in section
+    assert "si `DATA_BRANCH` n'est pas `data`" in section
+    assert "Ne supprimez jamais `main`" in section
+    # the folder set aside is local: the same files are in the destination
+    assert "git show origin/<destination>:data/<fichier>" in section

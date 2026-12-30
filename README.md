@@ -301,15 +301,21 @@ en le disant, rien n'est envoyé. Ne forcez rien : gardez la sauvegarde de l'ét
 
 **Après une restauration** (`restore-backup`, plus haut) de la source : les mois absents de la sauvegarde ont été
 mis de côté dans `data-avant-restauration/`, la destination les a encore, et la copie est refusée (« La copie
-perdrait des fichiers de la destination », suivi de leurs noms) ; rien n'est envoyé (#1188). Deux façons d'en sortir :
+perdrait des fichiers de la destination », suivi de leurs noms) ; rien n'est envoyé (#1188). Elle l'est aussi
+(« perdrait des jours de la destination ») quand un mois est revenu incomplet : restauré d'une sauvegarde plus
+ancienne, ou recréé par la collecte suivante avec les seuls jours qu'elle a relus. Deux façons d'en sortir :
 
-- **garder ces mois** : remettez les fichiers nommés de `data-avant-restauration/` dans `data/` de la source,
-  lancez `python -m collector verify`, commitez, puis relancez la copie. Ils sont relus par-dessus ce qui a été
-  restauré : pour ces mois-là, vous revenez aux valeurs d'avant la restauration. Un fichier que `restore-backup`
-  a dit « illisible avec sa clé » ne se remet pas ;
+- **garder ces mois**, de préférence **avant la collecte suivante** : remettez les fichiers nommés de
+  `data-avant-restauration/` dans `data/` de la source, lancez `python -m collector verify`, commitez, puis
+  relancez la copie. Ils sont relus par-dessus ce qui a été restauré : pour ces mois-là, vous revenez aux valeurs
+  d'avant la restauration, et ce qu'une collecte a ajouté depuis à un mois remis est remplacé. Un fichier que
+  `restore-backup` a dit « illisible avec sa clé » ne se remet pas. `data-avant-restauration/` n'existe que sur
+  l'ordinateur de la restauration, et un mois restauré plus court n'y est pas : les mêmes fichiers se reprennent
+  dans la branche de destination (`data` ou `main`), par `git fetch origin <destination>` puis
+  `git show origin/<destination>:data/<fichier> > data/<fichier>` ;
 - **s'en tenir à la sauvegarde**, dans le sens **main → data** seulement, et si `DATA_BRANCH` n'est pas `data` :
   supprimez la branche `data` sur GitHub, puis relancez la copie, qui la recrée. Rien n'est perdu quand le refus
-  est celui-ci : le workflow vient de vérifier que ce `data/` est dans l'historique de `main`. Ne supprimez
+  est l'un de ces deux-ci : le workflow vient de vérifier que ce `data/` est dans l'historique de `main`. Ne supprimez
   jamais `main` ; dans l'autre sens, seule la première façon convient.
 
 En local, avec `DATA_BRANCH=data` : `git fetch origin data && git worktree add ../donnees origin/data`,
