@@ -1,5 +1,22 @@
 # Historique des versions
 
+## v3.8.8 — 30 décembre 2026 : la bonne ligne, la bonne raison
+
+### Application
+
+#### Bugs corrigés
+
+- **Deux onglets ouverts** : le plan, le tableau électrique, les heures creuses et la localisation gardent ce qui est saisi
+  dans chacun. Si la limite d'un écran est dépassée, l'appli dit que ce n'est pas enregistré et garde la saisie (#1190).
+- **Accueil** : une pièce écartée du verdict l'est pour sa vraie raison, « hors ligne l'an dernier » et « trop de jours sans
+  relevé » compris (#1190).
+- **Le jour d'un changement de contrat**, « Économies possibles », « Je pars quelques jours » et la ligne « Intuis indique »
+  suivent le nouveau contrat sans attendre le relevé du lendemain (#1190).
+- **Consommation en détail** : une chambre arrêtée exprès ne fait plus compter 0 pour tout le groupe « Chambres » (#1190).
+- **Impression** : « Le logement face au froid » ne finit plus par une feuille blanche (#1190).
+- **Vue simple** : un seul jour manquant en début de mois ne fait plus dire le thermomètre muet (#1190).
+- **Mes gestes** : si l'autre onglet vient de remplir la liste, l'écran dit que le geste n'est pas noté (#1190).
+
 ## v3.8.7 — 30 décembre 2026 : première collecte et alertes plus sûres
 
 ### Moteur (collecteur)

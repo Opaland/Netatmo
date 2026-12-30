@@ -60,6 +60,7 @@ const part = async (name, fn) => {
   }
 };
 const reopen = async (page) => {
+  await ready(page); // what was just typed is written
   await page.goto('about:blank');
   await page.goto(`${base}#parametres-logement`);
   const demo = page.getByRole('button', { name: /données de démonstration/ });
@@ -552,6 +553,61 @@ try {
     await bill(other, '2025-11-01', '2025-12-31', () => bill(page, '2025-09-01', '2025-10-31'));
     for (const [name, p] of [['l’un', page], ['l’autre', other]])
       await p.locator('#invoice-card .absence-list li').nth(3).waitFor(SHORT).catch(async () => errors.push(`deux onglets, formulaire entamé : ${await p.locator('#invoice-card .absence-list li').count()} facture(s) sur 4 dans ${name}`));
+    await ctx.close();
+  });
+
+  // ------------------------------------------------------------ Deux onglets : un formulaire gardé d'un bloc garde les champs tapés dans l'autre (#1190)
+  await part('deux onglets, localisation et tableau', async () => {
+    const { ctx, page } = await newPage();
+    const other = await ctx.newPage();
+    // a slow device: another tab writes, or the page is drawn again, before a change is sealed (both seen on WebKit)
+    await other.addInitScript(() => {
+      const seal = crypto.subtle.encrypt.bind(crypto.subtle);
+      crypto.subtle.encrypt = async (...a) => (await new Promise((r) => setTimeout(r, 150)), seal(...a));
+    });
+    for (const p of [page, other]) {
+      await openDemo(p, base, null, 'parametres-logement');
+      await p.locator('#loc-edit').click();
+    }
+    await page.locator('#loc-commune').fill(TYPED.commune);
+    await page.locator('#loc-commune').blur();
+    await ready(other);
+    await other.bringToFront();
+    await other.locator('#loc-lat').fill(TYPED.lat);
+    await other.waitForFunction((v) => document.querySelector('#loc-commune')?.value === v, TYPED.commune, SHORT).catch(async () => errors.push(`deux onglets : la commune tapée dans l’autre est perdue (${JSON.stringify(await form(other))})`));
+    check((await form(other)).lat === TYPED.lat, 'deux onglets : la latitude tapée ici est perdue');
+    check(await other.evaluate(() => document.activeElement?.id === 'loc-lat'), 'deux onglets : le champ en cours de saisie a perdu le focus');
+    // the panel: a board named in one, another added in the other
+    const boards = (p) => p.locator('#panel-card [data-pn-board]').evaluateAll((l) => l.map((x) => x.value));
+    const n = (await boards(page)).length;
+    await other.locator('#panel-add-board').click();
+    await page.bringToFront();
+    await page.locator('#panel-card [data-pn-board="0"]').fill('Garage');
+    await page.locator('#panel-card [data-pn-board="0"]').blur();
+    await reopen(page);
+    await page.locator('#panel-card [data-pn-board]').nth(n).waitFor(SHORT).catch(() => undefined);
+    const now = await boards(page);
+    check(now[0] === 'Garage' && now.length === n + 1, `deux onglets : tableau électrique ${JSON.stringify(now)} pour ${n + 1} tableaux, le premier « Garage »`);
+    // a breaker taken off in one; in the other, whose rows stay under the caret, the next one renamed then taken off
+    const names = (p) => p.locator('[data-pn-row="0-0"] [data-pn-f="label"]').evaluateAll((l) => l.map((x) => x.value));
+    await reopen(other);
+    for (const p of [page, other]) await p.locator('#pn-0-0-summary').click();
+    const before = await names(page);
+    check(before.length >= 4, `deux onglets : ${before.length} disjoncteurs dans la première rangée, 4 attendus au moins`);
+    await other.bringToFront();
+    await other.locator('#pn-0-0-1-label').fill('Renommé'); // the caret holds the redraw back
+    await page.bringToFront();
+    await page.locator('#pn-0-0-0-remove').click();
+    await ready(page);
+    await other.bringToFront();
+    await other.locator('#pn-0-0-2-label').focus();
+    await ready(other);
+    await frames(other);
+    check(JSON.stringify(await names(other)) === JSON.stringify([before[0], 'Renommé', ...before.slice(2)]), `deux onglets : les rangées ont bougé sous la saisie (${JSON.stringify(await names(other))})`);
+    await other.locator('#pn-0-0-1-remove').click();
+    const left = JSON.stringify(before.slice(2));
+    await other.waitForFunction((v) => JSON.stringify([...document.querySelectorAll('[data-pn-row="0-0"] [data-pn-f="label"]')].map((x) => x.value)) === v, left, SHORT).catch(() => undefined);
+    check(JSON.stringify(await names(other)) === left, `deux onglets : retirer « Renommé » laisse ${JSON.stringify(await names(other))} au lieu de ${left}`);
     await ctx.close();
   });
 

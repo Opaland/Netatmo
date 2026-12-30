@@ -35,7 +35,15 @@ export async function startPreview(port) {
 }
 
 /** The view shown is drawn and everything it started in the background has settled (#260). */
-export const ready = (page, timeout = 30000) => page.waitForSelector('#view[data-page][data-ready]', { state: 'attached', timeout });
+export async function ready(page, timeout = 30000) {
+  const drawn = () => page.waitForSelector('#view[data-page][data-ready]', { state: 'attached', timeout });
+  await drawn();
+  // what was typed is written too: a note is sealed under a lock (local-store.ts), the page drawn again after
+  await page.evaluate(async () => {
+    for (let q = await navigator.locks.query(); q.held.length || q.pending.length; q = await navigator.locks.query()) await new Promise((r) => setTimeout(r, 10));
+  });
+  return drawn();
+}
 
 /** Two animation frames: a click's re-render (and its « not ready » mark) has happened. */
 export const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));

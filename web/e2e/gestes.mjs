@@ -37,6 +37,7 @@ async function note(day, kind, text, done = 'Geste noté.') {
   await page.selectOption('#act-kind', kind);
   await page.fill('#act-note', text);
   await page.click('#act-save');
+  await ready(page); // written: the message of the note before says the same
   await said(done);
 }
 

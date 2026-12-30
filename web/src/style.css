@@ -4118,6 +4118,10 @@ body:not(.simple-nav) #view[data-flat] p.verdict-sub {
   display: none;
 }
 @media print {
+  /* #1190: said, never seen, and placed after the page: alone below the last line, it took a blank sheet */
+  #sr-status {
+    display: none;
+  }
   /* nothing scrolls on paper: every row is printed */
   .table-wrap {
     max-height: none !important;

@@ -69,7 +69,7 @@ export function mountDepart(zone: HTMLElement | null) {
   // under half a kWh there is nothing to gain: the amount reads « ≈ 0 kWh », and cutting is not advised
   const few = (kwh: number) => kwh < 0.5;
   const heatPrice = heatingPrice() ?? avgPrice();
-  const waterPrice = currentHcHp()?.hc ?? avgPrice();
+  const waterPrice = currentHcHp(localDay())?.hc ?? avgPrice();
   const show = () => {
     const nights = nightsAway(from.value, to.value);
     const cut = tank && nights !== null ? tankSaved(nights) : null;

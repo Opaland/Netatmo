@@ -329,15 +329,23 @@ onCard({
       const before = acts.find((a) => a.id === editing);
       const [clean] = parseActs([{ id: before?.id ?? newActId(acts), day, kind, note, seen: !!before && before.seen && before.day === day && before.kind === kind }]);
       if (!clean || day > localDay()) return (say('Indiquez la date du geste, aujourd’hui au plus tard.'), true);
-      if (!upsertAct(acts, clean)) return (say(`La liste est pleine (${MAX_ACTS} gestes) : retirez-en un pour en noter un autre.`), true);
+      const full = `La liste est pleine (${MAX_ACTS} gestes) : retirez-en un pour en noter un autre.`;
+      if (!upsertAct(acts, clean)) return (say(full), true);
       removed = null;
       const edited = !!before;
-      formKind = null;
       let id = clean.id;
+      let noted = true;
       void save((now) => {
         if (!before) id = newActId(now); // the other tab may have taken this one
-        return upsertAct(now, { ...clean, id }) ?? now;
+        const next = upsertAct(now, { ...clean, id });
+        noted = next !== null; // the other tab may have filled the list (#1190)
+        return next ?? now;
       }).then(() => {
+        if (!noted) {
+          drawList(); // what was typed stays in the form
+          return say(`Geste non ${edited ? 'modifié' : 'noté'}. ${full}`);
+        }
+        formKind = null;
         resetForm();
         drawList(`[data-act-edit="${id}"]`);
         say(edited ? 'Geste modifié.' : 'Geste noté.');

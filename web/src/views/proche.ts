@@ -81,11 +81,13 @@ type Thermometer = Pick<ReturnType<typeof measured>, 'days' | 'source'> & { /** 
 /**
  * The one thermometer of the screen: the room's, as its page counts it (measured: the station when linked). A module
  * without a reading this month gives way to the probe of the radiator, everywhere on the screen, and the screen says so.
+ * Silent for OFFLINE_MIN_DAYS at least (#1190): on the 1st, one day not read is the whole month, and no silence.
  */
 function thermometer(roomId: string, last: string): Thermometer {
   const m = measured(roomId);
   const from = `${last.slice(0, 8)}01`;
-  if (m.source === 'radiator' || meanTemp(m.days, from, last) !== null) return { ...m, instead: false };
+  const silentFrom = addDays(last, 1 - OFFLINE_MIN_DAYS);
+  if (m.source === 'radiator' || meanTemp(m.days, silentFrom < from ? silentFrom : from, last) !== null) return { ...m, instead: false };
   const days = new Map([...(ds!.temps.get(roomId) ?? [])].map(([d, [t]]) => [d, t] as const));
   return meanTemp(days, from, last) === null ? { ...m, instead: false } : { days, source: 'radiator', instead: true };
 }

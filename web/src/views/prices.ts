@@ -5,7 +5,7 @@ import { say, watchTyping, wholeDate } from '../date-field';
 import { onceSettled } from '../settle';
 import { KVAS, sorted } from '../contract';
 import { type ContractPeriod, OFFERS, periodAt, periodPriced } from '../offers';
-import { contractInfo, contracts, esc, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
+import { contractInfo, contracts, esc, longDate, nf0, periodToday, priceAt, priceMode, tariffNames } from '../ui';
 import { tenant, tenantPricesForm } from '../tenant';
 import { dayLong, localDay } from '../glossary';
 import { term } from '../lexicon';
@@ -155,12 +155,6 @@ export function noPrice(list: ContractPeriod[], i: number): string {
     return `${NOT_READ} Les coûts de cette période ne sont pas calculés pour le moment. Une fois en ligne, rechargez la page pour réessayer.`;
   return `Prix inconnu : aucun tarif officiel connu pour cette offre à ${list[i].kva} kVA. Les coûts de cette période ne sont pas calculés. Vérifiez l’offre et la puissance, ou choisissez « Mes propres prix ».`;
 }
-
-/**
- * #1223: the period in force today, never a change to come. One day for the whole contract screen, the real one: the
- * readings stop the day before, and on the day of a change the summary contradicted « Aujourd'hui ».
- */
-export const periodToday = (list: ContractPeriod[] = contracts()): ContractPeriod | null => periodAt(list, localDay());
 
 /** #309: one line for the settings list, the period in force today: « EDF Heures creuses · 9 kVA depuis le 1er oct. 2023 ». */
 export function contractSummary(): string {

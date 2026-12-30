@@ -8,7 +8,7 @@ import { displayId } from '../household';
 import { activeRooms, esc, fmtEur, fmtKwh, lastDay, nf0, offCol, table } from '../ui';
 import { currentHcHp } from './waterheater';
 import { html } from '../trusted';
-import { fmt1 as num1 } from '../glossary';
+import { fmt1 as num1, localDay } from '../glossary';
 import { icon } from '../icons';
 import { frenchText } from '../typography';
 
@@ -23,7 +23,7 @@ function reference(records: DayRecord[]) {
 
 /** Heating price (€/kWh): current off-peak / peak prices mixed with the heating's own off-peak share. */
 export function heatingPrice(): number | null {
-  const prices = currentHcHp();
+  const prices = currentHcHp(localDay());
   const heating = new Set(activeRooms().filter((r) => r.category === 'heating').map((r) => r.id));
   const shares = offPeakShares(new Map([...ds!.tariffs].filter(([room]) => heating.has(displayId(ds!, room)))), offCol());
   return prices ? shares.overall * prices.hc + (1 - shares.overall) * prices.hp : null;

@@ -12,7 +12,7 @@ import { type Verdict, projectYear } from '../analysis';
 import { activeRooms, ds, state } from '../app';
 import { comparison, gauge, howDetails, legend, list, periodBar, tile } from '../components';
 import { type HomePeriod, screenPeriod } from '../period-default';
-import { CATEGORY, NO_REFERENCE, PERIOD, dayShort, localDay, monthLong, ofMonth, signedPct, vsLabel } from '../glossary';
+import { CATEGORY, NO_REFERENCE, PERIOD, andList, dayShort, localDay, monthLong, ofMonth, signedPct, vsLabel } from '../glossary';
 import {
   HOME_PERIODS,
   type HomeRange,
@@ -39,7 +39,7 @@ import { projectedCost } from '../synthese';
 import { html } from '../trusted';
 import { avgPrice, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, roomColor } from '../ui';
 import { yoyGapNote } from './quality';
-import { cutNow, leftName, offlineEstimate, offlineInfo, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
+import { leftName, leftReasons, offlineEstimate, offlineInfo, offlineLine, offlineNow, offlineRun, stoppedIn } from './offline-rooms';
 import { offlineText, pairedRecords, runStart, unreadDays, withLostDays } from '../room-offline';
 import { type Scope, fmtMoney, homeScope, money, spentIn, yoy } from './verdict-scope';
 import { stoveName, verdictWood, woodOver } from './wood-state';
@@ -138,16 +138,17 @@ function explainLink(r: HomeRange): string {
  */
 function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number]> | null = null): string {
   const { records, spent, v, left } = sc;
+  const said = leftSaid(left, r.from, r.to);
   const end = projection(records, r, v, spent, sc.missed);
   if (!v || !sc.m) {
     const amount = spent.unit === '€' ? fmtEur(spent.value) : fmtKwh(spent.kwh);
     const what = `<b class="num">${esc(amount)}</b>${
       sc.wood ? ` ${WOOD_WORDS}${spent.unit === '€' ? ` (${esc(fmtKwh(spent.kwh))})` : ''}` : `${spent.unit === '€' ? ` (${esc(fmtKwh(spent.kwh))})` : ''} ${spent.unit === '€' ? 'dépensés' : 'consommés'}`
-    }${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}`;
+    }${said.html ? ` ${said.html},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}`;
     return `<section class="verdict" aria-labelledby="verdict-title">
     <span class="verdict-icon" aria-hidden="true">·</span>
     <div><h2 class="verdict-title" id="verdict-title">${esc(amount)} ${esc(periodPhrase(r))}</h2>
-    <p class="verdict-sub">${what}. ${sc.few ? `Trop peu de jours relevés pour comparer aux années passées (${esc(sc.few)}).` : 'Pas encore d’année précédente sur ces dates : la comparaison viendra avec un an de données.'}${offlineNote(left)}</p></div>
+    <p class="verdict-sub">${what}. ${sc.few ? `Trop peu de jours relevés pour comparer aux années passées (${esc(sc.few)}).` : 'Pas encore d’année précédente sur ces dates : la comparaison viendra avec un an de données.'}${offlineNote(said.offline)}</p></div>
   </section>`;
   }
   const m = sc.m;
@@ -156,9 +157,8 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
   const ref = v.climate ? 'à météo comparable' : 'd’après les années passées';
   const max = Math.max(m.actual, m.expected, end ?? 0) || 1;
   const endTxt = end !== null && END_LABEL[r.period] ? `${END_LABEL[r.period]} ≈ ${fmtMoney(end, m.unit)}` : '';
-  const w = verdictWords(m, left, periodPhrase(r), ref, sc.wood, cutAmong(left));
-  const out = leftOut(left, cutAmong(left));
-  const label = `${scopeTitle(r)}${out ? `, ${out}` : ''} : ${w.spent} ${sc.wood ? WOOD_WORDS : m.unit === '€' ? 'dépensés' : 'consommés'}, ${w.expectedAmount} attendus à cette date${
+  const w = verdictWords(m, left, periodPhrase(r), ref, sc.wood, said.cut);
+  const label = `${scopeTitle(r)}${said.text ? `, ${said.text}` : ''} : ${w.spent} ${sc.wood ? WOOD_WORDS : m.unit === '€' ? 'dépensés' : 'consommés'}, ${w.expectedAmount} attendus à cette date${
     endTxt ? `, environ ${fmtMoney(end!, m.unit)} prévus à la ${END_LABEL[r.period]}` : ''
   }`;
   const g = gauge({
@@ -179,7 +179,7 @@ function verdictBlock(r: HomeRange, sc: Scope, wood: Map<string, [number, number
     <span class="verdict-icon" aria-hidden="true">${mark}</span>
     <div>
       <h2 class="verdict-title" id="verdict-title">${esc(w.headline)}</h2>
-      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${left.length ? ` ${scopeHtml(left)},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${sc.lost ? ` ${esc(sc.lost)}.` : ''}${offlineNote(left)}${colder ? ` <span id="verdict-cold">${colder}</span>` : ''}${explainLink(r)}</p>
+      <p class="verdict-sub"><b class="num">${esc(w.spent)}</b> ${esc(w.spentVerb)}${said.html ? ` ${said.html},` : ''}${sc.unmeasured.phrase ? ` ${esc(sc.unmeasured.phrase)},` : ''} ${esc(periodPhrase(r))}, pour ${esc(w.expected)}.${sc.lost ? ` ${esc(sc.lost)}.` : ''}${offlineNote(said.offline)}${colder ? ` <span id="verdict-cold">${colder}</span>` : ''}${explainLink(r)}</p>
       ${body}
       ${howDetails(
         'Comment c’est calculé',
@@ -274,11 +274,11 @@ function tiles(records: DayRecord[], last: string, wood: Map<string, [number, nu
   // 838 € above « Depuis le 1er janvier 891 € », and ≈ 1 106 € above ≈ 1 171 €)
   const ys = homeScope(records, yearFrom, last, wood);
   const yr = ys.spent;
-  const yOut = leftOut([...ys.left, ...ys.unmeasured.names], cutAmong([...ys.left, ...ys.unmeasured.names]));
-  const mOut = leftOut([...ms.left, ...ms.unmeasured.names], cutAmong([...ms.left, ...ms.unmeasured.names])); // #570: the rooms out of the verdict, named
+  const yOut = leftOut([...ys.left, ...ys.unmeasured.names]);
+  const mOut = leftOut([...ms.left, ...ms.unmeasured.names]); // #570: the rooms out of the verdict, named
   // what a tile counts beyond the electricity of every room, in words; the year's says « même
   // périmètre » when it is the month's, written just above (#311: the screen holds in three)
-  const scopeWords = (s: Scope, out: string) => `${s.wood ? `, ${WOOD_INCLUDED}` : ''}${out ? `, ${out.replace(/, (hors ligne( ou coupées au tableau)?|coupées? au tableau)$/, '')}` : ''}`;
+  const scopeWords = (s: Scope, out: string) => `${s.wood ? `, ${WOOD_INCLUDED}` : ''}${out ? `, ${out.replace(/, hors ligne$/, '')}` : ''}`;
   const mScope = scopeWords(ms, mOut);
   const yScope = scopeWords(ys, yOut);
   const mv = ms.v;
@@ -437,25 +437,24 @@ function woodRow(records: DayRecord[], r: HomeRange, euros: boolean) {
  * matters: « ⚠ hors Chambre enfant, hors ligne depuis le 5 nov. » (D140: what to do is a row of « À faire »). One phrase for
  * the scope and the alert (#311: the screen holds in three iPhone screens).
  */
-/** #1054: the names of `left` whose room is cut at the panel now. */
-function cutAmong(left: string[]): string[] {
-  const cut = cutNow();
-  return left.filter((n) => cut.has(leftName(n)));
-}
 /** #733: the mark of a room left out, before its name (its words say it: « hors … »). */
 const WARN = `${icon('warning', 'inline')} `;
-function scopeHtml(left: string[]): string {
-  if (!left.length) return '';
-  const now = offlineNow();
-  const cut = cutAmong(left);
+/** #1190: the reason is the one of the period (leftReasons), as the vue Proche says it: a room silent a year ago is not « hors ligne ». */
+function leftSaid(left: string[], from: string, to: string): { text: string; html: string; offline: string[]; cut: string[] } {
+  const reasons = leftReasons(from, to);
   const items = left.map((name) => {
-    const o = now.find((x) => x.name === leftName(name));
-    return o
-      ? `<b>${esc(name)}</b>, hors ligne depuis le ${esc(dayShort(o.run.from, o.run.from.slice(0, 4) !== lastDay().slice(0, 4)))}`
-      : `${esc(name)}, ${cut.includes(name) ? 'coupée au tableau' : 'hors ligne'}`;
+    const { why, since } = reasons.get(name) ?? { why: 'gaps' as const, since: null };
+    const words = since
+      ? `hors ligne depuis le ${dayShort(since, since.slice(0, 4) !== lastDay().slice(0, 4))}`
+      : why === 'cut' ? 'coupée au tableau' : why === 'lastYear' ? 'hors ligne l’an dernier' : 'trop de jours sans relevé';
+    return { name, why, words };
   });
-  const text = `hors ${items.length < 2 ? items[0] : `${items.slice(0, -1).join(', ')} et ${items.at(-1)}`}`;
-  return left.some((name) => now.some((x) => x.name === leftName(name))) ? `<span class="verdict-warn">${WARN}${text}</span>` : text;
+  const named = (why: string) => items.filter((x) => x.why === why).map((x) => x.name);
+  const offline = named('offline');
+  if (!items.length) return { text: '', html: '', offline, cut: [] };
+  const text = `hors ${andList(items.map((x) => `${x.name}, ${x.words}`))}`;
+  const html = `hors ${andList(items.map((x) => `${x.why === 'offline' ? `<b>${esc(x.name)}</b>` : esc(x.name)}, ${esc(x.words)}`))}`;
+  return { text, html: offline.length ? `<span class="verdict-warn">${WARN}${html}</span>` : html, offline, cut: named('cut') };
 }
 
 /**
