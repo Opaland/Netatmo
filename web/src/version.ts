@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Un appareil qui répond de nouveau ne fait plus sonner le téléphone pour les autres.',
-  'Une nuit où Intuis répond mal n’efface plus une consommation déjà enregistrée.',
-  'Alerte froid : un changement de pièce est toujours dit, même après un réglage illisible.',
+  'Deux onglets ouverts : vos saisies ne s’effacent plus l’une l’autre.',
+  'Heures creuses : une plage refusée reste à l’écran pour être corrigée.',
+  '« Emporter mes saisies » dit ce qui n’est pas dans le fichier.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
