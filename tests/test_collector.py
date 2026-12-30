@@ -1047,15 +1047,48 @@ def test_an_old_day_of_the_load_curve_refused_does_not_stop_the_recent_ones(tmp_
     }
     got = night(store, date(2026, 12, 22), "2026-12-10", "2026-12-16")
     assert "2026-12-21" in got and "2026-12-15" not in got
-    # first run, Enedis refusing what is before the activation: all the rest is read, the trace is kept
+    # first run, Enedis refusing what is before the activation: all the rest is read, and read once
     store = Store(tmp_path / "b", "pw")
     assert night(store, date(2026, 12, 21), "2026-11-01", "2026-11-28") == days(date(2026, 11, 29), 22)
-    assert "curve_scan" not in store.doc("linky")
+    assert store.doc("linky")["curve_scan"] == "2026-12-20"
     calls.clear()
     assert night(store, date(2026, 12, 22), "2026-11-01", "") == days(date(2026, 11, 1), 51)
-    assert store.doc("linky")["curve_scan"] == "2026-12-21"
+    assert "curve_pending" not in store.doc("linky")
     with pytest.raises(LinkyError):  # the recent days refused: the source is failing
         night(Store(tmp_path / "c", "pw"), date(2026, 12, 22), "2026-11-01", "9999")
+
+
+@pytest.mark.parametrize("status", [400, 403])
+def test_a_refused_range_of_the_load_curve_costs_one_request_a_night_then_is_given_up(tmp_path, status):
+    """Refused for good, in the middle of the first year, the days before it answered empty: those before it are
+    read, nothing empty is asked again, and the range itself is let go after CURVE_TRIES nights."""
+    from datetime import date, timedelta
+
+    from collector.enedis import CURVE_TRIES, collect_curve
+
+    asked: list = []
+    answer = _curve_handler([])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        start, end = request.url.params["dateDebut"], request.url.params["dateFin"]
+        asked.append(start)
+        if start <= "2026-11-20" < end:
+            return httpx.Response(status)
+        return answer(request) if start < "2026-10-01" or start >= "2026-11-01" else httpx.Response(200, json={})
+
+    store = Store(tmp_path, "pw")
+    nights = []
+    for i in range(CURVE_TRIES + 2):
+        asked.clear()
+        http = httpx.Client(transport=httpx.MockTransport(handler))
+        day = date(2026, 12, 21) + timedelta(days=i)
+        collect_curve(store, "tok", "1", "2026-06-01", "Europe/Paris", today=day, http=http, min_interval=0)
+        nights.append([a for a in asked if a < "2026-12-01"])
+    assert "2026-06-01T12:00" in store.doc("2026.linky30")["curve"]
+    refused = 0 if status == 400 else 1  # no access: the night stops there, the days before wait for the end
+    assert len(nights[1]) == 1 and len(nights[CURVE_TRIES - 1]) >= 1
+    assert nights[-1] == [] and "curve_pending" not in store.doc("linky")
+    assert (len(nights[0]) > 5) is (refused == 0)
 
 
 def test_sync_keeps_going_without_load_curve_consent_and_flags_expired_token(tmp_path, monkeypatch):

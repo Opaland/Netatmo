@@ -37,6 +37,8 @@ data/
   linky.enc.json          {"daily": {"YYYY-MM-DD": Wh}, "pmax": {"YYYY-MM-DD": kVA},
                            "pmax_at": {"YYYY-MM-DD": "HH:MM"}, "index": {series: {"YYYY-MM-DD": Wh}},
                            "curve_scan": "YYYY-MM-DD" (last day asked for the load curve),
+                           "curve_pending": [["YYYY-MM-DD", "YYYY-MM-DD", refusals]] (ranges of it
+                           Enedis refused, end excluded, asked again: enedis.py),
                            "unit": "Wh" | "kWh", "pmax_unit": "VA" | "kVA" (unit of the RAW API
                            values, decided once and kept: enedis.py; daily and pmax are stored
                            converted, in Wh and kVA, whatever these say: #567)}
