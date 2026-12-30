@@ -301,7 +301,7 @@ export function fitSeason(points: [number, number, string][]): Fit | null {
 
 // ------------------------------------------------------------------ projection & verdict
 /** First day with data in these records ('' when there is none). */
-const firstDayOf = (records: DayRecord[]) => records.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
+export const firstDayOf = (records: DayRecord[]) => records.reduce((a, r) => (!a || r.day < a ? r.day : a), '');
 
 /**
  * Year-end projection: actual so far + the rest of the year as it went in previous

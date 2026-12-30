@@ -107,6 +107,20 @@ describe('le budget dans les premiers jours', () => {
     expect(r.alert).toBe(true);
     expect(r.card.replace(/\s/g, ' ')).toContain('3 650 €');
   });
+  it('un premier relevé en octobre : décembre au rythme des jours relevés, pas étalé depuis janvier', () => {
+    const recs = days('2026-10-01', '2026-11-30', () => 50); // 61 days, 610 €
+    const r = at(recs, '2026-11-30');
+    expect(r.card.replace(/\s/g, ' ')).toContain('920 €'); // and 31 days at 10 €, not 610 / 334 × 365 = 667 €
+    // three days read are three days, whatever the date
+    expect(at(days('2026-10-01', '2026-10-03', () => 50), '2026-10-03').card).toContain('Pas encore de fin d’année estimée');
+  });
+  it('un relevé isolé en janvier ne remet pas neuf mois à 0 € dans le rythme', () => {
+    const recs = [...days('2026-01-05', '2026-01-05', () => 50), ...days('2026-10-01', '2026-11-30', () => 50)]; // 62 days, 620 €
+    const r = at(recs, '2026-11-30');
+    expect(r.card.replace(/\s/g, ' ')).toContain('930 €'); // and 31 days at 10 €, not 620 / 330 × 31 = 58 € more
+    // a week since that reading, but two days read
+    expect(at([...days('2026-01-05', '2026-01-05', () => 50), ...days('2026-01-20', '2026-01-20', () => 50)], '2026-01-20').card).toContain('Pas encore de fin d’année estimée');
+  });
   it('rien dépensé après dix jours : pas « 0 € » pour l’année', () => {
     for (const recs of [alone('2026-01-10', 0), home('2026-01-10', 0)]) {
       const r = at(recs, '2026-01-10');
@@ -115,8 +129,25 @@ describe('le budget dans les premiers jours', () => {
     }
   });
   it('l’alerte de l’an dernier ne passe pas dans une année sans projection', () => {
-    mem.set(LS_BUDGET_ALERT, '1');
+    mem.set(LS_BUDGET_ALERT, '2025');
     expect(at(alone('2026-01-02', 50), '2026-01-02').alert).toBe(false);
+    expect(mem.has(LS_BUDGET_ALERT)).toBe(false);
+  });
+  it('l’alerte de décembre ne reste pas allumée en janvier pour un dépassement sous la marge', () => {
+    mem.set(LS_BUDGET, '1300');
+    expect(at(home('2025-12-20', 20), '2025-12-20').alert).toBe(true); // 1 460 € against 1 300 €
+    mem.set(LS_BUDGET, '1420'); // the budget of 2026: 1 460 € is 3 % over, under the 5 % that start an alert
+    expect(at(home('2025-12-20', 20), '2025-12-20').alert).toBe(true); // 2025: still on until back under
+    expect(at(home('2026-01-02', 20), '2026-01-02').alert).toBe(false);
+    expect(mem.has(LS_BUDGET_ALERT)).toBe(false);
+  });
+  it('la mémoire d’avant la mise à jour (« 1 ») garde l’alerte de l’année en cours, une fois', () => {
+    const last = '2026-07-15';
+    mem.set(LS_BUDGET_ALERT, '1');
+    expect(at(home(last, 22.4), last).alert).toBe(true); // ≈ 1 635 €: above, within the margin
+    expect(mem.get(LS_BUDGET_ALERT)).toBe('2026');
+    mem.set(LS_BUDGET_ALERT, '1');
+    expect(at(home(last, 20), last).alert).toBe(false); // back under: forgotten
     expect(mem.has(LS_BUDGET_ALERT)).toBe(false);
   });
   it('au-dessus en juillet : l’alerte reste jusqu’à repasser sous le budget', () => {

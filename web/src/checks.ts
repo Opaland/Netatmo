@@ -47,6 +47,13 @@ export interface HcVerdict {
 export const belowThreshold = (share: number | null, threshold: number) =>
   share !== null && Math.round(share * 100) < Math.round(threshold * 100);
 
+/**
+ * The months under the threshold. The first month of a window opened inside it is not judged: it holds a few days, one
+ * at the end of a month (12 months up to 30 December: 31 December of the year before, alone).
+ */
+export const lowMonths = (months: readonly HcMonth[], threshold: number, from: string): HcMonth[] =>
+  months.filter((m) => `${m.month}-01` >= from && belowThreshold(m.share, threshold));
+
 /** "95 % en heures creuses : bien réglé" or a hint to check the day/night contactor. */
 export function hcVerdict(share: number, threshold = 0.9): HcVerdict {
   const p = Math.round(share * 100);

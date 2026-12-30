@@ -12,7 +12,7 @@ import { loadNote, saveNote } from '../local-store';
 import { type OffPeak, offPeakSentence, shareOn } from '../offpeak';
 import { offPeakNow } from './offpeak-state';
 import { lsKey, sourceKey } from '../scope';
-import { inputStore, readNumberForm } from '../sim-inputs';
+import { inputStore, withTyped } from '../sim-inputs';
 import {
   INPUT_FIELDS,
   type SizeRows,
@@ -113,8 +113,8 @@ export function mountSolar(view: HTMLElement) {
   view.removeAttribute('aria-busy'); // #579: the zone (pages.ts #solar-zone) is drawn, no longer waiting
   const form = view.querySelector<HTMLElement>('#solar-form')!;
   form.dataset.live = ''; // unsaved.ts
-  form.addEventListener('input', () => {
-    saveInputs(parseSolarInputs(readNumberForm(form, 'solar')));
+  form.addEventListener('input', (e) => {
+    saveInputs(parseSolarInputs(withTyped(loadInputs(), 'solar', e.target as Element)));
     draw(view, d);
   });
   draw(view, d);

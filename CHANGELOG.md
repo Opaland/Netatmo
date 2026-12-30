@@ -1,5 +1,20 @@
 # Historique des versions
 
+## v3.8.3 — 30 décembre 2026 : des prix et un budget justes au passage de l'année
+
+### Application
+
+#### Bugs corrigés
+
+- **Budget** : l'alerte de décembre ne passe plus dans la nouvelle année ; la première année, la fin d'année est estimée au
+  rythme des jours relevés.
+- **Contrat et prix** : le prix « aujourd'hui » et le contrat en vigueur sont ceux du jour, sur tout l'écran ; hors ligne,
+  l'écran dit que les tarifs officiels n'ont pas été lus, sans changer le contrat enregistré (#1190).
+- **Simulateurs solaire et chauffe-eau** : une valeur seulement proposée n'est plus enregistrée comme saisie. Un prix déjà
+  gardé à tort s'efface en vidant le champ.
+- **Chauffe-eau** : un seul jour ne fait plus un mois sous le seuil.
+- **Recouper avec une facture** : « Comment c'est calculé » dit le calcul fait et nomme les prix qui servent vraiment.
+
 ## v3.8.2 — 30 décembre 2026 : des alertes et des textes plus justes
 
 ### Moteur (collecteur)

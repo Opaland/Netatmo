@@ -3,7 +3,7 @@
 // views/home.ts; every figure carries its method.
 import { addDays, dayOfYear, daysInYear, minusYears, total } from '../aggregate';
 import { homeScope } from './verdict-scope';
-import { energyCostTrve, offPeakShares, projectYear } from '../analysis';
+import { daysRead, energyCostTrve, firstDayOf, offPeakShares, projectYear } from '../analysis';
 import { withLostDays } from '../room-offline';
 import { offlineInfo } from './offline-rooms';
 import { ds, rerender } from '../app';
@@ -76,8 +76,10 @@ function yearBudget() {
   }
   const spent = costOf(all, from, last);
   if (spent === null) return null;
-  const p = projectYear(withLostDays(all, offlineInfo().lost, firstDay(), minusYears(`${year}-12-31`)), last, undefined, homeScope(all, from, last).missed); // #1001: the days without a reading were used too, as in the year-end tile
-  const status = budgetStatus(budget, spent, total(all, from, last), p?.projected ?? null, dayOfYear(last) + 1, daysInYear(last)); // #244: the last day is paid, so it counts
+  const { lost } = offlineInfo();
+  const p = projectYear(withLostDays(all, lost, firstDay(), minusYears(`${year}-12-31`)), last, undefined, homeScope(all, from, last).missed); // #1001: the days without a reading were used too, as in the year-end tile
+  const start = firstDayOf(all);
+  const status = budgetStatus(budget, spent, total(all, from, last), p?.projected ?? null, dayOfYear(last) + 1, daysInYear(last), daysRead(all, start > from ? start : from, last, lost).read); // #244: the last day is paid, so it counts
   return status && { year, scope, ...status };
 }
 type YearBudget = NonNullable<ReturnType<typeof yearBudget>>;
@@ -87,12 +89,15 @@ const scopeWords = (scope: BudgetScope, capital = false) => (capital ? `${BUDGET
 
 /**
  * #801: is the year heading above the budget? With the margin and the memory of budgetAlert
- * (bill.ts), kept on this device, so that the row of « À faire » does not come and go.
+ * (bill.ts), kept on this device, so that the row of « À faire » does not come and go. The memory is the year's:
+ * a December over its budget says nothing of January. « 1 », written before the year was kept, stands
+ * for this year once (rewritten here): an update does not put out an alert that is on.
  */
 function alertNow(b: YearBudget | null): boolean {
-  const was = readPref(key(LS_BUDGET_ALERT)) === '1';
-  const on = !!b && budgetAlert(was, b.projected, b.budget);
-  if (on !== was) writePref(key(LS_BUDGET_ALERT), on ? '1' : null);
+  const year = lastDay().slice(0, 4);
+  const kept = readPref(key(LS_BUDGET_ALERT));
+  const on = !!b && budgetAlert(kept === year || kept === '1', b.projected, b.budget);
+  if ((on ? year : null) !== kept) writePref(key(LS_BUDGET_ALERT), on ? year : null);
   return on;
 }
 
@@ -143,7 +148,7 @@ export function budgetCard(): string {
 function untoldBudget(scope: BudgetScope): string {
   const last = lastDay();
   if (!costAvailable() || (scope === 'heat' && costOf(ds!.records, `${last.slice(0, 4)}-01-01`, last) === null)) return gapText('no-price');
-  if (scope === 'heat') return `Pas encore de fin d’année estimée : il faut une première dépense depuis le 1er janvier et, sans année précédente, au moins ${BILL_MIN_DAYS} jours.`;
+  if (scope === 'heat') return `Pas encore de fin d’année estimée : il faut une première dépense depuis le 1er janvier et, sans année précédente, au moins ${BILL_MIN_DAYS} jours relevés.`;
   const bill = yearBill();
   return gapText(typeof bill === 'string' ? bill : 'no-price');
 }
@@ -286,7 +291,7 @@ function moneyCard(b: ReturnType<typeof yearBudget>): string {
     ${f !== CO2_DEFAULT ? '<button type="button" class="link" id="co2-reset">Revenir au facteur par défaut</button>' : ''}
     <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint"><strong>Budget sur le chauffage et l'eau chaude</strong> : coût de l'énergie (hors abonnement) du chauffage et du chauffe-eau, au prix de chaque jour selon votre contrat. La projection ajoute aux euros déjà dépensés les kWh encore attendus d'ici au 31 décembre (projection de fin d'année : le reste de l'année comme les années passées, au rythme de celle-ci dès ${PACE_MIN_DAYS} jours relevés, compté entre la moitié et le double), au prix moyen payé depuis janvier${
-        b?.method === 'prorata' ? ' ; faute d\'année précédente, elle est faite ici au prorata des jours écoulés, ce qui sous-estime l\'hiver' : ''
+        b?.method === 'prorata' ? ' ; faute d\'année précédente, elle est faite ici au rythme moyen des jours relevés depuis janvier, sans tenir compte de la saison' : ''
       }.</p>
       <p class="hint"><strong>Budget sur toute la facture</strong> : le compteur Linky au prix de chaque jour de votre contrat, abonnement compris, puis les jours à venir comme les mêmes jours des années passées, au rythme de cette année (page « Ma facture » des Outils).</p>
       <p class="hint"><strong>Alerte</strong> : la ligne « À faire » de l'Accueil apparaît quand la projection dépasse le budget de plus de ${Math.round(BUDGET_ALERT_MARGIN * 100)} %, et disparaît quand elle repasse sous le budget, pour ne pas clignoter d'un jour à l'autre. Le budget est gardé sur cet appareil seulement.</p>

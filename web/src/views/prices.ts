@@ -3,11 +3,11 @@ import { type Prices, inferKvaChange } from '../analysis';
 import { type State, ds, keepState, rerender, setState, state } from '../app';
 import { say, watchTyping, wholeDate } from '../date-field';
 import { onceSettled } from '../settle';
-import { sorted } from '../contract';
+import { KVAS, sorted } from '../contract';
 import { type ContractPeriod, OFFERS, periodAt, periodPriced } from '../offers';
-import { contractInfo, contracts, esc, lastDay, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
+import { contractInfo, contracts, esc, longDate, nf0, priceAt, priceMode, tariffNames } from '../ui';
 import { tenant, tenantPricesForm } from '../tenant';
-import { dayLong } from '../glossary';
+import { dayLong, localDay } from '../glossary';
 import { term } from '../lexicon';
 import { alertHtml, radioField } from '../components';
 import { icon } from '../icons';
@@ -87,8 +87,7 @@ export function pricesForm(labelledBy: string) {
   const [n1, n2] = tariffNames();
   const input = (key: keyof Prices, label: string, ph: string) =>
     `<label><span>${esc(label)}</span><input data-price="${key}" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="${ph}" value="${p[key] ?? ''}"></label>`;
-  const kvas = [...new Set(ds!.trve.map((r) => r.kva))].sort((a, b) => a - b);
-  const now = priceAt(lastDay());
+  const now = priceAt(localDay()); // the real day: the data may stop before a new tariff (1 February, 1 August)
   const fmt4 = (v: number) => v.toFixed(4).replace('.', ',');
   const rows = contracts()
     .map(
@@ -98,7 +97,7 @@ export function pricesForm(labelledBy: string) {
         <div class="contract-head"><p class="contract-title" id="contract-${i}-title">Période ${i + 1}</p>
         ${i > 0 ? `<button type="button" class="icon-btn contract-del" data-contract-del="${i}" aria-label="Supprimer la période ${i + 1}">${icon('close', 'inline')}</button>` : ''}</div>
         <label><span>Depuis le</span><input type="date" data-settle data-contract="${i}" data-field="from" min="2000-01-01" max="2099-12-31" value="${c.from}"></label>
-        <label><span>Puissance</span><select data-contract="${i}" data-field="kva">${kvas.map((k) => `<option value="${k}" ${k === c.kva ? 'selected' : ''}>${k} kVA</option>`).join('')}</select></label>
+        <label><span>Puissance</span><select data-contract="${i}" data-field="kva">${KVAS.map((k) => `<option value="${k}" ${k === c.kva ? 'selected' : ''}>${k} kVA</option>`).join('')}</select></label>
         <label class="contract-offer"><span>Offre</span><select data-contract="${i}" data-field="offer">${OFFERS.map((o) => `<option value="${o.id}" ${o.id === c.offer ? 'selected' : ''}>${esc(o.supplier)} ${esc(o.label)}</option>`).join('')}</select></label>${back?.row === i ? `<p class="hint contract-back">${incomplete(back.from)}</p>` : ''}${noPrice(list, i) ? `<p class="hint contract-back contract-no-price">${esc(noPrice(list, i))}</p>` : ''}
       </div>`,
     )
@@ -116,9 +115,9 @@ export function pricesForm(labelledBy: string) {
       }
       ${radioField('Mes propres prix', mode === 'manual', { name: 'pmode', 'data-pmode': 'manual' })}
       ${mode === 'manual' ? sharing() : ''}`
-    : '';
+    : `<p class="hint" id="offers-unread">${esc(offersUnread())}</p>`;
   const manual =
-    mode === 'manual' || !ds!.trve.length
+    mode === 'manual' || !ds!.offers.size
       ? `<p class="hint muted">Prix TTC par ${term('kwh')}${ds!.meta.has_tariffs ? `, selon les ${term('hc', 'heures pleines et creuses')}` : ''}.</p>
     ${input('base', ds!.meta.has_tariffs ? 'Prix unique / avant HP-HC (€/kWh)' : 'Prix du kWh (€/kWh)', 'ex. 0,2516')}
     ${ds!.meta.has_tariffs ? input('t1', `${n1} (€/kWh)`, 'ex. 0,27') + input('t2', `${n2} (€/kWh)`, 'ex. 0,20') : ''}
@@ -131,6 +130,20 @@ export function pricesForm(labelledBy: string) {
   return `<fieldset class="prices" aria-labelledby="${labelledBy}">${trve}${manual}</fieldset>`;
 }
 
+const NOT_READ = 'Tarifs officiels non chargés : ils n’ont pas pu être lus.';
+
+/**
+ * #1190: no price list at all (offline): the typed prices stand in for the official ones (ui.ts useTrve). Said, with
+ * the contract they do not replace; '' once a list is loaded.
+ */
+export function offersUnread(): string {
+  if (ds!.offers.size) return '';
+  const retry = 'Une fois en ligne, rechargez la page pour réessayer.';
+  if (priceMode() === 'manual') return `${NOT_READ} Vos propres prix s’appliquent comme avant. ${retry}`;
+  const known = contractInfo().source === 'default' ? '' : ` (${contractSummary()})`;
+  return `${NOT_READ} Votre contrat ne change pas${known} et s’appliquera dès qu’ils seront chargés. En attendant, les coûts suivent les prix saisis ici, s’il y en a. ${retry}`;
+}
+
 /**
  * #1221: said on the period, and to screen readers when a choice makes it so; '' when it has a price. A price list that
  * could not be read is said as such, not as a power without a price.
@@ -139,14 +152,20 @@ export function noPrice(list: ContractPeriod[], i: number): string {
   if (periodPriced(list, i, ds!.offers)) return '';
   // the price list itself is missing (offline): nothing is wrong with the contract
   if (!ds!.offers.get(list[i].offer)?.length)
-    return 'Tarifs officiels non chargés : ils n’ont pas pu être lus. Les coûts de cette période ne sont pas calculés pour le moment. Une fois en ligne, rechargez la page pour réessayer.';
+    return `${NOT_READ} Les coûts de cette période ne sont pas calculés pour le moment. Une fois en ligne, rechargez la page pour réessayer.`;
   return `Prix inconnu : aucun tarif officiel connu pour cette offre à ${list[i].kva} kVA. Les coûts de cette période ne sont pas calculés. Vérifiez l’offre et la puissance, ou choisissez « Mes propres prix ».`;
 }
 
-/** #309: one line for the settings list, the period in force on the last day of data (#1223): « EDF Heures creuses · 9 kVA depuis le 1er oct. 2023 ». */
+/**
+ * #1223: the period in force today, never a change to come. One day for the whole contract screen, the real one: the
+ * readings stop the day before, and on the day of a change the summary contradicted « Aujourd'hui ».
+ */
+export const periodToday = (list: ContractPeriod[] = contracts()): ContractPeriod | null => periodAt(list, localDay());
+
+/** #309: one line for the settings list, the period in force today: « EDF Heures creuses · 9 kVA depuis le 1er oct. 2023 ». */
 export function contractSummary(): string {
   if (priceMode() === 'manual') return 'mes propres prix';
-  const c = periodAt(contracts(), lastDay());
+  const c = periodToday();
   if (!c) return '';
   const o = OFFERS.find((x) => x.id === c.offer);
   return `${o ? `${o.supplier} ${o.label}` : c.offer} · ${c.kva} kVA depuis le ${dayLong(c.from)}${contractInfo().source === 'shared' ? ' (partagé)' : ''}`;
@@ -229,7 +248,7 @@ export function handleClick(btn: HTMLElement): boolean {
     let list = contracts().map((c) => ({ ...c }));
     if (btn.id === 'contract-add') {
       // #1223: the contract of today changes, whatever is planned after it
-      const added = { ...periodAt(list, lastDay())!, from: lastDay() };
+      const added = { ...periodToday(list)!, from: localDay() };
       list = sorted([...list, added]);
       at = list.indexOf(added);
     } else list.splice(at, 1);

@@ -1,5 +1,5 @@
-// ⚙ Contrat et prix: the period in force is the one of the last day of data, whatever is planned after.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// ⚙ Contrat et prix: the period in force is the one of today, whatever is planned after.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContractPeriod } from '../offers';
 
 const h = vi.hoisted(() => ({ ds: null as unknown, state: {} as Record<string, unknown>, said: [] as string[], focused: [] as string[] }));
@@ -49,12 +49,14 @@ function setup(contracts: ContractPeriod[]) {
   h.focused = [];
 }
 beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2026, 10, 8, 12), toFake: ['Date'] });
   vi.stubGlobal('document', { querySelector: (s: string) => (h.focused.push(s), { focus: () => undefined }) });
 });
+afterEach(() => void vi.useRealTimers());
 const add = () => handleClick({ id: 'contract-add', dataset: {} } as unknown as HTMLElement);
 
 describe('un changement de contrat à venir (#1223)', () => {
-  it('le résumé dit la période en vigueur au dernier jour de données', () => {
+  it('le résumé dit la période en vigueur', () => {
     setup([past, current, planned]);
     expect(plain(contractSummary())).toMatch(/Heures pleines \/ creuses · 9 kVA depuis le 14 oct/);
   });
@@ -133,5 +135,89 @@ describe('offre sans tarif officiel à cette puissance (#1221)', () => {
     (h.ds as { meta: Record<string, unknown> }).meta.contract = [current];
     expect(welcome()).toMatch(NOT_READ);
     expect(welcome()).not.toContain('aucun tarif officiel connu');
+  });
+});
+
+describe('aucun fichier de tarif chargé (#1190)', () => {
+  const offline = (contracts: ContractPeriod[], priceMode = 'trve') => {
+    setup(contracts);
+    (h.ds as { offers: Map<string, unknown[]>; trve: unknown[] }).offers.clear();
+    (h.ds as { trve: unknown[] }).trve = [];
+    h.state.priceMode = priceMode;
+  };
+  it('dit pourquoi le bloc officiel manque et que le contrat ne change pas', () => {
+    offline([past, current]);
+    const form = plain(pricesForm('t'));
+    expect(form).toMatch(/Tarifs officiels non chargés : .*Votre contrat ne change pas \(EDF .* · 9 kVA depuis le 14 octobre 2025\).*les coûts suivent les prix saisis ici/);
+    expect(form).toContain('data-price="base"');
+    expect(h.state.contracts).toEqual([past, current]);
+  });
+  it('un contrat jamais saisi n’est pas annoncé comme le sien', () => {
+    offline([]);
+    const form = plain(pricesForm('t'));
+    expect(form).toContain('Votre contrat ne change pas et s’appliquera');
+    expect(form).not.toContain('kVA');
+  });
+  it('ses propres prix : ils s’appliquent comme avant', () => {
+    offline([past], 'manual');
+    expect(pricesForm('t')).toContain('Vos propres prix s’appliquent comme avant.');
+  });
+  it('le premier lancement le dit aussi ; rien n’en est dit une fois les tarifs chargés', () => {
+    offline([]);
+    const view = { innerHTML: '' };
+    renderOnboarding(view as unknown as HTMLElement, { page: 'bienvenue', step: 4 } as never);
+    expect(String(view.innerHTML)).toContain('Tarifs officiels non chargés');
+    expect(String(view.innerHTML)).not.toContain('Deux renseignements');
+    setup([past]);
+    expect(pricesForm('t')).not.toContain('non chargés');
+  });
+  it('un seul fichier manquant : la puissance reste lisible, sans prix à saisir qui ne serviraient à rien', () => {
+    setup([{ ...current, offer: 'edf-trv-base' }]);
+    (h.ds as { offers: Map<string, unknown[]> }).offers.delete('edf-trv-hphc');
+    (h.ds as { trve: unknown[] }).trve = [];
+    const form = pricesForm('t');
+    expect(form).toContain('<option value="9" selected>9 kVA</option>');
+    expect(form).not.toContain('data-price="base"');
+  });
+});
+
+describe('le prix annoncé pour « aujourd’hui »', () => {
+  it('est celui du jour, pas celui du dernier jour relevé, au lendemain d’un nouveau tarif', () => {
+    setup([current]);
+    const old = { ...row(9), to: '2027-01-31', hc: 0.15, hp: 0.21 };
+    const next = { ...row(9), from: '2027-02-01', hc: 0.16, hp: 0.22 };
+    Object.assign(h.ds as object, { offers: new Map([['edf-trv-hphc', [old, next]]]) });
+    Object.assign((h.ds as { meta: object }).meta, { last_day: '2027-01-31' });
+    vi.useFakeTimers({ now: new Date(2027, 1, 1, 12) });
+    expect(plain(pricesForm('t'))).toContain("Aujourd'hui : HP 0,2200 €, HC 0,1600 €/kWh");
+    vi.setSystemTime(new Date(2027, 0, 31, 12));
+    expect(plain(pricesForm('t'))).toContain("Aujourd'hui : HP 0,2100 €, HC 0,1500 €/kWh");
+  });
+  it('le jour d’un changement, le résumé, « Aujourd’hui », l’ajout et le premier lancement disent le même contrat', () => {
+    const list = [current, planned];
+    const base = { ...row(6), hc: 0.18, hp: 0.18 };
+    const at = (day: number, last: string, today: string) => {
+      setup(list);
+      (h.ds as { offers: Map<string, unknown[]> }).offers.set('edf-trv-base', [base]);
+      Object.assign((h.ds as { meta: object }).meta, { last_day: last });
+      vi.setSystemTime(new Date(2027, 0, day, 12));
+      const view = { innerHTML: '' };
+      renderOnboarding(view as unknown as HTMLElement, { page: 'bienvenue', step: 4 } as never);
+      const shown = { summary: plain(contractSummary()), form: plain(pricesForm('t')), first: String(view.innerHTML) };
+      add();
+      return { ...shown, added: (h.state.contracts as ContractPeriod[]).filter((c) => c.from === today) };
+    };
+    // 1 February: the readings stop on 31 January, the new contract is in force
+    const on = at(32, '2027-01-31', planned.from);
+    expect(on.summary).toMatch(/Base · 6 kVA depuis le 1er f/);
+    expect(on.form).toContain("Aujourd'hui : HP 0,1800 €");
+    expect(on.first).toContain('data-contract="1" data-field="kva"');
+    expect(on.added).toEqual([planned, planned]);
+    // the day before, it is still to come (#1223)
+    const before = at(31, '2027-01-30', '2027-01-31');
+    expect(before.summary).toContain('9 kVA depuis le 14 oct');
+    expect(before.form).toContain("Aujourd'hui : HP 0,2000 €");
+    expect(before.first).toContain('data-contract="0" data-field="kva"');
+    expect(before.added).toEqual([{ ...current, from: '2027-01-31' }]);
   });
 });

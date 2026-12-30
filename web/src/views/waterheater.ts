@@ -5,7 +5,7 @@ import { MONTHS_SHORT, addDays, minusYears } from '../aggregate';
 import type { Hourly } from '../analysis';
 import { ds, rerender } from '../app';
 import { chartCaption, cssVar, gridHeatmap, lineChart, replaceHtml } from '../charts';
-import { belowThreshold, hcVerdict, hourByMonth, peakExtraCost, waterHeaterHc } from '../checks';
+import { hcVerdict, hourByMonth, lowMonths, peakExtraCost, waterHeaterHc } from '../checks';
 import { activeRooms, chartValues, esc, fmtEur, fmtKwh, hcHpAt, lastDay, nf0, nf2, offCol, table, tableToggle } from '../ui';
 import { hour } from '../glossary';
 import { lsKey, sourceKey } from '../scope';
@@ -50,8 +50,8 @@ export function hcAlerts(): string {
   if (!ds!.meta.has_tariffs) return '';
   const [from, to] = twelveMonths();
   const thr = threshold();
-  const bad = waterHeaterHc(ds!.tariffs, waterRooms(), offCol(), from, to).months.filter(
-    (m) => belowThreshold(m.share, thr) && m.month < to.slice(0, 7), // only finished months
+  const bad = lowMonths(waterHeaterHc(ds!.tariffs, waterRooms(), offCol(), from, to).months, thr, from).filter(
+    (m) => m.month < to.slice(0, 7), // only finished months
   );
   if (!bad.length) return '';
   return `<p class="hint"><strong>Chauffe-eau :</strong> part en heures creuses sous ${nf0.format(thr * 100)} % en ${bad
@@ -67,6 +67,7 @@ export function waterHeaterCard(): string {
   if (hc.share === null) return '';
   const thr = threshold();
   const v = hcVerdict(hc.share, thr);
+  const low = new Set(lowMonths(hc.months, thr, from));
   const prices = currentHcHp();
   const extra = prices ? peakExtraCost(hc.peak, prices.hp, prices.hc) : null;
   return `<section class="card" id="waterheater-card">
@@ -87,7 +88,7 @@ export function waterHeaterCard(): string {
         hc.months
           .slice()
           .reverse()
-          .map((m) => [monthLabel(m.month), fmtKwh(m.off), fmtKwh(m.peak), `${pctTxt(m.share)}${belowThreshold(m.share, thr) ? ' (bas)' : ''}`]),
+          .map((m) => [monthLabel(m.month), fmtKwh(m.off), fmtKwh(m.peak), `${pctTxt(m.share)}${low.has(m) ? ' (bas)' : ''}`]),
       ),
     )}
     ${ds!.meta.has_roomstate ? '<p class="hint" id="contactor-line" hidden></p>' : ''}
@@ -122,8 +123,9 @@ export function drawWaterHeater(hourly: Hourly | null) {
     max: 100,
     mark: { value: Math.round(thr * 100), label: `seuil d'alerte ${Math.round(thr * 100)} %` },
   });
-  const under = hc.months.filter((m) => belowThreshold(m.share, thr)).map((m) => monthLabel(m.month));
-  chartCaption(el, under.length ? `Sous le seuil : ${under.join(', ')}.` : `Tous les mois au-dessus du seuil de ${Math.round(thr * 100)} %.`);
+  const under = lowMonths(hc.months, thr, from).map((m) => monthLabel(m.month));
+  const cut = !from.endsWith('-01'); // the first month is not whole, and not judged
+  chartCaption(el, under.length ? `Sous le seuil : ${under.join(', ')}.` : `Tous les mois${cut ? ' entiers' : ''} au-dessus du seuil de ${Math.round(thr * 100)} %.`);
   document.getElementById('wh-threshold')?.addEventListener('change', (e) => {
     const v = Number((e.target as HTMLInputElement).value);
     if (!(v >= 50 && v <= 100)) return;

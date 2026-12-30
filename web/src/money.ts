@@ -15,7 +15,7 @@ export const LS_GRID_SEEN = lsKey('grid-seen');
 export const LS_PLAN = lsKey('bill-plan');
 /** #801: what the annual budget counts (« home »: the whole bill; absent: heating and hot water). */
 export const LS_BUDGET_SCOPE = lsKey('budget-scope');
-/** #801: « 1 » while the alert « budget dépassé en projection » is on (its hysteresis: bill.ts, budgetAlert). */
+/** #801: the year (« 2026 ») while its alert « budget dépassé en projection » is on (its hysteresis: bill.ts, budgetAlert). */
 export const LS_BUDGET_ALERT = lsKey('budget-alert');
 
 /** Used with every key of this file; lives with the names of the app (scope.ts). */
@@ -77,7 +77,7 @@ export interface BudgetStatus {
 /**
  * Projected spending: what is already spent, plus the kWh still expected this year
  * (year-end projection of the consumption) at the average price paid so far. Without
- * previous years, prorata of the days elapsed. Null (nothing is projected, #1166) when that prorata
+ * previous years, the days to come at the average of the days read. Null (nothing is projected, #1166) when that prorata
  * would rest on under BILL_MIN_DAYS days, or on nothing spent.
  */
 export function budgetStatus(
@@ -88,6 +88,8 @@ export function budgetStatus(
   /** Days elapsed, the last day included (1 Jan = 1, #244). */
   daysElapsed: number,
   daysInYear: number,
+  /** Days of the year with a reading (an archive begun in October, a hole): the cost of the others is unknown, not 0 €. */
+  read = daysElapsed,
 ): BudgetStatus | null {
   let projected: number;
   let share: number;
@@ -98,9 +100,9 @@ export function budgetStatus(
     share = ytdKwh / projectedKwh;
     method = 'profile';
   } else {
-    if (daysElapsed < BILL_MIN_DAYS || spent <= 0) return null;
-    share = Math.min(1, daysElapsed / daysInYear);
-    projected = spent / share;
+    if (read < BILL_MIN_DAYS || spent <= 0) return null;
+    projected = spent + (spent / read) * Math.max(0, daysInYear - daysElapsed);
+    share = spent / projected;
     method = 'prorata';
   }
   const gap = projected - budget;
