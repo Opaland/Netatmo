@@ -271,6 +271,26 @@ try {
   if (paper?.theme !== 'light' || !paper.inked || !/invert/.test(paper.charts) || JSON.stringify(back) !== JSON.stringify(was)) failures.push(`rapport en thème sombre : ${JSON.stringify(paper)}, avant ${JSON.stringify(was)}, après ${JSON.stringify(back)} (#966)`);
   await page.emulateMedia({ media: null });
   await page.emulateMedia({ colorScheme: null });
+  // what a drawing in HTML says with a background is printed: the bars of « D'où vient l'écart », the
+  // shares and the marks of the incidents were blank on paper
+  for (const [key, sel] of [['outils-expliquer', '.cascade-track i'], ['usages', '.share > span'], ['etat', '.frise-mark']]) {
+    await goto(page, key);
+    await page.waitForSelector(`#view ${sel}`, { state: 'attached', timeout: 20000 });
+    await page.emulateMedia({ media: 'print' });
+    const kept = await styleOf(`#view ${sel}`, 'printColorAdjust');
+    if (!kept.length || kept.some((k) => k !== 'exact')) failures.push(`${key} : « ${sel} » s'imprime sans sa couleur (${[...new Set(kept)]})`);
+    await page.emulateMedia({ media: null });
+  }
+  // in the dark theme a share keeps the colour of its key
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await goto(page, 'usages-heures-creuses');
+  await page.waitForSelector('#view .share > span', { timeout: 20000 });
+  await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+  await page.emulateMedia({ colorScheme: 'dark', media: 'print' });
+  const [bar, key] = [await styleOf('#view .share > span', 'filter'), await styleOf('#view .legend i', 'filter')];
+  if (!bar.length || bar[0] !== key[0]) failures.push(`usages-heures-creuses, imprimé depuis le thème sombre : la barre (${bar[0]}) n'a pas la couleur de sa légende (${key[0]})`);
+  await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+  await page.emulateMedia({ media: null, colorScheme: null });
   await page.setViewportSize({ width: 390, height: 800 });
   await goto(page, 'parametres-objectifs');
   await ready(page);

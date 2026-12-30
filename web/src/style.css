@@ -4144,7 +4144,11 @@ body:not(.simple-nav) #view[data-flat] p.verdict-sub {
   /* what a colour says is printed: a browser leaves the backgrounds out */
   .swatch,
   .legend i,
+  .share > span,
   .share-legend i,
+  .cascade-track i,
+  .frise-mark,
+  .verdict-icon,
   .hbars-legend i,
   .hbar-track i,
   .share-bar,
@@ -4162,6 +4166,7 @@ body:not(.simple-nav) #view[data-flat] p.verdict-sub {
   }
   /* #966: a chart drawn for the dark theme, on white paper: its light labels turned dark, its hues kept */
   [data-print-dark] .chart canvas,
+  [data-print-dark] :is(.share > span, .share-legend i):is([style*='#'], [style*='rgb']),
   [data-print-dark] :is(.legend i, .swatch):is([style*='#'], [style*='rgb'], [style*='--series-measure']) {
     filter: invert(1) hue-rotate(180deg);
   }
