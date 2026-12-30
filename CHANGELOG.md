@@ -1,5 +1,28 @@
 # Historique des versions
 
+## v3.9.1 — 30 décembre 2026 : alertes sans répétition, relevés gardés
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Alerte « Appareil injoignable »** : quand un appareil sur deux répond de nouveau, ou après une nuit où tout n'a
+  pas pu être lu, le téléphone n'est plus prévenu une seconde fois. L'issue a une ligne par type d'appareil et par
+  premier jour (#1190).
+- **Alerte froid** : si le réglage est illisible une nuit, l'issue dit quand même ensuite qu'une lettre désigne une
+  autre pièce (#1190).
+- **Index Linky** : une date écrite avec des barres (2026/09/02), gardée avant la 3.8.7, est remise en forme et son
+  relevé est conservé (#1190).
+- **Consommation Intuis** : une nuit où Intuis ne répond qu'en partie, un 0 ne remplace plus une valeur déjà
+  enregistrée (#1150).
+- **Station Netatmo** : une réponse illisible pour un module n'arrête plus les relevés à l'heure des autres.
+
+### Application
+
+#### Bugs corrigés
+
+- **Qualité des appareils** : une date d'index mal écrite n'empêche plus l'écran de s'afficher (#1190).
+
 ## v3.9.0 — 30 décembre 2026 : emporter ses saisies
 
 ### Application

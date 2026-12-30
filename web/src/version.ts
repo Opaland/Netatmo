@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Emportez vos saisies (factures, travaux, budget…) dans un fichier chiffré.',
-  'Reprenez-les sur un autre appareil : l’appli montre ce qui diffère avant de remplacer.',
-  'Le bouton est dans Outils, sous la sauvegarde chiffrée.',
+  'Un appareil qui répond de nouveau ne fait plus sonner le téléphone pour les autres.',
+  'Une nuit où Intuis répond mal n’efface plus une consommation déjà enregistrée.',
+  'Alerte froid : un changement de pièce est toujours dit, même après un réglage illisible.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
