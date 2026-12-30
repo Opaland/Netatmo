@@ -135,25 +135,29 @@ def cold_status(
 
 def cold_alerts(
     store: Store, cfg: dict | None, today: date | None = None, stopped: list[dict] | None = None
-) -> tuple[list[str], dict[str, int]]:
-    """Lines for the public issue (pseudonyms only) and counts for the log. #1174: a followed room
+) -> tuple[list[str], dict[str, int], list[str]]:
+    """Lines for the public issue (pseudonyms only), counts for the log, and the pseudonyms of the rooms
+    not judged. #1174: a followed room
     without recent reading (« sans_mesure ») is not judged, and an open alert waits for it; a room
     switched off on purpose (`stopped`) is expected to be silent and holds nothing."""
     counts = {"suivies": 0, "froides": 0, "sans_mesure": 0}
     last = store.last_day()
     if not cfg:
-        return [], counts
+        return [], counts, []
     if not last:
-        return [], {**counts, "suivies": len(cfg["rooms"]), "sans_mesure": len(cfg["rooms"])}
+        everyone = [pseudonym(i) for i in range(len(cfg["rooms"]))]
+        return [], {**counts, "suivies": len(everyone), "sans_mesure": len(everyone)}, everyone
     zone = store.meta.get("home", {}).get("timezone") or "Europe/Paris"
     collected = (today or datetime.now(ZoneInfo(zone)).date()).isoformat()
-    lines = []
+    lines, silent = [], []
     for i, room in enumerate(cfg["rooms"]):
         counts["suivies"] += 1
         means = daily_means(store, room)
         status, streak = cold_status(means, cfg["threshold"], cfg["days"], last, collected)
         if status == "stale":
-            counts["sans_mesure"] += not stopped_on(stopped, room, last)
+            if not stopped_on(stopped, room, last):
+                counts["sans_mesure"] += 1
+                silent.append(pseudonym(i))
         elif status == "cold":
             counts["froides"] += 1
             # the first cold day, never a day count: a line that changes every night would comment the issue
@@ -163,19 +167,34 @@ def cold_alerts(
             lines.append(
                 f"{pseudonym(i)} : sous le seuil choisi tous les jours relevés depuis le {since} (moyenne journalière)"
             )
-    return lines, counts
+    return lines, counts, silent
 
 
+def letters_moved(before: dict | None, cfg: dict | None, lines: list[str]) -> bool:
+    """A cold room of `lines` bears the pseudonym another room had the night before (the followed rooms were
+    changed): the line may read the same, and yet tells of another room."""
+    old, new = ((c or {}).get("rooms") or [] for c in (before, cfg))
+    moved = [f"{pseudonym(i)} :" for i, (a, b) in enumerate(zip(old, new, strict=False)) if a != b]
+    return any(line.startswith(m) for line in lines for m in moved)
+
+
+REMPLACEE = "remplacee"  # first line of COLD_FILE when `letters_moved`: told even if the text is the same
 ATTENTE = "attente"  # none cold among the rooms measured, but one was not: the open alert says so and waits
 
 
-def write_cold_file(lines: list[str], counts: dict[str, int], unreadable: bool = False) -> None:
+def write_cold_file(
+    lines: list[str], counts: dict[str, int], silent: list[str], unreadable: bool = False, moved: bool = False
+) -> None:
     """One line per cold room for the workflow's alert issue (never a name or a value), else a word
-    (`alert_text`): nothing when no followed room has a recent reading or the setting is `unreadable`."""
+    (`alert_text`): nothing when no followed room has a recent reading or the setting is `unreadable`.
+    After the lines, « ~ » and the pseudonym of each room not judged: the issue may say it is cold, and goes
+    on saying so until it is measured again."""
     path = os.environ.get("COLD_FILE")
     if not path:
         return
     text = alert_text(lines, not counts["sans_mesure"] and not unreadable)
     if not text and counts["suivies"] > counts["sans_mesure"]:
         text = f"{ATTENTE}\n"
+    if lines:
+        text = (f"{REMPLACEE}\n" if moved else "") + text + "".join(f"~ {name}\n" for name in silent)
     Path(path).write_text(text, encoding="utf-8")

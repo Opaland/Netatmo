@@ -612,6 +612,31 @@ STEP_CASES = [
         "",
     ),
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "3", "Plus aucune pièce relevée", "comment", "froid\n"),
+    # one of two rooms is warm again: said, without waking the phone, then nothing more
+    (
+        "Alerte froid prolongé",
+        {"COLD_FILE": "- Pièce B : x\n"},
+        "3",
+        "Bla :\n\n- Pièce A : x\n- Pièce B : x",
+        "comment",
+        "",
+    ),
+    ("Alerte froid prolongé", {"COLD_FILE": "- Pièce B : x\n"}, "3", "Bla :\n\n- Pièce B : x\n\nBla.", "", ""),
+    # the other one is only silent: what the issue says of it stands; another silent room hides nothing
+    ("Alerte froid prolongé", {"COLD_FILE": "- Pièce B : x\n~ Pièce A\n"}, "3", "- Pièce A : x\n- Pièce B : x", "", ""),
+    (
+        "Alerte froid prolongé",
+        {"COLD_FILE": "- Pièce B : x\n~ Pièce C\n"},
+        "3",
+        "- Pièce A : x\n- Pièce B : x",
+        "comment",
+        "",
+    ),
+    ("Alerte froid prolongé", {"COLD_FILE": "- Pièce B : x\n~ Pièce A\n"}, "3", "- Pièce A : x", "comment", "froid\n"),
+    ("Alerte froid prolongé", {"COLD_FILE": "- Pièce B : x\n~ Pièce A\n"}, "3", "- Pièce B : x", "", ""),
+    # the followed rooms changed: the same letter, cold since the same day, is another room
+    ("Alerte froid prolongé", {"COLD_FILE": "remplacee\n- Pièce A : x\n"}, "3", "- Pièce A : x", "comment", "froid\n"),
+    ("Alerte froid prolongé", {"COLD_FILE": "remplacee\n- Pièce A : x\n"}, "", "", "create", "froid\n"),
     # #1174: not measured (empty) changes nothing
     ("Alerte froid prolongé", {"COLD_FILE": ""}, "3", "- un", "", ""),
     ("Alerte froid prolongé", {"COLD_FILE": "autre chose\n"}, "3", "- un", "", ""),
