@@ -357,6 +357,39 @@ describe('#639 « Recharger l’application » rend toujours la main', () => {
     }
   });
 
+  // register() resolves before the precache is downloaded: a failed download ends the worker « redundant »,
+  // and the browser removes the registration
+  const failing = async () => {
+    const worker = Object.assign(new EventTarget(), { state: 'installing' });
+    setTimeout(() => {
+      worker.state = 'redundant';
+      worker.dispatchEvent(new Event('statechange'));
+    }, 0);
+    return { installing: worker, waiting: null };
+  };
+
+  it('le précache du nouveau service worker échoue : jamais rechargé, réinscrit, message', async () => {
+    const steps: string[] = [];
+    stub(steps, [failing, async () => ({ installing: activated(), waiting: null })]);
+    expect(await reloadApp()).toMatch(/^Rechargement impossible/);
+    expect(steps).toEqual(['unregister', 'register sw.js', 'register sw.js']);
+  });
+
+  it('le précache échoue aussi à la réinscription : un second appui ne recharge pas, refaite au retour du réseau', async () => {
+    const steps: string[] = [];
+    stub(steps, [async () => Promise.reject(new TypeError('réseau coupé')), failing, failing, async () => ({ installing: activated(), waiting: null })]);
+    expect(await reloadApp()).toBe('Rechargement impossible : réseau coupé');
+    steps.length = 0;
+    expect(await reloadApp()).toMatch(/^Rechargement impossible : le site ne répond pas/);
+    expect(steps).toEqual(['register sw.js']);
+    net.dispatchEvent(new Event('online'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(steps).toEqual(['register sw.js', 'register sw.js']);
+    net.dispatchEvent(new Event('online')); // made again: nothing left to do
+    await new Promise((r) => setTimeout(r, 0));
+    expect(steps).toEqual(['register sw.js', 'register sw.js']);
+  });
+
   it('une inscription ressuscitée (Chromium) qui garde une version en attente : retirée, rechargée sans attendre son activation', async () => {
     const steps: string[] = [];
     const waiting = Object.assign(new EventTarget(), { state: 'installed' }); // never activated: nothing sends SKIP_WAITING

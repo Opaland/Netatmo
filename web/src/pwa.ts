@@ -202,8 +202,10 @@ export async function reloadApp(): Promise<string | null> {
       // can hold a version waiting (the update banner was shown): it would never activate
       // (nothing sends SKIP_WAITING), so it is never waited for (seen 15 s in Chromium, e2e/pwa.mjs).
       const fresh = newWorker(next);
-      if (fresh) await settled(fresh, 15_000);
-      else await next.unregister();
+      if (fresh) {
+        await settled(fresh, 15_000);
+        if (failed(fresh)) throw new Error(DOWNLOAD_FAILED);
+      } else await next.unregister();
     }
   } catch (err) {
     // #639: the page stays open: registered again (without one, WebKit empties every cache of
@@ -219,9 +221,20 @@ export async function reloadApp(): Promise<string | null> {
 /** The worker of a registration just made, or none when the browser revived an active one. */
 const newWorker = (reg: ServiceWorkerRegistration) => (reg.active ? null : (reg.installing ?? reg.waiting));
 
+/** register() resolves before the download: when that fails, the worker ends « redundant » and the browser
+ *  removes the registration. (Read apart: TypeScript would keep the state seen before the wait.) */
+const failed = (worker: ServiceWorker | null) => worker?.state === 'redundant';
+const DOWNLOAD_FAILED = 'le téléchargement de l’application a échoué';
+
 /** #649 n° 2: the registration reloadApp removed and could not make again; tried again once online. */
 let lost = false;
 const backOnline = () => void (lost && registerAgain());
+/** Made again when the network is back, else by the next load (startPwa). */
+function noteLost() {
+  lost = true;
+  appReloading = false;
+  window.addEventListener('online', backOnline, { once: true });
+}
 
 /** #639: after a failed reloadApp, the worker registered again, and watched for updates. Whether it is.
  * It claims this page once activated: held as reloadApp's own worker until then, however long that takes
@@ -232,15 +245,14 @@ async function registerAgain(): Promise<boolean> {
     const reg = await navigator.serviceWorker.register(SW_URL, { scope: SW_SCOPE });
     lost = false;
     const worker = newWorker(reg);
-    void settled(worker).then(() => (appReloading = false));
+    // however late it ends: a download that fails after the 15 s below is a lost registration too
+    void settled(worker).then(() => (failed(worker) ? noteLost() : (appReloading = false)));
     await settled(worker, 15_000);
+    if (failed(worker)) return false;
     rewatch?.(reg);
     return true;
   } catch {
-    // still no network: made again when it is back, else by the next load (startPwa)
-    lost = true;
-    appReloading = false;
-    window.addEventListener('online', backOnline, { once: true });
+    noteLost(); // still no network
     return false;
   }
 }
