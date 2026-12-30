@@ -22,14 +22,14 @@ export function parseNumberFields<K extends string>(fields: readonly NumberField
 /** Simple payback in years (installed cost / yearly saving), or null when it never pays. */
 export const payback = (cost: number, yearlySaving: number) => (yearlySaving > 0 && cost > 0 ? cost / yearlySaving : null);
 
-/** The fields typed in a form (`data-<attr>` inputs), a comma read as a decimal point; empty: not typed. */
-export function readNumberForm(form: ParentNode, attr: string): Record<string, number> {
-  const next: Record<string, number> = {};
-  for (const el of form.querySelectorAll<HTMLInputElement>(`[data-${attr}]`)) {
-    const raw = el.value.trim().replace(',', '.');
-    if (raw !== '') next[el.getAttribute(`data-${attr}`)!] = Number(raw);
-  }
-  return next;
+/**
+ * The inputs with the one field just typed (a `data-<attr>` input; a comma read as a decimal point; empty: not typed).
+ * The other fields may show a value only offered (the prices of the contract, a COP): never kept as typed.
+ */
+export function withTyped<T extends object>(kept: T, attr: string, field: Element): T {
+  const k = field.getAttribute(`data-${attr}`);
+  const raw = (field as HTMLInputElement).value.trim().replace(',', '.');
+  return k === null ? kept : { ...kept, [k]: raw === '' ? null : Number(raw) };
 }
 
 /**

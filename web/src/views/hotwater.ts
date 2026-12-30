@@ -9,7 +9,7 @@ import { alertHtml, list, waiting } from '../components';
 import { HW_FIELDS, type HotWaterDay, type HotWaterInputs, type HwRow, type HwSim, OFFERED_COP, parseHotWaterInputs, simulateHotWater, zeroAssumption, zeroText } from '../hotwater';
 import { type OffPeak, offPeakSentence, shareOn } from '../offpeak';
 import { lsKey, sourceKey } from '../scope';
-import { inputStore, readNumberForm } from '../sim-inputs';
+import { inputStore, withTyped } from '../sim-inputs';
 import { tenant } from '../tenant';
 import { html } from '../trusted';
 import { esc, fmtEur, hcHpAt, lastDay, longDate, nf0, offCol } from '../ui';
@@ -82,8 +82,8 @@ export function mountHotWater(view: HTMLElement) {
   view.removeAttribute('aria-busy'); // #579: the zone (pages.ts #hw-zone) is drawn, no longer waiting
   const form = view.querySelector<HTMLElement>('#hw-form')!;
   form.dataset.live = ''; // unsaved.ts
-  form.addEventListener('input', () => {
-    store.save(parseHotWaterInputs(readNumberForm(form, 'hw')));
+  form.addEventListener('input', (e) => {
+    store.save(parseHotWaterInputs(withTyped(store.load(), 'hw', e.target as Element)));
     draw(view, d);
   });
   draw(view, d);
