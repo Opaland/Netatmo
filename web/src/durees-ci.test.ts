@@ -8,14 +8,15 @@ import { describe, expect, it } from 'vitest';
 
 type Step = { name: string; started_at: string | null; completed_at: string | null };
 type Job = { name: string; run_attempt?: number; conclusion: string; started_at: string; completed_at: string; steps: Step[] };
-const { seconds, formatDuration, jobDurations, runLines, summaryLines, ranJobs, mainRunsPath } = (await import(/* @vite-ignore */ new URL('../../scripts/durees-ci.mjs', import.meta.url).href)) as {
+const { seconds, formatDuration, jobDurations, runLines, summaryLines, ranJobs, mainRunsPath, prRunsPath } = (await import(/* @vite-ignore */ new URL('../../scripts/durees-ci.mjs', import.meta.url).href)) as {
   seconds: (a: string | null, b: string | null) => number | null;
   formatDuration: (s: number | null) => string;
   jobDurations: (jobs: Job[], threshold?: number) => { name: string; attempt: number; duration: number; steps: { name: string; duration: number }[] }[];
   runLines: (id: string, jobs: Job[], threshold?: number) => string[];
-  summaryLines: (runs: { id: string; jobs: Job[] }[], threshold?: number) => string[];
+  summaryLines: (runs: { id: string; jobs: Job[] }[], threshold?: number, everyAttempt?: boolean) => string[];
   ranJobs: (jobs: Job[]) => Job[];
   mainRunsPath: (repo: string, n: number, withRed?: boolean) => string;
+  prRunsPath: (repo: string, n: number, withRed?: boolean) => string;
 };
 
 const step = (name: string, a: string, b: string | null): Step => ({ name, started_at: `2026-11-18T${a}Z`, completed_at: b && `2026-11-18T${b}Z` });
@@ -130,12 +131,26 @@ describe('a re-run run (45232533937)', () => {
   it('the summary is unchanged: the last attempt of each job', () => {
     expect(summaryLines([{ id: '45232533937', jobs: RERUN }])).toContain('  e2e-webkit : 8 min 45 s');
   });
+  // Seen red: a run re-run until green kept its cut attempt out of the summary, --rouges or not
+  it('with --rouges, the attempt cut by the bound counts too, a job not re-run only once', () => {
+    const lines = summaryLines([{ id: '45232533937', jobs: RERUN }], 60, true);
+    expect(lines[0]).toBe('Sur 1 run(s), toutes les tentatives :');
+    expect(lines).toContain('  e2e-webkit : 8 min 45 s à 10 min 35 s');
+    expect(lines).toContain('  web : 29 s');
+  });
 });
 
 describe('--main and the red runs', () => {
   it('reads the green runs by default, every completed run with --rouges', () => {
     expect(mainRunsPath('o/r', 5)).toBe('repos/o/r/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=5');
     expect(mainRunsPath('o/r', 5, true)).toBe('repos/o/r/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=5');
+  });
+});
+
+describe('--pr', () => {
+  it('reads the runs of the pull requests, where the bound of #671 was exceeded', () => {
+    expect(prRunsPath('o/r', 5)).toBe('repos/o/r/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=5');
+    expect(prRunsPath('o/r', 5, true)).toBe('repos/o/r/actions/workflows/ci.yml/runs?event=pull_request&status=completed&per_page=5');
   });
 });
 
