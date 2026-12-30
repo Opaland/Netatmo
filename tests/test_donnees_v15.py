@@ -485,6 +485,14 @@ def test_a_badly_written_index_date_is_ignored(tmp_path, bad):
     assert list(store.doc("linky")["index"]["total"]) == ["2026-11-01"]
 
 
+def test_a_badly_written_index_date_already_archived_does_not_stop_the_collection(tmp_path):
+    store = Store(tmp_path, "pw")
+    store.put("linky", "index", "total", "2026/11/02", 6)
+    http = linky_client({"index_consommation": (200, {"points": [{"d": "2026-11-09", "v": 5}]})})
+    enedis.collect_index(store, "tok", PRM, "2020-01-01", TZ, http=http, min_interval=0, today=date(2026, 11, 10))
+    assert "2026-11-09" in store.doc("linky")["index"]["total"]
+
+
 def test_linky_inventory_lists_index_series_names_and_pmax_tout(capsys):
     from collector.diagnose import inventory_linky
 

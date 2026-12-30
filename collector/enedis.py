@@ -388,7 +388,8 @@ def collect_index(
     api = _Paced(http or _client(), token, min_interval)
     today = today or datetime.now(ZoneInfo(tz)).date()
     have = store.doc("linky").get("index") or {}
-    last = max((max(days) for days in have.values() if days), default=None)
+    # a key archived before the check never stops a night (#838, #1190)
+    last = max((d for days in have.values() for d in days if iso_day(d) == d), default=None)
     start = max(date.fromisoformat(first_day), today - timedelta(days=INDEX_BACKFILL_DAYS))
     if last:
         start = max(start, date.fromisoformat(last) - timedelta(days=10))
