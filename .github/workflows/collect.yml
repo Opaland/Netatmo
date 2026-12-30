@@ -343,7 +343,7 @@ jobs:
 
       # #729: one open issue while the AI is held by a budget cap or the circuit breaker, closed when it
       # runs again (the breaker: only once the owner set IA_REARMER). ia.txt holds the guard, a date and
-      # what to do, never an amount.
+      # what to do, never an amount; or « sans-cle »: the key was removed, nothing is held any more (#1190).
       - name: Alerte IA bloquée
         if: success() && steps.check.outputs.configured == 'true'
         env:
@@ -353,6 +353,11 @@ jobs:
         run: |
           title="🛑 IA bloquée : budget ou rafale"
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          closing="IA de nouveau autorisée le $(date -u +%F)."
+          if grep -qx sans-cle "$IA_ALERT_FILE"; then
+            closing="L'IA n'est plus configurée (secret ANTHROPIC_API_KEY absent) le $(date -u +%F) : plus rien n'est bloqué."
+            : > "$IA_ALERT_FILE"
+          fi
           if [ -s "$IA_ALERT_FILE" ]; then
             body="$(cat "$IA_ALERT_FILE")"
             if [ -z "$num" ]; then
@@ -375,7 +380,7 @@ jobs:
               esac
             fi
           elif [ -n "$num" ]; then
-            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "IA de nouveau autorisée le $(date -u +%F)."
+            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "$closing"
           fi
 
       # S-12.5: one open issue while a followed room stays below its threshold, closed when none

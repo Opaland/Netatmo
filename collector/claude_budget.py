@@ -354,10 +354,11 @@ class Ledger:
                 )
         return lines
 
-    def snapshot(self) -> dict:
+    def snapshot(self, configured: bool = True) -> dict:
         """What the collection keeps in the encrypted meta (`ia_budget`): the ledger, the caps, and the
-        lines of the alert, which the app shows as they are (one text: the issue and the app)."""
-        return {**self.state, "alerts": self.alert_lines()}
+        lines of the alert, which the app shows as they are (one text: the issue and the app). None
+        without a key (`configured`): nothing is held back any more (#1190)."""
+        return {**self.state, "alerts": self.alert_lines() if configured else []}
 
 
 # One collection per process: a single ledger (opened by the collection, like METER).
@@ -437,9 +438,13 @@ def open_ledger(store: Store) -> None:
     LEDGER.open(furthest, keep=lambda state: _write_kept(store, path, state))
 
 
-def write_alert_file(lines: list[str]) -> None:
-    """IA_ALERT_FILE (collect.yml): the lines of the issue « 🛑 IA bloquée », empty when the AI runs."""
+NO_KEY = "sans-cle"  # the whole IA_ALERT_FILE without a key: the issue is closed, and says why
+
+
+def write_alert_file(lines: list[str], configured: bool = True) -> None:
+    """IA_ALERT_FILE (collect.yml): the lines of the issue « 🛑 IA bloquée », empty when the AI runs,
+    `NO_KEY` when the key was removed (#1190: a breaker left open held the issue open for ever)."""
     path = os.environ.get("IA_ALERT_FILE")
     if path:
         with open(path, "w", encoding="utf-8") as f:
-            f.write("".join(f"- {line}\n" for line in lines))
+            f.write("".join(f"- {line}\n" for line in lines) if configured else f"{NO_KEY}\n")

@@ -452,7 +452,8 @@ Valeurs proposées, à confirmer (D112), réglables par variable de dépôt (ong
 Le disjoncteur coupe l'IA **jusqu'à ce que vous la réarmiez** : posez la variable de dépôt
 `IA_REARMER` à la date du jour (`AAAA-MM-JJ`, une date nouvelle à chaque réarmement), puis relancez la
 collecte. Tant que l'IA est bloquée, une issue **« 🛑 IA bloquée : budget ou rafale »** dit quel garde
-a coupé, depuis quand et comment réarmer, sans aucun montant ; elle se ferme seule quand l'IA repart.
+a coupé, depuis quand et comment réarmer, sans aucun montant ; elle se ferme seule quand l'IA repart,
+ou quand la clé Claude est retirée.
 État des données → État des sources montre la dépense estimée du mois face au plafond, les appels du
 jour et l'état du disjoncteur. La revue par agents (`revue-agents.yml`) refuse de partir au-delà de
 6 démarrages de l’agent dans le mois (variable `IA_MAX_REVUES_MOIS` ; un lancement refusé avant lui ne compte pas), compte lu dans l'API Actions sans secret ; deux

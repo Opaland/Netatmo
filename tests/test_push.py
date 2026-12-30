@@ -594,6 +594,9 @@ STEP_CASES = [
     ("Alerte IA bloquée", {"IA_ALERT_FILE": "- un\n"}, "3", "- un", "", ""),
     ("Alerte IA bloquée", {"IA_ALERT_FILE": "- un\n"}, "3", "- autre", "comment", "ia\n"),
     ("Alerte IA bloquée", {"IA_ALERT_FILE": ""}, "3", "", "close", ""),
+    # #1190: the key was removed
+    ("Alerte IA bloquée", {"IA_ALERT_FILE": "sans-cle\n"}, "3", "- un", "close", ""),
+    ("Alerte IA bloquée", {"IA_ALERT_FILE": "sans-cle\n"}, "", "", "", ""),
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "", "", "create", "froid\n"),
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "3", "- un", "", ""),
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "3", "- autre", "comment", "froid\n"),

@@ -609,9 +609,10 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
         store.meta.pop(key, None)
         if value:
             store.meta[key] = extra[key] = value  # encrypted meta only, never a line of the log
-    if os.environ.get("ANTHROPIC_API_KEY"):
+    ia_key = os.environ.get("ANTHROPIC_API_KEY")
+    if ia_key:
         day = yesterday(datetime.now(ZoneInfo(home.timezone)).date())  # #720: the day #725 judges
-        rs_rows.append(_ia(store, os.environ["ANTHROPIC_API_KEY"], sources, day=day))
+        rs_rows.append(_ia(store, ia_key, sources, day=day))
     extra.update(day_note_flag(store))  # #720: the app reads daynotes.enc.json only when it has texts
     extra.update(appliance_note_flag(store))  # #721: electromenager.enc.json, read only when it has a text
     extra.update(review_flag(store))  # #722: bilan.enc.json, read only when it has a text
@@ -620,8 +621,9 @@ def cmd_sync(s: Settings, args: argparse.Namespace, backfill: bool = False) -> N
     extra.update(tariff_note_flag(store))  # #794: tarif.enc.json, read only when it has a text
     extra.update(week_note_flag(store))  # #793: semaine.enc.json, read only when it has a text
     if store.meta.get("ia_budget") or LEDGER.state["days"] or LEDGER.state.get("breaker"):
-        extra["ia_budget"] = LEDGER.snapshot()  # #729: encrypted meta only; the log and the issue get counts
-    write_alert_file(LEDGER.alert_lines())
+        # #729: encrypted meta only; the log and the issue get counts
+        extra["ia_budget"] = LEDGER.snapshot(configured=bool(ia_key))
+    write_alert_file(LEDGER.alert_lines(), configured=bool(ia_key))
     sources.forget_removed()
     extra["sources"] = sources.state
     _note_failures(store, sources, home.timezone)
