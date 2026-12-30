@@ -10,13 +10,13 @@ export const MIN_PACE_DAYS = 7;
 type DayValue = (day: string) => number | undefined;
 
 /** The ratio of pairedPace without its floor: a home left empty uses nothing, its lost days neither. */
-function rawPace(valueOf: DayValue, from: string, to: string, minDays: number): number | null {
+function rawPace(valueOf: DayValue, from: string, to: string, minDays: number, back = 1): number | null {
   let now = 0;
   let before = 0;
   let days = 0;
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const a = valueOf(d);
-    const b = valueOf(minusYears(d));
+    const b = valueOf(minusYears(d, back));
     if (a === undefined || b === undefined) continue;
     now += a;
     before += b;
@@ -25,9 +25,9 @@ function rawPace(valueOf: DayValue, from: string, to: string, minDays: number): 
   return days >= minDays && before > 0 ? now / before : null;
 }
 
-/** This period against the same days a year earlier, on the days read BOTH years only, kept between ½ and 2 for a projection; null when too few. */
-export function pairedPace(valueOf: DayValue, from: string, to: string, minDays = MIN_PACE_DAYS): number | null {
-  const pace = rawPace(valueOf, from, to, minDays);
+/** This period against the same days a year earlier (`back` years), on the days read BOTH years only, kept between ½ and 2 for a projection; null when too few. */
+export function pairedPace(valueOf: DayValue, from: string, to: string, minDays = MIN_PACE_DAYS, back = 1): number | null {
+  const pace = rawPace(valueOf, from, to, minDays, back);
   return pace === null ? null : paceRatio(pace);
 }
 
