@@ -356,10 +356,11 @@ def parse_index(body: object) -> dict[str, dict[str, float]]:
             dk = next((k for k in DATE_KEYS if isinstance(o.get(k), str)), None)
             vk = next((k for k in VALUE_KEYS if k in o), None)
             if dk and vk is not None:
+                day = iso_day(o[dk])
                 with contextlib.suppress(TypeError, ValueError):
                     v = float(o[vk])
-                    if math.isfinite(v):
-                        out.setdefault(".".join(path) or "total", {})[o[dk][:10]] = v
+                    if day and math.isfinite(v):
+                        out.setdefault(".".join(path) or "total", {})[day] = v
             for v in o.values():
                 if isinstance(v, dict | list):
                     walk(v, here)
@@ -387,7 +388,8 @@ def collect_index(
     api = _Paced(http or _client(), token, min_interval)
     today = today or datetime.now(ZoneInfo(tz)).date()
     have = store.doc("linky").get("index") or {}
-    last = max((max(days) for days in have.values() if days), default=None)
+    # a key archived before the check never stops a night (#838, #1190)
+    last = max((d for days in have.values() for d in days if iso_day(d) == d), default=None)
     start = max(date.fromisoformat(first_day), today - timedelta(days=INDEX_BACKFILL_DAYS))
     if last:
         start = max(start, date.fromisoformat(last) - timedelta(days=10))

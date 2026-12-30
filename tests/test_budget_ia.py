@@ -561,6 +561,13 @@ def test_the_collection_keeps_the_ledger_and_writes_the_alert(tmp_path, monkeypa
     assert "plafond d'appels du jour" in alert.read_text(encoding="utf-8")
     assert meta["ia_budget"]["alerts"] == [line[2:] for line in alert.read_text(encoding="utf-8").splitlines()]
 
+    monkeypatch.delenv("ANTHROPIC_API_KEY")  # #1190: nothing to hold any more; the spending is kept
+    main.cmd_sync(settings, argparse.Namespace(days=10))
+    budget = Store(tmp_path / "data", "pw").meta["ia_budget"]
+    assert budget["alerts"] == [] and budget["months"] == meta["ia_budget"]["months"]
+    assert alert.read_text(encoding="utf-8") == f"{cb.NO_KEY}\n"
+    assert f"grep -qx {cb.NO_KEY} " in _step(_lines("collect.yml"), "collect", "Alerte IA bloquée")
+
 
 # ------------------------------------------------------------------ a night that is not saved (#1185)
 def test_the_spending_survives_nights_that_are_not_saved(tmp_path, monkeypatch):

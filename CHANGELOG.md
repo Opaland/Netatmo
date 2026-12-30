@@ -1,5 +1,20 @@
 # Historique des versions
 
+## v3.8.7 — 30 décembre 2026 : première collecte et alertes plus sûres
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Première récupération de l'historique à l'heure** : une période refusée par Intuis ne bloque plus l'année ; elle est
+  redemandée les nuits suivantes (#1190, D205). Une installation déjà bloquée doit relancer « Récupérer tout l'historique ».
+- **Alertes « Jeton à renouveler », « IA bloquée » et « Appareil injoignable »** : un problème réglé sur deux est dit dans
+  l'issue, et son retour prévient de nouveau (#1190).
+- **« IA bloquée »** se ferme quand la clé Claude est retirée, en disant que l'IA n'est plus configurée (#1190).
+- **Alerte froid** : une pièce muette puis revenue n'est plus annoncée deux fois ; l'issue dit quand une lettre passe à une
+  autre pièce (#1190).
+- **Index Linky** : une date mal écrite est ignorée ; elle arrêtait la lecture des index (#1190).
+
 ## v3.8.6 — 30 décembre 2026 : impression, retour et clavier
 
 ### Application

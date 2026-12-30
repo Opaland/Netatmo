@@ -325,17 +325,18 @@ jobs:
           Où le saisir : $page (⚙ Paramètres → Sources de données, qui affiche aussi la date d'expiration de chaque source). Cette issue se fermera toute seule quand plus rien ne sera à renouveler."
               echo jeton >> "$PUSH_FILE"
             else
-              # Comment only when the list changed, not every night.
+              # Comment only when a line changed, not every night.
               last=$(scripts/dernier-dit.sh "$num")
-              case "$last" in
-                *"$body"*) echo "Alerte déjà ouverte (#$num), inchangée." ;;
-                *)
-                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+              change=$(scripts/lignes-changees.sh "$last" "$body")
+              if [ -z "$change" ]; then
+                echo "Alerte déjà ouverte (#$num), inchangée."
+              else
+                gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
           $body"
-                  echo jeton >> "$PUSH_FILE"
-                  ;;
-              esac
+                # a line that is gone is told in the issue, without waking the phone (#1190)
+                [ "$change" != nouvelle ] || echo jeton >> "$PUSH_FILE"
+              fi
             fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Plus aucun jeton à renouveler le $(date -u +%F)."
@@ -343,7 +344,7 @@ jobs:
 
       # #729: one open issue while the AI is held by a budget cap or the circuit breaker, closed when it
       # runs again (the breaker: only once the owner set IA_REARMER). ia.txt holds the guard, a date and
-      # what to do, never an amount.
+      # what to do, never an amount; or « sans-cle »: the key was removed, nothing is held any more (#1190).
       - name: Alerte IA bloquée
         if: success() && steps.check.outputs.configured == 'true'
         env:
@@ -353,6 +354,11 @@ jobs:
         run: |
           title="🛑 IA bloquée : budget ou rafale"
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          closing="IA de nouveau autorisée le $(date -u +%F)."
+          if grep -qx sans-cle "$IA_ALERT_FILE"; then
+            closing="L'IA n'est plus configurée (secret ANTHROPIC_API_KEY absent) le $(date -u +%F) : plus rien n'est bloqué."
+            : > "$IA_ALERT_FILE"
+          fi
           if [ -s "$IA_ALERT_FILE" ]; then
             body="$(cat "$IA_ALERT_FILE")"
             if [ -z "$num" ]; then
@@ -364,18 +370,19 @@ jobs:
               echo ia >> "$PUSH_FILE"
             else
               last=$(scripts/dernier-dit.sh "$num")
-              case "$last" in
-                *"$body"*) echo "Alerte IA déjà ouverte (#$num), inchangée." ;;
-                *)
-                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+              change=$(scripts/lignes-changees.sh "$last" "$body")
+              if [ -z "$change" ]; then
+                echo "Alerte IA déjà ouverte (#$num), inchangée."
+              else
+                gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
           $body"
-                  echo ia >> "$PUSH_FILE"
-                  ;;
-              esac
+                # a line that is gone is told in the issue, without waking the phone (#1190)
+                [ "$change" != nouvelle ] || echo ia >> "$PUSH_FILE"
+              fi
             fi
           elif [ -n "$num" ]; then
-            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "IA de nouveau autorisée le $(date -u +%F)."
+            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "$closing"
           fi
 
       # S-12.5: one open issue while a followed room stays below its threshold, closed when none
@@ -384,7 +391,9 @@ jobs:
       # reading is not judged, and nothing changes (#1174, like standby.txt below). « attente »: none cold
       # but a room not measured: said once in the open issue, so that the next cold spell is told again.
       # The lines are compared one by one: a room warm again is told, but not on the phone. « ~ Pièce B » after them:
-      # not measured, what the issue says of it stands. First line « remplacee »: a letter now names another room.
+      # not measured, what the issue says of it stands, and is said again in each comment: its return is no new
+      # cold spell (#1190). « ! Pièce B »: not measured, and the letter now names another room: what the issue
+      # says of it is taken back. First line « remplacee »: a letter of a cold room now names another one.
       - name: Alerte froid prolongé
         if: success() && steps.check.outputs.configured == 'true'
         env:
@@ -404,8 +413,8 @@ jobs:
             echo "Froid prolongé : aucune pièce froide, une pièce suivie sans relevé récent."
           elif [ "$state" != normale ]; then
             body="$(grep '^- ' "$COLD_FILE" || true)"
-            [ "$state" != attente ] || body="Plus aucune pièce relevée n'est sous le seuil. Une pièce suivie n'a pas de relevé récent : l'alerte reste ouverte en attendant."
             silent="$(sed -n 's/^~ \(.*\)$/- \1 :/p' "$COLD_FILE")"
+            moved="$(sed -n 's/^! \(.*\)$/- \1 :/p' "$COLD_FILE")"
             if [ -z "$num" ]; then
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "@$MENTION une pièce suivie est restée sous le seuil choisi :
 
@@ -415,22 +424,36 @@ jobs:
               echo froid >> "$PUSH_FILE"
             else
               last=$(scripts/dernier-dit.sh "$num")
-              told="$(printf '%s\n' "$last" | grep -e '^- ' -e '^Plus aucune pièce relevée' || true)"
-              judged="$told"
-              [ -z "$silent" ] || judged="$(printf '%s\n' "$told" | grep -vF -e "$silent" || true)"
-              if [ "$state" != remplacee ] && { [ "$body" = "$told" ] || [ "$body" = "$judged" ]; }; then
+              kept=""
+              [ -z "$silent" ] || kept="$(printf '%s\n' "$last" | grep '^- ' | grep -F -e "$silent" || true)"
+              change=$(scripts/lignes-changees.sh "$last" "$body
+          $kept")
+              waited=non; now=non
+              case "$last" in *"Plus aucune pièce relevée"*) waited=oui ;; esac
+              [ "$state" != attente ] || now=oui
+              if [ "$state" != remplacee ] && [ -z "$change" ] && [ "$waited" = "$now" ]; then
                 echo "Alerte froid déjà ouverte (#$num), inchangée."; exit 0
               fi
-              new="$(printf '%s\n' "$body" | grep -vxF -e "$last" || true)"
               intro="Mise à jour du $(date -u +%F) :"
-              [ "$state" != remplacee ] || intro="Mise à jour du $(date -u +%F), les pièces suivies ont changé :"
-              [ -z "$silent" ] || body="$body
+              if [ "$state" = remplacee ] || [ -n "$moved" ]; then
+                intro="Mise à jour du $(date -u +%F), les pièces suivies ont changé :"
+              fi
+              if [ "$state" = attente ]; then
+                body="Plus aucune pièce relevée n'est sous le seuil. Une pièce suivie n'a pas de relevé récent : l'alerte reste ouverte en attendant."
+              elif [ -n "$silent$moved" ]; then
+                body="$body
 
           Une autre pièce suivie n'a pas de relevé récent : elle n'est pas jugée."
+              fi
+              [ -z "$kept" ] || body="$body
+
+          Dernier état connu, faute de relevé récent :
+
+          $kept"
               gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$intro
 
           $body"
-              if [ "$state" = remplacee ] || { [ "$state" != attente ] && [ -n "$new" ]; }; then
+              if [ "$state" = remplacee ] || [ "$change" = nouvelle ]; then
                 echo froid >> "$PUSH_FILE"
               fi
             fi
@@ -561,18 +584,17 @@ jobs:
               echo appareil >> "$PUSH_FILE"
             else
               last=$(scripts/dernier-dit.sh "$num")
-              if [ "$state" = partiel ] && [ -z "$(printf '%s\n' "$body" | grep -vxF -e "$last")" ]; then
-                echo "Alerte appareil déjà ouverte (#$num), inchangée : relevé partiel."; exit 0
-              fi
-              case "$last" in
-                *"$body"*) echo "Alerte appareil déjà ouverte (#$num), inchangée." ;;
-                *)
-                  gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
+              change=$(scripts/lignes-changees.sh "$last" "$body")
+              [ "$state" != partiel ] || [ "$change" != retiree ] || change=""  # not read: not gone
+              if [ -z "$change" ]; then
+                echo "Alerte appareil déjà ouverte (#$num), inchangée."
+              else
+                gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "Mise à jour du $(date -u +%F) :
 
           $body"
-                  echo appareil >> "$PUSH_FILE"
-                  ;;
-              esac
+                # a line that is gone is told in the issue, without waking the phone (#1190)
+                [ "$change" != nouvelle ] || echo appareil >> "$PUSH_FILE"
+              fi
             fi
           elif [ -n "$num" ]; then
             gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Tous les appareils répondent le $(date -u +%F)."

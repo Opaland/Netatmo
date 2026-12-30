@@ -573,6 +573,7 @@ def test_the_trial_workflow_sends_to_one_slot_given_as_a_number():
 # the issue is opened or commented.
 FAKE_GH = """#!/bin/sh
 echo "$1 $2" >> "$GH_LOG"
+case "$2" in create|comment) for body; do :; done; printf '%s' "$body" > "$GH_SAID" ;; esac
 case "$*" in
   "issue list"*) echo "$FAKE_NUM" ;;
   "api "*"/comments?"*"| .id"*) [ -z "$FAKE_SAID" ] || echo 41 ;;
@@ -594,6 +595,9 @@ STEP_CASES = [
     ("Alerte IA bloquée", {"IA_ALERT_FILE": "- un\n"}, "3", "- un", "", ""),
     ("Alerte IA bloquée", {"IA_ALERT_FILE": "- un\n"}, "3", "- autre", "comment", "ia\n"),
     ("Alerte IA bloquée", {"IA_ALERT_FILE": ""}, "3", "", "close", ""),
+    # #1190: the key was removed
+    ("Alerte IA bloquée", {"IA_ALERT_FILE": "sans-cle\n"}, "3", "- un", "close", ""),
+    ("Alerte IA bloquée", {"IA_ALERT_FILE": "sans-cle\n"}, "", "", "", ""),
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "", "", "create", "froid\n"),
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "3", "- un", "", ""),
     ("Alerte froid prolongé", {"COLD_FILE": "- un\n"}, "3", "- autre", "comment", "froid\n"),
@@ -669,10 +673,24 @@ STEP_CASES = [
 ]
 
 
-@pytest.mark.parametrize(("name", "files", "num", "said", "did", "told"), STEP_CASES)
-def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
-    tmp_path, name, files, num, said, did, told
+# #1190: whole lines, never a piece of text: « one of two » is told (without the phone), the same lines in
+# another order are not, and a line that begins as another one is another line
+for _name, _file, _word in (
+    ("Alerte jetons à renouveler", "RENEW_FILE", "jeton"),
+    ("Alerte IA bloquée", "IA_ALERT_FILE", "ia"),
+    ("Alerte appareil injoignable", "DEVICE_FILE", "appareil"),
 ):
+    STEP_CASES += [
+        (_name, {_file: "- un\n"}, "3", "Bla :\n\n- un\n- deux\n\nBla.", "comment", ""),
+        (_name, {_file: "- deux\n"}, "3", "Bla :\n\n- un\n- deux", "comment", ""),
+        (_name, {_file: "- un\n- deux\n"}, "3", "Bla :\n\n- deux\n- un", "", ""),
+        (_name, {_file: "- un\n- deux\n"}, "3", "- un", "comment", f"{_word}\n"),
+        (_name, {_file: "- un\n"}, "3", "- un module", "comment", f"{_word}\n"),
+    ]
+
+
+def run_step(tmp_path, name: str, files: dict[str, str], num: str, said: str) -> tuple[list[str], str, str]:
+    """(what gh did to the issue, what the phone is told, the text written) by the step `name`."""
     step = next(s for s in steps("collect.yml", "collect") if s.get("name") == name)
     gh = tmp_path / "bin" / "gh"
     gh.parent.mkdir()
@@ -681,6 +699,7 @@ def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
     env = {
         "PATH": f"{gh.parent}{os.pathsep}{os.environ['PATH']}",
         "GH_LOG": str(tmp_path / "gh.log"),
+        "GH_SAID": str(tmp_path / "gh-said.txt"),
         "FAKE_NUM": num,
         "FAKE_SAID": said,
         "PUSH_FILE": str(tmp_path / "push.txt"),
@@ -697,12 +716,21 @@ def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
     script = re.sub(r"\$\{\{[^}]*\}\}", "exemple", step["run"])
     done = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True, check=False)  # noqa: S603, S607
     assert done.returncode == 0, done.stderr
-    log = (tmp_path / "gh.log").read_text(encoding="utf-8").splitlines() if (tmp_path / "gh.log").exists() else []
-    assert [line.split()[1] for line in log if line.split()[1] in ("create", "comment", "close")] == (
-        [did] if did else []
+    log, phone, text = (
+        (tmp_path / f).read_text(encoding="utf-8") if (tmp_path / f).exists() else ""
+        for f in ("gh.log", "push.txt", "gh-said.txt")
     )
-    push_file = tmp_path / "push.txt"
-    assert (push_file.read_text(encoding="utf-8") if push_file.exists() else "") == told
+    acts = [line.split()[1] for line in log.splitlines()]
+    return [a for a in acts if a in ("create", "comment", "close")], phone, text
+
+
+@pytest.mark.parametrize(("name", "files", "num", "said", "did", "told"), STEP_CASES)
+def test_an_alert_step_tells_the_phone_when_and_only_when_it_tells_the_issue(
+    tmp_path, name, files, num, said, did, told
+):
+    acts, phone, _text = run_step(tmp_path, name, files, num, said)
+    assert acts == ([did] if did else [])
+    assert phone == told
     # and what was written is what the notifications read
     assert push.parse_events(told) == ([push.Event(*told.split())] if told else [], 0)
 
