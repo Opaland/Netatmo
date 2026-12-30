@@ -555,6 +555,36 @@ try {
     await ctx.close();
   });
 
+  // ------------------------------------------------------------ Deux onglets : un formulaire gardé d'un bloc garde les champs tapés dans l'autre (#1190)
+  await part('deux onglets, localisation et tableau', async () => {
+    const { ctx, page } = await newPage();
+    const other = await ctx.newPage();
+    for (const p of [page, other]) {
+      await openDemo(p, base, null, 'parametres-logement');
+      await p.locator('#loc-edit').click();
+    }
+    await page.locator('#loc-commune').fill(TYPED.commune);
+    await page.locator('#loc-commune').blur();
+    await ready(other);
+    await other.bringToFront();
+    await other.locator('#loc-lat').fill(TYPED.lat);
+    await other.waitForFunction((v) => document.querySelector('#loc-commune')?.value === v, TYPED.commune, SHORT).catch(async () => errors.push(`deux onglets : la commune tapée dans l’autre est perdue (${JSON.stringify(await form(other))})`));
+    check((await form(other)).lat === TYPED.lat, 'deux onglets : la latitude tapée ici est perdue');
+    check(await other.evaluate(() => document.activeElement?.id === 'loc-lat'), 'deux onglets : le champ en cours de saisie a perdu le focus');
+    // the panel: a board named in one, another added in the other
+    const boards = (p) => p.locator('#panel-card [data-pn-board]').evaluateAll((l) => l.map((x) => x.value));
+    const n = (await boards(page)).length;
+    await other.locator('#panel-add-board').click();
+    await page.bringToFront();
+    await page.locator('#panel-card [data-pn-board="0"]').fill('Garage');
+    await page.locator('#panel-card [data-pn-board="0"]').blur();
+    await reopen(page);
+    await page.locator('#panel-card [data-pn-board]').nth(n).waitFor(SHORT).catch(() => undefined);
+    const now = await boards(page);
+    check(now[0] === 'Garage' && now.length === n + 1, `deux onglets : tableau électrique ${JSON.stringify(now)} pour ${n + 1} tableaux, le premier « Garage »`);
+    await ctx.close();
+  });
+
   // ------------------------------------------------------------ Deux onglets : le délai de verrouillage suit même pendant une saisie
   await part('deux onglets, verrouillage', async () => {
     const { ctx, page } = await newPage();

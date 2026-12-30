@@ -223,6 +223,21 @@ export function freeId(p: FloorPlan, prefix: 'p' | 'a'): string {
   for (let i = 1; ; i++) if (!used.has(`${prefix}${i}`)) return `${prefix}${i}`;
 }
 
+/** #1190: the ids given here to new items that another tab gave to its own meanwhile (`now`), and the free ones they take. */
+export function takenIds(seen: FloorPlan, typed: FloorPlan, now: FloorPlan): Map<string, string> {
+  const ids = (p: FloorPlan) => new Set(p.levels.flatMap((l) => [...l.rooms, ...l.devices].map((x) => x.id)));
+  const [before, there] = [ids(seen), ids(now)];
+  const all: FloorPlan = { levels: [...typed.levels, ...now.levels] };
+  const out = new Map<string, string>();
+  for (const id of ids(typed)) {
+    if (before.has(id) || !there.has(id)) continue;
+    const free = freeId(all, id.startsWith('a') ? 'a' : 'p');
+    out.set(id, free);
+    all.levels.push({ id: 'rdc', rooms: [], devices: [{ id: free, kind: 'volet', ref: '', x: 0, y: 0 }] });
+  }
+  return out;
+}
+
 /** Number of classes of the plan's colour ramp (--seq-1 … --seq-5). */
 export const HEAT_CLASSES = 5;
 const MID = Math.ceil(HEAT_CLASSES / 2);

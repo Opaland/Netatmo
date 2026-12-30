@@ -58,7 +58,7 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
     ${message ? alertHtml(message.ok ? 'info' : 'bad', esc(message.text), { role: 'status' }) : ''}
   </section>`);
   const keep = (ranges: TypedRange[], done: string) =>
-    void setTypedRanges(ranges).then((kept) => {
+    void setTypedRanges(ranges, typed).then((kept) => {
       message = { ok: true, text: kept ? `${done}.` : `${done} (gardées jusqu’au verrouillage seulement : cet appareil n’a pas pu les chiffrer).` };
       if (el.isConnected) mountOffPeak(el, repo);
     });

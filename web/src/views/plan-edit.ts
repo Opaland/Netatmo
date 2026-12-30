@@ -91,7 +91,11 @@ function commit(card: HTMLElement, repo: () => string, next: FloorPlan, redraw: 
   const saved = setPlanDraft(next);
   if (redraw === 'all') mountPlanEditor(card, repo);
   else drawParts(card, repo, next);
-  void saved.then((ok) => !ok && card.isConnected && mountPlanEditor(card, repo));
+  void saved.then(({ kept, renamed }) => {
+    const id = selected && renamed.get(selected);
+    if (id) selected = id; // #1190: another tab had just given this id to its own item
+    if ((!kept || id) && card.isConnected) mountPlanEditor(card, repo);
+  });
 }
 
 // ------------------------------------------------------------------ drawing
@@ -376,8 +380,13 @@ function bindDrawing(card: HTMLElement, repo: () => string) {
         shape.removeEventListener('pointerup', end);
         shape.removeEventListener('pointercancel', end);
         selected = id;
-        if (moved) commit(card, repo, p);
-        else mountPlanEditor(card, repo);
+        const next = working(); // #1190: another tab may have drawn during the gesture
+        const y = moved ? itemOf(levelOf(next), id) : undefined;
+        if (!y) return mountPlanEditor(card, repo);
+        y.x = x.x;
+        y.y = x.y;
+        clamp(y);
+        commit(card, repo, next);
       };
       shape.addEventListener('pointermove', move);
       shape.addEventListener('pointerup', end);

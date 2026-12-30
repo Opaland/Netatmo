@@ -12,7 +12,8 @@ import { datasetDoc, ds, onLock } from '../app';
 import { alertHtml } from '../components';
 import { type Dataset, loadSolarDoc } from '../data';
 import { onCard } from '../events';
-import { loadNote, saveNote } from '../local-store';
+import { loadNote, updateNote } from '../local-store';
+import { merge } from '../merge';
 import { hasToken, putSecret } from '../settings';
 import {
   type HomeLocation,
@@ -48,7 +49,11 @@ let message: { ok: boolean; text: string } | null = null;
 let draft: LocationDraft | null = null;
 /** The dataset whose stored draft was taken up (once: « Annuler » must not bring it back). */
 let adoptedFor: Dataset | null = null;
-let saving: Promise<unknown> = Promise.resolve();
+/** The last change of this tab, and how to draw the form again. */
+let last = 0;
+let redrawForm: (() => void) | null = null;
+/** The form as last drawn, before anything is typed in it. */
+let drawn: LocationDraft | null = null;
 // what was typed is forgotten in memory on lock, like the decrypted data (it stays encrypted)
 onLock(() => {
   editing = false;
@@ -56,14 +61,25 @@ onLock(() => {
   message = null;
   draft = null;
   adoptedFor = null;
+  drawn = null;
+  redrawForm = null;
 });
 
-/** Keep the draft (null: drop it) on this device, encrypted, one write after the other. */
-function persist() {
+/**
+ * Keep the form as typed over the one shown (null: drop the draft) on this device, encrypted. #1190: what
+ * another tab typed meanwhile in the other fields stays, and shows here.
+ */
+export async function keepLocationDraft(shown: LocationDraft | null, typed: LocationDraft | null) {
   const d = ds;
   if (!d) return;
-  saving = saving.then(() => (ds === d ? saveNote(NOTE, d.source, d.key, draft) : false));
+  const mine = ++last;
+  draft = typed;
+  const { value } = await updateNote<LocationDraft | null>(NOTE, d.source, d.key, parseLocationDraft, null, (now) => typed && (shown && now ? merge(shown, typed, now) : typed), (v) => v === null);
+  if (ds !== d || mine !== last || !value || JSON.stringify(value) === JSON.stringify(typed)) return;
+  draft = value;
+  redrawForm?.();
 }
+export const locationDraft = () => draft;
 
 const emptyRoof = (): Record<keyof Roof, string> => ({ name: '', azimuth: '', tilt: '', kwc: '', loss: '' });
 /** The form's values for a saved location (or an empty form). */
@@ -149,17 +165,21 @@ export function mountLocation(card: HTMLElement | null, repo: () => string) {
       <p class="hint muted">${demo ? 'Démo : une localisation fictive ; rien n’est envoyé.' : hasToken() ? 'Le jeton GitHub doit avoir la permission « Secrets » en écriture.' : `Connectez un jeton GitHub (${GEAR}Sources de données, permission Secrets) pour enregistrer.`}</p>
     </details>`);
   const rerender = () => mountLocation(card, repo);
+  drawn = f;
+  redrawForm = () => {
+    if (!card.isConnected || !editing || !draft) return;
+    if (draft.roofs.length !== read(card).roofs.length) return rerender();
+    write(card, draft); // in place: the caret stays in the field being typed
+  };
   /** Keep what is typed, then redraw (a message or a roof more must not lose it). */
   const redraw = (next: LocationDraft) => {
-    draft = next;
-    persist();
+    void keepLocationDraft(draft ?? f, next);
     rerender();
   };
   /** Leave the form: the draft is dropped, here and on this device. */
   const close = () => {
     editing = false;
-    draft = null;
-    persist();
+    void keepLocationDraft(null, null);
   };
   card.querySelector('#loc-edit')?.addEventListener('click', () => {
     editing = true;
@@ -217,8 +237,8 @@ onCard({
   input(t) {
     const card = t.closest<HTMLElement>('#location-card');
     if (!card || !editing || !ds) return false;
-    draft = read(card);
-    persist();
+    const shown = draft ?? drawn;
+    void keepLocationDraft(shown, read(card));
     return true;
   },
 });
@@ -237,6 +257,13 @@ function read(card: HTMLElement): LocationDraft {
       (fs) => Object.fromEntries(ROOF_FIELDS.map((k) => [k, fs.querySelector<HTMLInputElement>(`[data-f="${k}"]`)?.value ?? ''])) as Record<keyof Roof, string>,
     ),
   };
+}
+
+/** The draft into the fields that say something else. */
+function write(card: HTMLElement, l: LocationDraft) {
+  const set = (el: HTMLInputElement | HTMLSelectElement | null, v: string) => void (el && el.value !== v && (el.value = v));
+  for (const k of ['commune', 'lat', 'lon', 'precision'] as const) set(card.querySelector(`#loc-${k}`), l[k]);
+  card.querySelectorAll<HTMLElement>('[data-roof]').forEach((fs, i) => ROOF_FIELDS.forEach((k) => set(fs.querySelector(`[data-f="${k}"]`), l.roofs[i][k])));
 }
 
 /** The draft with its numbers parsed (a French comma accepted), for parseLocation. */
