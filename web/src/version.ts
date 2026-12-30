@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Impression : les graphiques gardent leurs couleurs et les tableaux tiennent dans la page.',
-  'Le bouton Retour vous ramène là où vous étiez.',
-  'Au clavier, un appui ne vous renvoie plus en haut de la page.',
+  'Première installation : une période refusée ne bloque plus toute l’année.',
+  'Une alerte réglée puis revenue prévient de nouveau.',
+  'L’alerte « IA bloquée » se ferme quand la clé est retirée.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
