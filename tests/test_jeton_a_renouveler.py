@@ -107,7 +107,7 @@ def test_a_removed_source_keeps_its_last_success_only():
     s.failed("ia", "HTTP 401", auth=True)
     s.forget_removed()
     # #1190: what brings the same secret back is set aside, under a key nothing reads
-    aside = {"credential": "abc", "since": "2026-01-01"}
+    aside = {"credential": "abc", "since": "2026-01-01", "on": s.now[:10]}
     assert s.state["linky"] == {"ok": ok, "removed": aside} and "linky-30min" not in s.state
     assert s.state["open-meteo"] == failed
     assert to_renew(s.state, date(2026, 12, 29)) == ["ia"]
@@ -178,7 +178,18 @@ def test_a_secret_missing_one_night_keeps_its_estimated_expiry():
         assert not {"credential", "expires", "auth_expired", "since"} & set(st)
         assert to_renew(away, date(2030, 1, 1)) == [] and _expiry_label(st) == "—"
     back = _linky_night(away, "2026-12-30", "tok")["linky"]
-    assert back["expires"] == expires and back["since"] == "2024-02-01" and "removed" not in back
+    assert back["expires"] == expires and back["since"] == "2024-02-01" and not {"removed", "on"} & set(back)
     # another secret is a new token: a new lifetime
     new = _linky_night(away, "2026-12-30", "autre")["linky"]
     assert new["since"] == "2026-12-30" and new["expires"] > expires and "removed" not in new
+
+
+def test_a_secret_removed_for_good_is_forgotten_after_a_month():
+    """The hash of a deleted secret stayed in the archive for ever."""
+    state = _linky_night({}, "2026-01-01", "tok")
+    seen = []
+    for n in range(1, 40):
+        state = _linky_night(state, (date(2026, 1, 1) + timedelta(days=n)).isoformat(), None)
+        seen.append("removed" in state["linky"])
+    assert seen == [True] * 31 + [False] * 8  # the first night without it, then 30 days
+    assert set(state["linky"]) == {"ok"}

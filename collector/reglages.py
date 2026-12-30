@@ -117,6 +117,7 @@ def _warn(msg: str) -> None:
 # Conso API consent / token lifetime when the token carries no date: 3 years (à vérifier).
 LINKY_CONSENT_DAYS = 3 * 365
 EXPIRY_WARNING_DAYS = 30
+REMOVED_DAYS = 30  # a secret gone for longer is forgotten: its hash and first day are dropped
 RENEW = {
     "linky": "nouvel accord sur conso.boris.sh, puis secret ENEDIS_TOKEN",
     "netatmo": "nouveau refresh token (scope read_station) sur dev.netatmo.com, puis secret NETATMO_REFRESH_TOKEN",
@@ -147,7 +148,7 @@ class Sources:
         st = self.state.setdefault(name, {})
         aside = st.pop("removed", None) or {}  # #1190: the same secret, back after a night without it
         if aside.get("credential") == digest:
-            st.update(aside)
+            st.update({k: v for k, v in aside.items() if k != "on"})
         if st.get("credential") != digest:
             for key in ("since", "auth_expired", "refused_since", "expires", "expires_estimated"):
                 st.pop(key, None)
@@ -196,7 +197,9 @@ class Sources:
         """#1186: a source whose secret is gone (not `used` by this collection) asks for nothing more:
         neither its token nor its last failure is kept, only its last success. The Linky curve goes with
         the Linky token. #1190: the hash and the first day of the secret are set aside under `removed`, which
-        nothing displays: a secret missing one night does not start a new lifetime when it comes back."""
+        nothing displays: a secret missing one night does not start a new lifetime when it comes back.
+        After REMOVED_DAYS days (`on`: the first night without it), they are forgotten too."""
+        today = self.now[:10]
         for name in list(self.state):
             token = name.removesuffix("-30min")
             if token not in RENEW or token in self.used:
@@ -205,6 +208,10 @@ class Sources:
             kept = {k: v for k, v in st.items() if k in ("ok", "note", "removed")}
             if "since" in st:
                 kept["removed"] = {k: st[k] for k in ("credential", "since") if k in st}
+            if "removed" in kept:
+                kept["removed"] = {"on": today, **kept["removed"]}
+                if date.fromisoformat(today) - date.fromisoformat(kept["removed"]["on"]) > timedelta(days=REMOVED_DAYS):
+                    del kept["removed"]
             if "ok" in kept:
                 self.state[name] = kept
             else:
