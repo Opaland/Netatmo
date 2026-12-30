@@ -54,8 +54,8 @@ import {
 import { html } from '../trusted';
 import { alertHtml, legend, tile } from '../components';
 import { countedHtml } from './counted';
-import { comparison } from './offer-comparison';
-import { NO_BASE_TEXT, comparedOffers } from '../analysis';
+import { cheapestText, comparison, currentOffer } from './offer-comparison';
+import { NO_BASE_TEXT } from '../analysis';
 import { MIN_OFFER_DAYS, noOffersText } from '../ev';
 import { periodAt } from '../offers';
 import { lazyCard } from '../lazy';
@@ -555,6 +555,9 @@ const noComparison = () =>
     ? 'Pas encore de comparaison : aucun jour relevé des 12 derniers mois n’a à la fois un tarif réglementé et une couleur Tempo connus.'
     : 'Comparateur disponible avec les tarifs réglementés et les jours Tempo (prochaine collecte).';
 
+/** The reference of the chart, called the home's offer only when it is. */
+const hphcName = () => (currentOffer()?.offer === 'hphc' ? 'votre offre heures pleines / creuses' : 'l’offre heures pleines / creuses');
+
 function comparatorCard() {
   if (tenant().on) return tenantNote('Le comparateur d\'offres est masqué'); // S-12.6
   if (!ds!.offers.size || !ds!.tempo.rows.length) return '';
@@ -571,21 +574,13 @@ function comparatorCard() {
   // #1002: said over the last twelve months, as « Où sont les économies ? » and Outils; the years are in the chart
   const said = year.hphc.days ? year : all;
   const span = !year.hphc.days ? 'sur la période' : year.hphc.days >= 360 ? 'sur les 12 derniers mois' : `sur les ${year.hphc.days} jours chiffrables des 12 derniers mois`;
-  const tot = (k: 'base' | 'hphc' | 'tempo') => said[k].energy + said[k].subscription;
-  const best = comparedOffers(said).reduce<'base' | 'hphc' | 'tempo'>((a, b) => (tot(b) < tot(a) ? b : a), 'hphc');
-  const names = { base: 'Base', hphc: 'Heures pleines / creuses', tempo: 'Tempo' };
-  const diff = tot('hphc') - tot(best);
   return `<section class="card">
     <h2>Quelle offre EDF aurait coûté le moins ? <small class="muted">tarifs réglementés, ${WITH_SUBSCRIPTION}, ${scope === 'logement' ? 'tout le logement' : 'radiateurs et chauffe-eau'}, ${said.hphc.days} jours</small></h2>
-    <p class="period-total">${
-      best === 'hphc'
-        ? `Votre option <strong>heures pleines / creuses</strong> a été la moins chère ${span}.`
-        : `En <strong>${names[best]}</strong>, vous auriez payé <strong>${fmtEur(diff)}</strong> de moins qu'en heures pleines / creuses ${span}.`
-    }</p>
+    <p class="period-total">${cheapestText(said, currentOffer()?.offer ?? null, span)}</p>
     ${powerControl()}
     ${simWarning()}
     ${said.base.days ? '' : `<p class="hint" id="offers-nobase">${esc(NO_BASE_TEXT)}</p>`}
-    <div class="chart" id="offers-chart" role="img" aria-label="Écart de coût de ${said.base.days ? 'Base et de Tempo' : 'Tempo'} avec votre offre heures pleines / creuses, par année"></div>
+    <div class="chart" id="offers-chart" role="img" aria-label="Écart de coût de ${said.base.days ? 'Base et de Tempo' : 'Tempo'} avec ${hphcName()}, par année"></div>
     <div id="offers-table"></div>
     <p class="hint muted">Recalcul jour par jour aux tarifs réglementés en vigueur (CRE, open data), abonnement compris, ${state.simKva === null ? 'avec la puissance de votre contrat' : `à la puissance simulée (${state.simKva} kVA)`}. Périmètre : ${
       scope === 'logement'
@@ -603,7 +598,7 @@ function drawComparator() {
   // #1035: a year without a Base total (above 15 kVA) has no bar and no figure, never 0 €
   const cost = (r: (typeof rows)[number]['r'], k: 'base' | 'hphc' | 'tempo') => Math.round(r[k].energy + r[k].subscription);
   const hasBase = rows.some((p) => p.r.base.days > 0);
-  // #306: the gap to the current offer (heures pleines / creuses) is the question; grouped bars
+  // #306: the gap to heures pleines / creuses is the question; grouped bars
   // of 1 800 € hid a 15 € gap. Neutral colours: no offer wears a usage or room colour (#300).
   const days = rows.map((p) => (p.r.hphc.days < 360 ? `${p.r.hphc.days} jours de données` : null));
   const gap = (k: 'base' | 'tempo') => rows.map((p) => (p.r[k].days ? cost(p.r, k) - cost(p.r, 'hphc') : null));
@@ -620,7 +615,7 @@ function drawComparator() {
     partial: rows.map((p) => p.r.hphc.days < 360),
     mark: { value: 0, label: '' },
   });
-  chartCaption(el, 'Écart avec votre offre heures pleines / creuses (ligne 0) : sous zéro, l’offre aurait coûté moins cher ; au-dessus, plus cher. Barres hachurées : année incomplète.');
+  chartCaption(el, `Écart avec ${hphcName()} (ligne 0) : sous zéro, l’offre aurait coûté moins cher ; au-dessus, plus cher. Barres hachurées : année incomplète.`);
   document.getElementById('offers-table')!.innerHTML = html(tableToggle(
     table(
       ['Année', ...(hasBase ? ['Base'] : []), 'Heures pleines / creuses', 'Tempo'],
