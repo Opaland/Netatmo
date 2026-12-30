@@ -141,6 +141,15 @@ describe('le budget dans les premiers jours', () => {
     expect(at(home('2026-01-02', 20), '2026-01-02').alert).toBe(false);
     expect(mem.has(LS_BUDGET_ALERT)).toBe(false);
   });
+  it('la mémoire d’avant la mise à jour (« 1 ») garde l’alerte de l’année en cours, une fois', () => {
+    const last = '2026-07-15';
+    mem.set(LS_BUDGET_ALERT, '1');
+    expect(at(home(last, 22.4), last).alert).toBe(true); // ≈ 1 635 €: above, within the margin
+    expect(mem.get(LS_BUDGET_ALERT)).toBe('2026');
+    mem.set(LS_BUDGET_ALERT, '1');
+    expect(at(home(last, 20), last).alert).toBe(false); // back under: forgotten
+    expect(mem.has(LS_BUDGET_ALERT)).toBe(false);
+  });
   it('au-dessus en juillet : l’alerte reste jusqu’à repasser sous le budget', () => {
     const last = '2026-07-15';
     expect(at(home(last, 24), last).alert).toBe(true); // ≈ 1 750 €
