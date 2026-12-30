@@ -234,6 +234,26 @@ describe('#1195 : sur l’Accueil et en vue simple', () => {
     for (const out of [page, home]) expect(out).toMatch(/hier 21,0 °C Il fait bon\. Mesure prise sur le radiateur : le thermomètre de la pièce est muet ce mois-ci\./);
     expect(page).toMatch(/En janvier, en moyenne 21 °C/);
   });
+  it('en vue simple, le 1er du mois : un seul jour manquant ne rend pas le thermomètre muet, deux oui (#1190)', () => {
+    const first = (missing: string[]) => {
+      vi.useFakeTimers({ now: new Date('2026-01-02T08:00:00Z') });
+      const station = salon(8, 1, 24, 18);
+      const daily = station.daily.m as unknown as Record<string, unknown>;
+      for (const d of ['2025-12-30', '2025-12-31']) daily[d] = daily[FROM];
+      for (const d of missing) delete daily[d];
+      load({ station });
+      const raw = h.raw as Dataset;
+      h.ds = h.raw = { ...raw, records: raw.records.filter((r) => r.day <= FROM), temps: new Map([...raw.temps].map(([r, t]) => [r, new Map([...t].filter(([d]) => d <= FROM))])), meta: { ...raw.meta, last_day: FROM } } as Dataset;
+      (h.state as { pinnedRoom: string }).pinnedRoom = 'salon';
+      const view = { innerHTML: '' };
+      SIMPLE_PAGES.accueil!.render(view as unknown as HTMLElement, { page: 'accueil' });
+      return text(String(view.innerHTML));
+    };
+    const one = first([FROM]);
+    expect(one).toMatch(/le 31 décembre 18,0 °C|avant-hier 18,0 °C/);
+    expect(one).not.toContain('muet ce mois-ci');
+    expect(first([FROM, '2025-12-31'])).toMatch(/hier 21,0 °C Il fait bon\. Mesure prise sur le radiateur : le thermomètre de la pièce est muet ce mois-ci\./);
+  });
   it('en vue simple, un module muet depuis dix jours ne dit rien d’aujourd’hui ; un radiateur muet n’arrête pas le module', () => {
     const old = myRoom((daily) => {
       for (const d of Object.keys(daily)) if (d > '2026-01-20') delete daily[d];
