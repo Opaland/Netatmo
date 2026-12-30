@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Après un arrêt de la collecte, les jours et les heures manquants sont rattrapés.',
-  'La courbe Linky publiée en retard n’est plus perdue.',
-  'Une année sans relevé n’empêche plus l’application de s’ouvrir.',
+  'Un même froid n’est annoncé qu’une fois, avec sa date de début.',
+  'L’analyse du mois ne confond plus heures creuses et heures pleines.',
+  'Une notification ne parle plus de nuit perdue quand la nuit est bien enregistrée.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

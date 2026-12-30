@@ -1,5 +1,27 @@
 # Historique des versions
 
+## v3.8.2 — 30 décembre 2026 : des alertes et des textes plus justes
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Alerte froid prolongé** : un même froid n'est annoncé qu'une fois, avec la date de son premier jour ; l'issue dit quand
+  une pièce s'est réchauffée ou quand une autre a pris sa place.
+- **Notification** : un document mis de côté n'est plus annoncé comme une nuit perdue.
+- **Veille en hausse** : l'alerte ne dit plus, en se fermant, que la veille est redescendue quand elle a seulement duré.
+- **Analyse du mois** : les kWh en heures creuses et en heures pleines sont nommés, et seulement quand on peut les
+  distinguer ; l'IA ne peut plus les intervertir.
+- **Textes de l'IA** : un texte impossible à écrire n'empêche plus les autres, et une prise nommée « chauffe-eau » ne bloque
+  plus l'analyse.
+- **Changer la phrase de passe** ne fait plus oublier ce que l'IA a dépensé lors d'une nuit non enregistrée (#1190).
+
+### Application
+
+#### Bugs corrigés
+
+- **Alerte froid** : les réglages précisent que la date du premier jour froid est publique.
+
 ## v3.8.1 — 30 décembre 2026 : une collecte qui rattrape son retard
 
 ### Moteur (collecteur)
