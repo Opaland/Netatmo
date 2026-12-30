@@ -2,11 +2,11 @@
 // stove burning (collector/stove.py, meta.stove_fires: rooms near the stove warming up at 0 W after
 // sunset), as a calendar, with how sure each one is, and the owner's answers to « poêle allumé ce
 // soir ? » (kept encrypted on this device, local-store.ts) to check the detection.
-import { ds, rerender } from '../app';
+import { ds, onDatasetLoaded, rerender } from '../app';
 import { addDays } from '../aggregate';
 import { alertHtml, countedNote } from '../components';
 import { dayLong, localDay, monthLong, ofMonth } from '../glossary';
-import { loadNote, saveNote } from '../local-store';
+import { loadNote, noteKept, updateNote } from '../local-store';
 import { type Answers, RISE_MIN, type StoveFires, checkAnswers, fireClarity, isCovered, parseAnswers, slotTime, spanText } from '../stove-fires';
 import { html } from '../trusted';
 import { esc } from '../ui';
@@ -17,7 +17,9 @@ import { GEAR } from '../icons';
 const NOTE = 'stove-answers';
 let answers: Answers = new Map();
 let loadedFor: object | null = null;
-let saved = true;
+onDatasetLoaded(() => (loadedFor = null));
+/** As kept: a plain object, by day. */
+const validAnswers = (v: unknown): Record<string, boolean> => Object.fromEntries(parseAnswers(v));
 /** Months shown open (the newest); the older ones in a fold. */
 const OPEN_MONTHS = 2;
 
@@ -56,9 +58,9 @@ export function renderFires(el: HTMLElement) {
   if (loadedFor !== d) {
     loadedFor = d;
     answers = new Map();
-    void loadNote<Answers>(NOTE, d.source, d.key, (v) => parseAnswers(v), new Map()).then((v) => {
-      if (ds !== d || !v.size) return;
-      answers = v;
+    void loadNote(NOTE, d.source, d.key, validAnswers, {}).then((v) => {
+      if (ds !== d || !Object.keys(v).length) return;
+      answers = parseAnswers(v);
       if (el.isConnected) renderFires(el);
       else rerender();
     });
@@ -74,7 +76,7 @@ export function renderFires(el: HTMLElement) {
         <button type="button" class="btn secondary" data-fire-answer="no" aria-pressed="${said === false}">Non</button>
         ${said !== undefined ? '<button type="button" class="link" data-fire-answer="none">Effacer ma réponse</button>' : ''}
       </div>
-      ${saved ? '' : alertHtml('warn', 'Cet appareil n’a pas pu garder la réponse chiffrée : elle durera jusqu’au verrouillage.', { role: 'status' })}
+      ${noteKept(NOTE, d.source) ? '' : alertHtml('warn', 'Cet appareil n’a pas pu garder la réponse chiffrée : elle durera jusqu’au verrouillage.', { role: 'status' })}
     </div>`;
   if (!f || !f.covered.length) {
     el.innerHTML = html(`<section class="card" id="fires-card" aria-labelledby="fires-title">
@@ -116,13 +118,16 @@ function wire(el: HTMLElement) {
       const d = ds;
       if (!d) return;
       const day = localDay();
-      const next = new Map(answers);
-      if (b.dataset.fireAnswer === 'none') next.delete(day);
-      else next.set(day, b.dataset.fireAnswer === 'yes');
-      answers = next;
       const focus = b.dataset.fireAnswer;
-      void saveNote(NOTE, d.source, d.key, Object.fromEntries(next)).then((ok) => {
-        saved = ok;
+      const change = (now: Record<string, boolean>) => {
+        const next = parseAnswers(now);
+        if (focus === 'none') next.delete(day);
+        else next.set(day, focus === 'yes');
+        return Object.fromEntries(next);
+      };
+      void updateNote(NOTE, d.source, d.key, validAnswers, {}, change).then(({ value }) => {
+        if (ds !== d) return;
+        answers = parseAnswers(value);
         if (!el.isConnected) return;
         renderFires(el);
         el.querySelector<HTMLElement>(`[data-fire-answer="${focus === 'none' ? 'yes' : focus}"]`)?.focus();

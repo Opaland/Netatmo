@@ -8,23 +8,20 @@ import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { addDays, minusYears } from '../aggregate';
 import { type Breakdown, type Declared, type Part, type Plug, breakdown, kwhPerYear, parseDeclared, plugsFrom } from '../breakdown';
 import { list, countedNote } from '../components';
-import { openLocal } from '../crypto';
-import { writeSealed } from '../local-store';
+import { loadNote, updateNote } from '../local-store';
 import { type Curve, lastCurveDay, measuredWattsCached, standbyTalon } from '../curve';
-import { type Dataset, loadCurve, loadHourly, loadMeross } from '../data';
+import { loadCurve, loadHourly, loadMeross } from '../data';
 import { memo } from '../memo';
-import { readPref } from '../money';
 import { readShellyPrefs } from '../shelly-prefs';
 import { html } from '../trusted';
 import { coverage, coveredText } from '../meter';
 import { INCOMPLETE } from '../periods';
 import { activeRooms, avgPrice, esc, fmtEur, lastDay, nf0, table, tableToggle } from '../ui';
-import { NS } from '../scope';
 
 // #247: what the card needs, loaded for the dataset shown (a late result of another one is dropped).
 const doc = datasetDoc((d) =>
   Promise.all([
-    loadDeclared(d),
+    loadNote(NOTE, d.source, d.key, validList, []),
     curveYears() ? loadCurve(d) : Promise.resolve(new Map<string, number>()),
     // #251: only the hourly years the tab's periods reach (12 months), not the whole history.
     d.linky.size ? loadHourly(d, addDays(minusYears(d.meta.last_day ?? lastDay()), 1)).catch(() => null) : Promise.resolve(null),
@@ -42,25 +39,17 @@ onDatasetLoaded(() => {
   formMsg = '';
 });
 
-const lsKey = (d: Pick<Dataset, 'source'> = ds!) => `${NS}:postes:${d.source}`;
+const NOTE = 'postes';
+const validList = (v: unknown): Declared[] => (Array.isArray(v) ? (v as Declared[]).filter((d) => typeof parseDeclared(d.name, String(d.watts), String(d.hours)) !== 'string') : []);
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const kwh = (v: number) => `${v < 10 ? nf1.format(v) : nf0.format(v)} kWh`;
 
-async function loadDeclared(d: Dataset): Promise<Declared[]> {
-  const raw = readPref(lsKey(d));
-  if (!raw) return [];
-  try {
-    const list = await openLocal<Declared[]>(JSON.parse(raw), d.key);
-    return Array.isArray(list) ? list.filter((d) => typeof parseDeclared(d.name, String(d.watts), String(d.hours)) !== 'string') : [];
-  } catch {
-    return []; // written with another passphrase
-  }
-}
-
-async function saveDeclared(list: Declared[], card: HTMLElement) {
-  declared = list;
-  // #139: never over an unreadable note (kept, see sealed-notes.ts)
-  formMsg = (await writeSealed(lsKey(), ds!.key, list, !list.length)) ? '' : 'Enregistré jusqu’au verrouillage seulement.';
+async function saveDeclared(change: (now: Declared[]) => Declared[], card: HTMLElement) {
+  const d = ds!;
+  const { value, kept } = await updateNote(NOTE, d.source, d.key, validList, [], change, (l) => !l.length);
+  if (ds !== d) return; // #247: locked or another dataset since
+  declared = value;
+  formMsg = kept ? '' : 'Enregistré jusqu’au verrouillage seulement.';
   renderBreakdownCard(card, range);
 }
 
@@ -162,12 +151,15 @@ export function renderBreakdownCard(card: HTMLElement, r: { from: string; to: st
       card.querySelector('#bd-msg')!.textContent = d;
       return;
     }
-    void saveDeclared([...(declared ?? []), d].slice(0, 30), card);
+    void saveDeclared((now) => [...now, d].slice(0, 30), card);
   });
   card.querySelectorAll<HTMLButtonElement>('[data-bd-remove]').forEach((btn) =>
     btn.addEventListener('click', () => {
-      const i = Number(btn.dataset.bdRemove);
-      void saveDeclared((declared ?? []).filter((_d, j) => j !== i), card);
+      const gone = JSON.stringify((declared ?? [])[Number(btn.dataset.bdRemove)]);
+      void saveDeclared((now) => {
+        const at = now.findIndex((x) => JSON.stringify(x) === gone); // the same appliance twice: one of them
+        return now.filter((_d, j) => j !== at);
+      }, card);
     }),
   );
 }

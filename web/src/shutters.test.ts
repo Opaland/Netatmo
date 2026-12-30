@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addDays } from './aggregate';
 import type { Hourly, Weather } from './analysis';
-import { type VoletsDoc, compareShutters, evenings, lastReceived, loadNotes, nightHours, nights, notesCsv, parseNotesCsv, recentFailures, saveNotes, shutterNames, summarize } from './shutters';
+import { type VoletsDoc, changeNotes, compareShutters, evenings, lastReceived, loadNotes, nightHours, nights, notesCsv, parseNotesCsv, recentFailures, shutterNames, summarize } from './shutters';
 
 describe('shutters notes (S-9.6)', () => {
   beforeEach(() => {
@@ -18,7 +18,7 @@ describe('shutters notes (S-9.6)', () => {
 
   it('keeps sorted, unique, valid dates on the device', () => {
     expect(loadNotes('data')).toEqual([]);
-    saveNotes(['2025-01-03', '2025-01-01', '2025-01-03', 'nope'], 'data');
+    changeNotes(() => ['2025-01-03', '2025-01-01', '2025-01-03', 'nope'], 'data');
     expect(loadNotes('data')).toEqual(['2025-01-01', '2025-01-03']);
   });
 

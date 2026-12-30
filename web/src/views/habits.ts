@@ -5,8 +5,7 @@
 import { MONTHS_SHORT, addDays, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded, rerender } from '../app';
 import { calendarChart } from '../charts';
-import { openLocal } from '../crypto';
-import { writeSealed } from '../local-store';
+import { loadNote, noteKept, updateNote } from '../local-store';
 import { loadRoomState } from '../data';
 import { bedroomGrouping } from '../windows';
 import { AUTO_AWAY_DELAY_H, type AwayRun, absenceSaving, homeAbsences, roomOnlyAway, shiftBack } from '../away';
@@ -36,7 +35,7 @@ import { currentHcHp } from './waterheater';
 import { cutDays } from './quality';
 import { html } from '../trusted';
 import { onCard } from '../events';
-import { NS, lsKey, sourceKey } from '../scope';
+import { lsKey, sourceKey } from '../scope';
 import { alertHtml, switchField, countedText } from '../components';
 
 const num1 = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
@@ -156,7 +155,6 @@ function teleworkCard(): string {
 
 // ------------------------------------------------------------------ S-4.10 absences
 let cachedEdits: AbsenceEdits | null = null;
-let persisted = true; // false: the key cannot encrypt (remembered by an older version), edits last until locking
 let detected: { key: string; list: Period[] } | null = null;
 let byMode: Period[] | null = null; // S-13.4: absences confirmed by the setpoint mode
 let runs: AwayRun[] = []; // S-13.7: the same, with their hours
@@ -167,7 +165,6 @@ onDatasetLoaded(() => {
   byMode = null;
   runs = [];
   roomOnly = new Map();
-  persisted = true;
 });
 
 async function loadModeAbsences() {
@@ -209,27 +206,22 @@ export function periodHours(p: Period, run: AwayRun | null, earlier: boolean): [
   }
   return days;
 }
-const lsAbsences = () => `${NS}:absences:${ds!.source}`;
+const NOTE = 'absences';
+const validEdits = (v: unknown): AbsenceEdits => ({ ...NO_EDITS, ...(v as AbsenceEdits) });
 
 async function loadEdits(): Promise<AbsenceEdits> {
   if (cachedEdits) return cachedEdits;
   const d = ds!;
-  const raw = readPref(lsAbsences());
-  let edits = NO_EDITS;
-  if (raw) {
-    try {
-      edits = { ...NO_EDITS, ...(await openLocal<AbsenceEdits>(JSON.parse(raw), d.key)) };
-    } catch {
-      /* written with another passphrase: start again */
-    }
-  }
+  const edits = await loadNote(NOTE, d.source, d.key, validEdits, NO_EDITS);
   if (ds === d) cachedEdits = edits;
   return edits;
 }
 
-async function saveEdits(edits: AbsenceEdits) {
-  cachedEdits = edits;
-  persisted = await writeSealed(lsAbsences(), ds!.key, edits); // #139: never over an unreadable note
+async function saveEdits(change: (now: AbsenceEdits) => AbsenceEdits) {
+  const d = ds!;
+  const { value } = await updateNote(NOTE, d.source, d.key, validEdits, NO_EDITS, change);
+  if (ds !== d) return; // #247: locked or another dataset since
+  cachedEdits = value;
   rerender();
 }
 
@@ -318,7 +310,7 @@ function absenceCard(list: ReturnType<typeof absences>, edits: AbsenceEdits): st
     </div>
     <div id="abs-refused" role="status"></div>
     ${edits.dismissed.length ? `<button type="button" class="link" id="abs-restore">Rétablir les ${edits.dismissed.length} période${edits.dismissed.length > 1 ? 's' : ''} écartée${edits.dismissed.length > 1 ? 's' : ''}</button>` : ''}
-    ${persisted ? '' : '<p class="hint muted">Vos corrections dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
+    ${noteKept(NOTE, ds!.source) ? '' : '<p class="hint muted">Vos corrections dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
     <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint">Un jour est « vide » quand, par temps froid (moins de 12 °C dehors), le chauffage reste sous ${nf0.format(ABSENCE_RATIO * 100)} % de ce qu'annonce la signature énergétique de la saison ; hors saison de chauffe, quand les autres usages relevés par le compteur Linky (compteur moins radiateurs et chauffe-eau) tombent sous ${nf0.format(LINKY_RATIO * 100)} % de leur médiane des 60 jours précédents. ${ABSENCE_MIN_DAYS} jours vides d'affilée ou plus font une absence probable.${byMode !== null && ds!.meta.has_roomstate ? ' Quand le relevé horaire de l\'état des pièces montre le mode <strong>absence</strong> ou <strong>hors-gel</strong> (dans toutes les pièces), la période est « confirmée par le mode de consigne », même courte, et ses heures de début et de fin sont reconstituées à l\'heure près à partir des heures en mode absent du premier et du dernier jour ; la consommation reste le repli les jours sans relevé. L\'<strong>économie estimée</strong> compare le chauffage mesuré à celui qu\'annonce la signature énergétique à la même météo, au prorata des heures d\'absence, au prix moyen du kWh.' : ''} Le <strong>chauffe-eau</strong> est compté en entier pendant l\'absence (personne ne tire d\'eau chaude), au prix ${hp ? `heures creuses (${hp.hc.toLocaleString('fr-FR', { maximumFractionDigits: 4 })} €/kWh, ${esc(hp.source)})` : 'moyen du kWh'} ; sous ${num1(WATER_CUT)} kWh par jour, il est tenu pour coupé. Tout n\'est pas évitable : au retour, le ballon se réchauffe une fois.</p>
       <p class="hint muted">Les absences sont calculées sur cet appareil seulement : elles ne sont jamais écrites en clair (vos corrections sont chiffrées avec votre phrase de passe), ni envoyées à l'IA.</p>
@@ -379,10 +371,10 @@ onCard({
     if (el.dataset.absence !== undefined) {
       const p = absences(edits).slice(0, 12)[Number(el.dataset.absence)];
       if (p) {
-        void saveEdits(
+        void saveEdits((now) =>
           p.manual
-            ? { ...edits, added: edits.added.filter((a) => !(a.from === p.from && a.to === p.to)) }
-            : { ...edits, dismissed: [...edits.dismissed, p.from] },
+            ? { ...now, added: now.added.filter((a) => !(a.from === p.from && a.to === p.to)) }
+            : { ...now, dismissed: [...now.dismissed.filter((d) => d !== p.from), p.from] },
         );
       }
       return true;
@@ -390,8 +382,11 @@ onCard({
     if (el.dataset.absenceEarlier !== undefined) {
       const p = absences(edits).slice(0, 12)[Number(el.dataset.absenceEarlier)];
       if (p) {
-        const cur = edits.earlier ?? [];
-        void saveEdits({ ...edits, earlier: cur.includes(p.from) ? cur.filter((d) => d !== p.from) : [...cur, p.from] });
+        const on = !(edits.earlier ?? []).includes(p.from);
+        void saveEdits((now) => {
+          const others = (now.earlier ?? []).filter((d) => d !== p.from);
+          return { ...now, earlier: on ? [...others, p.from] : others };
+        });
       }
       return true;
     }
@@ -401,11 +396,11 @@ onCard({
       const why = absenceRefusal(f, t, firstDay(), lastDay(), dayLong);
       // #1171: said beside the fields, which keep what was typed
       if (why) document.getElementById('abs-refused')!.innerHTML = html(alertHtml('bad', esc(why), { role: undefined }));
-      else void saveEdits({ ...edits, added: [...edits.added, { from: f, to: t }] });
+      else void saveEdits((now) => ({ ...now, added: [...now.added.filter((a) => !(a.from === f && a.to === t)), { from: f, to: t }] }));
       return true;
     }
     if (el.id === 'abs-restore') {
-      void saveEdits({ ...edits, dismissed: [] });
+      void saveEdits((now) => ({ ...now, dismissed: now.dismissed.filter((d) => !edits.dismissed.includes(d)) }));
       return true;
     }
     return false;

@@ -14,7 +14,7 @@ vi.mock('../app', () => ({
 }));
 vi.mock('../charts', () => ({ cssVar: () => '', escapeHtml: (s: string) => s, waterfallChart: () => undefined, fmtKwh: String }));
 vi.mock('../tenant', () => ({ tenant: () => ({ on: false }) }));
-vi.mock('../local-store', () => ({ loadNote: () => Promise.resolve([]), saveNote: () => Promise.resolve(true) }));
+vi.mock('../local-store', () => ({ loadNote: () => Promise.resolve([]), noteKept: () => true }));
 
 const { fillInvoice } = await import('./invoice');
 

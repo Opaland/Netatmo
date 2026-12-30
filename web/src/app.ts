@@ -12,6 +12,7 @@ import type { ContractPeriod } from './offers';
 import { DEFAULT_LOCK_MINUTES, lockMinutes } from './session';
 import { validGoals } from './goal';
 import { isNoteKey } from './sealed-notes';
+import { forgetUnsaved } from './local-store';
 import { currentSource, lsKey, openSource, sourceKey } from './scope';
 import { ROOM_ID as ID } from './room-id';
 import { DatasetDoc, DatasetHooks } from './loader';
@@ -408,7 +409,10 @@ export function setDataset(next: Dataset | null) {
     state = { ...loadState(next.source), ...deviceOf(state) };
     known = { ...state };
   }
-  if (!next) revealed = false; // S-12.2: the detail stays visible only until the next lock
+  if (!next) {
+    revealed = false; // S-12.2: the detail stays visible only until the next lock
+    forgetUnsaved();
+  }
   applyDisplay(fresh);
 }
 

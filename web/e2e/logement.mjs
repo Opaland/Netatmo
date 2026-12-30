@@ -16,7 +16,8 @@
 // - Outils › Absences (#1171): two days the wrong way round, or one missing, are said and not noted.
 // - « Télécharger une sauvegarde chiffrée » pressed twice (#1172): one file, and the button says its label again.
 // Run after `npm run build`: node e2e/logement.mjs (port: E2E_PORT; E2E_BROWSER=webkit|chromium).
-// - two tabs of the home: an invoice typed in one shows in the other, and is not erased by the next one typed there.
+// - two tabs of the home: an invoice typed in one shows in the other, and is not erased by the next one typed there,
+//   a form begun before included.
 // Captures in e2e/screenshots/logement-*.png.
 import { chromium, webkit } from 'playwright';
 import { goto, openDemo, ready, seriousAxe, settled, startPreview, frames, turn } from './lib.mjs';
@@ -534,10 +535,11 @@ try {
     const { ctx, page } = await newPage();
     const other = await ctx.newPage();
     for (const p of [page, other]) await openDemo(p, base, null, 'outils-facture');
-    const bill = async (p, from, to) => {
+    const bill = async (p, from, to, during) => {
       await p.bringToFront();
       await p.fill('#inv-from', from);
       await p.fill('#inv-to', to);
+      await during?.();
       await p.fill('#inv-amount', '200');
       await p.click('#inv-add');
       await p.locator('#invoice-card .absence-list li').first().waitFor(SHORT);
@@ -546,6 +548,10 @@ try {
     await other.locator('#invoice-card .absence-list li').first().waitFor(SHORT).catch(() => errors.push('deux onglets : la facture de l’un n’apparaît pas dans l’autre'));
     await bill(other, '2026-03-01', '2026-04-30');
     await page.locator('#invoice-card .absence-list li').nth(1).waitFor(SHORT).catch(async () => errors.push(`deux onglets : ${await page.locator('#invoice-card .absence-list li').count()} facture(s) sur 2`));
+    // a form begun in one, its list not drawn again: the bill added meanwhile in the other stays
+    await bill(other, '2025-11-01', '2025-12-31', () => bill(page, '2025-09-01', '2025-10-31'));
+    for (const [name, p] of [['l’un', page], ['l’autre', other]])
+      await p.locator('#invoice-card .absence-list li').nth(3).waitFor(SHORT).catch(async () => errors.push(`deux onglets, formulaire entamé : ${await p.locator('#invoice-card .absence-list li').count()} facture(s) sur 4 dans ${name}`));
     await ctx.close();
   });
 

@@ -6,6 +6,7 @@ import { median } from './median';
 import { addDays, isDay } from './aggregate';
 import { type Fit, type Hourly, type Weather, linearFit } from './analysis';
 import { sourceKey } from './money';
+import { settleUnsaved, withUnsaved } from './local-store';
 import { lsKey } from './scope';
 
 const LS_KEY = lsKey('shutters');
@@ -13,23 +14,30 @@ const LS_KEY = lsKey('shutters');
 const keyOf = (source: string) => sourceKey(LS_KEY, source);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+const clean = (days: Iterable<unknown>): string[] => [...new Set([...days].filter((d): d is string => typeof d === 'string' && isDay(d)))].sort();
 /** Evenings noted « volets fermés » on this device, sorted. */
 export function loadNotes(source: string): string[] {
+  let days: string[] = [];
   try {
     const v = JSON.parse(localStorage.getItem(keyOf(source)) ?? '[]');
-    return Array.isArray(v) ? [...new Set(v.filter((d): d is string => typeof d === 'string' && isDay(d)))].sort() : [];
+    if (Array.isArray(v)) days = clean(v);
   } catch {
-    return [];
+    /* damaged, or storage unavailable */
   }
+  return clean(withUnsaved(keyOf(source), days));
 }
 
-export function saveNotes(days: Iterable<string>, source: string): string[] {
-  const list = [...new Set([...days].filter(isDay))].sort();
+/** Add or remove evenings, over what the device holds now (local-store.ts updateNote); the list as it is after. */
+export function changeNotes(change: (now: string[]) => string[], source: string): string[] {
+  const k = keyOf(source);
+  const list = clean(change(loadNotes(source)));
+  let kept = true;
   try {
-    localStorage.setItem(keyOf(source), JSON.stringify(list));
+    localStorage.setItem(k, JSON.stringify(list));
   } catch {
-    /* storage unavailable: kept for this visit only */
+    kept = false; // storage unavailable: until locking
   }
+  settleUnsaved(k, change, kept);
   return list;
 }
 

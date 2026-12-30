@@ -5,7 +5,7 @@ import '../simulators.css';
 import { NO_BASE_TEXT } from '../analysis';
 import { datasetDoc, ds, onDatasetLoaded } from '../app';
 import { alertHtml, countedNote, waiting } from '../components';
-import { loadNote, noteKey, writeSealed } from '../local-store';
+import { loadNote, saveNote } from '../local-store';
 import { type MarketForm, type MarketOffer, marketCost, marketDoubts, marketGap, parseMarketForm, readMarketOffer } from '../market-offer';
 import { html } from '../trusted';
 import { esc, fmtEur, nf0, table } from '../ui';
@@ -118,7 +118,7 @@ export function mountMarketOffer(el: HTMLElement | null) {
   const keep = async (o: MarketOffer | null, done: string) => {
     offer = o;
     draft = null;
-    const kept = await writeSealed(noteKey(NOTE, ds!.source), ds!.key, o, o === null);
+    const kept = await saveNote(NOTE, ds!.source, ds!.key, o);
     message = { ok: true, text: kept ? `${done}.` : `${done} (jusqu’au verrouillage seulement : cet appareil n’a pas pu l’enregistrer).` };
     redraw('#market-form summary');
   };

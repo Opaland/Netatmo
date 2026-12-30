@@ -341,6 +341,17 @@ describe('dataset hooks (#232, #255)', () => {
   });
 });
 
+it('une note que l’appareil n’a pas pu écrire est oubliée au verrouillage, pas avant', async () => {
+  const { app } = await boot();
+  const { noteKey, noteKept, settleUnsaved } = await import('./local-store');
+  app.setDataset(dataset());
+  settleUnsaved(noteKey('invoices', 'data'), () => [], false);
+  app.setDataset(dataset()); // new data read in place
+  expect(noteKept('invoices', 'data')).toBe(false);
+  app.setDataset(null);
+  expect(noteKept('invoices', 'data')).toBe(true);
+});
+
 describe('la démo a ses propres réglages (#1163)', () => {
   const KEY = 'intuis-history:state';
   const mine: ContractPeriod[] = [{ from: '2024-01-01', offer: 'edf-trv-base', kva: 9 }];

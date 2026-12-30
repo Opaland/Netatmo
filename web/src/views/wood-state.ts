@@ -4,7 +4,7 @@
 // The heat and cost per day are computed once per dataset and settings (wood.ts).
 import { ds, onDatasetLoaded, rawDataset, rerender } from '../app';
 import type { Dataset } from '../data';
-import { loadNote, saveNote } from '../local-store';
+import { loadNote, noteKept, updateNote } from '../local-store';
 import { type WoodSettings, parseWood, woodDaily, woodIn, woodJson } from '../wood';
 import { lastDay } from '../ui';
 import { type StoveFires, parseFires } from '../stove-fires';
@@ -14,7 +14,6 @@ import { stoveHeated } from '../room-offline';
 const NOTE = 'wood-draft';
 let draft: WoodSettings | null = null;
 let loadedFor: Dataset | null = null;
-let persisted = true;
 onDatasetLoaded(() => {
   draft = null;
   loadedFor = null;
@@ -23,12 +22,14 @@ onDatasetLoaded(() => {
 /** The settings recorded by the collection (WOOD_JSON → meta.wood). */
 export const sharedWood = (): WoodSettings => parseWood(((rawDataset() ?? ds)?.meta as { wood?: unknown } | undefined)?.wood);
 
+const validDraft = (v: unknown): WoodSettings | null => (v === null ? null : parseWood(v));
+
 /** This device's draft (null: none); read once per dataset, the page redrawn if there is one. */
 export function woodDraft(): WoodSettings | null {
   const d = ds;
   if (d && loadedFor !== d) {
     loadedFor = d;
-    void loadNote<WoodSettings | null>(NOTE, d.source, d.key, (v) => (v === null ? null : parseWood(v)), null).then((v) => {
+    void loadNote<WoodSettings | null>(NOTE, d.source, d.key, validDraft, null).then((v) => {
       if (v && ds === d && !draft) {
         draft = v;
         rerender();
@@ -38,14 +39,18 @@ export function woodDraft(): WoodSettings | null {
   return draft;
 }
 
-/** Keep (or drop, null) this device's version; false when it could not be saved (it lasts until locking). */
-export async function setWoodDraft(w: WoodSettings | null): Promise<boolean> {
+/** Change this device's version (the household's when there is none; the same as the household's: dropped).
+ * `change` gets what the device holds now: another tab may have noted a purchase since the drawing. */
+export async function changeWood(change: (now: WoodSettings) => WoodSettings): Promise<void> {
   const d = ds!;
-  draft = w && woodJson(w) !== woodJson(sharedWood()) ? parseWood(w) : null;
-  persisted = await saveNote(NOTE, d.source, d.key, draft);
-  return persisted;
+  const shared = sharedWood();
+  const { value } = await updateNote<WoodSettings | null>(NOTE, d.source, d.key, validDraft, null, (now) => {
+    const w = parseWood(change(now ?? shared));
+    return woodJson(w) === woodJson(shared) ? null : w;
+  });
+  if (ds === d) draft = value;
 }
-export const woodPersisted = () => persisted;
+export const woodPersisted = () => noteKept(NOTE, ds!.source);
 
 /** What the app applies: this device's draft, else the household's settings. */
 export const woodSettings = (): WoodSettings => woodDraft() ?? sharedWood();

@@ -5,7 +5,7 @@
 import { type DayRecord, addDays, bucketKey, bucketKeys, bucketLabel, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded, state } from '../app';
 import { barChart, chartOf, cssVar, disposeAll, replaceHtml, scatterChart } from '../charts';
-import { loadNote, saveNote } from '../local-store';
+import { loadNote, noteKept, updateNote } from '../local-store';
 import { BEDROOMS_ID, displaySurfaces } from '../household';
 import { html } from '../trusted';
 import { homePerM2, roomPerM2Text } from '../isolation';
@@ -36,11 +36,9 @@ import { completedYear, offlineInfo } from './offline-rooms';
 
 const NOTE = 'works';
 let works: HomeWorks | null = null;
-let persisted = true;
 let chosen: string | null = null; // marker day shown in the before / after chart
 onDatasetLoaded(() => {
   works = null;
-  persisted = true;
   chosen = null;
 });
 
@@ -232,7 +230,7 @@ function card(): string {
           : ''
       }
     </details>
-    ${persisted ? '' : '<p class="hint muted">Ces saisies dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
+    ${noteKept(NOTE, ds!.source) ? '' : '<p class="hint muted">Ces saisies dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
     <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint">Avant : les 365 jours qui précèdent la date des travaux ; après : les 365 jours qui la suivent (date comprise), dans la limite des données. Chaque côté a sa droite de signature (chauffage du jour selon la température extérieure moyenne, jours sous 15 °C). « Par degré-jour » divise le chauffage par les degrés-jours (base 18 °C) des mêmes jours : c'est la comparaison à climat égal.${c?.wood ? ` Avec le poêle, le bois de vos achats (${GEAR}Mon logement), ${woodSpread()}, s’ajoute à l’électricité, avant comme après.` : ''} Les filtres de pièces s'appliquent.</p>
       <p class="hint muted">Surfaces et travaux restent sur cet appareil, chiffrés avec votre phrase de passe : ils ne sont ni envoyés à GitHub, ni à l'IA, et un autre appareil ne les voit pas. L'export recherche n'en garde que la nature et la surface, jamais la précision saisie.</p>
@@ -309,9 +307,11 @@ function drawCharts() {
   }
 }
 
-async function save(next: HomeWorks, keepGrid = false) {
-  works = next;
-  persisted = await saveNote(NOTE, ds!.source, ds!.key, next);
+async function save(change: (now: HomeWorks) => HomeWorks, keepGrid = false) {
+  const d = ds!;
+  const { value } = await updateNote(NOTE, d.source, d.key, validWorks, NO_WORKS, change);
+  if (ds !== d) return; // #247: locked or another dataset since
+  works = value;
   draw(keepGrid);
 }
 
@@ -326,10 +326,14 @@ onCard({
     }
     if (t instanceof HTMLInputElement && t.dataset.worksSurface !== undefined) {
       const v = Number(t.value.replace(',', '.'));
-      const surfaces = { ...works.surfaces };
-      if (t.value === '' || !(v > 0 && v <= MAX_SURFACE)) delete surfaces[t.dataset.worksSurface];
-      else surfaces[t.dataset.worksSurface] = Math.round(v * 10) / 10;
-      void save({ ...works, surfaces }, true);
+      const id = t.dataset.worksSurface;
+      const m2 = t.value === '' || !(v > 0 && v <= MAX_SURFACE) ? null : Math.round(v * 10) / 10;
+      void save((now) => {
+        const surfaces = { ...now.surfaces };
+        if (m2 === null) delete surfaces[id];
+        else surfaces[id] = m2;
+        return { ...now, surfaces };
+      }, true);
       return true;
     }
     return false;
@@ -345,12 +349,12 @@ onCard({
         return true;
       }
       chosen = day;
-      void save({ ...works, markers: sortMarkers([...works.markers.filter((m) => m.day !== day), { day, kind: kind in WORK_KINDS ? kind : 'autre', label }]) });
+      void save((now) => ({ ...now, markers: sortMarkers([...now.markers.filter((m) => m.day !== day), { day, kind: kind in WORK_KINDS ? kind : 'autre', label }]) }));
       return true;
     }
     if (el.dataset.worksDel !== undefined) {
-      const i = Number(el.dataset.worksDel);
-      void save({ ...works, markers: works.markers.filter((_, j) => j !== i) });
+      const day = works.markers[Number(el.dataset.worksDel)]?.day; // one marker a day
+      void save((now) => ({ ...now, markers: now.markers.filter((m) => m.day !== day) }));
       return true;
     }
     return false;

@@ -13,7 +13,7 @@ vi.mock('./app', () => ({
   onDatasetLoaded: () => {},
   rerender: () => {},
 }));
-vi.mock('./local-store', () => ({ loadNote: async () => null, saveNote: async () => true }));
+vi.mock('./local-store', () => ({ loadNote: async () => null, noteKept: () => true }));
 vi.mock('./ui', () => ({ lastDay: () => '2026-11-08' }));
 vi.mock('./views/offline-rooms', () => ({ stoppedRooms: () => h.stopped }));
 
