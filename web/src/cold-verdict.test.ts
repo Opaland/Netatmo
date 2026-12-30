@@ -193,6 +193,27 @@ describe('#1195 : sur l’Accueil et en vue simple', () => {
     load({});
     expect(accueil()).not.toContain('verdict-cold');
   });
+  /** The sentences of the vue Proche on the room left out, once `lost` days of a room are taken away. */
+  const leftSaid = (room: string, lost: (day: string) => boolean, o: Home = {}) => {
+    vi.useFakeTimers({ now: new Date('2026-02-01T08:00:00Z') });
+    load(o);
+    const raw = h.raw as Dataset;
+    const cut = { ...raw, records: raw.records.filter((r) => r.room !== room || !lost(r.day)) } as Dataset;
+    h.raw = cut;
+    h.ds = o.grouped ? householdView(cut) : cut;
+    const said = [...simple().matchAll(/<p>([^<]*pas comptée[^<]*)<\/p>/g)].map((m) => text(m[1]));
+    expect(said.length).toBe(2);
+    for (const s of said) expect(Math.max(...sentenceLengths(s))).toBeLessThanOrEqual(15);
+    return said[1];
+  };
+  it('en vue simple, une pièce laissée de côté l’est pour la vraie raison', () => {
+    const since = (day: string) => day >= '2026-01-10';
+    expect(leftSaid('enfant', since)).toMatch(/^Chambre enfant ne répond plus depuis le 10 janvier/);
+    expect(leftSaid('enfant', since, { grouped: true })).toMatch(/^Chambres \(en partie\) ne répond plus depuis le 10 janvier/);
+    // silent this month, back since: last year has nothing to do with it
+    expect(leftSaid('enfant', (d) => d >= '2026-01-05' && d <= '2026-01-15')).toBe("Chambre enfant n'est pas comptée : cette pièce n'a pas répondu tous les jours.");
+    expect(leftSaid('enfant', (d) => d >= '2025-01-05' && d <= '2025-01-15')).toBe("Chambre enfant n'est pas comptée : cette pièce ne répondait pas l'an dernier.");
+  });
   it('en vue simple, en quinze mots au plus', () => {
     vi.useFakeTimers({ now: new Date('2026-02-01T08:00:00Z') });
     load({ now: { salon: 17 } });

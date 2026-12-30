@@ -31,7 +31,7 @@ import {
 import type { Route } from '../router';
 import { html } from '../trusted';
 import { costOf, esc, lastDay } from '../ui';
-import { comparedYears, offlineNow } from './offline-rooms';
+import { comparedYears, cutNow, leftName, offlineNow, offlineRun } from './offline-rooms';
 import { colderSentence } from './cold-verdict';
 import { meanTemp } from './pinned';
 import { homeScope, yoy } from './verdict-scope';
@@ -70,7 +70,7 @@ function verdictCard(from: string, to: string): string {
   return `<section class="card proche-verdict verdict-${v.level}">
     <span class="mark" aria-hidden="true">${mark}</span>
     <div><p class="proche-strong">${esc(verdictTitle(v.level))}</p>
-    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${colder ? `<p id="verdict-cold">${colder}</p>` : ''}${leftNote(sc.left, true)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
+    <p>${shown.map((s) => esc(s).replace('{kwh}', term('kwh'))).join(' ')}</p>${colder ? `<p id="verdict-cold">${colder}</p>` : ''}${leftNote(sc.left, from, to, true)}${sc.unmeasured.phrase ? `<p>${esc(sc.unmeasured.phrase.replace(/^h/, 'H'))}.</p>` : ''}${sc.lost ? `<p>${esc(sc.lost)}.</p>` : ''}</div>
   </section>`;
 }
 
@@ -114,10 +114,14 @@ function roomTodayCard(roomId: string, name: string, heading = true): string {
 const wholeHome = () => applyFilter(ds!.records, { cats: new Set<Category>(['heating', 'water_heater']), rooms: null });
 
 /** #400: the rooms left out of the figures, in plain words. */
-function leftNote(left: string[], advise = false): string {
+function leftNote(left: string[], from: string, to: string, advise = false): string {
   if (!left.length) return '';
   const now = new Map(offlineNow().map((o) => [o.name, o.run.from]));
-  return left.map((name) => `<p>${esc(leftSentence(name, now.get(name) ?? null, advise))}</p>`).join('');
+  const cut = cutNow();
+  const ids = new Map(activeRooms().map((r) => [r.name, r.id]));
+  // « l'an dernier » only when an outage of that year is known
+  const why = (name: string) => (cut.has(name) || cut.has(leftName(name)) ? 'cut' : offlineRun(ids.get(leftName(name)) ?? '', minusYears(from), minusYears(to)) ? 'lastYear' : 'gaps');
+  return left.map((name) => `<p>${esc(leftSentence(name, now.get(leftName(name)) ?? null, advise, why(name)))}</p>`).join('');
 }
 
 /**
@@ -132,7 +136,7 @@ function homeMonthCard(last: string): string {
   return `<section class="card proche-month">
     <h2 class="muted">${esc(homeMonthTitle(last))}</h2>
     <p class="proche-big">${sc.spent.unit === '€' ? plainEur(sc.spent.value) : `${plainNum(sc.spent.kwh)} kWh`}</p>
-    <p>${esc(comparedPct(yoy(all, from, last, sc.wood ? wood : null)))}${sc.wood ? ' Le bois du poêle est compris.' : ''}</p>${leftNote(sc.left)}
+    <p>${esc(comparedPct(yoy(all, from, last, sc.wood ? wood : null)))}${sc.wood ? ' Le bois du poêle est compris.' : ''}</p>${leftNote(sc.left, from, last)}
   </section>`;
 }
 
