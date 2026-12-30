@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Un même froid n’est annoncé qu’une fois, avec sa date de début.',
-  'L’analyse du mois ne confond plus heures creuses et heures pleines.',
-  'Une notification ne parle plus de nuit perdue quand la nuit est bien enregistrée.',
+  'Budget : l’alerte de décembre s’arrête avec l’année.',
+  'Contrat et prix : le prix affiché est celui du jour.',
+  'Simulateurs : un prix proposé suit de nouveau votre contrat ; videz le champ si un ancien prix y est resté.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
