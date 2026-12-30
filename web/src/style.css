@@ -4146,6 +4146,12 @@ body:not(.simple-nav) #view[data-flat] p.verdict-sub {
   #day-split-card {
     break-inside: auto;
   }
+  /* the first card of a page, in the view or in its zone, starts the sheet: a long one goes on over
+     the next, a short one still holds whole (a rule of its own: a browser without « of » drops it) */
+  #view > .card:nth-child(1 of .card, :has(.card)),
+  #view > :nth-child(1 of .card, :has(.card)) .card:nth-child(1 of .card) {
+    break-inside: auto;
+  }
   /* what a colour says is printed: a browser leaves the backgrounds out */
   .swatch,
   .legend i,

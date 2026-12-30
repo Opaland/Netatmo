@@ -302,6 +302,15 @@ try {
     await page.emulateMedia({ media: null });
   }
   await page.setViewportSize({ width: 1280, height: 800 });
+  // the first card starts the sheet, however deep in its zone: held whole, a long one left it blank
+  for (const [key, first] of [['outils-solaire', '#solar-card'], ['usages-autres', '#breakdown-card']]) {
+    await goto(page, key);
+    await page.waitForSelector(first, { timeout: 20000 });
+    await page.emulateMedia({ media: 'print' });
+    const inside = (await styleOf(first, 'breakInside'))[0];
+    if (inside !== 'auto') failures.push(`${key} : à l'impression, la première carte (break-inside ${inside}) laisse une première feuille vide`);
+    await page.emulateMedia({ media: null });
+  }
   await page.setViewportSize({ width: 390, height: 800 });
   await goto(page, 'parametres-objectifs');
   await ready(page);
