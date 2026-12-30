@@ -54,6 +54,9 @@ export const belowThreshold = (share: number | null, threshold: number) =>
 export const lowMonths = (months: readonly HcMonth[], threshold: number, from: string): HcMonth[] =>
   months.filter((m) => `${m.month}-01` >= from && belowThreshold(m.share, threshold));
 
+/** The off-peak share (%) under which the water heater is said to heat at the wrong hours. */
+export const hcThresholdOk = (v: number) => v >= 50 && v <= 100;
+
 /** "95 % en heures creuses : bien réglé" or a hint to check the day/night contactor. */
 export function hcVerdict(share: number, threshold = 0.9): HcVerdict {
   const p = Math.round(share * 100);

@@ -47,8 +47,11 @@ export function readPref(key: string): string | null {
   }
 }
 
+/** What a budget (€ a year) and a CO₂ factor (kg/kWh) can be. */
+export const budgetOk = (v: number) => v > 0 && v < 1e6;
+export const co2Ok = (v: number) => v > 0 && v < 2;
 /** Annual budget (€; its scope: budgetScopePref), null when not set. */
-export const budgetPref = (source: string) => readNumber(sourceKey(LS_BUDGET, source), (v) => v > 0 && v < 1e6);
+export const budgetPref = (source: string) => readNumber(sourceKey(LS_BUDGET, source), budgetOk);
 
 /** #802: the plan saved on this device, or null (anything unexpected reads as « none »). */
 export function planPref(source: string): BillPlan | null {
@@ -117,7 +120,7 @@ export function budgetStatus(
  */
 export const CO2_DEFAULT = 0.052;
 export const CO2_SOURCE = 'ADEME Base Empreinte, électricité, mix moyen France (consommation), valeur à vérifier';
-export const co2Factor = (source: string) => readNumber(sourceKey(LS_CO2, source), (v) => v > 0 && v < 2) ?? CO2_DEFAULT;
+export const co2Factor = (source: string) => readNumber(sourceKey(LS_CO2, source), co2Ok) ?? CO2_DEFAULT;
 export const co2Custom = (source: string) => co2Factor(source) !== CO2_DEFAULT;
 /** kgCO₂e for this energy. */
 export const co2Of = (kwh: number, factor: number) => kwh * factor;

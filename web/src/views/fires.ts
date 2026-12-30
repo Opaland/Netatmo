@@ -7,7 +7,7 @@ import { addDays } from '../aggregate';
 import { alertHtml, countedNote } from '../components';
 import { dayLong, localDay, monthLong, ofMonth } from '../glossary';
 import { loadNote, noteKept, updateNote } from '../local-store';
-import { type Answers, RISE_MIN, type StoveFires, checkAnswers, fireClarity, isCovered, parseAnswers, slotTime, spanText } from '../stove-fires';
+import { type Answers, RISE_MIN, type StoveFires, checkAnswers, fireClarity, isCovered, parseAnswers, slotTime, spanText, validAnswers } from '../stove-fires';
 import { html } from '../trusted';
 import { esc } from '../ui';
 import { stoveFires, stoveRooms } from './wood-state';
@@ -19,7 +19,6 @@ let answers: Answers = new Map();
 let loadedFor: object | null = null;
 onDatasetLoaded(() => (loadedFor = null));
 /** As kept: a plain object, by day. */
-const validAnswers = (v: unknown): Record<string, boolean> => Object.fromEntries(parseAnswers(v));
 /** Months shown open (the newest); the older ones in a fold. */
 const OPEN_MONTHS = 2;
 

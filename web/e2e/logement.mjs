@@ -15,12 +15,16 @@
 //   incomplete or the wrong way round, it goes back and the card says why.
 // - Outils › Absences (#1171): two days the wrong way round, or one missing, are said and not noted.
 // - « Télécharger une sauvegarde chiffrée » pressed twice (#1172): one file, and the button says its label again.
+// - « Emporter mes saisies » (#1194), on a real home (made-up data): typed on A, exported, taken back on an empty B, then on a
+//   B with other data (what differs is shown and asked, cancelled, accepted, a second tab follows); a damaged file is refused.
 // Run after `npm run build`: node e2e/logement.mjs (port: E2E_PORT; E2E_BROWSER=webkit|chromium).
 // - two tabs of the home: an invoice typed in one shows in the other, and is not erased by the next one typed there,
 //   a form begun before included; the lock delay chosen in one is followed by the other at once.
 // Captures in e2e/screenshots/logement-*.png.
 import { chromium, webkit } from 'playwright';
-import { goto, openDemo, ready, seriousAxe, settled, startPreview, frames, turn } from './lib.mjs';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { goto, openData, openDemo, ready, seriousAxe, serveFixtureAsData, settled, startPreview, frames, turn } from './lib.mjs';
 import { capturesOut } from './captures.mjs';
 
 const BROWSER = process.env.E2E_BROWSER === 'webkit' ? 'webkit' : 'chromium';
@@ -529,6 +533,158 @@ try {
     check((await button.innerText()) === label && files === 1, `#1172 : deux touches, ${files} sauvegarde(s), le bouton dit « ${await button.innerText()} »`);
     check((await button.getAttribute('aria-disabled')) === null, '#1172 : le bouton reste inactif');
     await ctx.close();
+  });
+
+  // ------------------------------------------------------------ Emporter mes saisies (#1194)
+  await part('emporter ses saisies', async () => {
+    /** A device with the real home open (demo folder served as data/, passphrase « demo »), its first launch done. */
+    const device = async () => {
+      const { ctx, page } = await newPage({ acceptDownloads: true, serviceWorkers: 'block' }); // it would answer before the route, in the second tab
+      await serveFixtureAsData(ctx, base, fileURLToPath(new URL('../dist/demo', import.meta.url)));
+      await ctx.addInitScript(() => localStorage.getItem('intuis-history:onboarding') ?? localStorage.setItem('intuis-history:onboarding', '{"done":true,"tip":false}'));
+      await openData(page, base, 'demo', 'outils-facture');
+      return { ctx, page };
+    };
+    const bills = (p) => p.locator('#invoice-card .absence-list li');
+    const type = async (p, amounts, budget) => {
+      await goto(p, 'outils-facture');
+      for (const [i, amount] of amounts.entries()) {
+        await p.fill('#inv-from', `2026-0${2 * i + 1}-01`);
+        await p.fill('#inv-to', `2026-0${2 * i + 2}-28`);
+        await p.fill('#inv-amount', amount);
+        await p.click('#inv-add');
+        await bills(p).nth(i).waitFor(SHORT);
+      }
+      await goto(p, 'parametres-objectifs');
+      await p.fill('#budget-input', budget);
+      await p.locator('#budget-input').press('Tab');
+      await settled(p);
+    };
+    const state = async (p) => {
+      await goto(p, 'parametres-objectifs');
+      const budget = await value(p, '#budget-input');
+      await goto(p, 'outils-facture');
+      await p.locator('#inv-add').waitFor(SHORT);
+      return `${(await bills(p).allInnerTexts()).map((t) => /[\d\s]+,\d\d\s€/.exec(t)?.[0].trim()).sort().join(' + ')} ; ${budget}`.replace(/\s/g, ' ');
+    };
+    const said = (p) => p.locator('#carry-msg').innerText();
+    const give = async (p, file) => {
+      await goto(p, 'outils-exports');
+      await p.setInputFiles('#carry-file', file);
+      await p.waitForFunction(() => document.activeElement?.id === 'carry-title' || document.activeElement?.id === 'carry-msg', null, SHORT);
+    };
+    const rows = async (p) => (await p.locator('#carry-diff .switch').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+    const audit = async (p, where) => {
+      for (const v of await seriousAxe(p)) errors.push(`${BROWSER} ${where} : axe « ${v.id} » → ${v.targets.join(' | ')}`);
+    };
+
+    const a = await device();
+    await type(a.page, ['210', '340'], '1800');
+    const typed = await state(a.page);
+    await goto(a.page, 'outils-exports');
+    check(/rien n’y est lisible sans la phrase de passe/.test(await a.page.locator('#carry-card').innerText()), '#1194 : l’écran ne dit pas que le fichier est illisible sans la phrase');
+    const [dl] = await Promise.all([a.page.waitForEvent('download', { timeout: 15000 }), a.page.click('#carry-save')]);
+    const name = dl.suggestedFilename();
+    const buffer = readFileSync(await dl.path());
+    check(/^saisies-energie-\d{4}-\d{2}-\d{2}\.json$/.test(name), `#1194 : fichier nommé ${name}`);
+    check(Object.keys(JSON.parse(buffer)).join() === 'format,keyinfo,iv,ct' && Object.keys(JSON.parse(buffer).keyinfo).sort().join() === 'iter,salt', `#1194 : en clair dans le fichier : ${Object.keys(JSON.parse(buffer))}`);
+    check(/Fichier téléchargé.*Factures.*Budget/s.test(await said(a.page)), `#1194 : export : « ${await said(a.page)} »`);
+    const file = { name, mimeType: 'application/json', buffer };
+
+    // B, with nothing typed: everything is absent here, already switched on
+    const b = await device();
+    await give(b.page, file);
+    check((await rows(b.page)).every((r) => /ici : rien/.test(r)) && (await b.page.locator('#carry-diff input:not(:checked)').count()) === 0, `#1194 : appareil vierge : ${await rows(b.page)}`);
+    await b.page.click('#carry-import');
+    await b.page.waitForFunction(() => /reprises/.test(document.getElementById('carry-msg')?.textContent ?? ''), null, SHORT);
+    check((await state(b.page)) === typed, `#1194 : B vierge montre « ${await state(b.page)} », A « ${typed} »`);
+    await give(b.page, file);
+    check(/Rien à reprendre/.test(await said(b.page)) && !(await b.page.locator('#carry-diff').count()), `#1194 : deuxième reprise : « ${await said(b.page)} »`);
+    await b.ctx.close();
+
+    // B, with other data: asked, cancelled, then accepted one by one, from the keyboard
+    const c = await device();
+    await type(c.page, ['99'], '700');
+    const before = await state(c.page);
+    await give(c.page, { ...file, buffer: buffer.subarray(0, buffer.length - 50) });
+    check(/incomplet.*Rien n’a été changé/s.test(await said(c.page)), `#1194 : fichier tronqué : « ${await said(c.page)} »`);
+    await give(c.page, file);
+    const asked = await rows(c.page);
+    check(asked.some((r) => /^Factures ici : 1 facture · dans le fichier : 2 factures$/.test(r)) && asked.some((r) => /^Budget annuel/.test(r)), `#1194 : différences montrées : ${asked}`);
+    check((await c.page.locator('#carry-diff input:checked').count()) === 0, '#1194 : une saisie déjà présente est remplacée d’office');
+    await audit(c.page, 'emporter, différences');
+    await c.page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await frames(c.page);
+    const wide = await c.page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('#carry-card *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.id || e.className || e.tagName)]);
+    check(wide.length === 1 && wide[0] <= 0, `#1194 : à 360 px et 200 %, déborde : ${wide}`);
+    await c.page.locator('#carry-card').screenshot({ path: `${OUT}/logement-emporter-200.png` });
+    await c.page.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await c.page.locator('#carry-card').screenshot({ path: `${OUT}/logement-emporter.png` });
+    await c.page.click('#carry-cancel');
+    const cancelled = await said(c.page);
+    const after = await state(c.page);
+    check(/annulée/.test(cancelled) && after === before, `#1194 : après « Annuler », « ${cancelled} », ${after}, avant : ${before}`);
+    // a second tab, on the bills, while the first takes the file back
+    const other = await c.ctx.newPage();
+    await openData(other, base, 'demo', 'outils-facture');
+    await bills(other).first().waitFor(SHORT);
+    await c.page.bringToFront();
+    await give(c.page, file);
+    await c.page.locator('[data-carry=invoices]').focus();
+    await c.page.keyboard.press('Space');
+    await c.page.locator('#carry-import').focus();
+    await c.page.keyboard.press('Enter');
+    await c.page.waitForFunction(() => /1 saisie reprise/.test(document.getElementById('carry-msg')?.textContent ?? ''), null, SHORT);
+    check((await c.page.evaluate(() => document.activeElement?.id)) === 'carry-msg', '#1194 : le résultat ne prend pas le focus');
+    const [bill, budget] = [typed.split(' ; ')[0], before.split(' ; ')[1]];
+    check((await state(c.page)) === `${bill} ; ${budget}`, `#1194 : factures seules activées : « ${await state(c.page)} », attendu « ${bill} ; ${budget} »`);
+    await other.bringToFront();
+    await bills(other).nth(1).waitFor(SHORT).catch(() => errors.push('#1194 : l’autre onglet garde l’ancienne liste'));
+    await other.fill('#inv-from', '2025-11-01');
+    await other.fill('#inv-to', '2025-12-31');
+    await other.fill('#inv-amount', '55');
+    await other.click('#inv-add');
+    await bills(other).nth(2).waitFor(SHORT).catch(async () => errors.push(`#1194 : une facture notée dans l’autre onglet a réécrit l’ancienne liste (${await bills(other).count()} sur 3)`));
+
+    // a file from before a rekey: sealed here with the same passphrase and another salt. Asked, a wrong one, then the right one
+    const old = await c.page.evaluate(async () => {
+      const salt = btoa('sel-fictif-ancien');
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode('demo'), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: new TextEncoder().encode('sel-fictif-ancien'), iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
+      const place = { commune: 'Ville-Exemple', lat: '45,76', lon: '4,84', precision: '2', roofs: [{ name: 'Abri', azimuth: '180', tilt: '30', kwc: '3', loss: '14' }] };
+      const invoice = { from: '2026-01-01', to: '2026-02-28', amount: 77, kwh: null, subscription: true, estimated: false };
+      const content = { source: 'data', made: '2026-06-01', saisies: { invoices: [invoice, null, null], 'location-draft': place } };
+      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(content)));
+      return JSON.stringify({ format: 'intuis-history-saisies/1', keyinfo: { salt, iter: 600000 }, iv: b64(iv), ct: b64(ct) });
+    });
+    // the form « Localisation » read once on this device, before the import: nothing in it
+    await goto(c.page, 'parametres-logement');
+    await c.page.locator('#loc-edit').waitFor(SHORT);
+    await goto(c.page, 'outils-exports');
+    await c.page.setInputFiles('#carry-file', { ...file, buffer: Buffer.from(old) });
+    await c.page.locator('#carry-pass').waitFor(SHORT);
+    check((await c.page.evaluate(() => document.activeElement?.id)) === 'carry-pass', '#1194 : la phrase demandée ne prend pas le focus');
+    await audit(c.page, 'emporter, phrase d’alors');
+    await c.page.fill('#carry-pass', 'pas-la-bonne');
+    await c.page.keyboard.press('Enter');
+    await c.page.waitForFunction(() => /n’ouvre pas le fichier/.test(document.getElementById('carry-msg')?.textContent ?? ''), null, SHORT);
+    check((await value(c.page, '#carry-pass')) === '', '#1194 : la phrase tapée reste à l’écran');
+    await c.page.fill('#carry-pass', 'demo');
+    await c.page.click('#carry-unlock');
+    await c.page.locator('#carry-diff').waitFor(SHORT);
+    check((await rows(c.page)).some((r) => /1 sur 3, le reste est illisible/.test(r)) && /lu en partie seulement.*1 sur 3/i.test(await said(c.page)), `#1194 : deux factures illisibles sur trois : ${await rows(c.page)} ; « ${await said(c.page)} »`);
+    const place = c.page.locator('[data-carry=location-draft]');
+    if (!(await place.isChecked())) await place.click();
+    await c.page.click('#carry-import');
+    await c.page.waitForFunction(() => /1 saisie reprise/.test(document.getElementById('carry-msg')?.textContent ?? ''), null, SHORT);
+    check(!(await c.page.evaluate(() => Object.values(localStorage).join())).includes('pas-la-bonne'), '#1194 : la phrase tapée est gardée');
+    await goto(c.page, 'parametres-logement');
+    await c.page.locator('#loc-commune').waitFor(SHORT).catch(() => errors.push('#1194 : la localisation reprise ne se montre pas'));
+    check((await value(c.page, '#loc-commune')) === 'Ville-Exemple', '#1194 : la localisation reprise n’est pas celle du fichier');
+    await a.ctx.close();
+    await c.ctx.close();
   });
 
   // ------------------------------------------------------------ Deux onglets : rien de saisi dans l'un n'est effacé par l'autre

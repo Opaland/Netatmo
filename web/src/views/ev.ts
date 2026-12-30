@@ -7,7 +7,7 @@ import { datasetDoc, ds, state } from '../app';
 import { lastCurveDay } from '../curve';
 import { loadCurve } from '../data';
 import { daysBetween } from '../periods';
-import { EV_DEFAULT, type EvInput, MIN_OFFER_DAYS, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, noOffersText, parseEvInput } from '../ev';
+import { EV_DEFAULT, EV_POWERS, type EvInput, MIN_OFFER_DAYS, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, noOffersText, parseEvInput } from '../ev';
 import { periodAt, simulatedOver } from '../offers';
 import { tenant } from '../tenant';
 import { contracts, esc, firstDay, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
@@ -20,7 +20,7 @@ import { offPeakNow } from './offpeak-state';
 import { GEAR, icon } from '../icons';
 
 const key = () => sourceKey(lsKey('ev'), ds!.source); // #1163
-const POWERS: [number, string][] = [
+const POWERS: [(typeof EV_POWERS)[number], string][] = [
   [2.3, '2,3 kW (prise domestique)'],
   [3.7, '3,7 kW (prise renforcée)'],
   [7.4, '7,4 kW (borne)'],
@@ -30,7 +30,7 @@ const REF_KWH_100 = 17; // kWh/100 km of a typical compact car, for the distance
 
 function load(): EvInput {
   try {
-    return parseEvInput(JSON.parse(localStorage.getItem(key()) ?? '{}'), POWERS.map(([p]) => p));
+    return parseEvInput(JSON.parse(localStorage.getItem(key()) ?? '{}'), EV_POWERS);
   } catch {
     return { ...EV_DEFAULT };
   }

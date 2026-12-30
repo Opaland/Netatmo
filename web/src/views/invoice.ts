@@ -3,7 +3,7 @@
 // this device, encrypted with the data key (local-store.ts), and are never sent anywhere.
 import { type DayRecord, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded } from '../app';
-import { type Invoice, type Reconciliation, invoiceKey, looksLikeBalance, reconcile, validInvoice } from '../invoice';
+import { type Invoice, type Reconciliation, invoiceKey, looksLikeBalance, reconcile, validInvoice, validInvoices } from '../invoice';
 import { loadNote, noteKept, updateNote } from '../local-store';
 import { costAvailable, costOf, esc, fmtKwh, firstDay, lastDay, longDate, nf0, useTrve } from '../ui';
 import { meterPricing } from './bill-state';
@@ -20,7 +20,6 @@ onDatasetLoaded(() => {
   selected = null;
 });
 
-const validList = (v: unknown): Invoice[] => (Array.isArray(v) ? v.map(validInvoice).filter((x): x is Invoice => !!x) : []);
 const eur2 = (v: number) => `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur2(Math.abs(v))}`;
 
@@ -30,7 +29,7 @@ export async function fillInvoice() {
   if (!zone) return;
   if (!invoices) {
     const d = ds!;
-    const list = await loadNote(NOTE, d.source, d.key, validList, []);
+    const list = await loadNote(NOTE, d.source, d.key, validInvoices, []);
     if (ds !== d) return; // #247: locked or another dataset since
     invoices = list;
   }
@@ -148,7 +147,7 @@ function card(): string {
     ${noteKept(NOTE, ds!.source) ? '' : '<p class="hint muted">Ces factures dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
     <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint">Chaque jour de la période, la consommation du compteur Linky est comptée ${useTrve() ? "au prix du tarif réglementé du contrat en vigueur ce jour-là (prix TTC publiés par la CRE : TVA, accise et contribution d'acheminement comprises)" : 'aux prix que vous avez saisis'}, avec les heures creuses mesurées sur vos radiateurs et votre chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l'abonnement est compté au prorata des jours. Un jour sans relevé compte comme les mêmes jours d’une année passée, au rythme des jours relevés (sans année précédente, à la moyenne des autres). L'écart est ensuite expliqué par les kWh facturés en plus ou en moins que le compteur (relevé estimé), puis le reste est jugé négligeable sous 3 % de la facture (2 € au moins).</p>
-      <p class="hint muted">Les factures saisies restent sur cet appareil, chiffrées avec votre phrase de passe ; elles ne sont jamais envoyées (ni à GitHub, ni à l'IA).</p>
+      <p class="hint muted">Les factures saisies restent sur cet appareil, chiffrées avec votre phrase de passe ; elles ne sont jamais envoyées (ni à GitHub, ni à l'IA), et un autre appareil ne les voit pas : seul le fichier « Emporter mes saisies » (Outils → Exporter mes données) les y porte.</p>
     </details>`
     }
   </section>`;
@@ -156,7 +155,7 @@ function card(): string {
 
 async function save(change: (now: Invoice[]) => Invoice[]) {
   const d = ds!;
-  const { value } = await updateNote(NOTE, d.source, d.key, validList, [], change);
+  const { value } = await updateNote(NOTE, d.source, d.key, validInvoices, [], change);
   if (ds !== d) return; // #247: locked or another dataset since
   invoices = value;
   draw();

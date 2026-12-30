@@ -88,8 +88,11 @@ export async function buildBundle(
   return { format: BACKUP_FORMAT, created: created.toISOString(), keyinfo: keyInfoFields(keyinfo), files };
 }
 
-export const backupFileName = (d = new Date()) =>
-  `sauvegarde-energie-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+/** « sauvegarde-energie-2026-12-30.json »: what it is and the day, nothing of the home. */
+export const datedFileName = (what: string, d = new Date()) =>
+  `${what}-energie-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+
+export const backupFileName = (d = new Date()) => datedFileName('sauvegarde', d);
 
 export interface Saved {
   files: number;

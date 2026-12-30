@@ -102,6 +102,9 @@ export function parseAnswers(v: unknown): Answers {
   return out;
 }
 
+/** The same as kept on this device: evening -> yes or no. */
+export const validAnswers = (v: unknown): Record<string, boolean> => Object.fromEntries(parseAnswers(v));
+
 export interface Check {
   /** Answers on evenings the detection could see. */
   compared: number;

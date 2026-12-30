@@ -5,7 +5,7 @@ import { offPeakShares, signaturePoints, noSimulationText } from '../analysis';
 import { activeRooms, ds } from '../app';
 import { referenceSeason, roomShares } from '../checks';
 import { displayId } from '../household';
-import { COP_CURVE, type CopMode, HP_DEFAULT, type HeatPumpInputs, parseHeatPumpInputs, simulateHeatPump } from '../heatpump';
+import { COP_CURVE, type CopMode, HP_DEFAULT, HP_SHARES, type HeatPumpInputs, parseHeatPumpInputs, simulateHeatPump } from '../heatpump';
 import { esc, fmtEur, fmtKwh, lastDay, nf0, offCol, table } from '../ui';
 import { currentHcHp } from './waterheater';
 import { html } from '../trusted';
@@ -19,7 +19,7 @@ import { stoveName, woodOver } from './wood-state';
 const key = () => sourceKey(lsKey('heatpump'), ds!.source); // #1163
 const FRANCE_RENOV = 'https://france-renov.gouv.fr/';
 type Inputs = HeatPumpInputs;
-const SHARES: [number, string][] = [
+const SHARES: [(typeof HP_SHARES)[number], string][] = [
   [1, 'tout le chauffage'],
   [0.75, 'les trois quarts'],
   [0.5, 'la moitié'],
@@ -27,7 +27,7 @@ const SHARES: [number, string][] = [
 
 function load(): Inputs {
   try {
-    return parseHeatPumpInputs(JSON.parse(localStorage.getItem(key()) ?? '{}'), SHARES.map(([s]) => s));
+    return parseHeatPumpInputs(JSON.parse(localStorage.getItem(key()) ?? '{}'), HP_SHARES);
   } catch {
     return { ...HP_DEFAULT };
   }

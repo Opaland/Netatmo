@@ -564,6 +564,10 @@ button.icon-btn {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+/* #1194: the comparison starts apart from the buttons above it (its title takes the focus) */
+.carry-diff {
+  margin-top: var(--space-4);
+}
 .simple-exit {
   margin: var(--space-4) 0;
 }

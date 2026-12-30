@@ -1,7 +1,7 @@
 // S-6.2: room surfaces and dated "works" markers (insulation, windows, new radiator…),
 // to compare before / after. Pure functions (no DOM, no app state): views/works.ts reads
 // and saves them (encrypted on this device) and draws the cards.
-import { type DayRecord, addDays, bucketKey, ratioChange } from './aggregate';
+import { type DayRecord, addDays, bucketKey, isDay, ratioChange } from './aggregate';
 import { type Fit, type Weather, dju, fitSeason } from './analysis';
 import { withWood } from './isolation';
 
@@ -27,7 +27,6 @@ export interface HomeWorks {
 }
 
 export const NO_WORKS: HomeWorks = { surfaces: {}, markers: [] };
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const MAX_SURFACE = 1000;
 
 /** Clean what comes back from storage (never trusted blindly). */
@@ -42,10 +41,10 @@ export function validWorks(v: unknown): HomeWorks {
   }
   const markers = Array.isArray(o.markers)
     ? (o.markers as Partial<Marker>[])
-        .filter((m) => m && typeof m.day === 'string' && DAY_RE.test(m.day))
+        .filter((m) => m && typeof m.day === 'string' && isDay(m.day))
         .map((m) => ({
           day: m.day!,
-          kind: (m.kind && m.kind in WORK_KINDS ? m.kind : 'autre') as WorkKind,
+          kind: (typeof m.kind === 'string' && Object.hasOwn(WORK_KINDS, m.kind) ? m.kind : 'autre') as WorkKind,
           label: typeof m.label === 'string' ? m.label.slice(0, 80) : '',
         }))
     : [];

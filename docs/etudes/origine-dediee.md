@@ -1,7 +1,7 @@
 # Étude : donner à l'appli une origine web qui ne soit qu'à elle
 
 *Statut : terminée, novembre 2026, mise à jour le 12/11/2026 (v2.0), marche à suivre revue le
-29/12/2026 (v3.3.2). Issue #229 (reste ouverte
+30/12/2026 (#1194). Issue #229 (reste ouverte
 jusqu'au transfert). **Décision du propriétaire (9 et 10/11/2026)** : option B, l'organisation
 GitHub **Netatmodepoche**, au moment de la v2.0 ; gestes exacts en fin de document. Coût : de 0 €
 à une dizaine d'euros par an.*
@@ -102,8 +102,9 @@ certificat HTTPS (Let's Encrypt) restent gratuits.
    nécessaire.
 4. Ouvrir la nouvelle adresse sur chaque appareil, réinstaller l'icône (une PWA est liée à son
    origine), retaper la phrase de passe. Les notes et réglages de l'ancienne origine **ne suivent
-   pas**, et l'ancienne adresse redirigera vers la nouvelle : **avant** l'étape 3, noter ou exporter
-   ce qui a été saisi (factures, surfaces, travaux, volets en CSV), puis le ressaisir.
+   pas**, et l'ancienne adresse redirigera vers la nouvelle : **avant** l'étape 3, Outils →
+   Exporter mes données → « Emporter mes saisies » → **Télécharger mes saisies** sur chaque appareil ;
+   **après**, reprendre ce fichier au même endroit, à la nouvelle adresse (#1194).
 5. Mettre à jour l'invitation (QR code construit depuis l'adresse ouverte : rien à changer dans le
    code) et le lien du README.
 
@@ -184,16 +185,22 @@ prévue à 04:17 UTC, GitHub la lance parfois des heures plus tard).
 
 **Avant**
 
-1. Sur chaque appareil, relever ce qui n'est gardé **que là** : la nouvelle origine ne le reprend
-   pas. La « sauvegarde chiffrée » (Outils → Exporter mes données) contient l'historique, **pas** ces
-   saisies ; la télécharger quand même une fois.
-   - chiffré sur l'appareil : factures, surfaces et travaux, absences, « Mes gestes », flambées
-     confirmées, abaissement testé, offre de marché, plages d'heures creuses, import PVGIS, et tout
-     brouillon pas encore envoyé (plan, tableau électrique, bois, adresse, pièces arrêtées, alerte froid) ;
-   - réglages : contrat s'il n'est pas partagé, budget, mensualités, mode locataire, chauffe-eau, pompe
-     à chaleur, solaire, voiture, télétravail ;
-   - volets notés à la main : **Exporter (CSV)**, puis réimporter à l'étape 11.
-   Noter aussi les totaux de l'année, pour comparer après.
+1. Sur chaque appareil, télécharger ce qui n'est gardé **que là** : la nouvelle origine ne le reprend
+   pas. Outils → Exporter mes données → « Emporter mes saisies » → **Télécharger mes saisies** (#1194) :
+   un fichier `saisies-energie-AAAA-MM-JJ.json`, chiffré avec la clé des données, donc illisible sans la
+   phrase de passe **en cours ce jour-là** : si la clé ou la phrase change avant l'étape 11, l'appli la
+   redemandera pour ouvrir le fichier. Un fichier par appareil :
+   les nommer à part s'ils n'ont pas les mêmes saisies.
+   - emporté : factures, surfaces et travaux, absences, « Mes gestes », soirs de feu, soirs « volets
+     fermés », niveau inférieur, contrat et prix, budget, mensualités, mode locataire, heures creuses,
+     offre de marché, simulateurs, profil PVGIS, et tout brouillon pas encore enregistré pour le foyer (ce que le foyer a déjà n'est
+     pas repris : la nouvelle adresse le lit dans les données). La
+     liste complète est sur la carte (« Ce que contient le fichier ») et dans `web/src/carried.ts` ;
+   - pas emporté : la clé mémorisée (la phrase sera redemandée), le jeton GitHub, l'abonnement aux
+     notifications (étape 2), l'affichage de l'appareil (thème, vue simple, verrouillage), le rapport
+     d'audit (à rouvrir depuis son fichier).
+   Télécharger aussi une fois la « sauvegarde chiffrée », juste au-dessus : elle contient l'historique,
+   **pas** ces saisies. Noter les totaux de l'année, pour comparer après.
 2. Sur chaque appareil abonné aux notifications : ⚙ Objectifs et alertes → « Notifications sur cet
    appareil » → **désactiver** et libérer son emplacement. L'abonnement est lié à l'ancienne adresse :
    sinon la collecte continue d'écrire à l'ancienne application.
@@ -256,7 +263,10 @@ dépôt, pas celles de Pages) :
 **Après, sur chaque appareil**
 
 11. Ouvrir la nouvelle adresse, **réinstaller l'icône** (une PWA est liée à son origine), retaper la
-    phrase de passe, ressaisir les notes de l'étape 1, réactiver les notifications. Vérifier les totaux.
+    phrase de passe, puis Outils → Exporter mes données → **Reprendre un fichier de saisies…** avec le
+    fichier de l'étape 1 : l'appli montre ce qui diffère avant de remplacer quoi que ce soit ; si la
+    clé a changé depuis, elle demande d'abord la phrase de passe du jour de l'étape 1. Refaire les
+    réglages d'affichage, réactiver les notifications. Vérifier les totaux.
 12. Seulement quand tout est repris : **retirer l'ancienne icône** et effacer les données du site
     `opaland.github.io` dans le navigateur. L'ancienne adresse ne redirige pas, et l'ancienne icône peut
     continuer à s'ouvrir hors ligne sur des **données figées** au jour du transfert.

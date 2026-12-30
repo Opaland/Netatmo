@@ -17,7 +17,7 @@ import {
   collectedDay,
   coldSensors,
   coldStatus,
-  parseColdConfig,
+  householdCold,
   parseColdDraft,
 } from '../cold';
 import { sourceKey } from '../money';
@@ -42,7 +42,7 @@ const statusOf = (s: Sensor, c: ColdConfig) => coldStatus(s.means, c.threshold, 
 /** #242: always the raw rooms and modules, whatever the household view shows. */
 const sensors = (): Sensor[] => coldSensors(rawDataset() ?? ds!);
 
-const shared = () => parseColdConfig((ds!.meta as { cold_alert?: unknown }).cold_alert);
+const shared = () => householdCold(ds!.meta);
 
 function draft(): ColdConfig {
   try {

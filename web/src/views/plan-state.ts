@@ -2,7 +2,7 @@
 // local-store.ts) while it is not saved for the household, else the household's plan (repository
 // secret FLOOR_PLAN_JSON, sealed in the browser, copied into the encrypted meta by the nightly
 // collection). The same two layers as the stove's wood (wood-state.ts); one reader, parsePlan.
-import { ds, onDatasetLoaded, rawDataset, rerender } from '../app';
+import { ds, noteReplaced, onDatasetLoaded, rawDataset, rerender } from '../app';
 import type { Dataset } from '../data';
 import { type FloorPlan, emptyPlan, parsePlan, planJson, takenIds } from '../floorplan';
 import { loadNote, noteKept, updateNote } from '../local-store';
@@ -19,7 +19,7 @@ let unfit: FloorPlan | null = null;
 /** Notes read again: a change still being sealed was drawn without it. */
 let reads = 0;
 onDatasetLoaded(() => {
-  if (unfit && ds && ds === loadedFor) return void again(unfit); // the notes read again (another tab): what is not kept is only here
+  if (unfit && ds && ds === loadedFor && !noteReplaced(NOTE)) return void again(unfit); // the notes read again (another tab): what is not kept is only here
   draft = null;
   unfit = null;
   loadedFor = null;

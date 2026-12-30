@@ -5,7 +5,7 @@ import { MONTHS_SHORT, addDays, minusYears } from '../aggregate';
 import type { Hourly } from '../analysis';
 import { ds, rerender } from '../app';
 import { chartCaption, cssVar, gridHeatmap, lineChart, replaceHtml } from '../charts';
-import { hcVerdict, hourByMonth, lowMonths, peakExtraCost, waterHeaterHc } from '../checks';
+import { hcThresholdOk, hcVerdict, hourByMonth, lowMonths, peakExtraCost, waterHeaterHc } from '../checks';
 import { activeRooms, chartValues, esc, fmtEur, fmtKwh, hcHpAt, lastDay, nf0, nf2, offCol, table, tableToggle } from '../ui';
 import { hour } from '../glossary';
 import { lsKey, sourceKey } from '../scope';
@@ -17,7 +17,7 @@ const thresholdKey = () => sourceKey(lsKey('hc-threshold'), ds!.source); // #116
 function threshold(): number {
   try {
     const v = Number(localStorage.getItem(thresholdKey()));
-    return v >= 50 && v <= 100 ? v / 100 : 0.9;
+    return hcThresholdOk(v) ? v / 100 : 0.9;
   } catch {
     return 0.9;
   }
@@ -128,7 +128,7 @@ export function drawWaterHeater(hourly: Hourly | null) {
   chartCaption(el, under.length ? `Sous le seuil : ${under.join(', ')}.` : `Tous les mois${cut ? ' entiers' : ''} au-dessus du seuil de ${Math.round(thr * 100)} %.`);
   document.getElementById('wh-threshold')?.addEventListener('change', (e) => {
     const v = Number((e.target as HTMLInputElement).value);
-    if (!(v >= 50 && v <= 100)) return;
+    if (!hcThresholdOk(v)) return;
     try {
       localStorage.setItem(thresholdKey(), String(Math.round(v)));
     } catch {

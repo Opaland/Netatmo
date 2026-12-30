@@ -28,6 +28,8 @@ import {
   summarizeAbsence,
   teleworkPlan,
   withModeAbsences,
+  teleworkDaysOf,
+  validEdits,
 } from '../habits';
 import { readPref, writePref } from '../money';
 import { activeRooms, avgPrice, costOf, esc, firstDay, fmtEur, fmtKwh, lastDay, nf0, roomName, table } from '../ui';
@@ -87,15 +89,7 @@ function teleworkRoom(): string | null {
   const saved = readPref(roomKey());
   return (rooms.find((r) => r.id === saved) ?? rooms.find((r) => /bureau/i.test(r.name)) ?? rooms[0])?.id ?? null;
 }
-function teleworkDays(): Set<number> {
-  return new Set(
-    (readPref(daysKey()) ?? '')
-      .split(',')
-      .filter(Boolean)
-      .map(Number)
-      .filter((d) => d >= 0 && d <= 4),
-  );
-}
+const teleworkDays = () => new Set(teleworkDaysOf(readPref(daysKey())));
 
 function teleworkCard(): string {
   const room = teleworkRoom();
@@ -207,7 +201,6 @@ export function periodHours(p: Period, run: AwayRun | null, earlier: boolean): [
   return days;
 }
 const NOTE = 'absences';
-const validEdits = (v: unknown): AbsenceEdits => ({ ...NO_EDITS, ...(v as AbsenceEdits) });
 
 async function loadEdits(): Promise<AbsenceEdits> {
   if (cachedEdits) return cachedEdits;
