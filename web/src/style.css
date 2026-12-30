@@ -4123,6 +4123,11 @@ body:not(.simple-nav) #view[data-flat] p.verdict-sub {
     max-height: none !important;
     overflow: visible !important;
   }
+  /* nor is it cut on the right: a wide table wraps its cells instead of shrinking the whole page */
+  #view .table-wrap :is(th, td) {
+    padding-inline: var(--space-1);
+    white-space: normal;
+  }
   /* on paper a table is ink on white, whatever the theme (the dark one printed black headers),
      and the flat page keeps a margin of its own */
   #view :is(th, td) {

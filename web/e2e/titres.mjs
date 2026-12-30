@@ -291,6 +291,17 @@ try {
   if (!bar.length || bar[0] !== key[0]) failures.push(`usages-heures-creuses, imprimé depuis le thème sombre : la barre (${bar[0]}) n'a pas la couleur de sa légende (${key[0]})`);
   await page.evaluate(() => dispatchEvent(new Event('afterprint')));
   await page.emulateMedia({ media: null, colorScheme: null });
+  // a wide table fits the sheet (704 px between margins of 12 mm): cut on its right, it also shrank the page
+  await page.setViewportSize({ width: 704, height: 1000 });
+  for (const key of ['pieces', 'historique-jours', 'historique-annees']) {
+    await goto(page, key);
+    await page.waitForSelector('#view .table-wrap table', { state: 'attached', timeout: 20000 });
+    await page.emulateMedia({ media: 'print' });
+    const right = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#view .table-wrap table')].map((t) => t.getBoundingClientRect().right)));
+    if (!(right > 0) || right > 705) failures.push(`${key} : à l'impression, un tableau va jusqu'à ${Math.round(right)} px sur une feuille de 704`);
+    await page.emulateMedia({ media: null });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.setViewportSize({ width: 390, height: 800 });
   await goto(page, 'parametres-objectifs');
   await ready(page);
