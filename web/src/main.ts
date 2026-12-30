@@ -68,7 +68,10 @@ export function navigate(key: string, replace = false) {
   if (!r) return;
   const k = routeKey(allowed(r, tenant().on));
   if (replace) history.replaceState({ depth: depth() }, '', `#${k}`);
-  else if (`#${k}` !== location.hash) history.pushState({ depth: depth() + 1 }, '', `#${k}`);
+  else if (`#${k}` !== location.hash) {
+    history.replaceState({ depth: depth(), y: Math.round(window.scrollY) }, ''); // where Back returns
+    history.pushState({ depth: depth() + 1 }, '', `#${k}`);
+  }
   if (k !== state.view) setState({ view: k });
 }
 
@@ -78,8 +81,16 @@ function syncRoute() {
   const r = parseRoute(location.hash);
   if (!r) return; // an anchor of the page, not a route
   const k = routeKey(allowed(r, tenant().on));
-  if (k !== state.view) setState({ view: k });
+  if (k === state.view) return;
+  closeSheets(); // Back leaves the sheet with its page: it stayed open, modal, over the next one
+  backTo = (history.state as { y?: number } | null)?.y ?? null;
+  setState({ view: k });
+  backTo = null;
 }
+/** Modal sheets, removed rather than closed: their `close` gives the focus to a button of the page left. */
+const closeSheets = () => document.querySelectorAll('dialog').forEach((d) => d.remove());
+/** Back: where the reader was in the page shown again (its late cards make it tall enough only later). */
+let backTo: number | null = null;
 window.addEventListener('popstate', syncRoute);
 window.addEventListener('hashchange', syncRoute);
 
@@ -213,6 +224,7 @@ function finishRender(route: Route, key: string, changed: boolean, focus: string
   if (changed) {
     releaseScroll();
     window.scrollTo(0, 0);
+    if (backTo) holdScroll({ y: backTo, sel: null, top: 0 });
     // a sub-page announces itself: its title takes the focus; a tab keeps it on the tab bar
     queueMicrotask(() => {
       const t = keepTab ? app.querySelector<HTMLElement>(keepTab) : app.querySelector<HTMLElement>('#page-title');
@@ -632,7 +644,7 @@ onLock(clearMemo);
 onLock(closeAnonymised);
 // #1144: a window left open (chart settings, research export) stays in the top layer, over the lock
 // screen: the passphrase could not be typed. Removed, not closed: nothing to give the focus back to.
-onLock(() => document.querySelectorAll('dialog').forEach((d) => d.remove()));
+onLock(closeSheets);
 
 // ------------------------------------------------------------------ boot
 async function start() {

@@ -11,7 +11,7 @@
 // view; innerText and toBeVisible are not asked (they answer for hidden text).
 // Run after `npm run build`: npm run e2e:titres   (port E2E_PORT, default 4214)
 import { chromium } from 'playwright';
-import { cutLines, frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.mjs';
+import { cutLines, frames, goto, openDemo, ready, roomRoutes, settled, startPreview } from './lib.mjs';
 
 const PORT = Number(process.env.E2E_PORT ?? 4214);
 const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }';
@@ -383,6 +383,29 @@ try {
   await page.evaluate(() => document.body.classList.add('simple-nav'));
   if ((await wide()).beside) failures.push('vue simple à 1280 px : les onglets ne sont plus en haut (D163)');
   await page.evaluate(() => document.body.classList.remove('simple-nav'));
+  // Back: the page left comes back where the reader was, its late cards included (the Accueil came back
+  // 800 px too high), and a sheet open over a page goes with it (it stayed, modal, over the next one)
+  await page.setViewportSize({ width: 360, height: 740 });
+  await goto(page, 'historique');
+  await page.locator('.tabs a').first().click();
+  await settled(page);
+  const link = page.locator('#view a[href="#outils-analyse"]').last();
+  await link.scrollIntoViewIfNeeded();
+  const left = await page.evaluate(() => scrollY);
+  await link.click();
+  await settled(page);
+  await page.goBack();
+  await settled(page);
+  const at = await page.waitForFunction((y) => Math.abs(scrollY - y) <= 2, left, { timeout: 5000 }).then(() => left, () => page.evaluate(() => scrollY));
+  if (!(left > 1000) || at !== left) failures.push(`accueil : quitté à ${left} px, retrouvé à ${at} px par le bouton Retour`);
+  await page.locator('.tabs a').nth(1).click();
+  await settled(page);
+  await page.locator('#view [data-chart-settings]').first().click();
+  await page.waitForSelector('dialog[open]');
+  await page.goBack();
+  await settled(page);
+  const sheets = await page.evaluate(() => document.querySelectorAll('dialog[open]').length);
+  if (sheets) failures.push('réglages du graphique : la fenêtre reste ouverte sur la page précédente après Retour');
 } finally {
   await browser.close();
   stop();
