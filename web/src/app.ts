@@ -282,10 +282,11 @@ const changedHere = (): Partial<State> => Object.fromEntries((Object.keys(state)
 export function keepState(patch: Partial<State>) {
   state = { ...state, ...patch };
   try {
-    localStorage.setItem(sourceKey(LS_KEY, currentSource()), JSON.stringify({ ...loadState(currentSource()), ...changedHere() }));
-    known = { ...state };
-    const device = deviceOf(patch);
+    const changed = changedHere();
+    const device = deviceOf(changed);
+    localStorage.setItem(sourceKey(LS_KEY, currentSource()), JSON.stringify({ ...loadState(currentSource()), ...changed }));
     if (Object.keys(device).length) localStorage.setItem(DEVICE_KEY, JSON.stringify({ ...stored(DEVICE_KEY), ...device }));
+    known = { ...state }; // once both are written: a device setting refused is tried again with the next change
     stateKept = true;
   } catch {
     stateKept = false; // said in ⚙ Paramètres (main.ts), where « enregistré sur cet appareil » is read

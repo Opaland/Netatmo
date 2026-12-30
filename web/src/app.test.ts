@@ -145,6 +145,23 @@ describe('default state and what older versions saved', () => {
   });
 });
 
+it('un réglage de l’appareil refusé à la seconde écriture est retenté au changement suivant, l’avertissement reste jusque-là', async () => {
+  const { app, storage } = await boot();
+  const write = storage.setItem;
+  let refuse = true;
+  storage.setItem = (k, v) => {
+    if (refuse && k.endsWith(':device')) throw new Error('QuotaExceededError');
+    write(k, v);
+  };
+  app.setState({ lockAfter: 60 });
+  app.setState({ view: 'pieces' });
+  expect(app.stateKept).toBe(false); // still not written
+  refuse = false;
+  app.setState({ view: 'accueil' });
+  expect([app.stateKept, app.loadState().lockAfter]).toEqual([true, 60]);
+  expect(JSON.parse(storage.getItem('intuis-history:device')!)).toEqual({ lockAfter: 60 });
+});
+
 describe('#855 contracts saved on this device, read back period by period', () => {
   const valid = { from: '2023-01-01', offer: 'edf-trv-hphc', kva: 9 };
   const unknown = { from: '2025-01-01', offer: 'inconnue', kva: 9 };
