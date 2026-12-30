@@ -797,7 +797,9 @@ def nightly(
     questions of the month the night after its analysis, #792 the changes of the schedule the same night,
     #794 a new tariff, and #793 the week note; else a free check of the key, so that a refused key is known
     the next night, not at the next month. Returns the line of the
-    summary (no value); raises what the SDK raises (see `claude.key_refused`). `done` receives each step
+    summary (no value); raises what the SDK raises (see `claude.key_refused`). A step whose facts cannot be
+    computed or sent (`ContractError`) fails the same way every night of its period: the others still run, and
+    its error is raised at the end. `done` receives each step
     as it ends (a text written, or refused by the model, #821): when a later step raises, the caller
     still says what the night did."""
     from .appliances import generate as comment_appliances
@@ -824,14 +826,27 @@ def nightly(
         # #793, an agent: last, so that its several requests never take the place of the other texts
         ("mot de la semaine", "rédigé", lambda: week_note(store, client=client)),
     )
+    broken: Exception | None = None
     for what, verb, run in steps:
         refused = claude.refusals()
-        if run():
+        try:
+            written = run()
+        except Exception as err:  # noqa: BLE001 - raised here or below; the type only in the log
+            if claude.holds_every_text(err):
+                raise
+            log.warning("IA, %s : %s", what, type(err).__name__)
+            broken = broken or err
+            continue
+        if written:
             done.append(f"{what} {verb}")
         elif claude.refusals() != refused:
             done.append(f"{what} : refus du modèle")  # said, never hidden; not asked again (#821)
     if METER.calls.get(claude.SOURCE, 0) == before:  # no request tonight: nothing said whether the key works
         claude.check_key(client)
+    if broken is not None:
+        if not done:
+            done.append("aucun autre texte à écrire")  # the key answered: the caller does not say « non vérifiée »
+        raise broken
     return ", ".join(["clé valide", *done])
 
 
