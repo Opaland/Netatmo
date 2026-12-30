@@ -47,6 +47,21 @@ describe('notes en liste, deux onglets', () => {
     expect(await a.read()).toEqual(['un', 'deux']);
   });
 
+  it('en même temps dans les deux onglets : l’un attend la fin de l’autre, mais pas un onglet gelé', async () => {
+    let held: Promise<unknown> = Promise.resolve();
+    const request = (_: string, o: { signal: AbortSignal }, act: () => Promise<unknown>) => {
+      const run = Promise.race([held, new Promise((_, no) => o.signal.addEventListener('abort', () => no(o.signal.reason)))]).then(act);
+      return (held = run);
+    };
+    vi.stubGlobal('navigator', { locks: { request } });
+    const [a, b] = [await tab(), await tab()];
+    await Promise.all([a.change((now) => [...now, 'un']), b.change((now) => [...now, 'deux'])]);
+    expect(await a.read()).toEqual(['un', 'deux']);
+    held = new Promise(() => {}); // never given back
+    expect((await b.change((now) => [...now, 'trois'])).kept).toBe(true);
+    expect(await a.read()).toEqual(['un', 'deux', 'trois']);
+  });
+
   it('les soirs volets fermés aussi', async () => {
     const [a, b] = [await tab(), await tab()];
     a.changeNotes((now) => [...now, '2026-01-05'], 'data');

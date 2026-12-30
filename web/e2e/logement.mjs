@@ -60,6 +60,7 @@ const part = async (name, fn) => {
   }
 };
 const reopen = async (page) => {
+  await ready(page); // what was just typed is written
   await page.goto('about:blank');
   await page.goto(`${base}#parametres-logement`);
   const demo = page.getByRole('button', { name: /données de démonstration/ });
@@ -559,11 +560,11 @@ try {
   await part('deux onglets, localisation et tableau', async () => {
     const { ctx, page } = await newPage();
     const other = await ctx.newPage();
-    // a slow device: the page is drawn again before a change is sealed (the panel came back whole, on WebKit)
-    const slow = () => {
+    // a slow device: another tab writes, or the page is drawn again, before a change is sealed (both seen on WebKit)
+    await other.addInitScript(() => {
       const seal = crypto.subtle.encrypt.bind(crypto.subtle);
       crypto.subtle.encrypt = async (...a) => (await new Promise((r) => setTimeout(r, 150)), seal(...a));
-    };
+    });
     for (const p of [page, other]) {
       await openDemo(p, base, null, 'parametres-logement');
       await p.locator('#loc-edit').click();
@@ -603,7 +604,6 @@ try {
     await ready(other);
     await frames(other);
     check(JSON.stringify(await names(other)) === JSON.stringify([before[0], 'Renommé', ...before.slice(2)]), `deux onglets : les rangées ont bougé sous la saisie (${JSON.stringify(await names(other))})`);
-    await other.evaluate(slow);
     await other.locator('#pn-0-0-1-remove').click();
     const left = JSON.stringify(before.slice(2));
     await other.waitForFunction((v) => JSON.stringify([...document.querySelectorAll('[data-pn-row="0-0"] [data-pn-f="label"]')].map((x) => x.value)) === v, left, SHORT).catch(() => undefined);

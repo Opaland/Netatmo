@@ -33,6 +33,20 @@ export function settleUnsaved<T>(storageKey: string, change: Change<T>, kept: bo
 
 /** One write after the other: two quick changes each start from the result of the one before. */
 let writing: Promise<unknown> = Promise.resolve();
+/** The other tabs too: one that reads while another is sealing would write over it. A tab that keeps the lock
+ * (frozen by the system) does not hold the others back for long; a browser without locks does as before. */
+async function alone<T>(name: string, act: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  if (!locks) return act();
+  let begun = false;
+  try {
+    return await locks.request(name, { signal: AbortSignal.timeout(LOCK_WAIT) }, () => ((begun = true), act()));
+  } catch (err) {
+    if (begun) throw err;
+    return act();
+  }
+}
+const LOCK_WAIT = 2000;
 
 async function read<T>(k: string, key: CryptoKey, validate: (v: unknown) => T, fallback: T): Promise<T> {
   let value = fallback;
@@ -60,12 +74,14 @@ export async function loadNote<T>(name: string, source: string, key: CryptoKey, 
 export function updateNote<T>(name: string, source: string, key: CryptoKey, validate: (v: unknown) => T, fallback: T, change: Change<T>, remove?: (v: T) => boolean): Promise<{ value: T; kept: boolean }> {
   const k = noteKey(name, source);
   const opened = locks;
-  const run = writing.then(async () => {
-    const value = change(await read(k, key, validate, fallback));
-    const kept = await writeSealed(k, key, value, remove?.(value));
-    if (kept || opened === locks) settleUnsaved(k, change, kept);
-    return { value, kept };
-  });
+  const run = writing.then(() =>
+    alone(k, async () => {
+      const value = change(await read(k, key, validate, fallback));
+      const kept = await writeSealed(k, key, value, remove?.(value));
+      if (kept || opened === locks) settleUnsaved(k, change, kept);
+      return { value, kept };
+    }),
+  );
   writing = run.catch(() => undefined);
   return run;
 }
