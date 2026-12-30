@@ -481,6 +481,89 @@ def test_an_old_hourly_period_always_refused_does_not_hold_the_others_back(tmp_p
     assert len(old) == sync.TEMPS_NIGHTS and "hourly_pending" not in meta  # given up, not asked for ever
 
 
+class _FirstHours(_Nights):
+    """The hourly energy from the first collection on; `refused(begin, end)` says which requests are."""
+
+    _hourly = sync.Syncer._hourly
+
+    def _backfill(self, home, strategy, now):
+        self.store.merge("A", sync.to_local_day(now - 86400, home.timezone), 100.0)
+
+    def _temperatures(self, *args, **kwargs):
+        return 0
+
+    def _fetch_with(self, strategy, h, begin, end, scale="1day"):
+        if scale == "1day":
+            return {"A": [(end - 86400, 100.0)]}
+        self.asked.append((begin, end))
+        if self.refused(begin, end):
+            raise ApiError(endpoint="/api/gethomemeasure", status=500)
+        return {"A": [(ts, 100.0) for ts in range(begin - begin % 3600, end, 3600)]}
+
+
+def _first_hours(tmp_path, monkeypatch, at: datetime, refused, backfill: bool = False) -> tuple[_FirstHours, set[str]]:
+    monkeypatch.setattr(sync.time, "time", lambda: at.timestamp())
+    night = _FirstHours(object(), Store(tmp_path, "pw"))  # type: ignore[arg-type]
+    night.asked, night.refused = [], refused
+    night.run(backfill=backfill, save=False)
+    night.save(night.last_home)
+    store = Store(tmp_path, "pw")
+    return night, {
+        h[:10] for y in store.hourly_years() for h in store.doc(f"{y}.hourly").get("hourly", {}).get("A", {})
+    }
+
+
+def _span(first: date, last: date) -> set[str]:
+    return {(first + timedelta(days=i)).isoformat() for i in range((last - first).days + 1)}
+
+
+@pytest.mark.parametrize("backfill", [False, True])
+def test_a_refused_period_does_not_block_the_first_year_of_hours(tmp_path, monkeypatch, backfill):
+    """#1190: the year was asked in one go: one old period refused, no hour came, and none was asked again."""
+    start = datetime(2026, 12, 30, 5, tzinfo=UTC)
+    bad = datetime(2026, 5, 20, 12, tzinfo=UTC).timestamp()
+    if backfill:
+        store = Store(tmp_path, "pw")
+        store.merge("A", "2026-12-29", 100.0)
+        store.save({"id": "h"}, [])
+    night, days = _first_hours(tmp_path, monkeypatch, start, lambda b, e: b <= bad < e, backfill)
+    year = _span(date(2025, 12, 30), date(2026, 12, 30))
+    assert "2026-05-20" not in days and len(year - days) == sync.HOURLY_LATE_DAYS
+    assert len(night.asked) == 14  # the usual days, then 13 periods
+    (kept,) = night.store.meta["hourly_pending"]
+    assert kept[0] <= bad < kept[1]
+    night, days = _first_hours(tmp_path, monkeypatch, start + timedelta(days=1), lambda b, e: False)
+    assert year <= days and len(night.asked) == 2 and "hourly_pending" not in night.store.meta
+
+
+def test_a_first_collection_whose_recent_hours_are_refused_loses_none(tmp_path, monkeypatch):
+    start = datetime(2026, 12, 1, 5, tzinfo=UTC)
+    for n in range(20):
+        night, days = _first_hours(tmp_path, monkeypatch, start + timedelta(days=n), lambda b, e: True)
+        assert len(night.asked) == 1 and not days  # the source is down: one request a night, no night counted
+    back = start + timedelta(days=20)
+    night, days = _first_hours(tmp_path, monkeypatch, back, lambda b, e: False)
+    assert _span(date(2025, 12, 1), date(2026, 12, 21)) <= days
+    assert "hourly_pending" not in night.store.meta
+
+
+def test_old_periods_all_refused_do_not_fill_the_night(tmp_path, monkeypatch):
+    """A refusal takes minutes (5 tries): two a night, each night others, and each given up after its 30."""
+    start = datetime(2026, 12, 30, 5, tzinfo=UTC)
+    old = datetime(2026, 12, 20, tzinfo=UTC).timestamp()
+    seen: list[int] = []
+    for n in range(200):
+        at = start + timedelta(days=n)
+        night, days = _first_hours(tmp_path, monkeypatch, at, lambda b, e: b < old)
+        refused = [b for b, _e in night.asked if b < old]
+        assert len(refused) <= sync.REFUSED_PER_NIGHT and at.date().isoformat() in days
+        seen += refused
+        if n == 6:
+            assert len(set(seen)) == 12  # none waits behind the refused ones
+    assert "hourly_pending" not in night.store.meta
+    assert {seen.count(b) for b in seen} == {sync.TEMPS_NIGHTS}
+
+
 def test_an_account_without_temperatures_notes_no_outage(tmp_path, monkeypatch):
     store = Store(tmp_path, "pw")
     store.merge("A", "2026-01-01", 100.0)

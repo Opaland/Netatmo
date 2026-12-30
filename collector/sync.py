@@ -53,6 +53,7 @@ HOURLY_DAYS_BACKFILL = 365
 HOURLY_DAYS_SYNC = 4
 HOURLY_LATE_DAYS = 30  # a longer stop is caught up by such periods: one refused does not hold the others back
 TEMPS_NIGHTS = 30  # nights a refused period (temperatures, hourly energy) is asked again, while the others answer
+REFUSED_PER_NIGHT = 2  # a refusal takes up to 5 calls and 150 s (api.py): the other periods wait for the next night
 TEMPS_PENDING_DAYS = 365  # longest period noted for an outage; a longer one goes on in the next period
 # A month whose days fall short of its total by no more than this is complete (the two scales of the
 # same backend agree within rounding and late values). Also the tolerance of the data audit (#532)
@@ -75,7 +76,7 @@ class Syncer:
         # #1137: the periods whose temperatures were refused, kept in the meta:
         # [begin, end, nights asked again, last of these nights].
         self.temps_pending: list[list] = [list(p) for p in getattr(store, "meta", {}).get("temps_pending") or []]
-        # the same for the hourly energy of a stopped collection
+        # the same for the hourly energy: of the first collection, or left by a stopped one
         self.hourly_pending: list[list] = [list(p) for p in getattr(store, "meta", {}).get("hourly_pending") or []]
         self.last_home: Home | None = None
         self.last_homesdata: dict = {}  # raw, for the module -> room map of the room states (E13)
@@ -309,11 +310,7 @@ class Syncer:
                 for sid in set(home.water_heaters.values()):
                     self.store.delete_room(sid)
             self._backfill(home, strategy, now)
-            if (
-                strategy[0] == "home"
-                and self._hourly(home, strategy, now - HOURLY_DAYS_BACKFILL * DAY, now) is not None
-            ):
-                self.hourly_pending = []  # the whole year was read again
+            hourly = strategy[0] == "home" and self._year_of_hours(home, strategy, now)
             self._room30(home, strategy, now, backfill=True)
         else:
             # Re-download a few weeks: the backend fills values in late (up to a day). After a longer stop
@@ -327,27 +324,44 @@ class Syncer:
             self._room30(home, strategy, now)
             if answered:  # else the source is down: no request, and no night counted
                 self._ask_again(home, self.temps_pending, lambda b, e: self._temperatures(home, b, e, missing=True))
-            if hourly:
-                self._ask_again(home, self.hourly_pending, lambda b, e: self._hourly(home, strategy, b, e))
+        if hourly:
+            self._ask_again(home, self.hourly_pending, lambda b, e: self._hourly(home, strategy, b, e))
         return self.save(home) if save else []
+
+    def _year_of_hours(self, home: Home, strategy: tuple[str, str], now: int) -> bool:
+        """A backfill (#1190): the usual days, then the year before them noted by periods, as after a stop: in
+        one go, a single old day refused lost the whole year, never asked again. False when the usual days were
+        refused: they are noted too, and nothing more is asked tonight."""
+        usual = now - HOURLY_DAYS_SYNC * DAY
+        answered = self._hourly(home, strategy, usual, now) is not None
+        self.hourly_pending = []  # the whole year is asked again
+        self._note_hours(home, now - HOURLY_DAYS_BACKFILL * DAY, usual if answered else now)
+        return answered
+
+    def _note_hours(self, home: Home, begin: int, end: int) -> None:
+        """Notes the days from `begin` to `end`, both included, by periods of HOURLY_LATE_DAYS."""
+        zone = ZoneInfo(home.timezone)
+        day, stop = (datetime.fromtimestamp(ts, zone).date() for ts in (begin, end + DAY))
+        while day < stop:  # whole local days: no hour is cut between two periods
+            to = min(day + timedelta(days=HOURLY_LATE_DAYS), stop)
+            self.hourly_pending.append(
+                [int(datetime.combine(d, datetime.min.time(), zone).timestamp()) for d in (day, to)]
+            )
+            day = to
 
     def _recent_hours(self, home: Home, strategy: tuple[str, str], now: int) -> bool:
         """The usual days first; those a stopped collection left before them are noted, and asked apart: an old
         day Intuis refuses must not hold the recent ones back. False when the usual days were refused.
         Nothing is noted until a newer day is stored: the next night starts from the same last day."""
-        usual, last = now - HOURLY_DAYS_SYNC * DAY, self._last_hourly_day()
+        usual = now - HOURLY_DAYS_SYNC * DAY
+        # what is noted needs no second note (a first collection whose usual days were refused stored no hour)
+        noted = [to_local_day(int(period[1]), home.timezone) for period in self.hourly_pending]
+        last = max([self._last_hourly_day() or "", *noted])
         if self._hourly(home, strategy, usual, now) is None:
             return False
         late = max(_resume(last, usual, home.timezone), now - HOURLY_DAYS_BACKFILL * DAY)
-        if late < usual and (self._last_hourly_day() or "") > (last or ""):
-            zone = ZoneInfo(home.timezone)
-            day, stop = (datetime.fromtimestamp(ts, zone).date() for ts in (late, usual + DAY))
-            while day < stop:  # whole local days: no hour is cut between two periods
-                end = min(day + timedelta(days=HOURLY_LATE_DAYS), stop)
-                self.hourly_pending.append(
-                    [int(datetime.combine(d, datetime.min.time(), zone).timestamp()) for d in (day, end)]
-                )
-                day = end
+        if late < usual and (self._last_hourly_day() or "") > last:
+            self._note_hours(home, late, usual)
         return True
 
     def _last_hourly_day(self) -> str | None:
@@ -373,16 +387,21 @@ class Syncer:
     def _ask_again(self, home: Home, pending: list[list], ask: Callable[[int, int], int | None]) -> None:
         """#1137: one request per refused period, after the rest of the night. For the temperatures, only
         the days missing are added: the last one of a refused night stops at its hour. A period refused
-        TEMPS_NIGHTS nights while the recent days answer is given up (#1150)."""
+        TEMPS_NIGHTS nights while the recent days answer is given up (#1150). It goes behind the others, and
+        REFUSED_PER_NIGHT refusals end the night (#1190): a year of them would outlast the collection."""
         today = to_local_day(int(time.time()), home.timezone)
+        refusals = 0
         try:
             for period in list(pending):
                 begin, end, nights, last = [*period, 0, None][:4]
                 nights += last != today
-                if ask(begin, end) is not None or nights >= TEMPS_NIGHTS:
-                    pending.remove(period)
-                else:
-                    period[:] = [begin, end, nights, today]
+                answered = ask(begin, end) is not None
+                pending.remove(period)
+                if not answered and nights < TEMPS_NIGHTS:
+                    pending.append([begin, end, nights, today])
+                refusals += not answered
+                if refusals >= REFUSED_PER_NIGHT:
+                    break
         except CallCapReached:
             log.warning("Jours en retard : plafond d'appels Intuis atteint, reprise à la prochaine collecte")
 
