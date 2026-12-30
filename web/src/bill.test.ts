@@ -186,6 +186,13 @@ describe('projectBill: the rest of the period as in the previous years (the rule
     expect(b.restEnergy).toBeCloseTo(184 * 10 * ((92 * 0.2 + 92 * 0.4) / 184), 6);
     expect(b.restSubscription).toBeCloseTo(92 + 92 * 2, 6);
   });
+  it('weighs the prices to come by the kWh of their days: a winter price counts for a winter', () => {
+    // 5 kWh a day in summer, 25 from October to December, when the price doubles
+    const p = priceOf([row('2000-01-01', '2026-09-30', 0.2, 365), row('2026-10-01', null, 0.4, 365)]);
+    const l = linky('2025-01-01', '2026-06-30', (d) => (d.slice(5) >= '10-01' ? 25 : 5));
+    const b = ok<BillProjection>(projectBill(year, '2026-06-30', data(l, p)));
+    expect(b.restEnergy).toBeCloseTo(92 * 5 * 0.2 + 92 * 25 * 0.4, 6);
+  });
   it('passes on why the bill so far is unknown', () => {
     expect(projectBill(year, '2026-06-30', data(new Map()))).toBe('no-meter');
   });

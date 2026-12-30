@@ -170,24 +170,45 @@ export function projectBill(period: BillPeriod, last: string, d: InvoiceData, pa
   if (last >= period.end) return { period, soFar, restKwh: 0, restEnergy: 0, restSubscription: 0, total: soFar.total, low: soFar.total, high: soFar.total, refs: 0, ratio: 1 };
   let first = '';
   for (const day of d.linky.keys()) if (!first || day < first) first = day;
-  const refs = referenceRests((f, t) => meterSum(d.linky, f, t), last, period.end, first);
+  const years: number[] = []; // how many years back each reference is
+  const refs = referenceRests(
+    (f, t) => {
+      const kwh = meterSum(d.linky, f, t);
+      if (kwh !== null) years.push(Number(period.end.slice(0, 4)) - Number(t.slice(0, 4)));
+      return kwh;
+    },
+    last,
+    period.end,
+    first,
+  );
   if (!refs.length) return 'no-reference';
   // the pace: this period against the same days a year earlier, once it is long enough to say
   // (on the days read both years: a winter month lost on one side is no change of pace)
   const ratio = pace ?? (minusYears(period.from) >= first ? pairedPace((day) => d.linky.get(day), period.from, last, PACE_MIN_DAYS) : null) ?? 1;
   // the days to come: the price announced for each (a new tariff counts for its days), and their subscription
   const s = Math.min(1, Math.max(0, d.offShare));
+  // each price weighs the kWh its day had in the reference years: a winter price counts for a winter
+  const usual = (day: string) => {
+    const read = years.map((k) => d.linky.get(minusYears(day, k))).filter((v) => v !== undefined);
+    return read.length ? read.reduce((a, b) => a + b, 0) / read.length : null;
+  };
   let price = 0;
   let priced = 0;
+  let flat = 0;
+  let pricedDays = 0;
   let restSubscription = 0;
   for (let day = addDays(last, 1); day <= period.end; day = addDays(day, 1)) {
     const p = d.priceAt(day);
     if (!p) continue;
-    price += s * p.hc + (1 - s) * p.hp;
-    priced++;
+    const unitOf = s * p.hc + (1 - s) * p.hp;
+    const kwh = usual(day) ?? 0; // a day read in none of them: the price of the others
+    price += kwh * unitOf;
+    priced += kwh;
+    flat += unitOf;
+    pricedDays++;
     restSubscription += dayShareOfYear(p.fixedYear, day);
   }
-  const unit = priced ? price / priced : soFar.avgPrice;
+  const unit = priced ? price / priced : pricedDays ? flat / pricedDays : soFar.avgPrice;
   const mean = refs.reduce((a, b) => a + b, 0) / refs.length;
   const at = (kwh: number) => soFar.total + kwh * unit + restSubscription;
   const restKwh = mean * ratio;
