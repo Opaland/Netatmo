@@ -13,15 +13,16 @@ import {
   MIN_OPEN,
   type ShutterComparison,
   type VoletsDoc,
+  changeNotes,
   compareShutters,
   evenings,
+  importText,
   lastReceived,
   loadNotes,
   nights,
   notesCsv,
   parseNotesCsv,
   recentFailures,
-  saveNotes,
   summarize,
 } from '../shutters';
 import { activeRooms, downloadBlob, esc, fmt1 as num1, fmtKwh, lastDay, longDate, table } from '../ui';
@@ -223,8 +224,8 @@ function result(c: ShutterComparison, readings: boolean) {
     </details>`;
 }
 
-function update(zone: HTMLElement, next: string[], text = '') {
-  notes = saveNotes(next, ds?.source ?? 'data');
+function update(zone: HTMLElement, change: (now: string[]) => string[], text = '') {
+  notes = changeNotes(change, ds?.source ?? 'data');
   msg = text;
   draw(zone);
 }
@@ -233,9 +234,9 @@ function onClick(zone: HTMLElement, btn: HTMLButtonElement) {
   const action = btn.dataset.shutters;
   if (action === 'add') {
     const day = zone.querySelector<HTMLInputElement>('[data-shutters=day]')?.value ?? '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) update(zone, [...notes, day], `Soir du ${longDate(day)} noté.`);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) update(zone, (now) => [...now, day], `Soir du ${longDate(day)} noté.`);
   } else if (action === 'del' && btn.dataset.day) {
-    update(zone, notes.filter((d) => d !== btn.dataset.day));
+    update(zone, (now) => now.filter((d) => d !== btn.dataset.day));
   } else if (action === 'pick') {
     zone.querySelector<HTMLInputElement>('[data-shutters=import]')?.click();
   } else if (action === 'export') {
@@ -246,11 +247,12 @@ function onClick(zone: HTMLElement, btn: HTMLButtonElement) {
 function onChange(zone: HTMLElement, t: HTMLInputElement) {
   if (t.dataset.shutters === 'tonight') {
     const d = today();
-    update(zone, t.checked ? [...notes, d] : notes.filter((x) => x !== d));
+    const on = t.checked;
+    update(zone, (now) => (on ? [...now, d] : now.filter((x) => x !== d)));
   } else if (t.dataset.shutters === 'import' && t.files?.[0]) {
     void t.files[0].text().then((text) => {
-      const days = parseNotesCsv(text);
-      update(zone, [...notes, ...days], days.length ? `${days.length > 1 ? `${days.length} soirs importés` : `${days.length} soir importé`}.` : 'Aucune date trouvée dans ce fichier.');
+      const read = parseNotesCsv(text);
+      update(zone, (now) => [...now, ...read.days], importText(read));
     });
   }
 }

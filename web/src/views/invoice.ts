@@ -4,7 +4,7 @@
 import { type DayRecord, minusYears } from '../aggregate';
 import { ds, onDatasetLoaded } from '../app';
 import { type Invoice, type Reconciliation, invoiceKey, looksLikeBalance, reconcile, validInvoice } from '../invoice';
-import { loadNote, saveNote } from '../local-store';
+import { loadNote, noteKept, updateNote } from '../local-store';
 import { costAvailable, costOf, esc, fmtKwh, firstDay, lastDay, longDate, nf0, useTrve } from '../ui';
 import { meterPricing } from './bill-state';
 import { html } from '../trusted';
@@ -15,11 +15,9 @@ import { GEAR } from '../icons';
 const NOTE = 'invoices';
 let invoices: Invoice[] | null = null;
 let selected: string | null = null;
-let persisted = true;
 onDatasetLoaded(() => {
   invoices = null;
   selected = null;
-  persisted = true;
 });
 
 const validList = (v: unknown): Invoice[] => (Array.isArray(v) ? v.map(validInvoice).filter((x): x is Invoice => !!x) : []);
@@ -147,7 +145,7 @@ function card(): string {
             .join('')}</ul>`
         : ''
     }
-    ${persisted ? '' : '<p class="hint muted">Ces factures dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
+    ${noteKept(NOTE, ds!.source) ? '' : '<p class="hint muted">Ces factures dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
     <details class="table-details"><summary>Comment c’est calculé</summary>
       <p class="hint">Chaque jour de la période, la consommation du compteur Linky est comptée ${useTrve() ? "au prix du tarif réglementé du contrat en vigueur ce jour-là (prix TTC publiés par la CRE : TVA, accise et contribution d'acheminement comprises)" : 'aux prix que vous avez saisis'}, avec les heures creuses mesurées sur vos radiateurs et votre chauffe-eau, le reste du logement étant supposé réparti sur la journée (8 h creuses sur 24) ; l'abonnement est compté au prorata des jours. Un jour sans relevé compte comme les mêmes jours d’une année passée, au rythme des jours relevés (sans année précédente, à la moyenne des autres). L'écart est ensuite expliqué par les kWh facturés en plus ou en moins que le compteur (relevé estimé), puis le reste est jugé négligeable sous 3 % de la facture (2 € au moins).</p>
       <p class="hint muted">Les factures saisies restent sur cet appareil, chiffrées avec votre phrase de passe ; elles ne sont jamais envoyées (ni à GitHub, ni à l'IA).</p>
@@ -156,9 +154,11 @@ function card(): string {
   </section>`;
 }
 
-async function save(list: Invoice[]) {
-  invoices = list;
-  persisted = await saveNote(NOTE, ds!.source, ds!.key, list);
+async function save(change: (now: Invoice[]) => Invoice[]) {
+  const d = ds!;
+  const { value } = await updateNote(NOTE, d.source, d.key, validList, [], change);
+  if (ds !== d) return; // #247: locked or another dataset since
+  invoices = value;
   draw();
 }
 
@@ -181,9 +181,8 @@ onCard({
         document.getElementById('inv-msg')!.textContent = 'Indiquez les deux dates (la fin après le début) et le montant.';
         return true;
       }
-      selected = invoiceKey(inv);
-      const list = (invoices ?? []).filter((i) => invoiceKey(i) !== selected);
-      void save([...list, inv].sort((x, y) => (x.from < y.from ? -1 : 1)));
+      const key = (selected = invoiceKey(inv));
+      void save((now) => [...now.filter((i) => invoiceKey(i) !== key), inv].sort((x, y) => (x.from < y.from ? -1 : 1)));
       return true;
     }
     if (el.dataset.invShow !== undefined) {
@@ -193,8 +192,8 @@ onCard({
       return true;
     }
     if (el.dataset.invDel !== undefined) {
-      const n = Number(el.dataset.invDel);
-      void save((invoices ?? []).filter((_, i) => i !== n));
+      const gone = invoices?.[Number(el.dataset.invDel)];
+      if (gone) void save((now) => now.filter((i) => invoiceKey(i) !== invoiceKey(gone)));
       return true;
     }
     return false;

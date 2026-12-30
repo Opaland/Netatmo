@@ -8,7 +8,7 @@ import { alert, list } from '../components';
 import { onCard } from '../events';
 import { silenceTodo } from './todo';
 import { dayShort, fmt1, localDay } from '../glossary';
-import { loadNote, saveNote } from '../local-store';
+import { loadNote, noteKept, updateNote } from '../local-store';
 import {
   ACT_KINDS,
   ACT_MAX_DAYS,
@@ -58,10 +58,10 @@ export const DEMO_ACTS: Act[] = [
   { id: 'g1', day: '2025-01-06', kind: 'consigne', note: 'chambres à 17 °C', seen: true },
 ];
 
-const stored = datasetDoc((d) => loadNote<Act[]>(NOTE, d.source, d.key, parseActs, d.source === 'demo' ? DEMO_ACTS : []));
-/** Actions that could not be kept encrypted (private browsing…): until locking. */
+const none = (source: string): Act[] => (source === 'demo' ? DEMO_ACTS : []);
+const stored = datasetDoc((d) => loadNote<Act[]>(NOTE, d.source, d.key, parseActs, none(d.source)));
+/** The actions as last changed here (`stored` was read before). */
 let memory: Act[] | null = null;
-let persisted = true;
 let editing: string | null = null;
 let removed: Act | null = null;
 let acts: Act[] = [];
@@ -70,7 +70,6 @@ let sources: { of: object; value: Sources } | null = null;
 // never another dataset's actions, nor anything kept behind a lock (#247)
 onDatasetLoaded(() => {
   memory = null;
-  persisted = true;
   editing = null;
   removed = null;
   sources = null;
@@ -87,10 +86,11 @@ function load(): Promise<Act[]> {
   });
 }
 
-async function save(next: Act[]): Promise<void> {
+/** What another tab noted since is kept: `acts` is the list as it is after. */
+async function save(change: (now: Act[]) => Act[]): Promise<void> {
   const d = ds!;
-  persisted = await saveNote(NOTE, d.source, d.key, next);
-  memory = next;
+  const { value } = await updateNote(NOTE, d.source, d.key, parseActs, none(d.source), change);
+  if (ds === d) acts = memory = value;
 }
 
 // ------------------------------------------------------------------ the measure, on the data shown
@@ -240,7 +240,7 @@ function listHtml(acts: Act[]): string {
     acts.length
       ? `<ol class="gestes acts" aria-label="Mes gestes, le plus récent d’abord">${acts.map(actHtml).join('')}</ol>`
       : alert('info', 'Aucun geste noté', 'Notez la date d’un changement (une consigne baissée, un chauffe-eau reprogrammé…) : sept jours plus tard, l’appli dit ce qu’il a changé.')
-  }${persisted ? '' : '<p class="hint muted">Ces gestes dureront jusqu’au verrouillage : reconnectez-vous avec la phrase de passe pour qu’ils soient enregistrés (chiffrés) sur cet appareil.</p>'}`;
+  }${noteKept(NOTE, ds!.source) ? '' : '<p class="hint muted">Ces gestes dureront jusqu’au verrouillage : reconnectez-vous avec la phrase de passe pour qu’ils soient enregistrés (chiffrés) sur cet appareil.</p>'}`;
 }
 
 function formHtml(kind: ActKind | null): string {
@@ -281,8 +281,7 @@ async function markSeen() {
   const fresh = acts.filter((a) => !a.seen && outcomeOf(a).state === 'mesure');
   if (!fresh.length) return;
   const ids = new Set(fresh.map((a) => a.id));
-  acts = acts.map((a) => (ids.has(a.id) ? { ...a, seen: true } : a));
-  await save(acts);
+  await save((now) => now.map((a) => (ids.has(a.id) ? { ...a, seen: true } : a)));
 }
 
 export async function mountActs(zone: HTMLElement | null) {
@@ -328,16 +327,17 @@ onCard({
       const kind = (document.getElementById('act-kind') as HTMLSelectElement).value;
       const note = (document.getElementById('act-note') as HTMLInputElement).value;
       const before = acts.find((a) => a.id === editing);
-      const id = before?.id ?? newActId(acts);
-      const [clean] = parseActs([{ id, day, kind, note, seen: !!before && before.seen && before.day === day && before.kind === kind }]);
+      const [clean] = parseActs([{ id: before?.id ?? newActId(acts), day, kind, note, seen: !!before && before.seen && before.day === day && before.kind === kind }]);
       if (!clean || day > localDay()) return (say('Indiquez la date du geste, aujourd’hui au plus tard.'), true);
-      const next = upsertAct(acts, clean);
-      if (!next) return (say(`La liste est pleine (${MAX_ACTS} gestes) : retirez-en un pour en noter un autre.`), true);
-      acts = next;
+      if (!upsertAct(acts, clean)) return (say(`La liste est pleine (${MAX_ACTS} gestes) : retirez-en un pour en noter un autre.`), true);
       removed = null;
       const edited = !!before;
       formKind = null;
-      void save(acts).then(() => {
+      let id = clean.id;
+      void save((now) => {
+        if (!before) id = newActId(now); // the other tab may have taken this one
+        return upsertAct(now, { ...clean, id }) ?? now;
+      }).then(() => {
         resetForm();
         drawList(`[data-act-edit="${id}"]`);
         say(edited ? 'Geste modifié.' : 'Geste noté.');
@@ -370,16 +370,14 @@ onCard({
       if (!a) return true;
       if (editing === a.id) resetForm();
       removed = a;
-      acts = acts.filter((x) => x.id !== a.id);
       // the button that had the focus is gone with its action: the focus goes to « Annuler »
-      void save(acts).then(() => drawList('#acts-undo-btn'));
+      void save((now) => now.filter((x) => x.id !== a.id)).then(() => drawList('#acts-undo-btn'));
       return true;
     }
     if (el.id === 'acts-undo-btn' && removed) {
       const back = removed;
       removed = null;
-      acts = sortActs([...acts, back]);
-      void save(acts).then(() => drawList(`[data-act-edit="${back.id}"]`));
+      void save((now) => sortActs([...now.filter((x) => x.id !== back.id), back])).then(() => drawList(`[data-act-edit="${back.id}"]`));
       return true;
     }
     return false;

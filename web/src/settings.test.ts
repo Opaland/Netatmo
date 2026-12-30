@@ -127,6 +127,14 @@ describe('settings', () => {
     await expect(putSecret('o/r', 'DATA_PASSPHRASE', 'x')).rejects.toThrow(/ne peut pas/);
   });
 
+  it('sans réponse de GitHub : dit quoi et pourquoi, sans accuser le jeton ni citer le navigateur', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    setToken('t');
+    await expect(listSecrets('o/r')).rejects.toThrow(/^GitHub n’a pas répondu pour la lecture de la liste des secrets : vérifiez la connexion/);
+  });
+
   it('explains missing permissions and triggers the collection on main', async () => {
     const calls: { url: string; body?: string }[] = [];
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {

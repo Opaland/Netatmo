@@ -31,7 +31,7 @@ import {
   woodSeasons,
 } from '../wood';
 import { bindMigrate, checkPlain, plainOffer, redrawKeepingTyped, saveSecret, secretWhere, tokenHint } from './household-secret';
-import { setWoodDraft, sharedWood, stoveName, woodDraft, woodPersisted, woodSettings } from './wood-state';
+import { changeWood, sharedWood, stoveName, woodDraft, woodPersisted, woodSettings } from './wood-state';
 import '../simulators.css';
 
 export const WOOD_VARIABLE = 'WOOD_JSON';
@@ -149,9 +149,9 @@ export function mountWood(card: HTMLElement | null, repo: () => string) {
     if (folds.has(id)) fold.open = folds.get(id)!;
     fold.addEventListener('toggle', () => folds.set(id, fold.open));
   }
-  const apply = (next: WoodSettings) => {
+  const apply = (change: (now: WoodSettings) => WoodSettings) => {
     message = null;
-    void setWoodDraft(parseWood(next)).then(() => rerender());
+    void changeWood(change).then(() => rerender());
   };
   // #1169: a field left empty is no number (it was 0: a purchase without its price cost nothing)
   const val = (id: string) => {
@@ -170,18 +170,25 @@ export function mountWood(card: HTMLElement | null, repo: () => string) {
       moisture: val('wood-moisture'),
       price: val('wood-price'),
     };
-    const next = parseWood({ ...w, purchases: [...w.purchases, p] });
-    if (next.purchases.length === w.purchases.length) {
+    const add = (now: WoodSettings) => ({ ...now, purchases: [...now.purchases, p] });
+    if (parseWood(add(w)).purchases.length === w.purchases.length) {
       return refuse(
         Number.isNaN(p.price)
           ? 'Achat non noté : indiquez le prix payé (0 si le bois était gratuit).'
           : 'Achat non noté : jour, stères (0,1 à 100), humidité (5 à 60 %) et prix attendus.',
       );
     }
-    apply(next);
+    apply(add);
   });
-  for (const b of card.querySelectorAll<HTMLButtonElement>('[data-wood-remove]'))
-    b.addEventListener('click', () => apply({ ...w, purchases: w.purchases.filter((_, i) => String(i) !== b.dataset.woodRemove) }));
+  for (const b of card.querySelectorAll<HTMLButtonElement>('[data-wood-remove]')) {
+    const gone = JSON.stringify(w.purchases[Number(b.dataset.woodRemove)]);
+    b.addEventListener('click', () =>
+      apply((now) => {
+        const at = now.purchases.findIndex((x) => JSON.stringify(x) === gone); // twice the same: one of them
+        return { ...now, purchases: now.purchases.filter((_, i) => i !== at) };
+      }),
+    );
+  }
   // #465: a reading of the wood really burnt, one per season (a new one replaces the old)
   card.querySelector('#wood-burn')?.addEventListener('click', () => {
     const season = Number(card.querySelector<HTMLSelectElement>('#wood-burnt-season')!.value);
@@ -190,21 +197,22 @@ export function mountWood(card: HTMLElement | null, repo: () => string) {
     if (!parseWood({ burnt: [reading] }).burnt.length) {
       return refuse(`Relevé non noté : un nombre de stères de 0 à ${MAX_BURNT_STERES} attendu.`);
     }
-    apply({ ...w, burnt: [reading as WoodBurnt, ...w.burnt] });
+    apply((now) => ({ ...now, burnt: [reading as WoodBurnt, ...now.burnt] }));
   });
   for (const b of card.querySelectorAll<HTMLButtonElement>('[data-wood-unburn]'))
-    b.addEventListener('click', () => apply({ ...w, burnt: w.burnt.filter((x) => String(x.season) !== b.dataset.woodUnburn) }));
+    b.addEventListener('click', () => apply((now) => ({ ...now, burnt: now.burnt.filter((x) => String(x.season) !== b.dataset.woodUnburn) })));
   const assume = (always: boolean) => {
     const kwh = { ...w.kwhPerStere };
     for (const i of card.querySelectorAll<HTMLInputElement>('[data-wood-kwh]')) kwh[i.dataset.woodKwh as Species] = Number(i.value);
-    const next = parseWood({ ...w, efficiency: val('wood-eff'), kwhPerStere: kwh });
-    if (always || woodJson(next) !== woodJson(w)) apply(next);
+    const efficiency = val('wood-eff');
+    const set = (now: WoodSettings) => ({ ...now, efficiency, kwhPerStere: kwh });
+    if (always || woodJson(parseWood(set(w))) !== woodJson(w)) apply(set);
   };
   card.querySelector('#wood-assume')?.addEventListener('click', () => assume(true));
   // #462: an assumption applies when its field is left, purchases or not (the button stays, for
   // those who look for it): typed then « Noter l'achat », it used to be lost (70 % kept)
   for (const i of card.querySelectorAll<HTMLInputElement>('#wood-eff, [data-wood-kwh]')) i.addEventListener('change', () => assume(false));
-  card.querySelector('#wood-reset')?.addEventListener('click', () => apply(shared));
+  card.querySelector('#wood-reset')?.addEventListener('click', () => apply(() => shared));
   card.querySelector('#wood-save')?.addEventListener('click', () => {
     message = { ok: true, text: 'En cours…' };
     mountWood(card, repo);

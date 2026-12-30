@@ -101,6 +101,15 @@ try {
   check(/Connecté à .* 1 secret déjà enregistré/.test(ok), `troisième essai : connexion non annoncée (« ${ok} »)`);
   check((await bad.count()) === 0 && (await retry.count()) === 0, 'message d’échec ou « Réessayer » restés après la connexion');
   check(calls === 3, `${calls} appels à GitHub au lieu de 3`);
+
+  // no network at all: neither the token nor its permissions are blamed
+  await page.route('https://api.github.com/**', (r) => r.abort('internetdisconnected'));
+  await page.locator('#gh-logout').click();
+  await page.locator('#gh-login input[name="token"]').fill(TOKEN);
+  await page.locator('#gh-login-btn').click();
+  await bad.waitFor({ timeout: 10000 }).catch(() => errors.push(`${BROWSER}: sans réseau : aucun message`));
+  const cut = await page.locator('#settings-msg').innerText().catch(() => '');
+  check(/n’a pas répondu/.test(cut) && !/fetch|une minute/.test(cut), `sans réseau : « ${cut} »`);
   await ctx.close();
 } catch (e) {
   errors.push(`${BROWSER}: ${e.stack ?? e}`);

@@ -193,9 +193,12 @@ un appareil sont reprises de la même façon dans l'autre sens.
 Tout l'historique tient dans le dépôt. Pour ne pas dépendre d'un seul compte, Outils → Exporter mes données (ou ⚙ Sécurité) →
 **Télécharger une sauvegarde chiffrée** : un seul fichier `sauvegarde-energie-AAAA-MM-JJ.json`
 contient `keyinfo.json` et tous les fichiers `*.enc.json` connus (années, horaires, station,
-courbe Linky, météo, analyse…), **toujours chiffrés** : rien n'est déchiffré pour le construire.
+courbe Linky, météo, analyse…), **toujours chiffrés**, tels que le site les sert.
 Le jeton Netatmo (`netatmo-token.enc.json`) n'y est pas : il change à chaque collecte. Gardez ce
 fichier où vous voulez (clé USB, NAS) ; sans la phrase de passe il est illisible.
+Chaque fichier est essayé avec la phrase de passe en cours avant l'enregistrement : s'il ne s'ouvre
+pas, la sauvegarde est refusée. Hors ligne, elle se fait avec les copies de l'appareil, qui peuvent
+être d'âges différents : le bouton le dit, et nomme ce qui n'a pas de copie (#1190).
 
 **Copie locale sur un NAS** (#143, facultatif) : un conteneur reprend le dépôt chaque nuit et sert
 l'application et les données chiffrées sur le réseau de la maison, lisibles même si GitHub ne répond

@@ -26,7 +26,7 @@ async function boot(saved: Record<string, string> = {}, path = '/') {
   vi.resetModules();
   const storage = fakeStorage(saved);
   vi.stubGlobal('localStorage', storage);
-  vi.stubGlobal('document', { baseURI: `https://exemple.github.io${path}`, getElementById: () => null });
+  vi.stubGlobal('document', { baseURI: `https://exemple.github.io${path}`, getElementById: () => null, addEventListener: () => {} });
   const app = await import('./app');
   return { app, storage };
 }
@@ -138,7 +138,28 @@ describe('default state and what older versions saved', () => {
     app.setState({ cat: 'heating' });
     expect(app.state.cat).toBe('heating');
     expect(render).toHaveBeenCalled();
+    expect(app.stateKept).toBe(false); // said in ⚙ Paramètres
+    storage.setItem = () => {};
+    app.setState({ cat: 'all' });
+    expect(app.stateKept).toBe(true);
   });
+});
+
+it('un réglage de l’appareil refusé à la seconde écriture est retenté au changement suivant, l’avertissement reste jusque-là', async () => {
+  const { app, storage } = await boot();
+  const write = storage.setItem;
+  let refuse = true;
+  storage.setItem = (k, v) => {
+    if (refuse && k.endsWith(':device')) throw new Error('QuotaExceededError');
+    write(k, v);
+  };
+  app.setState({ lockAfter: 60 });
+  app.setState({ view: 'pieces' });
+  expect(app.stateKept).toBe(false); // still not written
+  refuse = false;
+  app.setState({ view: 'accueil' });
+  expect([app.stateKept, app.loadState().lockAfter]).toEqual([true, 60]);
+  expect(JSON.parse(storage.getItem('intuis-history:device')!)).toEqual({ lockAfter: 60 });
 });
 
 describe('#855 contracts saved on this device, read back period by period', () => {
@@ -337,6 +358,17 @@ describe('dataset hooks (#232, #255)', () => {
   });
 });
 
+it('une note que l’appareil n’a pas pu écrire est oubliée au verrouillage, pas avant', async () => {
+  const { app } = await boot();
+  const { noteKey, noteKept, settleUnsaved } = await import('./local-store');
+  app.setDataset(dataset());
+  settleUnsaved(noteKey('invoices', 'data'), () => [], false);
+  app.setDataset(dataset()); // new data read in place
+  expect(noteKept('invoices', 'data')).toBe(false);
+  app.setDataset(null);
+  expect(noteKept('invoices', 'data')).toBe(true);
+});
+
 describe('la démo a ses propres réglages (#1163)', () => {
   const KEY = 'intuis-history:state';
   const mine: ContractPeriod[] = [{ from: '2024-01-01', offer: 'edf-trv-base', kva: 9 }];
@@ -405,5 +437,98 @@ describe('la démo a ses propres réglages (#1163)', () => {
     app.setDataset(dataset());
     expect(tenant()).toEqual(lease);
     expect(JSON.parse(storage.getItem('intuis-history:tenant')!)).toEqual(lease);
+  });
+});
+
+describe('deux onglets du même logement', () => {
+  const KEY = 'intuis-history:state';
+  const mine: ContractPeriod[] = [{ from: '2024-01-01', offer: 'edf-trv-base', kva: 12 }];
+  /** This tab, then the other one writing `patch` in the shared storage; `tell` gives the browser's event. */
+  async function two() {
+    const heard: ((e: unknown) => void)[] = [];
+    vi.stubGlobal('window', { addEventListener: (t: string, fn: (e: unknown) => void) => t === 'storage' && heard.push(fn) });
+    const { app, storage } = await boot();
+    const tell = (key: string) => heard.forEach((fn) => fn({ key }));
+    app.setDataset(dataset());
+    app.setState({ view: 'accueil' });
+    const other = (patch: object) => storage.setItem(KEY, JSON.stringify({ ...JSON.parse(storage.getItem(KEY)!), ...patch }));
+    return { app, storage, other, tell };
+  }
+
+  it('changer de page ici n’efface pas le contrat saisi dans l’autre', async () => {
+    const { app, storage, other } = await two();
+    other({ contracts: mine, prices: { base: 0.2, t1: null, t2: null, sub: null } });
+    app.setState({ view: 'pieces' });
+    expect(JSON.parse(storage.getItem(KEY)!)).toMatchObject({ view: 'pieces', contracts: mine, prices: { base: 0.2 } });
+  });
+
+  it('les réglages du logement sont repris et redessinés, pas la page ni les filtres de l’autre', async () => {
+    const { app, other, tell } = await two();
+    const drawn = vi.fn();
+    app.setRenderer(() => {}, drawn);
+    other({ contracts: mine, view: 'historique', cat: 'heating' });
+    tell(KEY);
+    expect(app.state).toMatchObject({ contracts: mine, view: 'accueil', cat: 'all' });
+    expect(drawn).toHaveBeenCalledTimes(1);
+    other({ view: 'usages' }); // it only moves on
+    tell(KEY);
+    expect(drawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('les notes changées par l’autre sont oubliées au moment du dessin, pas avant', async () => {
+    const { app, tell } = await two();
+    const forgot = vi.fn();
+    app.onDatasetLoaded(forgot);
+    for (const k of ['intuis-history:sealed-with:data', 'intuis-history:invoices:demo', 'intuis-history:activity']) tell(k);
+    app.dropMovedNotes();
+    expect(forgot).not.toHaveBeenCalled();
+    for (const k of ['intuis-history:invoices:data', 'intuis-history:shutters']) tell(k);
+    expect(forgot).not.toHaveBeenCalled();
+    app.dropMovedNotes();
+    app.dropMovedNotes();
+    expect(forgot).toHaveBeenCalledTimes(1);
+  });
+
+  it('resté sur l’écran de verrouillage, il relit à l’ouverture ce que l’autre a enregistré', async () => {
+    const { app, storage, other, tell } = await two();
+    app.setDataset(null);
+    other({ contracts: mine, comfortThreshold: 18 });
+    tell(KEY); // not followed while locked
+    app.setDataset(dataset());
+    expect(app.state).toMatchObject({ contracts: mine, comfortThreshold: 18 });
+    app.setState({ contracts: [...app.state.contracts, { ...mine[0], from: '2025-01-01' }] });
+    expect(JSON.parse(storage.getItem(KEY)!).contracts).toHaveLength(2);
+  });
+
+  it('un réglage que l’appareil n’a pas pu écrire survit au verrouillage, et de nouvelles données lues sur place ne changent pas de page', async () => {
+    const { app, storage, other } = await two();
+    const write = storage.setItem;
+    storage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    app.setState({ comfortThreshold: 18 });
+    storage.setItem = write;
+    app.setDataset(null);
+    other({ contracts: mine, view: 'usages' });
+    app.setDataset(dataset());
+    expect(app.state).toMatchObject({ comfortThreshold: 18, contracts: mine });
+    app.setState({ view: 'pieces' });
+    expect(JSON.parse(storage.getItem(KEY)!)).toMatchObject({ comfortThreshold: 18, contracts: mine });
+    other({ view: 'historique' });
+    app.setDataset(dataset());
+    expect(app.state.view).toBe('pieces');
+  });
+
+  it('les réglages de l’appareil et le profil locataire suivent aussi', async () => {
+    const { app, storage, tell } = await two();
+    const { setTenant, tenant } = await import('./tenant');
+    expect([app.state.lockAfter, tenant().on]).toEqual([15, false]);
+    storage.setItem('intuis-history:device', JSON.stringify({ lockAfter: 0, theme: 'dark' }));
+    storage.setItem('intuis-history:tenant', JSON.stringify({ on: true, leaseFrom: '2025-01-01', leaseTo: null }));
+    tell('intuis-history:device');
+    tell('intuis-history:tenant');
+    expect(app.state).toMatchObject({ lockAfter: 0, theme: 'dark', view: 'accueil' });
+    setTenant({ leaseTo: '2026-01-01' });
+    expect(JSON.parse(storage.getItem('intuis-history:tenant')!)).toEqual({ on: true, leaseFrom: '2025-01-01', leaseTo: '2026-01-01' });
   });
 });

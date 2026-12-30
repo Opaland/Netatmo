@@ -9,7 +9,7 @@ import { loadRoom30 } from '../data';
 import { DJU_BASE } from '../analysis';
 import { onCard } from '../events';
 import { BEDROOMS_ID } from '../household';
-import { loadNote, saveNote } from '../local-store';
+import { loadNote, noteKept, updateNote } from '../local-store';
 import { type Room30, unpack } from '../room30';
 import { html } from '../trusted';
 import { switchField } from '../components';
@@ -37,7 +37,6 @@ import {
 
 const NOTE = 'lower';
 let prefs: LowerPrefs | null = null;
-let persisted = true;
 let chosen: string | null = null; // marker day compared
 let bedroomsShown = false;
 let half: Room30 | null = null;
@@ -45,7 +44,6 @@ let setupOpen = false; // stays unfolded once used (the card is drawn again at e
 onDatasetLoaded(() => {
   prefs = null;
   setupOpen = false;
-  persisted = true;
   chosen = null;
   half = null;
 });
@@ -201,7 +199,7 @@ function card(): string {
     ${verdict}${cut ? `<p class="hint muted">${esc(holeText(cut))}.</p>` : ''}
     ${rows.length ? table(head(probe), rows) : '<p class="hint muted">Pas encore de jour de chauffe pour ces pièces.</p>'}
     ${markersHtml(p)}
-    ${persisted ? '' : '<p class="hint muted">Ces saisies dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
+    ${noteKept(NOTE, ds!.source) ? '' : '<p class="hint muted">Ces saisies dureront jusqu\'au verrouillage : reconnectez-vous avec la phrase de passe pour qu\'elles soient enregistrées (chiffrées) sur cet appareil.</p>'}
     <details class="table-details"><summary>Hypothèses</summary>
       <ul class="hint">
         <li>À froid égal : le chauffage des pièces choisies (${esc(p.rooms.map(roomName).join(', '))}) divisé par les degrés-jours des mêmes jours (base ${DJU_BASE} °C).</li>
@@ -280,20 +278,23 @@ function setupHtml(p: LowerPrefs): string {
 }
 
 /** Draw at once (the control stays in place), then store, then draw again with the nights. */
-async function save(next: LowerPrefs, keepSetupOpen = false) {
+async function save(change: (now: LowerPrefs) => LowerPrefs, keepSetupOpen = false) {
   const d = ds!;
-  prefs = next;
+  const kept = noteKept(NOTE, d.source);
+  prefs = change(prefs!);
   if (keepSetupOpen) setupOpen = true;
   draw();
-  const ok = await saveNote(NOTE, d.source, d.key, next);
+  const drawn = JSON.stringify(prefs);
+  const next = await updateNote(NOTE, d.source, d.key, validLower, NO_LOWER, change);
   if (ds !== d) return; // #247: never another dataset's card
-  const more = next.rooms.length && !half && (d.meta.room30_years ?? []).length;
+  prefs = next.value;
+  const more = prefs.rooms.length && !half && (d.meta.room30_years ?? []).length;
   if (more) {
     const h = await loadRoom30(d);
     if (ds !== d) return;
     half = h;
   }
-  if (more || ok !== persisted) (persisted = ok), draw();
+  if (more || next.kept !== kept || JSON.stringify(prefs) !== drawn) draw();
 }
 
 // #257: the controls of the card, dispatched by main.ts.
@@ -307,12 +308,16 @@ onCard({
     }
     if (t instanceof HTMLInputElement && t.dataset.lowerRoom !== undefined) {
       const id = t.dataset.lowerRoom;
-      const list = t.checked ? [...prefs.rooms.filter((r) => r !== id), id].slice(0, MAX_LOWER_ROOMS) : prefs.rooms.filter((r) => r !== id);
-      void save({ ...prefs, rooms: list }, true);
+      const on = t.checked;
+      void save((now) => {
+        const others = now.rooms.filter((r) => r !== id);
+        return { ...now, rooms: on ? [...others, id].slice(0, MAX_LOWER_ROOMS) : others };
+      }, true);
       return true;
     }
     if (t.id === 'lower-probe') {
-      void save({ ...prefs, probe: t.value || null }, true);
+      const probe = t.value || null;
+      void save((now) => ({ ...now, probe }), true);
       return true;
     }
     return false;
@@ -323,18 +328,18 @@ onCard({
       const day = (document.getElementById('lower-day') as HTMLInputElement).value;
       const kind = (document.getElementById('lower-kind') as HTMLSelectElement).value;
       const label = (document.getElementById('lower-label') as HTMLInputElement).value.trim().slice(0, 80);
-      const next = validLower({ ...prefs, markers: [...prefs.markers.filter((m) => m.day !== day), { day, kind: kind as LowerKind, label }] });
-      if (!next.markers.some((m) => m.day === day)) {
+      const add = (now: LowerPrefs) => validLower({ ...now, markers: [...now.markers.filter((m) => m.day !== day), { day, kind: kind as LowerKind, label }] });
+      if (!add(prefs).markers.some((m) => m.day === day)) {
         document.getElementById('lower-msg')!.textContent = 'Indiquez la date du changement.';
         return true;
       }
       chosen = day;
-      void save(next);
+      void save(add);
       return true;
     }
     if (el.dataset.lowerDel !== undefined) {
-      const i = Number(el.dataset.lowerDel);
-      void save({ ...prefs, markers: prefs.markers.filter((_, j) => j !== i) });
+      const day = prefs.markers[Number(el.dataset.lowerDel)]?.day; // one marker a day
+      void save((now) => ({ ...now, markers: now.markers.filter((m) => m.day !== day) }));
       return true;
     }
     return false;

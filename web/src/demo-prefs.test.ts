@@ -26,7 +26,7 @@ vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setI
 
 const { LS_BUDGET, LS_BUDGET_SCOPE, LS_CO2, LS_PLAN, CO2_DEFAULT, budgetPref, budgetScopePref, co2Factor, planPref, sourceKey, writePref } = await import('./money');
 const { DEMO_BUDGET, DEMO_PLAN, billBudget, billPlan } = await import('./views/bill-state');
-const { loadNotes, saveNotes } = await import('./shutters');
+const { changeNotes, loadNotes } = await import('./shutters');
 const { inputStore } = await import('./sim-inputs');
 const { readShellyPrefs, writeShellyPrefs } = await import('./shelly-prefs');
 const { cardHandlers, dispatch } = await import('./events');
@@ -45,7 +45,7 @@ describe('device settings of the demo (#1118)', () => {
     writePref(LS_BUDGET, '1234');
     writePref(LS_BUDGET_SCOPE, 'home');
     writePref(LS_CO2, '0.08');
-    saveNotes(['2026-01-05'], 'data');
+    changeNotes(() => ['2026-01-05'], 'data');
   });
 
   it('the real home keeps the names it had', () => {
@@ -65,7 +65,7 @@ describe('device settings of the demo (#1118)', () => {
   it('what is typed in the demo does not replace them', () => {
     writePref(sourceKey(LS_PLAN, 'demo'), JSON.stringify({ monthly: 500, month: 1, count: 12 }));
     writePref(sourceKey(LS_BUDGET, 'demo'), '50');
-    saveNotes(['2026-02-02'], 'demo');
+    changeNotes(() => ['2026-02-02'], 'demo');
     expect(planPref('data')).toEqual(real);
     expect(budgetPref('data')).toBe(1234);
     expect(loadNotes('data')).toEqual(['2026-01-05']);

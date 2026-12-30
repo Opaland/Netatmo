@@ -88,7 +88,7 @@ export function renderOutils(view: HTMLElement, status: Freshness & { label: str
 async function fillLocal(view: HTMLElement) {
   const d = ds!;
   if (!tenant().on) return; // the row says more than the invoices kept
-  const invoices = await loadNote('invoices', d.source, d.key, (v) => (Array.isArray(v) ? v.length : 0), 0);
+  const invoices = (await loadNote<unknown[]>('invoices', d.source, d.key, (v) => (Array.isArray(v) ? v : []), [])).length;
   if (ds !== d || !view.isConnected) return;
   const set = (sel: string, text: string) => {
     const s = view.querySelector(`a[href="${sel}"] .s`);

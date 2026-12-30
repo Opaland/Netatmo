@@ -3,9 +3,9 @@
 // of the page shown (pages.ts) then those of the cards loaded on demand (events.ts); boot.
 // Each view lives in src/views/, shared helpers in src/ui.ts, state in src/app.ts.
 import { toCsv } from './aggregate';
-import { type State, activeRooms, app, ds, keepState, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state } from './app';
+import { type State, activeRooms, app, dropMovedNotes, ds, keepState, onDatasetOpened, onLock, rawDataset, setDataset, setRenderer, setState, state, stateKept } from './app';
 import { darkTheme, disposeAll, fitToSheet, useChartPrefs } from './charts';
-import { BadEnvelope, InsecureContext, WrongPassphrase, decryptEnvelope } from './crypto';
+import { WrongPassphrase, decryptEnvelope } from './crypto';
 import { type Dataset, NoData, clearDataCaches, dataDir, forgetKeys, load, openRemembered, readUpdated, recallKey } from './data';
 import { type Ctl, cardHandlers, dispatch } from './events';
 import { lazyAction } from './lazy';
@@ -23,7 +23,7 @@ import { HOME_PERIODS, type HomePeriod, historyPeriod, screenPeriod } from './pe
 import { historyPeriods } from './views/overview';
 import { tenant } from './tenant';
 import { downloadBlob, esc, filtered, keepFocusClear, lastDay, roomName, valuesFold } from './ui';
-import { renderLoading, renderLock, showApp } from './views/lock';
+import { openError, renderLoading, renderLock, showApp, siteDown } from './views/lock';
 import { toggleTerm, watchLexicon } from './lexicon';
 import { dismissTip, finishOnboarding, needsOnboarding, readFlags, tipPending } from './onboarding';
 import { onboardingHeader } from './views/onboarding';
@@ -132,6 +132,7 @@ function keptFilterBanner(): string {
 function render() {
   aside.drawn();
   if (!ds) return;
+  dropMovedNotes();
   applyTheme();
   const route = currentRoute();
   const key = routeKey(route);
@@ -186,6 +187,7 @@ function render() {
   </nav>
   <main>
   ${s.stale ? alertHtml('bad', `Données arrêtées au ${esc(s.date)} (il y a ${s.days} jours) : la collecte est peut-être en panne. ${state.simple ? '<a href="#aide">Qui appeler ?</a>' : '<a href="#etat">Voir pourquoi</a>'}`) : ''}
+  ${!stateKept && key.startsWith('parametres') ? alertHtml('warn', 'Ce navigateur n’a pas pu enregistrer vos derniers réglages (stockage plein ou refusé) : ils seront perdus à la fermeture de l’application. Libérez de la place, puis refaites le changement.', { id: 'not-kept' }) : ''}
   <p class="offline" id="net-status" role="status" hidden></p>
   ${
     sub
@@ -393,21 +395,20 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     // #1172: a second click is ignored until the button says its own label again
     if (el.getAttribute('aria-disabled') === 'true') return true;
     el.setAttribute('aria-disabled', 'true');
-    // S-1.15: lazy module, the envelopes are copied as served (never decrypted).
+    // S-1.15: lazy module, the envelopes are copied as served (opened only to check them).
     const label = el.textContent;
     el.textContent = 'Sauvegarde en cours…';
     try {
-      const { downloadBackup } = await import('./backup');
+      const { downloadBackup, savedText } = await import('./backup');
       const { key } = ds;
-      const n = await downloadBackup(dataDir(ds.source), (env) => decryptEnvelope(env, key));
-      el.textContent = `Sauvegarde téléchargée (${n} fichiers)`;
+      el.textContent = savedText(await downloadBackup(dataDir(ds.source), (env) => decryptEnvelope(env, key)));
     } catch (err) {
       el.textContent = `Sauvegarde impossible : ${err instanceof Error ? err.message : err}`;
     }
     setTimeout(() => {
       el.textContent = label;
       el.removeAttribute('aria-disabled');
-    }, 4000);
+    }, Math.max(4000, el.textContent!.length * 80)); // #1190: a reason or a warning, time to read it
     return true;
   }
   if (el.id === 'lock') {
@@ -606,6 +607,8 @@ async function lockApp(idleFor = 0) {
   await start();
 }
 const idle = new IdleLock(() => void lockApp(state.lockAfter));
+// chosen in another tab: followed at once (app.ts, which listens first, has it), not at a redraw that a form being filled puts off
+window.addEventListener('storage', () => idle.follow(state.lockAfter));
 // #255: once per decrypted dataset, not when the household view is toggled.
 onDatasetOpened(() => idle.start(state.lockAfter));
 onDatasetOpened(() => prefetchForOffline(ds!));
@@ -678,6 +681,8 @@ async function showLockScreen() {
     return renderLock(navigator.onLine ? '' : unavailable('Données'), true);
   }
   const why = lockNotice() || lossMessage(loss, isIos(navigator.userAgent, navigator.maxTouchPoints)); // #334
+  // only a missing file means that nothing was collected: a site that answers with an error keeps its form
+  if (!resp.ok && resp.status !== 404) return renderLock(siteDown(resp.status), true, why);
   renderLock('', resp.ok, resp.ok ? why : '');
 }
 
@@ -685,10 +690,7 @@ async function showLockScreen() {
 function startError(err: unknown): string {
   if (err instanceof WrongPassphrase) return 'La clé mémorisée ne déchiffre plus les données (phrase de passe changée ?) : saisissez la phrase de passe.';
   if (err instanceof NoData) return ''; // the lock screen already says that nothing was collected
-  if (err instanceof InsecureContext) return ''; // #524: and that this page cannot decrypt
-  if (err instanceof BadEnvelope) return err.message;
-  if (!navigator.onLine) return unavailable('Données');
-  return `Ouverture impossible : ${err instanceof Error ? err.message : String(err)}`;
+  return openError(err);
 }
 
 // #357: registration, « new version » banner, check on coming back to the foreground (src/pwa.ts)

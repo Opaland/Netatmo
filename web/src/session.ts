@@ -138,6 +138,13 @@ export class IdleLock {
     else this.minutes = lockMinutes(minutes);
   }
 
+  /** The delay chosen in another tab: the countdown goes on from the last interaction, this is not one. */
+  follow(minutes: number) {
+    if (!this.running || lockMinutes(minutes) === this.minutes) return;
+    this.minutes = lockMinutes(minutes);
+    setTimeout(() => this.check()); // never a lock in the middle of the drawing that calls this
+  }
+
   stop() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;

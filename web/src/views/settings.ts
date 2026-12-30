@@ -6,6 +6,7 @@ import { contractJson } from '../contract';
 import { OFFERS } from '../offers';
 import {
   GROUPS,
+  GitHubError,
   type SourceStatus,
   TOKEN_HELP_URL,
   expiryInfo,
@@ -18,6 +19,7 @@ import {
   setToken,
   invalidFields,
 } from '../settings';
+import { ghRefused } from '../gh-call';
 import { cardTable, contractInfo, esc, longDate, table } from '../ui';
 import { breakAtDots } from '../host-break';
 import { agreePlurals, localDateTime, localDay } from '../glossary';
@@ -67,7 +69,7 @@ export function sourcesSummary(src: Record<string, SourceStatus>): string {
 }
 let settingsMsg: { ok: boolean; text: string } | null = null;
 /** #463: the action that failed last (tried again by « Réessayer »), and its failures in a row. */
-let failed: { run: () => Promise<string>; at: number; tries: number } | null = null;
+let failed: { run: () => Promise<string>; at: number; tries: number; refused: boolean } | null = null;
 
 /** #309: the settings pages that come from this module (État des données reuses the sources). */
 export type SettingsSection = 'sources' | 'etat' | 'contrat' | 'foyer' | 'objectifs' | 'apropos';
@@ -334,7 +336,7 @@ function messageHtml(): string {
   return alertHtml(
     'bad',
     `<p>${esc(settingsMsg.text)}</p>
-    <p class="hint">Échec à ${esc(at)}${failed.tries > 1 ? ` (essai ${failed.tries})` : ''}. Des droits du jeton modifiés chez GitHub peuvent mettre une minute à s’appliquer.</p>
+    <p class="hint">Échec à ${esc(at)}${failed.tries > 1 ? ` (essai ${failed.tries})` : ''}.${failed.refused ? ' Des droits du jeton modifiés chez GitHub peuvent mettre une minute à s’appliquer.' : ''}</p>
     <div class="controls"><button type="button" class="btn secondary small" id="settings-retry">Réessayer</button></div>`,
     { role: 'status' },
   );
@@ -349,7 +351,7 @@ async function settingsAction(fn: () => Promise<string>) {
     failed = null;
   } catch (err) {
     settingsMsg = { ok: false, text: (err as Error).message };
-    failed = { run: fn, at: Date.now(), tries: failed?.run === fn ? failed.tries + 1 : 1 };
+    failed = { run: fn, at: Date.now(), tries: failed?.run === fn ? failed.tries + 1 : 1, refused: err instanceof GitHubError && ghRefused(err.status) };
   }
   rerender();
 }

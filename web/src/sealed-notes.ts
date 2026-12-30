@@ -10,9 +10,12 @@
 // writeSealed), and the app says so (showUnreadableNotes) with a way to erase them on purpose.
 import { type KeyInfo, deriveKey, keyInfoFields, openLocal, sealLocal } from './crypto';
 import { plural } from './glossary';
-import { NS } from './scope';
+import { NS, lsKey, sourceKey } from './scope';
 
 const paramsKey = (source: string) => `${NS}:sealed-with:${source}`;
+
+/** A key holding notes of `source` (`<NS>:<name>:<source>`, and the evenings of shutters.ts), whatever its value. */
+export const isNoteKey = (k: string, source: string) => (k.startsWith(`${NS}:`) && k.endsWith(`:${source}`) && k !== paramsKey(source)) || k === sourceKey(lsKey('shutters'), source);
 
 type Sealed = { iv: string; ct: string };
 const isSealed = (v: unknown): v is Sealed =>
