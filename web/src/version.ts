@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'La semaine du nouvel an est comparée aux bonnes années.',
-  'Vue simple : une pièce laissée de côté l’est avec la vraie raison.',
-  'Vue simple : la température du jour et la moyenne du mois viennent du même thermomètre.',
+  'Deux onglets ouverts n’effacent plus ce que vous avez saisi dans l’autre.',
+  'La sauvegarde chiffrée se fait aussi hors ligne, et dit ce qui manque.',
+  'Un site en panne est dit en panne, au lieu de proposer une installation.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

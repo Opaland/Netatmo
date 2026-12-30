@@ -1,5 +1,21 @@
 # Historique des versions
 
+## v3.8.5 — 30 décembre 2026 : deux onglets, hors ligne : plus de saisie perdue
+
+### Application
+
+#### Bugs corrigés
+
+- **Deux onglets ouverts** ne s'effacent plus leurs saisies : contrat, prix, factures, bois, absences, gestes, travaux. Le
+  délai de verrouillage, le thème et le profil locataire valent aussitôt dans tous les onglets.
+- **Sauvegarde chiffrée** : elle se fait aussi hors ligne, en disant ce qui manque et que les copies peuvent être d'âges
+  différents ; elle est refusée si un fichier annoncé manque ou ne s'ouvre pas avec la phrase en cours (#1190, D204).
+- **Site en panne** : il n'est plus pris pour un site sans données, et une coupure au déverrouillage est expliquée.
+- **Paramètres** : quand GitHub ne répond pas, c'est dit, sans accuser le jeton ; un réglage que le navigateur n'a pas pu
+  enregistrer est signalé et retenté.
+- **Soirs volets fermés** : le fichier se réimporte après un passage par un tableur français ; un fichier au mois d'abord est
+  refusé, et les lignes écartées sont comptées.
+
 ## v3.8.4 — 30 décembre 2026 : la bonne raison, la bonne année
 
 ### Application
