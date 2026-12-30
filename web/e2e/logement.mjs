@@ -539,7 +539,7 @@ try {
   await part('emporter ses saisies', async () => {
     /** A device with the real home open (demo folder served as data/, passphrase « demo »), its first launch done. */
     const device = async () => {
-      const { ctx, page } = await newPage({ acceptDownloads: true });
+      const { ctx, page } = await newPage({ acceptDownloads: true, serviceWorkers: 'block' }); // it would answer before the route, in the second tab
       await serveFixtureAsData(ctx, base, fileURLToPath(new URL('../dist/demo', import.meta.url)));
       await ctx.addInitScript(() => localStorage.getItem('intuis-history:onboarding') ?? localStorage.setItem('intuis-history:onboarding', '{"done":true,"tip":false}'));
       await openData(page, base, 'demo', 'outils-facture');

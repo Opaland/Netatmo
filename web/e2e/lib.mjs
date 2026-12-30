@@ -100,7 +100,9 @@ export async function openData(page, base, passphrase, hash = '') {
   const remember = page.locator('#remember');
   if (await remember.isChecked()) await remember.uncheck();
   await page.locator('#unlock button.primary').click();
-  await page.waitForSelector('header.top', { timeout: 120000 });
+  await page.waitForSelector('header.top', { timeout: 120000 }).catch(async (e) => {
+    throw new Error(`données non ouvertes, à l’écran : « ${(await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)} » (${e.message.split('\n')[0]})`);
+  });
   await ready(page, 120000);
 }
 
