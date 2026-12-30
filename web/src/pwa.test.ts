@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type SwContainer, type SwRegistration, announceUpdate, cachesToClear, createUpdater, reloadApp } from './pwa';
 import { IOS_GESTURE, installState } from './install';
 import { MANIFEST, SHORTCUTS, THEME_COLOR } from './manifest';
@@ -222,6 +222,15 @@ describe('« Recharger l’application » ne touche qu’au code (#357)', () => 
 });
 
 describe('#639 « Recharger l’application » rend toujours la main', () => {
+  let net = new EventTarget();
+  // a registration lost by a test is made again before the next one
+  afterEach(async () => {
+    const last = net;
+    stub([], [async () => ({ installing: activated(), waiting: null })]);
+    last.dispatchEvent(new Event('online'));
+    await new Promise((r) => setTimeout(r, 0));
+    vi.unstubAllGlobals();
+  });
   const scope = 'https://opaland.github.io/Netatmo/';
   /** The fakes of reloadSteps, with the browser's answers given by the test. */
   function stub(steps: string[], registers: (() => Promise<unknown>)[]) {
@@ -241,6 +250,8 @@ describe('#639 « Recharger l’application » rend toujours la main', () => {
     vi.stubGlobal('caches', { keys: async () => [], delete: async () => true });
     vi.stubGlobal('window', globalThis);
     vi.stubGlobal('location', { reload: () => steps.push('reload') });
+    net = new EventTarget();
+    vi.stubGlobal('addEventListener', net.addEventListener.bind(net));
   }
   const activated = () => Object.assign(new EventTarget(), { state: 'activated' });
 
@@ -272,6 +283,78 @@ describe('#639 « Recharger l’application » rend toujours la main', () => {
     const shown: string[] = [];
     announceUpdate('elsewhere', () => {}, (k) => shown.push(k));
     expect(shown).toEqual(['elsewhere']);
+  });
+
+  // #649 n° 2 (a): seen red, nothing registered the worker again before the next load, which in WebKit
+  // empties the caches of the origin (#604), the offline copy of the encrypted data included
+  it('la réinscription échoue aussi : refaite au retour du réseau, une seule fois, sans faux bandeau', async () => {
+    const steps: string[] = [];
+    const down = async () => Promise.reject(new TypeError('réseau coupé'));
+    const worker = Object.assign(new EventTarget(), { state: 'installing' });
+    stub(steps, [down, down, async () => ({ installing: worker, waiting: null })]);
+    const shown: string[] = [];
+    const announce = () => announceUpdate('elsewhere', () => {}, (k) => shown.push(k));
+    try {
+      await reloadApp();
+      steps.length = 0;
+      net.dispatchEvent(new Event('online'));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(steps).toEqual(['register sw.js']);
+      announce(); // our own worker claims the page
+      expect(shown).toEqual([]);
+      worker.state = 'activated';
+      worker.dispatchEvent(new Event('statechange'));
+      await new Promise((r) => setTimeout(r, 0));
+      announce();
+      expect(shown).toEqual(['elsewhere']);
+      net.dispatchEvent(new Event('online'));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(steps).toEqual(['register sw.js']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('la réinscription échoue aussi, puis un second appui : réinscrit d’abord, jamais rechargé sans inscription', async () => {
+    const steps: string[] = [];
+    const down = async () => Promise.reject(new TypeError('réseau coupé'));
+    stub(steps, [down, down, down, async () => ({ installing: activated(), waiting: null })]);
+    try {
+      await reloadApp();
+      steps.length = 0;
+      expect(await reloadApp()).toMatch(/^Rechargement impossible/);
+      expect(steps).toEqual(['register sw.js']);
+      net.dispatchEvent(new Event('online')); // back to normal for the tests that follow
+      await new Promise((r) => setTimeout(r, 0));
+      expect(steps).toEqual(['register sw.js', 'register sw.js']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // #649 n° 2 (b): seen red, after 15 s the app's own worker was announced as another tab's version
+  it('un service worker réinscrit qui met plus de 15 s : le message à 15 s, mais pas de « autre onglet » quand il s’active', async () => {
+    vi.useFakeTimers();
+    const steps: string[] = [];
+    const slow = Object.assign(new EventTarget(), { state: 'installing' });
+    stub(steps, [async () => Promise.reject(new TypeError('réseau coupé')), async () => ({ installing: slow, waiting: null })]);
+    const shown: string[] = [];
+    const announce = () => announceUpdate('elsewhere', () => {}, (k) => shown.push(k));
+    try {
+      const done = reloadApp();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await done).toBe('Rechargement impossible : réseau coupé');
+      announce(); // clients.claim(), while it is still « activating »
+      expect(shown).toEqual([]);
+      slow.state = 'activated';
+      slow.dispatchEvent(new Event('statechange'));
+      await vi.advanceTimersByTimeAsync(0);
+      announce();
+      expect(shown).toEqual(['elsewhere']);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('une inscription ressuscitée (Chromium) qui garde une version en attente : retirée, rechargée sans attendre son activation', async () => {
