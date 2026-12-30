@@ -389,6 +389,52 @@ def test_the_night_notes_the_radiator_means_of_the_day_under_way(tmp_path):
     assert store.partial_means == {"A": [today.isoformat()]}
 
 
+def test_a_collection_stopped_for_weeks_leaves_no_hole(tmp_path, monkeypatch):
+    """The night only asked 35 days of daily values and 4 of hourly ones: a longer stop of the collection
+    (a workflow GitHub has disabled, a changed password) left the days before them empty for good."""
+    paris = ZoneInfo("Europe/Paris")
+    stop, back = datetime(2026, 11, 10, 4, tzinfo=UTC), datetime(2027, 1, 2, 4, tzinfo=UTC)
+    windows: list[tuple[str, int]] = []
+
+    class Whole(_Nights):
+        _hourly = sync.Syncer._hourly
+
+        def _fetch_with(self, strategy, h, begin, end, scale="1day"):
+            windows.append((scale, begin))
+            step = 3600 if scale == "1hour" else 86400
+            return {"A": [(ts, 100.0) for ts in range(begin - begin % step, end, step)]}
+
+    def night(at: datetime) -> Store:
+        monkeypatch.setattr(sync.time, "time", lambda: at.timestamp())
+        n = Whole(object(), Store(tmp_path, "pw"))  # type: ignore[arg-type]
+        n.asked = []
+        n.run(save=False)
+        n.save(n.last_home)
+        return Store(tmp_path, "pw")
+
+    _archive_with_temperatures(tmp_path)
+    night(stop)
+    windows.clear()
+    store = night(back)
+    days = [(date(2026, 11, 7) + timedelta(days=i)).isoformat() for i in range(56)]  # to 1 January 2027
+    assert days[-1] == "2027-01-01"
+    assert [d for d in days if d not in store.daily()["A"]] == []
+    assert [d for d in days if d not in store.section("temps")["A"]] == []
+    hours = {**store.doc("2026.hourly")["hourly"]["A"], **store.doc("2027.hourly")["hourly"]["A"]}
+    assert [d for d in days if f"{d}T12" not in hours] == []
+    # the next night asks its usual windows again
+    windows.clear()
+    night(back + timedelta(days=1))
+    now = int((back + timedelta(days=1)).timestamp())
+    assert windows == [("1day", now - 35 * 86400), ("1hour", now - sync.HOURLY_DAYS_SYNC * 86400)]
+    # an hourly series stopped for longer than the source serves it asks no more than that year
+    windows.clear()
+    night(datetime(2028, 6, 1, 4, tzinfo=UTC))
+    far = datetime(2028, 6, 1, 4, tzinfo=UTC).timestamp()
+    assert windows[1] == ("1hour", int(far) - sync.HOURLY_DAYS_BACKFILL * 86400)
+    assert windows[0] == ("1day", int(datetime(2027, 1, 2, tzinfo=paris).timestamp()))
+
+
 def test_an_account_without_temperatures_notes_no_outage(tmp_path, monkeypatch):
     store = Store(tmp_path, "pw")
     store.merge("A", "2026-01-01", 100.0)

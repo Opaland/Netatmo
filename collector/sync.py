@@ -308,17 +308,28 @@ class Syncer:
                 self._hourly(home, strategy, now - HOURLY_DAYS_BACKFILL * DAY, now)
             self._room30(home, strategy, now, backfill=True)
         else:
-            # Re-download a few weeks: the backend fills values in late (up to a day).
-            self._merge(home, self._fetch_with(strategy, home, now - days * DAY, now))
-            answered = self._temperatures(home, now - days * DAY, now) is not None
+            # Re-download a few weeks: the backend fills values in late (up to a day). After a longer stop
+            # of the collection, go on from what the archive holds: neither series leaves a hole.
+            begin = _resume(self.store.last_day(), now - days * DAY, home.timezone)
+            self._merge(home, self._fetch_with(strategy, home, begin, now))
+            answered = self._temperatures(home, begin, now) is not None
             if not answered:
-                self._note_outage(now - days * DAY, now)
+                self._note_outage(begin, now)
             if strategy[0] == "home":
-                self._hourly(home, strategy, now - HOURLY_DAYS_SYNC * DAY, now)
+                hourly = _resume(self._last_hourly_day(), now - HOURLY_DAYS_SYNC * DAY, home.timezone)
+                self._hourly(home, strategy, max(hourly, now - HOURLY_DAYS_BACKFILL * DAY), now)
             self._room30(home, strategy, now)
             if answered:  # else the source is down: no request, and no night counted
                 self._retry_temperatures(home)
         return self.save(home) if save else []
+
+    def _last_hourly_day(self) -> str | None:
+        """The last day with an hour stored, whatever the room (they are all asked at once)."""
+        for year in reversed(self.store.hourly_years()):
+            hours = [max(h) for h in self.store.doc(f"{year}.hourly").get("hourly", {}).values() if h]
+            if hours:
+                return max(hours)[:10]
+        return None
 
     def _note_outage(self, begin: int, end: int) -> None:
         """#1150: the nightly request only covers the last weeks: an outage longer than that would leave
@@ -457,6 +468,15 @@ class Syncer:
                     self._store_tariffs(home, rid, *tariffs[(rid, day)])
                 missing[rid].discard(day)
                 tally.added(kinds[rid], day)
+
+
+def _resume(last: str | None, usual: int, tz: str) -> int:
+    """Where a nightly request begins: the usual window, or the day before the last one stored when it is
+    older (that day and the one before may have been read incomplete)."""
+    if not last:
+        return usual
+    midnight = datetime.combine(datetime.fromisoformat(last) - timedelta(days=1), datetime.min.time(), ZoneInfo(tz))
+    return min(usual, int(midnight.timestamp()))
 
 
 def _month_days(month: str) -> list[str]:
