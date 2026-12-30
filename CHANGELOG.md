@@ -1,5 +1,23 @@
 # Historique des versions
 
+## v3.9.3 — 30 décembre 2026 : le bon prix, le bon rythme
+
+### Application
+
+#### Bugs corrigés
+
+- **Facture prévue** : chaque année passée est ramenée à votre rythme actuel avant d'en faire la moyenne. Un foyer qui
+  a beaucoup baissé sa consommation n'est plus prévu trop haut (#1184, D209).
+- **Facture prévue** : un prix annoncé pour l'hiver compte pour les kWh de l'hiver, pas comme un jour moyen.
+- **Quelle offre ?** : avec un contrat Base, l'écart est compté depuis Base, et non depuis les heures pleines /
+  creuses.
+- **Chauffe-eau** : le surcoût des heures pleines et l'eau chauffée pendant une absence sont comptés au prix de chaque
+  jour, même si le contrat a changé depuis (#1190).
+- **Panneaux solaires, plannings, nouveau tarif** : le jour d'un changement de contrat, les montants suivent le
+  nouveau (#1190).
+- **Mes propres prix** : sans « prix unique », les jours sans détail suivent votre part d'heures creuses, et non le
+  premier des deux prix.
+
 ## v3.9.2 — 30 décembre 2026 : deux onglets, aucune saisie perdue
 
 ### Application
