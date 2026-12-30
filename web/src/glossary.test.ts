@@ -22,6 +22,7 @@ import {
   usageLabel,
   vsLabel,
 } from './glossary';
+import { twelveMonths } from './synthese';
 
 describe('glossaire : le jour d’aujourd’hui est le jour local (#299)', () => {
   it('aucune vue ne prend la date du jour en UTC (toISOString), toutes passent par localDay()', async () => {
@@ -68,6 +69,9 @@ describe('périodes standard avec leurs bornes (§ 7.1, #299)', () => {
   const last = '2026-11-08';
   it('bornes', () => {
     expect(periodBounds('12m', last)).toEqual(['2025-11-09', last]);
+    // across a 29 February, the days the cards count (twelveMonths), not one less
+    for (const d of [last, '2028-02-29', '2028-12-31', '2029-02-27', '2029-02-28']) expect(periodBounds('12m', d)).toEqual(twelveMonths(d));
+    expect(periodLine('12m', '2028-12-31')).toBe('12 mois (1er janv. – 31 déc. 2028)');
     expect(periodBounds('30j', last)).toEqual(['2026-10-10', last]);
     expect(periodBounds('saison', last)).toEqual(['2026-09-01', last]);
     expect(periodBounds('hiver', last)).toEqual(['2026-11-01', last]);

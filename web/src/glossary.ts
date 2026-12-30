@@ -1,7 +1,7 @@
 // #315 / #299: one vocabulary for the whole interface (docs/design/architecture-cible.md § 4,
 // docs/design/audit-graphiques.md § 7). Period names, categories, units, comparison phrasing and
 // date / hour formats live here only; views import them instead of writing their own.
-import { type Category, MONTHS_LONG, MONTHS_SHORT } from './aggregate';
+import { type Category, MONTHS_LONG, MONTHS_SHORT, addDays, minusYears } from './aggregate';
 
 export { MONTHS_LONG, MONTHS_SHORT };
 
@@ -156,7 +156,7 @@ export function periodBounds(code: PeriodCode, last: string): [string, string] {
     case 'annee':
       return [`${y}-01-01`, last];
     case '12m':
-      return [shift(last, -364), last];
+      return [addDays(minusYears(last), 1), last]; // 366 days across a 29 February, as every « 12 mois » (synthese.ts)
     case '30j':
       return [shift(last, -29), last];
     case '90j':
