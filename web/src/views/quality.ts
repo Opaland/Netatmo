@@ -6,7 +6,7 @@ import type { Dataset } from '../data';
 import { CUT_ICON, type CutKind, cutCausesOf } from '../incidents';
 import type { Handlers } from '../events';
 import { type Coverage, computeCoverage, gapMonths, notJudged, uncertainDays } from '../checks';
-import { bucketMarks, countIn, cutText, shortDate, uncertainText } from '../periods';
+import { bucketMarks, countIn, cutText, shortDate, sideYears, uncertainText } from '../periods';
 import { activeRooms, esc, lastDay } from '../ui';
 import { html } from '../trusted';
 import { lsKey } from '../scope';
@@ -126,10 +126,10 @@ export function yoyGapNote(records: DayRecord[], from: string, to: string): stri
   const cutBefore = cutText(cutDaysIn(pf, pt), cuts);
   const parts = [
     ...(first > pf && first <= pt ? [`an dernier incomplet : collecte depuis le ${shortDate(first, true)}`] : []),
-    ...(now ? [`${from.slice(0, 4)} : ${uncertainText(now)}`] : []),
-    ...(before ? [`${pf.slice(0, 4)} : ${uncertainText(before)}`] : []),
-    ...(cutNow ? [`${from.slice(0, 4)} : ${cutNow}`] : []),
-    ...(cutBefore ? [`${pf.slice(0, 4)} : ${cutBefore}`] : []),
+    ...(now ? [`${sideYears(from, to)} : ${uncertainText(now)}`] : []),
+    ...(before ? [`${sideYears(pf, pt)} : ${uncertainText(before)}`] : []),
+    ...(cutNow ? [`${sideYears(from, to)} : ${cutNow}`] : []),
+    ...(cutBefore ? [`${sideYears(pf, pt)} : ${cutBefore}`] : []),
   ];
   return parts.length ? `<br><small class="muted">${esc(parts.join(' · '))}</small>` : '';
 }
