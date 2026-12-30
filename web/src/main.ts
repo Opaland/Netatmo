@@ -62,13 +62,25 @@ function currentRoute(): Route {
 /** History depth of the entry shown: the back arrow goes back only to a page of the app. */
 const depth = () => (history.state as { depth?: number } | null)?.depth ?? 0;
 
+/** Where the reader was in each entry left, by its rank `n`: once Back or Forward has moved, `history.state`
+ * is the next entry's, so the one left (`at`) can no longer be written there. */
+const left = new Map<number, number>();
+let at = 0;
+/** The state of the entry shown. */
+const entry = (y?: number) => ({ depth: depth(), n: at, y });
+const leave = () => left.set(at, Math.round(window.scrollY));
+
 /** Go to a page: a new history entry (Back returns), the page remembered. */
 export function navigate(key: string, replace = false) {
   const r = parseRoute(key);
   if (!r) return;
   const k = routeKey(allowed(r, tenant().on));
-  if (replace) history.replaceState({ depth: depth() }, '', `#${k}`);
-  else if (`#${k}` !== location.hash) history.pushState({ depth: depth() + 1 }, '', `#${k}`);
+  if (replace) history.replaceState(entry(), '', `#${k}`);
+  else if (`#${k}` !== location.hash) {
+    leave();
+    history.replaceState(entry(left.get(at)), ''); // where Back returns, a reload in between included
+    history.pushState({ depth: depth() + 1, n: ++at }, '', `#${k}`);
+  }
   if (k !== state.view) setState({ view: k });
 }
 
@@ -78,8 +90,20 @@ function syncRoute() {
   const r = parseRoute(location.hash);
   if (!r) return; // an anchor of the page, not a route
   const k = routeKey(allowed(r, tenant().on));
-  if (k !== state.view) setState({ view: k });
+  if (k !== state.view) leave();
+  const to = history.state as { n?: number; y?: number } | null;
+  at = to?.n ?? at + 1;
+  if (!to) history.replaceState(entry(), ''); // an address typed: an entry of its own, after the one left
+  if (k === state.view) return;
+  closeSheets(); // Back leaves the sheet with its page: it stayed open, modal, over the next one
+  backTo = left.get(at) ?? to?.y ?? null;
+  setState({ view: k });
+  backTo = null;
 }
+/** Modal sheets, removed rather than closed: their `close` gives the focus to a button of the page left. */
+const closeSheets = () => document.querySelectorAll('dialog').forEach((d) => d.remove());
+/** Back: where the reader was in the page shown again (its late cards make it tall enough only later). */
+let backTo: number | null = null;
 window.addEventListener('popstate', syncRoute);
 window.addEventListener('hashchange', syncRoute);
 
@@ -137,9 +161,10 @@ function render() {
   const route = currentRoute();
   const key = routeKey(route);
   // the address bar follows the page (first render, or a page reached without a link)
-  if (location.hash !== `#${key}`) history.replaceState({ depth: depth() }, '', `#${key}`);
+  if (location.hash !== `#${key}`) history.replaceState(entry(), '', `#${key}`);
   const changed = shownRoute !== null && shownRoute !== key;
   const focus = changed ? null : focusSelector(document.activeElement);
+  const home = homeOf(document.activeElement);
   // a redraw of the same page (a segment, a filter, a setting) keeps the reader where they were
   // #370: anchored on the control acted on, so that it stays where it was on screen
   const keepY = shownRoute === key ? anchorNow(focus) : null;
@@ -200,10 +225,10 @@ function render() {
   </main>`;
   // the same node, with its text: no blink, and nothing for a screen reader to announce again
   if (banner) document.getElementById('net-status')?.replaceWith(banner);
-  finishRender(route, key, changed, focus, keepTab, keepY);
+  finishRender(route, key, changed, focus, keepTab, keepY, home);
 }
 
-function finishRender(route: Route, key: string, changed: boolean, focus: string | null, keepTab: string | null, keepY: Anchor | null) {
+function finishRender(route: Route, key: string, changed: boolean, focus: string | null, keepTab: string | null, keepY: Anchor | null, home?: string) {
   document.title = documentTitle(route); // D100
   if (changed) closeAnonymised(); // #1140: kept while the report is shown, not beyond
   followTabBar(app.querySelector('.tabs')); // #747: the page keeps the height of the bar free
@@ -213,6 +238,7 @@ function finishRender(route: Route, key: string, changed: boolean, focus: string
   if (changed) {
     releaseScroll();
     window.scrollTo(0, 0);
+    if (backTo) holdScroll({ y: backTo, sel: null, top: 0 });
     // a sub-page announces itself: its title takes the focus; a tab keeps it on the tab bar
     queueMicrotask(() => {
       const t = keepTab ? app.querySelector<HTMLElement>(keepTab) : app.querySelector<HTMLElement>('#page-title');
@@ -220,16 +246,18 @@ function finishRender(route: Route, key: string, changed: boolean, focus: string
     });
   } else if (focus) {
     // #256: give the focus back to the control that had it (the page was redrawn around it).
-    restoreFocus(focus);
+    restoreFocus(focus, home);
   }
 }
 
 /**
  * #256 / #353: give the focus back to the control found by `sel` once the page or the card was
  * redrawn around it. A control drawn by a lazy card (Télétravail, Questions…) is not there yet:
- * once the view is ready, try again, opening the fold that holds it (room picker).
+ * once the view is ready, try again, opening the fold that holds it (room picker). A control that
+ * its own gesture took away (« Retirer », « Afficher le détail ») leaves the focus to the title of
+ * its card (`home`), else of the page: at the top of the document, the keyboard starts over.
  */
-function restoreFocus(sel: string) {
+function restoreFocus(sel: string, home?: string) {
   const give = () => {
     if (document.activeElement && document.activeElement !== document.body) return true;
     const el = app.querySelector<HTMLElement>(sel);
@@ -239,8 +267,16 @@ function restoreFocus(sel: string) {
     el.focus({ preventScroll: true });
     return true;
   };
-  queueMicrotask(() => give() || onceReady(give));
+  const title = () => {
+    const t = (home && document.getElementById(home)?.querySelector<HTMLElement>('h2')) || app.querySelector<HTMLElement>('#page-title');
+    if (t) t.tabIndex = -1;
+    t?.focus({ preventScroll: true });
+  };
+  queueMicrotask(() => give() || onceReady(() => give() || title()));
 }
+
+/** The card (its id) that holds a control, to come back to when the control is gone. */
+const homeOf = (el: Element | null) => el?.closest('.card[id]')?.id;
 
 function renderView(view: HTMLElement, route: Route) {
   const page = pageOf(route);
@@ -405,6 +441,7 @@ async function shellClick(el: HTMLElement, e: MouseEvent): Promise<boolean> {
     } catch (err) {
       el.textContent = `Sauvegarde impossible : ${err instanceof Error ? err.message : err}`;
     }
+    announce(el.textContent); // the label of a button is not read again, and this one goes after 4 s
     setTimeout(() => {
       el.textContent = label;
       el.removeAttribute('aria-disabled');
@@ -455,9 +492,10 @@ app.addEventListener('click', async (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('button, a, [data-view]');
   if (!el || !ds) return;
   const sel = el.matches('button') ? focusSelector(el) : null;
+  const home = homeOf(el);
   if (await shellClick(el, e)) return;
   dispatch([...pageHandlers(), ...cardHandlers()], 'click', el, e);
-  if (sel && !el.isConnected) restoreFocus(sel); // #353: a card redrawn around its own button
+  if (sel && !el.isConnected) restoreFocus(sel, home); // #353: a card redrawn around its own button
 });
 
 // #599: a card redrawn around its own control, in that control's own listener, keeps it on
@@ -618,7 +656,10 @@ onDatasetOpened(warmViews);
 onDatasetOpened(() => {
   const r = parseRoute(location.hash);
   if (r) state.view = routeKey(r);
-  history.replaceState({ depth: 0 }, '', location.href);
+  left.clear();
+  // the entries of before a lock or a reload keep their rank: a new series starts above them all
+  at = (history.state as { n?: number } | null)?.n ?? Date.now();
+  history.replaceState({ depth: 0, n: at }, '', location.href);
 });
 // #312: the first unlock on this device opens the first launch (never in the demo).
 onDatasetOpened(() => {
@@ -632,7 +673,7 @@ onLock(clearMemo);
 onLock(closeAnonymised);
 // #1144: a window left open (chart settings, research export) stays in the top layer, over the lock
 // screen: the passphrase could not be typed. Removed, not closed: nothing to give the focus back to.
-onLock(() => document.querySelectorAll('dialog').forEach((d) => d.remove()));
+onLock(closeSheets);
 
 // ------------------------------------------------------------------ boot
 async function start() {

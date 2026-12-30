@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Deux onglets ouverts n’effacent plus ce que vous avez saisi dans l’autre.',
-  'La sauvegarde chiffrée se fait aussi hors ligne, et dit ce qui manque.',
-  'Un site en panne est dit en panne, au lieu de proposer une installation.',
+  'Impression : les graphiques gardent leurs couleurs et les tableaux tiennent dans la page.',
+  'Le bouton Retour vous ramène là où vous étiez.',
+  'Au clavier, un appui ne vous renvoie plus en haut de la page.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

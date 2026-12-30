@@ -162,7 +162,7 @@ export function threadHtml(days: ThreadDay[], f: WeekForecast | NoForecast, pric
     </div>
     <p class="thread-key muted" aria-hidden="true"><span>mesuré</span><span>°C dehors</span>${next.length ? '<span>attendu</span>' : '<span></span>'}</p>
     ${typeof f === 'string' && NO_FORECAST_TEXT[f] ? `<p class="hint muted">${esc(NO_FORECAST_TEXT[f])}</p>` : ''}
-    ${tableToggle(table(['Jour', 'Chauffage', 'Dehors', ''], rows))}
+    ${tableToggle(table(['Jour', 'Chauffage', 'Dehors', 'Relevé'], rows))}
     <p class="card-foot"><a class="link" href="#historique">Les mois et les années : Historique</a></p>`;
 }
 

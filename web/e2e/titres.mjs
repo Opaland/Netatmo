@@ -11,7 +11,7 @@
 // view; innerText and toBeVisible are not asked (they answer for hidden text).
 // Run after `npm run build`: npm run e2e:titres   (port E2E_PORT, default 4214)
 import { chromium } from 'playwright';
-import { cutLines, frames, goto, openDemo, ready, roomRoutes, startPreview } from './lib.mjs';
+import { cutLines, frames, goto, openDemo, ready, roomRoutes, settled, startPreview } from './lib.mjs';
 
 const PORT = Number(process.env.E2E_PORT ?? 4214);
 const FONT = 'html, body, button, input, select, textarea { font-family: "DejaVu Sans", system-ui, sans-serif !important; }';
@@ -271,6 +271,46 @@ try {
   if (paper?.theme !== 'light' || !paper.inked || !/invert/.test(paper.charts) || JSON.stringify(back) !== JSON.stringify(was)) failures.push(`rapport en thème sombre : ${JSON.stringify(paper)}, avant ${JSON.stringify(was)}, après ${JSON.stringify(back)} (#966)`);
   await page.emulateMedia({ media: null });
   await page.emulateMedia({ colorScheme: null });
+  // what a drawing in HTML says with a background is printed: the bars of « D'où vient l'écart », the
+  // shares and the marks of the incidents were blank on paper
+  for (const [key, sel] of [['outils-expliquer', '.cascade-track i'], ['usages', '.share > span'], ['etat', '.frise-mark']]) {
+    await goto(page, key);
+    await page.waitForSelector(`#view ${sel}`, { state: 'attached', timeout: 20000 });
+    await page.emulateMedia({ media: 'print' });
+    const kept = await styleOf(`#view ${sel}`, 'printColorAdjust');
+    if (!kept.length || kept.some((k) => k !== 'exact')) failures.push(`${key} : « ${sel} » s'imprime sans sa couleur (${[...new Set(kept)]})`);
+    await page.emulateMedia({ media: null });
+  }
+  // in the dark theme a share keeps the colour of its key
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await goto(page, 'usages-heures-creuses');
+  await page.waitForSelector('#view .share > span', { timeout: 20000 });
+  await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+  await page.emulateMedia({ colorScheme: 'dark', media: 'print' });
+  const [bar, key] = [await styleOf('#view .share > span', 'filter'), await styleOf('#view .legend i', 'filter')];
+  if (!bar.length || bar[0] !== key[0]) failures.push(`usages-heures-creuses, imprimé depuis le thème sombre : la barre (${bar[0]}) n'a pas la couleur de sa légende (${key[0]})`);
+  await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+  await page.emulateMedia({ media: null, colorScheme: null });
+  // a wide table fits the sheet (704 px between margins of 12 mm): cut on its right, it also shrank the page
+  await page.setViewportSize({ width: 704, height: 1000 });
+  for (const key of ['pieces', 'historique-jours', 'historique-annees']) {
+    await goto(page, key);
+    await page.waitForSelector('#view .table-wrap table', { state: 'attached', timeout: 20000 });
+    await page.emulateMedia({ media: 'print' });
+    const right = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#view .table-wrap table')].map((t) => t.getBoundingClientRect().right)));
+    if (!(right > 0) || right > 705) failures.push(`${key} : à l'impression, un tableau va jusqu'à ${Math.round(right)} px sur une feuille de 704`);
+    await page.emulateMedia({ media: null });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // the first card starts the sheet, however deep in its zone: held whole, a long one left it blank
+  for (const [key, first] of [['outils-solaire', '#solar-card'], ['usages-autres', '#breakdown-card']]) {
+    await goto(page, key);
+    await page.waitForSelector(first, { timeout: 20000 });
+    await page.emulateMedia({ media: 'print' });
+    const inside = (await styleOf(first, 'breakInside'))[0];
+    if (inside !== 'auto') failures.push(`${key} : à l'impression, la première carte (break-inside ${inside}) laisse une première feuille vide`);
+    await page.emulateMedia({ media: null });
+  }
   await page.setViewportSize({ width: 390, height: 800 });
   await goto(page, 'parametres-objectifs');
   await ready(page);
@@ -343,6 +383,88 @@ try {
   await page.evaluate(() => document.body.classList.add('simple-nav'));
   if ((await wide()).beside) failures.push('vue simple à 1280 px : les onglets ne sont plus en haut (D163)');
   await page.evaluate(() => document.body.classList.remove('simple-nav'));
+  // Back: the page left comes back where the reader was, its late cards included (the Accueil came back
+  // 800 px too high), and a sheet open over a page goes with it (it stayed, modal, over the next one)
+  await page.setViewportSize({ width: 360, height: 740 });
+  await goto(page, 'historique');
+  await page.locator('.tabs a').first().click();
+  await settled(page);
+  const link = page.locator('#view a[href="#outils-analyse"]').last();
+  await link.scrollIntoViewIfNeeded();
+  const left = await page.evaluate(() => scrollY);
+  await link.click();
+  await settled(page);
+  await page.goBack();
+  await settled(page);
+  const at = await page.waitForFunction((y) => Math.abs(scrollY - y) <= 2, left, { timeout: 5000 }).then(() => left, () => page.evaluate(() => scrollY));
+  if (!(left > 1000) || at !== left) failures.push(`accueil : quitté à ${left} px, retrouvé à ${at} px par le bouton Retour`);
+  // moved since, then left by Forward: Back returns there, not to where the link had been touched
+  await page.evaluate(() => scrollTo(0, 300));
+  await page.waitForFunction(() => scrollY === 300);
+  await page.goForward();
+  await settled(page);
+  await page.goBack();
+  await settled(page);
+  const again = await page.waitForFunction(() => Math.abs(scrollY - 300) <= 2, null, { timeout: 5000 }).then(() => 300, () => page.evaluate(() => scrollY));
+  if (again !== 300) failures.push(`accueil : quitté à 300 px par Avancer, retrouvé à ${again} px par Retour`);
+  // opened again in between (reload, lock): the first entry of before keeps its own place, not the one of the page left since
+  {
+    const tab = await browser.newPage({ viewport: { width: 360, height: 740 } });
+    await openDemo(tab, base);
+    await settled(tab);
+    await tab.evaluate(() => scrollTo(0, 300));
+    await tab.waitForFunction(() => scrollY === 300);
+    await tab.locator('.tabs a').nth(1).click();
+    await settled(tab);
+    await tab.reload();
+    await tab.getByRole('button', { name: /données de démonstration/ }).click();
+    await ready(tab, 60000);
+    await settled(tab);
+    await tab.evaluate(() => scrollTo(0, 100));
+    await tab.waitForFunction(() => scrollY === 100);
+    await tab.goBack();
+    await settled(tab);
+    const kept = await tab.waitForFunction(() => Math.abs(scrollY - 300) <= 2, null, { timeout: 5000 }).then(() => 300, () => tab.evaluate(() => scrollY));
+    if (kept !== 300) failures.push(`accueil : quitté à 300 px avant un rechargement, retrouvé à ${kept} px par Retour`);
+    await tab.close();
+  }
+  await page.locator('.tabs a').nth(1).click();
+  await settled(page);
+  await page.locator('#view [data-chart-settings]').first().click();
+  await page.waitForSelector('dialog[open]');
+  await page.goBack();
+  await settled(page);
+  const sheets = await page.evaluate(() => document.querySelectorAll('dialog[open]').length);
+  if (sheets) failures.push('réglages du graphique : la fenêtre reste ouverte sur la page précédente après Retour');
+  // a button that its own gesture takes away leaves the focus to a title, never to the top of the document
+  for (const [key, sel, to] of [
+    ['confort-humidite', '[data-comfort="show-bedrooms"]', 'Humidité des pièces'],
+    ['parametres-logement', '#stopped-card [data-stop-remove]', 'Radiateurs arrêtés volontairement'],
+    ['parametres-apropos', '#legal-open', 'Cadre juridique'],
+    ['historique-calendrier', '#absence-card [data-absence]', null],
+  ]) {
+    await goto(page, key);
+    await page.waitForSelector(sel, { timeout: 20000 });
+    await page.locator(sel).last().focus();
+    await page.keyboard.press('Enter');
+    await settled(page);
+    const said = await page.waitForFunction(() => document.activeElement !== document.body && document.activeElement?.textContent, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
+    if (said === null || (to && !said.startsWith(to))) failures.push(`${key} : après « ${sel} », le focus est ${said === null ? 'perdu' : `sur « ${said.slice(0, 40)} »`}${to ? `, attendu sur « ${to} »` : ''}`);
+  }
+  // the outcome of the backup, written for 4 s on its button, is announced
+  await goto(page, 'outils-exports');
+  const file = page.waitForEvent('download', { timeout: 30000 }).catch(() => null);
+  await page.click('#backup');
+  await file;
+  const heard = await page.waitForFunction(() => /^Sauvegarde (téléchargée|impossible)/.test(document.getElementById('sr-status')?.textContent ?? ''), null, { timeout: 5000 }).then(() => true, () => false);
+  if (!heard) failures.push('sauvegarde : le résultat n’est pas annoncé au lecteur d’écran');
+  // every column of a table of values has a name to read
+  for (const [key, table] of [['accueil', '#view .table-details table'], ['historique', '#cmp-table table']]) {
+    await goto(page, key);
+    await page.waitForSelector(table, { state: 'attached', timeout: 20000 });
+    const heads = await page.evaluate((q) => [...document.querySelectorAll(`${q} th`)].map((h) => h.textContent.trim()), table);
+    if (!heads.length || heads.includes('')) failures.push(`${key} : une colonne de tableau sans nom (${heads.join(' · ')})`);
+  }
 } finally {
   await browser.close();
   stop();

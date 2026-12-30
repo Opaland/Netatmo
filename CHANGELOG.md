@@ -1,5 +1,19 @@
 # Historique des versions
 
+## v3.8.6 — 30 décembre 2026 : impression, retour et clavier
+
+### Application
+
+#### Bugs corrigés
+
+- **Impression** : les barres de parts, « D'où vient l'écart » et les repères d'incidents gardent leur couleur ; un tableau
+  large tient dans la feuille sans perdre sa dernière colonne ; une longue carte ne laisse plus une première feuille
+  presque vide.
+- **Bouton Retour** : la page revient là où on l'avait laissée, et une fenêtre ouverte se ferme avec sa page.
+- **Clavier et lecteur d'écran** : un bouton qui disparaît après l'appui laisse le focus au titre de sa carte ou de la page ;
+  le résultat de la sauvegarde chiffrée, échec compris, est annoncé.
+- **Tableaux de valeurs** : toutes les colonnes ont un nom.
+
 ## v3.8.5 — 30 décembre 2026 : deux onglets, hors ligne : plus de saisie perdue
 
 ### Application
