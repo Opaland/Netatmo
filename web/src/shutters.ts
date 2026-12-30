@@ -38,10 +38,12 @@ export function notesCsv(days: string[]): string {
   return ['date;volets_fermes', ...days.map((d) => `${d};1`)].join('\r\n') + '\r\n';
 }
 
-/** Real days found in an exported CSV (or any text: one YYYY-MM-DD per line, value 0 drops it). */
+/** Real days found in an exported CSV (or any text: one day per line, value 0 drops it). A French
+ * spreadsheet that opened our file writes its days back as DD/MM/YYYY: none was found then. */
 export function parseNotesCsv(text: string): string[] {
   const out: string[] = [];
-  for (const line of text.split(/\r?\n/)) {
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/^(\s*"?)(\d{2})\/(\d{2})\/(\d{4})\b/, '$1$4-$3-$2');
     const m = line.match(/^\s*"?(\d{4}-\d{2}-\d{2})"?\s*(?:[;,]\s*"?(\w+)"?)?/);
     if (m && isDay(m[1]) && !['0', 'non', 'false'].includes((m[2] ?? '1').toLowerCase())) out.push(m[1]);
   }
