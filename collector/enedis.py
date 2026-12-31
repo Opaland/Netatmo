@@ -373,16 +373,17 @@ def parse_index(body: object) -> dict[str, dict[str, float]]:
 
 
 def _repair_index_days(store: Store) -> bool:
-    """Index keys archived before the check of the date (#1190). "2026/09/02" is one day only: rewritten,
-    unless that day is there. Any other one ("02/09/2026": two days possible) is removed only when each day
+    """Index keys archived before the check of the date (#1190). "2026/09/02" or "25/12/2024" name one day only:
+    rewritten, unless that day is there. Any other one ("02/09/2026": two days possible) is removed only when each day
     it may stand for is there, else kept, unread. True when some are left."""
     left = False
     for name, days in (store.doc("linky").get("index") or {}).items():
         for d in [d for d in days if iso_day(d) != d]:
-            slashed, others = _read_as(d, "%Y/%m/%d"), _read_as(d, "%d/%m/%Y", "%m/%d/%Y")
-            if slashed and slashed[0] not in days:
-                store.put("linky", "index", name, slashed[0], days[d])
-            if slashed or (others and all(o in days for o in others)):
+            readings = set(_read_as(d, "%Y/%m/%d", "%d/%m/%Y", "%m/%d/%Y"))
+            only = next(iter(readings)) if len(readings) == 1 else None  # #1241: « 25/12/2024 »
+            if only and only not in days:
+                store.put("linky", "index", name, only, days[d])
+            if readings and (only or all(o in days for o in readings)):
                 store.unflag("linky", "index", name, d)
             else:
                 left = True
@@ -423,13 +424,15 @@ def collect_index(
     if start >= today:
         return 0
     resp = api.get(API_INDEX, {"pointId": prm, "dateDebut": start.isoformat(), "dateFin": today.isoformat()})
-    if ask_year and resp.status_code in (200, 400):  # 400: not served for this meter; any other: asked again
+    if ask_year and resp.status_code == 400:  # not served for this meter; any other error: asked again
         store.set_top("linky", "index_year_asked", True)
     if resp.status_code != 200:
         log.warning("Linky : index par cadran indisponibles (HTTP %s)", resp.status_code)
         store.set_top("linky", "index_status", resp.status_code)
         return 0
     body = _json(resp, "index_consommation")
+    if ask_year:  # #1241: only once the answer was read
+        store.set_top("linky", "index_year_asked", True)
     series = parse_index(body)
     rows = [(d, v) for days in series.values() for d, v in days.items()]
     if not rows:

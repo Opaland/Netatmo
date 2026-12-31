@@ -111,7 +111,8 @@ export function summaryLines(runs, threshold = 60, everyAttempt = false) {
   }
   const out = [`Sur ${runs.length} run(s)${everyAttempt ? ', toutes les tentatives' : ''} :`];
   for (const [name, js] of byJob) {
-    const d = js.map((j) => j.duration).filter((x) => x !== null);
+    // #1241: a run cut short is shorter than any full one
+    const d = js.filter((j) => j.conclusion !== 'cancelled').map((j) => j.duration).filter((x) => x !== null);
     const steps = new Map();
     for (const j of js) for (const s of j.steps) steps.set(s.name, [...(steps.get(s.name) ?? []), s.duration]);
     let longest = null;

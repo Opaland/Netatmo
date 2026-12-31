@@ -57,7 +57,7 @@ import { countedHtml } from './counted';
 import { cheapestText, comparison, currentOffer } from './offer-comparison';
 import { NO_BASE_TEXT } from '../analysis';
 import { MIN_OFFER_DAYS, noOffersText } from '../ev';
-import { periodAt } from '../offers';
+import { contractPowerLabel, periodAt } from '../offers';
 import { lazyCard } from '../lazy';
 import { tenant, tenantNote } from '../tenant';
 import { verdictWood, woodOver } from './wood-state';
@@ -542,7 +542,7 @@ function simWarning() {
 function powerControl(): string {
   return `<div class="controls">
       <label class="select select-labelled">Puissance<select data-set="simKva">
-        <option value="" ${state.simKva === null ? 'selected' : ''}>celle de mon contrat</option>
+        <option value="" ${state.simKva === null ? 'selected' : ''}>${contractPowerLabel(periodAt(contracts(), lastDay())?.kva)}</option>
         ${[6, 9, 12, 15, 18].map((k) => `<option value="${k}" ${state.simKva === k ? 'selected' : ''}>simuler ${k} kVA</option>`).join('')}
       </select></label>
     </div>

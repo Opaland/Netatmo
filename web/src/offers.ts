@@ -51,6 +51,9 @@ export function simulatedOver(sim: number | null, days: Iterable<string>, contra
   return false;
 }
 
+/** #1241: « celle de mon contrat » stands for 9 kVA while no contract is typed: said. */
+export const contractPowerLabel = (kva: number | undefined) => (kva ? 'celle de mon contrat' : 'celle de mon contrat (aucun saisi : 9 kVA)');
+
 export function periodAt(contracts: ContractPeriod[], day: string): ContractPeriod | null {
   let found: ContractPeriod | null = null;
   for (const c of [...contracts].sort((a, b) => (a.from < b.from ? -1 : 1))) if (c.from <= day) found = c;

@@ -1,5 +1,28 @@
 # Historique des versions
 
+## v3.10.2 — 31 décembre 2026 : six petits défauts
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Index Linky** : une date qui ne désigne qu'un jour (« 25/12/2024 ») est remise en forme, et une réponse
+  illisible ne compte plus comme l'année déjà demandée (#1241).
+
+#### Enablers techniques
+
+- **Durées de la CI** : un run annulé n'entre plus dans le minimum (#1241).
+
+### Application
+
+#### Bugs corrigés
+
+- **Pièces trop chaudes l'été** : la comparaison avec l'an dernier prend le capteur qui a le plus de jours communs
+  (#1241).
+- **Voiture électrique** : la puissance souscrite est datée du dernier jour de la courbe, et non dite
+  d'aujourd'hui (#1241).
+- **Quelle offre ?** : sans contrat saisi, le choix dit que 9 kVA sont supposés (#1241).
+
 ## v3.10.1 — 30 décembre 2026 : le froid et le bois comptés juste
 
 ### Moteur (collecteur)

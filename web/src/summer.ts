@@ -240,9 +240,9 @@ export function roomSummer(members: Source[][], outdoor: (day: string) => number
   let comparedKind: RoomSummer['comparedKind'] = null;
   if (!compared && members.length === 1)
     for (const other of members[0]) {
-      if (other === best[0] || compared) continue;
-      compared = sameDays(heat(other.hours), before(other.hours));
-      if (compared) comparedKind = other.kind;
+      if (other === best[0]) continue;
+      const c = sameDays(heat(other.hours), before(other.hours));
+      if (c && c.days > (compared?.days ?? 0)) [compared, comparedKind] = [c, other.kind]; // #1241
     }
   return { kinds: best.map((x) => x.kind), heat: now, gap: dawnGap(hours, outdoor, s.from, s.to), compared, comparedKind, comparedRooms: both.length, silent: members.length - counted.length, sparse: counted.length - kept.length, aside };
 }

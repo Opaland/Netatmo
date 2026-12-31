@@ -210,3 +210,12 @@ describe('every workflow bounded', () => {
     expect(free.map(([where]) => where)).toEqual([]);
   });
 });
+
+// #1241: a run cut short is shorter than any full one: it is not a duration of the job.
+describe('summaryLines: cancelled runs', () => {
+  const job = (conclusion: string, end: string): Job => ({ ...RUN[0], conclusion, started_at: '2026-11-18T10:00:00Z', completed_at: `2026-11-18T${end}Z`, steps: [] });
+  it('are left out of the minimum', () => {
+    const lines = summaryLines([{ id: '1', jobs: [job('success', '10:10:00')] }, { id: '2', jobs: [job('cancelled', '10:00:30')] }]);
+    expect(lines).toContain('  e2e : 10 min 00 s');
+  });
+});

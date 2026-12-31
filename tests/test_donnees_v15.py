@@ -16,6 +16,7 @@ from collector import devices, enedis, roomstate, shelly
 from collector.api import IntuisClient
 from collector.budget import METER
 from collector.config import Settings
+from collector.schema import FormatError
 from collector.station import Station, health_note, store_health
 from collector.storage import Store
 
@@ -575,7 +576,7 @@ def test_another_badly_written_index_date_is_kept_until_its_day_is_there(tmp_pat
     for d, v in {"02/09/2026": 6, "25/12/2024": 4, "2026-13-01": 3, "2026-11-08": 7}.items():
         store.put("linky", "index", "total", d, v)
     night = index_nights(store, asked)
-    kept = {"25/12/2024", "2026-13-01"}
+    kept = {"2024-12-25", "2026-13-01"}  # #1241: « 25/12/2024 » names one day: rewritten
     assert kept | {"02/09/2026"} <= set(night(9, (503, {})))
     half = [{"d": "2026-09-02", "v": 6}, {"d": "2026-11-09", "v": 8}]
     assert kept | {"02/09/2026"} <= set(night(10, (200, {"points": half})))  # 9 February is not there
@@ -900,3 +901,22 @@ def test_demo_has_a_room_stopped_and_a_room_offline(tmp_path):
         f"1 radiateur sans relevé de consommation depuis le {OFFLINE_ROOM[1].isoformat()} (48 h ou plus)"
     ]
     assert len(devices.silent_rooms(s, s.meta["rooms"])) == 2  # both, each with its first day (#1190)
+
+
+def test_an_index_date_that_names_one_day_only_is_rewritten(tmp_path):
+    """#1241: « 25/12/2024 » cannot be read as month/day: one day, written back as the others."""
+    store = Store(tmp_path, "pw")
+    for key in ("25/12/2024", "05/05/2024"):
+        store.put("linky", "index", "total", key, 6)
+    assert enedis._repair_index_days(store) is False
+    assert dict(store.doc("linky")["index"]["total"]) == {"2024-12-25": 6, "2024-05-05": 6}
+
+
+def test_an_unreadable_answer_does_not_count_as_the_year_asked(tmp_path):
+    """#1241: a 200 that is not JSON marked the year as asked, and it was never asked again."""
+    store = Store(tmp_path, "pw")
+    store.put("linky", "index", "total", "02/11/2026", 6)
+    http = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, text="<html>")))
+    with pytest.raises(FormatError):
+        enedis.collect_index(store, "tok", PRM, "2020-01-01", TZ, http=http, min_interval=0, today=date(2026, 11, 10))
+    assert not store.doc("linky").get("index_year_asked")

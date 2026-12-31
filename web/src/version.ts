@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'Le bois du poêle n’est plus compté sur quelques soirs seulement.',
-  'Un module extérieur muet ne laisse plus de jours sans température.',
-  'L’isolation n’est jugée que si le chauffage suit le froid.',
+  'L’été des pièces est comparé avec le capteur qui a le plus de jours.',
+  'Voiture électrique : la puissance souscrite affichée porte sa date.',
+  'Sans contrat saisi, l’application dit qu’elle suppose 9 kVA.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
