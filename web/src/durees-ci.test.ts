@@ -218,4 +218,9 @@ describe('summaryLines: cancelled runs', () => {
     const lines = summaryLines([{ id: '1', jobs: [job('success', '10:10:00')] }, { id: '2', jobs: [job('cancelled', '10:00:30')] }]);
     expect(lines).toContain('  e2e : 10 min 00 s');
   });
+  it('keep their place in the maximum: a job cut by its limit is seen (#673)', () => {
+    const lines = summaryLines([{ id: '1', jobs: [job('success', '10:10:00')] }, { id: '2', jobs: [job('cancelled', '10:30:00')] }]);
+    expect(lines).toContain('  e2e : 10 min 00 s à 30 min 00 s');
+    expect(summaryLines([{ id: '2', jobs: [job('cancelled', '10:30:00')] }])).toContain('  e2e : 30 min 00 s');
+  });
 });
