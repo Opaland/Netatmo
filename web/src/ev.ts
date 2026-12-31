@@ -29,6 +29,9 @@ export function parseEvInput(raw: unknown, powers: readonly number[]): EvInput {
   };
 }
 
+/** #1241: the limit the charge is compared with, and the day its power is read on (the last of the curve, not today). */
+export const peakLimit = (kva: number, simulated: boolean, on: string) => (simulated ? `puissance simulée (${kva} kVA)` : `puissance souscrite (${kva} kVA au ${on})`);
+
 /** The charging powers offered (kW). */
 export const EV_POWERS = [2.3, 3.7, 7.4, 11] as const;
 

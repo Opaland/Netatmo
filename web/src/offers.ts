@@ -2,6 +2,7 @@
 // (same columns as the CRE open-data files: DATE_DEBUT, DATE_FIN, P_SOUSCRITE,
 // PART_FIXE_TTC and either PART_VARIABLE_HC_TTC + PART_VARIABLE_HP_TTC or PART_VARIABLE_TTC).
 
+import type { ResolvedContract } from './contract';
 import { type TempoRow, type TrveRow, parseTempoCsv, parseTrveCsv } from './analysis';
 
 export interface Offer {
@@ -50,6 +51,10 @@ export function simulatedOver(sim: number | null, days: Iterable<string>, contra
   for (const d of days) if (contractKva(d) !== sim) return true;
   return false;
 }
+
+/** #1241: with no contract typed, « celle de mon contrat » is a default one (resolveContract): said. */
+export const contractPowerLabel = (source: ResolvedContract['source'], kva: number) =>
+  source === 'default' ? `celle de mon contrat (aucun saisi : ${kva} kVA)` : 'celle de mon contrat';
 
 export function periodAt(contracts: ContractPeriod[], day: string): ContractPeriod | null {
   let found: ContractPeriod | null = null;

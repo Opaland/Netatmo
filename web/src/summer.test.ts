@@ -114,6 +114,13 @@ describe('roomSummer: a room with several sensors', () => {
     expect(r.heat.days.size).toBe(5); // never the two added up
   });
 
+  it('#1241: compared by the other sensor that has the most days in both summers', () => {
+    const st = station(flat('2026-07-01', 10, 30));
+    const one = radiator(join(flat('2026-07-01', 2, 29), flat('2025-07-01', 1, 20)));
+    const four = radiator(join(flat('2026-07-01', 4, 29), flat('2025-07-01', 4, 20)));
+    expect(roomSummer([[st, one, four]], none, S26)).toMatchObject({ comparedKind: 'radiator', compared: { days: 4 } });
+  });
+
   it('the previous summer from the same sensor, never one against the other', () => {
     const st = station(flat('2026-07-01', 5, 30));
     expect(roomSummer([[st]], none, S26)!.compared).toBeNull();

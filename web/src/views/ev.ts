@@ -7,7 +7,7 @@ import { datasetDoc, ds, state } from '../app';
 import { lastCurveDay } from '../curve';
 import { loadCurve } from '../data';
 import { daysBetween } from '../periods';
-import { EV_DEFAULT, EV_POWERS, type EvInput, MIN_OFFER_DAYS, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, noOffersText, parseEvInput } from '../ev';
+import { peakLimit, EV_DEFAULT, EV_POWERS, type EvInput, MIN_OFFER_DAYS, addCharge, chargePeaks, evPlan, evPlanOn, kmPerYear, noOffersText, parseEvInput } from '../ev';
 import { periodAt, simulatedOver } from '../offers';
 import { tenant } from '../tenant';
 import { contracts, esc, firstDay, fmtEur, lastDay, longDate, nf0, offCol, table } from '../ui';
@@ -197,7 +197,7 @@ function drawPeaks(zone: HTMLElement, plan: NonNullable<ReturnType<typeof evPlan
   const from = addDays(minusYears(end), 1);
   const r = chargePeaks(curve, ds.meta.home.timezone, from, end, plan, kvaAt);
   const kva = kvaAt(end);
-  const limit = simulated(bucketKeys(from, end, 'day')) ? `puissance simulée (${kva} kVA)` : `puissance souscrite (${kva} kVA aujourd'hui)`;
+  const limit = peakLimit(kva, simulated(bucketKeys(from, end, 'day')), longDate(end));
   const need = KVA_STEPS.find((k) => k * 1000 >= r.maxW) ?? 36;
   const when = r.maxKey ? ` le ${longDate(r.maxKey.slice(0, 10))} à ${r.maxKey.slice(11, 16)}` : '';
   zone.innerHTML = html`<h3>Le compteur tiendrait-il ?</h3>${
