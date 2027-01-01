@@ -231,7 +231,7 @@ def test_an_error_before_any_request_still_says_the_key_is_not_checked(tmp_path)
 
 
 # ------------------------------------------------------------------ 4. one text that cannot be written
-def test_a_text_that_cannot_be_sent_does_not_hold_the_others(tmp_path, monkeypatch):
+def test_a_text_that_cannot_be_sent_does_not_hold_the_others(tmp_path, monkeypatch, the_night):
     """The analysis comes first and stays due until the end of the month: its error, the same every night,
     also cost the unusual days, the appliances and the word of the week."""
     store = appliance_home(tmp_path)

@@ -691,6 +691,13 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
 }
 
 
+# #1249: some made-up cases only exist in the heating season (a heating day yesterday, a standby drift,
+# enough questions to answer; the review: a pair of years with unread days). They keep one date, written
+# beside them in today.txt: `openDemo` (web/e2e/lib.mjs) sets the browser clock to it.
+PINNED = {name: date(2027, 1, 15) for name in ("jour-explique-hier", "veille-en-hausse", "questions-repondues")}
+PINNED["bilan-redige"] = date(2026, 11, 9)  # from 2027 on, both years of the review are read in full
+
+
 def build(out_dir: Path, names: list[str] | None = None, today: date | None = None) -> list[str]:
     """Generate the demo once, then one folder per fixture under `out_dir`. Returns the names."""
     names = names or list(FIXTURES)
@@ -699,13 +706,19 @@ def build(out_dir: Path, names: list[str] | None = None, today: date | None = No
         raise SystemExit(f"Fixtures inconnues : {', '.join(unknown)} (connues : {', '.join(FIXTURES)})")
     today = today or datetime.now(ZoneInfo("Europe/Paris")).date()
     with tempfile.TemporaryDirectory() as tmp:
-        base = Path(tmp) / "demo"
-        generate(base, PASSPHRASE, today=today)
+        bases: dict[date, Path] = {}
         for name in names:
+            day = PINNED.get(name, today)
+            base = bases.get(day)
+            if base is None:
+                base = bases[day] = Path(tmp) / day.isoformat()
+                generate(base, PASSPHRASE, today=day)
             out = out_dir / name
             shutil.rmtree(out, ignore_errors=True)
             shutil.copytree(base, out)
-            f = Fixture(out, today)
+            f = Fixture(out, day)
             FIXTURES[name](f)
             f.save()
+            if name in PINNED:
+                (out / "today.txt").write_text(day.isoformat(), encoding="utf-8")
     return names

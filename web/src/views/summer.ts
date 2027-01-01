@@ -3,14 +3,14 @@
 import { addDays, minusYears } from '../aggregate';
 import { activeRooms, datasetDoc, ds, rawDataset, rawLinks } from '../app';
 import { lineChart } from '../charts';
-import { type StationHourly, heatedModules, isBedroom, isOutdoor, signed } from '../comfort';
+import { type StationHourly, heatedModules, isBedroom, isOutdoor } from '../comfort';
 import { alertHtml, countedNote, howDetails, statusLine, waiting } from '../components';
 import { type Dataset, isPartial, loadRoom30, loadStationHourly } from '../data';
 import { dayLong, fmt1, plural, rangeLabel } from '../glossary';
 import { BEDROOMS_ID } from '../household';
 import type { Room30 } from '../room30';
 import { routeKey } from '../router';
-import { DAY_FROM, DAY_TO, HOT_DAY, HOT_NIGHT, type NoSummer, type Peak, READ_HOURS, type RoomSummer, type Source, type Summer, dawn, radiatorHours, roomSummer, stationHours, summerOf } from '../summer';
+import { DAY_FROM, DAY_TO, HOT_DAY, HOT_NIGHT, type NoSummer, type Peak, READ_HOURS, type RoomSummer, type Source, type Summer, dawn, gapText, radiatorHours, roomSummer, stationHours, summerOf } from '../summer';
 import { html } from '../trusted';
 import { esc, lastDay, moduleColor, nf0, roomColor, table, tableToggle } from '../ui';
 
@@ -212,7 +212,7 @@ export function mountSummer(el: HTMLElement | null) {
           h(heat.day),
           h(heat.night),
           heat.max ? `${deg(heat.max.t)}, le ${esc(dayLong(heat.max.at, false))}` : '—',
-          gap ? `${signed(gap.mean)}\u00a0°C` : '—',
+          gapText(gap),
           `${nf0.format(heat.days.size)} sur ${nf0.format(dates.length)} (${[...new Set(kinds.map((k) => SOURCE[k]))].join(' et ')})`,
         ];
       }),

@@ -1,13 +1,18 @@
 """#353: the named demo fixtures of the end-to-end tests (collector/fixtures.py)."""
 
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from collector.__main__ import main
-from collector.fixtures import FIXTURES, PASSPHRASE, build
+from collector.fixtures import FIXTURES, PASSPHRASE, PINNED, build
 from collector.reglages import to_renew
 from collector.storage import Store
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
@@ -111,7 +116,7 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert not any("ia_budget" in m for n, m in meta.items() if n != "ia-bloquee")
     # #720: yesterday unusual and explained (the living room's 15 kWh over), the demo's own day kept
     notes = store("jour-explique-hier").doc("daynotes")["entries"]
-    yesterday = (today - timedelta(days=1)).isoformat()
+    yesterday = (PINNED["jour-explique-hier"] - timedelta(days=1)).isoformat()  # #1249
     assert meta["jour-explique-hier"]["has_day_notes"] is True and len(notes) == 2
     assert notes[yesterday]["markdown"].startswith("Le chauffage a pris") and "Salon" in notes[yesterday]["markdown"]
     assert notes[yesterday]["facts"]["chauffage"]["ecart_kwh"] > 10 and "Pièce A" not in notes[yesterday]["markdown"]
@@ -138,7 +143,7 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     reviews = store("bilan-redige").doc("bilan")["entries"]
     assert meta["bilan-redige"]["has_bilan"] is True
     assert not any(m.get("has_bilan") for n, m in meta.items() if n != "bilan-redige")
-    assert sorted(reviews) == sorted(key for _fn, key in latest_periods(today))
+    assert sorted(reviews) == sorted(key for _fn, key in latest_periods(PINNED["bilan-redige"]))
     for entry in reviews.values():
         text = entry["markdown"]
         for alias, name in entry["pseudonyms"].items():
@@ -183,3 +188,12 @@ def test_les_fixtures_peuvent_etre_datees_d_un_jour_choisi(tmp_path):
     main(["fixtures", "--today", "2026-12-02", "-o", str(tmp_path), "quelques-jours"])
     meta = Store(tmp_path / "quelques-jours", PASSPHRASE).meta
     assert (meta["first_day"], meta["last_day"]) == ("2026-11-20", "2026-12-01")
+
+
+@pytest.mark.parametrize("day", [date(2027, 4, 2), date(2027, 7, 1), date(2027, 11, 2)])
+def test_the_seasonal_fixtures_build_on_any_day(tmp_path, day):
+    """#1249: in summer no heating day nor question, in April no drift: they keep their own date, and say it."""
+    build(tmp_path, list(PINNED), today=day)
+    assert {n: date.fromisoformat((tmp_path / n / "today.txt").read_text()) for n in PINNED} == PINNED
+    opened = (ROOT / "web" / "e2e" / "lib.mjs").read_text(encoding="utf-8").split("export async function openDemo")[1]
+    assert opened.index("page.clock.setFixedTime(new Date(`${readFileSync(pinned") < opened.index("page.goto(")

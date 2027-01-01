@@ -140,6 +140,7 @@ describe('heures creuses refusées', () => {
     await vi.waitFor(() => expect(p.text()).not.toContain('Envoi chiffré'));
     await vi.waitFor(() => expect(p.rows.length).toBeGreaterThan(0));
     expect([kept.size, h.sent.length, values(p), p.text().includes('hc-explain')]).toEqual([1, 1, [], false]);
+    expect(p.text()).toContain('Rien n’a été envoyé'); // #1241
   });
 });
 

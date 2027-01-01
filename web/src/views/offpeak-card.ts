@@ -104,7 +104,7 @@ export function mountOffPeak(el: HTMLElement | null, repo: () => string) {
     redraw();
     rangesToSend(d)
       .then(async (now) => {
-        if (!now.length) return void (message = null); // emptied in another tab
+        if (!now.length) return void (message = { ok: false, text: 'Rien n’a été envoyé : les plages ont été effacées dans un autre onglet.' });
         await putSecret(repo(), OFFPEAK_SECRET, offPeakJson(now));
         message = { ok: true, text: 'Enregistré, scellé en secret : le changement est calculé à la prochaine collecte.' };
       })

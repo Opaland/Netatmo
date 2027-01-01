@@ -223,4 +223,9 @@ describe('summaryLines: cancelled runs', () => {
     expect(lines).toContain('  e2e : 10 min 00 s à 30 min 00 s');
     expect(summaryLines([{ id: '2', jobs: [job('cancelled', '10:30:00')] }])).toContain('  e2e : 30 min 00 s');
   });
+  it('the longest step too: its minimum is not a step cut short', () => {
+    const withStep = (conclusion: string, end: string) => ({ ...job(conclusion, end), steps: [step('Parcours', '10:00:00', end)] });
+    const lines = summaryLines([{ id: '1', jobs: [withStep('success', '10:10:00')] }, { id: '2', jobs: [withStep('cancelled', '10:02:00')] }]);
+    expect(lines).toContain('  e2e : 10 min 00 s ; étape la plus longue : Parcours, 10 min 00 s');
+  });
 });
