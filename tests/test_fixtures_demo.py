@@ -143,7 +143,7 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     reviews = store("bilan-redige").doc("bilan")["entries"]
     assert meta["bilan-redige"]["has_bilan"] is True
     assert not any(m.get("has_bilan") for n, m in meta.items() if n != "bilan-redige")
-    assert sorted(reviews) == sorted(key for _fn, key in latest_periods(today))
+    assert sorted(reviews) == sorted(key for _fn, key in latest_periods(PINNED["bilan-redige"]))
     for entry in reviews.values():
         text = entry["markdown"]
         for alias, name in entry["pseudonyms"].items():
@@ -194,6 +194,6 @@ def test_les_fixtures_peuvent_etre_datees_d_un_jour_choisi(tmp_path):
 def test_the_seasonal_fixtures_build_on_any_day(tmp_path, day):
     """#1249: in summer no heating day nor question, in April no drift: they keep their own date, and say it."""
     build(tmp_path, list(PINNED), today=day)
-    assert {(tmp_path / n / "today.txt").read_text() for n in PINNED} == {"2027-01-15"}
+    assert {n: date.fromisoformat((tmp_path / n / "today.txt").read_text()) for n in PINNED} == PINNED
     opened = (ROOT / "web" / "e2e" / "lib.mjs").read_text(encoding="utf-8").split("export async function openDemo")[1]
     assert opened.index("page.clock.setFixedTime(new Date(`${readFileSync(pinned") < opened.index("page.goto(")

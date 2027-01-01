@@ -692,9 +692,10 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
 
 
 # #1249: some made-up cases only exist in the heating season (a heating day yesterday, a standby drift,
-# enough questions to answer). They keep one winter date, written beside them in today.txt: `openDemo`
-# (web/e2e/lib.mjs) sets the browser clock to it.
+# enough questions to answer; the review: a pair of years with unread days). They keep one date, written
+# beside them in today.txt: `openDemo` (web/e2e/lib.mjs) sets the browser clock to it.
 PINNED = {name: date(2027, 1, 15) for name in ("jour-explique-hier", "veille-en-hausse", "questions-repondues")}
+PINNED["bilan-redige"] = date(2026, 11, 9)  # from 2027 on, both years of the review are read in full
 
 
 def build(out_dir: Path, names: list[str] | None = None, today: date | None = None) -> list[str]:

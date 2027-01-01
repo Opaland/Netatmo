@@ -10,7 +10,7 @@
 // - the demo (no flag `has_bilan`): nothing of it, and bilan.enc.json never asked.
 // Run after `npm run build`: node e2e/bilan.mjs   (port E2E_PORT; the fixture is made if absent)
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -21,9 +21,9 @@ const FIXTURE = 'bilan-redige';
 if (!existsSync(join(WEB, 'dist/demo-fixtures', FIXTURE, 'meta.enc.json'))) {
   execFileSync('python3', ['-m', 'collector', 'fixtures', '-o', join(WEB, 'dist/demo-fixtures'), FIXTURE], { cwd: join(WEB, '..'), stdio: 'inherit' });
 }
-// The periods the fixture writes (collector/review.py latest_periods), from the day it is built: the
-// season that ended on April 30th, and the year before this one.
-const today = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date()));
+// The periods the fixture writes (collector/review.py latest_periods), from the day it is read at
+// (today.txt): the season that ended on April 30th, and the year before.
+const today = new Date(readFileSync(join(WEB, 'dist/demo-fixtures', FIXTURE, 'today.txt'), 'utf8').trim());
 const seasonEnd = today.getUTCMonth() + 1 > 4 ? today.getUTCFullYear() : today.getUTCFullYear() - 1;
 const SEASON = `saison-${seasonEnd - 1}-${seasonEnd}`;
 const YEAR = today.getUTCFullYear() - 1;
