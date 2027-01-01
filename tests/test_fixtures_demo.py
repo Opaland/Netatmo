@@ -195,4 +195,5 @@ def test_the_seasonal_fixtures_build_on_any_day(tmp_path, day):
     """#1249: in summer no heating day nor question, in April no drift: they keep their own date, and say it."""
     build(tmp_path, list(PINNED), today=day)
     assert {(tmp_path / n / "today.txt").read_text() for n in PINNED} == {"2027-01-15"}
-    assert "today.txt" in (ROOT / "web" / "e2e" / "lib.mjs").read_text(encoding="utf-8")
+    opened = (ROOT / "web" / "e2e" / "lib.mjs").read_text(encoding="utf-8").split("export async function openDemo")[1]
+    assert opened.index("page.clock.setFixedTime(new Date(`${readFileSync(pinned") < opened.index("page.goto(")
