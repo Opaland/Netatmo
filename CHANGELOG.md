@@ -1,5 +1,27 @@
 # Historique des versions
 
+## v3.10.3 — 1er janvier 2027 : la CI passe la nouvelle année
+
+### Moteur (collecteur)
+
+#### Bugs corrigés
+
+- **Nuit de l'IA** : un test lisait la date réelle et rougissait en janvier (#1248).
+- **Démos d'essai** : trois d'entre elles dépendaient de la saison et auraient fait rougir la CI au printemps,
+  en été ou en novembre ; elles gardent une date d'hiver, et leurs parcours la lisent (#1249).
+
+#### Enablers techniques
+
+- **Durées de la CI** : l'étape la plus longue n'a plus son minimum tiré d'un run annulé (#1241).
+
+### Application
+
+#### Bugs corrigés
+
+- **Pièces trop chaudes l'été** : un écart de fin de nuit qui repose sur une seule nuit le dit (#1241).
+- **Heures creuses** : « Faire expliquer ce changement » dit que rien n'a été envoyé quand les plages ont été
+  effacées dans un autre onglet (#1241).
+
 ## v3.10.2 — 31 décembre 2026 : six petits défauts
 
 ### Moteur (collecteur)

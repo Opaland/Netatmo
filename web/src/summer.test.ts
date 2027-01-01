@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from './aggregate';
 import type { Day30 } from './room30';
-import { type Hours, type Source, dawnGap, heatOf, hottest, radiatorHours, type RoomSummer, roomSummer as anySummer, sameDays, stationHours, summerOf } from './summer';
+import { type Hours, type Source, dawnGap, gapText, heatOf, hottest, radiatorHours, type RoomSummer, roomSummer as anySummer, sameDays, stationHours, summerOf } from './summer';
 
 const pad = (h: number) => String(h).padStart(2, '0');
 /** Whole days at one temperature by day (6 h to 22 h) and one by night; `skip`: hours not read. */
@@ -17,6 +17,14 @@ const radiator = (hours: Hours): Source => ({ kind: 'radiator', hours });
 const none = () => null;
 const roomSummer = (...a: Parameters<typeof anySummer>) => anySummer(...a) as RoomSummer;
 const S26 = summerOf('2026-11-08');
+
+describe('gapText: the end-of-night gap', () => {
+  it('#1241: says when it rests on one night', () => {
+    expect(gapText({ mean: 4, nights: 1 })).toContain('une seule nuit');
+    expect(gapText({ mean: 4, nights: 12 })).not.toContain('nuit');
+    expect(gapText(null)).toBe('—');
+  });
+});
 
 describe('summerOf: which summer the page shows', () => {
   it('the running summer stops at the last day of the data', () => {

@@ -11,6 +11,7 @@
 //   (« Période de jour en été est par convention 6h-22h »)
 // Summer: 1 June to 15 September, the season of the national heat and health watch (page of 2023):
 // - https://sante.gouv.fr/loccasion-du-demarrage-de-la-surveillance-sanitaire-de-la-saison-estivale-partir-du-1er-juin-les-autorites-rappellent-les-gestes-adopter-par-tous
+import { signed } from './comfort';
 import { minusYears } from './aggregate';
 import type { StationHourly } from './comfort';
 import { type Day30, unpack } from './room30';
@@ -161,6 +162,13 @@ export function sameDays(now: Heat, before: Heat): Compared | null {
 export function dawn(hours: Hours, day: string): number | null {
   const t = DAWN.map((h) => hours.get(`${day}T${String(h).padStart(2, '0')}`));
   return t.every((v) => v !== undefined) ? (t as number[]).reduce((a, b) => a + b, 0) / t.length : null;
+}
+
+/** #1241: the gap as the table says it; one night alone is said, it is no mean. */
+export function gapText(gap: { mean: number; nights: number } | null): string {
+  if (!gap) return '—';
+  const v = `${signed(gap.mean)}\u00a0°C`;
+  return gap.nights === 1 ? `${v} <small class="muted">(une seule nuit)</small>` : v;
 }
 
 /** What the room keeps above outdoors at the end of the night (°C), on the nights both were read. */

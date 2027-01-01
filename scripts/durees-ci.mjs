@@ -115,14 +115,18 @@ export function summaryLines(runs, threshold = 60, everyAttempt = false) {
     // #1241: a run cut short is not a shortest one; it stays in the maximum, where a time limit shows (#673)
     const full = js.filter((j) => j.conclusion !== 'cancelled').map((j) => j.duration).filter((x) => x !== null);
     const steps = new Map();
-    for (const j of js) for (const s of j.steps) steps.set(s.name, [...(steps.get(s.name) ?? []), s.duration]);
+    const whole = new Map(); // #1241: the durations of runs not cut short
+    for (const j of js) for (const s of j.steps) {
+      steps.set(s.name, [...(steps.get(s.name) ?? []), s.duration]);
+      if (j.conclusion !== 'cancelled') whole.set(s.name, [...(whole.get(s.name) ?? []), s.duration]);
+    }
     let longest = null;
     for (const [step, ds] of steps) if (!longest || Math.max(...ds) > Math.max(...longest[1])) longest = [step, ds];
     const range = (xs, low = xs) => {
       const [a, b] = [Math.min(...(low.length ? low : xs)), Math.max(...xs)];
       return a === b ? formatDuration(a) : `${formatDuration(a)} à ${formatDuration(b)}`;
     };
-    out.push(`  ${name} : ${d.length ? range(d, full) : '—'}${longest ? ` ; étape la plus longue : ${longest[0]}, ${range(longest[1])}` : ''}`);
+    out.push(`  ${name} : ${d.length ? range(d, full) : '—'}${longest ? ` ; étape la plus longue : ${longest[0]}, ${range(longest[1], whole.get(longest[0]) ?? [])}` : ''}`);
   }
   return out;
 }

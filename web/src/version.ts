@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'L’été des pièces est comparé avec le capteur qui a le plus de jours.',
-  'Voiture électrique : la puissance souscrite affichée porte sa date.',
-  'Sans contrat saisi, l’application dit qu’elle suppose 9 kVA.',
+  'L’écart de fin de nuit d’une seule nuit est signalé.',
+  'Heures creuses : l’application dit quand rien n’a été envoyé.',
+  'Les contrôles automatiques passent la nouvelle année.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */
