@@ -87,6 +87,9 @@ export async function goto(page, hash, timeout = 30000) {
 
 /** Open the demo from the lock screen (`fixture`: a folder of web/dist/demo-fixtures, #353). */
 export async function openDemo(page, base, fixture = null, hash = '') {
+  // #1249: a fixture built at a fixed date is read at that date (collector/fixtures.py PINNED)
+  const pinned = fixture && new URL(`../dist/demo-fixtures/${fixture}/today.txt`, import.meta.url);
+  if (pinned && existsSync(pinned)) await page.clock.setFixedTime(new Date(`${readFileSync(pinned, 'utf8').trim()}T12:00:00+01:00`));
   await page.goto(`${base}${fixture ? `?fixture=${encodeURIComponent(fixture)}` : ''}${hash ? `#${hash}` : ''}`);
   await page.getByRole('button', { name: /données de démonstration/ }).click();
   await page.waitForSelector('header.top', { timeout: 60000 });
