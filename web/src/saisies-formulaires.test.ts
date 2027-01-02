@@ -189,7 +189,25 @@ describe('deux onglets, réglages gardés en clair', () => {
     const box = p.get(`cold-room=${many.at(-1)}`);
     box.checked = true;
     box.on.change({});
+    expect(p.text()).toMatch(/pièces au plus\s: un autre onglet/);
+  });
+
+  it('alerte froid : à la limite dans ce seul onglet, aucun autre onglet n’est accusé (#1241)', () => {
+    // more bedrooms than the limit: the only way to reach it
+    const many = Array.from({ length: COLD_MAX_ROOMS + 2 }, (_, i) => `p${i}`);
+    app.setDataset({
+      source: 'data', key, meta: { rooms: many.map((r) => room(r, r)), years: [2026], updated: '', last_day: '2026-11-08' },
+      records: many.map((r) => ({ day: '2026-11-08', room: r, kwh: 1, t1: 1, t2: 0, base: 0 })), tariffs: new Map(), temps: new Map(many.map((r) => [r, new Map([['2026-11-08', [18, 18, 18]]])])),
+      weather: null, indoor: new Map(), linky: new Map(), offers: new Map(), pmax: new Map(), station: null,
+    } as never);
+    mem.set(COLD, JSON.stringify({ threshold: 14, days: 1, rooms: many.slice(0, COLD_MAX_ROOMS) }));
+    const p = page();
+    mountColdSettings(p.card, REPO);
+    const box = p.get(`cold-room=${many.at(-1)}`);
+    box.checked = true;
+    box.on.change({});
     expect(p.text()).toContain(`${COLD_MAX_ROOMS} pièces au plus`);
+    expect(p.text()).not.toContain('autre onglet');
   });
 
   it('l’autre onglet les relit : leurs noms sont ceux de saisies', () => {
