@@ -226,6 +226,10 @@ describe('Rapport anonymisé et rapport complet, des jours perdus', () => {
     expect(t.anon).toMatch(/Tableau et évolution.* : comparaison sur les \d+ jours relevés les deux années\. Le total de l’année, en tête, compte tous les jours\./);
     expect(t.anon).not.toContain('tous ceux mesurés');
   });
+  it('#1241 : une première année sans relevé du chauffe-eau : « non mesuré » dans son tableau, pas 0', () => {
+    home('2026-12-31', [heater([['2025-01-01', '2025-12-31']]), tank([['2026-01-01', '2026-01-31']])]);
+    expect(both(2025).anon).toMatch(/Chauffe-eau non mesuré/);
+  });
   it('un radiateur arrêté exprès toute l’année a consommé 0, il n’est pas « non mesuré »', () => {
     const d = home('2026-12-31', [heater([['2025-01-01', '2025-12-31']]), tank([['2025-01-01', '2026-12-31']])]);
     (d.meta as unknown as { stopped_rooms: unknown }).stopped_rooms = [{ room: 'salon', from: '2026-01-01', reason: 'poele', label: '' }];

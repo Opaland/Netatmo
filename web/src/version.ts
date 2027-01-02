@@ -6,9 +6,9 @@ export const APP_VERSION = version;
 
 /** Three short points for the reader, rewritten at each release (from CHANGELOG.md). */
 export const WHATS_NEW = [
-  'L’écart de fin de nuit d’une seule nuit est signalé.',
-  'Heures creuses : l’application dit quand rien n’a été envoyé.',
-  'Les contrôles automatiques passent la nouvelle année.',
+  'Rapport anonymisé : un chauffe-eau non mesuré n’est plus écrit 0.',
+  'La journée type donne les dates des heures vraiment relevées.',
+  'Alerte froid : une case refusée dit pourquoi.',
 ];
 
 /** Closed by default; the native summary opens it with a click, Enter or Space. */

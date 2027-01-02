@@ -39,7 +39,7 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert store("module-nom-different").doc("station")["modules"]["m2"]["name"] == "Chambre de Léa"
     # 41 days lost at Intuis, every room; Linky kept them
     s = store("trou-41-jours")
-    gap = [(today - timedelta(days=d)).isoformat() for d in range(14, 56)]
+    gap = [(PINNED["trou-41-jours"] - timedelta(days=d)).isoformat() for d in range(14, 56)]
     lost = gap[1:]  # [today-55, today-14[
     for d in lost:
         assert all(d not in days for days in s.doc(d[:4]).get("daily", {}).values())
@@ -197,3 +197,8 @@ def test_the_seasonal_fixtures_build_on_any_day(tmp_path, day):
     assert {n: date.fromisoformat((tmp_path / n / "today.txt").read_text()) for n in PINNED} == PINNED
     opened = (ROOT / "web" / "e2e" / "lib.mjs").read_text(encoding="utf-8").split("export async function openDemo")[1]
     assert opened.index("page.clock.setFixedTime(new Date(`${readFileSync(pinned") < opened.index("page.goto(")
+
+
+def test_the_gaps_journey_does_not_depend_on_the_day():
+    """On 2 January « this year » is one day long and the room screen says nothing of the year before."""
+    assert PINNED["trous-reels"].month == 1 and PINNED["trous-reels"].day == 1

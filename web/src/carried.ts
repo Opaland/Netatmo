@@ -28,7 +28,7 @@ import { parseActs } from './mes-gestes';
 import { LS_BUDGET_ALERT, budgetOk, co2Ok, readPref, writePref } from './money';
 import { parseHcRanges } from './offpeak';
 import type { ContractPeriod } from './offers';
-import { panelJson, parsePanel } from './panel';
+import { panelJson, parsePanel, type Panel } from './panel';
 import { ROOM_ID } from './room-id';
 import { parseStopped, stoppedJson } from './room-offline';
 import { lsKey, sourceKey } from './scope';
@@ -209,6 +209,8 @@ export interface Item {
   id: string;
   label: string;
   places: Place[];
+  /** What two versions are compared on, when not everything they hold counts. */
+  plain?: (v: Values) => unknown;
   /** The place without which the others say nothing (a scope without its budget). */
   main?: string;
   /** Only for what the household may have too: the same is not taken along, another one is never switched on by itself. */
@@ -258,7 +260,8 @@ export const CARRIED: Item[] = [
   { id: 'insight-votes', label: 'Avis sur l’analyse du mois', places: [pref('insight-votes', typedOnly(validVotes), { at: () => lsKey('insight-votes') })], count: counted('insight-votes', 'avis', 'avis'), realOnly: true },
   { id: 'wood-draft', label: `Bois du poêle, ${NOT_SENT}`, household: against('wood-draft', sharedWood, woodJson, parseWood(null)), places: [note('wood-draft', parseWood, true)], count: { of: (v) => size(v['wood-draft']?.purchases), one: 'achat' } },
   { id: 'plan-draft', label: `Plan de la maison, ${NOT_SENT}`, household: against('plan-draft', sharedPlan, planJson, emptyPlan()), places: [note('plan-draft', parsePlan, true)], unkept: planFull },
-  { id: 'panel-draft', label: `Tableau électrique, ${NOT_SENT}`, household: against('panel-draft', sharedPanel, panelJson, { boards: [] }), places: [note('panel-draft', parsePanel, true)], unkept: panelFull },
+  // #1241: a breaker's old name (`was`) is kept for the other tabs only (panelJson): no difference
+  { id: 'panel-draft', plain: (v) => v['panel-draft'] && panelJson(v['panel-draft'] as Panel), label: `Tableau électrique, ${NOT_SENT}`, household: against('panel-draft', sharedPanel, panelJson, { boards: [] }), places: [note('panel-draft', parsePanel, true)], unkept: panelFull },
   { id: 'location-draft', label: `Localisation et toits, ${NOT_SENT}`, household: locationHousehold, places: [note('location-draft', parseLocationDraft, true)] },
   { id: 'stopped-draft', label: `Pièces arrêtées, ${NOT_SENT}`, household: against('stopped-draft', sharedStopped, stoppedJson, []), places: [pref('stopped-draft', draft(parseStopped))], count: counted('stopped-draft', 'pièce') },
   { id: 'cold-draft', label: `Alerte froid, ${NOT_SENT}`, household: against('cold-draft', () => householdCold(dataset()?.meta ?? {}), (c) => (c.rooms.length ? coldJson(c) : ''), { threshold: 14, days: 1, rooms: [] }), places: [pref('cold-draft', draft(parseColdDraft))], count: { of: (v) => size(v['cold-draft']?.rooms), one: 'pièce' } },
@@ -493,7 +496,7 @@ export async function compare(file: Carried, h: Home): Promise<Comparison> {
       if (!none || now.locked) out.onlyHere.push(item.label);
       else if (values) out.same++; // the household's version, followed here
     } else if (now.locked) out.rows.push({ item, state: 'locked', here: 'illisible avec cette phrase de passe', there: describe(item, values), shown: now.values, values });
-    else if (same(now.values, values) && now.kept) out.same++;
+    else if (same(item.plain?.(now.values) ?? now.values, item.plain?.(values) ?? values) && now.kept) out.same++;
     else {
       const here = describe(item, now.values);
       const part = file.partial.get(item.id);

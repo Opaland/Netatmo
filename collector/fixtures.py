@@ -696,6 +696,9 @@ FIXTURES: dict[str, Callable[[Fixture], None]] = {
 # beside them in today.txt: `openDemo` (web/e2e/lib.mjs) sets the browser clock to it.
 PINNED = {name: date(2027, 1, 15) for name in ("jour-explique-hier", "veille-en-hausse", "questions-repondues")}
 PINNED["bilan-redige"] = date(2026, 11, 9)  # from 2027 on, both years of the review are read in full
+# on 2 January « this year » is one day long: nothing of the year before is said, nothing of the gap is shown
+PINNED["trous-reels"] = date(2027, 1, 1)
+PINNED["trou-41-jours"] = date(2026, 11, 28)  # the 41 days lost end in the month shown
 
 
 def build(out_dir: Path, names: list[str] | None = None, today: date | None = None) -> list[str]:

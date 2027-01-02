@@ -524,6 +524,12 @@ export function weekHourGrid(hourly: Hourly, rooms: Set<string> | null, from: st
   return sum.map((row, i) => row.map((v) => (perDow[i] ? v / perDow[i] : null)));
 }
 
+/** #1241: the first and last day with an hour of `rooms` in [from, to]; null without any. */
+export function readSpan(hourly: Hourly, rooms: Set<string>, from: string, to: string): [string, string] | null {
+  const days = [...hourly].filter(([room]) => rooms.has(room)).flatMap(([, hours]) => [...hours.keys()].map((k) => k.slice(0, 10))).filter((d) => d >= from && d <= to).sort();
+  return days.length ? [days[0], days[days.length - 1]] : null;
+}
+
 /** The mean day: each weekday read counts once (the 3rd of the month has three of them, not seven); null without any. */
 export function dayProfile(hourly: Hourly, rooms: Set<string>, from: string, to: string): (number | null)[] {
   const read = weekHourGrid(hourly, rooms, from, to).filter((row): row is number[] => row[0] !== null);

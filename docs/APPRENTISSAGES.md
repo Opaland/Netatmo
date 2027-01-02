@@ -518,3 +518,21 @@ quand un outil la rend impossible à refaire.
   Les tests ne jouaient que le champ interrogé ; la fusion s'est faite sur une suite verte.
 - **Conduite** : une saisie en attente d'une réponse se teste aussi par tous les autres chemins
   d'enregistrement du même formulaire (autre champ, « Fermer », changement d'écran).
+
+### A47 · 01/01/2027 — Des tests et des démos d'essai qui lisaient la date réelle (#1248, #1249, PR #1250)
+
+- **Ce qui s'est passé** : au 1er janvier, la CI de `main` aurait refusé toute PR : un test de la nuit IA et le
+  parcours « bilan » dépendaient de l'année en cours ; trois démos d'essai auraient rougi au printemps, en été
+  ou en novembre. Rien ne rejouait la suite à une autre date que celle du jour.
+- **Conduite** : un test ou une démo qui dépend du jour le fixe (paramètre `today`, `PINNED` de
+  `collector/fixtures.py`) ; avant de le dire sûr, on le rejoue avec une date simulée (hiver, avril, été,
+  novembre). Un script shell lancé par un test garde la vraie date : ne pas prendre ses rouges pour des défauts.
+
+### A48 · 02/01/2027 — Des contrôles écrits dans un `catch`, jamais exécutés (routine du 02/01)
+
+- **Ce qui s'est passé** : dans `web/e2e/trous.mjs`, les contrôles de #1000 et #1001 étaient dans le `catch` du
+  parcours : verts tant que rien d'autre n'échouait. Remis à leur place, l'un d'eux était faux (espace ordinaire
+  là où la page met une espace insécable). Le même jour, deux démos relatives à la date rougissaient le
+  2 janvier, faute d'avoir joué les parcours à une date simulée (leçon A47).
+- **Conduite** : un contrôle nouveau se voit rouge une fois, y compris dans un parcours navigateur ; dans un
+  texte de page, chercher `\s` et non une espace.

@@ -137,7 +137,7 @@ export function anonReportHtml(r: AnonReport): string {
       .map(
         (x) =>
           `<tr><td>${names.get(x.id)}${x.mark ?? ''}</td><td class="num">${cell(x.cells ? x.cells.now : x.now)}</td>${
-            alone ? `<td class="num">${share(x.now)} %</td>` : `<td class="num">${cell(x.cells ? x.cells.before : x.before)}</td><td class="num">${x.compared === null ? '—' : x.compared ? change(x.compared.now, x.compared.before) : change(x.now, x.before)}</td>`
+            alone ? `<td class="num">${x.cells && x.cells.now === null ? '—' : `${share(x.now)} %`}</td>` : `<td class="num">${cell(x.cells ? x.cells.before : x.before)}</td><td class="num">${x.compared === null ? '—' : x.compared ? change(x.compared.now, x.compared.before) : change(x.now, x.before)}</td>`
           }</tr>`,
       )
       .join('')}</tbody></table></div>

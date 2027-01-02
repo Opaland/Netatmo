@@ -51,6 +51,12 @@ describe('anonymised report', () => {
   const html = anonReportHtml(report);
   const text = html.replace(/<[^>]+>/g, ' ');
 
+  it('#1241: a first year writes no 0 for an appliance that was not measured', () => {
+    const t = anonReportHtml({ ...report, noYearBefore: true, rooms: [{ id: 'w', category: 'water_heater', now: 0, before: 0, cells: { now: null, before: null } }] });
+    const row = /<tr><td>Chauffe-eau<\/td>(.*?)<\/tr>/.exec(t)![1];
+    expect(row.replace(/<[^>]+>/g, '|')).not.toMatch(/\|0( %)?\|/);
+  });
+
   it('#1139: says the stove and the radiators switched off as the full report does, without room names', () => {
     const line = (climate: AnonReport['climate']) => anonReportHtml({ ...report, climate }).replace(/<[^>]+>/g, '');
     const wood = line({ change: -18, withWood: -2, burnt: [758, 119], caveat: '', stopped: null });

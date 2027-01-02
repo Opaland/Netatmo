@@ -151,8 +151,6 @@ try {
   await ready(page);
   const ce = await text('#piece-conso');
   check(/2025\s: \d+ jours manquants/.test(ce), `Pièce Chauffe-eau : les jours manquants de 2025 ne sont pas dits (${ce.split('\n').slice(0, 4).join(' / ')})`);
-} catch (err) {
-  errors.push(`trous : ${err.stack ?? err}`);
 
   // #1000, #1001: 41 days lost by every room are no saving, in either view, and the screen says how many
   const gap = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -165,9 +163,20 @@ try {
     const p = Number(/\(([−+]?)\s?(\d+)\s?%\)/.exec(t)?.[2] ?? NaN);
     check(p < 10, `trou-41-jours, ${period} : ${p} % d’écart, la panne passe pour une économie`);
     check(/\d+ jours sans relevé\s: l’attendu ne compte que les jours relevés/.test(t), `trou-41-jours, ${period} : les jours sans relevé ne sont pas dits`);
-    check(/Pourquoi \?/.test(t) === (period === 'month'), `trou-41-jours, ${period} : « Pourquoi ? » n’explique qu’un mois`);
+    check(/Pourquoi\s\?/.test(t) === (period === 'month'), `trou-41-jours, ${period} : « Pourquoi ? » n’explique qu’un mois`);
   }
+  // however long the state label of the day is (« 1er janv. · à renouveler »), it stays in the header of a 360 px phone
+  await gap.setViewportSize({ width: 360, height: 800 });
+  await gap.evaluate(() => (document.querySelector('.tag-state .tag-long').textContent = 'Données du 29 févr. · à renouveler, à renouveler'));
+  await frames(gap);
+  const over = await gap.evaluate(() => {
+    const head = document.querySelector('header.top').getBoundingClientRect();
+    return Math.max(...[...document.querySelectorAll('.top-actions > *')].map((e) => e.getBoundingClientRect().right - head.right));
+  });
+  check(over <= 0.5, `En-tête à 360 px : ${Math.round(over)} px de trop avec un long libellé d’état`);
   await gap.close();
+} catch (err) {
+  errors.push(`trous : ${err.stack ?? err}`);
 } finally {
   await browser.close();
   stop();

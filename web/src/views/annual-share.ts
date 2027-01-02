@@ -77,6 +77,8 @@ function anonData(choice: number | 'lease'): AnonReport {
   const cmp = win && both ? { now: total(both.records, win.from, win.to), before: total(both.records, win.prevFrom, win.prevTo) } : null;
   const shown = activeRooms().filter((r) => deltas.has(r.id));
   const lines = cmpYear && win ? roomLines(cmpYear) : null; // the lines of the full report
+  /** #1241: with nothing to compare, a water heater without any reading in the period is not measured, as the tile says. */
+  const unread = (r: { id: string; category: string }) => (r.category === 'water_heater' && unmeasuredIn(all.filter((x) => x.room === r.id), from, to) ? { cells: { now: null, before: null } } : {});
   const partly = lines ? partlyNote(shown.map((r) => lines.line(r.id))) : '';
   const span = (win?.cut && win.label) || '';
   const missing = both?.names.length ? 'hors pièces sans assez de relevés les deux années' : '';
@@ -101,7 +103,7 @@ function anonData(choice: number | 'lease'): AnonReport {
     noYearBefore: !isLease && !win,
     climate: cmpYear?.climate ?? null,
     peak,
-    rooms: shown.map((r) => ({ id: r.id, category: r.category, now: deltas.get(r.id)!.now, before: deltas.get(r.id)!.before, ...(lines ? cellsOf(lines.line(r.id)) : {}) })),
+    rooms: shown.map((r) => ({ id: r.id, category: r.category, now: deltas.get(r.id)!.now, before: deltas.get(r.id)!.before, ...(lines ? cellsOf(lines.line(r.id)) : unread(r)) })),
     estimated: [...d.estimated].some((k) => (isLease ? k.slice(-10) >= from && k.slice(-10) <= to : k.slice(-10).startsWith(String(year)))),
     sources: ['Intuis', d.weather ? `météo ${d.meta.weather_source === 'netatmo' ? 'station Netatmo (extérieur)' : 'Open-Meteo'}` : '', (d.linky.size || d.pmax.size) && !tenant().on ? 'compteur Linky' : '']
       .filter(Boolean)
