@@ -527,3 +527,12 @@ quand un outil la rend impossible à refaire.
 - **Conduite** : un test ou une démo qui dépend du jour le fixe (paramètre `today`, `PINNED` de
   `collector/fixtures.py`) ; avant de le dire sûr, on le rejoue avec une date simulée (hiver, avril, été,
   novembre). Un script shell lancé par un test garde la vraie date : ne pas prendre ses rouges pour des défauts.
+
+### A48 · 02/01/2027 — Des contrôles écrits dans un `catch`, jamais exécutés (routine du 02/01)
+
+- **Ce qui s'est passé** : dans `web/e2e/trous.mjs`, les contrôles de #1000 et #1001 étaient dans le `catch` du
+  parcours : verts tant que rien d'autre n'échouait. Remis à leur place, l'un d'eux était faux (espace ordinaire
+  là où la page met une espace insécable). Le même jour, deux démos relatives à la date rougissaient le
+  2 janvier, faute d'avoir joué les parcours à une date simulée (leçon A47).
+- **Conduite** : un contrôle nouveau se voit rouge une fois, y compris dans un parcours navigateur ; dans un
+  texte de page, chercher `\s` et non une espace.
