@@ -2,7 +2,7 @@
 // peak / off-peak split, Netatmo station and room temperatures.
 import { alertHtml, countedNote, listRow, statusLine, waiting } from '../components';
 import { type DayRecord, addDays, bucketLabel, minusYears, seasonOf } from '../aggregate';
-import { anomalies, dayProfile, daysAbove, roomGaps, shownExpected, shownGap, weekHourGrid, MIN_SEASON_DAYS, judgedDays, noSimulationText } from '../analysis';
+import { anomalies, dayProfile, daysAbove, roomGaps, shownExpected, shownGap, weekHourGrid, readSpan, MIN_SEASON_DAYS, judgedDays, noSimulationText } from '../analysis';
 import { type CiFit, MIN_DAYS, type SeasonSignatures, seasonSignatures, signatureDays } from '../indoorsig';
 import { datasetDoc, ds, rerender, setState, state } from '../app';
 import { calendarChart, gridHeatmap, lineChart, scatterChart, replaceHtml } from '../charts';
@@ -478,6 +478,7 @@ function drawHourly(records: DayRecord[], range?: [string, string]) {
   const from30 = r30 ? r30.mod.hourlyFrom30(r30.data, from, last, ds!.roomMap) : null;
   const best = r30 && from30?.size ? r30.mod.preferRoom30(hourly, from30) : hourly;
   const grid = weekHourGrid(best, rooms, from, last);
+  const span = readSpan(best, rooms, from, last); // #1241: the dates of the hours read
   const hours = Array.from({ length: 24 }, (_, h) => hour(h));
   const dows = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
   const heatRooms = new Set(activeRooms().filter((r) => r.category === 'heating' && rooms.has(r.id)).map((r) => r.id));
@@ -488,7 +489,7 @@ function drawHourly(records: DayRecord[], range?: [string, string]) {
   replaceHtml(zone, `<div class="chart" id="hour-grid" style="height:280px" role="img" aria-label="Consommation moyenne par jour de semaine et par heure"></div>
     <div class="chart" id="hour-profile" style="height:240px" role="img" aria-label="Journée type${byHalf ? ' au pas de 30 minutes' : ''}"></div>
     ${countedNote(
-      `les radiateurs et le chauffe-eau (pas tout le logement), kWh moyens par heure, du ${esc(longDate(from))} au ${esc(longDate(last))}${
+      `les radiateurs et le chauffe-eau (pas tout le logement), kWh moyens par heure, du ${esc(longDate(span?.[0] ?? from))} au ${esc(longDate(span?.[1] ?? last))}${
         byHalf ? ` ; courbe au pas de 30 minutes sur ${halfDays} jours mesurés pièce par pièce` : ''
       }.`,
     )}`);

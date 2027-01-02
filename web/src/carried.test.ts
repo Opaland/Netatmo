@@ -193,6 +193,16 @@ describe('#1194 reprise sur un autre appareil', () => {
     expect(again).toEqual(file);
   });
 
+  it('#1241 : un tableau dont seul l’ancien nom d’un disjoncteur diffère n’est pas « différent »', async () => {
+    const panel = (was?: string) => ({ boards: [{ name: 'Tableau', rows: [{ breakers: [{ label: 'Four', ...(was ? { was } : {}) }] }] }] });
+    await saveNote('panel-draft', 'data', key, panel('Cuisine'));
+    const { text } = await c.makeFile(home, '2026-12-30');
+    device();
+    await saveNote('panel-draft', 'data', key, panel());
+    const { rows, same } = await c.compare(await open(text), home);
+    expect([rows.map((r) => r.item.id), same]).toEqual([[], 1]);
+  });
+
   it('appareil rempli : ce qui diffère est montré et compté, rien n’est écrit avant, seul ce qui est choisi l’est', async () => {
     await filled();
     const { text } = await c.makeFile(home, '2026-12-30');

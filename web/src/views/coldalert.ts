@@ -171,7 +171,11 @@ export function mountColdSettings(card: HTMLElement | null, repo: () => string, 
       const id = box.dataset.coldRoom!;
       const others = kept().rooms.filter((r) => r !== id);
       const next = box.checked ? [...others, id] : others;
-      if (next.length > COLD_MAX_ROOMS) return void (box.checked = false);
+      if (next.length > COLD_MAX_ROOMS) {
+        // #1241: the limit was reached in another tab: said, the card redrawn as it is now
+        message = { ok: false, text: `${COLD_MAX_ROOMS} pièces au plus : un autre onglet en a déjà coché autant.` };
+        return void mountColdSettings(card, repo, `[data-cold-room="${CSS.escape(id)}"]`);
+      }
       update({ rooms: next }, `[data-cold-room="${CSS.escape(id)}"]`);
     });
   }

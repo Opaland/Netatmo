@@ -1,5 +1,19 @@
 # Historique des versions
 
+## v3.10.4 — 2 janvier 2027 : ce qui n'est pas mesuré le dit
+
+### Application
+
+#### Bugs corrigés
+
+- **Rapport anonymisé d'une première année** : un chauffe-eau sans relevé sur la période s'écrit « non mesuré »
+  dans le tableau, et non 0 (#1241).
+- **Journée type** : les dates affichées sont celles des heures relevées, non celles de la période demandée
+  (#1241).
+- **Alerte froid** : quand un autre onglet a déjà rempli la limite de pièces, la case refusée le dit (#1241).
+- **Emporter mes saisies** : un tableau électrique dont seul l'ancien nom d'un disjoncteur diffère n'est plus
+  dit différent (#1241).
+
 ## v3.10.3 — 1er janvier 2027 : la CI passe la nouvelle année
 
 ### Moteur (collecteur)
