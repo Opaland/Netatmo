@@ -197,3 +197,8 @@ def test_the_seasonal_fixtures_build_on_any_day(tmp_path, day):
     assert {n: date.fromisoformat((tmp_path / n / "today.txt").read_text()) for n in PINNED} == PINNED
     opened = (ROOT / "web" / "e2e" / "lib.mjs").read_text(encoding="utf-8").split("export async function openDemo")[1]
     assert opened.index("page.clock.setFixedTime(new Date(`${readFileSync(pinned") < opened.index("page.goto(")
+
+
+def test_the_gaps_journey_does_not_depend_on_the_day():
+    """On 2 January « this year » is one day long and the room screen says nothing of the year before."""
+    assert PINNED["trous-reels"].month == 1 and PINNED["trous-reels"].day == 1
