@@ -8,6 +8,8 @@
 
 - **Rapport anonymisé d'une première année** : un chauffe-eau sans relevé sur la période s'écrit « non mesuré »
   dans le tableau, et non 0 (#1241).
+- **En-tête** : sur un écran de 360 px, une longue étiquette d'état (« Données du 1er janv. · à renouveler »)
+  passe à la ligne au lieu de déborder.
 - **Journée type** : les dates affichées sont celles des heures relevées, non celles de la période demandée
   (#1241).
 - **Alerte froid** : quand un autre onglet a déjà rempli la limite de pièces, la case refusée le dit (#1241).

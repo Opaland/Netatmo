@@ -39,7 +39,7 @@ def test_chaque_fixture_se_construit_et_garde_ses_cas_limites(tmp_path):
     assert store("module-nom-different").doc("station")["modules"]["m2"]["name"] == "Chambre de Léa"
     # 41 days lost at Intuis, every room; Linky kept them
     s = store("trou-41-jours")
-    gap = [(today - timedelta(days=d)).isoformat() for d in range(14, 56)]
+    gap = [(PINNED["trou-41-jours"] - timedelta(days=d)).isoformat() for d in range(14, 56)]
     lost = gap[1:]  # [today-55, today-14[
     for d in lost:
         assert all(d not in days for days in s.doc(d[:4]).get("daily", {}).values())
